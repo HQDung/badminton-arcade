@@ -72,7 +72,14 @@ Tên game: **Cửa Bên Kia**. Tên mới không dùng chữ "Bình Minh".
 - **Sao:** còn 3 đèn được 3 sao, còn 2 đèn được 2 sao, còn 1 đèn được 1 sao.
 - **Thưởng [Đề xuất]:** lần đầu thắng được 10, 15 hoặc 20 Xu theo số sao. Chơi lại được 5 Xu. Bản mẫu hiện 15 Xu ở 2 sao. Không có hạt giống trong phần thưởng.
 
-**Khi thua:** không mất Xu, bạn bè hay tim. Tối đa ba zombie lọt sang quảng trường và đi loanh quanh. Chạm vào là chúng chạy về cửa; không chạm thì tự về sau 2 phút **[Đề xuất]**. Chúng không cản đường và không ảnh hưởng trò khác.
+**Khi thua [Chủ, 2026-12-26]:** không mất Xu, bạn bè hay tim.
+- Có một đoạn cảnh tự chạy, người chơi chỉ ngồi xem: zombie tràn qua cửa vào thành phố, cắn cả người lẫn thú vật và biến họ thành zombie. Có nút bỏ qua **[Đề xuất]**.
+- Chỉ vài khu trên bản đồ bị chiếm; không bao giờ là cả bản đồ.
+- Mỗi lần tràn vào đều bốc ngẫu nhiên: khu nào, ai bị cắn (người hay thú) và bao nhiêu con. Không cố định danh sách hay số lượng. Bốc xong thì lưu lại, mở lại game vẫn đúng những người đó **[Đề xuất]**.
+- Game chỉ cho người chơi cách hóa giải: lại gần và ném quả vào người hoặc thú bị cắn, họ trở lại như cũ.
+- Hóa giải chỉ để thành phố bình thường lại. Nó không tính là qua level, không cho sao hay Xu.
+- Không hóa giải thì dân khu đó vẫn mang dạng zombie, kể cả khi mở lại game, cho đến khi thắng level đã thua.
+- Zombie trong thành phố không đánh người chơi, không cản đường, và không làm mất nút nói chuyện hay cửa hàng của khu đó **[Đề xuất]**.
 
 ## 7. Ra ngoài phá ổ
 

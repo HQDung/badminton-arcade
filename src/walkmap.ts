@@ -1,4 +1,5 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
+import { parkLayout } from './parkLayout'
 import {
   enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland,
   safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
@@ -12,6 +13,8 @@ import {
 } from './wharfLayout'
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
+import { cityDoorSolids, doorBridge, doorDeck, doorPierArea, doorPierEntry, doorPierMouth, onDoorPier, outOnDoorPier } from './doorPierLayout'
+export { cityDoor, cityDoorPots, cityDoorShelf, cityDoorSolids, nearbyDoor, type DoorSpot } from './doorPierLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 
@@ -565,30 +568,11 @@ const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
   return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
 })
 
-// The door to the other side stands on the landing, beside the bridge, facing the street.
-export const cityDoor: Point = { x: -38.2, z: 27 }
-/** The books of friends, between the noodle shop's door and the planter. */
-export const cityDoorShelf: Point = { x: -43.45, z: 26.15 }
-/** Six pots, three on each side of the door. */
-export const cityDoorPots: readonly Point[] = [-2.8, 1.33].flatMap((dx) => [-0.45, 0.12, 0.69].map((dz) => ({ x: cityDoor.x + dx, z: cityDoor.z + dz })))
-export const cityDoorSolids: readonly Rect[] = [
-  around(cityDoor.x, cityDoor.z, 1.17, 0.25),
-  // The leaf, swung open.
-  { x0: cityDoor.x - 2.45, x1: cityDoor.x - 1.17, z0: cityDoor.z + 0.25, z1: cityDoor.z + 1.05 },
-  around(cityDoorShelf.x, cityDoorShelf.z, 0.55, 0.2),
-  { x0: cityDoor.x - 3.06, x1: cityDoor.x - 2.54, z0: cityDoor.z - 0.71, z1: cityDoor.z + 0.95 },
-  { x0: cityDoor.x + 1.18, x1: cityDoor.x + 1.59, z0: cityDoor.z - 0.71, z1: cityDoor.z + 0.95 },
-]
-export type DoorSpot = 'door' | 'shelf'
-/** Runs every frame. The middle of the street lies outside both. */
-export function nearbyDoor({ x, z }: Point): DoorSpot | null {
-  if (x > cityDoor.x - 1.2 && x < cityDoor.x + 1.2 && z > cityDoor.z && z < cityDoor.z + 1.95) return 'door'
-  if (Math.abs(x - cityDoorShelf.x) < 0.8 && z > cityDoorShelf.z && z < cityDoorShelf.z + 1.6) return 'shelf'
-  return null
-}
+/** The garden round the kite field: beds of six plants, a pump, a path. */
+export const parkPlan = parkLayout(cityKitePark)
 
 export const citySolids: Rect[] = [
-  ...cityDoorSolids,
+  ...cityDoorSolids, ...parkPlan.solids,
   ...cityWalls, ...cityInteriorSolids, ...cityGardenHedges,
   ...cityProps.lamps.map(({ x, z }) => around(x, z, 0.18, 0.18)),
   ...cityProps.benches, ...cityProps.planters,
@@ -667,11 +651,11 @@ export function walkSurfaceY(x: number, z: number) {
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
   if ((x >= cemeteryBridge.x0 && x <= cemeteryBridge.x1 && z >= cemeteryBridge.z0 && z <= cemeteryBridge.z1) ||
-    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z })) return dockSurfaceY
+    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z }) || onDoorPier({ x, z })) return dockSurfaceY
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, wharfBridge, wharfDeck, wharfJetty, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, wharfBridge, wharfDeck, wharfJetty, doorBridge, doorDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -858,6 +842,15 @@ function cityRoute(from: Point, to: Point): Point[] {
     const sea = startOut ? avoidSolids(from, wharfEntry, wharfArea) : avoidSolids(wharfEntry, to, wharfArea)
     if (!land.length || !sea.length) return []
     return startOut ? [...sea, wharfMouth, ...land] : [...land, wharfEntry, ...sea]
+  }
+  // So is the door's pier, which leaves the footbridge halfway over.
+  const startPier = outOnDoorPier(from), endPier = outOnDoorPier(to)
+  if (startPier && endPier) return avoidSolids(from, to, doorPierArea)
+  if (startPier || endPier) {
+    const land = startPier ? cityRoute(doorPierMouth, to) : cityRoute(from, doorPierMouth)
+    const pier = startPier ? avoidSolids(from, doorPierEntry, doorPierArea) : avoidSolids(doorPierEntry, to, doorPierArea)
+    if (!land.length || !pier.length) return []
+    return startPier ? [...pier, doorPierMouth, ...land] : [...land, doorPierEntry, ...pier]
   }
   // Trips to/from the race arena chain along the main street to the
   // turn north, then straight through the main gate (square-on to the

@@ -1,4 +1,4 @@
-// The door by the bridge into the city: free standing, half open, with the other
+// The door on its pier off the footbridge: free standing, half open, with the other
 // side showing through it. A pot stands beside it for each plant of the park.
 import type { Scene } from '@babylonjs/core/scene'
 import { doorLamps, doorOutline, doorShapes, leafHinge, plantPieces, pot, zombieJoints } from './doorShapes'
@@ -10,7 +10,7 @@ import { cutData, forTheWorld, type Spot } from './roundShapes'
 import { adoptThings } from './seeThrough'
 import { cityDoor, cityDoorPots, cityDoorShelf } from './walkmap'
 
-const ground = 0.04
+const ground = 0.062
 const potSize = 0.55
 
 /** What is seen through the door: dusk, far roofs, a lawn. Each lies a little nearer. */
