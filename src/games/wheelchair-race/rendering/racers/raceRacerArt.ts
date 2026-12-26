@@ -1,4 +1,4 @@
-// Baked low-draw-call voxel character meshes for Wheelchair Race racers
+// Baked low-draw-call square, joined character meshes for Wheelchair Race racers
 // (player from Character Studio Appearance + 5 named Binh Minh elders).
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -6,7 +6,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Appearance } from '../../../../characterAppearance'
-import { bendRound, softBoxData, type Bend } from '../../../../softShapes'
+import { across, band, block, cuts, solid, tile, tuft, type Piece, type Row } from '../../../../blockShapes'
+import { shade } from '../../../../peopleShapes'
 import type { RacerModelKey } from './raceModels'
 
 export type HeadgearKey = Extract<
@@ -190,8 +191,6 @@ export function lookFromAppearance(
   }
 }
 
-type BoxSpec = [x: number, y: number, z: number, w: number, h: number, d: number, hex: string]
-
 const DIGITS: Record<string, readonly string[]> = {
   '1': ['010', '110', '010', '010', '111'],
   '2': ['111', '001', '111', '100', '111'],
@@ -202,22 +201,17 @@ const DIGITS: Record<string, readonly string[]> = {
   G: ['111', '100', '101', '101', '111'],
 }
 
-function shadeHex(hex: string, factor: number): string {
-  return Color3.FromHexString(hex).scale(factor).toHexString()
-}
+const cut = cuts.block
+const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
 
-const shapesOf = (boxes: readonly BoxSpec[]) => boxes.map(([x, y, z, w, h, d]) => [x, y, z, w, h, d] as const)
-
-function buildBakedMesh(scene: Scene, name: string, boxes: readonly BoxSpec[], material: StandardMaterial, bend?: Bend): Mesh {
+function buildBakedMesh(scene: Scene, name: string, pieces: readonly Piece[], material: StandardMaterial): Mesh {
   const positions: number[] = []
   const normals: number[] = []
   const colors: number[] = []
   const indices: number[] = []
 
-  for (let b = 0; b < boxes.length; b++) {
-    const [x, y, z, w, h, d, hex] = boxes[b]
+  for (const { hex, shape } of pieces) {
     const c = Color3.FromHexString(hex)
-    const shape = softBoxData([x, y, z, w, h, d], bend)
     const base = positions.length / 3
     for (let i = 0; i < shape.positions.length; i += 3) {
       positions.push(shape.positions[i], shape.positions[i + 1], shape.positions[i + 2])
@@ -239,138 +233,135 @@ function buildBakedMesh(scene: Scene, name: string, boxes: readonly BoxSpec[], m
   return out
 }
 
+/** The strokes of a 5 x 3 glyph at depth `z`, each run of cells one bar. */
+function glyphPieces(glyph: readonly string[], z: number, grow: number, thick: number, hex: string): Piece[] {
+  const pieces: Piece[] = []
+  // Seen from behind (chase camera), +X is screen-left, so columns run the other way to keep digits upright.
+  const bar = (c0: number, c1: number, r0: number, r1: number) => pieces.push(block(hex, cut,
+    [(1 - (c0 + c1) / 2) * 0.044, 0.24 + (2 - (r0 + r1) / 2) * 0.041, z], [(c1 - c0) * 0.044 + 0.038 + grow, (r1 - r0) * 0.041 + 0.036 + grow, thick], 0.004))
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+    if (glyph[r][c] !== '1') continue
+    if (glyph[r][c - 1] !== '1' && glyph[r][c + 1] === '1') bar(c, glyph[r][c + 2] === '1' ? c + 2 : c + 1, r, r)
+    if (glyph[r - 1]?.[c] !== '1') {
+      let low = r
+      while (glyph[low + 1]?.[c] === '1') low++
+      if (low > r) bar(c, c, r, low)
+    }
+  }
+  return pieces
+}
+
+// Square and in one piece, with every detail of the first voxel racers (docs/LOOK.md, People).
+export function racerTorsoPieces(look: RacerLook): Piece[] {
+  const rows: Row[] = [[0.01, 0.36, 0.22, 0, 0.03], [0.2, 0.385, 0.232, 0, 0.03], [0.35, 0.4, 0.232, 0, 0.03], [0.418, 0.27, 0.19, 0, 0.03]]
+  return [
+    solid(look.jersey, cut, rows, 0.026, [0.012, 0.012]),
+    band(shade(look.jersey, 0.82), cut, rows, 0.008, 0.07, 0.004, 0.026),
+    // Collar, neck and the trim over both shoulders.
+    solid(shade(look.skin, 0.84), cut, [[0.38, 0.13, 0.125, 0, 0.035], [0.48, 0.13, 0.125, 0, 0.04]], 0.02, [0, 0]),
+    solid(look.trim, cut, [[0.392, 0.215, 0.19, 0, 0.03], [0.44, 0.185, 0.17, 0, 0.033]], 0.024, [0.008, 0.01]),
+    ...both((side) => [block(look.trim, cut, [side * 0.193, 0.3, 0.05], [0.028, 0.16, 0.15], 0.01)]),
+    // The number plate on the back, above the low backrest.
+    block(look.trim, cut, [0, 0.24, -0.09], [0.284, 0.254, 0.02], 0.008),
+    block('#fbfaf4', cut, [0, 0.24, -0.097], [0.258, 0.228, 0.022], 0.008),
+    ...glyphPieces(DIGITS[look.number], -0.11, 0, 0.012, look.ink),
+  ]
+}
+
+export function racerHeadPieces(look: RacerLook): Piece[] {
+  const { skin, hairColor: hair } = look, dark = shade(hair, 0.85), light = shade(hair, 1.14), front = 0.187
+  const mark = (hex: string, x: number, y: number, w: number, h: number, lift: number, round = 0.45, roll = 0) => tile(hex, [x, y, front + lift], w, h, round, { back: true, roll })
+  const pieces: Piece[] = [
+    solid(skin, cut, [[0.443, 0.272, 0.248, 0, 0.055], [0.52, 0.302, 0.272, 0, 0.05], [0.74, 0.302, 0.272, 0, 0.05]], 0.028, [0.026, 0.02]),
+    // Nose and smile.
+    block(shade(skin, 0.86), cut, [0, 0.558, front + 0.008], [0.036, 0.034, 0.028], 0.008),
+    tuft('#9d534d', cut, [[-0.042, 0.516, front + 0.001, 0.014, 0.012], [-0.02, 0.503, front + 0.001, 0.014, 0.012], [0.02, 0.503, front + 0.001, 0.014, 0.012], [0.042, 0.516, front + 0.001, 0.014, 0.012]]),
+    ...both((side) => [
+      block(skin, cut, [side * 0.161, 0.58, 0.045], [0.034, 0.08, 0.062], 0.01),
+      block(shade(skin, 0.86), cut, [side * 0.178, 0.58, 0.045], [0.006, 0.046, 0.034], 0.003),
+      // Whites, coloured eyes, two glints, brows and rosy cheeks.
+      mark('#fff8ef', side * 0.075, 0.605, 0.058, 0.064, 0.001), mark(look.eyeColor, side * 0.072, 0.603, 0.04, 0.054, 0.004),
+      mark('#ffffff', side * 0.072 - 0.008, 0.618, 0.015, 0.017, 0.0065), mark('#ffffff', side * 0.072 + 0.009, 0.59, 0.008, 0.009, 0.0065),
+      block(hair, cut, [side * 0.076, 0.655, front + 0.002], [0.068, 0.018, 0.016], 0.005, [0, 0, side * -0.08]),
+      mark('#e48d88', side * 0.108, 0.545, 0.044, 0.024, 0.0005),
+    ]),
+  ]
+
+  // Hair in one mass, seen from both the chase view and the front flyover.
+  if (look.hairStyle !== 'bald') {
+    const low = look.hairStyle === 'long' ? 0.385 : look.hairStyle === 'bob' ? 0.475 : 0.545
+    const fore = look.hairStyle === 'long' || look.hairStyle === 'bob' ? 0.1 : 0.075, side = look.hairStyle === 'long' || look.hairStyle === 'bob' ? low + 0.02 : 0.61
+    pieces.push(
+      across(dark, cut, [[0.13, 0.72], [-0.098, 0.72], [-0.112, low + 0.03], [-0.09, low], [-0.02, low], [0.0, side], [fore, side], [0.13, 0.67]], 0.336, 0.024, 0.012, [0, 0.68]),
+      solid(hair, cut, [[0.695, 0.342, 0.31, 0, 0.042], [0.75, 0.342, 0.31, 0, 0.042], [0.785, 0.318, 0.286, 0, 0.04]], 0.028, [0.008, 0.024]),
+      ...([[-0.115, 0.095, hair], [-0.03, 0.09, light], [0.055, 0.09, hair], [0.13, 0.07, hair]] as const).map(([x, w, hex]) =>
+        tuft(hex, cut, [[x - 0.012, 0.742, 0.176, w, 0.036], [x, 0.7, 0.2, w, 0.034], [x + 0.016, 0.672, 0.196, w * 0.72, 0.018]])),
+    )
+    if (look.hairStyle === 'spiky') pieces.push(...([[-0.09, 0.05, 1], [0.0, 0.07, 1], [0.09, 0.05, 1], [-0.05, -0.05, 0], [0.055, -0.05, 0]] as const).map(([x, z, lit]) =>
+      tuft(lit ? hair : dark, cut, [[x, 0.77, z, 0.075, 0.075], [x * 1.12, 0.81, z - 0.006, 0.055, 0.055], [x * 1.28, 0.85, z - 0.016, 0.018, 0.018]])))
+  }
+
+  if (look.glasses === 'round') pieces.push(
+    // A square frame round each eye, so the eyes stay in sight.
+    ...both((side) => [
+      ...both((k) => [block('#3a424c', cut, [side * 0.075, 0.605 + k * 0.042, front + 0.014], [0.092, 0.01, 0.014], 0.004), block('#3a424c', cut, [side * 0.075 + k * 0.041, 0.605, front + 0.014], [0.01, 0.092, 0.014], 0.004)]),
+      block('#3a424c', cut, [side * 0.158, 0.612, 0.13], [0.01, 0.014, 0.13], 0.004),
+    ]),
+    block('#3a424c', cut, [0, 0.612, front + 0.014], [0.066, 0.013, 0.013], 0.004),
+  )
+  else if (look.glasses === 'sunglasses') pieces.push(
+    ...both((side) => [
+      block('#151b24', cut, [side * 0.076, 0.606, front + 0.013], [0.1, 0.066, 0.018], 0.007),
+      tile('#5b6b80', [side * 0.076 - 0.018, 0.62, front + 0.0235], 0.03, 0.012, 0.6, { back: true, roll: 0.5, thick: 0.004 }),
+      block('#151b24', cut, [side * 0.158, 0.618, 0.13], [0.01, 0.018, 0.13], 0.004),
+    ]),
+    block('#151b24', cut, [0, 0.62, front + 0.013], [0.07, 0.018, 0.016], 0.005),
+  )
+
+  if (look.moustache) pieces.push(...both((side) => [tuft(hair, cut, [[side * 0.004, 0.534, front + 0.012, 0.032, 0.022], [side * 0.045, 0.528, front + 0.01, 0.03, 0.022], [side * 0.078, 0.514, front + 0.004, 0.014, 0.014]])]))
+  if (look.beard) pieces.push(solid(hair, cut, [[0.425, 0.12, 0.05, 0, 0.18], [0.47, 0.2, 0.07, 0, 0.17], [0.495, 0.22, 0.06, 0, 0.165]], 0.014, [0.012, 0.01]))
+  if (look.earrings) pieces.push(...both((side) => [block('#fff4d2', cut, [side * 0.172, 0.527, 0.05], [0.03, 0.032, 0.03], 0.01)]))
+  return pieces
+}
+
+export function racerLegPieces(look: RacerLook): Piece[] {
+  return both((side) => {
+    const x = side * 0.105, shoe = (hex: string, low: number, high: number, grow: number) => solid(hex, cut, [[low, 0.122 + grow, 0.212 + grow, x, 0.36], [high, 0.118 + grow, 0.196 + grow, x, 0.352]], 0.02, [0.005, grow ? 0.004 : 0.016])
+    return [
+      // One trouser leg over the seat's edge and down to a turned-up hem.
+      tuft(look.pantsColor, cut, [[x, 0.56, 0.02, 0.138, 0.118], [x, 0.562, 0.24, 0.136, 0.118], [x, 0.53, 0.315, 0.128, 0.124], [x, 0.44, 0.326, 0.12, 0.122], [x, 0.29, 0.325, 0.118, 0.12]]),
+      solid(shade(look.pantsColor, 0.82), cut, [[0.275, 0.13, 0.132, x, 0.325], [0.312, 0.129, 0.131, x, 0.325]], 0.02, [0.004, 0.004]),
+      shoe(look.shoeColor, 0.2, 0.284, 0), shoe('#f7f5ee', 0.182, 0.21, 0.01),
+    ]
+  })
+}
+
+/** An arm in three parts, hung from the shoulder, the elbow and the wrist. `side` is where the body is not. */
+export const racerArm = {
+  // The shoulder reaches into the jersey, so no gap shows between arm and body.
+  sleeve: (side: number, jersey: string): Piece[] => [
+    tuft(jersey, cut, [[-side * 0.062, 0.064, 0, 0.15, 0.12], [-side * 0.04, 0.03, 0, 0.19, 0.138], [-side * 0.022, -0.06, 0, 0.174, 0.134], [0, -0.225, 0, 0.12, 0.126]]),
+    tuft(shade(jersey, 0.82), cut, [[0, -0.2, 0, 0.127, 0.133], [0, -0.232, 0, 0.127, 0.133]]),
+  ],
+  forearm: (skin: string): Piece[] => [tuft(skin, cut, [[0, 0.03, 0, 0.092, 0.096], [0, -0.06, 0, 0.09, 0.094], [0, -0.195, 0, 0.08, 0.084]])],
+  glove: (side: number): Piece[] => [
+    tuft('#1b2735', cut, [[0, -0.16, 0, 0.096, 0.1], [0, -0.186, 0, 0.096, 0.1]]),
+    tuft('#253447', cut, [[0, -0.18, 0, 0.088, 0.094], [0, -0.21, 0.002, 0.1, 0.104], [0, -0.28, 0.01, 0.092, 0.09]]),
+    block('#253447', cut, [-side * 0.05, -0.225, 0.03], [0.032, 0.056, 0.036], 0.008, [-0.4, 0, 0]),
+  ],
+}
+
 export function buildRacerCharacterMeshes(
   scene: Scene,
   id: string,
   look: RacerLook,
   sharedMat: StandardMaterial,
 ): { torsoMesh: Mesh; headMesh: Mesh; legsMesh: Mesh } {
-  const jerseyShade = shadeHex(look.jersey, 0.82)
-  const skinShade = shadeHex(look.skin, 0.84)
-  const hairShade = shadeHex(look.hairColor, 0.85)
-  const blush = '#e48d88'
-
-  // 1) Athletic torso + collar + racing stripe + crisp upper-mid back number badge
-  const torsoBoxes: BoxSpec[] = [
-    [0, 0.21, 0.03, 0.38, 0.39, 0.23, look.jersey],
-    [0, 0.05, 0.03, 0.36, 0.08, 0.22, jerseyShade],
-    // Collar + neck
-    [0, 0.41, 0.03, 0.20, 0.05, 0.19, look.trim],
-    [0, 0.44, 0.04, 0.11, 0.06, 0.11, skinShade],
-    // Side shoulder accents
-    [-0.195, 0.32, 0.03, 0.04, 0.12, 0.18, look.trim],
-    [0.195, 0.32, 0.03, 0.04, 0.12, 0.18, look.trim],
-    // Compact rounded back number badge (sits cleanly above the low sport backrest)
-    [0, 0.24, -0.095, 0.26, 0.23, 0.025, '#fbfaf4'],
-    [0, 0.24, -0.088, 0.28, 0.25, 0.015, look.trim],
-  ]
-  const glyph = DIGITS[look.number]
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 3; col++) {
-      // Seen from behind (chase camera), +X is screen-left, so mirror columns to keep digits upright.
-      if (glyph[row][col] === '1') {
-        torsoBoxes.push([
-          (1 - col) * 0.044,
-          0.24 + (2 - row) * 0.041,
-          -0.112,
-          0.04,
-          0.038,
-          0.014,
-          look.ink,
-        ])
-      }
-    }
+  return {
+    torsoMesh: buildBakedMesh(scene, `racer_${id}_torso`, racerTorsoPieces(look), sharedMat),
+    headMesh: buildBakedMesh(scene, `racer_${id}_head`, racerHeadPieces(look), sharedMat),
+    legsMesh: buildBakedMesh(scene, `racer_${id}_legs`, racerLegPieces(look), sharedMat),
   }
-  const torsoMesh = buildBakedMesh(scene, `racer_${id}_torso`, torsoBoxes, sharedMat, bendRound(shapesOf(torsoBoxes), 'column', 3))
-
-  // 2) Expressive head + face + styled hair (faces +Z forward)
-  const headBoxes: BoxSpec[] = [
-    // Main head block + subtle jaw shade
-    [0, 0.59, 0.05, 0.30, 0.29, 0.27, look.skin],
-    [0, 0.46, 0.055, 0.27, 0.04, 0.24, skinShade],
-    // Ears
-    [-0.16, 0.58, 0.045, 0.04, 0.08, 0.06, look.skin],
-    [0.16, 0.58, 0.045, 0.04, 0.08, 0.06, look.skin],
-    // Nose + smile
-    [0, 0.56, 0.195, 0.04, 0.04, 0.03, skinShade],
-    [0, 0.505, 0.19, 0.08, 0.02, 0.015, '#9d534d'],
-    // Eyes, glints, brows, rosy cheeks
-    [-0.075, 0.605, 0.188, 0.052, 0.056, 0.016, '#fff8ef'],
-    [0.075, 0.605, 0.188, 0.052, 0.056, 0.016, '#fff8ef'],
-    [-0.072, 0.605, 0.195, 0.032, 0.044, 0.012, look.eyeColor],
-    [0.072, 0.605, 0.195, 0.032, 0.044, 0.012, look.eyeColor],
-    [-0.08, 0.618, 0.20, 0.012, 0.014, 0.008, '#ffffff'],
-    [0.064, 0.618, 0.20, 0.012, 0.014, 0.008, '#ffffff'],
-    [-0.075, 0.655, 0.19, 0.065, 0.018, 0.015, look.hairColor],
-    [0.075, 0.655, 0.19, 0.065, 0.018, 0.015, look.hairColor],
-    [-0.095, 0.545, 0.188, 0.048, 0.02, 0.01, blush],
-    [0.095, 0.545, 0.188, 0.048, 0.02, 0.01, blush],
-  ]
-
-  // Hair styles (visible from both rear chase view and front flyover)
-  if (look.hairStyle !== 'bald') {
-    headBoxes.push([0, 0.74, 0.045, 0.315, 0.065, 0.285, look.hairColor])
-    const backLen =
-      look.hairStyle === 'long' ? 0.34
-        : look.hairStyle === 'bob' ? 0.24
-          : 0.17
-    headBoxes.push([0, 0.72 - backLen / 2, -0.075, 0.315, backLen, 0.075, look.hairColor])
-    for (const side of [-1, 1]) {
-      const sideLen = look.hairStyle === 'long' ? 0.26 : look.hairStyle === 'bob' ? 0.20 : 0.11
-      headBoxes.push([side * 0.15, 0.71 - sideLen / 2, 0.03, 0.045, sideLen, 0.20, hairShade])
-    }
-    if (look.hairStyle === 'spiky') {
-      headBoxes.push(
-        [-0.07, 0.79, 0.04, 0.06, 0.07, 0.06, look.hairColor],
-        [0.06, 0.80, 0.06, 0.06, 0.08, 0.06, look.hairColor],
-        [0, 0.78, -0.04, 0.07, 0.07, 0.06, hairShade],
-      )
-    }
-  }
-
-  if (look.glasses === 'round') {
-    headBoxes.push(
-      [-0.075, 0.605, 0.202, 0.075, 0.065, 0.012, '#3a424c'],
-      [0.075, 0.605, 0.202, 0.075, 0.065, 0.012, '#3a424c'],
-      [0, 0.61, 0.204, 0.04, 0.014, 0.01, '#3a424c'],
-    )
-  } else if (look.glasses === 'sunglasses') {
-    headBoxes.push(
-      [-0.078, 0.608, 0.202, 0.085, 0.055, 0.016, '#151b24'],
-      [0.078, 0.608, 0.202, 0.085, 0.055, 0.016, '#151b24'],
-      [0, 0.618, 0.204, 0.05, 0.018, 0.014, '#151b24'],
-    )
-  }
-
-  if (look.moustache) {
-    headBoxes.push([0, 0.525, 0.198, 0.13, 0.028, 0.02, look.hairColor])
-  }
-  if (look.beard) {
-    headBoxes.push([0, 0.47, 0.185, 0.18, 0.06, 0.03, look.hairColor])
-  }
-  if (look.earrings) {
-    headBoxes.push(
-      [-0.17, 0.535, 0.05, 0.032, 0.032, 0.032, '#fff4d2'],
-      [0.17, 0.535, 0.05, 0.032, 0.032, 0.032, '#fff4d2'],
-    )
-  }
-
-  const headMesh = buildBakedMesh(scene, `racer_${id}_head`, headBoxes, sharedMat, bendRound(shapesOf(headBoxes), 'ball', 2.6))
-
-  // 3) Seated legs + sneakers resting cleanly on the racing footrest
-  const legBoxes: BoxSpec[] = []
-  for (const side of [-1, 1]) {
-    // Thighs on seat cushion
-    legBoxes.push([side * 0.105, 0.56, 0.16, 0.135, 0.11, 0.28, look.pantsColor])
-    // Calves angled down toward footrest
-    legBoxes.push([side * 0.105, 0.37, 0.30, 0.115, 0.28, 0.12, shadeHex(look.pantsColor, 0.9)])
-    // Sneakers + crisp white sole
-    legBoxes.push([side * 0.105, 0.24, 0.36, 0.12, 0.09, 0.20, look.shoeColor])
-    legBoxes.push([side * 0.105, 0.195, 0.36, 0.125, 0.025, 0.21, '#f7f5ee'])
-  }
-  const legsMesh = buildBakedMesh(scene, `racer_${id}_legs`, legBoxes, sharedMat)
-
-  return { torsoMesh, headMesh, legsMesh }
 }
 
 // Luminous racer number for the Neon Circuit chair: the same 5 x 3 glyph as the
@@ -394,13 +385,5 @@ export function buildGhostIdentifierMesh(scene: Scene, id: string, material: Sta
 }
 
 function buildGlyphMesh(scene: Scene, name: string, glyph: readonly string[], material: StandardMaterial): Mesh {
-  const boxes: BoxSpec[] = []
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 3; col++) {
-      if (glyph[row][col] === '1') {
-        boxes.push([(1 - col) * 0.044, 0.24 + (2 - row) * 0.041, -0.121, 0.042, 0.04, 0.016, '#ffffff'])
-      }
-    }
-  }
-  return buildBakedMesh(scene, name, boxes, material)
+  return buildBakedMesh(scene, name, glyphPieces(glyph, -0.119, 0.002, 0.016, '#ffffff'), material)
 }

@@ -31,7 +31,7 @@ import { makeLobby } from './lobby'
 import { createConcertAudio } from './concertAudio'
 import { concertStageAnchor } from './concertLayout'
 import { shipEntry, startInside, startOutside } from './walkmap'
-import { makeGovernor, shaderFx } from './perf'
+import { makeGovernor, shaderFx, sharpSteps } from './perf'
 import type { Side } from './games/badminton/gameplay/game'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
 import {
@@ -137,7 +137,7 @@ export type GameController = {
 export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): GameController {
   if (!Engine.isSupported) throw new Error('WebGL unavailable')
 
-  // Keep one render pixel per CSS pixel. The DOM interface still uses the device's native DPR.
+  // The scene's sharpness is set by hand below (sharpSteps), so that slow devices can give it up. The DOM interface uses the device's native DPR.
   const engine = new Engine(canvas, true, {
     powerPreference: 'high-performance', adaptToDeviceRatio: false, canvasTabIndex: -1,
   })
@@ -292,7 +292,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
     quality = level
-    engine.setHardwareScalingLevel(level >= 1 ? 1.45 : 1)
+    if (level >= 1) engine.setHardwareScalingLevel(1.45)
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
     lobby.setRaceQuality(level)
@@ -302,9 +302,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     engine.resize()
     needsRender = true
   }
-  const governor = makeGovernor(setQuality)
+  const forced = Number(query.get('quality')), sharp = sharpSteps(forced >= 1 ? 1 : window.devicePixelRatio)
+  function setSharp(step: number) {
+    engine.setHardwareScalingLevel(1 / sharp[step])
+    needsRender = true
+  }
+  setSharp(sharp.length - 1)
+  const governor = makeGovernor(setQuality, sharp.length - 1, setSharp)
   lobby.setEffects(shaderFx(0))
-  const forced = Number(query.get('quality'))
   if (forced >= 1 && forced <= 3) {
     for (let level = 1; level <= forced; level++) setQuality(level)
   }

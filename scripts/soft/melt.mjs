@@ -3,6 +3,7 @@
 // and rigs stay as they are. node scripts/soft/melt.mjs [name...]
 import { pack } from './pack.mjs'
 import { boxOf, read } from './read.mjs'
+import { rider, singer } from './stars.mjs'
 
 const key = (p) => p.map((v) => Math.round(v * 2e4)).join()
 
@@ -148,6 +149,8 @@ function melt(cluster, { grid = 56, soft = 0.3, most = 0.075, iso = 0.46, fine =
 export function meltModel(from, to, options = {}) {
   const { doc, nodes } = read(from), names = (doc.materials ?? []).map((m, i) => m.name ?? `m${i}`)
   const out = nodes.map((node) => {
+    // People wear the square build; only what they ride is melted.
+    if (options.people?.[node.name]) return { name: node.name, at: node.translation, children: node.children, surfaces: options.people[node.name] }
     // Surfaces keep the order of the source, so that rigs can still name them by number.
     const surfaces = new Map(node.pieces.map((p) => [p.primitive, { material: names[p.material] ?? 'plain', source: p.primitive, positions: [], normals: [], indices: [], from: [], ...(p.paint && { colors: [] }) }]).sort((a, b) => a[0] - b[0]))
     for (const cluster of (options.alone ? node.pieces.map((p) => clusters([p])[0]) : clusters(node.pieces))) {
@@ -171,7 +174,7 @@ export function meltModel(from, to, options = {}) {
 }
 
 const models = {
-  rider: ['club/ninja-lead.glb', 'club/soft/ninja-lead.glb', { grid: 36, alone: true, soft: 0.42, most: 0.16, fine: 0.03 }],
-  singer: ['concert/singer.glb', 'concert/soft/singer.glb', { grid: 34, alone: true, soft: 0.28, most: 0.09, iso: 0.42, fine: 0.03 }],
+  rider: ['club/ninja-lead.glb', 'club/soft/ninja-lead.glb', { grid: 36, alone: true, soft: 0.42, most: 0.16, fine: 0.03, people: rider() }],
+  singer: ['concert/singer.glb', 'concert/soft/singer.glb', { people: singer() }],
 }
 if (process.argv[1]?.endsWith('melt.mjs')) for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(models)) { const t = Date.now(); meltModel(...models[name]); console.log(name, Date.now() - t, 'ms') }

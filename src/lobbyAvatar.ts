@@ -6,7 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { poseDuck } from './character.hot'
 import { color, makeGeometry, vector } from './geometry'
-import { lumpData } from './roundShapes'
+import { lumpData } from './squareShapes'
 
 type Geometry = ReturnType<typeof makeGeometry>
 
@@ -166,7 +166,7 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
     poseDuck(rig, distance, moving, bounce, seconds, detail)
   }
   walk(0, false)
-  // These soft lumps stand in until the sculpted duck arrives, and stay if it never does.
+  // These plain blocks stand in until the finished duck arrives, and stay if it never does.
   if (typeof document !== 'undefined') {
     void import('./softDuck').then(({ mountSoftDuck }) => mountSoftDuck(scene, { shell, neck, eyes, feet }, {
       colors: { feathers, cream, orange, ivory, accent, bill: orange, shade: '#ae4d2c', dark: '#2d252e', straw: '#ffd078' },

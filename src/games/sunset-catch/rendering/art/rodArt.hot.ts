@@ -371,10 +371,10 @@ export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
       const drawY = oy + 47 * px
       const tilt = binocAngle !== undefined ? binocAngle : gullTiltAngle(angle)
       if (angler) {
-        // Crop original angler idle pose 1 (body/head/hat, no rod): SVG (218..258, 52..120) -> atlas (116..196, 64..200)
-        const w = 40 * scale * px
+        // Crop original angler idle pose 1 (body/head/hat, no rod): SVG (206..268, 52..120), as wide as the hat's brim -> atlas (92..216, 64..200)
+        const w = 62 * scale * px
         const h = 68 * scale * px
-        ctx.drawImage(angler, 116, 64, 80, 136, drawX - w * 0.56, drawY - h, w, h)
+        ctx.drawImage(angler, 92, 64, 124, 136, drawX - 34.4 * scale * px, drawY - h, w, h)
       } else {
         // Head/hat/shirt fallback aligned to exact v5 lantern room bounds
         ctx.fillStyle = '#40d1b1'

@@ -58,11 +58,13 @@ async function inspect(path, spec, name) {
       near([material.metallic, material.roughness, material.alpha],
         [specMaterial.metallic, specMaterial.roughness, 1], material.name)
 
-      const indices = mesh.getIndices()
       const positions = mesh.getVerticesData('position')
       const normals = mesh.getVerticesData('normal')
       assert.equal(positions.length, normals.length)
       assert.ok(positions.every(Number.isFinite))
+      // A glTF primitive without an index list draws its corners in order, three to a triangle.
+      const listed = mesh.getIndices()
+      const indices = listed?.length ? listed : Array.from({ length: positions.length / 3 }, (_, corner) => corner)
       assert.equal(indices.length % 3, 0)
       triangles += indices.length / 3
       for (let i = 0; i < normals.length; i += 3) {

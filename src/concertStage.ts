@@ -1,5 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from './peopleShapes'
+import { eggData as squareEgg, loftData as squareLoft } from './squareShapes'
 import { cutData, drumData, eggData, loftData, placed, roundedRect, slabData, type Shape } from './roundShapes'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -184,17 +185,17 @@ function fallbackSinger(scene: Scene, geometry: ReturnType<typeof makeGeometry>,
   function part(name: string, parent: TransformNode, shapes: readonly Shape[], material: StandardMaterial) {
     geometry.surface(name, shapes, material).parent = parent
   }
-  const limb = (rings: Parameters<typeof loftData>[0]) => loftData(rings, { sides: 12, smooth: 3, ends: 0.7 })
+  const limb = (rings: Parameters<typeof loftData>[0]) => squareLoft(rings, { sides: 12, smooth: 3, ends: 0.7 })
   part('concert singer hips', pelvis, [limb([[0, -0.1, 0, 0.15, 0.12], [0, 0, 0, 0.17, 0.13], [0, 0.1, 0, 0.15, 0.115]])], trousers)
   part('concert singer torso', torso, [limb([[0, 0, 0, 0.15, 0.115], [0, 0.18, 0, 0.17, 0.125], [0, 0.38, 0, 0.205, 0.13], [0, 0.49, 0, 0.2, 0.11], [0, 0.55, 0, 0.09, 0.075]])], jacket)
   part('concert singer head', head, [limb([[0, -0.06, 0, 0.055, 0.055], [0, 0, 0, 0.06, 0.06]]), limb([[0, 0, 0.02, 0.07, 0.07], [0, 0.08, 0.005, 0.135, 0.135], [0, 0.17, 0, 0.15, 0.15], [0, 0.27, -0.005, 0.11, 0.115]])], skin)
-  part('concert singer hair', head, [placed(eggData(0.34, 0.24, 0.34), 0, 0.24, -0.03), placed(eggData(0.3, 0.3, 0.16), 0, 0.13, -0.1)], hair)
+  part('concert singer hair', head, [placed(squareEgg(0.34, 0.24, 0.34), 0, 0.24, -0.03), placed(squareEgg(0.3, 0.3, 0.16), 0, 0.13, -0.1)], hair)
   for (const [side, arm, forearm] of [['left', armL, forearmL], ['right', armR, forearmR]] as const) {
     part(`concert singer ${side} arm`, arm, [limb([[0, 0.02, 0, 0.066], [0, -0.16, 0, 0.058], [0, -0.32, 0, 0.05]])], jacket)
-    part(`concert singer ${side} hand`, forearm, [limb([[0, 0, 0, 0.046], [0, -0.2, 0, 0.036]]), placed(eggData(0.085, 0.11, 0.08), 0, -0.26, 0)], skin)
+    part(`concert singer ${side} hand`, forearm, [limb([[0, 0, 0, 0.046], [0, -0.2, 0, 0.036]]), placed(squareEgg(0.085, 0.11, 0.08), 0, -0.26, 0)], skin)
   }
   for (const [side, leg] of [['left', legL], ['right', legR]] as const) part(`concert singer ${side} leg`, leg, [limb([[0, 0, 0, 0.09], [0, -0.4, 0.01, 0.07], [0, -0.78, 0, 0.056]]), limb([[0, -0.82, -0.05, 0.055, 0.04], [0, -0.82, 0.12, 0.05, 0.034]])], trousers)
-  part('concert singer mic', mic, [limb([[0, -0.16, 0, 0.016], [0, 0.04, 0, 0.02]]), placed(eggData(0.065, 0.075, 0.065), 0, 0.075, 0)], chrome)
+  part('concert singer mic', mic, [limb([[0, -0.16, 0, 0.016], [0, 0.04, 0, 0.02]]), placed(squareEgg(0.065, 0.075, 0.065), 0, 0.075, 0)], chrome)
   part('concert singer ribbon', torso, [limb([[0, 0.49, 0.12, 0.03, 0.012], [0, 0.3, 0.14, 0.045, 0.012], [0, 0.12, 0.135, 0.03, 0.01]])], jacket)
   return { root: fallback, joints }
 }
@@ -397,6 +398,8 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
       for (const mesh of asset.meshes) {
         if (!mesh.getTotalVertices()) continue
         mesh.material = vertex
+        // The colours carry an alpha of 1; as a see-through mesh the back hair would be drawn over the face.
+        mesh.hasVertexAlpha = false
         mesh.useVertexColors = true
         mesh.isPickable = false
         mesh.receiveShadows = true

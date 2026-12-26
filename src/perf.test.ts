@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeGovernor, shaderFx } from './perf'
+import { makeGovernor, shaderFx, sharpSteps } from './perf'
 
 describe('shaderFx', () => {
   it('enables everything at level 0', () => {
@@ -46,5 +46,31 @@ describe('governor', () => {
     const governor = makeGovernor((level) => levels.push(level))
     for (let i = 0; i < 2000; i++) governor.frame(60)
     expect(levels).toEqual([1, 2, 3])
+  })
+})
+
+describe('sharpness', () => {
+  it('follows the screen up to two pixels per CSS pixel', () => {
+    expect(sharpSteps(1)).toEqual([1])
+    expect(sharpSteps(Number.NaN)).toEqual([1])
+    expect(sharpSteps(1.25)).toEqual([1, 1.25])
+    expect(sharpSteps(2)).toEqual([1, 1.4, 2])
+    expect(sharpSteps(3)).toEqual([1, 1.4, 2])
+  })
+
+  it('is given up before any effect, and a little earlier', () => {
+    const heard: string[] = []
+    const governor = makeGovernor((level) => heard.push(`level ${level}`), 2, (left) => heard.push(`sharp ${left}`))
+    for (let i = 0; i < 2000; i++) governor.frame(26)
+    expect(heard).toEqual(['sharp 1', 'sharp 0'])
+    for (let i = 0; i < 2000; i++) governor.frame(60)
+    expect(heard).toEqual(['sharp 1', 'sharp 0', 'level 1', 'level 2', 'level 3'])
+  })
+
+  it('stays when the device keeps up', () => {
+    const heard: number[] = []
+    const governor = makeGovernor((level) => heard.push(level), 2, (left) => heard.push(left))
+    for (let i = 0; i < 2000; i++) governor.frame(16.7)
+    expect(heard).toEqual([])
   })
 })

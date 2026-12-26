@@ -41,6 +41,9 @@ export function styleId(label: string) {
 export type StyleField = keyof typeof styles
 export const genders = ['Male', 'Female'] as const
 export type Gender = Lowercase<typeof genders[number]>
+/** `classic` is the club player's own body, `tall` a tall and big one. */
+export const builds = ['classic', 'tall'] as const
+export type Build = typeof builds[number]
 const clothingFields = ['top', 'bottom', 'shoes'] as const
 const clothingGender: Partial<Record<string, Gender>> = {
   bald: 'male', short: 'male', 'side-part': 'male', spiky: 'male', undercut: 'male', 'short-curly': 'male',
@@ -109,7 +112,7 @@ type Swatch = typeof palettes[keyof typeof palettes][number][1]
 export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimColor' | 'bottomColor' | 'shoeColor' | 'dressColor' | 'dressTrimColor'
 export type ToggleField = 'freckles' | 'moustache' | 'beard' | 'backpack'
 
-export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender } &
+export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender; build: Build } &
   Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean>>
 
 export const colorPalettes = {
@@ -120,12 +123,19 @@ export const colorPalettes = {
 } as const
 
 export const defaults: Appearance = Object.freeze({
-  version: 1, original: true, gender: 'male', eyes: 'classic', mouth: 'smile', eyebrows: 'straight',
+  version: 1, original: true, gender: 'male', build: 'classic', eyes: 'classic', mouth: 'smile', eyebrows: 'straight',
   hair: 'short', top: 'badminton-jersey', bottom: 'sports-shorts', shoes: 'sneakers',
   eyewear: 'none', headwear: 'none', dress: 'none', hairAccessory: 'none', skin: '#cb8a5b', hairColor: '#231d29', eyeColor: '#36252d',
   topColor: '#507d75', trimColor: '#e7a94e', dressColor: '#c45054', dressTrimColor: '#e7a94e', bottomColor: '#212b45', shoeColor: '#eee3cd',
   freckles: false, moustache: false, beard: false, backpack: false,
 })
+
+/** The club player in wardrobe pieces: the first change keeps the look one started from. */
+const clubLook: Partial<Appearance> = {
+  top: 'plain-tee', bottom: 'trousers', shoes: 'sneakers', headwear: 'sports-headband', mouth: 'open',
+  skin: '#f8bc95', hairColor: '#674137', topColor: '#507d75', trimColor: '#c45054', bottomColor: '#212b45', shoeColor: '#eee3cd',
+}
+export const customLook = (appearance: Appearance): Appearance => appearance.original ? { ...appearance, ...clubLook, original: false } : appearance
 
 export const detailFields = ['freckles', 'moustache', 'beard', 'backpack'] as const
 const styleFields = Object.keys(styles) as StyleField[]
@@ -133,14 +143,15 @@ const colorFields = Object.keys(colorPalettes) as ColorField[]
 const styleIds = Object.fromEntries(styleFields.map(field => [field, styles[field].map(styleId)])) as Record<StyleField, string[]>
 
 export function normalizeAppearance(value: unknown): Appearance {
-  if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1 ||
-      !('original' in value) || value.original !== false) return defaults
+  if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1 || !('original' in value)) return defaults
 
   const record = value as Record<string, unknown>
+  // The club player keeps its own clothes and may still be tall.
+  if (record.original !== false) return record.original === true && record.build === 'tall' ? { ...defaults, build: 'tall' } : defaults
   // Older looks could use the skirt without a gender field.
   const gender: Gender = record.gender === 'female' || (record.gender === undefined && record.bottom === 'skirt')
     ? 'female' : 'male'
-  const clean = { ...defaults, original: false, gender }
+  const clean = { ...defaults, original: false, gender, build: record.build === 'tall' ? 'tall' as const : 'classic' as const }
   for (const field of styleFields) {
     const id = field === 'hair' ? compatibleHair(record[field], gender) : record[field]
     if (typeof id === 'string' && styleIds[field].includes(id) && (field !== 'dress' || gender === 'female')) clean[field] = id
@@ -165,8 +176,8 @@ export function readAppearance(raw: string | null): Appearance {
   try { return normalizeAppearance(JSON.parse(raw)) } catch { return defaults }
 }
 
-export function randomAppearance(random = Math.random, gender = defaults.gender): Appearance {
-  const next = { ...defaults, original: false, gender }
+export function randomAppearance(random = Math.random, gender = defaults.gender, build = defaults.build): Appearance {
+  const next = { ...defaults, original: false, gender, build }
   for (const field of styleFields) {
     const ids = availableStyles(field, gender).map(styleId)
     next[field] = ids.length ? ids[Math.floor(random() * ids.length)] : defaults[field]
@@ -182,7 +193,7 @@ export function randomAppearance(random = Math.random, gender = defaults.gender)
 
 // Existing presence messages carry this bounded, optional field. Null restores the original.
 export function encodeAppearance(appearance: Appearance): string | null {
-  return appearance.original ? null : JSON.stringify(appearance)
+  return appearance.original && appearance.build === 'classic' ? null : JSON.stringify(appearance)
 }
 
 export function normalizePresenceLook(value: unknown): string | null | undefined {
