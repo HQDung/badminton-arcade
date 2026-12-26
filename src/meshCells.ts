@@ -30,8 +30,9 @@ export function cutIntoCells(mesh: Mesh, size = 32) {
         if (z > z1) z1 = z
       }
     }
-    const long = Math.max(x1 - x0, y1 - y0, z1 - z0), tier = reaches.findIndex(([most]) => long < most)
-    const key = ((Math.floor((x0 + x1) / 2 / size) + 512) * 1024 + Math.floor((z0 + z1) / 2 / size) + 512) * reaches.length + tier
+    // A millimetre of slack: a piece exactly on a border falls on the same side however its corners were summed.
+    const long = Math.max(x1 - x0, y1 - y0, z1 - z0) + 0.001, tier = reaches.findIndex(([most]) => long < most)
+    const key = ((Math.floor(((x0 + x1) / 2 + 0.001) / size) + 512) * 1024 + Math.floor(((z0 + z1) / 2 + 0.001) / size) + 512) * reaches.length + tier
     let cell = cells.get(key)
     if (!cell) cells.set(key, cell = { reach: reaches[tier][1], spans: [], count: 0 })
     cell.spans.push(from, i)
