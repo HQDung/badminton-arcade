@@ -246,6 +246,27 @@ const en = {
     tabsAria: 'Menu sections',
   },
 
+  // --- The circus -----------------------------------------------------------
+  circus: {
+    name: 'Circus',
+    enter: 'Go in',
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs' },
+    how: {
+      juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
+      plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
+      chairs: 'Tower of chairs. Tap or press the space bar to drop the chair when it hangs over the tower.',
+    },
+    stars: (count: number) => `${count} of 3 stars`,
+    leave: 'Leave the circus',
+    toWings: 'Back to the dressing room',
+    soundOn: 'Turn sound on',
+    soundOff: 'Turn sound off',
+    earned: (xu: number) => `You earned ${xu} Xu`,
+    goOn: 'Go on',
+    again: 'Again',
+    failed: 'The circus could not open. Please try again.',
+  },
+
   // --- 1v1 rooms -----------------------------------------------------------
   pvp: {
     title: 'Court 1v1',

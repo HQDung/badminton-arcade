@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { readAppearance } from '../../../characterAppearance'
+import { copyFor } from '../../../i18n'
+import type { CircusOptions, CircusView, Seen } from '../rendering/circus'
+import type { CircusSave } from '../save/circusSave'
+import CircusOverlay, { type CircusOverlayProps } from './CircusOverlay'
+
+let host: HTMLDivElement, root: Root, told: CircusOptions
+const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), again: vi.fn(), home: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
+const text = copyFor.vi, copy = text.circus
+const props = (): CircusOverlayProps => ({ text, look: readAppearance(null), reduced: false, muted: false, save: { stars: {} }, onToggleAudio: vi.fn(), onPassed: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as CircusView } })
+const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, over: false, lesson: null, count: 0, ...seen }))
+const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+const key = (code: string, type = 'keydown', more = {}) => act(async () => { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...more })) })
+async function show(p: CircusOverlayProps) { await act(async () => root.render(<CircusOverlay {...p} />)) }
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.clearAllMocks()
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals() })
+
+it('has a real button on each costume, named with its stars', async () => {
+  const p = { ...props(), save: { stars: { juggling: 2 } } as CircusSave }
+  await show(p); await see({})
+  expect(host.querySelectorAll('.circus-costume')).toHaveLength(3)
+  button(`${copy.acts.juggling}, ${copy.stars(2)}`).click()
+  button(copy.acts.chairs).click()
+  expect(view.choose.mock.calls).toEqual([['juggling'], ['chairs']])
+})
+
+it('goes back one step at a time: from the ring to the room, from the room to the street', async () => {
+  const p = props()
+  await show(p); await see({ place: 'ring', act: 'juggling' })
+  await key('Escape')
+  expect(view.home).toHaveBeenCalledTimes(1)
+  expect(p.onClose).not.toHaveBeenCalled()
+  await see({ place: 'between' }); await key('Escape')
+  expect(p.onClose).not.toHaveBeenCalled()
+  await see({ place: 'wings' }); await key('Escape')
+  expect(p.onClose).toHaveBeenCalledTimes(1)
+})
+
+it('plays with keys: arrows for the hands, and held arrows for the unicycle', async () => {
+  await show(props()); await see({ place: 'ring', act: 'juggling' })
+  await key('ArrowLeft'); await key('ArrowLeft', 'keydown', { repeat: true }); await key('ArrowLeft', 'keyup'); await key('ArrowRight')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'down', x: -1 }], [{ kind: 'down', x: 1 }]])
+  await key('ArrowRight', 'keyup')
+  view.input.mockClear()
+  await see({ place: 'ring', act: 'plates' })
+  await key('KeyD'); await key('KeyD', 'keyup')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'move', x: 1 }], [{ kind: 'move', x: 0 }]])
+})
+
+it('pays once for a passed act and shows what it paid', async () => {
+  const p = props()
+  await show(p); await see({ place: 'ring', act: 'chairs' })
+  await act(async () => told.onPassed('chairs', 3))
+  expect(p.onPassed).toHaveBeenCalledExactlyOnceWith({ stars: { chairs: 3 } }, 20)
+  expect(host.querySelector('.circus-end')).toBeNull()
+  await see({ place: 'ring', act: 'chairs', over: true })
+  expect(host.querySelector('.circus-xu')!.getAttribute('aria-label')).toBe(copy.earned(20))
+  button(copy.goOn).click()
+  expect(view.home).toHaveBeenCalledTimes(1)
+  // A second time in the same visit is a replay.
+  await act(async () => told.onPassed('chairs', 1))
+  expect(p.onPassed).toHaveBeenLastCalledWith({ stars: { chairs: 3 } }, 5)
+})
+
+it('rests when the page is left and counts in when it is back', async () => {
+  await show(props())
+  window.dispatchEvent(new Event('blur'))
+  expect(view.pause).toHaveBeenCalledTimes(1)
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  window.dispatchEvent(new Event('focus'))
+  expect(view.resume).toHaveBeenCalledTimes(1)
+})
+
+it('can always be left, even when the picture cannot be drawn', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const p = { ...props(), mount: () => { throw new Error('no WebGL') } }
+  await show(p)
+  expect(host.querySelector('[role=alert]')!.textContent).toBe(copy.failed)
+  button(copy.leave).click()
+  expect(p.onClose).toHaveBeenCalledTimes(1)
+})

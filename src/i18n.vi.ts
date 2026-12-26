@@ -195,6 +195,26 @@ export const vi: Copy = {
     tabsAria: 'Các mục của menu',
   },
 
+  circus: {
+    name: 'Rạp Xiếc',
+    enter: 'Vào rạp',
+    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế' },
+    how: {
+      juggling: 'Hề tung hứng. Chạm nửa trái hoặc nửa phải khi có món rơi tới tay bên đó, hoặc dùng phím mũi tên trái và phải.',
+      plates: 'Hứng đĩa trên xe một bánh. Kéo ngang, hoặc giữ phím mũi tên, để chạy tới dưới từng chiếc đĩa.',
+      chairs: 'Xếp ghế. Chạm hoặc nhấn phím cách để thả ghế khi nó ở ngay trên tháp.',
+    },
+    stars: (count) => `${count} trên 3 sao`,
+    leave: 'Rời rạp xiếc',
+    toWings: 'Về cánh gà',
+    soundOn: 'Bật tiếng',
+    soundOff: 'Tắt tiếng',
+    earned: (xu) => `Bạn nhận ${xu} Xu`,
+    goOn: 'Diễn tiếp',
+    again: 'Diễn lại',
+    failed: 'Rạp chưa mở được. Bạn thử lại nhé.',
+  },
+
   pvp: {
     title: 'Sân 1v1',
     chip: (code: string) => `Phòng ${code}`,
