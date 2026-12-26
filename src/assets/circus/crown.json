@@ -1,0 +1,151 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.3869999945163727,
+      -0.12950000166893005,
+      -0.3894999921321869
+    ],
+    "max": [
+      9.145500183105469,
+      0.1535000056028366,
+      0.3855000138282776
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2486,
+  "materials": [
+    {
+      "name": "crown #5fa85a",
+      "color": [
+        0.373,
+        0.659,
+        0.353
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crown #ff7fa8",
+      "color": [
+        1,
+        0.498,
+        0.659
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crown #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crown #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crown #8fd0ff",
+      "color": [
+        0.561,
+        0.816,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pink #ff7fa8",
+      "color": [
+        1,
+        0.498,
+        0.659
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pink #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "white #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "white #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "blue #8fd0ff",
+      "color": [
+        0.561,
+        0.816,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "blue #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

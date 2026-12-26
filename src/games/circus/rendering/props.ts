@@ -4,7 +4,7 @@ import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusSha
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { eggData, placed, ringData, type Ring } from '../../../roundShapes'
-import { armchairSeat, barrelLong, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, cannonAxis, crankLength, dartWheelRadius, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
+import { armchairSeat, barrelLong, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, cannonAxis, crankLength, dartWheelRadius, drumHigh, drumWide, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
 const steel = '#c9ced6', rubber = '#3a3142'
@@ -370,6 +370,42 @@ const pool = (): Piece[] => [
   ...count(9, (i) => { const a = i / 9 * tau; return [pebble(cream, Math.sin(a) * 0.7, 0.3, Math.cos(a) * 0.7, 0.16, 0.16, 0.08 + 0.04)] }),
 ]
 
+// --- The seventh night ---
+/** A low round drum an animal sits or lies on, its top at `drumHigh`. */
+const drum = (): Piece[] => [
+  lathe('#c8503f', [[0, drumHigh], [drumWide - 0.05, drumHigh], [drumWide - 0.015, drumHigh - 0.012], [drumWide, drumHigh - 0.045], [drumWide - 0.03, drumHigh - 0.085], [drumWide - 0.02, 0.06], [drumWide, 0.03], [drumWide - 0.02, 0], [0, 0]], 0, 0, 0, 44),
+  lathe(cream, [[0, drumHigh + 0.022], [drumWide - 0.16, drumHigh + 0.022], [drumWide - 0.13, drumHigh + 0.014], [drumWide - 0.115, drumHigh - 0.01], [0, drumHigh - 0.01]], 0, 0, 0, 40),
+  ring(gold, drumWide - 0.01, 0.03, [0, drumHigh - 0.045, 0], [0, 0, 0], 44), ring(gold, drumWide - 0.01, 0.026, [0, 0.03, 0], [0, 0, 0], 44),
+  ...count(12, (i) => { const a = i / 12 * tau; return [pebble(i % 2 ? gold : cream, Math.sin(a) * (drumWide - 0.015), drumHigh / 2 - 0.01, Math.cos(a) * (drumWide - 0.015), 0.14, 0.17, 0.14)] }),
+]
+/** A ball for the nose, with a star on both ends. */
+const noseBall = (hex: string): Piece[] => [
+  { hex, shape: eggData(0.48, 0.48, 0.48, 28) }, ring(cream, 0.235, 0.03, [0, 0, 0], [0, 0, 0], 32),
+  ...([-1, 1] as const).map((s) => pebble(cream, 0, s * 0.222, 0, 0.2, 0.07, 0.2)),
+]
+/** A small flower for a mane, its face along +z. */
+const bloom = (hex: string): Piece[] => [
+  ...count(5, (i) => { const a = i / 5 * tau; return [pebble(hex, Math.sin(a) * 0.085, Math.cos(a) * 0.085, 0, 0.125, 0.125, 0.06)] }), pebble('#ffd45c', 0, 0, 0.028, 0.1, 0.1, 0.07),
+]
+/** A crown of flowers. */
+const crown = (): Piece[] => [
+  ring('#5fa85a', 0.27, 0.036, [0, 0, 0], [0, 0, 0], 32),
+  ...count(8, (i) => { const a = i / 8 * tau, x = Math.sin(a) * 0.28, z = Math.cos(a) * 0.28, hex = ['#ff7fa8', '#ffffff', '#8fd0ff', '#ffd45c'][i % 4]; return [pebble(hex, x, 0.035, z, 0.17, 0.15, 0.17), pebble(i % 4 === 3 ? '#ff7fa8' : '#ffd45c', x * 1.27, 0.045, z * 1.27, 0.07, 0.07, 0.07)] }),
+]
+/** A weight along x, its middle at 0: the bar and the round ends. */
+const weight = (r: number, half: number, hex: string): Piece[] => [
+  bar('#8d93a3', [[-half, 0, 0, 0.034], [half, 0, 0, 0.034]], { sides: 14 }),
+  ...([-1, 1] as const).flatMap((s) => {
+    const { shape } = lathe(hex, [[0, r * 0.42], [r * 0.55, r * 0.41], [r * 0.85, r * 0.32], [r * 0.98, r * 0.14], [r, 0], [r * 0.98, -r * 0.14], [r * 0.85, -r * 0.32], [r * 0.55, -r * 0.41], [0, -r * 0.42]], 0, 0, 0, 36)
+    return [{ hex, shape: placed(shape, s * half, 0, 0, [0, 0, -Math.PI / 2]) }, ring(gold, r * 0.99, 0.028, [s * half, 0, 0], [0, 0, Math.PI / 2], 36), pebble(gold, s * (half + r * 0.42), 0, 0, 0.09, r * 0.62, r * 0.62), ring(gold, 0.05, 0.022, [s * (half - r * 0.5), 0, 0], [0, 0, Math.PI / 2], 18)]
+  }),
+]
+/** What the elephant stands on: a round board, held from below. */
+const loadBoard = (): Piece[] => [
+  lathe('#4f7fd0', [[0, 0.06], [1.02, 0.06], [1.06, 0.045], [1.08, 0.015], [1.06, -0.02], [1, -0.045], [0, -0.05]], 0, 0, 0, 44), ring(gold, 1.075, 0.03, [0, 0.012, 0], [0, 0, 0], 44),
+  ...count(12, (i) => { const a = i / 12 * tau; return [pebble(cream, Math.sin(a) * 1.08, -0.05, Math.cos(a) * 1.08, 0.12, 0.13, 0.12)] }),
+]
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -398,6 +434,9 @@ const shapes = {
   plunger: { plunger: plunger() },
   cannon: { barrel: barrel(), carriage: carriage() },
   jumpcloth: { cloth: jumpCloth(), pool: pool() },
+  seaband: { drum: drum(), red: noseBall('#ff5f7f'), gold: noseBall('#f2b632'), teal: noseBall('#2fb8a8') },
+  crown: { crown: crown(), pink: bloom('#ff7fa8'), white: bloom('#ffffff'), blue: bloom('#8fd0ff') },
+  barbell: { small: weight(0.34, 0.86, '#4a4f63'), big: weight(0.5, 1.05, '#c8503f'), board: loadBoard() },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes
