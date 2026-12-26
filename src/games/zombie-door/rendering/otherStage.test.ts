@@ -16,7 +16,7 @@ vi.mock('../../../doorModels', async (load) => {
 
 import type { ParkPlantId } from '../../../friends'
 import { makeGeometry } from '../../../geometry'
-import { areas, otherX } from '../../../otherSide'
+import { areas, house, otherX } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
 import { createGuard, pick, putDown, ring, type Guard } from '../gameplay/guard'
@@ -77,6 +77,17 @@ it('lets the walls in the way turn see-through, and keeps the ceiling over whoev
   const gone = hidden(new Vector3(otherX - 15.5, 3.6, -26), otherX - 21, -26)
   expect(gone.some(({ low, z0, z1 }) => low < 1 && z0 < -24 && z1 > -28)).toBe(true)
   stage.setEnabled(false)
+})
+
+it('keeps the roofs of the wings and the porch out of the hall', () => {
+  const at = scene.getMeshByName('other house')!.getVerticesData('position')!, poking: string[] = []
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, y, z] = [Math.abs(at[i]), at[i + 1], at[i + 2]]
+    // Beside the columns, over the doors and under the ceiling the hall has bare walls.
+    if (y > 5 && y < 7 && x < house.hall - 0.35 && z > house.outer.z0 + 0.35 && z < house.outer.z1 - 0.35 && x > 4.45) poking.push([at[i], y, z].map((v) => v.toFixed(2)).join(' '))
+    if (y > 5.1 && y < 6.4 && x < 2.4 && x > 1.4 && z > house.outer.z0 + 0.35 && z < house.outer.z0 + 1.5) poking.push([at[i], y, z].map((v) => v.toFixed(2)).join(' '))
+  }
+  expect(poking.slice(0, 5)).toEqual([])
 })
 
 it('brings the sky, the fog and the light back as they were', () => {

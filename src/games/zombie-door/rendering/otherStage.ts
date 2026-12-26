@@ -165,7 +165,8 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   }
   put(() => ground('#6b4a38', -wide, wide, outer.z0, outer.z1), 0, 0.03)
   for (const s of [-1, 1]) {
-    put(() => hipRoof(wide - hall + 1.7, outer.z1 - outer.z0 + 2, 3.6, '#7d4a40'), s * ((wide + hall) / 2 + 0.05), wingHigh + 0.02, middle)
+    // Its inner edge ends in the wall of the hall: any further and the tiles stick out into the room.
+    put(() => hipRoof(wide - hall + 0.9, outer.z1 - outer.z0 + 2, 3.6, '#7d4a40'), s * ((wide + hall) / 2 + 0.45), wingHigh + 0.02, middle)
     put(() => chimney(4.4), s * 13.4, 6.6, -20)
     hides(s < 0 ? -wide - 1 : hall + 0.3, wingHigh - 0.15, outer.z0 - 1.1, s < 0 ? -hall - 0.3 : wide + 1, 11.6, outer.z1 + 1.1)
     yield
@@ -179,7 +180,7 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   put(() => steps(9), 0, 0, porch.z0)
   for (const { x, z } of porchColumns) put(() => column(0.27, porchHigh - 0.1, '#cdbb97', '#a8987a'), x - otherX, 0.12, z)
   put(() => porchFrame(14, porch.z1 - porch.z0 - 0.2), 0, porchHigh, porchZ + 0.05)
-  put(() => hipRoof(15.2, porch.z1 - porch.z0 + 1, 1.5, '#7d4a40'), 0, porchHigh + 0.68, porchZ)
+  put(() => hipRoof(15.2, porch.z1 - porch.z0 + 0.5, 1.5, '#7d4a40'), 0, porchHigh + 0.68, porchZ - 0.25)
   hides(-7.7, 0.2, porch.z0 - 0.6, 7.7, 7.4, outer.z0 - 0.31)
   put(bellHook, bellAt.x - otherX, 2, bellAt.z)
   put(() => [bar('#2c2e34', [[0, 2.9, 0, 0.012], [0, porchHigh, 0, 0.012]])], bellAt.x - otherX, 0, bellAt.z)
