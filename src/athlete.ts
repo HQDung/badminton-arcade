@@ -596,7 +596,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   function setAppearance(next?: Appearance) {
     if (!blockFox || appearance === next) return
     appearance = next
-    if (!awaiting) dress(next)
+    if (!awaiting) {
+      dress(next)
+      refreshAppearance()
+    }
   }
 
   /** While its own model is on the way nobody stands here: the procedural figure is another character, and must not flash by first. */
@@ -604,7 +607,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (awaiting === on) return
     awaiting = on
     for (const node of standIn) node.setEnabled(!on)
-    if (!on && !tun && appearance) dress(appearance)
+    if (!on && !tun && appearance) {
+      dress(appearance)
+      refreshAppearance()
+    }
   }
 
   function dress(next?: Appearance) {
