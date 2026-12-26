@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { callOff, canStand, createGuard, drop, keep, lampCount, lift, mostPosts, news, pick, putDown, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { callOff, canStand, createGuard, drop, keep, lampCount, lift, mostPosts, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -179,12 +179,12 @@ describe('what each of them does', () => {
     expect(lost(foes)[9]).toBe(0)
   })
 
-  it.each([[1, 3], [2, 4], [3, 5]] as const)('chilli at %i hearts burns a line for %i seconds', (hearts, seconds) => {
-    const { g, foes, post } = range('ot', hearts, [[3, 0], [7.5, 0], [5, 1], [-3, 0], [9, 0]])
+  it.each([[1, 3], [2, 4], [3, 5]] as const)('chilli at %i hearts burns a ring of three metres round it for %i seconds', (hearts, seconds) => {
+    const { g, foes, post } = range('ot', hearts, [[2.8, 0], [-2.8, 0], [0, -2.8], [1, 1], [3.3, 0], [0, 3.3]])
     run(g, 0.3)
     post.wait = 99
     run(g, 6)
-    expect(lost(foes)).toEqual([seconds, seconds, 0, 0, 0])
+    expect(lost(foes)).toEqual([seconds, seconds, seconds, seconds, 0, 0])
   })
 
   it.each([[1, 2], [2, 3], [3, 4]] as const)('durian at %i hearts stops everybody within %i metres for two seconds', (hearts, wide) => {
@@ -201,15 +201,32 @@ describe('what each of them does', () => {
     expect(foes[0].x).not.toBe(x)
   })
 
-  it.each([1, 2, 3] as const)('banana at %i hearts hits as many on the way home as on the way out', (hearts) => {
-    const { g, foes, post } = range('chuoi', hearts, [[2, 0], [3.5, 0.3], [5, -0.3], [6.5, 0], [3, 2]])
+  it.each([1, 2, 3] as const)('banana at %i hearts flies round it, and round again the other way, hitting as many each time', (hearts) => {
+    // All four sides at the same distance, then one far inside the ring it flies and one outside.
+    const { g, foes, post } = range('chuoi', hearts, [[4, 0], [0, -4], [-4, 0], [0, 4], [1, 0.5], [5.6, 0]])
+    Object.assign(foes[4], { far: 99 })
     run(g, 0.3)
     post.wait = 99
-    run(g, 0.7)
+    while (!g.shots[0].back) run(g, 1 / 60)
     expect(lost(foes).reduce((a, b) => a + b, 0)).toBe(hearts)
-    run(g, 2)
+    run(g, 4)
     expect(lost(foes).reduce((a, b) => a + b, 0)).toBe(hearts * 2)
-    expect(lost(foes)[4]).toBe(0)
+    expect(g.shots.some((shot) => shot.on)).toBe(false)
+    expect(lost(foes).slice(4)).toEqual([0, 0])
+  })
+
+  it('banana reaches whoever stands behind it, and misses nobody on a slow phone', () => {
+    const { g, foes, post } = range('chuoi', 3, [[4, 0], [-4, 0], [0, 4]])
+    for (let t = 0; t < 5; t += 0.1) { stepGuard(g, 0.1); post.wait = 99 }
+    expect(lost(foes)).toEqual([2, 2, 2])
+  })
+
+  it.each([['duaHau', 7], ['chomChom', 6], ['chuoi', 5], ['ot', 3]] as const)('%s touches nobody beyond its own circle of %i metres', (id, wide) => {
+    expect(reachOf(id, 3)).toBe(wide)
+    // One at the very edge draws it out; the others stand just beyond, close to the first.
+    const { g, foes } = range(id, 3, [[wide - 0.1, 0], [wide + 0.2, 0.2], [wide + 0.3, -0.3]])
+    run(g, 6)
+    foes.forEach((f, i) => expect(f.hp < 40 || f.linked > 0, `${id} ${i}`).toBe(i === 0))
   })
 
   it.each([[1, 3], [2, 4], [3, 5]] as const)('rambutan at %i hearts sticks %i together, and hurting one hurts them all', (hearts, bunch) => {

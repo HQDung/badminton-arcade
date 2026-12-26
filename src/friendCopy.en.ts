@@ -2,11 +2,11 @@
 import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyEn: Record<FriendId, FriendCopy> = {
-  'plant:duaHau': { name: 'Watermelon', skill: 'Three-way burst', effect: 'Bursts into pieces that hit whoever stands around.', levels: ['3 pieces', '5 pieces', '7 pieces'] },
-  'plant:ot': { name: 'Chilli', skill: 'Fire trail', effect: 'Sets a straight line in front alight.', levels: ['3 seconds', '4 seconds', '5 seconds'] },
-  'plant:sauRieng': { name: 'Durian', skill: 'Stunning stink', effect: 'Zombies nearby stop and hold their noses.', levels: ['close around', 'wider', 'widest'] },
-  'plant:chuoi': { name: 'Banana', skill: 'There and back', effect: 'Hits on the way out, and again on the way home.', levels: ['1 zombie each way', '2 zombies', '3 zombies'] },
-  'plant:chomChom': { name: 'Rambutan', skill: 'Sticky bunch', effect: 'Sticks zombies together, so hitting one hurts them all.', levels: ['3 zombies', '4 zombies', '5 zombies'] },
+  'plant:duaHau': { name: 'Watermelon', skill: 'Three-way burst', effect: 'Flies at a zombie within 7 m and bursts.', levels: ['3 pieces', '5 pieces', '7 pieces'] },
+  'plant:ot': { name: 'Chilli', skill: 'Ring of fire', effect: 'Burns everything within 3 m of it.', levels: ['3 seconds', '4 seconds', '5 seconds'] },
+  'plant:sauRieng': { name: 'Durian', skill: 'Stunning stink', effect: 'Zombies round it stop and hold their noses.', levels: ['within 2 m', 'within 3 m', 'within 4 m'] },
+  'plant:chuoi': { name: 'Banana', skill: 'Round and back', effect: 'Flies a ring round it, then back again, up to 5 m off.', levels: ['1 zombie each round', '2 zombies', '3 zombies'] },
+  'plant:chomChom': { name: 'Rambutan', skill: 'Sticky bunch', effect: 'Sticks zombies within 6 m together to share every hit.', levels: ['3 zombies', '4 zombies', '5 zombies'] },
   'plant:sen': { name: 'Lotus', skill: 'Light drops', effect: 'Makes drops of light to grow more plants.', levels: ['1 drop', '2 drops', '3 drops'] },
   'plant:acacia': { name: 'Acacia', skill: 'Wide shade', effect: 'Covers the friends around it from anything thrown.', levels: ['covers 2 friends', '4 friends', '6 friends'] },
   'plant:co': { name: 'Savanna grass', skill: 'Out of sight', effect: 'Zombies cannot see the plant behind it.', levels: ['hides 1 plant', '2 plants', '4 plants'] },

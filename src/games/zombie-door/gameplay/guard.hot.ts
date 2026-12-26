@@ -20,10 +20,11 @@ const everyOther = 2
 const tired = 3
 // A push of one metre, as the speed it starts with: it wears off by e^-7t.
 const metre = 7
-const bananaFar = 8
-const bananaTime = 0.9
-const fireLong = 8
-const fireHalf = 0.6
+// The banana's speed, how far it starts before whoever it is thrown at, and the part of a round it takes to get out there.
+const bananaFast = 16
+const bananaLead = 1
+const bananaOut = 0.14
+const bananaHits = 0.8
 
 const away = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
 /** The short way round from one heading to another. */
@@ -153,16 +154,18 @@ function throwFruit(g: Guard, post: Post, foe: Foe) {
   for (let i = 0; i < g.shots.length; i++) {
     const shot = g.shots[i]
     if (shot.on) continue
-    const x = foe.x - post.x, z = foe.z - post.z, d = Math.sqrt(x * x + z * z) || 1, far = post.id === 'chuoi' ? bananaFar : d
+    const x = foe.x - post.x, z = foe.z - post.z, d = Math.sqrt(x * x + z * z) || 1
     shot.on = true
     shot.id = post.id
     shot.hearts = post.hearts
     shot.x0 = shot.x = post.x
     shot.z0 = shot.z = post.z
-    shot.x1 = post.x + x / d * far
-    shot.z1 = post.z + z / d * far
+    shot.x1 = foe.x
+    shot.z1 = foe.z
+    shot.wide = Math.max(1, d)
+    shot.turn = Math.atan2(z, x) - bananaLead
     shot.t = 0
-    shot.long = post.id === 'chuoi' ? bananaTime : 0.35 + d * 0.055
+    shot.long = post.id === 'chuoi' ? Math.PI * 2 * shot.wide / bananaFast : 0.35 + d * 0.055
     shot.back = false
     shot.left = post.hearts
     shot.met = 0
@@ -170,15 +173,14 @@ function throwFruit(g: Guard, post: Post, foe: Foe) {
   }
 }
 
-function light(g: Guard, post: Post, foe: Foe) {
+function light(g: Guard, post: Post) {
   let into = 0
   for (let i = 0; i < g.fires.length; i++) if (!g.fires[i].on) into = i
-  const fire = g.fires[into], x = foe.x - post.x, z = foe.z - post.z, d = Math.sqrt(x * x + z * z) || 1
+  const fire = g.fires[into]
   fire.on = true
   fire.x = post.x
   fire.z = post.z
-  fire.dx = x / d
-  fire.dz = z / d
+  fire.wide = reachOf(post.id, post.hearts)
   fire.left = 2 + post.hearts
 }
 
@@ -191,7 +193,7 @@ function stink(g: Guard, post: Post) {
 }
 
 function every(post: Post) {
-  return post.id === 'duaHau' ? 2.4 : post.id === 'ot' ? 6 : post.id === 'sauRieng' ? 5 : post.id === 'chuoi' ? 2.6 : post.id === 'chomChom' ? 4 : 9
+  return post.id === 'duaHau' ? 2.4 : post.id === 'ot' ? 6 : post.id === 'sauRieng' ? 5 : post.id === 'chuoi' ? 3 : post.id === 'chomChom' ? 4 : 9
 }
 
 function stepPosts(g: Guard, dt: number) {
@@ -218,18 +220,19 @@ function stepPosts(g: Guard, dt: number) {
     post.act = 0
     post.aimX = foe.x
     post.aimZ = foe.z
-    if (post.id === 'ot') light(g, post, foe)
+    if (post.id === 'ot') light(g, post)
     else if (post.id === 'sauRieng') stink(g, post)
     else throwFruit(g, post, foe)
   }
 }
 
-/** The nearest to where a fruit came down that it has not touched yet. */
+/** The nearest to a fruit that it has not touched yet, of those inside the circle of the friend who threw it. */
 function nearest(g: Guard, shot: Shot, within: number) {
+  const reach = reachOf(shot.id, shot.hearts)
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(shot.x, shot.z, foe.x, foe.z)
-    if (!foe.on || foe.hp <= 0 || shot.met & 1 << i || d > best) continue
+    if (!foe.on || foe.hp <= 0 || shot.met & 1 << i || d > best || away(shot.x0, shot.z0, foe.x, foe.z) > reach) continue
     best = d
     found = i
   }
@@ -237,30 +240,46 @@ function nearest(g: Guard, shot: Shot, within: number) {
   return found
 }
 
+/** The banana on its way round: out from its friend, once round, and back to it at the end of the second round. */
+function goRound(g: Guard, shot: Shot, dt: number) {
+  // In short steps, so that it passes nobody by when the frames are few.
+  const steps = Math.ceil(dt * bananaFast / 0.5)
+  for (let n = 0; n < steps; n++) {
+    shot.t += dt / steps
+    const k = Math.min(1, shot.t / shot.long), way = shot.back ? 1 - k : k, a = shot.turn + way * Math.PI * 2, far = shot.wide * Math.min(1, (shot.back ? 1 - k : k) / bananaOut)
+    shot.x = shot.x0 + Math.cos(a) * far
+    shot.z = shot.z0 + Math.sin(a) * far
+    if (shot.left > 0) {
+      const hit = nearest(g, shot, bananaHits)
+      if (hit >= 0) {
+        hurt(g, g.foes[hit], 1)
+        shot.left--
+      }
+    }
+    if (k < 1) continue
+    if (shot.back) {
+      shot.on = false
+      return
+    }
+    shot.back = true
+    shot.t = 0
+    shot.left = shot.hearts
+    shot.met = 0
+  }
+}
+
 function stepShots(g: Guard, dt: number) {
   for (let i = 0; i < g.shots.length; i++) {
     const shot = g.shots[i]
     if (!shot.on) continue
-    shot.t += dt
-    const k = Math.min(1, shot.t / shot.long), way = shot.back ? 1 - k : k
-    shot.x = shot.x0 + (shot.x1 - shot.x0) * way
-    shot.z = shot.z0 + (shot.z1 - shot.z0) * way
     if (shot.id === 'chuoi') {
-      if (shot.left > 0) {
-        const hit = nearest(g, shot, 0.8)
-        if (hit >= 0) {
-          hurt(g, g.foes[hit], 1)
-          shot.left--
-        }
-      }
-      if (k < 1) continue
-      if (shot.back) shot.on = false
-      shot.back = true
-      shot.t = 0
-      shot.left = shot.hearts
-      shot.met = 0
+      goRound(g, shot, dt)
       continue
     }
+    shot.t += dt
+    const k = Math.min(1, shot.t / shot.long)
+    shot.x = shot.x0 + (shot.x1 - shot.x0) * k
+    shot.z = shot.z0 + (shot.z1 - shot.z0) * k
     if (k < 1) continue
     shot.on = false
     const melon = shot.id === 'duaHau'
@@ -282,8 +301,8 @@ function burn(g: Guard, dt: number) {
     fire.left -= heat
     if (fire.left <= 0) fire.on = false
     for (let k = 0; k < g.foes.length; k++) {
-      const foe = g.foes[k], x = foe.x - fire.x, z = foe.z - fire.z, along = x * fire.dx + z * fire.dz, off = x * fire.dz - z * fire.dx
-      if (!foe.on || along < 0 || along > fireLong || off > fireHalf || off < -fireHalf) continue
+      const foe = g.foes[k]
+      if (!foe.on || away(fire.x, fire.z, foe.x, foe.z) > fire.wide) continue
       if (foe.linked > 0) bunch = Math.max(bunch, heat)
       else foe.hp -= heat
       foe.hurt = Math.min(foe.hurt, 0.12)

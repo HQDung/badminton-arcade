@@ -2,11 +2,11 @@
 import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyVi: Record<FriendId, FriendCopy> = {
-  'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Vỡ ra, văng vào zombie đứng quanh.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
-  'plant:ot': { name: 'Ớt', skill: 'Vệt lửa', effect: 'Cháy một đường thẳng trước mặt.', levels: ['3 giây', '4 giây', '5 giây'] },
-  'plant:sauRieng': { name: 'Sầu riêng', skill: 'Mùi choáng', effect: 'Zombie quanh đó đứng bịt mũi.', levels: ['ngay quanh đó', 'rộng hơn', 'rộng nhất'] },
-  'plant:chuoi': { name: 'Chuối', skill: 'Bay vòng', effect: 'Trúng lúc bay đi, trúng thêm lúc bay về.', levels: ['trúng 1 con mỗi lượt', '2 con', '3 con'] },
-  'plant:chomChom': { name: 'Chôm chôm', skill: 'Dính chùm', effect: 'Dính ba con lại, đánh một con đau cả ba.', levels: ['dính 3 con', '4 con', '5 con'] },
+  'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Ném tới zombie trong vòng 7 m rồi vỡ ra.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
+  'plant:ot': { name: 'Ớt', skill: 'Vòng lửa', effect: 'Đốt cháy cả vòng 3 m quanh nó.', levels: ['3 giây', '4 giây', '5 giây'] },
+  'plant:sauRieng': { name: 'Sầu riêng', skill: 'Mùi choáng', effect: 'Zombie quanh nó đứng bịt mũi.', levels: ['vòng 2 m', 'vòng 3 m', 'vòng 4 m'] },
+  'plant:chuoi': { name: 'Chuối', skill: 'Bay vòng', effect: 'Bay một vòng quanh nó rồi bay ngược lại, tới 5 m.', levels: ['trúng 1 con mỗi vòng', '2 con', '3 con'] },
+  'plant:chomChom': { name: 'Chôm chôm', skill: 'Dính chùm', effect: 'Dính zombie trong vòng 6 m thành chùm, đau chung.', levels: ['dính 3 con', '4 con', '5 con'] },
   'plant:sen': { name: 'Sen', skill: 'Nhả sáng', effect: 'Sinh giọt sáng để trồng cây khác.', levels: ['1 giọt', '2 giọt', '3 giọt'] },
   'plant:acacia': { name: 'Cây keo', skill: 'Tán dù', effect: 'Che các bạn đứng quanh nó, đồ zombie ném không tới.', levels: ['che 2 bạn', '4 bạn', '6 bạn'] },
   'plant:co': { name: 'Cỏ savan', skill: 'Che mắt', effect: 'Zombie không thấy cây đứng sau nó.', levels: ['che 1 cây', '2 cây', '4 cây'] },

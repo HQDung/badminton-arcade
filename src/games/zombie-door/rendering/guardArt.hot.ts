@@ -15,7 +15,7 @@ export type GuardArt = {
   all: Layer[]
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
   zombies: { thuong: ZombieLayers; toc: ZombieLayers }
-  drop: Layer; free: Layer; taken: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
+  drop: Layer; free: Layer; taken: Layer; zone: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
   was: Uint8Array; seenX: Float32Array; seenZ: Float32Array; walked: Float32Array; flying: Uint8Array
@@ -27,6 +27,8 @@ export type GuardArt = {
 const zombieSize = 1.08
 const fruitSize = 0.55
 const friendSize = 1
+export const ringFlames = 22
+export const innerFlames = 9
 
 /** Turned by yaw, then pitch, then roll, evenly scaled. */
 function put(layer: Layer, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number) {
@@ -141,6 +143,9 @@ function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
     if (!art.reduced && Math.floor(t * 0.5) !== Math.floor((t - dt * 2.4) * 0.5)) scatter(art.dreams, post.x, y + 1.1, post.z, 1, 0.12, 0.6, 1.5)
     return
   }
+  // Its circle, while another is being placed or one stands beside it to take it up.
+  const mx = post.x - g.me.x, mz = post.z - g.me.z
+  if (g.carrying || g.phase === 'calm' && mx * mx + mz * mz < 2.25) put(art.cover, post.x, y + 0.045, post.z, 0, 0, 0, reachOf(post.id, post.hearts))
   // It leans back, then throws itself forward.
   const go = a < 0.36 ? Math.sin(a / 0.36 * Math.PI) : 0, size = friendSize * (1 + go * 0.08)
   drawPlant(art.plants[post.id], post.id, post.x, y, post.z, post.yaw + Math.PI, go * 0.3, 0, size, art.reduced ? 0 : Math.sin(t) * 0.025)
@@ -170,9 +175,11 @@ function drawFires(art: GuardArt, g: Guard) {
     const fire = g.fires[i]
     if (!fire.on) continue
     const low = Math.min(1, fire.left * 2)
-    for (let k = 0; k < 16; k++) {
-      const far = 0.7 + k * 0.48, off = Math.sin(k * 2.3) * 0.34, x = fire.x + fire.dx * far + fire.dz * off, z = fire.z + fire.dz * far - fire.dx * off
-      put(art.flame, x, otherGround(x, z), z, k, 0, Math.sin(t * 8 + k) * 0.12, Math.max(0.001, low * (0.8 + 0.25 * Math.sin(t * 11 + k * 1.9))))
+    // A ring at the very edge of what burns, and a looser one half way in.
+    for (let k = 0; k < ringFlames + innerFlames; k++) {
+      const inner = k >= ringFlames, a = (inner ? (k - ringFlames + 0.5) / innerFlames : k / ringFlames) * Math.PI * 2, far = fire.wide * (inner ? 0.52 : 0.96) + Math.sin(k * 2.3) * 0.12
+      const x = fire.x + Math.cos(a) * far, z = fire.z + Math.sin(a) * far
+      put(art.flame, x, otherGround(x, z), z, k, 0, Math.sin(t * 8 + k) * 0.12, Math.max(0.001, low * (inner ? 0.6 : 0.85) * (0.95 + 0.25 * Math.sin(t * 11 + k * 1.9))))
     }
   }
 }
@@ -185,7 +192,10 @@ function drawCarried(art: GuardArt, g: Guard) {
   for (let i = 0; i < g.mates.length; i++) if (g.mates[i].id === id) hearts = g.mates[i].hearts
   drawPlant(art.held[id], id, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize, art.reduced ? 0 : Math.sin(art.time * 3) * 0.02)
   put(mark, x, y + 0.06, z, 0, 0, 0, 0.62)
-  put(mark, x, y + 0.05, z, 0, 0, 0, reachOf(id, hearts))
+  // The whole circle it will look after, exactly as far as it works.
+  const wide = reachOf(id, hearts)
+  put(mark, x, y + 0.05, z, 0, 0, 0, wide)
+  put(art.zone, x, y + 0.04, z, 0, 0, 0, wide)
 }
 
 /** Whether the lights of a place are on: they blink when its lamp is bitten, and flicker while somebody lights it again. */

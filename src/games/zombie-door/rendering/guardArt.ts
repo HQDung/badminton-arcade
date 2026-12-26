@@ -10,7 +10,7 @@ import { bar, pebble, spun } from '../../../itemShapes'
 import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
 import { mostFoes, mostPosts } from '../gameplay/guard'
-import type { Bits, GuardArt, Layer, PlantLayers, ZombieLayers } from './guardArt.hot'
+import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
 
 type Geometry = ReturnType<typeof makeGeometry>
 const flying = 12
@@ -45,18 +45,18 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   }
   const friends = (held: boolean) => Object.fromEntries(parkPlantIds.map((id) => [id, friend(id, held)])) as Record<ParkPlantId, PlantLayers>
   const zombie = (name: 'zombie' | 'zombie-toc') => Object.fromEntries(Object.entries(models[name]).map(([group, shape]) => [group, layer(`${name} ${group}`, shape, mostFoes)])) as ZombieLayers
-  // A shadow is darkest under the feet and gone at its edge.
-  const shade = (() => {
-    const sides = 20, shape: ColoredShape = { positions: [0, 0, 0], normals: [0, 1, 0], colors: [0.04, 0.09, 0.09, 0.5], indices: [] }
-    for (const [k, [far, dark]] of ([[0.55, 0.3], [1, 0]] as const).entries()) for (let i = 0; i < sides; i++) {
+  // A flat round patch: how dark it is in the middle, then further out, step by step.
+  const patch = (name: string, most: number, hex: string, [red, green, blue]: readonly [number, number, number], sides: number, middle: number, steps: readonly (readonly [far: number, dark: number])[]) => {
+    const shape: ColoredShape = { positions: [0, 0, 0], normals: [0, 1, 0], colors: [red, green, blue, middle], indices: [] }
+    for (const [k, [far, dark]] of steps.entries()) for (let i = 0; i < sides; i++) {
       const a = i / sides * Math.PI * 2, next = (i + 1) % sides, here = 1 + k * sides, inner = here - sides
       shape.positions.push(Math.cos(a) * far, 0, Math.sin(a) * far)
       shape.normals.push(0, 1, 0)
-      shape.colors.push(0.04, 0.09, 0.09, dark)
+      shape.colors.push(red, green, blue, dark)
       if (k) shape.indices.push(inner + i, inner + next, here + i, inner + next, here + next, here + i)
       else shape.indices.push(0, here + next, here + i)
     }
-    const made = layer('shade', shape, mostFoes + mostPosts, '#0b1818')
+    const made = layer(name, shape, most, hex)
     made.mesh.setVerticesData('color', shape.colors)
     made.mesh.hasVertexAlpha = true
     const paint = made.mesh.material as ReturnType<Geometry['paint']>
@@ -64,17 +64,20 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     paint.disableDepthWrite = true
     paint.zOffset = -1
     return made
-  })()
-  const ring = (name: string, hex: string) => {
-    const made = glowing(name, [{ hex: '#ffffff', shape: ringData(1, 0.022, 48) }], 2, hex)
-    made.mesh.visibility = 0.85
+  }
+  // A shadow is darkest under the feet and gone at its edge; the circle of a friend is fullest at its rim.
+  const shade = patch('shade', mostFoes + mostPosts, '#0b1818', [0.04, 0.09, 0.09], 20, 0.5, [[0.55, 0.3], [1, 0]])
+  const zone = patch('zone', 1, '#ffe9a8', [1, 0.91, 0.66], 64, 0.06, [[0.6, 0.1], [1, 0.3]])
+  const ring = (name: string, hex: string, most = 2, seen = 0.85) => {
+    const made = glowing(name, [{ hex: '#ffffff', shape: ringData(1, 0.012, 64) }], most, hex)
+    made.mesh.visibility = seen
     return made
   }
   return {
-    all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade,
+    all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: ring('cover', '#fff4d0', mostPosts, 0.4),
     drop: glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 24, '#ffd45c'),
     free: ring('free', '#9fe08a'), taken: ring('taken', '#ff7a5c'),
-    flame: glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], 48, '#ff8a3d'),
+    flame: glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], 3 * (ringFlames + innerFlames), '#ff8a3d'),
     puff: glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + 36, '#c9cf5a'),
     knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
     leaves: bits('leaves', [bar('#8fae4a', [[0, 0, -0.13, 0.01, 0.01], [0, 0.03, 0, 0.075, 0.015], [0, 0, 0.13, 0.01, 0.01]], { sides: 6 })], 96, 6),
