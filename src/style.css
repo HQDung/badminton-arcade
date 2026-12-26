@@ -2846,7 +2846,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
   .arcade .city-atlas-sheet { width: 60%; flex: none; }
-  .arcade .over-atlas .city-atlas-sheet { width: min(60%, calc((100dvh - 96px) * .95)); }
   .arcade .city-atlas-side { display: flex; flex-direction: column; flex: 1; min-width: 0; position: sticky; top: 0; }
   .arcade .city-atlas .city-atlas-card { position: static; grid-template-columns: 1fr auto; border-radius: 0 0 0 18px; }
   .arcade .city-atlas-card > img { display: none; }

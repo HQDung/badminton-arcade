@@ -496,8 +496,8 @@ describe('the places to hold', () => {
 })
 
 describe('a whole level', () => {
-  it('every wave ends, whoever stands in the doors', () => {
-    for (const level of levels) for (let seed = 1; seed <= 20; seed++) {
+  it.each(levels)('every wave of level $id ends, whoever stands in the doors', (level) => {
+    for (let seed = 1; seed <= 20; seed++) {
       const g = createGuard(rich(level), all, seed)
       const at = [[0, -33], [0, -36], [0, -15], [0, -12], [-11, -24.2], [11, -14.6]]
       all.forEach(({ id }, i) => { pick(g, id); putDown(g, otherX + at[i][0], at[i][1], 0) })
