@@ -92,6 +92,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
 | `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
+| `src/assets/door/soft/` | cây. quả. zombie. ná và cánh cửa | 10 | 1.119.384 | `node scripts/soft/door.mjs [tên ...]` |
 
 - Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
 - Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/cemeterySpiritParts.ts` và `src/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
@@ -293,6 +294,21 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
 - Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) và ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) chụp từ chính model trong `src/assets/safari/soft/`. Đổi model thì chụp lại bằng trang `scripts/model-pictures/index.html`. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
+
+### Cửa Bên Kia · Cây, quả, zombie, ná và cửa
+
+Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Hình gốc của mọi model nằm ở `src/doorShapes.ts`, chuyển từ bản mẫu đã duyệt; `node scripts/make-door-forma.mjs [tên ...]` ghi file Forma, spec và GLB. Các nhóm cử động đặt cách nhau 12 m theo trục x. Thiếu file nào thì game dùng chính hình trong code đó.
+
+- [duaHau.forma](../src/assets/door/forma/duaHau.forma) → [spec](../src/assets/door/duaHau.json) → [duaHau.glb](../src/assets/door/duaHau.glb): 209.168 byte, 3.898 tam giác, 13 vật liệu. Dưa hấu.
+- [ot.forma](../src/assets/door/forma/ot.forma) → [spec](../src/assets/door/ot.json) → [ot.glb](../src/assets/door/ot.glb): 136.384 byte, 2.350 tam giác, 12 vật liệu. Ớt.
+- [sauRieng.forma](../src/assets/door/forma/sauRieng.forma) → [spec](../src/assets/door/sauRieng.json) → [sauRieng.glb](../src/assets/door/sauRieng.glb): 262.536 byte, 5.242 tam giác, 15 vật liệu. Sầu riêng.
+- [chuoi.forma](../src/assets/door/forma/chuoi.forma) → [spec](../src/assets/door/chuoi.json) → [chuoi.glb](../src/assets/door/chuoi.glb): 93.548 byte, 1.676 tam giác, 13 vật liệu. Chuối.
+- [chomChom.forma](../src/assets/door/forma/chomChom.forma) → [spec](../src/assets/door/chomChom.json) → [chomChom.glb](../src/assets/door/chomChom.glb): 344.460 byte, 6.246 tam giác, 14 vật liệu. Chôm chôm.
+- [sen.forma](../src/assets/door/forma/sen.forma) → [spec](../src/assets/door/sen.json) → [sen.glb](../src/assets/door/sen.glb): 140.600 byte, 2.448 tam giác, 11 vật liệu. Sen.
+- [zombie.forma](../src/assets/door/forma/zombie.forma) → [spec](../src/assets/door/zombie.json) → [zombie.glb](../src/assets/door/zombie.glb): 485.448 byte, 8.602 tam giác, 34 vật liệu. Zombie thường.
+- [zombie-toc.forma](../src/assets/door/forma/zombie-toc.forma) → [spec](../src/assets/door/zombie-toc.json) → [zombie-toc.glb](../src/assets/door/zombie-toc.glb): 485.448 byte, 8.602 tam giác, 34 vật liệu. Zombie áo đỏ sẫm.
+- [sling.forma](../src/assets/door/forma/sling.forma) → [spec](../src/assets/door/sling.json) → [sling.glb](../src/assets/door/sling.glb): 97.264 byte, 1.964 tam giác, 3 vật liệu. Ná.
+- [door.forma](../src/assets/door/forma/door.forma) → [spec](../src/assets/door/door.json) → [door.glb](../src/assets/door/door.glb): 53.368 byte, 896 tam giác, 6 vật liệu. Cánh cửa.
 
 ## Goku R1
 

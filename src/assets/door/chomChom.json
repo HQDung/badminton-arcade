@@ -1,0 +1,181 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.6845206618309021,
+      -0.47011855244636536,
+      -0.7391698956489563
+    ],
+    "max": [
+      24.254131317138672,
+      1.5299206972122192,
+      0.7090685963630676
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 6246,
+  "materials": [
+    {
+      "name": "plant #5b3d2c",
+      "color": [
+        0.357,
+        0.239,
+        0.173
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #6e4b34",
+      "color": [
+        0.431,
+        0.294,
+        0.204
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #7a5a3c",
+      "color": [
+        0.478,
+        0.353,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #3f8a3c",
+      "color": [
+        0.247,
+        0.541,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #57a548",
+      "color": [
+        0.341,
+        0.647,
+        0.282
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #6fba52",
+      "color": [
+        0.435,
+        0.729,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fruit #d8363f",
+      "color": [
+        0.847,
+        0.212,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fruit #e9a04a",
+      "color": [
+        0.914,
+        0.627,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fruit #ef5a4a",
+      "color": [
+        0.937,
+        0.353,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #fffdf4",
+      "color": [
+        1,
+        0.992,
+        0.957
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #1f2030",
+      "color": [
+        0.122,
+        0.125,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #3a2430",
+      "color": [
+        0.227,
+        0.141,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #5a2430",
+      "color": [
+        0.353,
+        0.141,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}
