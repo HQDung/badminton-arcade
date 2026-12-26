@@ -1,7 +1,66 @@
+.sheet.casilo-sheet {
+  --m-tint: linear-gradient(rgba(74, 42, 99, 0.76), rgba(91, 47, 94, 0.74) 45%, rgba(47, 33, 69, 0.87));
+  --m-soft: blur(14px) saturate(1.1);
+  --m-fill: rgba(255, 255, 255, 0.16);
+  --m-press: rgba(255, 255, 255, 0.26);
+  --m-ink-2: rgba(255, 255, 255, 0.84);
+  --m-gold: #ffd45c;
+  --m-go: #f2583c;
+  --w-navy: #1d2b4a;
+  --w-disc: rgba(29, 43, 74, 0.5);
+  --w-gold: #ffd45c;
+  --w-mint: #6ff0b0;
+  --w-sky: #8fd0ff;
+  --w-ink-shadow: 0 1px 1px rgba(26, 31, 68, 0.75), 0 2px 7px rgba(26, 31, 68, 0.6);
+  --w-font: "Baloo 2", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--m-tint);
+  -webkit-backdrop-filter: var(--m-soft);
+  backdrop-filter: var(--m-soft);
+  box-shadow: none;
+  color: #fff;
+  font: 600 17px/1.35 var(--w-font);
+  animation: casilo-popup-in 200ms ease-out;
+  color-scheme: dark;
+}
+@keyframes casilo-popup-in { from { opacity: 0; } }
+.sheet.casilo-sheet::backdrop { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet.casilo-sheet[open] { display: flex; flex-direction: column; }
+.sheet.casilo-sheet .sheet-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: max(calc(env(safe-area-inset-top, 0px) + 8px), min(56px, 6.6dvh)) 0 max(calc(env(safe-area-inset-bottom, 0px) + 8px), min(32px, 3.8dvh));
+}
+.sheet.casilo-sheet .sheet-grip { display: none; }
+.sheet.casilo-sheet .sheet-top { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 0 16px 0 24px; border: 0; background: none; flex: none; }
+.sheet.casilo-sheet .sheet-name { flex: 1; min-width: 0; margin: 0; color: #fff; font: 800 34px/1 var(--w-font); letter-spacing: 0; text-transform: none; text-wrap: balance; }
+.sheet.casilo-sheet .sheet-badge { display: flex; align-items: center; gap: 6px; flex: none; }
+.sheet.casilo-sheet .sheet-x { display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; }
+.sheet.casilo-sheet .sheet-x:active { background: var(--m-press); }
+.sheet.casilo-sheet .sheet-x .ui-icon { width: 28px; height: 28px; }
+.sheet.casilo-sheet .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px; scrollbar-width: none; }
+.sheet.casilo-sheet .sheet-scroll::-webkit-scrollbar { display: none; }
+.sheet.casilo-sheet p { margin: 0; color: var(--m-ink-2); font-size: 17px; line-height: 1.4; }
+.sheet.casilo-sheet small { color: var(--m-ink-2); font: 500 14px/1.25 var(--w-font); }
+@media (prefers-reduced-motion: reduce) { .sheet.casilo-sheet { animation: none; } }
+
 /* Casilô's model viewer and floor directory, laid on the shared Sheet
    (docs/LOOK.md, section 8): no frames or panels, white marks straight on
    the scene, drawn icons, a picked tab as a white pill and one coral action. */
-.arcade .sheet.casilo-viewer .sheet-frame { width: min(100%, 1040px); max-width: 1040px; height: 100%; max-height: 100dvh; }
+.sheet.casilo-viewer .sheet-frame { width: min(100%, 1040px); max-width: 1040px; height: 100%; max-height: 100dvh; }
 .casilo-viewer .sheet-scroll { display: flex; flex-direction: column; min-height: 0; padding: 0 24px 24px; -webkit-mask: none; mask: none; }
 .casilo-viewer .casilo-kicker { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #fff; opacity: .7; }
 .casilo-viewer *, .casilo-viewer *::before { box-sizing: border-box; }
@@ -126,7 +185,7 @@
 .casilo-lobby-note { margin: 0; color: #fff; opacity: .75; font-size: .76rem; line-height: 1.4; }
 
 @media (max-width: 760px) {
-  .arcade .sheet.casilo-viewer .sheet-frame { width: 100%; }
+  .sheet.casilo-viewer .sheet-frame { width: 100%; }
   .casilo-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42%) minmax(0, 1fr); gap: 12px; }
   .casilo-stage { grid-column: 1; grid-row: 1; min-height: 180px; }
   .casilo-directory { grid-column: 1; grid-row: 2; padding: 0 0 8px; }
