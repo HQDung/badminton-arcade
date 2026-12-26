@@ -1,6 +1,6 @@
 // How far the camera stands, so that a screen of any shape shows the whole act.
 export const actWidth = 7.2
-export const actHeight = 6.8
+export const actHeight = 7.6
 
 /** Metres from the act; `fov` is the vertical angle in radians. */
 export function distanceFor(aspect: number, fov: number, width = actWidth, height = actHeight): number {

@@ -167,7 +167,7 @@ export async function makeAct(stage: Stage, look: Appearance): Promise<Act> {
     // The crook of the knees lies over the bar.
     world.set(0, 0.27 * size, 0).rotateByQuaternionToRef(partner.root.rotationQuaternion!, world)
     hold.subtractInPlace(world)
-    spot.set(1.9, 0.06 + Math.abs(Math.sin(time * 5)) * 0.03 * (1 - up), 1.9)
+    spot.set(1.9, 0.06 + Math.abs(Math.sin(time * 5)) * 0.03 * (1 - up), stage.camera.position.z > 13 ? 1.9 : -2.1)
     Vector3.LerpToRef(spot, hold, up, partner.root.position)
     // Where both pairs of hands will be, at the moment that counts.
     if (t.phase === 'somersault') {

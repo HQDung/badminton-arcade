@@ -311,7 +311,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
       // An upright phone sees much more above and below than the act needs; what is left over goes to the lights.
       const over = Math.max(0, 2 * far * Math.tan(fov / 2) - actHeight) * 0.1
       camera.position.set(0, 3.9 + over * 0.5, far)
-      camera.setTarget(new Vector3(0, 4.05 + over + back * 6, 0))
+      camera.setTarget(new Vector3(0, 4.05 + over * (1 + back * 7.5), 0))
     }
   }
   function showOnly(which: 'tent' | 'ring') {
