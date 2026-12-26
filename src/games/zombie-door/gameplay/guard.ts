@@ -3,8 +3,11 @@
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
 import type { ParkPlantId } from '../../../friends'
-import { areaAt, areas, otherGate, otherSolids, standGround, ways } from '../../../otherSide'
+import { areaAt, areas, otherGate, ways } from '../../../otherSide'
 import { prices } from './levels'
+import { canStand } from './stand.hot'
+
+export { canStand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
 export type Level = { id: number; ways: readonly number[]; light: number; gap: number; waves: readonly { size: number; tough: number }[] }
@@ -23,8 +26,6 @@ export const swingRest = 0.42
 export const swingHits = 0.14
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
-/** Metres each friend keeps to itself, and from a wall. */
-const apart = 1.2, fromWall = 0.42
 /** The circle round each friend, in metres: it sees nobody and touches nobody beyond it. The lotus only makes light. */
 const circles: Record<ParkPlantId, number> = { duaHau: 7, chomChom: 6, chuoi: 5, ot: 3, sauRieng: 1, sen: 1.2 }
 export const reachOf = (id: ParkPlantId, hearts: 1 | 2 | 3) => circles[id] + (id === 'sauRieng' ? hearts : 0)
@@ -135,11 +136,6 @@ export function ring(g: Guard): boolean {
   return true
 }
 
-/** Whether somebody can stand here: on this side's ground, clear of walls and of the others. */
-export const canStand = (g: Guard, x: number, z: number): boolean => x >= standGround.x0 && x <= standGround.x1 && z >= standGround.z0 && z <= standGround.z1
-  && g.posts.some((p) => !p.on) && !g.posts.some((p) => p.on && Math.hypot(p.x - x, p.z - z) < apart)
-  && !otherSolids.some((r) => x > r.x0 - fromWall && x < r.x1 + fromWall && z > r.z0 - fromWall && z < r.z1 + fromWall)
-
 /** Whether this one can be taken in hand now. */
 export const canPick = (g: Guard, id: ParkPlantId): boolean => (g.phase === 'calm' || g.phase === 'wave') && !g.me.down && g.light >= prices[id]
   && g.mates.some((mate) => mate.id === id) && !g.posts.some((p) => p.on && p.id === id) && g.posts.some((p) => !p.on)
@@ -185,13 +181,14 @@ export function tidy(g: Guard): void {
   for (const place of g.areas) Object.assign(place, { hold: lampHold, warm: 0, hurt: 9 })
 }
 
-/** Leaving in the middle of a wave: the friends stay, and it can be tried again. */
+/** Leaving in the middle of a wave: it can be tried again with the friends it began with, less those only its own light could pay for. */
 export function callOff(g: Guard): void {
   g.carrying = null
   if (g.phase !== 'wave') return
   tidy(g)
   g.phase = 'calm'
   g.lamps = g.before.lamps
+  for (let i = g.posts.length - 1; i >= 0 && worth(g) > g.before.worth; i--) g.posts[i].on = false
   g.light = Math.max(0, g.before.worth - worth(g))
 }
 

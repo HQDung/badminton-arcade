@@ -42,6 +42,7 @@ export type ShellState = {
   friends?: boolean
   raid?: boolean
   house?: boolean
+  overThere?: boolean
   fishing?: boolean
   shop?: boolean
   board?: boolean
@@ -116,7 +117,8 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   if (state.walking && state.friends) open.push('friends')
   // The flood after a lost level, and how to undo it.
   if (state.walking && state.raid) open.push('raid')
-  if (state.walking && state.house) open.push('house')
+  // Its cards are drawn only in the other world, so outside they must not hold the screen.
+  if (state.walking && state.house && state.overThere) open.push('house')
   if (state.walking && state.fishing) open.push('fishing')
   if (state.walking && state.shop) open.push('shop')
   if (state.walking && state.board) open.push('board')

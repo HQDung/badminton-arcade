@@ -1,0 +1,24 @@
+// Where a friend can be put down. Asked every frame while one is carried, so nothing here may allocate.
+import { otherSolids, standGround } from '../../../otherSide'
+import type { Guard } from './guard'
+
+/** Metres each friend keeps to itself, and from a wall. */
+const apart = 1.2
+const fromWall = 0.42
+
+/** Whether somebody can stand here: on this side's ground, clear of walls and of the others. */
+export function canStand(g: Guard, x: number, z: number): boolean {
+  if (!(x >= standGround.x0 && x <= standGround.x1 && z >= standGround.z0 && z <= standGround.z1)) return false
+  let free = false
+  for (let i = 0; i < g.posts.length; i++) {
+    const post = g.posts[i]
+    if (!post.on) free = true
+    else if ((post.x - x) * (post.x - x) + (post.z - z) * (post.z - z) < apart * apart) return false
+  }
+  if (!free) return false
+  for (let i = 0; i < otherSolids.length; i++) {
+    const r = otherSolids[i]
+    if (x > r.x0 - fromWall && x < r.x1 + fromWall && z > r.z0 - fromWall && z < r.z1 + fromWall) return false
+  }
+  return true
+}

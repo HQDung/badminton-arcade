@@ -8,6 +8,7 @@ const mates = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 
 function setUp(level = levels[0]) {
   const views: (GuardView | null)[] = [], kept = vi.fn(), happened = vi.fn(), house = makeHouseGuard({ view: (v) => views.push(v), kept, happened })
   house.start(level, mates, [], 1)
+  house.setBook(true)
   house.enter()
   const stand = (x: number, z: number, yaw = 0, seconds = 1 / 60) => { for (let t = 0; t < seconds - 1e-9; t += 1 / 60) house.step(1 / 60, { x, z, yaw }) }
   return { house, views, kept, happened, stand, last: () => views.at(-1)! }
@@ -93,6 +94,59 @@ it('leaving in a wave calls it off; coming back finds the same friends', () => {
   house.enter()
   stand(otherX, -5)
   expect([last().phase, last().wave, last().placed]).toEqual(['calm', 0, ['ot']])
+})
+
+it('goes on where it was after a walk outside: the wave, the light and everybody in place', () => {
+  const { house, stand, last } = setUp(), g = house.guard!
+  stand(otherX, -25)
+  house.pick('ot')
+  house.act()
+  Object.assign(g, { wave: 2, lamps: 2, light: 75 })
+  house.leave()
+  expect(house.resume(1, mates.map((mate) => mate.id === 'ot' ? { ...mate, hearts: 3 } : mate))).toBe(true)
+  house.enter()
+  expect(house.guard).toBe(g)
+  expect([last().wave, last().lamps, last().light, last().placed]).toEqual([2, 2, 75, ['ot']])
+  // Whoever has grown a heart meanwhile fights with it.
+  expect(g.posts.find((p) => p.on)!.hearts).toBe(3)
+})
+
+it('starts anew for another level, and after a win or a loss', () => {
+  const { house } = setUp()
+  expect(house.resume(2, mates)).toBe(false)
+  for (const phase of ['won', 'lost'] as const) {
+    house.guard!.phase = phase
+    expect(house.resume(1, mates)).toBe(false)
+  }
+  expect(makeHouseGuard({ view: vi.fn(), kept: vi.fn(), happened: vi.fn() }).resume(1, mates)).toBe(false)
+})
+
+it('takes back whoever was bought with the light of a wave that was called off', () => {
+  const { house, kept, stand } = setUp({ ...levels[0], light: prices.ot }), g = house.guard!
+  stand(otherX, -25)
+  house.pick('ot')
+  house.act()
+  stand(bellAt.x, bellAt.z)
+  house.act()
+  g.light += prices.duaHau
+  stand(otherX, -15)
+  house.pick('duaHau')
+  house.act()
+  expect(g.posts.filter((p) => p.on)).toHaveLength(2)
+  house.leave()
+  expect(g.posts.filter((p) => p.on).map(({ id }) => id)).toEqual(['ot'])
+  expect(g.light).toBe(0)
+  expect(kept.mock.lastCall![0]).toHaveLength(1)
+})
+
+it('the shelf opens nothing until the book is known', () => {
+  const { house, stand, last } = setUp()
+  house.setBook(false)
+  stand(houseShelf.x, houseShelf.z)
+  expect(last().act).toBe('swing')
+  house.setBook(true)
+  stand(houseShelf.x, houseShelf.z)
+  expect(last().act).toBe('book')
 })
 
 it('stands still while paused', () => {

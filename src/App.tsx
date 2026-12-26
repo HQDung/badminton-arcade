@@ -547,6 +547,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     club: clubOpen,
     nursing: nursingOpen,
     house: housePanel !== null,
+    overThere,
     raid: raid !== null,
     fishing: fishingOpen,
     shop: cityOverlay === 'shop',
@@ -2394,7 +2395,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       keepBites(biteAfterWin(bitesRef.current, view.level))
       if (view.level === 1) updateFriends(openHearts)
       setHouseWon({ stars: view.stars, xu, first })
-      setHousePanel('won')
+      // Whoever has walked out by now keeps the stars and is shown no card.
+      if (houseStore.get()) setHousePanel('won')
     }, 900)
   }
 

@@ -340,9 +340,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       houseEvents?.happened(flags)
     },
   })
+  const houseMates = (level: number) => matesFor(friendsNow ?? emptyFriends(), level)
   function layLevel(level: number) {
     houseLevel = level
-    house.start(levels[level - 1] ?? levels[0], matesFor(friendsNow ?? emptyFriends(), level), houseKept, Math.floor(Math.random() * 2 ** 31))
+    house.start(levels[level - 1] ?? levels[0], houseMates(level), houseKept, Math.floor(Math.random() * 2 ** 31))
   }
   /** Over there the racket is in the hand, unless the hands carry somebody. */
   function holdRacket(goku = athlete.goku()?.active === true) {
@@ -1281,7 +1282,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (there === overThere) return
     overThere = there
     if (there) {
-      layLevel(houseLevel)
+      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel)
       house.enter()
     } else {
       house.leave()
@@ -1874,6 +1875,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     cemetery: () => walkway?.cemetery,
     setFriends(save: FriendsSave) {
       friendsNow = save
+      house.setBook(save.open)
       walkway?.park.setFriends(save)
       doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
       walkway?.gateThings.setPots(doorPots)

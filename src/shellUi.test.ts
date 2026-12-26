@@ -27,6 +27,11 @@ describe('shell overlay rules', () => {
     }
   })
 
+  it('a card of the house never holds the screen once one has walked out of it', () => {
+    expect(shellChrome({ ...base, house: true, overThere: false })).toMatchObject({ overlay: null, joystick: true, menuButton: true, worldInput: true })
+    expect(shellChrome({ ...base, house: true, overThere: true }).overlay).toBe('house')
+  })
+
   it('resolves overlaps by priority', () => {
     expect(shellChrome({ ...base, racePaused: true, raceResult: true, wallet: true }).overlay).toBe('racePause')
     expect(shellChrome({ ...base, menu: true, wallet: true, club: true }).overlay).toBe('menu')
@@ -41,9 +46,9 @@ describe('shell overlay rules', () => {
   })
 
   it('lays the friends book over the sheets of the house, and shows either only while walking', () => {
-    const open = shellChrome({ ...base, house: true, friends: true, fishing: true })
+    const open = shellChrome({ ...base, house: true, overThere: true, friends: true, fishing: true })
     expect(open.requested).toEqual(['friends', 'house', 'fishing'])
-    for (const state of [{ house: true }, { friends: true }]) {
+    for (const state of [{ house: true, overThere: true }, { friends: true }]) {
       const chrome = shellChrome({ ...base, ...state })
       expect([chrome.pill, chrome.joystick, chrome.wallet, chrome.menuButton, chrome.worldInput]).toEqual([false, false, false, false, false])
       expect(shellChrome({ walking: false, ...state }).overlay).toBeNull()

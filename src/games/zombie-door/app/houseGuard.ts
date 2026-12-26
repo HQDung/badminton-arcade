@@ -4,7 +4,7 @@ import type { ParkPlantId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
-import { actAt, nearestPost } from './houseGuard.hot'
+import { actAt, nearestPost, stamp } from './houseGuard.hot'
 
 export type GuardAct = 'ring' | 'put' | 'lift' | 'swing' | 'table' | 'book'
 export type GuardView = {
@@ -26,22 +26,16 @@ export type HouseEvents = {
 export const acts: readonly GuardAct[] = ['swing', 'ring', 'put', 'lift', 'table', 'book']
 
 export function makeHouseGuard(on: HouseEvents) {
-  let guard: Guard | null = null, inside = false, paused = false
+  let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
   let act = 0, room = false, told = -1
   const place = { x: 0, z: 0 }
-  const stamp = (g: Guard) => {
-    let posts = 0, dark = 0
-    for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold <= 0) dark |= 1 << i
-    for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) posts++
-    return act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (['calm', 'wave', 'won', 'lost'].indexOf(g.phase) + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * ((g.carrying ? 1 + g.mates.findIndex(({ id }) => id === g.carrying) : 0) + 8 * (posts + 13 * (dark + 64 * g.light)))))))))
-  }
   function tell(force = false) {
     const g = guard
     if (!g || !inside) return
-    act = actAt(g)
+    act = actAt(g, book)
     room = !!g.carrying && canStand(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength)
-    const now = stamp(g)
+    const now = stamp(g, act, room)
     if (now === told && !force) return
     told = now
     on.view({
@@ -64,6 +58,13 @@ export function makeHouseGuard(on: HouseEvents) {
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
       tell(true)
     },
+    /** Goes on with the level that was left, if it is still being held. Whoever has grown a heart meanwhile has it here too. */
+    resume(level: number, mates: readonly Mate[]) {
+      if (guard?.level.id !== level || guard.phase !== 'calm') return false
+      guard.mates = mates
+      for (const post of guard.posts) post.hearts = mates.find(({ id }) => id === post.id)?.hearts ?? post.hearts
+      return true
+    },
     enter() {
       inside = true
       tell(true)
@@ -71,10 +72,16 @@ export function makeHouseGuard(on: HouseEvents) {
     leave() {
       if (!inside) return
       inside = false
-      if (guard) callOff(guard)
+      if (guard) {
+        const stood = guard.posts.filter((p) => p.on).length
+        callOff(guard)
+        if (guard.posts.filter((p) => p.on).length !== stood) on.kept(keep(guard))
+      }
       on.view(null)
     },
     setPaused(on: boolean) { paused = on },
+    /** Whether the shelf has its book: only once hearts are known. */
+    setBook(on: boolean) { book = on },
     down: () => inside && !!guard && guard.me.down > 0,
     /** One frame. Writes the walker's place back when a bite shoves them or they wake in bed. */
     step(dt: number, walker: Walker) {
@@ -106,7 +113,7 @@ export function makeHouseGuard(on: HouseEvents) {
     act(): GuardAct | null {
       const g = guard
       if (!g || !inside || paused || g.me.down) return null
-      const what = acts[actAt(g)]
+      const what = acts[actAt(g, book)]
       if (what === 'ring') ring(g)
       else if (what === 'swing') swing(g)
       else if (what === 'lift') { if (lift(g, nearestPost(g))) on.kept(keep(g)) }
