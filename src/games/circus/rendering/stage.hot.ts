@@ -39,6 +39,8 @@ export type StageState = {
   passage: number
   passed: (() => void) | null
   behind: (() => void) | null
+  /** Where the eye stands in the room behind the ring, and where it goes. */ aside: number
+  asideWanted: number
   camera: FreeCamera
   target: Vector3
   aspect: number
@@ -137,6 +139,7 @@ export function stepStage(s: StageState, seconds: number) {
   mind.sinceBurst += seconds
   s.gaspLeft = Math.max(0, s.gaspLeft - seconds)
   mind.gasp = near(mind.gasp, s.gaspLeft > 0 ? 1 : 0, seconds, 12)
+  s.aside = near(s.aside, s.asideWanted, seconds, 4.5)
   s.back = near(s.back, s.backWanted, seconds, 3.2)
   s.level = near(s.level, levelOf(mood), seconds, mood === 'burst' ? 12 : 5)
   if (s.view === 'ring') stepRing(s, seconds)
@@ -221,8 +224,8 @@ function frameCamera(s: StageState) {
   const { camera, target, back } = s, fov = camera.fov
   if (s.view === 'wings') {
     const far = distanceFor(s.aspect, fov, 4.1, 5.8)
-    camera.position.set(0, 2.5, far)
-    target.set(0, 1.95, 0)
+    camera.position.set(s.aside, 2.5, far)
+    target.set(s.aside, 1.95, 0)
   } else {
     const far = distanceFor(s.aspect, fov, s.width) * (1 + back)
     // An upright phone sees much more above and below than the act needs; what is left over goes to the lights.

@@ -1,6 +1,7 @@
 // The whole circus on one canvas: the room behind the ring, the acts, the crowd and the sound.
 import { Engine } from '@babylonjs/core/Engines/engine'
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine'
+import type { Scene } from '@babylonjs/core/scene'
 import type { Appearance } from '../../../characterAppearance'
 import { flatWorld } from '../../../flatTone'
 import { createChairs } from '../gameplay/chairs'
@@ -10,7 +11,7 @@ import { createPlates } from '../gameplay/plates'
 import { createRope } from '../gameplay/rope'
 import { createShow, inputShow, starsOf, stepShow, type Act, type Input, type Show } from '../gameplay/show'
 import { createSpinning } from '../gameplay/spinning'
-import type { ActId, CircusSave, Stars } from '../save/circusSave'
+import { nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
 import { makeChairs } from './acts/chairs'
 import { makeHats } from './acts/hats'
 import { makeJuggling } from './acts/juggling'
@@ -31,6 +32,8 @@ export type Seen = {
   /** Set once the stars are out and one may go on. */ over: boolean
   /** The first thing to do, shown by a hand until it has been done. */ lesson: 'left' | 'right' | 'drag' | 'tap' | 'swipe' | 'pick' | null
   /** Drum beats left before the act goes on after a break. */ count: number
+  /** The rack they stand before, from 0, and how many racks are open. */ night: number
+  open: number
 }
 export type CircusOptions = {
   look: Appearance
@@ -46,6 +49,7 @@ export type CircusView = {
   ready: Promise<void>
   spots(): Spot[]
   choose(id: ActId): void
+  /** Along the racks: -1 to the one before, 1 to the next. */ turn(way: -1 | 1): void
   again(): void
   /** Back to the room behind the ring. */ home(): void
   input(i: Input): void
@@ -57,6 +61,7 @@ export type CircusView = {
   /** Moves on by this much; the page's own frames do it otherwise. */ step(seconds: number): void
   render(): void
   readonly show: Show | null
+  readonly scene: Scene
   dispose(): void
 }
 
@@ -83,6 +88,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     wings = await makeWings(back)
     if (gone) return
     wings.setStars(save)
+    wings.go(nextNight(save), true)
     stage.through('wings', () => {}, () => { place = 'wings'; tell() })
   })()
 
@@ -97,9 +103,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   }
   /** Tells the page only what is new. */
   function tell() {
-    const lesson = lessonOf(), id = act?.id ?? null
-    if (seen && seen.place === place && seen.act === id && seen.over === over && seen.lesson === lesson && seen.count === count) return
-    seen = { place, act: id, over, lesson, count }
+    const lesson = lessonOf(), id = act?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1
+    if (seen && seen.place === place && seen.act === id && seen.over === over && seen.lesson === lesson && seen.count === count && seen.night === night && seen.open === open) return
+    seen = { place, act: id, over, lesson, count, night, open }
     options.onSeen(seen)
   }
 
@@ -176,10 +182,11 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   return {
     ready, resize, step,
     render() { stage.scene.render() },
+    scene: stage.scene,
     get show() { return act?.show ?? null },
     spots() { return wings?.spots(canvas.clientWidth || 1, canvas.clientHeight || 1) ?? [] },
     choose(id) {
-      if (place !== 'wings' || !back || !wings) return
+      if (place !== 'wings' || !back || !wings || nights.findIndex((acts) => (acts as readonly ActId[]).includes(id)) >= wings.open) return
       sound.unlock()
       between()
       const room = wings
@@ -197,6 +204,13 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
         if (!gone) { place = 'wings'; tell() }
       })
     },
+    turn(way) {
+      const next = (wings?.night ?? 0) + way
+      if (place !== 'wings' || !wings || !nights[next]) return
+      wings.go(next)
+      sound.knock(2)
+      tell()
+    },
     again() {
       if (place !== 'ring' || !over) return
       between()
@@ -207,7 +221,13 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       count = 0
       between()
       sound.mood('watch')
-      stage.through('wings', () => { act?.view.dispose(); act = null; over = false; stage.setMood('watch'); wings?.setStars(save) }, () => { place = 'wings'; tell() })
+      const open = wings!.open
+      stage.through('wings', () => { act?.view.dispose(); act = null; over = false; stage.setMood('watch'); wings?.setStars(save) }, () => {
+        place = 'wings'
+        // A rack that has just lit up is the place to go.
+        if (wings!.open > open) wings!.go(wings!.open - 1)
+        tell()
+      })
     },
     input(i) {
       if (i.kind === 'down') sound.unlock()

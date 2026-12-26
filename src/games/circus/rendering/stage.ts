@@ -48,6 +48,7 @@ export type Stage = {
   /** Small round lamps that always shine, with their glow. */ lamps(spots: readonly (readonly [number, number, number])[], parent: TransformNode): void
   /** A flat shape of light that faces us: points with the strength of each, joined by triangles. */ light(hex: string, points: readonly (readonly [x: number, y: number, strength: number])[], triangles: readonly number[], parent?: TransformNode): Light
   /** Metres from the middle of the act to what is seen at `x` on the screen, -1 at its left edge and 1 at its right. */ metresAt(x: number): number
+  /** The eye goes along the room behind the ring to this place, or is there at once. */ goTo(x: number, atOnce?: boolean): void
   /** The camera steps back by this share, 0 for the usual place. */ stepBack(share: number): void
   /** The clock the crowd claps by. */ readonly clock: number
   /** Moves everything on without drawing it. */ update(seconds: number): void
@@ -226,7 +227,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
   const s: StageState = {
     time: 0, calm, mood: 'watch', view: 'wings', mind, crowds, beams, bulbs, stars, paper, scraps, house: new Float32Array([1, 1, 1]), tint: new Float32Array([1, 1, 1]), level: 0.62, gaspLeft: 0,
     width: actWidth, back: 0, backWanted: 0, spot, spotCone, spotLight, spotPool, spotDisc, wanted: new Vector3(0, 3.6, 0), aimed: new Vector3(0, 3.6, 0),
-    veil, drapes, passage: 0, passed: null, behind: null, camera, target: new Vector3(), aspect: 1,
+    veil, drapes, passage: 0, passed: null, behind: null, aside: 0, asideWanted: 0, camera, target: new Vector3(), aspect: 1,
   }
   // Whoever acts stays in full light while the hall goes dark: they are drawn after it.
   scene.setRenderingAutoClearDepthStencil(1, false)
@@ -297,6 +298,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     setHues(hues) { beams.forEach((beam, i) => { for (const material of [beam.material, beam.pool]) material.emissiveColor = Color3.FromHexString(hues[i % hues.length]) }) },
     follow(x, y) { s.wanted.set(x, y, 0) },
     keepLit(meshes) { for (const mesh of meshes) mesh.renderingGroupId = 1 },
+    goTo(x, atOnce) { s.asideWanted = x; if (atOnce) s.aside = x },
     stepBack(share) { s.backWanted = share },
     update,
     render(seconds) { update(seconds); scene.render() },

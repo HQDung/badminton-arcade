@@ -5,7 +5,7 @@ import type { Copy } from '../../../i18n'
 import { BackIcon, CloseIcon, CoinIcon, PlayIcon, SpeakerIcon } from '../../../icons'
 import { mountCircus, type CircusView, type Seen } from '../rendering/circus'
 import type { Spot } from '../rendering/wings'
-import { finishAct, type ActId, type CircusSave } from '../save/circusSave'
+import { finishAct, nights, type ActId, type CircusSave } from '../save/circusSave'
 import './circus.css'
 
 export type CircusOverlayProps = {
@@ -20,7 +20,7 @@ export type CircusOverlayProps = {
   onClose: () => void
   mount?: typeof mountCircus
 }
-const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, count: 0 }
+const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, count: 0, night: 0, open: 1 }
 
 const Hand = ({ how }: { how: NonNullable<Seen['lesson']> }) => (
   <svg className="circus-hand" data-how={how} viewBox="0 0 92 112" aria-hidden="true">
@@ -29,9 +29,13 @@ const Hand = ({ how }: { how: NonNullable<Seen['lesson']> }) => (
   </svg>
 )
 
+const Chevron = ({ way }: { way: -1 | 1 }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={way < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+)
+
 export default function CircusOverlay({ text, look, reduced, muted, save: before, onToggleAudio, onPassed, onClose, mount = mountCircus }: CircusOverlayProps) {
   const copy = text.circus
-  const canvas = useRef<HTMLCanvasElement>(null), view = useRef<CircusView | null>(null), finger = useRef<number | null>(null)
+  const canvas = useRef<HTMLCanvasElement>(null), view = useRef<CircusView | null>(null), finger = useRef<number | null>(null), swiped = useRef<number | null>(null)
   // The stars of this visit are kept here, so an act played twice in a row is never paid as a first time.
   const [save, setSave] = useState(before), kept = useRef(before)
   const [seen, setSeen] = useState(nothing), [spots, setSpots] = useState<Spot[]>([]), [won, setWon] = useState(0), [failed, setFailed] = useState(false)
@@ -106,8 +110,13 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
         if (!event.repeat) leave()
         return
       }
-      if (now.current.seen.place !== 'ring') return
       const side = event.code === 'ArrowLeft' || event.code === 'KeyA' ? -1 : event.code === 'ArrowRight' || event.code === 'KeyD' ? 1 : 0
+      if (now.current.seen.place === 'wings' && side) {
+        event.preventDefault(); event.stopPropagation()
+        if (!event.repeat) view.current?.turn(side)
+        return
+      }
+      if (now.current.seen.place !== 'ring') return
       if (!side && (event.code !== 'Space' || event.target instanceof HTMLButtonElement)) return
       event.preventDefault(); event.stopPropagation()
       if (event.repeat) return
@@ -132,6 +141,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     // Juggling takes both thumbs; the other acts follow one finger.
     if (event.button !== 0 || (finger.current !== null && seen.act !== 'juggling')) return
     finger.current = event.pointerId
+    swiped.current = seen.place === 'wings' ? across(event) : null
     event.currentTarget.setPointerCapture?.(event.pointerId)
     view.current?.input({ kind: 'down', x: across(event) })
   }
@@ -139,6 +149,10 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
   const lift = (event: PointerEvent) => {
     if (event.pointerId !== finger.current) return
     finger.current = null
+    // A swipe pulls the row of racks along.
+    const way = swiped.current === null ? 0 : across(event) - swiped.current
+    swiped.current = null
+    if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
     view.current?.input({ kind: 'up', x: across(event) })
   }
 
@@ -148,9 +162,11 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       <canvas ref={canvas} aria-label={ring && seen.act ? copy.how[seen.act] : copy.name}
         onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(event) => event.preventDefault()} />
       {!failed && seen.place === 'wings' && spots.map(({ id, x, y, width, height }) => (
-        <button key={id} type="button" className="circus-costume" style={{ left: x, top: y, width, height }}
-          aria-label={save.stars[id] ? `${copy.acts[id]}, ${copy.stars(save.stars[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
+        <button key={id} type="button" className="circus-costume" disabled={seen.night >= seen.open} style={{ left: x, top: y, width, height }}
+          aria-label={seen.night >= seen.open ? `${copy.acts[id]}, ${copy.closed}` : save.stars[id] ? `${copy.acts[id]}, ${copy.stars(save.stars[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
       ))}
+      {!failed && seen.place === 'wings' && seen.night > 0 && <button type="button" className="circus-round circus-before" onClick={() => view.current?.turn(-1)} aria-label={copy.before}><Chevron way={-1} /></button>}
+      {!failed && seen.place === 'wings' && seen.night < nights.length - 1 && <button type="button" className="circus-round circus-after" onClick={() => view.current?.turn(1)} aria-label={copy.after}><Chevron way={1} /></button>}
       <button type="button" className="circus-round circus-back" onClick={failed ? onClose : leave} aria-label={ring ? copy.toWings : copy.leave}>{ring ? <BackIcon /> : <CloseIcon />}</button>
       {!failed && <button type="button" className="circus-round circus-sound" onClick={onToggleAudio} aria-pressed={muted} aria-label={muted ? copy.soundOn : copy.soundOff}><SpeakerIcon off={muted} /></button>}
       {ring && seen.lesson && <Hand how={seen.lesson} />}

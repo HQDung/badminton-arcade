@@ -2,9 +2,12 @@
 import { readFileSync } from 'node:fs'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Viewport } from '@babylonjs/core/Maths/math.viewport'
 import { readAppearance } from '../../../characterAppearance'
 import type { Chairs } from '../gameplay/chairs'
 import { hangingX } from '../gameplay/chairs'
+import { hatX, type Hats } from '../gameplay/hats'
 import type { ActId, CircusSave } from '../save/circusSave'
 import { mountCircus, type CircusOptions, type CircusView, type Seen } from './circus'
 import type { Sound } from './sound'
@@ -17,12 +20,12 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals() })
 
-const noEngine = () => new NullEngine({ renderWidth: 390, renderHeight: 844, textureSize: 64, deterministicLockstep: false, lockstepMaxSteps: 1 })
+const noEngine = (width = 390, height = 844) => new NullEngine({ renderWidth: width, renderHeight: height, textureSize: 64, deterministicLockstep: false, lockstepMaxSteps: 1 })
 const quiet = (): Sound => new Proxy({} as Sound, { get: (all: Record<string, unknown>, key: string) => all[key] ??= vi.fn() }) as Sound
 
 async function open(save: CircusSave = { stars: {} }, more: Partial<CircusOptions> = {}) {
   const seen: Seen[] = [], passed: [ActId, number][] = [], sound = quiet()
-  const view = mountCircus(document.createElement('canvas'), { look: readAppearance(null), calm: false, muted: false, save, makeEngine: noEngine, sound, onSeen: (s) => seen.push(s), onPassed: (id, stars) => passed.push([id, stars]), ...more })
+  const view = mountCircus(document.createElement('canvas'), { look: readAppearance(null), calm: false, muted: false, save, makeEngine: () => noEngine(), sound, onSeen: (s) => seen.push(s), onPassed: (id, stars) => passed.push([id, stars]), ...more })
   await view.ready
   run(view, 3)
   return { view, seen, passed, sound, last: () => seen[seen.length - 1] }
@@ -112,4 +115,70 @@ it('lets go of everything when it closes, even while an act is still being made'
   await new Promise((done) => setTimeout(done, 300))
   expect(engine!.scenes).toHaveLength(0)
   expect(sound.dispose).toHaveBeenCalledTimes(1)
+}, 60_000)
+
+const firstNight: CircusSave = { stars: { juggling: 1, plates: 2, chairs: 3 } }
+
+it('keeps the second rack dark until every act of the first night is passed', async () => {
+  const { view, last } = await open({ stars: { juggling: 3, plates: 3 } })
+  expect(last()).toMatchObject({ night: 0, open: 1 })
+  view.turn(-1)
+  expect(last().night).toBe(0)
+  view.turn(1)
+  expect(last().night).toBe(1)
+  expect(view.spots().map(({ id }) => id)).toEqual(['rope', 'spinning', 'hats'])
+  view.choose('rope')
+  run(view, 3)
+  expect(last().place).toBe('wings')
+  view.turn(1)
+  expect(last().night).toBe(1)
+  view.dispose()
+}, 60_000)
+
+it('stands before the second rack for a save that has passed the first night, and puts on each of its acts', async () => {
+  const { view, last } = await open(firstNight)
+  expect(last()).toMatchObject({ night: 1, open: 2 })
+  const [left, middle, right] = view.spots()
+  expect(left.x).toBeLessThan(middle.x)
+  expect(right.x + right.width).toBeLessThan(2)
+  expect(left.x).toBeGreaterThan(-1)
+  for (const id of ['rope', 'spinning', 'hats'] as const) {
+    await enter(view, id, last)
+    view.home()
+    run(view, 4)
+    expect(last()).toMatchObject({ place: 'wings', night: 1 })
+  }
+  view.dispose()
+}, 60_000)
+
+it('goes over to the second rack by itself when the first night has just been passed', async () => {
+  let view!: CircusView
+  const opened = await open({ stars: { juggling: 1, plates: 1 } }, { onPassed: (id, stars) => view.setSave({ stars: { juggling: 1, plates: 1, [id]: stars } }) })
+  view = opened.view
+  await enter(view, 'chairs', opened.last)
+  expect(opened.last().night).toBe(0)
+  pass(view)
+  run(view, 6)
+  view.home()
+  run(view, 6)
+  expect(opened.last()).toMatchObject({ place: 'wings', night: 1, open: 2 })
+  view.dispose()
+}, 60_000)
+
+it('lifts the very hat that is touched, upright and lying', async () => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const { view, last } = await open(firstNight, { makeEngine: () => noEngine(width, height) })
+    await enter(view, 'hats', last)
+    const act = view.show!.act as Hats
+    for (let i = 0; i < 600 && act.stage !== 'choose'; i++) view.step(1 / 60)
+    const stage = view.scene, hats = stage.meshes.filter((mesh) => mesh.name === 'top hat' && mesh.isEnabled())
+    expect(hats).toHaveLength(3)
+    // The outermost, where a wrong measure shows most.
+    const hat = act.at.indexOf(2), mesh = hats.find((m) => Math.abs(m.position.x - hatX(act, hat) * 2.05) < 0.01)!, camera = stage.activeCamera!
+    camera.computeWorldMatrix()
+    const at = Vector3.Project(mesh.getAbsolutePosition(), Matrix.Identity(), camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true)), new Viewport(0, 0, 1, 1))
+    view.input({ kind: 'down', x: at.x * 2 - 1 })
+    expect(act.chosen).toBe(hat)
+    view.dispose()
+  }
 }, 60_000)

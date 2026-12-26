@@ -9,10 +9,10 @@ import type { CircusSave } from '../save/circusSave'
 import CircusOverlay, { type CircusOverlayProps } from './CircusOverlay'
 
 let host: HTMLDivElement, root: Root, told: CircusOptions
-const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), again: vi.fn(), home: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
+const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), turn: vi.fn(), again: vi.fn(), home: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
 const text = copyFor.vi, copy = text.circus
 const props = (): CircusOverlayProps => ({ text, look: readAppearance(null), reduced: false, muted: false, save: { stars: {} }, onToggleAudio: vi.fn(), onPassed: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as CircusView } })
-const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, over: false, lesson: null, count: 0, ...seen }))
+const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, over: false, lesson: null, count: 0, night: 0, open: 1, ...seen }))
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const key = (code: string, type = 'keydown', more = {}) => act(async () => { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...more })) })
 async function show(p: CircusOverlayProps) { await act(async () => root.render(<CircusOverlay {...p} />)) }
@@ -88,4 +88,39 @@ it('can always be left, even when the picture cannot be drawn', async () => {
   expect(host.querySelector('[role=alert]')!.textContent).toBe(copy.failed)
   button(copy.leave).click()
   expect(p.onClose).toHaveBeenCalledTimes(1)
+})
+
+it('turns from rack to rack with the arrows, the arrow keys or a swipe, and locks what is not open', async () => {
+  await show(props()); await see({ night: 0, open: 1 })
+  expect(button(copy.before)).toBeNull()
+  button(copy.after).click()
+  expect(view.turn.mock.calls).toEqual([[1]])
+  view.spots.mockReturnValueOnce((['rope', 'spinning', 'hats'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 })) as never)
+  await see({ night: 1, open: 1 })
+  expect(button(copy.after)).toBeNull()
+  const closed = button(`${copy.acts.rope}, ${copy.closed}`)
+  expect(closed.disabled).toBe(true)
+  await key('ArrowLeft')
+  expect(view.turn).toHaveBeenLastCalledWith(-1)
+  const canvas = host.querySelector('canvas')!
+  canvas.getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect
+  const point = (type: string, clientX: number) => act(async () => { canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX })) })
+  await point('pointerdown', 300); await point('pointermove', 200); await point('pointerup', 200)
+  expect(view.turn).toHaveBeenLastCalledWith(1)
+  expect(view.turn).toHaveBeenCalledTimes(3)
+})
+
+it('levels the pole when a finger or a key lets go, and points at the hats with keys', async () => {
+  await show(props()); await see({ place: 'ring', act: 'rope' })
+  const canvas = host.querySelector('canvas')!
+  canvas.getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect
+  await act(async () => { for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: 300 })) })
+  expect(view.input.mock.calls).toEqual([[{ kind: 'down', x: 0.5 }], [{ kind: 'up', x: 0.5 }]])
+  view.input.mockClear()
+  await key('ArrowRight'); await key('ArrowRight', 'keyup')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'move', x: 0.4 }], [{ kind: 'move', x: 0 }]])
+  view.input.mockClear()
+  await see({ place: 'ring', act: 'hats' })
+  await key('ArrowLeft'); await key('Space')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: -1 }], [{ kind: 'key', x: 0 }]])
 })

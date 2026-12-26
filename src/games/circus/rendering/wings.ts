@@ -1,4 +1,4 @@
-// The room behind the ring: the rack with a costume for every act of the night, and the player in front of it.
+// The room behind the ring: a rack for every night with a costume for each of its acts, and the player before one of them.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -8,14 +8,17 @@ import { bar, pebble, spun } from '../../../itemShapes'
 import { movedPieces, shade, type Piece } from '../../../peopleShapes'
 import { forTheWorld, ringData, type Ring } from '../../../roundShapes'
 import { cutData } from '../../../squareShapes'
-import { actIds, type ActId, type CircusSave } from '../save/circusSave'
+import { nextNight, nights, nightsOpen, type ActId, type CircusSave } from '../save/circusSave'
 import { bowlerHat, boxCap, costumes, type ActView, type Backstage } from './acts/view'
 import { makePerformer } from './performer'
 import { drawWings, type WingsState } from './wings.hot'
 
 export type Spot = { id: ActId; x: number; y: number; width: number; height: number }
 export type Wings = {
-  /** Where the costumes are on a screen of this size. */ spots(width: number, height: number): Spot[]
+  /** The rack they stand before, and how many are open. */ readonly night: number
+  readonly open: number
+  /** Walks to another rack, or is there at once. */ go(night: number, atOnce?: boolean): void
+  /** Where the costumes of this rack are on a screen of this size. */ spots(width: number, height: number): Spot[]
   setStars(save: CircusSave): void
   /** They turn on the spot and stand there in the clothes of the act. */ change(id: ActId, view: ActView, done: () => void): void
   /** Back in their own clothes. */ rest(): void
@@ -23,10 +26,12 @@ export type Wings = {
 }
 
 export const step = 0.95, railY = 3.3, apart = 1.16
+/** The racks stand in one row, this far from each other, and the room is as long as they need. */
+const rackGap = 5.6, span = (nights.length - 1) * rackGap
 const starOutline = Array.from({ length: 10 }, (_, i): [number, number] => { const a = Math.PI / 2 + i / 10 * tau, k = i % 2 ? 0.07 : 0.135; return [Math.cos(a) * k, Math.sin(a) * k] })
 
 /** The clothes of an act on a hanger, seen from the front. The hook is at y = 0. */
-function hung(id: ActId): Piece[] {
+function hungClothes(id: ActId): Piece[] {
   const { look, trimmings } = costumes[id], hex = (key: string) => String(look[key as keyof typeof look]), k = 1.18, drop = 0.62
   const top = hex('topColor'), trim = hex('trimColor'), legs = hex('bottomColor'), short = look.bottom === 'sports-shorts', stripes = look.top === 'striped-tee'
   const { torso = [], cuffs = [] } = trimmings, block = cuts.block
@@ -62,16 +67,16 @@ const hats: Record<ActId, () => Piece[]> = {
 function room(): Piece[] {
   const boards = ['#a8693f', '#b57647', '#9c6039']
   return [
-    ...count(26, (i) => [bar(boards[i % 3], [[-11, -0.2, -2 + i * 0.42, 0.05, 0.2], [11, -0.2, -2 + i * 0.42, 0.05, 0.2]], { sides: 8, square: 5, ends: 0.1, smooth: 1 })]),
-    // A round rug before the rack.
-    ...movedPieces([spun(plum, [[1.52, 0], [1.52, 0.03], [1.5, 0.04], [0, 0.04]]), spun(gold, [[1.41, 0.03], [1.4, 0.05], [1.32, 0.05], [1.31, 0.03]]), spun(velvet, [[1.2, 0.03], [1.18, 0.052], [0, 0.052]])], 0, 0, 2.1),
+    ...count(26, (i) => [bar(boards[i % 3], [[-11, -0.2, -2 + i * 0.42, 0.05, 0.2], [11 + span, -0.2, -2 + i * 0.42, 0.05, 0.2]], { sides: 8, square: 5, ends: 0.1, smooth: 1 })]),
+    // A round rug before each rack.
+    ...nights.flatMap((_, night) => movedPieces([spun(plum, [[1.52, 0], [1.52, 0.03], [1.5, 0.04], [0, 0.04]]), spun(gold, [[1.41, 0.03], [1.4, 0.05], [1.32, 0.05], [1.31, 0.03]]), spun(velvet, [[1.2, 0.03], [1.18, 0.052], [0, 0.052]])], night * rackGap, 0, 2.1)),
     // The low stage of the rack.
-    sheet('#c98d58', (u, v) => [(u - 0.5) * 18, step, 0.1 - (1 - v) * 1.7], 2, 1, 0.06),
-    ...count(36, (i) => [sheet(i % 2 ? cream : coral, (u, v) => [((i + u) / 36 - 0.5) * 18, v * (step - 0.05), 0.08 + Math.sin(u * Math.PI) * 0.02], 5, 1, 0.02)]),
-    bar(gold, [[-9, step, 0.12, 0.05], [9, step, 0.12, 0.05]], { sides: 10 }),
-    bar(gold, [[-9, 0.05, 0.12, 0.04], [9, 0.05, 0.12, 0.04]], { sides: 10 }),
+    sheet('#c98d58', (u, v) => [-9 + u * (18 + span), step, 0.1 - (1 - v) * 1.7], 2, 1, 0.06),
+    ...count(Math.round((18 + span) * 2), (i) => [sheet(i % 2 ? cream : coral, (u, v) => [-9 + (i + u) / Math.round((18 + span) * 2) * (18 + span), v * (step - 0.05), 0.08 + Math.sin(u * Math.PI) * 0.02], 5, 1, 0.02)]),
+    bar(gold, [[-9, step, 0.12, 0.05], [9 + span, step, 0.12, 0.05]], { sides: 10 }),
+    bar(gold, [[-9, 0.05, 0.12, 0.04], [9 + span, 0.05, 0.12, 0.04]], { sides: 10 }),
     // The cloth behind.
-    ...movedPieces(curtain(10, 8, 1, 0, 40, '#7c2b3c', 0.1), 0, 0, -1.5), ...movedPieces(curtain(10, 8, -1, 0, 40, '#7c2b3c', 0.1), 0, 0, -1.5),
+    ...([-1, 1] as const).flatMap((s) => movedPieces(curtain(10 + span / 2, 8, s, 0, Math.round(40 + span * 2), '#7c2b3c', 0.1), span / 2, 0, -1.5)),
   ]
 }
 function rack(): Piece[] {
@@ -112,54 +117,80 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
     return mesh
   }
   forTheWorld(() => { for (const mesh of [lay('wings room', room()), lay('wings trunk and mirror', sides())]) mesh.freezeWorldMatrix() })
-  lay('costume rack', rack()).freezeWorldMatrix()
   stage.lamps([
-    ...Array.from({ length: 33 }, (_, i): [number, number, number] => [(i / 32 - 0.5) * 17.2, 4.5 - 0.42 * Math.sin((i % 8) / 8 * Math.PI), -0.7]),
+    ...Array.from({ length: 33 + Math.round(span / 0.5375) }, (_, i): [number, number, number] => [-8.6 + i * 0.5375, 4.5 - 0.42 * Math.sin((i % 8) / 8 * Math.PI), -0.7]),
     ...Array.from({ length: 12 }, (_, i): [number, number, number] => { const a = i / 12 * tau; return [2.8 + Math.cos(a) * 0.62, 1.42 + Math.sin(a) * 0.62, 0.7] }),
   ], parent)
   const goldStar = geometry.paint('wings star', '#ffc94a', 0.45), dimStar = geometry.paint('wings star to win', '#5a3050', 0.1)
-  const costumesHung = actIds.map((id, i) => {
-    const hook = new TransformNode('costume ' + id, scene)
-    hook.parent = parent
-    hook.position.set((i - 1) * apart, railY - 0.01, -0.5)
-    lay('hung ' + id, hung(id), hook)
-    const hat = hats[id]()
-    if (hat.length) {
-      const mesh = lay('hung hat', hat, hook)
-      mesh.scaling.setAll(0.86); mesh.rotation.set(0.12, Math.PI, 0.06); mesh.position.set(0, 0.0, 0.1)
-    }
-    const stars = [-1, 0, 1].map((k) => {
-      const mesh = geometry.item('costume star', [{ hex: '#ffffff', shape: cutData(starOutline, 0.06, 0.02) }], (i - 1) * apart + k * 0.28, railY + 0.62 + (k ? 0 : 0.08), -0.3, goldStar)
-      mesh.parent = parent
-      mesh.setEnabled(false)
-      return mesh
+  // A rack that is not open yet hangs there with its lamps out.
+  const dark = geometry.paint('costumes in the dark', '#4b4058')
+  const racks = nights.map((acts, night) => {
+    const stand = new TransformNode('rack', scene)
+    stand.parent = parent
+    stand.position.x = night * rackGap
+    const frame = lay('costume rack', rack(), stand)
+    frame.freezeWorldMatrix()
+    const hung = acts.map((id: ActId, i) => {
+      const hook = new TransformNode('costume ' + id, scene)
+      hook.parent = stand
+      hook.position.set((i - 1) * apart, railY - 0.01, -0.5)
+      const cloth = [lay('hung ' + id, hungClothes(id), hook)], hat = hats[id]()
+      if (hat.length) {
+        const mesh = lay('hung hat', hat, hook)
+        mesh.scaling.setAll(0.86); mesh.rotation.set(0.12, Math.PI, 0.06); mesh.position.set(0, 0.0, 0.1)
+        cloth.push(mesh)
+      }
+      const stars = [-1, 0, 1].map((k) => {
+        const mesh = geometry.item('costume star', [{ hex: '#ffffff', shape: cutData(starOutline, 0.06, 0.02) }], (i - 1) * apart + k * 0.28, railY + 0.62 + (k ? 0 : 0.08), -0.3, goldStar)
+        mesh.parent = stand
+        mesh.setEnabled(false)
+        return mesh
+      })
+      return { id, hook, cloth, stars, x: night * rackGap + (i - 1) * apart }
     })
-    return { hook, stars, glow: stage.wingsGlow('#ffcf7a') }
-  })
+    return { frame, hung }
+  }), costumesHung = racks.flatMap(({ hung }) => hung), idOf = costumesHung.map(({ id }) => id)
   const own = await makePerformer(scene, geometry, look)
   own.root.parent = parent
-  const s: WingsState = { time: 0, own, hooks: costumesHung.map(({ hook }) => hook), glows: costumesHung.map(({ glow }) => glow), next: 0, chosen: -1, at: 0, other: null, home: null, done: null }
+  const s: WingsState = { time: 0, own, hooks: costumesHung.map(({ hook }) => hook), places: costumesHung.map(({ x }) => x), glow: stage.wingsGlow('#ffcf7a'), next: 0, x: 0, goal: 0, chosen: -1, at: 0, other: null, home: null, done: null }
 
   const world = new Vector3(), screen = new Vector3()
+  let night = 0, open = 1
   return {
+    get night() { return night },
+    get open() { return open },
+    go(next, atOnce) {
+      night = next
+      s.goal = night * rackGap
+      if (atOnce) s.x = s.goal
+      stage.goTo(s.goal, atOnce)
+    },
     spots(width, height) {
       const view = stage.camera.getViewMatrix(true).multiply(stage.camera.getProjectionMatrix(true)), port = stage.camera.viewport.toGlobal(width, height)
-      const at = (x: number, y: number) => { Vector3.ProjectToRef(world.set(x, y, -0.4), Matrix.IdentityReadOnly, view, port, screen); return [screen.x, screen.y] as const }
-      return actIds.map((id, i) => {
+      // As it will be once the eye stands before the rack.
+      const at = (x: number, y: number) => { Vector3.ProjectToRef(world.set(stage.camera.position.x + x, y, -0.4), Matrix.IdentityReadOnly, view, port, screen); return [screen.x, screen.y] as const }
+      return nights[night].map((id, i) => {
         const [x0, y0] = at((i - 1.5) * apart, railY + 0.45), [x1] = at((i - 0.5) * apart, railY + 0.45), [, y1] = at(0, step + 0.3)
         return { id, x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
       })
     },
-    setStars({ stars }) {
-      actIds.forEach((id, i) => costumesHung[i].stars.forEach((mesh, k) => {
-        const got = stars[id] ?? 0
-        mesh.setEnabled(got > 0)
-        mesh.material = k < got ? goldStar : dimStar
-      }))
-      s.next = actIds.findIndex((id) => !stars[id])
+    setStars(save) {
+      open = nightsOpen(save)
+      racks.forEach(({ frame, hung }, i) => {
+        const cloth = i < open ? white : dark
+        frame.material = cloth
+        for (const { id, cloth: meshes, stars } of hung) {
+          const got = save.stars[id] ?? 0
+          for (const mesh of meshes) mesh.material = cloth
+          stars.forEach((mesh, k) => { mesh.setEnabled(got > 0); mesh.material = k < got ? goldStar : dimStar })
+        }
+      })
+      // The next costume to try glows, wherever it hangs.
+      const here = nextNight(save)
+      s.next = idOf.findIndex((id) => !save.stars[id] && (nights[here] as readonly ActId[]).includes(id))
     },
     change(id, view, done) {
-      s.chosen = actIds.indexOf(id)
+      s.chosen = idOf.indexOf(id)
       s.at = 0
       s.done = done
       s.other = view.who
