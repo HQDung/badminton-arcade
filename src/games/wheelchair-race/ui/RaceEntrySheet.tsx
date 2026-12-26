@@ -153,6 +153,7 @@ export function RaceEntrySheet({
           {mode === 'cup' && (
             <div className="race-cup-box">
               <strong>{text.race.cupVariants[cupStep.variant]}</strong>
+              <span>{text.race.cupFocus[cupStep.variant]}</span>
               {cupStandings && cupStandings.raceIndex > 0 && (
                 <span>{text.race.cupProgress(cupStandings.raceIndex + 1, cupStandings.scores[0])}</span>
               )}

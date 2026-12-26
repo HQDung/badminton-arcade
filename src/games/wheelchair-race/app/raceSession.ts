@@ -8,33 +8,45 @@ import {
   type GrandPrixBest,
 } from '../track/grandPrix'
 import {
+  GP_BESTS_KEY,
   GP_DAILY_KEY,
   GP_GHOST_KEY,
+  GP_GHOSTS_KEY,
   GP_PARTS_KEY,
   GP_PREFS_KEY,
   GP_PROGRESS_KEY,
+  bestTimeForConfig,
   checkDailyChallenge,
+  compareSectorSplits,
   cupOverallPlace,
   dailyChallengeFor,
+  ghostForConfig,
+  parseBestTimeMap,
   parseChairParts,
   parseDailyState,
+  parseGhostMap,
   parseGhostRun,
   parseRacePrefs,
   parseRaceProgress,
   recordCupRace,
   recordCupWin,
+  serializeBestTimeMap,
   serializeChairParts,
   serializeDailyState,
+  serializeGhostMap,
   serializeGhostRun,
   serializeRacePrefs,
   serializeRaceProgress,
+  type BestTimeMap,
   type ChairPartsState,
   type CupStandings,
   type DailyChallengeState,
   type GhostRun,
+  type GhostRunMap,
   type RaceMode,
   type RacePrefs,
   type RaceProgress,
+  type SectorSplitComparison,
 } from '../modes/raceModes'
 
 export const RACE_HINT_KEY = 'badminton-arcade.raceHint'
@@ -47,6 +59,7 @@ export type RaceRecordSummary = {
   dailyReward?: number
   cupChampion?: string | null
   unlockedPace?: string | null
+  splitComparisons?: SectorSplitComparison[] | null
 }
 
 export type RaceFinishPayload = {
@@ -60,6 +73,7 @@ export type RaceFinishPayload = {
   bestLap?: number
   order?: readonly number[]
   ghostSamples?: readonly [number, number][] | null
+  sectorSplits?: readonly number[] | null
 }
 
 export type RaceStorageReader = (key: string) => string | null
@@ -97,6 +111,25 @@ export function saveRaceGhost(write: RaceStorageWriter, next: GhostRun) {
   write(GP_GHOST_KEY, serializeGhostRun(next))
 }
 
+export function loadRaceGhosts(read: RaceStorageReader): GhostRunMap {
+  const map = parseGhostMap(read(GP_GHOSTS_KEY))
+  // Preserve legacy single-slot ghosts without misassigning entries lacking a configKey.
+  const legacy = parseGhostRun(read(GP_GHOST_KEY))
+  if (legacy?.configKey && !map[legacy.configKey]) {
+    map[legacy.configKey] = legacy
+  }
+  return map
+}
+
+export function saveRaceGhosts(write: RaceStorageWriter, next: GhostRunMap): boolean {
+  try {
+    write(GP_GHOSTS_KEY, serializeGhostMap(next))
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function loadRaceDailyState(read: RaceStorageReader, today: string): DailyChallengeState {
   return parseDailyState(read(GP_DAILY_KEY), today)
 }
@@ -120,6 +153,21 @@ export function loadRaceBestTime(read: RaceStorageReader): GrandPrixBest | null 
 export function saveRaceBestTime(write: RaceStorageWriter, next: GrandPrixBest) {
   write(grandPrixBestKey, serializeBestTime(next))
 }
+
+export function loadRaceBestTimes(read: RaceStorageReader): BestTimeMap {
+  return parseBestTimeMap(read(GP_BESTS_KEY))
+}
+
+export function saveRaceBestTimes(write: RaceStorageWriter, next: BestTimeMap): boolean {
+  try {
+    write(GP_BESTS_KEY, serializeBestTimeMap(next))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export { bestTimeForConfig }
 
 export type RaceSettlement = {
   recorded: boolean
@@ -151,8 +199,9 @@ export function settleRaceOutcome(params: {
   today: string
   currentDailyState: DailyChallengeState
   currentBest: GrandPrixBest | null
+  configKey?: string
 }): RaceSettlement {
-  const { result, activeMode, activeCup, paceClass, progress, ghost, today, currentDailyState, currentBest } = params
+  const { result, activeMode, activeCup, paceClass, progress, ghost, today, currentDailyState, currentBest, configKey } = params
   const prize = racePlacementPayout(result)
 
   if (!raceRecorded(result)) {
@@ -186,10 +235,18 @@ export function settleRaceOutcome(params: {
     nextDaily = { day: today, completed: true }
   }
 
+  const matchingGhost = configKey ? (ghost?.configKey === configKey ? ghost : null) : ghost
+  const splitComparisons = compareSectorSplits(result.sectorSplits, matchingGhost, configKey ?? '')
   let nextGhost: GhostRun | null = null
   if (activeMode === 'timeTrial' && result.ghostSamples && result.ghostSamples.length > 0) {
-    if (!ghost || result.seconds < ghost.seconds) {
-      nextGhost = { seconds: result.seconds, samples: [...result.ghostSamples] }
+    const shouldSaveGhost = !matchingGhost || result.seconds < matchingGhost.seconds
+    if (shouldSaveGhost) {
+      nextGhost = {
+        seconds: result.seconds,
+        samples: [...result.ghostSamples],
+        ...(result.sectorSplits && result.sectorSplits.length > 0 ? { sectorSplits: [...result.sectorSplits] } : {}),
+        ...(configKey ? { configKey } : {}),
+      }
     }
   }
 
@@ -237,6 +294,7 @@ export function settleRaceOutcome(params: {
       dailyReward,
       cupChampion: null,
       unlockedPace: null,
+      splitComparisons,
     },
   }
 }
