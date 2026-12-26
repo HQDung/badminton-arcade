@@ -8,11 +8,15 @@ import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 // thing itself. Curves in a few flat colours, no letters (docs/LOOK.md).
 export type ActionKind =
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
-  | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy'
+  | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door'
 
 const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 const art: Record<ActionKind, ReactNode> = {
+  door: <>
+    <path d="M10 45V18a14 14 0 0 1 28 0v27Z" fill="#ff6b8a" /><path d="M15 45V19a9 9 0 0 1 18 0v26Z" fill="#5f9aa0" />
+    <path d="M15 45V34q9-5 18 0v11Z" fill="#3a6a58" /><path d="M15 45V19a9 9 0 0 1 3-6.700L9 16.500V48Z" fill="#ff8a66" /><circle cx="12.500" cy="31" r="1.600" fill="#ffd45c" />
+  </>,
   shuttle: <>
     <path d="M15 29L7 9Q24 2 41 9L33 29Z" fill="#fff" />
     <path d="M18.500 28L15 7.500M24 28V5.500M29.500 28L33 7.500M10.500 18q13.500-5 27 0" {...ink} stroke="#a9bfd6" strokeWidth="1.800" />

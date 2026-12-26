@@ -16,6 +16,8 @@ export type ShellOverlay =
   | 'pvp'
   | 'court'
   | 'nursing'
+  | 'friends'
+  | 'door'
   | 'fishing'
   | 'shop'
   | 'board'
@@ -36,6 +38,8 @@ export type ShellState = {
   stamps?: boolean
   club?: boolean
   nursing?: boolean
+  friends?: boolean
+  door?: boolean
   fishing?: boolean
   shop?: boolean
   board?: boolean
@@ -83,6 +87,8 @@ const priority: readonly ShellOverlay[] = [
   'pvp',
   'court',
   'nursing',
+  'friends',
+  'door',
   'fishing',
   'shop',
   'board',
@@ -104,6 +110,8 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   if (state.pvp) open.push('pvp')
   else if (state.courtMenu) open.push('court')
   if (state.walking && state.nursing) open.push('nursing')
+  if (state.walking && state.friends) open.push('friends')
+  if (state.walking && state.door) open.push('door')
   if (state.walking && state.fishing) open.push('fishing')
   if (state.walking && state.shop) open.push('shop')
   if (state.walking && state.board) open.push('board')

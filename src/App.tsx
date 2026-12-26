@@ -38,6 +38,8 @@ import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
+import { doorStorageKey, levels as doorLevels, loadZombieDoor, readDoor, unlocked, writeDoor, type DoorSave } from './games/zombie-door'
+import { friendsStorageKey, openHearts, readFriends, writeFriends, type FriendsSave } from './friends'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
@@ -85,7 +87,7 @@ import {
   type RaceRecordSummary,
 } from './games/wheelchair-race'
 import type { RaceResult } from './city'
-import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type DoorSpot, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
 import {
@@ -384,6 +386,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [trip, setTrip] = useState<Travel | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
+  const [doorSpot, setDoorSpot] = useState<DoorSpot | null>(null)
+  const [doorOpen, setDoorOpen] = useState(false)
+  const doorOpenRef = useRef(doorOpen)
+  doorOpenRef.current = doorOpen
+  const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
+  const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey)))
+  const friendsRef = useRef(friends)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
   fishingOpenRef.current = fishingOpen
@@ -505,7 +514,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
     onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
-      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
+      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && !doorOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
@@ -516,6 +525,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     stamps: stampsOpen,
     club: clubOpen,
     nursing: nursingOpen,
+    door: doorOpen,
     fishing: fishingOpen,
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
@@ -591,6 +601,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onNursingHome: setAtNursingHome,
         onWheelchairRace: setAtWheelchairRace,
         onCityStop: setCityStop,
+        onDoorSpot: setDoorSpot,
         onGateApproach: (near) => {
           if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
           joystickPointer.current = null
@@ -893,6 +904,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (fishingOpenRef.current) {
       controller.current?.setFishingOpen(false)
       setFishingOpen(false)
+    }
+    if (doorOpenRef.current) {
+      controller.current?.setDoorOpen(false)
+      setDoorOpen(false)
     }
     if (studioOpenRef.current) {
       controller.current?.setStudioOpen(false)
@@ -2291,6 +2306,39 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
+  function openDoor() {
+    if (!canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
+    dismissCoach()
+    if (trip) cancelTravel()
+    controller.current?.unlockAudio()
+    controller.current?.setDoorOpen(true)
+    joystickPointer.current = null
+    orbitPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    setDoorOpen(true)
+  }
+
+  function closeDoor() {
+    controller.current?.setDoorOpen(false)
+    setDoorOpen(false)
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  function updateFriends(change: (save: FriendsSave) => FriendsSave) {
+    const next = change(friendsRef.current)
+    if (next === friendsRef.current) return
+    friendsRef.current = next
+    setFriends(next)
+    saveSetting(friendsStorageKey, writeFriends(next))
+  }
+
+  function keepDoor(next: DoorSave, xu: number, level: number) {
+    setDoorSave(next)
+    saveSetting(doorStorageKey, writeDoor(next))
+    earnXu(xu)
+    if (level === 1) updateFriends(openHearts)
+  }
+
   function openFishingNow() {
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
@@ -2421,7 +2469,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // The one context pill: the stop's own action is rendered by CityUi; every
   // other moment gets the right action here, so there is never more than one
   // #city-action-pill in the DOM.
-  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip
+  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip && doorSpot !== 'door'
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
@@ -2435,9 +2483,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
+  const doorPill = doorSpot === 'door' && !trip
   if (chrome.pill && !stopHasOwnPill) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
+    } else if (doorPill) {
+      pill = pillButton('door', text.door.step, undefined, openDoor, text.door.title, 'door')
     } else if (atFishingSpot) {
       pill = pillButton('rod', text.lobby.fish, text.lobby.fishingSpot, () => openFishing())
     } else if (atStringCounter) {
@@ -2472,6 +2523,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
     return () => window.clearInterval(id)
   }, [chrome.pill, questStop, stopHasOwnPill, trip])
+
+  // The city keeps the door as the saves have it: who stands in the pots, and
+  // whether the lamps over it call.
+  useEffect(() => {
+    if (phase === 'loading' || phase === 'failed') return
+    controller.current?.setFriends(friends)
+    controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
+  }, [phase, friends, doorSave])
 
   // The desktop hint shows until the first time the Menu opens.
   useEffect(() => {
@@ -2617,7 +2676,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
                   chrome={chrome.lobby}
-                  suppressPill={trip !== null}
+                  suppressPill={trip !== null || doorSpot === 'door'}
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
@@ -2997,6 +3056,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         </Sheet>
       )}
 
+      {chrome.overlay === 'door' && (
+        <LazyChunk load={loadZombieDoor} text={text} onDismiss={closeDoor}>
+          {(Door) => <Door text={text} locale={locale} reduced={reduced} friends={friends} door={doorSave} onDoor={keepDoor}
+            onBook={() => {}} onPark={() => { closeDoor(); goToPlace('park') }} onClose={closeDoor}
+            onSound={(kind) => controller.current?.stingerSound(kind)} />}
+        </LazyChunk>
+      )}
     </main>
     {walking && (
       <LazyChunk load={loadArcadeRuntime} text={text}>

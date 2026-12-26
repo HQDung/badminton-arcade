@@ -565,7 +565,30 @@ const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
   return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
 })
 
+// The door to the other side stands on the landing, beside the bridge, facing the street.
+export const cityDoor: Point = { x: -38.2, z: 27 }
+/** The books of friends, between the noodle shop's door and the planter. */
+export const cityDoorShelf: Point = { x: -43.45, z: 26.15 }
+/** Six pots, three on each side of the door. */
+export const cityDoorPots: readonly Point[] = [-2.8, 1.33].flatMap((dx) => [-0.45, 0.12, 0.69].map((dz) => ({ x: cityDoor.x + dx, z: cityDoor.z + dz })))
+export const cityDoorSolids: readonly Rect[] = [
+  around(cityDoor.x, cityDoor.z, 1.17, 0.25),
+  // The leaf, swung open.
+  { x0: cityDoor.x - 2.45, x1: cityDoor.x - 1.17, z0: cityDoor.z + 0.25, z1: cityDoor.z + 1.05 },
+  around(cityDoorShelf.x, cityDoorShelf.z, 0.55, 0.2),
+  { x0: cityDoor.x - 3.06, x1: cityDoor.x - 2.54, z0: cityDoor.z - 0.71, z1: cityDoor.z + 0.95 },
+  { x0: cityDoor.x + 1.18, x1: cityDoor.x + 1.59, z0: cityDoor.z - 0.71, z1: cityDoor.z + 0.95 },
+]
+export type DoorSpot = 'door' | 'shelf'
+/** Runs every frame. The middle of the street lies outside both. */
+export function nearbyDoor({ x, z }: Point): DoorSpot | null {
+  if (x > cityDoor.x - 1.2 && x < cityDoor.x + 1.2 && z > cityDoor.z && z < cityDoor.z + 1.95) return 'door'
+  if (Math.abs(x - cityDoorShelf.x) < 0.8 && z > cityDoorShelf.z && z < cityDoorShelf.z + 1.6) return 'shelf'
+  return null
+}
+
 export const citySolids: Rect[] = [
+  ...cityDoorSolids,
   ...cityWalls, ...cityInteriorSolids, ...cityGardenHedges,
   ...cityProps.lamps.map(({ x, z }) => around(x, z, 0.18, 0.18)),
   ...cityProps.benches, ...cityProps.planters,

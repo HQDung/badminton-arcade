@@ -30,10 +30,11 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
-  nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
+  nearbyCityStop, nearbyDoor, type DoorSpot, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './cemetery'
+import { heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
@@ -62,7 +63,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: DoorSpot | null) => void) {
   flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
@@ -268,6 +269,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atJuiceCounter = false
   let atNursingHome = false
   let atCityStop: CityStop | undefined
+  let atDoor: DoorSpot | null = null, doorPots: ParkPlantId[] = [], doorLit = false
   let atWheelchairRace = false
   let raceActive = false
   // While a Neon Circuit race runs, its variant owns sky, fog and ambient;
@@ -441,6 +443,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
+    built.cityDoor.setPots(doorPots)
+    built.cityDoor.setLit(doorLit)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
     await waitForScene(scene)
     if (disposed) return
@@ -651,6 +655,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearCity !== atCityStop) {
       atCityStop = nearCity
       onCityStop?.(nearCity ?? null)
+    }
+    const nearDoor = inside ? null : nearbyDoor(player.position)
+    if (nearDoor !== atDoor) {
+      atDoor = nearDoor
+      onDoorSpot?.(nearDoor)
     }
     const nearGate = inside && nearSinglesGate(player.position)
     if (nearGate !== atSinglesGate) {
@@ -1633,6 +1642,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.setCoinListener(fn)
     },
     cemetery: () => walkway?.cemetery,
+    setFriends(save: FriendsSave) {
+      doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
+      walkway?.cityDoor.setPots(doorPots)
+      dirty = true
+    },
+    setDoorLit(on: boolean) {
+      doorLit = on
+      walkway?.cityDoor.setLit(on)
+      dirty = true
+    },
     safari: () => island?.safari,
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
       raceAudioFn = fn

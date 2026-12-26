@@ -32,6 +32,7 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { makeCityDoor } from './cityDoor'
 import { makeConcertStage } from './concertStage'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './games/badminton/rendering/court/gym'
@@ -601,6 +602,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     fillers,
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
   const concert = makeConcertStage(scene, geometry)
+  const cityDoor = makeCityDoor(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
 
   // Foyer furniture.
@@ -1524,6 +1526,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     stepCityNeon: city.stepCityNeon,
     setUnderwaterQuality: city.setUnderwaterQuality,
     cemetery: city.cemetery,
+    cityDoor,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

@@ -188,11 +188,11 @@ Ba cột cuối là sức ở 1, 2 và 3 tim. Mọi con số là **[Đề xuất
 |---|---|---|---|---|---|---|
 | Dưa hấu | Công viên | **Vỡ ba** | Vỡ thành ba miếng, văng sang cả ba làn. | 3 miếng | 5 miếng | 7 miếng |
 | Ớt | Công viên | **Vệt lửa** | Cháy dọc một làn trong 3 giây. | 3 giây | 4 giây | 5 giây |
-| Sầu riêng | Công viên | **Mùi choáng** | Zombie quanh đó đứng bịt mũi. | 1 ô quanh gốc | 2 ô | cả làn |
+| Sầu riêng | Công viên | **Mùi choáng** | Zombie quanh đó đứng bịt mũi. | ngay quanh đó | rộng gấp đôi | thêm cả làn |
 | Chuối | Công viên | **Bay vòng** | Trúng lúc bay đi, trúng thêm lúc bay về. | trúng 1 con mỗi lượt | 2 con | 3 con |
 | Chôm chôm | Công viên | **Dính chùm** | Dính ba con lại, đánh một con đau cả ba. | dính 3 con | 4 con | 5 con |
 | Sen | Công viên | **Nhả sáng** | Sinh giọt sáng để trồng cây khác. | 1 giọt | 2 giọt | 3 giọt |
-| Cây keo | Đồng cỏ | **Tán dù** | Che ba ô quanh nó, đồ zombie ném không tới. | che 3 ô | 5 ô | 7 ô |
+| Cây keo | Đồng cỏ | **Tán dù** | Che các bạn đứng quanh nó, đồ zombie ném không tới. | che 2 bạn | 4 bạn | 6 bạn |
 | Cỏ savan | Đồng cỏ | **Che mắt** | Zombie không thấy cây đứng sau nó. | che 1 cây | 2 cây | cả làn |
 | Baobab | Đồng cỏ | **Bụng nước** | Giữ ánh sáng, đầy thì trào ra gấp đôi. | giữ 50 sáng | 100 sáng | 150 sáng |
 | Hoa đồng | Đồng hoa | **Gọi ong** | Bầy ong bám theo một zombie. | ong bám 3 giây | 5 giây | 7 giây |
@@ -209,7 +209,7 @@ Ba cột cuối là sức ở 1, 2 và 3 tim. Mọi con số là **[Đề xuất
 | Nấm đêm | Rừng đêm | **Đèn nấm** | Chiếu sáng làn tối, lộ zombie đang ẩn. | sáng 1 làn | 2 làn | 3 làn |
 | Thông tuyết | Núi tuyết | **Mưa kim** | Bắn lá kim xuyên qua mấy con liền. | xuyên 2 con | 3 con | 4 con |
 | Dừa | Bãi biển | **Lăn thẳng** | Quả lăn hết làn, hất ngã từng con. | ngã 3 con | 5 con | cả làn |
-| Cây than | Núi lửa | **Nổ than** | Bị phá thì nổ, hất văng mọi con quanh đó. | nổ 1 ô | 2 ô | 3 ô |
+| Cây than | Núi lửa | **Nổ than** | Bị phá thì nổ, hất văng mọi con quanh đó. | nổ nhỏ | nổ vừa | nổ lớn |
 
 Với Baobab, số ghi là sáng giữ được, không phải số giọt. Với Sen và Heo vòi, số ghi là số giọt, mỗi giọt 25 sáng.
 
@@ -237,7 +237,7 @@ Với Baobab, số ghi là sáng giữ được, không phải số giọt. Vớ
 | Gấu nâu | Núi tuyết, dữ | **Ôm chặt** | Giữ trùm đứng yên 5 giây. | 5 giây | 7 giây | 9 giây |
 | Lạc đà | Sa mạc | **Nhổ** | Dính mắt, zombie đánh hụt. | 1 con | 3 con | 5 con |
 | Cầy meerkat | Sa mạc | **Đứng gác** | Báo trước đợt sau tới từ làn nào. | báo 1 đợt | 2 đợt | 3 đợt |
-| Trâu | Đầm lầy | **Cày đất** | Thêm một ô trồng cây. | 1 ô | 2 ô | 3 ô |
+| Trâu | Đầm lầy | **Cày đất** | Trồng trên đất nó cày thì tốn ít ánh sáng hơn. **[Đề xuất, đổi vì không còn ô đất]** | bớt 10 | bớt 20 | bớt 30 |
 | Cừu | Đồng hoa | **Đếm cừu** | Cả nhóm lăn ra ngủ. | 3 giây | 5 giây | 7 giây |
 | Sao la | Rừng rậm | **Dấu chân lành** | Hồi sức cho bạn. | nửa nấc sức | 1 nấc | 2 nấc |
 | Voọc | Rừng rậm | **Tặng quả** | Ném cho bạn một quả bất kỳ. | 1 quả | 2 quả | 3 quả |
