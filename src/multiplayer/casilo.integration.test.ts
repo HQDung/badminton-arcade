@@ -18,6 +18,7 @@ import {
 } from '../casiloTienLen'
 import { BOWLING_ROLLS_PER_MATCH, type BowlingView } from '../casiloBowling'
 import { XIANGQI_DRAW_CAP, xiangqiBotChoice, xiangqiLegalMoves, type XiangqiView } from '../casiloXiangqi'
+import { CHESS_DRAW_CAP, chessBotChoice, chessLegalMoves, type ChessView } from '../casiloChess'
 
 const SUITS: Record<string, number> = { S: 0, H: 1, D: 2, C: 3 }
 const card = (code: string): XiDachCard => {
@@ -76,6 +77,8 @@ class RawSeat {
   bowlingJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as BowlingView | null })) }
   xiangqiViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: XiangqiView })[] }
   xiangqiJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as XiangqiView | null })) }
+  chessViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: ChessView })[] }
+  chessJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as ChessView | null })) }
   joined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as XiDachView | null })) }
   holdemJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as HoldemView | null })) }
   errors() { return this.messages.filter((m): m is ErrorMessage => m.type === 'casilo_error') }
@@ -1216,5 +1219,198 @@ describe('Casilô Cờ tướng 1v1 over real sockets', () => {
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv(4, 6, 4, 5) })
     await vi.waitFor(() => expect(host.xiangqiViews().at(-1)!.view.turn).toBe('red'))
     expect(host.xiangqiViews().at(-1)!.view).toMatchObject({ ply: 2, legal: ['move'], lastMove: { color: 'black', piece: 'P' } })
+  })
+})
+
+describe('Casilô Cờ vua 1v1 over real sockets', () => {
+  const startChessServer = async () => {
+    const server = await createPvpServer({
+      port: 0, host: '127.0.0.1',
+      casilo: {
+        reconnectGraceMs: 400, turnTimeoutMs: 20000, roomIdleMs: 60000, roomTtlMs: 120000,
+        // The scripted test plays a whole match back-to-back; a human table stays far below the default limit.
+        maxMessagesPerSecond: 5000,
+        createDeck: decks(fixture('AS KH', '10S 9H')),
+      },
+    })
+    servers.push(server)
+    return server
+  }
+
+  it('seats two clients, referees moves on the server and runs a whole match to the server verdict, then rematches fresh', { timeout: 120_000 }, async () => {
+    const server = await startChessServer()
+    const viewed: { label: string; seat: Omit<CasiloSeatView, 'view'> & { view: ChessView } }[] = []
+    const failures: { label: string; failure: CasiloFailure }[] = []
+    const statuses: { label: string; status: CasiloStatus }[] = []
+    const conns: CasiloConnection[] = []
+
+    const drive = (conn: CasiloConnection, view: ChessView) => {
+      if (view.phase === 'gameOver') {
+        // One auto-driver asks for the next game, so the seats never race two nextHand frames.
+        if (view.you === 'player') conn.act({ type: 'nextHand' })
+        return
+      }
+      if (view.phase !== 'playing' || view.turn !== view.side) return
+      const choice = chessBotChoice(view)
+      if (choice?.type === 'move') conn.act(choice)
+    }
+    const connect = (label: string, request: Parameters<typeof connectCasilo>[0]) => {
+      const views: (Omit<CasiloSeatView, 'view'> & { view: ChessView })[] = []
+      const own = { current: undefined as CasiloConnection | undefined }
+      own.current = connectCasilo(request, {
+        view: (seat) => {
+          const cast = seat as Omit<CasiloSeatView, 'view'> & { view: ChessView }
+          views.push(cast)
+          viewed.push({ label, seat: cast })
+          if (own.current) drive(own.current, cast.view)
+        },
+        status: (status) => { statuses.push({ label, status }) },
+        error: (failure) => { failures.push({ label, failure }) },
+        closed: (failure) => { failures.push({ label, failure }) },
+      }, server.url)
+      cleanups.push(() => own.current?.leave())
+      conns.push(own.current)
+      return { conn: own.current, views }
+    }
+
+    const host = connect('host', { type: 'create', game: 'chess' })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
+    const guest = connect('guest', { type: 'join', game: 'chess', code: waiting.code })
+
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    // Game 1's opening position: white to move for the host, black for the guest, 32 pieces, 100/100 chips.
+    expect(host.views[0]!.view).toMatchObject({
+      you: 'player', side: 'white', phase: 'playing', turn: 'white', handNumber: 1,
+      chips: { player: 100, dealer: 100 }, stake: 25, inCheck: false, ply: 0, legal: ['move'],
+      castling: { whiteK: true, whiteQ: true, blackK: true, blackQ: true },
+    })
+    expect(guest.views[0]!.view).toMatchObject({ you: 'dealer', side: 'black', phase: 'playing', turn: 'white', legal: [] })
+    expect(guest.views[0]!.view.board.filter(Boolean)).toHaveLength(32)
+    expect(chessLegalMoves({ board: host.views[0]!.view.board, turn: 'white', castling: host.views[0]!.view.castling, ep: null })).toHaveLength(20)
+
+    // The whole match runs to the server's verdict.
+    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 100_000 })
+    const finalHost = host.views.at(-1)!.view
+    const finalGuest = guest.views.at(-1)!.view
+    expect(finalHost.winner).toBe(finalGuest.winner)
+    expect(finalHost.matchEndReason).toBe(finalGuest.matchEndReason)
+    expect(finalHost.chips.player + finalHost.chips.dealer).toBe(200)
+    expect(finalHost.chips).toEqual(finalGuest.chips)
+    if (finalHost.matchEndReason === 'draws') {
+      expect(finalHost.winner).toBeNull()
+      expect(finalHost.chips).toEqual({ player: 100, dealer: 100 })
+      expect(finalHost.drawsInRow).toBe(CHESS_DRAW_CAP)
+    } else {
+      expect(finalHost.matchEndReason).toBe('chips')
+      const loser = finalHost.winner === 'player' ? 'dealer' : 'player'
+      expect(finalHost.chips[loser]).toBeLessThan(25)
+    }
+    expect(finalHost.legal).toEqual([])
+    expect(finalGuest.legal).toEqual([])
+    expect(finalHost.handNumber).toBeGreaterThan(1)
+    expect(host.views.filter((m) => m.view.phase === 'gameOver').length).toBeGreaterThanOrEqual(1)
+
+    // Every view a seat got named its own side; the board is public and the chips always total 200.
+    for (const { label, seat } of viewed) {
+      expect(seat.view.you, label).toBe(label === 'host' ? 'player' : 'dealer')
+      expect(seat.view.side, label).toBe(label === 'host' ? 'white' : 'black')
+      expect(seat.view.board, `${label} h${seat.view.handNumber} p${seat.view.ply}`).toHaveLength(64)
+      expect(seat.view.chips.player + seat.view.chips.dealer).toBe(200)
+    }
+    // The bot can read the same public board from a mid-game view and produce a legal move.
+    const midGame = viewed.find((entry) => entry.seat.view.phase === 'playing' && entry.seat.view.turn === entry.seat.view.side && entry.seat.view.ply > 4)
+    expect(midGame, 'a mid-game view where the seat is to move').toBeDefined()
+    const botChoice = chessBotChoice(midGame!.seat.view)
+    expect(botChoice?.type).toBe('move')
+
+    // Rematch: both seats ask; fresh stacks and game 1 of a new match, white to move.
+    const finishedMatch = host.views.at(-1)!.matchId
+    host.conn.rematch()
+    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    expect(host.views.at(-1)!.matchId).toBe(finishedMatch)
+    guest.conn.rematch()
+    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 10000 })
+    const nextHost = host.views.find((s) => s.matchId !== finishedMatch)!
+    const nextGuest = guest.views.find((s) => s.matchId !== finishedMatch)!
+    expect(nextHost.matchId).toBe(nextGuest.matchId)
+    expect(nextHost.view).toMatchObject({
+      you: 'player', side: 'white', phase: 'playing', handNumber: 1, turn: 'white', legal: ['move'],
+      chips: { player: 100, dealer: 100 }, ply: 0, drawsInRow: 0, result: null, winner: null, matchEndReason: null,
+      castling: { whiteK: true, whiteQ: true, blackK: true, blackQ: true }, ep: null,
+    })
+    expect(nextHost.view.board.filter(Boolean)).toHaveLength(32)
+    expect(nextGuest.view).toMatchObject({ you: 'dealer', side: 'black', turn: 'white', chips: { player: 100, dealer: 100 } })
+    expect(failures).toEqual([])
+    void conns
+  })
+
+  it('refuses out-of-turn, illegal, wrong-promotion, stale, foreign-vocabulary and outsider cờ vua commands over the wire', async () => {
+    const server = await startChessServer()
+    const url = wsEndpoint(server)
+    const host = new RawSeat(url)
+    const guest = new RawSeat(url)
+    const outsider = new RawSeat(url)
+    cleanups.push(() => { for (const seat of [host, guest, outsider]) seat.ws.terminate() })
+    await Promise.all([host.open(), guest.open(), outsider.open()])
+    host.send({ v: 1, type: 'casilo_create', game: 'chess' })
+    await vi.waitFor(() => expect(host.chessJoined()).toHaveLength(1))
+    expect(host.chessJoined()[0]).toMatchObject({ game: 'chess', seat: 0, role: 'player' })
+    const code = host.chessJoined()[0]!.code
+
+    const wrongGame = new RawSeat(url)
+    cleanups.push(() => wrongGame.ws.terminate())
+    await wrongGame.open()
+    wrongGame.send({ v: 1, type: 'casilo_join', game: 'xiangqi', code })
+    await vi.waitFor(() => expect(wrongGame.errors()).toHaveLength(1))
+    expect(wrongGame.lastError()).toBe('wrong_game')
+
+    guest.send({ v: 1, type: 'casilo_join', game: 'chess', code })
+    await vi.waitFor(() => expect(host.chessViews().length > 0 && guest.chessViews().length > 0).toBe(true))
+    const matchId = host.chessViews().at(-1)!.matchId
+    expect(host.chessViews().at(-1)!.view).toMatchObject({ you: 'player', side: 'white', turn: 'white', legal: ['move'], ply: 0 })
+    expect(guest.chessViews().at(-1)!.view).toMatchObject({ you: 'dealer', side: 'black', turn: 'white', legal: [] })
+    const mv = (from: string, to: string, promotion?: string) => {
+      const s = (n: string) => ({ x: 'abcdefgh'.indexOf(n[0]!), y: Number(n[1]) - 1 })
+      return { type: 'move', from: s(from), to: s(to), ...(promotion ? { promotion } : {}) }
+    }
+
+    outsider.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e2', 'e4') })
+    await vi.waitFor(() => expect(outsider.errors()).toHaveLength(1))
+    expect(outsider.lastError()).toBe('not_in_room')
+
+    // Black first; a bad promotion; illegal white moves; foreign vocabulary; premature next game; rematch during play.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e7', 'e5') })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('a2', 'a4', 'K') })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e7', 'e5') })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e2', 'e5') })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'hit' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'hook' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'nextHand' } })
+    await vi.waitFor(() => {
+      expect(host.errors()).toHaveLength(6)
+      expect(guest.errors()).toHaveLength(1)
+    })
+    expect(host.errors().map((e) => e.code)).toEqual(['invalid_message', 'illegal_action', 'illegal_action', 'illegal_action', 'illegal_action', 'illegal_action'])
+    expect(guest.lastError()).toBe('wrong_turn')
+    host.send({ v: 1, type: 'casilo_rematch', matchId, seq: 2 })
+    await vi.waitFor(() => expect(host.lastError()).toBe('wrong_phase'))
+    // Nothing the refused commands did reached the guest: still the opening position.
+    expect(guest.chessViews()).toHaveLength(1)
+    expect(guest.chessViews()[0]!.view).toMatchObject({ ply: 0, turn: 'white', side: 'black' })
+
+    // A legal 1. e4 reaches the guest; replaying the same frame is a stale sequence.
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e2', 'e4') })
+    await vi.waitFor(() => expect(guest.chessViews()).toHaveLength(2))
+    expect(guest.chessViews().at(-1)!.view).toMatchObject({
+      turn: 'black', ply: 1, legal: ['move'], inCheck: false, ep: { x: 4, y: 2 },
+      lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, piece: 'P', captured: null, promotion: null, castle: null, enPassant: false, check: false },
+    })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e2', 'e4') })
+    await vi.waitFor(() => expect(host.lastError()).toBe('stale_sequence'))
+    // The guest answers 1…e5 and the host can move again.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: mv('e7', 'e5') })
+    await vi.waitFor(() => expect(host.chessViews().at(-1)!.view.turn).toBe('white'))
+    expect(host.chessViews().at(-1)!.view).toMatchObject({ ply: 2, legal: ['move'], ep: { x: 4, y: 5 }, lastMove: { color: 'black', piece: 'P' } })
   })
 })

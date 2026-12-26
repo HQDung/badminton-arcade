@@ -11,6 +11,7 @@ import type { HoldemCommand } from '../casiloHoldem'
 import type { TienLenCommand } from '../casiloTienLen'
 import type { BowlingCommand } from '../casiloBowling'
 import type { XiangqiCommand } from '../casiloXiangqi'
+import type { ChessCommand } from '../casiloChess'
 
 export type CasiloRequest =
   | { type: 'create'; /** Defaults to Xì dách when omitted. */ game?: CasiloGame }
@@ -43,7 +44,7 @@ export type CasiloEvents = {
 
 export type CasiloConnection = {
   /** Send a game command; false when the socket is not ready (it is dropped). */
-  act: (action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand) => boolean
+  act: (action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand | ChessCommand) => boolean
   rematch: () => boolean
   leave: () => void
 }

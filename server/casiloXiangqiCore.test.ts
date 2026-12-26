@@ -335,7 +335,7 @@ describe('Casilô Cờ tướng room engine — malicious commands, timeouts, fo
     expect(engine.getRoomCount()).toBe(0)
 
     const noisy = client()
-    noisy.send({ v: 1, type: 'casilo_create', game: 'chess' })
+    noisy.send({ v: 1, type: 'casilo_create', game: 'go' })
     expect(errorCodes(noisy)).toEqual(['unsupported_game'])
     noisy.send({ v: 1, type: 'casilo_create', game: 'xiangqi' })
     const matchId = noisy.joined().at(-1)?.matchId ?? ''

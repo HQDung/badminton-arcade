@@ -6,6 +6,7 @@ import { applyHoldem, freshHoldemDeck, holdemView, newHoldemMatch } from '../cas
 import { applyTienLen, freshTienLenDeck, newTienLenMatch, tienLenView, type TienLenCard } from '../casiloTienLen'
 import { BOWLING_ROLLS_PER_MATCH, applyBowling, bowlingRolls, bowlingView, newBowlingMatch, type BowlingState } from '../casiloBowling'
 import { applyXiangqi, newXiangqiMatch, xiangqiView } from '../casiloXiangqi'
+import { CHESS_DRAW_CAP, CHESS_FIFTY_MOVE_PLIES, applyChess, chessView, newChessMatch } from '../casiloChess'
 import {
   CASILO_GAME, CASILO_MAX_MESSAGE_BYTES, CASILO_PROTOCOL_VERSION, isValidCasiloCode, normalizeCasiloCode,
   parseCasiloClientMessage, parseCasiloServerMessage, type CasiloSeatInfo, type CasiloServerMessage,
@@ -62,10 +63,10 @@ describe('Casilô session protocol — client messages', () => {
     expect(code('x'.repeat(CASILO_MAX_MESSAGE_BYTES + 1))).toBe('invalid_message')
     expect(code(JSON.stringify({ ...create, v: 2 }))).toBe('wrong_version')
     expect(code(JSON.stringify({ ...create, v: undefined }))).toBe('wrong_version')
-    expect(code(JSON.stringify({ ...create, game: 'chess' }))).toBe('unsupported_game')
+    expect(code(JSON.stringify({ ...create, game: 'go' }))).toBe('unsupported_game')
     expect(code(JSON.stringify({ ...create, game: 'holdem' }))).toBe('ok')
     expect(code(JSON.stringify({ ...create, game: 'tien-len' }))).toBe('ok')
-    expect(code(JSON.stringify({ ...join, game: 'chess' }))).toBe('unsupported_game')
+    expect(code(JSON.stringify({ ...join, game: 'go' }))).toBe('unsupported_game')
     // I, O, 0 and 1 are not in the room-code alphabet.
     for (const bad of ['abc', 'abcde', 'ABCDE', 'ab0d', 'I234', 'O234']) {
       expect(code(JSON.stringify({ ...join, code: bad })), bad).toBe('invalid_code')
@@ -550,6 +551,121 @@ describe('Casilô session protocol — Cờ tướng game and views', () => {
     expect(set({ result: { gameNumber: 1, winner: 'red', reason: 'drag', stake: 25 } })).toBe(false)
     expect(set({ result: { gameNumber: 1, winner: null, reason: 'noProgress', stake: 0 } })).toBe(true)
     expect(set({ result: { gameNumber: 1, winner: 'black', reason: 'stalemate', stake: 25 } })).toBe(true)
+    expect(set({ winner: 'boss' })).toBe(false)
+    expect(set({ matchEndReason: 'timeout' })).toBe(false)
+    expect(set({ matchEndReason: 'draws' })).toBe(true)
+    expect(set({ matchEndReason: 'forfeit' })).toBe(true)
+  })
+})
+
+describe('Casilô session protocol — Cờ vua game and views', () => {
+  const chessViewFixture = () => chessView(newChessMatch(), 'player')
+  const seats = [
+    { seat: 0, role: 'player', connected: true, rematch: false },
+    { seat: 1, role: 'dealer', connected: true, rematch: false },
+  ]
+  const roundTrip = (message: unknown) => parseCasiloServerMessage(JSON.stringify(message))
+
+  it('parses chess create, join and the move command with an optional promotion piece', () => {
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_create', game: 'chess' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_create', game: 'chess' },
+    })
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_join', game: 'chess', code: 'e2f3' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_join', game: 'chess', code: 'E2F3' },
+    })
+    const command = (action: object) => parseCasiloClientMessage(JSON.stringify({
+      v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action,
+    }))
+    expect(command({ type: 'move', from: { x: 4, y: 1 }, to: { x: 4, y: 3 } })).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'move', from: { x: 4, y: 1 }, to: { x: 4, y: 3 } } },
+    })
+    for (const promotion of ['Q', 'R', 'B', 'N']) {
+      expect(command({ type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 7 }, promotion })).toEqual({
+        ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 7 }, promotion } },
+      })
+    }
+    expect(command({ type: 'nextHand' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'nextHand' } } })
+    // A promotion that is not one of Q/R/B/N never parses into a command.
+    expect(command({ type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 7 }, promotion: 'K' }).ok).toBe(false)
+    expect(command({ type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 7 }, promotion: 'p' }).ok).toBe(false)
+    expect(command({ type: 'move', from: { x: 0, y: 6 }, to: { x: 0, y: 7 }, promotion: null }).ok).toBe(false)
+    // Missing squares or non-square values never parse.
+    expect(command({ type: 'move', from: { x: 4, y: 1 } }).ok).toBe(false)
+    expect(command({ type: 'move', to: { x: 4, y: 3 } }).ok).toBe(false)
+    expect(command({ type: 'move', from: 'e2', to: 'e4' }).ok).toBe(false)
+    // The other games' vocabularies still parse to their own shapes.
+    expect(command({ type: 'roll', delivery: 'hook' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'roll', delivery: 'hook' } } })
+    expect(command({ type: 'hit' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'hit' } } })
+  })
+
+  it('accepts chess joined and view frames only with a chess view under the chess game', () => {
+    const view = chessViewFixture()
+    const joined = {
+      v: 1, type: 'casilo_joined', game: 'chess', code: 'ABCD', seat: 0, role: 'player', reconnectToken: 'tok-1234',
+      matchId: 'm1', serverSeq: 2, players: seats, view,
+    }
+    expect(roundTrip(joined)).toEqual({ ok: true, value: joined })
+    const shown = { v: 1, type: 'casilo_view', game: 'chess', matchId: 'm1', serverSeq: 3, view, players: seats }
+    expect(roundTrip(shown)).toEqual({ ok: true, value: shown })
+    for (const game of ['xi-dach', 'holdem', 'tien-len', 'bowling', 'xiangqi']) {
+      expect(roundTrip({ ...shown, game }).ok, game).toBe(false)
+    }
+    const xiangqi = newXiangqiMatch()
+    expect(roundTrip({ ...shown, view: xiangqiView(xiangqi, 'player') }).ok).toBe(false)
+    // A view after a move (with ep target) and a settled game-over view both round-trip.
+    const moved = applyChess(newChessMatch(), 'player', { type: 'move', from: { x: 4, y: 1 }, to: { x: 4, y: 3 } })
+    if (!moved.ok) throw new Error(moved.code)
+    expect(roundTrip({ ...shown, view: chessView(moved.state, 'dealer') }).ok).toBe(true)
+    const over = {
+      ...moved.state,
+      phase: 'gameOver' as const,
+      result: { gameNumber: 1, winner: 'white' as const, reason: 'checkmate' as const, stake: 25 },
+    }
+    expect(roundTrip({ ...shown, view: chessView(over, 'dealer') }).ok).toBe(true)
+  })
+
+  it('rejects malformed chess views', () => {
+    const view = chessViewFixture()
+    const shown = { v: 1, type: 'casilo_view', game: 'chess', matchId: 'm1', serverSeq: 3, view, players: seats }
+    const bad = (patch: Record<string, unknown>) => roundTrip({ ...shown, ...patch }).ok
+    const set = (patch: Record<string, unknown>) => bad({ view: { ...view, ...patch } })
+    expect(bad({})).toBe(true)
+    expect(set({ you: 'spectator' })).toBe(false)
+    expect(set({ side: 'red' })).toBe(false)
+    expect(set({ phase: 'thinking' })).toBe(false)
+    expect(set({ turn: 'green' })).toBe(false)
+    expect(set({ handNumber: 0 })).toBe(false)
+    expect(set({ chips: { player: 100 } })).toBe(false)
+    expect(set({ stake: -1 })).toBe(false)
+    expect(set({ board: view.board.slice(0, 63) })).toBe(false)
+    expect(set({ board: [...view.board.slice(0, -1), { type: 'X', color: 'white' }] })).toBe(false)
+    expect(set({ board: [...view.board.slice(0, -1), { type: 'Q', color: 'red' }] })).toBe(false)
+    expect(set({ board: [...view.board.slice(0, -1), 'K'] })).toBe(false)
+    expect(set({ castling: { whiteK: true, whiteQ: true, blackK: true } })).toBe(false)
+    expect(set({ castling: { whiteK: 'yes', whiteQ: true, blackK: true, blackQ: true } })).toBe(false)
+    expect(set({ castling: { whiteK: false, whiteQ: false, blackK: false, blackQ: false } })).toBe(true)
+    expect(set({ ep: { x: 4, y: 2 } })).toBe(true)
+    expect(set({ ep: { x: 8, y: 2 } })).toBe(false)
+    expect(set({ ep: 'e3' })).toBe(false)
+    expect(set({ inCheck: 'no' })).toBe(false)
+    expect(set({ inCheck: true })).toBe(true)
+    expect(set({ ply: -1 })).toBe(false)
+    expect(set({ halfmoveClock: CHESS_FIFTY_MOVE_PLIES + 1 })).toBe(false)
+    expect(set({ halfmoveClock: CHESS_FIFTY_MOVE_PLIES })).toBe(true)
+    expect(set({ lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, piece: 'P', captured: null, promotion: null, castle: null, enPassant: false, check: false } })).toBe(true)
+    expect(set({ lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, piece: 'Z', captured: null, promotion: null, castle: null, enPassant: false, check: false } })).toBe(false)
+    expect(set({ lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 8, y: 3 }, piece: 'P', captured: null, promotion: null, castle: null, enPassant: false, check: false } })).toBe(false)
+    expect(set({ lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, piece: 'P', captured: null, promotion: 'K', castle: null, enPassant: false, check: false } })).toBe(false)
+    expect(set({ lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, piece: 'P', captured: null, promotion: null, castle: 'X', enPassant: false, check: false } })).toBe(false)
+    expect(set({ lastMove: { color: 'white', from: { x: 4, y: 1 }, to: { x: 4, y: 3 }, piece: 'P', captured: null, promotion: null, castle: 'K', enPassant: false, check: true } })).toBe(true)
+    expect(set({ legal: ['jump'] })).toBe(false)
+    expect(set({ legal: ['move'] })).toBe(true)
+    expect(set({ drawsInRow: CHESS_DRAW_CAP + 1 })).toBe(false)
+    expect(set({ drawsInRow: CHESS_DRAW_CAP })).toBe(true)
+    expect(set({ result: { gameNumber: 1, winner: 'white', reason: 'resign', stake: 25 } })).toBe(false)
+    for (const reason of ['checkmate', 'stalemate', 'fiftyMove', 'repetition', 'insufficientMaterial']) {
+      expect(set({ result: { gameNumber: 1, winner: reason === 'checkmate' ? 'white' : null, reason, stake: reason === 'checkmate' ? 25 : 0 } }), reason).toBe(true)
+    }
     expect(set({ winner: 'boss' })).toBe(false)
     expect(set({ matchEndReason: 'timeout' })).toBe(false)
     expect(set({ matchEndReason: 'draws' })).toBe(true)

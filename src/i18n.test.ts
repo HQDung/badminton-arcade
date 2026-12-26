@@ -89,7 +89,7 @@ describe('English locale', () => {
     const people = Object.values(copyFor.en.city.npc).flatMap((npc) => npc.name.toLowerCase().split(/\s+/))
     const borrowed = new Set([...people, 'bình', 'minh', 'xu', 'sành', 'bánh', 'mì', 'phở', 'chè', 'sóng', 'tuấn', 'tour',
       // Casilô's brand and the Vietnamese game and floor names it keeps.
-      'casilô', 'sảnh', 'mơ', 'tầng', 'bạn', 'thẩm', 'động', 'xì', 'dách', 'bàng', 'ngũ', 'linh', 'tiến', 'lên', 'cờ', 'tướng'])
+      'casilô', 'sảnh', 'mơ', 'tầng', 'bạn', 'thẩm', 'động', 'xì', 'dách', 'bàng', 'ngũ', 'linh', 'tiến', 'lên', 'cờ', 'tướng', 'vua'])
     for (const entry of strings(copyFor.en)) {
       const value = entry.slice(entry.indexOf('=') + 1)
       for (const word of value.split(/[^A-Za-z\u00C0-\u1EF9Đđ]+/)) {

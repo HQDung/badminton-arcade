@@ -31,6 +31,10 @@ import {
   applyXiangqi, newXiangqiMatch, xiangqiBotChoice, xiangqiTurn, xiangqiView,
   type XiangqiAction, type XiangqiCommand, type XiangqiState,
 } from '../src/casiloXiangqi.ts'
+import {
+  applyChess, chessBotChoice, chessTurn, chessView, newChessMatch,
+  type ChessAction, type ChessCommand, type ChessState,
+} from '../src/casiloChess.ts'
 import type { PvpSocket } from './roomCore.ts'
 
 export type CasiloRoomEngineOptions = {
@@ -65,8 +69,9 @@ type Table =
   | { game: 'tien-len'; state: TienLenState }
   | { game: 'bowling'; state: BowlingState }
   | { game: 'xiangqi'; state: XiangqiState }
-type WireCommand = XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand
-type WireAction = XiDachAction | HoldemAction | TienLenAction | BowlingAction | XiangqiAction
+  | { game: 'chess'; state: ChessState }
+type WireCommand = XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand | ChessCommand
+type WireAction = XiDachAction | HoldemAction | TienLenAction | BowlingAction | XiangqiAction | ChessAction
 
 type Seat = {
   seat: 0 | 1
@@ -119,14 +124,16 @@ const tableTurn = (table: Table): CasiloRole | null => {
   if (table.game === 'holdem') return holdemTurn(table.state)
   if (table.game === 'tien-len') return tienLenTurn(table.state)
   if (table.game === 'bowling') return bowlingTurn(table.state)
-  return xiangqiTurn(table.state)
+  if (table.game === 'xiangqi') return xiangqiTurn(table.state)
+  return chessTurn(table.state)
 }
 const tableView = (table: Table, role: CasiloRole): CasiloView => {
   if (table.game === 'xi-dach') return xiDachView(table.state, role)
   if (table.game === 'holdem') return holdemView(table.state, role)
   if (table.game === 'tien-len') return tienLenView(table.state, role)
   if (table.game === 'bowling') return bowlingView(table.state, role)
-  return xiangqiView(table.state, role)
+  if (table.game === 'xiangqi') return xiangqiView(table.state, role)
+  return chessView(table.state, role)
 }
 
 /** Which game a wire command belongs to; nextHand exists in every vocabulary. */
@@ -137,7 +144,7 @@ function commandGame(command: WireCommand): CasiloGame | 'both' {
     case 'bet': return 'stake' in command ? 'xi-dach' : 'holdem'
     case 'play': case 'pass': return 'tien-len'
     case 'roll': return 'bowling'
-    case 'move': return 'xiangqi'
+    case 'move': return 'both' // board games: the room decides which rules apply
     case 'nextHand': return 'both'
   }
 }
@@ -304,6 +311,12 @@ export class CasiloRoomEngine {
 
   /** Default legal action when a seat lets its turn time run out. */
   private autoAction(table: Table): WireAction | null {
+    if (table.game === 'chess') {
+      const role = tableTurn(table)
+      if (!role) return null
+      // Chess is perfect information: the legal bot reads the public board in the seat's view.
+      return chessBotChoice(chessView(table.state, role))
+    }
     if (table.game === 'xiangqi') {
       const role = tableTurn(table)
       if (!role) return null
@@ -379,9 +392,15 @@ export class CasiloRoomEngine {
       room.table = { game: 'bowling', state: result.state }
       return { ok: true }
     }
-    const result = applyXiangqi(table.state, role, action as XiangqiAction)
+    if (table.game === 'xiangqi') {
+      const result = applyXiangqi(table.state, role, action as XiangqiAction)
+      if (!result.ok) return { ok: false, code: result.code }
+      room.table = { game: 'xiangqi', state: result.state }
+      return { ok: true }
+    }
+    const result = applyChess(table.state, role, action as ChessAction)
     if (!result.ok) return { ok: false, code: result.code }
-    room.table = { game: 'xiangqi', state: result.state }
+    room.table = { game: 'chess', state: result.state }
     return { ok: true }
   }
 
@@ -448,11 +467,16 @@ export class CasiloRoomEngine {
       first.role = 'player'
       second.role = 'dealer'
       room.table = { game: 'bowling', state: newBowlingMatch(this.createBowlingRolls()) }
-    } else {
+    } else if (room.game === 'xiangqi') {
       // Cờ tướng: the seat holder plays red (first), the guest plays black; stacks carry game to game.
       first.role = 'player'
       second.role = 'dealer'
       room.table = { game: 'xiangqi', state: newXiangqiMatch() }
+    } else {
+      // Cờ vua: the seat holder plays white (first), the guest plays black; stacks carry game to game.
+      first.role = 'player'
+      second.role = 'dealer'
+      room.table = { game: 'chess', state: newChessMatch() }
     }
     this.scheduleTurn(room)
     this.broadcastViews(room)
@@ -481,8 +505,10 @@ export class CasiloRoomEngine {
       room.table = { game: 'tien-len', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
     } else if (room.table.game === 'bowling') {
       room.table = { game: 'bowling', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
-    } else {
+    } else if (room.table.game === 'xiangqi') {
       room.table = { game: 'xiangqi', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
+    } else {
+      room.table = { game: 'chess', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
     }
     this.clearTurnTimer(room)
     this.scheduleIdle(room)
@@ -664,6 +690,16 @@ export class CasiloRoomEngine {
     return this.applyAndStore(room, seat.role, command)
   }
 
+  private handleChessAction(room: Room, seat: Seat, command: ChessCommand): { ok: true } | { ok: false; code: CasiloErrorCode } {
+    const table = room.table
+    if (!table || table.game !== 'chess') return { ok: false, code: 'wrong_phase' }
+    if (command.type === 'nextHand') {
+      if (table.state.phase !== 'gameOver') return { ok: false, code: 'illegal_action' }
+      return this.applyAndStore(room, seat.role, { type: 'nextHand' })
+    }
+    return this.applyAndStore(room, seat.role, command)
+  }
+
   private handleAction(socket: PvpSocket, matchId: string, seq: number, command: WireCommand): void {
     const membership = this.memberships.get(socket)
     if (!membership) return this.sendError(socket, 'not_in_room')
@@ -684,7 +720,9 @@ export class CasiloRoomEngine {
           ? this.handleTienLenAction(room, seat, command as TienLenCommand)
           : room.game === 'bowling'
             ? this.handleBowlingAction(room, seat, command as BowlingCommand)
-            : this.handleXiangqiAction(room, seat, command as XiangqiCommand)
+            : room.game === 'xiangqi'
+              ? this.handleXiangqiAction(room, seat, command as XiangqiCommand)
+              : this.handleChessAction(room, seat, command as ChessCommand)
     if (!result.ok) return this.sendError(socket, result.code)
     seat.lastSeq = seq
     this.afterStateChange(room)

@@ -432,7 +432,7 @@ describe('Casilô Tiến lên room engine — malicious commands, timeouts, forf
     vi.useFakeTimers()
     const { engine, guest, join, client } = setup({ maxMessagesPerSecond: 2, createTienLenDeck: decks([PLAYER, DEALER]) })
     const noisy = client()
-    noisy.send({ v: 1, type: 'casilo_create', game: 'chess' })
+    noisy.send({ v: 1, type: 'casilo_create', game: 'go' })
     expect(errorCodes(noisy)).toEqual(['unsupported_game'])
     join()
     for (let seq = 1; seq <= 5; seq += 1) {

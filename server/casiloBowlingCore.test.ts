@@ -349,7 +349,7 @@ describe('Casilô Bowling room engine — malicious commands, timeouts, forfeit 
 
     // An unsupported game name is refused at create time; a flood is warned then kicked.
     const noisy = client()
-    noisy.send({ v: 1, type: 'casilo_create', game: 'chess' })
+    noisy.send({ v: 1, type: 'casilo_create', game: 'go' })
     expect(errorCodes(noisy)).toEqual(['unsupported_game'])
     noisy.socket.open = true
     noisy.send({ v: 1, type: 'casilo_create', game: 'bowling' })
