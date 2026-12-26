@@ -25,7 +25,7 @@ import { makeGovernor, sharpSteps } from '../../../perf'
 import { flagstone, forTheWorld, placed, ringData, roundedRect, slabData } from '../../../roundShapes'
 import { floraPieces } from '../../../safariShapes'
 import { tuft } from '../../../sceneryShapes'
-import { cells, lanes, type Aim, type Battle } from '../gameplay/battle'
+import { lanes, lawn, type Aim, type Battle } from '../gameplay/battle'
 import { slingAt, writeBattle, type BattleArt, type Bits, type Layer, type PlantLayers, type ZombieLayers } from './battleScene.hot'
 
 export type Spot = { x: number; y: number }
@@ -34,11 +34,13 @@ export type BattleView = {
   /** The fight to draw; null rests the picture. */
   show(b: Battle | null): void
   aim(a: Aim | null): void
-  /** Lights the cells that can still be planted. */
+  /** Draws the edge of the lawn while this one waits for its place. */
   offer(id: ParkPlantId | null): void
-  /** Points on the canvas run from 0 to 1. */
-  cellAt(x: number, y: number): { lane: number; cell: number } | null
-  cellPoint(lane: number, cell: number): Spot
+  /** Shows the one on offer in the finger's hold, there on the lawn. */
+  place(at: { x: number; z: number } | null): void
+  /** Points on the canvas run from 0 to 1; a spot is in metres on the lawn. */
+  spotAt(x: number, y: number): { x: number; z: number } | null
+  spotPoint(x: number, z: number): Spot
   dropAt(x: number, y: number): number
   dropPoint(index: number): Spot
   slingPoint(): Spot
@@ -59,7 +61,20 @@ const hero = (): Piece[] => {
     ...movedPieces([...headPieces(look), solid('#e0483e', cuts.block, [[0.075, 0.512, 0.488, 0, 0], [0.14, 0.512, 0.488, 0, 0]], 0.09, [0.012, 0.012]), bar('#e0483e', [[0.1, 0.1, -0.24, 0.035, 0.03], [0.17, 0, -0.34, 0.05, 0.015], [0.14, -0.12, -0.37, 0.05, 0.012]])], 0, headHeight, 0)]
 }
 
-/** What lies on the ground: the grass, the stones and the beds. */
+/** A dashed line round the lawn. */
+function lawnEdge(): Piece[] {
+  const { x0, x1, z0, z1 } = { x0: lawn.x0 - 0.35, x1: lawn.x1 + 0.35, z0: lawn.z0 - 0.35, z1: lawn.z1 + 0.35 }
+  const side = (ax: number, az: number, bx: number, bz: number) => {
+    const count = Math.round(Math.hypot(bx - ax, bz - az) / 0.8)
+    return Array.from({ length: count }, (_, i) => {
+      const at = (k: number): [number, number, number, number] => [ax + (bx - ax) * (i + k) / count, 0, az + (bz - az) * (i + k) / count, 0.035]
+      return bar('#ffffff', [at(0.22), at(0.78)], { sides: 6 })
+    })
+  }
+  return [...side(x0, z0, x1, z0), ...side(x1, z0, x1, z1), ...side(x1, z1, x0, z1), ...side(x0, z1, x0, z0)]
+}
+
+/** What lies on the ground: the grass and the stones. */
 function ground(): Piece[] {
   const all: Piece[] = [{ hex: '#4f7f5a', shape: placed(slabData(roundedRect(90, 90, 2), 0.06), 0, -0.06, -20) }]
   for (const x of lanes) {
@@ -68,7 +83,6 @@ function ground(): Piece[] {
       const seed = x * 9 + i * 13 + j * 7
       all.push({ hex: hexes[Math.floor(rand(seed) * 3)], shape: placed(slabData(flagstone(0.62, 0.55, seed), 0.05), x - ((j + 0.5) * 0.7 - 0.7), 0.03 + rand(seed) * 0.01, from + long * (i + 0.5) / count) })
     }
-    cells.forEach((z, j) => all.push(...move([pebble('#5b3d2c', 0, 0.03, 0, 1.45, 0.2, 1.3), pebble('#6e4b34', 0, 0.07, 0, 1.1, 0.16, 0.95)], x, 0, z, x + j)))
   }
   return all
 }
@@ -172,7 +186,7 @@ function build(canvas: HTMLCanvasElement, engine: AbstractEngine): BattleView {
     left: new Float32Array(most), next: 0, layer: layer(name, joined(shape), most, { glow }),
   })
 
-  let art: BattleArt | null = null, battle: Battle | null = null, resting = true, disposed = false, reduced = false, aim: Aim | null = null, offer: ParkPlantId | null = null
+  let art: BattleArt | null = null, battle: Battle | null = null, resting = true, disposed = false, reduced = false, aim: Aim | null = null, offer: ParkPlantId | null = null, held: { x: number; z: number } | null = null
   const ready = loadDoorModels(scene).then((models) => {
     if (disposed) return
     const plants = Object.fromEntries((['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen'] as const).map((id): [ParkPlantId, PlantLayers] => {
@@ -193,15 +207,19 @@ function build(canvas: HTMLCanvasElement, engine: AbstractEngine): BattleView {
       })]), 12, { glow: '#ffe27a' }),
       dot: layer('aim dot', joined([pebble('#ffffff', 0, 0, 0, 0.17, 0.17, 0.17, undefined, 8)]), 14, { glow: '#fff6d8' }),
       ring: layer('aim ring', joined([{ hex: '#ffffff', shape: ringData(0.62, 0.05, 28) }]), 1, { glow: '#fff6d8' }),
-      spot: layer('free bed', joined([{ hex: '#ffffff', shape: ringData(0.66, 0.045, 28) }, bar('#ffffff', [[-0.2, 0, 0, 0.05], [0.2, 0, 0, 0.05]]), bar('#ffffff', [[0, 0, -0.2, 0.05], [0, 0, 0.2, 0.05]])]), 12, { glow: '#ffe27a' }),
+      spot: layer('free spot', joined([{ hex: '#ffffff', shape: ringData(0.66, 0.045, 28) }, bar('#ffffff', [[-0.2, 0, 0, 0.05], [0.2, 0, 0, 0.05]]), bar('#ffffff', [[0, 0, -0.2, 0.05], [0, 0, 0.2, 0.05]])]), 1, { glow: '#ffe27a' }),
+      taken: layer('taken spot', joined([{ hex: '#ffffff', shape: ringData(0.66, 0.05, 28) }, bar('#ffffff', [[-0.22, 0, -0.22, 0.05], [0.22, 0, 0.22, 0.05]])]), 1, { glow: '#ff6b4a' }),
+      edge: layer('lawn edge', joined(lawnEdge()), 1, { glow: '#ffe27a' }),
+      // Loose earth comes with a plant; whoever does not grow will not bring any.
+      soil: layer('soil', joined([pebble('#5b3d2c', 0, 0.03, 0, 1.25, 0.2, 1.15), pebble('#6e4b34', 0, 0.07, 0, 0.95, 0.16, 0.85)]), 12),
       flame: layer('flame', joined([bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })]), 48, { glow: '#ff8a3d' }),
       puff: layer('stink', joined([pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)]), 192, { glow: '#c9cf5a' }),
       knot: layer('sticky knot', joined([{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }]), 64, { glow: '#ef5a4a' }),
       pouch: layer('pouch', joined(pouch()), 1, { casts: true }), band: layer('band', joined([bar('#3a2430', [[0, 0, 0, 0.042, 0.03], [0, 0, 1, 0.042, 0.03]], { sides: 7, smooth: 0 })]), 2),
       leaves: bits('leaves', [bar('#8fae4a', [[0, 0, -0.13, 0.01, 0.01], [0, 0.03, 0, 0.075, 0.015], [0, 0, 0.13, 0.01, 0.01]], { sides: 6 })], 90),
       juice: bits('juice', [pebble('#ffffff', 0, 0, 0, 0.14, 0.12, 0.14, undefined, 7)], 60, '#ff8f7a'),
-      was: new Uint8Array(64), seenZ: new Float32Array(64), seenLane: new Uint8Array(64), flying: new Uint8Array(8),
-      time: 0, reduced, aim, offer, pull: 0.12, side: 0,
+      was: new Uint8Array(64), seenZ: new Float32Array(64), seenX: new Float32Array(64), flying: new Uint8Array(8),
+      time: 0, reduced, aim, offer, holding: !!held, holdX: held?.x ?? 0, holdZ: held?.z ?? 0, pull: 0.12, side: 0,
     }
     draw(0)
   })
@@ -253,16 +271,23 @@ function build(canvas: HTMLCanvasElement, engine: AbstractEngine): BattleView {
     },
     aim(a) { aim = a; if (art) art.aim = a },
     offer(id) { offer = id; if (art) art.offer = id },
-    cellAt(x, y) {
+    place(at) {
+      held = at
+      if (!art) return
+      art.holding = !!at
+      if (at) [art.holdX, art.holdZ] = [at.x, at.z]
+    },
+    spotAt(x, y) {
       viewed().invertToRef(across)
       Vector3.TransformCoordinatesFromFloatsToRef(x * 2 - 1, 1 - y * 2, 0.5, across, far)
       const way = far.subtract(camera.position)
       if (way.y >= -1e-4) return null
       const t = (0.1 - camera.position.y) / way.y, gx = camera.position.x + way.x * t, gz = camera.position.z + way.z * t
-      const lane = lanes.findIndex((l) => Math.abs(l - gx) <= 1.075), cell = cells.findIndex((c) => Math.abs(c - gz) <= 1.25)
-      return lane < 0 || cell < 0 ? null : { lane, cell }
+      // A finger is wider than the line round the lawn.
+      const at = { x: Math.min(lawn.x1, Math.max(lawn.x0, gx)), z: Math.min(lawn.z1, Math.max(lawn.z0, gz)) }
+      return Math.hypot(at.x - gx, at.z - gz) > 0.8 ? null : at
     },
-    cellPoint: (lane, cell) => seen(lanes[lane], 0.1, cells[cell]),
+    spotPoint: (x, z) => seen(x, 0.1, z),
     dropAt(x, y) {
       if (!battle) return -1
       const wide = canvas.clientWidth || 1, tall = canvas.clientHeight || 1

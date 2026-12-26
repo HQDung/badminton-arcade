@@ -1,7 +1,13 @@
 // One step of a fight. Runs every frame, so nothing here may allocate.
-import { cells, dropLight, field, flightTime, foeKinds, lanes, type Battle, type Foe, type Planted, type Shot } from './battle'
+import { dropLight, field, flightTime, foeKinds, lanes, type Battle, type Foe, type Planted, type Shot } from './battle'
 
 const reach = 0.9
+// How far ahead a zombie sees somebody, how far to the side of its lane, and how
+// fast it turns off towards them. The lanes lie 2.15 apart, so whoever stands
+// between two of them is still in the way of one.
+const sight = 2.8
+const beside = 1.1
+const sidle = 0.9
 const fruitEvery = 6
 const doorDropEvery = 8
 const dropStays = 6
@@ -60,6 +66,7 @@ function send(b: Battle, dt: number) {
     foe.on = true
     foe.kind = b.sent >= wave.size - wave.tough ? 'toc' : 'thuong'
     foe.lane = b.order[b.total - b.toCome]
+    foe.x = lanes[foe.lane]
     foe.z = field.spawn
     foe.hp = foeKinds[foe.kind].hp
     foe.still = foe.linked = foe.bite = 0
@@ -87,7 +94,7 @@ function nearest(b: Battle, lane: number, z: number, within: number) {
 }
 
 const farFrom = (foe: Foe, shot: Shot) => {
-  const x = lanes[foe.lane] - shot.x, z = foe.z - shot.z
+  const x = foe.x - shot.x, z = foe.z - shot.z
   return Math.sqrt(x * x + z * z)
 }
 
@@ -183,8 +190,7 @@ function grow(b: Battle, dt: number) {
     if (bed.id === 'sen') {
       if (bed.grow < lotusEvery) continue
       bed.grow -= lotusEvery
-      const lane = Math.floor(i / cells.length)
-      for (let n = 0; n < bed.hearts; n++) dropAt(b, lanes[lane] + (n - (bed.hearts - 1) / 2) * 0.7, cells[i % cells.length] + 0.6)
+      for (let n = 0; n < bed.hearts; n++) dropAt(b, bed.x + (n - (bed.hearts - 1) / 2) * 0.7, bed.z + 0.6)
       continue
     }
     fruiting = true
@@ -233,17 +239,23 @@ function walk(b: Battle, dt: number) {
       foe.bite = 0
       continue
     }
-    let stopped = false
-    for (let c = 0; c < cells.length; c++) {
-      const bed = b.beds[foe.lane * cells.length + c], ahead = cells[c] - foe.z
-      if (!bed.on || ahead > reach || ahead < -0.3) continue
-      stopped = true
+    // The first one in the way, whom it turns to and then stops at.
+    let met = -1, near = sight
+    for (let c = 0; c < b.beds.length; c++) {
+      const bed = b.beds[c], ahead = bed.z - foe.z, aside = bed.x - lanes[foe.lane]
+      if (!bed.on || ahead > near || ahead < -0.3 || aside > beside || aside < -beside) continue
+      met = c
+      near = ahead
+    }
+    const off = (met < 0 ? lanes[foe.lane] : b.beds[met].x) - foe.x, side = sidle * dt
+    foe.x += off > side ? side : off < -side ? -side : off
+    if (met >= 0 && near <= reach) {
+      const bed = b.beds[met]
       foe.bite += dt
       bed.hp -= dt
       if (bed.hp <= 0) bed.on = false
-      break
+      continue
     }
-    if (stopped) continue
     foe.bite = 0
     foe.z += foeKinds[foe.kind].speed * dt
     if (foe.z < field.door) continue

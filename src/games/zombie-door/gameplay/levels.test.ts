@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyFriends, openHearts, parkPlantIds, shakePlant, waterPlant, type ParkPlantId } from '../../../friends'
-import { cells, createBattle, lanes, plantAt, plantCost, shoot, takeDrop, type Battle, type Foe, type LevelRules } from './battle'
+import { canPlant, createBattle, lanes, plantAt, plantCost, shoot, takeDrop, type Battle, type Foe, type LevelRules } from './battle'
 import { stepBattle } from './battle.hot'
 import { levels, teamFor } from './levels'
 
@@ -10,7 +10,7 @@ const run = (b: Battle, seconds: number) => { for (let i = Math.round(seconds * 
 function range(id: ParkPlantId, hearts: 1 | 2 | 3, at: readonly (readonly [lane: number, z: number])[]) {
   const b = createBattle({ id: 1, gap: 999, waves: [{ size: 3, tough: 0 }] }, [{ id, hearts }])
   b.wait = 999
-  const foes = at.map(([lane, z], i): Foe => Object.assign(b.foes[i], { on: true, lane, z, hp: 40, still: 0, kind: 'thuong' as const }))
+  const foes = at.map(([lane, z], i): Foe => Object.assign(b.foes[i], { on: true, lane, x: lanes[lane], z, hp: 40, still: 0, kind: 'thuong' as const }))
   return { b, foes }
 }
 const hold = (foes: Foe[]) => foes.forEach((f) => { f.still = 99 })
@@ -101,7 +101,7 @@ describe('the six park plants', () => {
     const { b } = range('sen', hearts, [])
     b.glow = 999
     expect(b.sling.every((s) => s === null)).toBe(true)
-    plantAt(b, 'sen', 1, 1)
+    plantAt(b, 'sen', 0.4, 0.3)
     run(b, 9.8)
     expect(b.drops.filter((d) => d.on)).toHaveLength(0)
     run(b, 0.4)
@@ -141,10 +141,16 @@ function play(level: LevelRules, player: Player, seed: number) {
     if (player.plants) {
       b.drops.forEach((_, i) => takeDrop(b, i))
       if (b.light >= plantCost.duaHau) {
-        const beds = lanes.map((_, lane) => b.beds.slice(lane * cells.length, (lane + 1) * cells.length))
-        const lane = [0, 1, 2].sort((p, q) => beds[p].filter((c) => c.on).length - beds[q].filter((c) => c.on).length)[0]
-        const cell = beds[lane].findIndex((c) => !c.on)
-        if (cell >= 0) plantAt(b, 'duaHau', lane, cell)
+        // Loosely in front of the lane with the fewest, never on a grid.
+        const near = (lane: number) => b.beds.filter((p) => p.on && Math.abs(p.x - lanes[lane]) < 1.1).length
+        const lane = [0, 1, 2].sort((p, q) => near(p) - near(q))[0]
+        for (let z = 2.5; z > -6; z -= 0.6) {
+          const x = lanes[lane] + (random() - 0.5) * 0.8
+          if (canPlant(b, x, z)) {
+            plantAt(b, 'duaHau', x, z)
+            break
+          }
+        }
       }
     }
     const first = b.foes.filter((f) => f.on).sort((p, q) => q.z - p.z)[0]

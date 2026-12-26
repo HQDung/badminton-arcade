@@ -8,7 +8,7 @@ vi.mock('../../../doorModels', async (load) => {
   return { ...real, loadDoorModels: async () => Object.fromEntries(real.doorModelNames.map((name) => [name, Object.fromEntries(doorGroups[name].map((g) => [g, real.joined(doorShapes[name][g])]))])) }
 })
 
-import { aimFrom, cells, createBattle, lanes, plantAt, shoot, type Battle } from '../gameplay/battle'
+import { aimFrom, createBattle, lawn, lanes, plantAt, shoot, type Battle } from '../gameplay/battle'
 import { stepBattle } from '../gameplay/battle.hot'
 import { drawBattle, mountBattle } from './battleScene'
 
@@ -36,7 +36,7 @@ describe('the scene of a fight', () => {
     const { view, scene, drawn } = await open()
     const b = crowd()
     b.light = 9999
-    lanes.forEach((_, lane) => cells.forEach((__, cell) => plantAt(b, team[(lane + cell) % 6].id, lane, cell)))
+    lanes.forEach((x, lane) => [2.5, 0, -2.5, -5].forEach((z, row) => plantAt(b, team[(lane + row) % 6].id, x, z)))
     view.show(b)
     const meshes = scene.meshes.length
     for (let i = 0; i < 300; i++) {
@@ -65,15 +65,21 @@ describe('the scene of a fight', () => {
     view.dispose()
   })
 
-  it.each([[390, 844], [360, 640], [844, 390]])('finds every cell under the finger at %i by %i', async (width, height) => {
+  it.each([[390, 844], [360, 640], [844, 390]])('finds any spot of the lawn under the finger at %i by %i', async (width, height) => {
     const { view } = await open(width, height)
-    lanes.forEach((_, lane) => cells.forEach((__, cell) => {
-      const at = view.cellPoint(lane, cell)
-      expect(at.x).toBeGreaterThan(0.02)
-      expect(at.x).toBeLessThan(0.98)
-      expect(view.cellAt(at.x, at.y)).toEqual({ lane, cell })
-    }))
-    expect(view.cellAt(0.5, 0.02)).toBeNull()
+    for (let x = lawn.x0; x <= lawn.x1; x += 0.5) for (let z = lawn.z0; z <= lawn.z1; z += 0.7) {
+      const at = view.spotPoint(x, z)
+      expect(at.x).toBeGreaterThan(0)
+      expect(at.x).toBeLessThan(1)
+      const spot = view.spotAt(at.x, at.y)!
+      expect(spot.x).toBeCloseTo(x, 3)
+      expect(spot.z).toBeCloseTo(z, 3)
+    }
+    // A finger just past the edge means the edge; the sky and the sling mean nothing.
+    const edge = view.spotPoint(lawn.x1 + 0.3, 0)
+    expect(view.spotAt(edge.x, edge.y)!.x).toBe(lawn.x1)
+    expect(view.spotAt(0.5, 0.02)).toBeNull()
+    expect(view.spotAt(view.slingPoint().x, view.slingPoint().y)).toBeNull()
     view.dispose()
   })
 

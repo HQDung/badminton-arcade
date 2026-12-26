@@ -27,7 +27,7 @@ beforeEach(() => {
   on = spies()
   view = {
     ready: Promise.resolve(), show: (b) => { battle = b }, aim: vi.fn(), offer: vi.fn(),
-    cellAt: () => ({ lane: 0, cell: 0 }), cellPoint: () => ({ x: 0.2, y: 0.5 }), dropAt: () => -1, dropPoint: () => ({ x: 0, y: 0 }), slingPoint: () => ({ x: 0.5, y: 0.75 }),
+    spotAt: (x, y) => y < 0.7 ? { x: x * 6 - 3, z: y * 10 - 5 } : null, spotPoint: () => ({ x: 0.2, y: 0.5 }), place: vi.fn(), dropAt: () => -1, dropPoint: () => ({ x: 0, y: 0 }), slingPoint: () => ({ x: 0.5, y: 0.75 }),
     setReduced: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
   }
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run))
@@ -115,14 +115,37 @@ describe('the screens behind the door', () => {
     expect(battle!.shots.filter((s) => s.on)).toHaveLength(1)
   })
 
-  it('plants the picked seed where the finger comes down', async () => {
+  it('lets the picked seed follow the finger and plants it where it is let go', async () => {
     await open()
     await run(2)
     await click('[data-seed="duaHau"]')
     expect(view.offer).toHaveBeenLastCalledWith('duaHau')
     await point('pointerdown', 80, 420)
-    expect(battle!.beds[0]).toMatchObject({ on: true, id: 'duaHau' })
+    expect(battle!.beds[0].on).toBe(false)
+    await point('pointermove', 195, 422)
+    expect(view.place).toHaveBeenLastCalledWith({ x: 0, z: 0 })
+    await point('pointerup', 195, 422)
+    expect(battle!.beds[0]).toMatchObject({ on: true, id: 'duaHau', x: 0, z: 0 })
     expect(view.offer).toHaveBeenLastCalledWith(null)
+    expect(view.place).toHaveBeenLastCalledWith(null)
+  })
+
+  it('keeps the seed when the finger is taken away or lands on another plant', async () => {
+    await open()
+    await run(2)
+    battle!.light = 500
+    await click('[data-seed="duaHau"]')
+    await point('pointerdown', 195, 422)
+    await point('pointercancel', 195, 422)
+    expect(battle!.beds.some((p) => p.on)).toBe(false)
+    await point('pointerdown', 195, 422)
+    await point('pointerup', 195, 422)
+    await run(4)
+    await click('[data-seed="duaHau"]')
+    await point('pointerdown', 200, 424)
+    await point('pointerup', 200, 424)
+    expect(battle!.beds.filter((p) => p.on)).toHaveLength(1)
+    expect(get('[data-seed="duaHau"]')!.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('stands still while the page is hidden or paused', async () => {

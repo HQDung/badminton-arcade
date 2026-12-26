@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { aimFrom, cells, createBattle, field, lanes, plantAt, shoot, stars, takeDrop, type Battle, type LevelRules, type TeamPlant } from './battle'
+import { aimFrom, canPlant, createBattle, field, lawn, lanes, plantAt, shoot, stars, takeDrop, type Battle, type LevelRules, type TeamPlant } from './battle'
 import { stepBattle } from './battle.hot'
 
 const team: TeamPlant[] = [{ id: 'duaHau', hearts: 1 }]
@@ -39,38 +39,57 @@ describe('holding the door', () => {
     expect(b.foes.filter((f) => f.on).map((f) => f.kind)).toEqual(['thuong', 'thuong', 'thuong', 'toc'])
   })
 
-  it('plants once in a free cell and only with enough light', () => {
-    expect(plantAt(b, 'duaHau', 1, 0)).toBe(true)
+  it('plants anywhere on the lawn, with room round it and enough light', () => {
+    expect(plantAt(b, 'duaHau', 0.83, -1.37)).toBe(true)
+    expect(b.beds[0]).toMatchObject({ on: true, x: 0.83, z: -1.37 })
     expect(b.light).toBe(0)
     b.light = 500
-    expect(plantAt(b, 'duaHau', 1, 0)).toBe(false)
-    expect(plantAt(b, 'ot', 0, 0)).toBe(false)
-    expect(plantAt(b, 'duaHau', 3, 0)).toBe(false)
-    expect(plantAt(b, 'duaHau', 0, 4)).toBe(false)
+    // On top of another, a plant that did not come along, and off the lawn.
+    expect(plantAt(b, 'duaHau', 1.2, -1.2)).toBe(false)
+    expect(plantAt(b, 'ot', -2, 0)).toBe(false)
+    expect(plantAt(b, 'duaHau', lawn.x1 + 0.1, 0)).toBe(false)
+    expect(plantAt(b, 'duaHau', 0, lawn.z1 + 0.1)).toBe(false)
+    expect(plantAt(b, 'duaHau', NaN, 0)).toBe(false)
     expect(b.light).toBe(500)
+    expect(plantAt(b, 'duaHau', 0.83, -2.8)).toBe(true)
     b.light = 49
-    expect(plantAt(b, 'duaHau', 0, 0)).toBe(false)
+    expect(canPlant(b, -2, 0)).toBe(true)
+    expect(plantAt(b, 'duaHau', -2, 0)).toBe(false)
+  })
+
+  it('is stopped by a plant wherever it stands, and walks round to it', () => {
+    for (let x = lawn.x0; x <= lawn.x1; x += 0.25) {
+      b = createBattle(level(5, 1), team)
+      b.wait = 999
+      plantAt(b, 'duaHau', x, -2)
+      lanes.forEach((at, lane) => Object.assign(b.foes[lane], { on: true, lane, x: at, z: -6, hp: 4 }))
+      run(b, 9)
+      const biting = b.foes.filter((f) => f.on && f.bite > 0)
+      expect(biting.length, `at ${x}`).toBeGreaterThan(0)
+      for (const foe of biting) expect(Math.abs(foe.x - x), `at ${x}`).toBeLessThan(0.1)
+    }
   })
 
   it('stops a zombie at a plant until the plant is eaten', () => {
     b.light = 500
-    plantAt(b, 'duaHau', 1, 2)
+    plantAt(b, 'duaHau', 0, -2.5)
     run(b, 8.1)
-    const foe = b.foes[0], bed = b.beds[1 * cells.length + 2]
+    const foe = b.foes[0], bed = b.beds[0]
     foe.lane = 1
-    foe.z = cells[2] - 0.8
+    foe.x = 0
+    foe.z = -3.3
     run(b, 9)
-    expect(foe.z).toBeCloseTo(cells[2] - 0.8)
+    expect(foe.z).toBeCloseTo(-3.3)
     expect(bed.on).toBe(true)
     expect(bed.hp).toBeCloseTo(1, 1)
     run(b, 2)
     expect(bed.on).toBe(false)
-    expect(foe.z).toBeGreaterThan(cells[2] - 0.8)
+    expect(foe.z).toBeGreaterThan(-3.3)
   })
 
   it('grows fruit on a plant and keeps at most five in the sling', () => {
     b.sling.fill(null)
-    plantAt(b, 'duaHau', 0, 0)
+    plantAt(b, 'duaHau', -2, 0)
     run(b, 6.1)
     expect(b.sling.filter(Boolean)).toHaveLength(1)
     run(b, 40)
@@ -123,6 +142,7 @@ describe('holding the door', () => {
     run(b, 8.1)
     const foe = b.foes[0]
     foe.lane = 1
+    foe.x = 0
     foe.z = -10
     foe.still = 5
     shoot(b, { lane: 1, x: 0, z: -9 })
@@ -144,6 +164,6 @@ describe('holding the door', () => {
     run(two, 60)
     expect(one).toEqual(two)
     expect(new Set(one.foes.filter((f) => f.on).map((f) => f.lane)).size).toBe(3)
-    expect(field.spawn).toBeLessThan(cells[cells.length - 1])
+    expect(field.spawn).toBeLessThan(lawn.z0)
   })
 })

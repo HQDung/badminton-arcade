@@ -64,7 +64,8 @@ Tên game: **Cửa Bên Kia**. Tên mới không dùng chữ "Bình Minh".
 
 - Ba làn, nhìn từ sau lưng người chơi. Cửa có 3 đèn; mỗi zombie lọt qua làm tắt 1 đèn. Tắt cả ba là thua.
 - **Bắn:** kéo quả ở ná về sau rồi thả. Có vệt chấm báo đường bay.
-- **Trồng:** chạm cây, rồi chạm ô đất đang sáng. Mỗi làn 4 ô **[Đề xuất]**.
+- **Đặt bạn:** chọn một bạn, kéo tới chỗ muốn đặt rồi thả. Đặt ở đâu trên bãi cũng được, không theo hàng hay ô đất (chủ dự án chốt 2026-12-26), vì thú và ma cũng đặt như cây. Mỗi bạn cách nhau ít nhất 1,2 m, tối đa 12 bạn **[Đề xuất]**. Chỉ cây mới có ụ đất dưới gốc.
+- **Zombie** đi theo làn; thấy bạn đứng chắn gần làn thì rẽ tới đó. Đứng giữa hai làn thì chắn được cả hai.
 - **Cây công viên** trồng xuống thì chắn làn và cho quả vào ná, trừ Sen. **Cây safari** chắn và làm phép. **Dừa** làm được cả hai. **Sen** sinh ánh sáng.
 - **Ánh sáng** là thứ dùng để trồng. Một giọt nhặt được bằng 25 sáng **[Đề xuất]**. Cửa tự nhả một giọt mỗi 8 giây, Sen nhả thêm mỗi 10 giây **[Đề xuất]**, nên không có Sen vẫn chơi được.
 - Giá trồng: chuối 25, dưa hấu 50, ớt 75, sầu riêng 75. Các cây khác từ 25 đến 100, đặt khi cân bằng **[Đề xuất]**.

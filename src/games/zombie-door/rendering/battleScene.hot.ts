@@ -2,7 +2,7 @@
 // beforehand. Runs every frame, so nothing here may allocate.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, slingTips, zombieJoints } from '../../../doorShapes'
-import { cells, field, flightTime, foeKinds, lanes, type Aim, type Battle, type Foe } from '../gameplay/battle'
+import { canPlant, field, flightTime, foeKinds, lanes, type Aim, type Battle, type Foe } from '../gameplay/battle'
 import type { ParkPlantId } from '../../../friends'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
@@ -13,11 +13,13 @@ export type BattleArt = {
   all: Layer[]
   plants: Record<ParkPlantId, PlantLayers>
   zombies: { thuong: ZombieLayers; toc: ZombieLayers }
-  drop: Layer; dot: Layer; ring: Layer; spot: Layer; flame: Layer; puff: Layer; knot: Layer; pouch: Layer; band: Layer
+  drop: Layer; dot: Layer; ring: Layer; soil: Layer; edge: Layer; spot: Layer; taken: Layer; flame: Layer; puff: Layer; knot: Layer; pouch: Layer; band: Layer
   leaves: Bits; juice: Bits
   // What was seen last frame, to notice who has just gone and what has just landed.
-  was: Uint8Array; seenZ: Float32Array; seenLane: Uint8Array; flying: Uint8Array
+  was: Uint8Array; seenX: Float32Array; seenZ: Float32Array; flying: Uint8Array
   time: number; reduced: boolean; aim: Aim | null; offer: ParkPlantId | null
+  // Where the finger holds the plant that is being offered.
+  holding: boolean; holdX: number; holdZ: number
   // How far the sling is drawn, eased after the finger.
   pull: number; side: number
 }
@@ -94,7 +96,7 @@ function drawZombie(art: BattleArt, foe: Foe, i: number) {
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting ? 0 : Math.sin((foe.z - field.spawn) * 4.2 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
   const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop
-  const x = lanes[foe.lane] + Math.sin(i * 2.7) * 0.28, y = Math.abs(walk) * 0.035, yaw = Math.sin(i * 5.1) * 0.22 + walk * 0.05, z = foe.z
+  const x = foe.x + Math.sin(i * 2.7) * 0.28, y = Math.abs(walk) * 0.035, yaw = Math.sin(i * 5.1) * 0.22 + walk * 0.05, z = foe.z
   const chew = biting ? Math.sin(foe.bite * 9) * 0.16 : 0, tilt = (foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
   part(layers.head, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew + (still ? 0.3 : 0), tilt, size)
@@ -114,11 +116,11 @@ function drawZombies(art: BattleArt, b: Battle) {
       drawZombie(art, foe, i)
       art.was[i] = 1
       art.seenZ[i] = foe.z
-      art.seenLane[i] = foe.lane
+      art.seenX[i] = foe.x
     } else if (art.was[i]) {
       art.was[i] = 0
       // Whoever is beaten falls apart into leaves; whoever got in just walks out of sight.
-      if (art.seenZ[i] < field.door - 0.1) scatter(art.leaves, lanes[art.seenLane[i]], 0.5, art.seenZ[i], art.reduced ? 5 : 14, 1.5)
+      if (art.seenZ[i] < field.door - 0.1) scatter(art.leaves, art.seenX[i], 0.5, art.seenZ[i], art.reduced ? 5 : 14, 1.5)
     }
   }
 }
@@ -177,9 +179,18 @@ export function writeBattle(art: BattleArt, b: Battle | null, dt: number) {
     drawZombies(art, b)
     drawShots(art, b)
     for (let i = 0; i < b.beds.length; i++) {
-      const bed = b.beds[i], lane = Math.floor(i / cells.length), z = cells[i % cells.length]
-      if (bed.on) drawPlant(art, bed.id, lanes[lane], 0.04, z, Math.sin(i * 3.1) * 0.35, 0.8 + 0.2 * Math.max(0.2, bed.hp / 10), art.reduced ? 0 : Math.sin(t * 2.4 + i) * 0.03)
-      else if (art.offer) put(art.spot, lanes[lane], 0.16, z, 0, 0, 0, 1 + (art.reduced ? 0 : Math.sin(t * 5) * 0.05))
+      const bed = b.beds[i]
+      if (!bed.on) continue
+      put(art.soil, bed.x, 0, bed.z, i, 0, 0, 1)
+      drawPlant(art, bed.id, bed.x, 0.04, bed.z, Math.sin(i * 3.1) * 0.35, 0.8 + 0.2 * Math.max(0.2, bed.hp / 10), art.reduced ? 0 : Math.sin(t * 2.4 + i) * 0.03)
+    }
+    if (art.offer) {
+      put(art.edge, 0, 0.09, 0, 0, 0, 0, 1)
+      if (art.holding) {
+        const free = canPlant(b, art.holdX, art.holdZ)
+        put(free ? art.spot : art.taken, art.holdX, 0.16, art.holdZ, 0, 0, 0, 1 + (art.reduced ? 0 : Math.sin(t * 5) * 0.05))
+        drawPlant(art, art.offer, art.holdX, free ? 0.25 : 0.1, art.holdZ, 0, free ? 1 : 0.7, 0)
+      }
     }
     for (let i = 0; i < b.drops.length; i++) {
       const drop = b.drops[i]

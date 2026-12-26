@@ -79,6 +79,7 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
   const view = useRef<BattleView | null>(null)
   const battle = useRef<Battle | null>(null)
   const pull = useRef<{ id: number; x: number; y: number; room: number } | null>(null)
+  const placing = useRef<number | null>(null)
   const now = useRef({ door, onDoor, onSound })
   now.current = { door, onDoor, onSound }
 
@@ -180,7 +181,9 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
 
   function letGo() {
     pull.current = null
+    placing.current = null
     view.current?.aim(null)
+    view.current?.place(null)
   }
   function stop() {
     letGo()
@@ -202,9 +205,16 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
     setScreen('map')
   }
 
+  function hold(event: PointerEvent<HTMLCanvasElement>) {
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* The finger is already gone. */ }
+  }
+  const spotUnder = (event: PointerEvent<HTMLCanvasElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return view.current?.spotAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height) ?? null
+  }
   function down(event: PointerEvent<HTMLCanvasElement>) {
     const b = battle.current, scene = view.current
-    if (!b || !scene || screen !== 'fight' || paused || pull.current) return
+    if (!b || !scene || screen !== 'fight' || paused || pull.current || placing.current !== null) return
     const box = event.currentTarget.getBoundingClientRect(), x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height
     const drop = scene.dropAt(x, y)
     if (drop >= 0) {
@@ -212,15 +222,18 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
       return
     }
     if (seed) {
-      const spot = scene.cellAt(x, y)
-      if (spot && plantAt(b, seed, spot.lane, spot.cell)) {
-        setSeed(null)
+      const spot = scene.spotAt(x, y)
+      if (spot) {
+        // The plant follows the finger and stays where it is let go.
+        hold(event)
+        placing.current = event.pointerId
+        scene.place(spot)
         return
       }
     }
     // The pull starts anywhere round the sling or below it.
     if (y < scene.slingPoint().y - 90 / box.height) return
-    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* The finger is already gone. */ }
+    hold(event)
     // On a short screen the whole pull still fits between the finger and the edge.
     pull.current = { id: event.pointerId, x: event.clientX, y: event.clientY, room: Math.max(60, Math.min(160, box.top + box.height - event.clientY - 16)) }
   }
@@ -228,10 +241,17 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
     const from = pull.current
     return from && from.id === event.pointerId ? aimFrom(event.clientX - from.x, (event.clientY - from.y) * 160 / from.room) : null
   }
-  function drag(event: PointerEvent) {
+  function drag(event: PointerEvent<HTMLCanvasElement>) {
+    if (placing.current === event.pointerId) return view.current?.place(spotUnder(event))
     if (pull.current?.id === event.pointerId) view.current?.aim(aimed(event))
   }
-  function release(event: PointerEvent) {
+  function release(event: PointerEvent<HTMLCanvasElement>) {
+    if (placing.current === event.pointerId) {
+      const spot = spotUnder(event)
+      letGo()
+      if (spot && seed && battle.current && plantAt(battle.current, seed, spot.x, spot.z)) setSeed(null)
+      return
+    }
     if (pull.current?.id !== event.pointerId) return
     const aim = aimed(event)
     letGo()
