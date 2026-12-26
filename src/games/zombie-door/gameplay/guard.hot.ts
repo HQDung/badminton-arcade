@@ -20,11 +20,9 @@ const everyOther = 2
 const tired = 3
 // A push of one metre, as the speed it starts with: it wears off by e^-7t.
 const metre = 7
-// The banana's speed, how far it starts before whoever it is thrown at, and the part of a round it takes to get out there.
+// The banana's speed, and how close it comes to whoever it hits.
 const bananaFast = 16
-const bananaLead = 1
-const bananaOut = 0.14
-const bananaHits = 0.8
+const bananaHits = 0.5
 
 const away = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
 /** The short way round from one heading to another. */
@@ -139,13 +137,14 @@ function send(g: Guard, dt: number) {
   g.wait = 0
 }
 
-/** The one nearest the gate among those a friend can reach. */
+/** The one nearest to a friend, of those it can reach. */
 function aim(g: Guard, post: Post, within: number) {
-  let found = -1
+  let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
-    const foe = g.foes[i]
-    if (!foe.on || foe.hp <= 0 || away(post.x, post.z, foe.x, foe.z) > within) continue
-    if (found < 0 || foe.far < g.foes[found].far) found = i
+    const foe = g.foes[i], d = away(post.x, post.z, foe.x, foe.z)
+    if (!foe.on || foe.hp <= 0 || d > best) continue
+    best = d
+    found = i
   }
   return found
 }
@@ -162,12 +161,10 @@ function throwFruit(g: Guard, post: Post, foe: Foe) {
     shot.z0 = shot.z = post.z
     shot.x1 = foe.x
     shot.z1 = foe.z
-    shot.wide = Math.max(1, d)
-    shot.turn = Math.atan2(z, x) - bananaLead
     shot.t = 0
-    shot.long = post.id === 'chuoi' ? Math.PI * 2 * shot.wide / bananaFast : 0.35 + d * 0.055
+    shot.long = 0.35 + d * 0.055
     shot.back = false
-    shot.left = post.hearts
+    shot.left = 1 + post.hearts
     shot.met = 0
     return
   }
@@ -236,35 +233,29 @@ function nearest(g: Guard, shot: Shot, within: number) {
     best = d
     found = i
   }
-  if (found >= 0) shot.met |= 1 << found
   return found
 }
 
-/** The banana on its way round: out from its friend, once round, and back to it at the end of the second round. */
-function goRound(g: Guard, shot: Shot, dt: number) {
+/** The banana on its way: to the nearest one, on from there to the nearest it has not hit yet, and home when it is done. */
+function hopOn(g: Guard, shot: Shot, dt: number) {
   // In short steps, so that it passes nobody by when the frames are few.
-  const steps = Math.ceil(dt * bananaFast / 0.5)
+  const steps = Math.ceil(dt * bananaFast / bananaHits), step = dt * bananaFast / steps
   for (let n = 0; n < steps; n++) {
-    shot.t += dt / steps
-    const k = Math.min(1, shot.t / shot.long), way = shot.back ? 1 - k : k, a = shot.turn + way * Math.PI * 2, far = shot.wide * Math.min(1, (shot.back ? 1 - k : k) / bananaOut)
-    shot.x = shot.x0 + Math.cos(a) * far
-    shot.z = shot.z0 + Math.sin(a) * far
-    if (shot.left > 0) {
-      const hit = nearest(g, shot, bananaHits)
-      if (hit >= 0) {
-        hurt(g, g.foes[hit], 1)
-        shot.left--
-      }
+    const next = shot.left > 0 ? nearest(g, shot, Infinity) : -1
+    shot.back = next < 0
+    const x = (next < 0 ? shot.x0 : g.foes[next].x) - shot.x, z = (next < 0 ? shot.z0 : g.foes[next].z) - shot.z, d = Math.sqrt(x * x + z * z)
+    if (d > step) {
+      shot.x += x / d * step
+      shot.z += z / d * step
     }
-    if (k < 1) continue
-    if (shot.back) {
+    if (d - step > bananaHits) continue
+    if (next < 0) {
       shot.on = false
       return
     }
-    shot.back = true
-    shot.t = 0
-    shot.left = shot.hearts
-    shot.met = 0
+    hurt(g, g.foes[next], 1)
+    shot.met |= 1 << next
+    shot.left--
   }
 }
 
@@ -273,7 +264,7 @@ function stepShots(g: Guard, dt: number) {
     const shot = g.shots[i]
     if (!shot.on) continue
     if (shot.id === 'chuoi') {
-      goRound(g, shot, dt)
+      hopOn(g, shot, dt)
       continue
     }
     shot.t += dt
@@ -286,6 +277,7 @@ function stepShots(g: Guard, dt: number) {
     for (let n = melon ? 1 + shot.hearts * 2 : 2 + shot.hearts; n > 0; n--) {
       const hit = nearest(g, shot, 2.5)
       if (hit < 0) break
+      shot.met |= 1 << hit
       if (melon) hurt(g, g.foes[hit], 1)
       else g.foes[hit].linked = 5
     }

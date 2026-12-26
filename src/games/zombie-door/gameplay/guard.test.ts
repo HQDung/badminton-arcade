@@ -161,9 +161,9 @@ describe('friends on guard', () => {
     expect([g.phase, post.asleep, post.hits]).toEqual(['won', false, 0])
   })
 
-  it('aim at the one nearest the gate', () => {
-    const { g, foes, post } = range('duaHau', 1, [[1, 0], [0, 5.5], [-7, 0]])
-    Object.assign(foes[1], { far: 3 })
+  it('aim at the one nearest themselves, not the one nearest the gate', () => {
+    const { g, foes, post } = range('duaHau', 1, [[0, 5.5], [1, 0], [-7, 0]])
+    Object.assign(foes[0], { far: 3 })
     run(g, 0.2)
     expect([post.aimX, post.aimZ].map((v) => +v.toFixed(2))).toEqual([foes[1].x, foes[1].z])
   })
@@ -201,24 +201,33 @@ describe('what each of them does', () => {
     expect(foes[0].x).not.toBe(x)
   })
 
-  it.each([1, 2, 3] as const)('banana at %i hearts flies round it, and round again the other way, hitting as many each time', (hearts) => {
-    // All four sides at the same distance, then one far inside the ring it flies and one outside.
-    const { g, foes, post } = range('chuoi', hearts, [[4, 0], [0, -4], [-4, 0], [0, 4], [1, 0.5], [5.6, 0]])
-    Object.assign(foes[4], { far: 99 })
+  it.each([[1, 2], [2, 3], [3, 4]] as const)('banana at %i hearts goes for the nearest, on to %i zombies in all, each the nearest to the last, and home', (hearts, many) => {
+    // Nearest first: a bend no ring and no straight line would follow. The last stands outside its circle, right by the fifth.
+    const { g, foes, post } = range('chuoi', hearts, [[2, 0], [3, 1], [2, 2.5], [0, 3.5], [-2, 4], [-3.5, 4]])
     run(g, 0.3)
     post.wait = 99
-    while (!g.shots[0].back) run(g, 1 / 60)
-    expect(lost(foes).reduce((a, b) => a + b, 0)).toBe(hearts)
     run(g, 4)
-    expect(lost(foes).reduce((a, b) => a + b, 0)).toBe(hearts * 2)
+    expect(lost(foes)).toEqual(foes.map((_, i) => i < many ? 1 : 0))
     expect(g.shots.some((shot) => shot.on)).toBe(false)
-    expect(lost(foes).slice(4)).toEqual([0, 0])
   })
 
-  it('banana reaches whoever stands behind it, and misses nobody on a slow phone', () => {
+  it('banana comes home after the only one there is, and follows whoever walks on', () => {
+    const { g, foes, post } = range('chuoi', 3, [[3, 0]])
+    while (!g.shots.some((shot) => shot.on)) run(g, 1 / 60)
+    post.wait = 99
+    foes[0].z += 2
+    run(g, 0.3)
+    expect(lost(foes)).toEqual([1])
+    expect(g.shots.find((shot) => shot.on)?.back).toBe(true)
+    run(g, 1)
+    expect(lost(foes)).toEqual([1])
+    expect(g.shots.some((shot) => shot.on)).toBe(false)
+  })
+
+  it('banana misses nobody on a slow phone', () => {
     const { g, foes, post } = range('chuoi', 3, [[4, 0], [-4, 0], [0, 4]])
     for (let t = 0; t < 5; t += 0.1) { stepGuard(g, 0.1); post.wait = 99 }
-    expect(lost(foes)).toEqual([2, 2, 2])
+    expect(lost(foes)).toEqual([1, 1, 1])
   })
 
   it.each([['duaHau', 7], ['chomChom', 6], ['chuoi', 5], ['ot', 3]] as const)('%s touches nobody beyond its own circle of %i metres', (id, wide) => {

@@ -2,10 +2,10 @@
 import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyVi: Record<FriendId, FriendCopy> = {
-  'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Ném tới zombie trong vòng 7 m rồi vỡ ra.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
+  'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Ném vào con gần nhất trong 7 m rồi vỡ ra.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
   'plant:ot': { name: 'Ớt', skill: 'Vòng lửa', effect: 'Đốt cháy cả vòng 3 m quanh nó.', levels: ['3 giây', '4 giây', '5 giây'] },
   'plant:sauRieng': { name: 'Sầu riêng', skill: 'Mùi choáng', effect: 'Zombie quanh nó đứng bịt mũi.', levels: ['vòng 2 m', 'vòng 3 m', 'vòng 4 m'] },
-  'plant:chuoi': { name: 'Chuối', skill: 'Bay vòng', effect: 'Bay một vòng quanh nó rồi bay ngược lại, tới 5 m.', levels: ['trúng 1 con mỗi vòng', '2 con', '3 con'] },
+  'plant:chuoi': { name: 'Chuối', skill: 'Bay chuyền', effect: 'Ném vào con gần nhất trong 5 m, rồi bay tiếp sang con kế bên.', levels: ['trúng 2 con mỗi lượt', '3 con', '4 con'] },
   'plant:chomChom': { name: 'Chôm chôm', skill: 'Dính chùm', effect: 'Dính zombie trong vòng 6 m thành chùm, đau chung.', levels: ['dính 3 con', '4 con', '5 con'] },
   'plant:sen': { name: 'Sen', skill: 'Nhả sáng', effect: 'Sinh giọt sáng để trồng cây khác.', levels: ['1 giọt', '2 giọt', '3 giọt'] },
   'plant:acacia': { name: 'Cây keo', skill: 'Tán dù', effect: 'Che các bạn đứng quanh nó, đồ zombie ném không tới.', levels: ['che 2 bạn', '4 bạn', '6 bạn'] },
@@ -24,7 +24,7 @@ export const friendCopyVi: Record<FriendId, FriendCopy> = {
   'plant:mo': { name: 'Cây rêu', skill: 'Thả dây', effect: 'Nhấc bổng một con, treo trên cành.', levels: ['treo 1 con', '2 con', '3 con'] },
   'plant:nam': { name: 'Nấm đêm', skill: 'Đèn nấm', effect: 'Chiếu sáng góc tối, lộ zombie đang ẩn.', levels: ['sáng 3 m', '5 m', '8 m'] },
   'plant:thong': { name: 'Thông tuyết', skill: 'Mưa kim', effect: 'Trút lá kim xuống zombie trong vòng 6 m.', levels: ['trúng 2 con', '3 con', '4 con'] },
-  'plant:dua': { name: 'Dừa', skill: 'Quả lăn', effect: 'Quả lăn một vòng 5 m quanh gốc, hất ngã từng con.', levels: ['ngã 3 con', '5 con', 'mọi con trong vòng'] },
+  'plant:dua': { name: 'Dừa', skill: 'Quả lăn', effect: 'Quả lăn tới con gần nhất trong 5 m rồi lăn tiếp, hất ngã từng con.', levels: ['ngã 3 con', '5 con', 'mọi con trong 5 m'] },
   'plant:chay': { name: 'Cây than', skill: 'Nổ than', effect: 'Bị phá thì nổ, hất văng mọi con quanh đó.', levels: ['nổ nhỏ', 'nổ vừa', 'nổ lớn'] },
   'animal:voi': { name: 'Voi', skill: 'Vòi rồng', effect: 'Phun nước đẩy lùi cả đám.', levels: ['lùi 2 m', '3 m', '4 m'] },
   'animal:huou': { name: 'Hươu cao cổ', skill: 'Ngó xa', effect: 'Chỉ chỗ mọi ổ đang giấu.', levels: ['lộ 1 ổ', '2 ổ', 'mọi ổ'] },
