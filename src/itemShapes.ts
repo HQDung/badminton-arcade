@@ -2,6 +2,7 @@
 // vehicles. Every item stands on y = 0 round x = z = 0 and faces +z unless it says otherwise.
 import { armPieces, headHeight, headPieces, legPieces, shade, shoulder, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
 import { drumData, eggData, loftData, placed, ringData, turnedData, type Ring, type Shape } from './roundShapes'
+import { bar as strap, spun as worn } from './squareShapes'
 import { easedBoxData } from './boxShapes'
 
 type Turn = readonly [number, number, number]
@@ -327,7 +328,7 @@ const seated = (look: PersonLook, bend: number): Piece[] => [
 /** An angler on a bench 0.48 high, in a straw hat, holding a rod out in front. */
 export const angler = (shirt: string, seed = 0): Piece[] => [
   ...move(seated({ shirt, pants: '#4b5f7d', skin: '#d9a778', style: Math.round(seed) % 2 ? 'bob' : 'short' }, 1.25), 0, -0.24, 0),
-  turned('#edcf79', [[0.36, 1.37], [0.34, 1.345], [0.2, 1.4], [0, 1.4]], 0, 0, 0.02, 20), turned('#edcf79', [[0.36, 1.37], [0.21, 1.42], [0.17, 1.55], [0.1, 1.58], [0, 1.585]], 0, 0, 0.02, 20), turned('#b85842', [[0.212, 1.42], [0.2, 1.46]], 0, 0, 0.02, 20),
+  worn('#edcf79', [[0.46, 1.38], [0.44, 1.355], [0.262, 1.4], [0, 1.4]], 0, 0, 0.02, 20), worn('#edcf79', [[0.46, 1.38], [0.27, 1.43], [0.262, 1.59], [0.2, 1.61], [0, 1.615]], 0, 0, 0.02, 20), worn('#b85842', [[0.276, 1.43], [0.274, 1.48]], 0, 0, 0.02, 20),
   tube('#8a5a3b', [[0.2, 0.62, 0.16, 0.018], [0.12, 1.1, 0.85, 0.013], [0.05, 1.62, 1.75, 0.006]], { sides: 6 }), tube('#f4efe3', [[0.05, 1.62, 1.75, 0.004], [0.05, 0.4, 1.95, 0.004]], { sides: 4 }),
 ]
 /** The cook at the barbecue, in an apron and a tall white hat, with tongs. */
@@ -335,8 +336,8 @@ export const cook = (): Piece[] => {
   const look: PersonLook = { shirt: '#fff5e4', pants: '#37383d', skin: '#d9a778' }
   return [
     ...legPieces(look), ...torsoPieces(look), ...move(armPieces(look, 1, 0.1, 1.2), shoulder.x, shoulder.y, 0), ...move(armPieces(look, -1, 0.2, 0.8), -shoulder.x, shoulder.y, 0), ...move(headPieces(look), 0, headHeight, 0),
-    tube('#b85842', [[0, 0.56, 0.06, 0.17, 0.09], [0, 0.8, 0.045, 0.176, 0.112], [0, 1.06, 0.045, 0.13, 0.1]], { sides: 14, ends: 0.1 }),
-    turned('#ffffff', [[0.17, 1.62], [0.17, 1.76], [0.21, 1.82], [0.22, 1.9], [0.17, 1.97], [0, 1.99]], 0, 0, -0.02, 16),
+    strap('#b85842', [[0, 0.52, 0.06, 0.18, 0.1], [0, 0.8, 0.045, 0.184, 0.112], [0, 1.1, 0.04, 0.14, 0.105]], { sides: 14, ends: 0.1 }),
+    worn('#ffffff', [[0.262, 1.63], [0.262, 1.76], [0.3, 1.82], [0.31, 1.92], [0.27, 1.99], [0, 2.01]], 0, 0, 0, 16),
     ...both((s) => [tube('#8b8f94', [[0.27, 1.0, 0.27, 0.01], [0.27 + s * 0.035, 1.05, 0.42, 0.01], [0.27 + s * 0.01, 1.08, 0.56, 0.008]], { sides: 5 })]),
   ]
 }

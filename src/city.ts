@@ -34,7 +34,7 @@ import {
 import { attachFlatTone } from './flatTone'
 import { easedBoxData, squareBlock, type FigurePart, type makeGeometry } from './geometry'
 import { leafClumpData } from './softShapes'
-import { armPieces, hairStyleAt, headHeight, headPieces, legPieces, movedPieces, personPieces, shoulder, shade, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
+import { armPieces, eyeSpot, hairStyleAt, headHeight, headPieces, legPieces, movedPieces, personPieces, shoulder, shade, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
 import * as items from './itemShapes'
 import * as build from './buildingShapes'
 import * as street from './cityShapes'
@@ -709,11 +709,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     part(head, [
       ...headPieces(look),
       ...[-1, 1].flatMap((side): Piece[] => [
-        { hex: '#5a4a3a', shape: placed(ringData(0.043, 0.0055), side * 0.062, 0.006, 0.18, [Math.PI / 2, 0, 0]) },
-        { hex: '#5a4a3a', shape: loftData([[side * 0.104, 0.012, 0.172, 0.0055], [side * 0.17, 0.012, 0.02, 0.0055]], { sides: 6 }) },
+        { hex: '#5a4a3a', shape: placed(ringData(0.062, 0.007), side * eyeSpot.x, eyeSpot.y, eyeSpot.z + 0.006, [Math.PI / 2, 0, 0]) },
+        { hex: '#5a4a3a', shape: loftData([[side * 0.16, 0.012, eyeSpot.z + 0.006, 0.007], [side * 0.252, 0.012, eyeSpot.z - 0.004, 0.007], [side * 0.256, 0.012, 0.02, 0.007]], { sides: 6 }) },
       ]),
-      { hex: '#5a4a3a', shape: loftData([[-0.02, 0.012, 0.184, 0.005], [0.02, 0.012, 0.184, 0.005]], { sides: 6 }) },
-      ...(look.style === 'bun' ? [{ hex: '#c98a55', shape: loftData([[-0.11, 0.21, -0.1, 0.01], [0.13, 0.25, -0.1, 0.014]], { sides: 6 }) }] : []),
+      { hex: '#5a4a3a', shape: loftData([[-0.036, 0.012, eyeSpot.z + 0.006, 0.007], [0.036, 0.012, eyeSpot.z + 0.006, 0.007]], { sides: 6 }) },
+      ...(look.style === 'bun' ? [{ hex: '#c98a55', shape: loftData([[-0.15, 0.33, -0.075, 0.011], [0.16, 0.37, -0.075, 0.015]], { sides: 6 }) }] : []),
     ])
     const arm = (side: 1 | -1) => {
       const node = new TransformNode('elder arm', scene)

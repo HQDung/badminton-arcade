@@ -15,7 +15,16 @@ export function shaderFx(level: number): ShaderFx {
   }
 }
 
-export function makeGovernor(onLevel: (level: number) => void) {
+// Sharpness goes first: a scene drawn at more than one pixel per CSS pixel gives that up, step by step, before any effect does.
+export const sharpMs = 22
+/** Render pixels per CSS pixel, from the plainest to the sharpest this screen can show. */
+export function sharpSteps(deviceRatio: number): readonly number[] {
+  const most = Math.min(2, Math.max(1, deviceRatio || 1))
+  return most <= 1.1 ? [1] : most <= 1.5 ? [1, most] : [1, 1.4, most]
+}
+
+/** `spare` is how many steps of sharpness there are to give up; `onSharp` hears how many are left. */
+export function makeGovernor(onLevel: (level: number) => void, spare = 0, onSharp: (left: number) => void = () => {}) {
   const alpha = 2 / (windowFrames + 1)
   let ema = 0
   let slowFrames = 0
@@ -26,13 +35,13 @@ export function makeGovernor(onLevel: (level: number) => void) {
     // Hidden tabs and loading stalls are not a sign of a slow device.
     if (!(ms > 0) || ms > 500 || level >= maxLevel) return
     ema = seen++ === 0 ? ms : ema + alpha * (ms - ema)
-    slowFrames = seen >= windowFrames && ema > slowMs ? slowFrames + 1 : 0
+    slowFrames = seen >= windowFrames && ema > (spare > 0 ? sharpMs : slowMs) ? slowFrames + 1 : 0
     if (slowFrames < windowFrames) return
-    level++
     ema = 0
     seen = 0
     slowFrames = 0
-    onLevel(level)
+    if (spare > 0) onSharp(--spare)
+    else onLevel(++level)
   }
 
   return { frame, get level() { return level } }

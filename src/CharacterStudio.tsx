@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import {
-  allowsHairAccessory, availableStyles, changeGender, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
+  allowsHairAccessory, availableStyles, builds, changeGender, customLook, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
   type Appearance, type ColorField, type Gender, type StyleField, type ToggleField,
 } from './characterAppearance'
-import { thumbnails } from './characterThumbnails'
+import { thumbnails, thumbnailSheet } from './characterThumbnails'
+import stylesUrl from './assets/studio/styles.webp'
 import type { mountCharacterPreview } from './characterPreview'
 import type { Copy } from './i18n'
 import { CloseIcon } from './icons'
@@ -33,7 +34,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
   const [category, setCategory] = useState<Category>('Face')
   const [angle, setAngle] = useState(0)
   const [zoom, setZoom] = useState(previewZoom.initial)
-  const [previewState, setPreviewState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
+  const [previewState, setPreviewState] = useState<'loading' | 'dressing' | 'ready' | 'unavailable'>('loading')
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const options = useRef<HTMLElement>(null)
@@ -50,8 +51,8 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
     let active = true
     import('./characterPreview').then(({ mountCharacterPreview }) => {
       if (!active) return
-      view.current = mountCharacterPreview(canvas.current!)
-      setPreviewState('ready')
+      view.current = mountCharacterPreview(canvas.current!, saved, () => { if (active) setPreviewState('ready') })
+      setPreviewState('dressing')
     }).catch(() => { if (active) setPreviewState('unavailable') })
     return () => {
       active = false
@@ -72,7 +73,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
   function edit<K extends keyof Appearance>(field: K, value: Appearance[K]) {
     setDraft(current => {
-      const next = { ...current, original: false, [field]: value }
+      const next = { ...customLook(current), [field]: value }
       return field === 'hair' || field === 'headwear' ? clearIncompatibleDraftAccessory(next) : next
     })
   }
@@ -99,7 +100,8 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
                 setDraft(current => selectClothingStyle(current, field, id))
               } else edit(field, id)
             }}>
-            <span className="studio-thumbnail" aria-hidden="true"><i style={{ boxShadow: thumbnails[field][id] }} /></span>
+            <span className="studio-thumbnail" aria-hidden="true"
+              style={{ backgroundImage: `url(${stylesUrl})`, backgroundPosition: thumbnails[field][id], backgroundSize: thumbnailSheet }} />
             {name}
           </button>
         })}
@@ -171,7 +173,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
             setAngle(value => (value + (event.key === 'ArrowLeft' ? -.24 : .24)) % (Math.PI * 2))
           }} />
         {previewState !== 'ready' && <p className="studio-preview-message" role="status">
-          {previewState === 'loading' ? text.studio.loading : text.studio.unavailable}
+          {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
         </p>}
         <span className="studio-model-state">{draft.original ? text.studio.original : text.studio.custom}</span>
         <div className="studio-camera">
@@ -191,6 +193,10 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
             return <button type="button" key={gender} aria-pressed={draft.gender === gender}
               onClick={() => setDraft(current => changeGender(current, gender))}>{text.studio.genderNames[gender]}</button>
           })}
+        </div></Group>
+        <Group label={text.studio.build}><div className="studio-choices">
+          {builds.map(build => <button type="button" key={build} aria-pressed={draft.build === build}
+            onClick={() => setDraft(current => ({ ...current, build }))}>{text.studio.buildNames[build]}</button>)}
         </div></Group>
         <h3>{text.studio.categories[category]}</h3>
         {category === 'Face' && <>
@@ -224,7 +230,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
     <footer className="studio-footer">
       <div>
-        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender))}>{text.studio.randomize}</button>
+        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}>{text.studio.randomize}</button>
         <button type="button" onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
       </div>
       <div>
