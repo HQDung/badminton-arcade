@@ -439,6 +439,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     rigUpdate?.(collect(contact))
   }
 
+  // A swing on the walk, from 0 to 1 and below 0 for none; and both arms out, to carry somebody.
+  let swingAt = -1, carries = false
   function walk(distance: number, moving: boolean, lateral = 0, action = '', time = 0) {
     const stride = distance * 5.6
     const bounce = moving ? 0.055 * Math.abs(Math.sin(stride)) : 0
@@ -447,7 +449,11 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     shoulders.rotation.set(0, lateral * -0.45, lateral * -0.21)
     const swing = moving ? Math.cos(stride) : 0
     if (foxTail) foxTail.rotation.y = 0.11 + swing * 0.18
-    offArm.rotation.x = swing * 0.5
+    offArm.rotation.x = carries ? 1.15 : swing * 0.5
+    const swings = swingAt >= 0 && swingAt < 1, share = swings ? Math.min(1, swingAt / 0.12, (1 - swingAt) / 0.3) : 0
+    // From the right to the left, fastest where it hits.
+    const k = Math.min(1, Math.max(0, (swingAt - 0.08) / 0.66)), sweep = 1.35 - 2.5 * k * k * (3 - 2 * k)
+    if (swings) shoulders.rotation.y = -0.42 * sweep * share
     locateShoulder()
     const relaxed = tallLook && !action && !racket.isEnabled(false)
     hangOffArm(relaxed)
@@ -465,8 +471,15 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       offArm.rotation.x=1.5
       wristGoal.addInPlaceFromFloats(0,.28,-.36-.1*Math.sin(time*6))
     }
+    if (carries) wristGoal.copyFrom(shoulder).addInPlaceFromFloats(-0.04, -0.12, -0.44)
+    if (swings) {
+      wristGoal.x += (shoulder.x + Math.sin(sweep) * 0.44 - wristGoal.x) * share
+      wristGoal.y += (shoulder.y - 0.1 - wristGoal.y) * share
+      wristGoal.z += (shoulder.z - Math.cos(sweep) * 0.44 - wristGoal.z) * share
+    }
     // A loose hand points down along the arm; a hand with a racket holds it up.
-    if (relaxed) orient(poseRotation, 0.12, -0.96, -0.2, 1.2)
+    if (swings) orient(poseRotation, 0.38 + (Math.sin(sweep) - 0.38) * share, 0.56 - 0.4 * share, 0.72 - (Math.cos(sweep) + 0.72) * share, -0.35 + (sweep - 1.2) * share)
+    else if (relaxed) orient(poseRotation, 0.12, -0.96, -0.2, 1.2)
     else orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
     placeArm()
     if (tun?.offLower && !tallLook && !action && !racket.isEnabled(false)) strollTunArms(tun.arm, tun.offArm, tun.offLower, offArm.rotation.x)
@@ -784,6 +797,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, tallLook ? undefined : tun, seconds, moving, still)
   }
 
-  return { pose, walk, lobbyExpression, setExpression, setAppearance, awaitModel, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket,
+  return { pose, walk, swing: (progress: number) => { swingAt = progress }, carry: (on: boolean) => { carries = on }, lobbyExpression, setExpression, setAppearance, awaitModel, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket,
     setGoku, setGokuForm, setGokuReduced, startGokuTransform, gokuState, goku: () => gokuPlayer }
 }

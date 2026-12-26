@@ -35,7 +35,7 @@ import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSp
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './cemetery'
-import { heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
+import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
 import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
@@ -58,6 +58,9 @@ import type { OtherStage } from './games/zombie-door/rendering/otherStage'
 import { crossing, onOtherSide } from './otherSide'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
+import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
+import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
+import { levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
 
@@ -70,7 +73,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents, houseEvents?: HouseEvents) {
   flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
@@ -305,6 +308,82 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // The other side of the old gate, built while the visitor crosses its bridge.
   let over: OtherStage | undefined
   let overAsked = false
+  // The level that waits there, who stood where, and how many have been held.
+  let houseLevel = 1, houseKept: readonly Kept[] = [], houseHeld = 0
+  // Seconds the view still turns to the street after the bell.
+  let streetTurn = 0
+  let racketAsked = false
+  const guardSpot = { x: 0, z: 0, yaw: 0 }
+  const house = makeHouseGuard({
+    view(view) {
+      holdRacket()
+      dirty = true
+      houseEvents?.view(view)
+    },
+    kept(kept) {
+      houseKept = kept
+      houseEvents?.kept(kept)
+    },
+    happened(flags) {
+      if (flags & news.rung) {
+        over?.ring()
+        streetTurn = 1.6
+      }
+      if (flags & news.knocked) stopWalking()
+      if (flags & news.woke) {
+        heading = cameraHeading = 0
+        snap = true
+      }
+      dirty = true
+      houseEvents?.happened(flags)
+    },
+  })
+  function layLevel(level: number) {
+    houseLevel = level
+    house.start(levels[level - 1] ?? levels[0], matesFor(friendsNow ?? emptyFriends(), level), houseKept, Math.floor(Math.random() * 2 ** 31))
+  }
+  /** Over there the racket is in the hand, unless the hands carry somebody. */
+  function holdRacket(goku = athlete.goku()?.active === true) {
+    const carries = !!house.guard?.carrying, inHand = air.on && !carries && !goku
+    athlete.carry(air.on && carries)
+    if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
+    backMount.setEnabled(!inHand && !goku)
+    if (!inHand || racketAsked) return
+    racketAsked = true
+    void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
+      if (scene.isDisposed) return
+      // Prepared at the origin: this far out the loader's check of the face would drown in rounding.
+      const socket = new TransformNode('hand racket socket', scene)
+      return loadRacket(scene, socket, (recolor, glow) => {
+        socket.parent = athlete.racketMount
+        athlete.replaceRacket(recolor, glow)
+        athlete.setGripColor(gripColor)
+        dirty = true
+      })
+    }).catch(reportArchitectureError)
+  }
+  /** One frame of the fight, before the walker moves. */
+  function stepHouse() {
+    if (!open || !air.on || !over) return
+    guardSpot.x = player.position.x
+    guardSpot.z = player.position.z
+    guardSpot.yaw = player.rotation.y
+    house.step(frameDt, guardSpot)
+    const g = house.guard
+    if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z) {
+      player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
+      player.rotation.y = guardSpot.yaw
+      frame()
+    }
+    const swung = (g?.me.swing ?? 9) / 0.36
+    athlete.swing(swung < 1 ? swung : -1)
+    if (swung < 1.4) dirty = true
+    if (streetTurn > 0) {
+      streetTurn -= frameDt
+      cameraHeading -= Math.atan2(Math.sin(cameraHeading), Math.cos(cameraHeading)) * (1 - Math.exp(-frameDt * 3.2))
+      frame()
+    }
+  }
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -820,6 +899,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     followTrip = false
     turnRate = 0
     turnedAt = performance.now()
+    streetTurn = 0
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -1160,6 +1240,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const stage = await raiseOtherStage(scene, geometry, slices(() => true))
       if (!stage) return
       await stage.warm()
+      stage.setHeld(houseHeld)
       over = stage
       dirty = true
     }).catch((error) => {
@@ -1189,6 +1270,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (there === air.on) return
     air.set(there)
     over?.setEnabled(there)
+    if (there) {
+      layLevel(houseLevel)
+      house.enter()
+    } else {
+      house.leave()
+      streetTurn = 0
+      athlete.swing(-1)
+      haunted.rotation.x = 0
+    }
+    holdRacket()
     walkway?.followSky(camera.position.x, camera.position.z, 0, there)
     gloomApplied = -1
     dirty = true
@@ -1205,7 +1296,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     // Asked for by name, before it was built.
     over?.setEnabled(true)
-    if (over?.step(lite || reduceShipMotion ? 0 : frameDt, now / 1000, camera.position, x, z)) dirty = true
+    if (!over) return
+    over.show(house.guard)
+    over.setReduced(lite || reduceShipMotion)
+    if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
+    // Knocked over backwards, until they wake in bed.
+    const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
+    haunted.rotation.x = lie * Math.PI / 2
+    haunted.position.y += lie * 0.16
   }
   let islandLit = false
   const islandSky = new Color3(0.85, 0.93, 1)
@@ -1250,7 +1348,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       Number(keys.has('KeyS') || keys.has('ArrowDown'))
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
-    const direct = keyboard || stick
+    stepHouse()
+    const direct = (keyboard || stick) && !house.down()
+    if (direct) streetTurn = 0
     const riding = rideAlong()
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
@@ -1488,7 +1588,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     localLook = encodeAppearance(appearance)
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
-    backMount.setEnabled(athlete.goku()?.active !== true)
+    holdRacket()
     showWalker()
     dirty = true
   }
@@ -1618,6 +1718,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       scene,
       folk: () => walkway?.folk,
       park: () => walkway?.park,
+      house: () => house,
       go(x: number, z: number, yaw: number, zoomTo = zoom, pitch = look) {
         introSkipped = true
         followTrip = false
@@ -1655,7 +1756,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
     setGoku(active: boolean) {
       athlete.setGoku(active)
-      backMount.setEnabled(!active)
+      holdRacket(active)
       showWalker()
       dirty = true
     },
@@ -1788,6 +1889,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.gate.setLit(on)
       dirty = true
     },
+    /** Which level waits in the other world, who stood where, and how many are held. */
+    setHouse(level: number, kept: readonly Kept[], held: number) {
+      houseLevel = level
+      houseKept = kept
+      houseHeld = held
+      over?.setHeld(held)
+      dirty = true
+    },
+    /** Lays this level out now, for the visitor who is over there. */
+    startLevel(level: number) {
+      layLevel(level)
+      dirty = true
+    },
+    guardDo: (): GuardAct | null => house.act(),
+    guardPick: (id: ParkPlantId) => house.pick(id),
+    guardDrop: () => house.drop(),
+    setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
       raceAudioFn = fn

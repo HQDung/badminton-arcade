@@ -1,0 +1,127 @@
+// Guarding the house while one walks about in it: takes the walker's place each frame,
+// says what the one button does there, and tells the HUD only when something has changed.
+import type { ParkPlantId } from '../../../friends'
+import { settleOver } from '../../../otherSide'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
+import { stepGuard } from '../gameplay/guard.hot'
+import { actAt, nearestPost } from './houseGuard.hot'
+
+export type GuardAct = 'ring' | 'put' | 'lift' | 'swing' | 'table' | 'book'
+export type GuardView = {
+  act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
+  /** Whom one carries, and whether there is room for them in front. */
+  carrying: ParkPlantId | null; room: boolean
+  placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
+}
+export type Walker = { x: number; z: number; yaw: number }
+export type HouseEvents = {
+  view(view: GuardView | null): void
+  /** Who stands where, whenever that changes. */
+  kept(kept: Kept[]): void
+  /** The `news` flags of guard.ts, whenever there are any. */
+  happened(flags: number): void
+}
+export const acts: readonly GuardAct[] = ['swing', 'ring', 'put', 'lift', 'table', 'book']
+
+export function makeHouseGuard(on: HouseEvents) {
+  let guard: Guard | null = null, inside = false, paused = false
+  // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
+  let act = 0, room = false, told = -1
+  const place = { x: 0, z: 0 }
+  const stamp = (g: Guard) => {
+    let posts = 0
+    for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) posts++
+    return act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (['calm', 'wave', 'won', 'lost'].indexOf(g.phase) + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * ((g.carrying ? 1 + g.mates.findIndex(({ id }) => id === g.carrying) : 0) + 8 * (posts + 13 * g.light))))))))
+  }
+  function tell(force = false) {
+    const g = guard
+    if (!g || !inside) return
+    act = actAt(g)
+    room = !!g.carrying && canStand(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength)
+    const now = stamp(g)
+    if (now === told && !force) return
+    told = now
+    on.view({
+      act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
+      carrying: g.carrying, room, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
+    })
+  }
+  function hear(g: Guard) {
+    if (!g.news) return
+    const flags = g.news
+    g.news = 0
+    on.happened(flags)
+  }
+  return {
+    get guard() { return guard },
+    /** Lays a level out, quiet, with the friends where they were. */
+    start(level: Level, mates: readonly Mate[], kept: readonly Kept[], seed: number) {
+      const me = guard?.me
+      guard = createGuard(level, mates, seed, kept)
+      if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
+      tell(true)
+    },
+    enter() {
+      inside = true
+      tell(true)
+    },
+    leave() {
+      if (!inside) return
+      inside = false
+      if (guard) callOff(guard)
+      on.view(null)
+    },
+    setPaused(on: boolean) { paused = on },
+    down: () => inside && !!guard && guard.me.down > 0,
+    /** One frame. Writes the walker's place back when a bite shoves them or they wake in bed. */
+    step(dt: number, walker: Walker) {
+      const g = guard
+      if (!g || !inside || paused) return
+      const { me } = g
+      if (!me.down) {
+        me.x = walker.x
+        me.z = walker.z
+        me.yaw = walker.yaw
+      }
+      const down = me.down > 0
+      stepGuard(g, dt)
+      if (down && !me.down) {
+        walker.x = me.x
+        walker.z = me.z
+        walker.yaw = me.yaw
+      } else if (Math.abs(me.pushX) + Math.abs(me.pushZ) > 0.05) {
+        place.x = me.x + me.pushX * Math.min(dt, 0.05)
+        place.z = me.z + me.pushZ * Math.min(dt, 0.05)
+        settleOver(place)
+        walker.x = me.x = place.x
+        walker.z = me.z = place.z
+      }
+      hear(g)
+      tell()
+    },
+    /** What the button does now. The table and the shelf open in the HUD. */
+    act(): GuardAct | null {
+      const g = guard
+      if (!g || !inside || paused || g.me.down) return null
+      const what = acts[actAt(g)]
+      if (what === 'ring') ring(g)
+      else if (what === 'swing') swing(g)
+      else if (what === 'lift') { if (lift(g, nearestPost(g))) on.kept(keep(g)) }
+      else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) on.kept(keep(g))
+      hear(g)
+      tell()
+      return what
+    },
+    pick(id: ParkPlantId) {
+      const picked = !!guard && inside && pick(guard, id)
+      tell()
+      return picked
+    },
+    canPick: (id: ParkPlantId) => !!guard && canPick(guard, id),
+    drop() {
+      if (guard) drop(guard)
+      tell()
+    },
+  }
+}
+export type HouseGuard = ReturnType<typeof makeHouseGuard>

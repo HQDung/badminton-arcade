@@ -7,7 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
-import { cottage, parkBench, streetLamp } from '../../../cityShapes'
+import { cottage, lampGlobe, parkBench, streetLamp } from '../../../cityShapes'
 import { doorShapes } from '../../../doorShapes'
 import { makeGate, type Gate } from '../../../farGate'
 import { bookShelf, flagstones, oldLamp, oldLampLight, plankDeck, rand, range } from '../../../gateShapes'
@@ -19,6 +19,9 @@ import type { Piece } from '../../../peopleShapes'
 import { forTheWorld, placed } from '../../../roundShapes'
 import { hipRoof } from '../../../sceneryShapes'
 import { adoptThings, refreshThings, warmShaders } from '../../../seeThrough'
+import type { Guard } from '../gameplay/guard'
+import { makeGuardArt } from './guardArt'
+import { writeGuard, type GuardArt } from './guardArt.hot'
 import { seen } from './otherAir'
 
 type Geometry = ReturnType<typeof makeGeometry>
@@ -28,31 +31,60 @@ export type OtherStage = {
   warm(): Promise<void>
   /** Runs every frame over there; true when there is something new to draw. */
   step(dt: number, seconds: number, eye: Vector3, x: number, z: number): boolean
+  /** Whom and what to draw: the fight as it stands, or null for an empty house. */
+  show(g: Guard | null): void
+  /** Every level held brings some light back to the street. */
+  setHeld(levels: number): void
+  /** The bell swings. */
+  ring(): void
+  setReduced(on: boolean): void
   gate: Gate
 }
 
 /** Raised a few milliseconds at a time: `pause` says how long the next slice may take, or null when the lobby is gone. */
 export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: () => Promise<number | null>): Promise<OtherStage | null> {
-  const pieces = stagePieces(scene, geometry)
+  const root = new TransformNode('other side', scene)
+  root.setEnabled(false)
+  const art = makeGuardArt(scene, geometry, root), pieces = stagePieces(scene, geometry, root)
   let budget = await pause()
   while (budget !== null) {
     const until = performance.now() + budget
     do {
       const { done, value } = pieces.next()
-      if (done) return value
+      if (done) return finished(value, await art)
     } while (performance.now() < until)
     budget = await pause()
   }
   return null
 }
 
+type Raised = Pick<OtherStage, 'setEnabled' | 'gate' | 'setHeld' | 'ring' | 'setReduced'> & { warm(more: readonly Mesh[]): Promise<void>; scenery(dt: number, seconds: number, eye: Vector3): boolean }
+function finished(raised: Raised, art: GuardArt): OtherStage {
+  let guard: Guard | null = null, lamps = -1
+  return {
+    ...raised,
+    warm: () => raised.warm(art.all.map(({ mesh }) => mesh)),
+    show(g) { guard = g },
+    setReduced(on) {
+      art.reduced = on
+      raised.setReduced(on)
+    },
+    step(dt, seconds, eye) {
+      const lit = guard ? guard.lamps : 3
+      if (lit !== lamps) raised.gate.setLamps(Math.max(0, Math.min(3, lamps = lit)) as 0 | 1 | 2 | 3)
+      const moved = raised.scenery(dt, seconds, eye)
+      writeGuard(art, guard, dt)
+      return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
+    },
+  }
+}
+
 type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number]
 const { outer, middleZ, innerDoorX, doorWide } = house
 const middle = { x: (outer.x0 + outer.x1) / 2 - otherX, z: (outer.z0 + outer.z1) / 2 }
 
-function* stagePieces(scene: Scene, geometry: Geometry): Generator<void, OtherStage> {
-  const root = new TransformNode('other side', scene), meshes: Mesh[] = []
-  root.setEnabled(false)
+function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
+  const meshes: Mesh[] = []
   const keep = (mesh: Mesh) => {
     mesh.parent = root
     mesh.isPickable = false
@@ -174,6 +206,23 @@ function* stagePieces(scene: Scene, geometry: Geometry): Generator<void, OtherSt
   finish('other street')
   yield
 
+  // What each level held brings back: a street lamp, and the windows of a few houses.
+  const glass = '#26343c', returned = geometry.paint('held lights', '#ffcf82', 1)
+  returned.disableLighting = true
+  returned.zOffset = -2
+  const held = [{ lamp: 0, homes: [0, 1] }, { lamp: 1, homes: [4, 5] }, { lamp: 2, homes: [2, 3, 6, 7] }].map(({ lamp, homes }, i) => {
+    const pieces: Piece[] = [], { x, z, lean, yaw } = streetLamps[lamp]
+    put(() => leaned(lampGlobe('#ffffff'), [0, 0, lean]), x - otherX, 0, z, yaw, 1.02, pieces)
+    for (const n of homes) { const home = emptyHouses[n]; put(() => cottage(7.2, 6.6, walls[n], roofs[n], '#3a3336', '#4a4544', glass).filter(({ hex }) => hex === glass), home.x - otherX, 0, home.z, home.yaw, 1, pieces) }
+    const mesh = keep(geometry.item(`held ${i + 1}`, pieces, otherX, 0, 0, returned)), glow = keep(poolMesh(scene, geometry, [{ x: x - otherX, y: 0.05, z: z + (yaw ? 1 : -1), r: 5 }]))
+    glow.name = `held pool ${i + 1}`
+    adoptThings(scene, [mesh], new Float32Array(0))
+    mesh.setEnabled(false)
+    glow.setEnabled(false)
+    return [mesh, glow]
+  })
+  yield
+
   const lights = keep(geometry.item('other lights', lit, otherX, 0, 0, glowing))
   adoptThings(scene, [lights], new Float32Array(0))
   const bell = keep(geometry.item('other bell', move(Object.values(doorShapes.bell).flat(), 0, 0, 0, 0, 1.15), bellAt.x, 2, bellAt.z, white))
@@ -188,19 +237,38 @@ function* stagePieces(scene: Scene, geometry: Geometry): Generator<void, OtherSt
   sky.isPickable = false
   meshes.push(sky)
 
+  let rung = 9, still = false
+  const bellTop = 0.58
   return {
     gate,
+    setHeld(levels) {
+      held.forEach((group, i) => { for (const mesh of group) mesh.setEnabled(i < levels) })
+      refreshThings(scene)
+    },
+    setReduced(on) { still = on },
+    ring() { rung = 0 },
     setEnabled(on) {
       if (root.isEnabled(false) === on) return
       root.setEnabled(on)
       refreshThings(scene)
     },
-    warm: () => warmShaders(scene, meshes),
-    step(_dt, seconds, eye) {
+    warm: (more) => warmShaders(scene, [...meshes, ...more]),
+    scenery(dt, seconds, eye) {
+      const swinging = rung < 3
+      if (still) seconds = 0
+      if (swinging) {
+        rung += dt
+        const a = rung < 3 ? Math.sin(rung * 9) * 0.42 * Math.exp(-rung * 1.3) : 0
+        // It hangs from its top.
+        bell.unfreezeWorldMatrix()
+        bell.rotation.x = a
+        bell.position.set(bellAt.x, 2 + bellTop * (1 - Math.cos(a)), bellAt.z - bellTop * Math.sin(a))
+        if (rung >= 3) bell.freezeWorldMatrix()
+      }
       gate.shimmer(seconds, eye.z)
       if (Math.abs(sky.position.x - eye.x) + Math.abs(sky.position.z - eye.z) > 0.001) sky.position.set(eye.x, 0, eye.z)
       // The arch wavers for whoever can see it.
-      return eye.z < otherGate.z && eye.z > -24
+      return swinging || !still && eye.z < otherGate.z && eye.z > -24
     },
   }
 }

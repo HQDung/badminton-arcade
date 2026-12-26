@@ -1,0 +1,109 @@
+import { expect, it, vi } from 'vitest'
+import { bellAt, houseShelf, levelTable, otherX } from '../../../otherSide'
+import type { ParkPlantId } from '../../../friends'
+import { levels, prices } from '../gameplay/levels'
+import { makeHouseGuard, type GuardView } from './houseGuard'
+
+const mates = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 1 as const, lent: false }))
+function setUp(level = levels[0]) {
+  const views: (GuardView | null)[] = [], kept = vi.fn(), happened = vi.fn(), house = makeHouseGuard({ view: (v) => views.push(v), kept, happened })
+  house.start(level, mates, [], 1)
+  house.enter()
+  const stand = (x: number, z: number, yaw = 0, seconds = 1 / 60) => { for (let t = 0; t < seconds - 1e-9; t += 1 / 60) house.step(1 / 60, { x, z, yaw }) }
+  return { house, views, kept, happened, stand, last: () => views.at(-1)! }
+}
+
+it('says which one thing the button does, by where one stands', () => {
+  const { house, stand, last } = setUp()
+  stand(otherX, -5)
+  expect(last().act).toBe('swing')
+  stand(bellAt.x, bellAt.z)
+  expect(last().act).toBe('ring')
+  stand(levelTable.x, levelTable.z)
+  expect(last().act).toBe('table')
+  stand(houseShelf.x, houseShelf.z)
+  expect(last().act).toBe('book')
+  stand(otherX, -25)
+  house.pick('chuoi')
+  stand(otherX, -25)
+  expect([last().act, last().room, last().carrying]).toEqual(['put', true, 'chuoi'])
+  house.act()
+  stand(otherX, -25)
+  expect([last().act, last().placed]).toEqual(['lift', ['chuoi']])
+})
+
+it('puts a friend down in front, and tells who stands where', () => {
+  const { house, kept, stand, last } = setUp()
+  stand(otherX, -25)
+  house.pick('duaHau')
+  house.act()
+  expect(kept).toHaveBeenLastCalledWith([{ id: 'duaHau', x: otherX, z: -26.35, yaw: 0 }])
+  expect(last().light).toBe(100)
+  house.act()
+  expect(last().carrying).toBe('duaHau')
+  expect(kept).toHaveBeenLastCalledWith([])
+  // No room in front: it stays in hand.
+  stand(otherX + 8, -26.9)
+  house.act()
+  expect([last().carrying, last().room]).toEqual(['duaHau', false])
+})
+
+it('rings, and in a wave the button swings wherever one stands', () => {
+  const { house, happened, stand, last } = setUp()
+  stand(bellAt.x, bellAt.z)
+  house.act()
+  stand(bellAt.x, bellAt.z)
+  expect([last().phase, last().act]).toEqual(['wave', 'swing'])
+  expect(happened.mock.calls.flat().reduce((a: number, b: number) => a | b, 0) & 1).toBe(1)
+})
+
+it('is quiet while nothing changes, and says nothing in the city', () => {
+  const { house, views, stand } = setUp()
+  stand(otherX, -5, 0, 1)
+  const count = views.length
+  stand(otherX, -5, 0, 5)
+  expect(views).toHaveLength(count)
+  house.leave()
+  expect(views.at(-1)).toBeNull()
+  stand(otherX, -5)
+  expect(views.at(-1)).toBeNull()
+})
+
+it('leaving in a wave calls it off; coming back finds the same friends', () => {
+  const { house, stand, last } = setUp()
+  stand(otherX, -25)
+  house.pick('ot')
+  house.act()
+  stand(bellAt.x, bellAt.z)
+  house.act()
+  stand(otherX, -5, 0, 4)
+  house.leave()
+  house.enter()
+  stand(otherX, -5)
+  expect([last().phase, last().wave, last().placed]).toEqual(['calm', 0, ['ot']])
+})
+
+it('stands still while paused', () => {
+  const { house, stand } = setUp()
+  stand(bellAt.x, bellAt.z)
+  house.act()
+  house.setPaused(true)
+  stand(otherX, -5, 0, 5)
+  expect(house.guard!.foes.some((f) => f.on)).toBe(false)
+  house.setPaused(false)
+  stand(otherX, -5, 0, 5)
+  expect(house.guard!.foes.some((f) => f.on)).toBe(true)
+})
+
+it('moves the one who walks only when bitten or carried to bed', () => {
+  const { house } = setUp(), me = { x: otherX, z: -5, yaw: 0 }
+  house.step(1 / 60, me)
+  expect(me).toEqual({ x: otherX, z: -5, yaw: 0 })
+  house.guard!.me.pushX = 3
+  house.step(1 / 60, me)
+  expect(me.x).toBeGreaterThan(otherX)
+  house.guard!.me.down = 0.01
+  expect(house.down()).toBe(true)
+  house.step(1 / 60, me)
+  expect(me).toEqual({ x: otherX - 3.4, z: -11, yaw: 0 })
+})

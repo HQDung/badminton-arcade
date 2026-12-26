@@ -20,6 +20,8 @@ export const fullPower = 3
 export const downFor = 4
 export const swingRest = 0.42
 export const swingHits = 0.14
+/** How far ahead a friend is carried. */
+export const armsLength = 1.35
 /** Metres each friend keeps to itself, and from a wall. */
 const apart = 1.2, fromWall = 0.42
 /** How far each sees, or for the durian and the lotus nothing beyond its own circle. */

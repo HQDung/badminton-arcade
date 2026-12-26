@@ -1,0 +1,27 @@
+// What the one button does where the walker stands. Asked every frame.
+import { bellAt, houseShelf, levelTable } from '../../../otherSide'
+import type { Guard } from '../gameplay/guard'
+
+const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
+
+/** The friend at hand, or -1. */
+export function nearestPost(g: Guard) {
+  let found = -1, best = 1.5 * 1.5
+  for (let i = 0; i < g.posts.length; i++) {
+    const post = g.posts[i], d = (post.x - g.me.x) * (post.x - g.me.x) + (post.z - g.me.z) * (post.z - g.me.z)
+    if (!post.on || d >= best) continue
+    best = d
+    found = i
+  }
+  return found
+}
+
+/** An index into `acts` of houseGuard.ts: swing, ring, put, lift, table, book. */
+export function actAt(g: Guard) {
+  if (g.carrying) return 2
+  if (g.phase !== 'calm') return 0
+  if (near(g, bellAt.x, bellAt.z, 2.3)) return 1
+  if (near(g, levelTable.x, levelTable.z, 1.5)) return 4
+  if (near(g, houseShelf.x, houseShelf.z, 1.5)) return 5
+  return nearestPost(g) >= 0 ? 3 : 0
+}

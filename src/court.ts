@@ -63,6 +63,8 @@ type Callbacks = {
   onDoorSpot?: (spot: import('./gateLayout').GateSpot | null) => void
   onFolk?: import('./folkStage').FolkEvents
   onPark?: import('./walkway').ParkEvents
+  /** Guarding the house in the other world; a view of null means nobody is over there. */
+  onHouse?: import('./games/zombie-door/app/houseGuard').HouseEvents
   onEntered: () => void
   onPaused: (paused: boolean) => void
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
@@ -94,6 +96,12 @@ export type GameController = {
   setDoorOpen: (open: boolean) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
+  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number) => void
+  startLevel: (level: number) => void
+  guardDo: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
+  guardPick: (id: import('./friends').ParkPlantId) => boolean
+  guardDrop: () => void
+  setHousePaused: (paused: boolean) => void
   setBitten: (ids: readonly string[]) => void
   playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
   skipFlood: () => void
@@ -264,7 +272,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
-    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark)
+    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark, callbacks.onHouse)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
@@ -440,6 +448,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     setFriends: lobby.setFriends,
     setDoorLit: lobby.setDoorLit,
+    setHouse: lobby.setHouse,
+    startLevel: lobby.startLevel,
+    guardDo: lobby.guardDo,
+    guardPick: lobby.guardPick,
+    guardDrop: lobby.guardDrop,
+    setHousePaused: lobby.setHousePaused,
     setBitten: lobby.setBitten,
     playFlood: lobby.playFlood,
     skipFlood: lobby.skipFlood,

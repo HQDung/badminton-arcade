@@ -6,11 +6,22 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Scene } from '@babylonjs/core/scene'
-import { beforeAll, expect, it } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
+
+vi.mock('../../../doorModels', async (load) => {
+  const real = await load<typeof import('../../../doorModels')>()
+  const { doorGroups, doorShapes } = await import('../../../doorShapes')
+  return { ...real, loadDoorModels: async () => Object.fromEntries(real.doorModelNames.map((name) => [name, Object.fromEntries(doorGroups[name].map((g) => [g, real.joined(doorShapes[name][g])]))])) }
+})
+
+import type { ParkPlantId } from '../../../friends'
 import { makeGeometry } from '../../../geometry'
 import { house, otherX } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
+import { createGuard, pick, putDown, ring, type Guard } from '../gameplay/guard'
+import { stepGuard } from '../gameplay/guard.hot'
+import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
 import { raiseOtherStage, type OtherStage } from './otherStage'
 
@@ -36,8 +47,13 @@ it('draws nothing of it in the city', () => {
 })
 
 it('stays few in number, all of it over there', () => {
-  expect(own().length).toBeLessThan(28)
-  for (const mesh of own()) {
+  stage.setEnabled(true)
+  // What a fight needs waits switched off.
+  expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(28)
+  stage.setEnabled(false)
+  expect(own().length).toBeLessThan(90)
+  // The layers of a fight lie at the middle; their instances are over there.
+  for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
     mesh.refreshBoundingInfo({})
     if (mesh.name !== 'other sky') expect(mesh.getBoundingInfo().boundingBox.minimumWorld.x, mesh.name).toBeGreaterThan(otherX - 160)
@@ -81,4 +97,80 @@ it('brings the sky, the fog and the light back as they were', () => {
   expect(scene.fogDensity).toBe(0.0044)
   expect(camera.maxZ).toBe(720)
   expect(scene.meshes.every((m) => m instanceof Mesh)).toBe(true)
+})
+
+// --- the fight -----------------------------------------------------------------
+type Layered = Mesh & { thinInstanceCount: number }
+const layer = (name: string) => scene.meshes.find((m) => m.name === name) as Layered
+const drawn = (name: string) => layer(name).isEnabled(false) ? layer(name).thinInstanceCount : 0
+/** Where the nth of a layer is drawn, on the ground. */
+const at = (name: string, n: number) => { const m = layer(name)._thinInstanceDataStorage.matrixData!; return [m[n * 16 + 12], m[n * 16 + 14]] }
+const everyone = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 3 as const, lent: false }))
+const draw = (g: Guard | null, dt = 1 / 60) => { stage.show(g); stage.step(dt, 1, camera.position, otherX, -5) }
+function crowded(level = 2) {
+  const g = createGuard({ ...levels[level], light: 9999 }, everyone, 3)
+  everyone.forEach(({ id }, i) => { pick(g, id); putDown(g, otherX - 5 + i * 2, -24, 0) })
+  g.me.z = -25
+  ring(g)
+  return g
+}
+
+it('a fight never makes new meshes', () => {
+  stage.setEnabled(true)
+  const g = crowded(), meshes = scene.meshes.length, materials = scene.materials.length
+  let most = 0
+  for (let i = 0; i < 60 * 40 && g.phase === 'wave'; i++) { stepGuard(g, 1 / 60); draw(g); most = Math.max(most, drawn('guard zombie body') + drawn('guard zombie-toc body')) }
+  expect(most).toBeGreaterThan(2)
+  expect([scene.meshes.length, scene.materials.length]).toEqual([meshes, materials])
+})
+
+it('zombies stand where the rules say, and whoever is gone is not drawn', () => {
+  const g = crowded()
+  for (let i = 0; i < 600; i++) { stepGuard(g, 1 / 60); draw(g) }
+  const on = g.foes.filter((f) => f.on && f.kind === 'thuong')
+  expect(on.length).toBeGreaterThan(0)
+  expect(drawn('guard zombie body')).toBe(on.length)
+  on.forEach((foe, i) => { const [x, z] = at('guard zombie body', i); expect(Math.hypot(x - foe.x, z - foe.z)).toBeLessThan(0.01) })
+  for (const foe of g.foes) foe.on = false
+  draw(g)
+  expect(drawn('guard zombie body')).toBe(0)
+  draw(null)
+  expect(drawn('guard sen plant')).toBe(0)
+})
+
+it('a carried friend is shown faint in front, with a ring that says whether it may stand there', () => {
+  const g = createGuard(levels[0], everyone)
+  Object.assign(g.me, { x: otherX, z: -25, yaw: 0 })
+  pick(g, 'duaHau')
+  draw(g)
+  expect(layer('guard held duaHau plant').visibility).toBeLessThan(1)
+  expect([drawn('guard held duaHau plant'), drawn('guard duaHau plant'), drawn('guard free'), drawn('guard taken')]).toEqual([1, 0, 2, 0])
+  expect(at('guard held duaHau plant', 0)[1]).toBeLessThan(-26)
+  // Facing the wall of the garden, there is no room.
+  Object.assign(g.me, { x: otherX + 8, z: -26.9 })
+  draw(g)
+  expect([drawn('guard free'), drawn('guard taken')]).toEqual([0, 2])
+})
+
+it('the street lights up with each level held', () => {
+  const lit = () => scene.meshes.filter((m) => m.name.startsWith('held ') && m.isEnabled(false)).length
+  stage.setHeld(0)
+  const dark = lit()
+  stage.setHeld(1)
+  const one = lit()
+  stage.setHeld(2)
+  expect(dark).toBe(0)
+  expect(one).toBeGreaterThan(dark)
+  expect(lit()).toBeGreaterThan(one)
+  stage.setHeld(0)
+  expect(lit()).toBe(dark)
+})
+
+it('the gate over there loses its lamps with the fight', () => {
+  const g = crowded(), glow = () => stage.gate.meshes.filter((m) => m.material?.name === 'gate lamp lit').length
+  draw(g)
+  const all = glow()
+  g.lamps = 1
+  draw(g)
+  expect(glow()).toBeLessThan(all)
 })
