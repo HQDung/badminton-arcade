@@ -8,7 +8,7 @@
 .circus-back { left: calc(12px + env(safe-area-inset-left)); }
 .circus-sound { right: calc(12px + env(safe-area-inset-right)); }
 /* To the next rack: at the sides, under the costumes. */
-.circus .circus-before, .circus .circus-after { top: auto; bottom: calc(18vh + env(safe-area-inset-bottom)); }
+.circus .circus-before, .circus .circus-after { top: auto; bottom: calc(6vh + env(safe-area-inset-bottom)); }
 .circus-before { left: calc(12px + env(safe-area-inset-left)); }
 .circus-after { right: calc(12px + env(safe-area-inset-right)); }
 .circus .circus-costume { position: absolute; border-radius: 24px; }
