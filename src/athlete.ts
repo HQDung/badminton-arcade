@@ -590,7 +590,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     } else if (cosmetics) {
       for (const mesh of ownLimbs) mesh.isVisible = false
     }
-    if (!gokuOn && cosmetics && 'coveredElbow' in cosmetics) upper.material = offElbow.material = cosmetics.coveredElbow
+    const coveredElbow = cosmetics && 'coveredElbow' in cosmetics ? cosmetics.coveredElbow as typeof upper.material : undefined
+    if (!gokuOn && coveredElbow) upper.material = offElbow.material = coveredElbow
   }
 
   function setAppearance(next?: Appearance) {
