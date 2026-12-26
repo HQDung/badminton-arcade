@@ -18,11 +18,14 @@ import {
   type RadarPose,
 } from './gtaMap'
 import type { Copy } from './i18n'
-import { RACER_PROFILES } from './raceRules'
+import { RACER_PROFILES } from './games/wheelchair-race'
 import type { Point } from './walkmap'
 
-const RADAR_W = 118
-const RADAR_H = 70
+// A round dial; the race track is drawn a little smaller so its corners stay inside.
+const RADAR_W = 92
+const RADAR_H = 92
+const TRACK_SIZE = 64
+const TRACK_INSET = (RADAR_W - TRACK_SIZE) / 2
 const EXPANDED_W = 190
 const EXPANDED_H = 118
 const COMPACT_SCALE = 1.4
@@ -158,10 +161,15 @@ export function GtaCityRadar({
     ? (() => {
         const projected = projectRadarPoint(routeGoal, pose, pose.cameraYaw, w, h, scale)
         const inset = 6
-        const inside = projected.x >= inset && projected.x <= w - inset && projected.y >= inset && projected.y <= h - inset
+        const reach = Math.hypot(projected.x - cx, projected.y - cy)
+        const rim = cx - inset
+        const inside = expanded
+          ? projected.x >= inset && projected.x <= w - inset && projected.y >= inset && projected.y <= h - inset
+          : reach <= rim
         const pt = inside
           ? projected
-          : projectRadarEdgeMarker(projected.x - cx, projected.y - cy, w, h, inset)
+          : expanded ? projectRadarEdgeMarker(projected.x - cx, projected.y - cy, w, h, inset)
+            : { x: cx + (projected.x - cx) * rim / reach, y: cy + (projected.y - cy) * rim / reach }
         return { x: pt.x, y: pt.y, clamped: !inside }
       })()
     : null
@@ -248,9 +256,10 @@ export function GtaCityRadar({
 
             {blip && (() => {
               const at = projectRadarPoint({ x: pose.x + blip.x, z: pose.z + blip.z }, pose, pose.cameraYaw, w, h, scale)
-              const x = Math.max(6, Math.min(w - 6, at.x))
-              const y = Math.max(6, Math.min(h - 6, at.y))
-              return <rect className="gta-radar-blip" x={x - 4} y={y - 4} width="8" height="8" fill="#e05252" />
+              const pull = expanded ? 1 : Math.min(1, (cx - 7) / Math.max(1, Math.hypot(at.x - cx, at.y - cy)))
+              const x = Math.max(6, Math.min(w - 6, cx + (at.x - cx) * pull))
+              const y = Math.max(6, Math.min(h - 6, cy + (at.y - cy) * pull))
+              return <circle className="gta-radar-blip" cx={x} cy={y} r="4.500" fill="#ff5a4a" stroke="#fff" strokeWidth="1.200" />
             })()}
 
             {/* Rotating North compass badge pinned to the radar perimeter */}
@@ -312,25 +321,26 @@ export function GtaRaceRadar({
   xuCount: number
   text: Copy
 }) {
-  const track = useMemo(() => projectGrandPrixTrack(RADAR_W, RADAR_H), [])
+  const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE), [])
   const playerProgress = progress[0] ?? 0
   const lapPct = Math.round(Math.min(1, Math.max(0, playerProgress)) * 100)
   const boostPct = boost ? 100 : Math.min(100, xuCount * 10)
-  const playerPose = projectRacerProgress(playerProgress, RADAR_W, RADAR_H, laps)
+  const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
 
   return (
     <div className="gta-radar gta-radar-race" role="img" aria-label={text.gta.trackRadarAria}>
       <div className="gta-radar-map" aria-hidden="true">
         <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} width={RADAR_W} height={RADAR_H} className="gta-radar-svg">
-          <rect x="0" y="0" width={RADAR_W} height={RADAR_H} fill="#112436" />
-          <polygon points={track.points} fill="none" stroke="#5c748c" strokeWidth="5.2" strokeLinejoin="round" />
-          <polygon points={track.points} fill="none" stroke="#c3d5e6" strokeWidth="1.4" strokeLinejoin="round" />
+          <rect x="0" y="0" width={RADAR_W} height={RADAR_H} fill="#1c2452" />
+          <g transform={`translate(${TRACK_INSET} ${TRACK_INSET})`}>
+          <polygon points={track.points} fill="none" stroke="#46528c" strokeWidth="7" strokeLinejoin="round" />
+          <polygon points={track.points} fill="none" stroke="#fff" strokeWidth="3.400" strokeLinejoin="round" />
           <g transform={`translate(${track.start.x.toFixed(1)}, ${track.start.y.toFixed(1)}) rotate(${track.start.angleDeg.toFixed(1)})`}>
             <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#ffffff" strokeWidth="2.2" />
           </g>
           {progress.slice(1, total).map((p, idx) => {
             const i = idx + 1
-            const rp = projectRacerProgress(p, RADAR_W, RADAR_H, laps)
+            const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
             return (
               <circle
                 key={i}
@@ -345,6 +355,7 @@ export function GtaRaceRadar({
           })}
           <g transform={`translate(${playerPose.x.toFixed(1)}, ${playerPose.y.toFixed(1)}) rotate(${playerPose.angleDeg.toFixed(1)})`}>
             <polygon points="0,-5.5 4,4.2 0,2.2 -4,4.2" fill={playerColor} stroke="#080b10" strokeWidth="1" />
+          </g>
           </g>
         </svg>
         <span className="gta-radar-tag">{text.gta.trackTag}</span>

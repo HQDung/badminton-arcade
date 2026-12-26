@@ -3,7 +3,8 @@ import { groupBlocks } from './sceneObjects'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from './geometry'
-import { adoptThings, makeSeeThrough, refreshThings, setThings, warmGhosts } from './seeThrough'
+import '@babylonjs/core/Meshes/thinInstanceMesh'
+import { adoptLayouts, adoptThings, layAround, makeSeeThrough, refreshThings, setThings, warmGhosts } from './seeThrough'
 import { ghostAlpha, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
 
 // Opacity of whatever thing holds the point.
@@ -202,6 +203,30 @@ describe('see-through scenery', () => {
     effect.step({ x: 0, y: 4.4, z: 6 }, { x: 0, y: 0, z: 0 }, true, 1 / 60)
     expect(ghost?.isEnabled()).toBe(true)
     expect(scene.meshes.filter(({ name }) => name === 'wall see-through')).toHaveLength(1)
+    engine.dispose()
+  })
+
+  it('draws only the fading trees of a wood a second time, and leaves the wood itself as it was', () => {
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    const geometry = makeGeometry(scene)
+    const effect = makeSeeThrough(scene)
+    const tree = geometry.box('tree', 0, 0, 0, 1, 4, 1, geometry.paint('tree', '#aabbcc'))
+    const places = [[30, 0], [0, 3], [-30, 5]]
+    const copies = new Float32Array(places.flatMap(([x, z]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 2, z, 1]))
+    tree.thinInstanceSetBuffer('matrix', copies, 16, false)
+    const things = Float32Array.from(places.flatMap(([x, z]) => [x - 0.5, 0, z - 0.5, x + 0.5, 4, z + 0.5]))
+    adoptLayouts(scene, [{ mesh: tree, copies, things }])
+    layAround(scene, { x: 0, z: 0 })
+    const before = tree.getVertexBuffer('world3')
+    effect.step({ x: 0, y: 4.4, z: 6 }, { x: 0, y: 0, z: 0 }, true, 1 / 60)
+    const ghost = scene.getMeshByName('tree see-through') as typeof tree
+    expect(ghost.isEnabled()).toBe(true)
+    expect(ghost.thinInstanceCount).toBe(1)
+    expect(ghost.getTotalVertices()).toBe(tree.getTotalVertices())
+    expect(tree.thinInstanceCount).toBe(3)
+    expect(tree.getVertexBuffer('world3')).toBe(before)
+    expect(ghost.getVertexBuffer('world3')).not.toBe(before)
     engine.dispose()
   })
 })

@@ -18,7 +18,7 @@ beforeEach(() => {
 const run = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) stepSafari(safari, 1 / 30) }
 const of = (look: string) => puffs.filter((puff) => puff.look === look)
 // One car on the road, with no animal about but those asked for.
-const drive = (id: 'jeep' | 'truck') => {
+const drive = (id: 'jeep' | 'buggy') => {
   giveRide(safari, id)
   const car = safari.own!
   const { x, z } = safariLand().road[260]

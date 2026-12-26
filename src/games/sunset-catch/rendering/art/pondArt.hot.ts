@@ -1,3 +1,4 @@
+import { oval, mark } from './softPen.hot'
 import type { PondLight } from '../lagoon/pondLight'
 
 export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: number, height: number, time: number, currentFlow = -1, reduced = false, lowQuality = false) {
@@ -34,34 +35,75 @@ export function koi(ctx: CanvasRenderingContext2D, direction: number, time: numb
   ctx.scale(direction * unit, unit)
   const wave = Math.sin(time * (warn ? 11 : 6)) * (warn ? 1.45 : 1)
   if (warn) ctx.rotate(-0.14 * Math.abs(wave))
-  ctx.fillStyle = '#39243e'
-  ctx.fillRect(-26, -13, 54, 26)
-  ctx.fillRect(-19, -19, 36, 38)
-  ctx.fillStyle = '#ff7336'
-  ctx.fillRect(-17, -17, 30, 34)
-  ctx.fillStyle = '#fff2cf'
-  ctx.fillRect(-24, -10, 50, 20)
-  ctx.fillRect(-14, -14, 30, 28)
-  ctx.fillStyle = '#ec462c'
-  ctx.fillRect(-14, -12, 10, 16)
-  ctx.fillRect(6, -14, 12, 9)
-  ctx.fillRect(-4, 4, 9, 10)
-  ctx.fillStyle = '#291f3b'
-  ctx.fillRect(14, -6, 8, 9)
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(15, -5, 3, 3)
-  ctx.fillStyle = '#ffac56'
-  ctx.fillRect(21, 6, 9, 3)
-  ctx.fillRect(28, 8, 3, 6)
-  ctx.fillRect(-7, 6 + wave * 2, 13, 7)
-  ctx.translate(-23, 0)
-  ctx.rotate(wave * 0.5)
+  // The tail sways first, so the body covers its root.
+  ctx.save()
+  ctx.translate(-20, 0)
+  ctx.rotate(wave * 0.42)
   ctx.fillStyle = '#ff7438'
-  ctx.fillRect(-13, -7, 14, 14)
-  ctx.fillRect(-20, -13, 10, 26)
+  ctx.beginPath()
+  ctx.moveTo(5, -4)
+  ctx.bezierCurveTo(-6, -7, -14, -18, -25, -17)
+  ctx.bezierCurveTo(-20, -9, -18, -4, -17, 0)
+  ctx.bezierCurveTo(-18, 5, -20, 10, -25, 17)
+  ctx.bezierCurveTo(-13, 17, -6, 7, 5, 4)
+  ctx.fill()
   ctx.fillStyle = '#fff1b0'
-  ctx.fillRect(-21, -14, 6, 9)
-  ctx.fillRect(-21, 5, 6, 9)
+  ctx.beginPath()
+  ctx.moveTo(-12, -9)
+  ctx.quadraticCurveTo(-18, -15, -25, -17)
+  ctx.quadraticCurveTo(-21, -10, -18, -5)
+  ctx.moveTo(-12, 9)
+  ctx.quadraticCurveTo(-18, 15, -25, 17)
+  ctx.quadraticCurveTo(-21, 10, -18, 5)
+  ctx.fill()
+  ctx.restore()
+  // Back fin, then the body: one long drop with a lit belly.
+  ctx.fillStyle = '#ff7336'
+  ctx.beginPath()
+  ctx.moveTo(-14, -11)
+  ctx.bezierCurveTo(-10, -22, 4, -23, 11, -13)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#fff2cf'
+  ctx.beginPath()
+  ctx.moveTo(-26, 0)
+  ctx.bezierCurveTo(-18, -13, -6, -17, 7, -16)
+  ctx.bezierCurveTo(20, -14, 29, -7, 30, 1)
+  ctx.bezierCurveTo(28, 9, 18, 15, 6, 16)
+  ctx.bezierCurveTo(-8, 16, -18, 12, -26, 0)
+  ctx.fill()
+  ctx.save()
+  ctx.clip()
+  ctx.fillStyle = '#e9cfae'
+  ctx.beginPath()
+  ctx.ellipse(-3, 19, 32, 11, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#ec462c'
+  ctx.beginPath()
+  ctx.ellipse(-10, -9, 9, 10, 0.4, 0, Math.PI * 2)
+  ctx.moveTo(24, -13)
+  ctx.ellipse(13, -14, 11, 8, 0, 0, Math.PI * 2)
+  ctx.moveTo(6, 8)
+  ctx.ellipse(-1, 8, 7, 5, -0.3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+  oval(ctx, '#291f3b', 18.5, -2.5, 3.9)
+  oval(ctx, '#ffffff', 19.6, -4, 1.4)
+  ctx.strokeStyle = '#ffac56'
+  ctx.lineWidth = 2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(26, 6)
+  ctx.quadraticCurveTo(30, 8, 29, 14)
+  ctx.moveTo(23, 8)
+  ctx.quadraticCurveTo(25, 11, 23, 15)
+  ctx.stroke()
+  ctx.fillStyle = '#ff8a45'
+  ctx.beginPath()
+  ctx.moveTo(6, 6)
+  ctx.bezierCurveTo(1, 5, -8, 9 + wave * 2, -10, 17 + wave * 2)
+  ctx.bezierCurveTo(-2, 19 + wave * 2, 6, 14, 6, 6)
+  ctx.fill()
   ctx.restore()
 }
 
@@ -73,36 +115,47 @@ export function riverBeast(ctx: CanvasRenderingContext2D, direction: number, tim
   ctx.save()
   ctx.translate(-24, 1)
   ctx.rotate(0.48 * kick)
-  ctx.fillStyle = '#171d42'
-  ctx.fillRect(-17, -11, 13, 23)
-  ctx.fillRect(-10, -6, 16, 13)
   ctx.fillStyle = '#41dec3'
-  ctx.fillRect(-14, -9, 6, 18)
-  ctx.fillRect(-8, -4, 10, 9)
+  ctx.beginPath()
+  ctx.moveTo(6, -5)
+  ctx.bezierCurveTo(-4, -4, -10, -9, -17, -13)
+  ctx.bezierCurveTo(-21, -5, -21, 7, -17, 14)
+  ctx.bezierCurveTo(-10, 9, -4, 6, 6, 6)
+  ctx.fill()
   ctx.restore()
-  ctx.fillStyle = '#171d42'
-  ctx.fillRect(-27, -10, 58, 20)
-  ctx.fillRect(-17, -17, 42, 33)
-  ctx.fillStyle = '#176a88'
-  ctx.fillRect(-25, -8, 53, 16)
-  ctx.fillRect(-14, -14, 36, 26)
-  ctx.fillStyle = '#83f1d9'
-  ctx.fillRect(-10, 5, 34, 8)
+  // Fins of the back: three flames.
   for (let i = 0; i < 3; i++) {
-    const x = i * 9 - 16
+    const x = i * 11 - 14
     ctx.fillStyle = '#ffb746'
-    ctx.fillRect(x, -20 + 2 * Math.sin(i + time * 6), 6, 7)
-    ctx.fillStyle = '#43cfc2'
-    ctx.fillRect(x, -12, 4, 9)
+    ctx.beginPath()
+    ctx.moveTo(x - 6, -8)
+    ctx.quadraticCurveTo(x - 5, -20 + 2 * Math.sin(i + time * 6), x - 9, -24 + 2 * Math.sin(i + time * 6))
+    ctx.quadraticCurveTo(x + 6, -21, x + 6, -8)
+    ctx.fill()
   }
-  ctx.fillStyle = '#13213a'
-  ctx.fillRect(10, -10, 11, 10)
-  ctx.fillRect(20, 4, 9, 4)
-  ctx.fillStyle = '#fff3c3'
-  ctx.fillRect(15, -8, 4, 4)
-  ctx.fillRect(21, 4, 3, 3)
-  ctx.fillStyle = '#ff826c'
-  ctx.fillRect(9, 1, 7, 3)
+  ctx.fillStyle = '#176a88'
+  ctx.beginPath()
+  ctx.moveTo(-29, 1)
+  ctx.bezierCurveTo(-20, -9, -8, -16, 8, -16)
+  ctx.bezierCurveTo(22, -16, 32, -7, 32, 3)
+  ctx.bezierCurveTo(30, 12, 18, 16, 4, 15)
+  ctx.bezierCurveTo(-10, 14, -20, 9, -29, 1)
+  ctx.fill()
+  ctx.save()
+  ctx.clip()
+  oval(ctx, '#83f1d9', 8, 17, 27, 10)
+  for (let i = 0; i < 3; i++) oval(ctx, '#43cfc2', i * 11 - 15, -11, 3.4, 4.4)
+  ctx.restore()
+  oval(ctx, '#13213a', 17, -5, 5.4)
+  oval(ctx, '#fff3c3', 18.6, -7, 1.9)
+  oval(ctx, '#ff826c', 12, 3.6, 3.6, 1.9)
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#13213a'
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.moveTo(29, 5)
+  ctx.quadraticCurveTo(25, 8, 20, 7)
+  ctx.stroke()
   ctx.strokeStyle = '#fecc6c'
   ctx.lineWidth = 2.5
   ctx.beginPath()
@@ -112,7 +165,11 @@ export function riverBeast(ctx: CanvasRenderingContext2D, direction: number, tim
   ctx.quadraticCurveTo(19, 17, 6, 16 + 4 * kick)
   ctx.stroke()
   ctx.fillStyle = '#27b698'
-  ctx.fillRect(-9, 4 + 3 * kick, 13, 8)
+  ctx.beginPath()
+  ctx.moveTo(4, 4)
+  ctx.bezierCurveTo(-3, 3, -10, 7 + 3 * kick, -13, 15 + 3 * kick)
+  ctx.bezierCurveTo(-4, 16 + 3 * kick, 4, 12, 4, 4)
+  ctx.fill()
   ctx.restore()
 }
 
@@ -157,9 +214,9 @@ export function itemBadge(ctx: CanvasRenderingContext2D, x: number, y: number, u
   ctx.fill()
   ctx.stroke()
   ctx.fillStyle = '#fff9db'
-  ctx.fillRect(-1.4, -4, 2.8, danger ? 5 : 9)
-  if (danger) ctx.fillRect(-1.4, 3, 2.8, 2.5)
-  else ctx.fillRect(-4.5, -1, 9, 2.8)
+  mark(ctx, -1.4, -4, 2.8, danger ? 5 : 9)
+  if (danger) mark(ctx, -1.4, 3, 2.8, 2.5)
+  else mark(ctx, -4.5, -1, 9, 2.8)
   ctx.restore()
 }
 
@@ -189,6 +246,14 @@ export function toolHalo(ctx: CanvasRenderingContext2D, x: number, y: number, un
   ctx.scale(unit, unit)
   ctx.strokeStyle = '#ffe27a'
   ctx.lineWidth = 1.8
-  ctx.strokeRect(-18, -18, 36, 36)
+  // A ring in four parts, turning.
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  for (let i = 0; i < 4; i++) {
+    const from = i * Math.PI / 2 + 0.22
+    ctx.moveTo(Math.cos(from) * 21, Math.sin(from) * 21)
+    ctx.arc(0, 0, 21, from, from + Math.PI / 2 - 0.44)
+  }
+  ctx.stroke()
   ctx.restore()
 }

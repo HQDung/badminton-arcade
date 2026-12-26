@@ -43,7 +43,7 @@ describe('Cờ vua table UI', () => {
     it(`opens as a dialog offering the bot table and a 1v1 room (${locale})`, () => {
       const html = clean(renderToString(<ChessTable text={text} onClose={() => {}} />))
       const copy = text.casilo.chess
-      expect(html).toContain('class="casilo-table-dialog chess-dialog"')
+      expect(html).toContain('class="sheet casilo-sheet casilo-table-sheet"')
       expect(html).toContain(copy.title)
       expect(html).toContain(copy.intro)
       expect(html).toContain(copy.playBot)

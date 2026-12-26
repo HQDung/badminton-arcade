@@ -1,112 +1,62 @@
-.casilo-viewer {
-  --casilo-ink: #0d1924;
-  --casilo-panel: #172b3b;
-  --casilo-line: #365064;
-  --casilo-text: #f6ebd1;
-  --casilo-dim: #b6c7d4;
-  --casilo-gold: #f4c869;
-  box-sizing: border-box;
-  width: min(100% - 32px, 1180px);
-  height: min(100% - 32px, 780px);
-  max-width: none;
-  max-height: none;
-  padding: 0;
-  overflow: hidden;
-  color: var(--casilo-text);
-  background: var(--casilo-ink);
-  border: 1px solid #60768a;
-  border-radius: 18px;
-  box-shadow: 0 24px 90px #030911d9;
-}
-
-.casilo-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.casilo-viewer::backdrop { background: #050c16e6; }
+/* Casilô's model viewer and floor directory, laid on the shared Sheet
+   (docs/LOOK.md, section 8): no frames or panels, white marks straight on
+   the scene, drawn icons, a picked tab as a white pill and one coral action. */
+.arcade .sheet.casilo-viewer .sheet-frame { width: min(100%, 1040px); max-width: 1040px; height: 100%; max-height: 100dvh; }
+.casilo-viewer .sheet-scroll { display: flex; flex-direction: column; min-height: 0; padding: 0 24px 24px; -webkit-mask: none; mask: none; }
+.casilo-viewer .casilo-kicker { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #fff; opacity: .7; }
 .casilo-viewer *, .casilo-viewer *::before { box-sizing: border-box; }
 .casilo-viewer button {
-  border-radius: 9px;
-  border: 1px solid var(--casilo-line);
-  background: var(--casilo-panel);
-  color: var(--casilo-text);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
   padding: .4rem .7rem;
   min-height: 44px;
   font: inherit;
-  font-size: .84rem;
+  font-size: .86rem;
   font-weight: 700;
   cursor: pointer;
+  text-shadow: var(--w-ink-shadow);
 }
-.casilo-viewer button:hover { border-color: var(--casilo-dim); background: #1e3648; }
-.casilo-viewer button:focus-visible, .casilo-stage canvas:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -3px;
-}
-.casilo-viewer button[aria-pressed="true"] {
-  border-color: var(--casilo-gold);
-  background: #33432f;
-  color: var(--casilo-gold);
-}
-.casilo-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--casilo-line);
-}
-.casilo-header p {
-  margin: 0 0 3px;
-  color: var(--casilo-gold);
-  text-transform: uppercase;
-  letter-spacing: .13em;
-  font-size: .67rem;
-  font-weight: 800;
-}
-.casilo-header h2 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.9rem); line-height: 1; letter-spacing: -.01em; }
-.casilo-close { width: 46px; font-size: 1.5rem !important; line-height: 1; }
+.casilo-viewer button:focus-visible, .casilo-stage canvas:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
+.casilo-viewer button[aria-pressed="true"] { background: #fff; color: var(--w-navy); text-shadow: none; }
 
 .casilo-body {
-  display: grid;
-  grid-template-columns: minmax(300px, 37%) minmax(0, 1fr);
+  flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 36%) minmax(0, 1fr);
+  gap: 16px;
 }
 .casilo-stage {
   position: relative;
   min-width: 0;
-  min-height: 0;
+  min-height: 240px;
   overflow: hidden;
+  border-radius: 999px 999px 28px 28px;
   background: radial-gradient(ellipse at 50% 35%, #24455c 0%, #122638 55%, #091521 100%);
   grid-column: 2;
   grid-row: 1;
   isolation: isolate;
 }
-.casilo-stage canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  cursor: grab;
-}
+.casilo-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .casilo-stage canvas:active { cursor: grabbing; }
 .casilo-state {
   position: absolute;
   top: 12px;
   left: 12px;
   max-width: calc(100% - 24px);
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: #0b1a27db;
-  border: 1px solid #ffffff1c;
-  color: #f2e7c9;
-  font-size: .7rem;
+  padding: 4px 8px;
+  color: #fff;
+  font-size: .72rem;
   font-weight: 800;
+  text-shadow: var(--w-ink-shadow);
 }
-.casilo-state[data-state="fallback"], .casilo-state[data-state="unavailable"] {
-  color: #ffd092;
-  border-color: #ffd09255;
-}
+.casilo-state[data-state="fallback"], .casilo-state[data-state="unavailable"] { color: #ffd092; }
 .casilo-current {
   position: absolute;
   right: 12px;
-  bottom: 72px;
+  bottom: 68px;
   left: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -114,161 +64,75 @@
   justify-content: space-between;
   gap: 4px 12px;
   pointer-events: none;
-  text-shadow: 0 1px 4px #000b;
+  text-shadow: var(--w-ink-shadow);
 }
-.casilo-current span { font-weight: 850; font-size: .95rem; color: #fff3d4; }
-.casilo-current small { color: #d5dfe7; font-size: .72rem; }
+.casilo-current span { font-weight: 800; font-size: .95rem; color: #fff; }
+.casilo-current small { color: #fff; opacity: .8; font-size: .72rem; }
 .casilo-camera {
   position: absolute;
-  bottom: 12px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   max-width: calc(100% - 16px);
   gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: #08141fd9;
-  border: 1px solid #ffffff1a;
 }
 .casilo-camera button {
   min-width: 44px;
-  padding: .3rem;
-  background: #142638ee;
-  font-size: 1rem !important;
-}
-
-.casilo-directory {
-  grid-column: 1;
-  grid-row: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: var(--casilo-line) var(--casilo-ink);
-  border-right: 1px solid var(--casilo-line);
-  padding: 12px;
-}
-.casilo-views {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  margin-bottom: 12px;
-}
-.casilo-views button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: .35rem .55rem;
-  text-align: left;
-  line-height: 1.15;
-  font-size: .78rem;
-}
-.casilo-views button span { color: var(--casilo-gold); width: 1em; flex: none; text-align: center; }
-.casilo-floor {
-  margin: 0 0 10px;
-  padding: 9px 9px 6px;
-  border: 1px solid #ffffff12;
-  border-radius: 12px;
-  background: #10202e;
-}
-.casilo-floor[data-active] { border-color: #f4c86966; background: #152838; }
-.casilo-floor-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px !important;
-  padding: .25rem .35rem !important;
-  border: 0 !important;
-  background: transparent !important;
-  text-align: left;
-  font-size: .95rem !important;
-}
-.casilo-floor-head span { font-weight: 850; }
-.casilo-floor-head small { color: var(--casilo-dim); font-size: .7rem; white-space: nowrap; }
-.casilo-games { list-style: none; margin: 3px 0 0; padding: 0; display: grid; gap: 4px; }
-.casilo-games button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  padding: .35rem .45rem;
-  text-align: left;
-  background: #182f43;
-}
-.casilo-game-icon {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   display: grid;
   place-items: center;
-  border-radius: 7px;
-  background: #0d1e2c;
-  color: var(--casilo-gold);
-  font-size: .7rem;
+  border-radius: 50%;
+  background: var(--w-disc);
+  font-size: 1rem;
 }
+.casilo-camera .ui-icon { width: 22px; height: 22px; }
+
+.casilo-directory { grid-column: 1; grid-row: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 8px 0; scrollbar-width: none; }
+.casilo-directory::-webkit-scrollbar { display: none; }
+.casilo-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+.casilo-views button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: .3rem .5rem; text-align: left; line-height: 1.15; font-size: .8rem; opacity: .75; }
+.casilo-views button[aria-pressed="true"] { opacity: 1; }
+.casilo-view-mark { flex: none; width: 1.2em; display: grid; place-items: center; }
+.casilo-view-mark .ui-icon { width: 17px; height: 17px; }
+.casilo-view-floor { font-weight: 800; font-size: .9rem; }
+.casilo-floor { margin: 0 0 12px; }
+.casilo-floor-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: .25rem 0; text-align: left; font-size: .98rem; opacity: .75; }
+.casilo-floor-head[aria-pressed="true"] { opacity: 1; }
+.casilo-floor-head span { font-weight: 800; }
+.casilo-floor-head small { color: #fff; opacity: .72; font-size: .72rem; white-space: nowrap; }
+.casilo-games { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.casilo-games button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: .3rem .2rem; text-align: left; }
+.casilo-game-icon { flex: none; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; }
+.casilo-game-icon .ui-icon { width: 100%; height: 100%; }
 .casilo-game-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.casilo-game-copy strong { font-size: .82rem; line-height: 1.15; }
-.casilo-game-copy small { color: var(--casilo-dim); font-size: .68rem; line-height: 1.2; }
-.casilo-soon {
-  flex: none;
-  padding: 4px 6px;
-  border-radius: 999px;
-  background: #253d30;
-  color: #ffd98c;
-  font-size: .62rem;
-  font-weight: 850;
-  letter-spacing: .02em;
-  white-space: nowrap;
-}
-.casilo-ready {
-  flex: none;
-  padding: 4px 6px;
-  border-radius: 999px;
-  background: #3f3620;
-  color: var(--casilo-gold);
-  font-size: .62rem;
-  font-weight: 850;
-  letter-spacing: .02em;
-  white-space: nowrap;
-}
+.casilo-game-copy strong { font-size: .86rem; line-height: 1.15; }
+.casilo-game-copy small { color: #fff; opacity: .72; font-size: .7rem; line-height: 1.2; }
+.casilo-soon, .casilo-ready { flex: none; font-size: .68rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+.casilo-soon { color: #fff; opacity: .6; }
+.casilo-ready { color: var(--w-mint); }
 .casilo-games li[data-playable] { display: grid; gap: 4px; }
 .casilo-games li[data-playable] .casilo-play {
   justify-content: center;
-  min-height: 44px;
-  background: var(--casilo-gold);
-  border-color: var(--casilo-gold);
-  color: #22190a;
-  font-weight: 850;
+  min-height: 48px;
+  border-radius: 999px;
+  background: var(--m-go, #f2583c);
+  color: #fff;
+  font-weight: 800;
 }
-.casilo-games li[data-playable] .casilo-play:hover { background: #ffd987; border-color: #ffd987; }
-.casilo-lobby-note { margin: 0 4px 5px; color: var(--casilo-dim); font-size: .74rem; line-height: 1.4; }
+.casilo-games li[data-playable] .casilo-play:active { transform: scale(.97); }
+.casilo-lobby-note { margin: 0; color: #fff; opacity: .75; font-size: .76rem; line-height: 1.4; }
 
 @media (max-width: 760px) {
-  .casilo-viewer { width: 100%; height: 100%; border: 0; border-radius: 0; }
-  .casilo-header { padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
-  .casilo-body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 46%) minmax(0, 1fr);
-  }
-  .casilo-stage { grid-column: 1; grid-row: 1; }
-  .casilo-directory {
-    grid-column: 1;
-    grid-row: 2;
-    border-right: 0;
-    border-top: 1px solid var(--casilo-line);
-    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-  }
+  .arcade .sheet.casilo-viewer .sheet-frame { width: 100%; }
+  .casilo-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42%) minmax(0, 1fr); gap: 12px; }
+  .casilo-stage { grid-column: 1; grid-row: 1; min-height: 180px; }
+  .casilo-directory { grid-column: 1; grid-row: 2; padding: 0 0 8px; }
   .casilo-views { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
-  .casilo-views button { justify-content: center; padding: .25rem .2rem; font-size: .68rem; }
+  .casilo-views button { justify-content: center; padding: .25rem .2rem; font-size: .7rem; }
   .casilo-views button span { display: none; }
-  .casilo-camera { bottom: 7px; }
-  .casilo-camera button { min-width: 44px; }
+  .casilo-camera { bottom: 6px; }
   .casilo-floor { margin-bottom: 8px; }
 }

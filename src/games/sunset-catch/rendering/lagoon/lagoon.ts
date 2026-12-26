@@ -8,15 +8,15 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
-import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import { createFishRigRuntime, resolveFishRig, type FishRigRuntime, type FishRigTable, type RigPrimitive } from './fishRig'
 import { fetchGlb, loadGlb } from '../../../../loadGlb'
+import { eggData, loftData, rodData, type Shape } from '../../../../roundShapes'
 import { voyageColumn } from './lagoon.hot'
-import voyageUrl from '../../../../assets/fishing/voyage.glb?url'
+import voyageUrl from '../../../../assets/fishing/soft/voyage.glb.gz?url'
 import { cells } from '../../../../assets/fishing/voyage.json'
 import type { FishingRun } from '../../gameplay/fishing.hot'
-import lagoonUrl from '../../../../assets/fishing/lagoon.glb?url'
+import lagoonUrl from '../../../../assets/fishing/soft/lagoon.glb.gz?url'
 import { lagoonShader } from './lagoonShader'
 
 // A right-handed 16 x 20 orthographic stage. The source GLB shares
@@ -65,23 +65,19 @@ function lagoonGeometry() {
   return { append, build }
 }
 
+/** Three simple fish for the moment before the models arrive. */
 export function blockSchool(scene: Scene, material: ShaderMaterial) {
   const batch = lagoonGeometry()
-  function box(x: number, y: number, z: number, width: number, height: number, depth: number,
-    r: number, g: number, b: number, joint = 0) {
-    const data = CreateBoxVertexData({ width, height, depth })
-    batch.append(data.positions!, data.normals!, data.indices!, r, g, b, joint, x, y, z)
-  }
+  const add = (shape: Shape, x: number, y: number, z: number, r: number, g: number, b: number, joint = 0) =>
+    batch.append(shape.positions, shape.normals, shape.indices, r, g, b, joint, x, y, z)
   for (let slot = 0; slot < 3; slot++) {
-    const x = slot * 4
-    const y = 0
-    const warm = slot !== 0
-    box(x, y, 0, 1.6, slot === 1 ? 1.4 : 1, 0.9, warm ? 1 : 0.04, slot === 1 ? 0.23 : 0.7, warm ? 0.06 : 0.9)
-    box(x - 1, y, 0, 0.63, 0.42, 0.2, 1, 0.34, 0.04, 1)
-    box(x - 1.2, y, 0, 0.3, 1, 0.25, 1, 0.34, 0.04, 1)
-    box(x + 0.39, y + 0.09, 0.47, 0.35, 0.39, 0.12, 0.01, 0.02, 0.06)
-    box(x + 0.45, y + 0.16, 0.55, 0.14, 0.14, 0.08, 1, 1, 1)
-    if (slot === 0) for (const stripe of [-0.46, -0.12]) box(x + stripe, y, 0, 0.15, 1.03, 0.93, 0.01, 0.12, 0.44)
+    const x = slot * 4, warm = slot !== 0, tall = slot === 1 ? 0.72 : 0.5
+    const body = loftData([[-0.84, 0, 0, 0.1, 0.12], [-0.5, 0, 0, 0.28, tall * 0.62], [0, 0, 0, 0.44, tall], [0.44, 0, 0, 0.4, tall * 0.88], [0.78, 0, 0, 0.18, tall * 0.4]], { sides: 18, smooth: 4 })
+    add(body, x, 0, 0, warm ? 1 : 0.04, slot === 1 ? 0.23 : 0.7, warm ? 0.06 : 0.9)
+    for (const side of [-1, 1]) add(loftData([[-0.72, 0, 0, 0.08, 0.1], [-1.02, side * 0.24, 0, 0.09, 0.16], [-1.3, side * 0.52, 0, 0.05, 0.08]], { sides: 10, smooth: 3 }), x, 0, 0, 1, 0.34, 0.04, 1)
+    add(eggData(0.35, 0.4, 0.14), x + 0.39, 0.09, 0.41, 0.01, 0.02, 0.06)
+    add(eggData(0.13, 0.14, 0.06), x + 0.45, 0.17, 0.48, 1, 1, 1)
+    if (slot === 0) for (const stripe of [-0.42, -0.1]) add(eggData(0.13, stripe < -0.2 ? 0.82 : 1.02, stripe < -0.2 ? 0.74 : 0.9), x + stripe, 0, 0, 0.01, 0.12, 0.44)
   }
   return batch.build(scene, material)
 }
@@ -183,7 +179,11 @@ export async function loadSchool(scene: Scene, material: ShaderMaterial, signal:
       if (!part.getTotalVertices()) continue
       const surface = part.material as PBRMaterial
       const color = surface.albedoColor
-      batch.append(part.getVerticesData('position')!, part.getVerticesData('normal')!, part.getIndices()!,
+      const rawIndices = part.getIndices()
+      const partIndices = rawIndices && rawIndices.length
+        ? rawIndices
+        : Array.from({ length: part.getTotalVertices() }, (_, k) => k)
+      batch.append(part.getVerticesData('position')!, part.getVerticesData('normal')!, partIndices,
         color.r, color.g, color.b, joints[surface.name.split(' ')[0]] ?? 0, 0, 0, 0, rig?.triangles.get(keys.get(part as Mesh) ?? ''))
     }
     const mesh = batch.build(scene, material)
@@ -334,12 +334,161 @@ function bakeTractorLight(ctx: CanvasRenderingContext2D) {
   ctx.restore()
 }
 
+export type GearAtlasCanvas = HTMLCanvasElement & {
+  snowBack?: HTMLCanvasElement
+  snowFront?: HTMLCanvasElement
+}
+
+// Bake machines #7 & #8 (cells 25, 26, 27, 32, 33, 34) plus split barrel/base layers
+// (cells 36, 37, 38) and Snowmere v5 back/front canvases directly from gear.glb.
+async function bakeMachinesV3(
+  scene: Scene,
+  material: ShaderMaterial,
+  canvas: HTMLCanvasElement,
+  atlas: GearAtlasCanvas,
+  ctx: CanvasRenderingContext2D,
+  signal: AbortSignal,
+) {
+  const { default: rawUrl } = await import('../../../../assets/fishing/gear.glb?url')
+  if (signal.aborted) return
+  const res = await fetch(rawUrl, { signal })
+  if (!res.ok || signal.aborted) return
+  const buf = await res.arrayBuffer()
+  if (signal.aborted) return
+  const view = new DataView(buf)
+  const jsonLen = view.getUint32(12, true)
+  const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)))
+  const binStart = 28 + jsonLen
+  const accessors = gltf.accessors
+  const bViews = gltf.bufferViews
+  const readF32 = (idx: number) => {
+    const a = accessors[idx]
+    const v = bViews[a.bufferView]
+    const off = binStart + (v.byteOffset || 0) + (a.byteOffset || 0)
+    return new Float32Array(buf, off, a.count * 3)
+  }
+  const readIdx = (idx: number) => {
+    const a = accessors[idx]
+    const v = bViews[a.bufferView]
+    const off = binStart + (v.byteOffset || 0) + (a.byteOffset || 0)
+    return a.componentType === 5123 ? new Uint16Array(buf, off, a.count) : new Uint32Array(buf, off, a.count)
+  }
+  const cellCenter = (c: number) => [(c % 4) * 4, -Math.floor(c / 4) * 4]
+  const buildFiltered = (filterFn: (cx: number, cy: number, cz: number, matName: string) => boolean) => {
+    const batch = lagoonGeometry()
+    const tmpP = new Float32Array(9)
+    const tmpN = new Float32Array(9)
+    const tmpI = new Uint16Array([0, 1, 2])
+    for (const prim of gltf.meshes[0].primitives) {
+      const mat = gltf.materials[prim.material]
+      const matName = String(mat?.name ?? '')
+      const col = mat?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1]
+      const pos = readF32(prim.attributes.POSITION)
+      const nrm = readF32(prim.attributes.NORMAL)
+      const indices = prim.indices !== undefined ? readIdx(prim.indices) : null
+      const triLen = indices ? indices.length : Math.floor(pos.length / 3)
+      for (let t = 0; t < triLen; t += 3) {
+        const i0 = indices ? indices[t] : t
+        const i1 = indices ? indices[t + 1] : t + 1
+        const i2 = indices ? indices[t + 2] : t + 2
+        const cx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) / 3
+        const cy = (pos[i0 * 3 + 1] + pos[i1 * 3 + 1] + pos[i2 * 3 + 1]) / 3
+        const cz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3
+        if (!filterFn(cx, cy, cz, matName)) continue
+        for (let k = 0; k < 3; k++) {
+          const vi = (indices ? indices[t + k] : t + k) * 3
+          tmpP[k * 3] = pos[vi]; tmpP[k * 3 + 1] = pos[vi + 1]; tmpP[k * 3 + 2] = pos[vi + 2]
+          tmpN[k * 3] = nrm[vi]; tmpN[k * 3 + 1] = nrm[vi + 1]; tmpN[k * 3 + 2] = nrm[vi + 2]
+        }
+        batch.append(tmpP, tmpN, tmpI, col[0], col[1], col[2], 0, 0, 0, 0)
+      }
+    }
+    return batch.build(scene, material)
+  }
+  // Hide old meshes while rendering machine cells onto exact atlas slots
+  const prevMeshes = scene.meshes.slice()
+  for (const m of prevMeshes) m.setEnabled(false)
+  const cam = scene.activeCamera!
+  const prevL = cam.orthoLeft, prevR = cam.orthoRight, prevT = cam.orthoTop, prevB = cam.orthoBottom
+  // Camera sits at (6, -6, 20), so ortho [-8, 8] covers world x = [-2, 14] (cols 0..3).
+  cam.orthoLeft = -8
+  cam.orthoRight = 8
+  const renderCell = (cell: number, dstX: number, dstY: number) => {
+    const row = Math.floor(cell / 4)
+    // World y for cell row is [-row*4 - 2, -row*4 + 2]; relative to cam.y (-6) that is [4 - row*4, 8 - row*4].
+    cam.orthoTop = 8 - row * 4
+    cam.orthoBottom = -12 - row * 4
+    scene.render(false)
+    ctx.clearRect(dstX, dstY, 128, 128)
+    ctx.drawImage(canvas, (cell % 4) * 128, 0, 128, 128, dstX, dstY, 128, 128)
+  }
+  const [c36x, c36y] = cellCenter(36)
+  const [c37x, c37y] = cellCenter(37)
+  const full = buildFiltered((_cx, cy) => cy < -21.5 && cy > -34)
+  await material.forceCompilationAsync(full)
+  renderCell(25, 128, 6 * 128)
+  renderCell(26, 256, 6 * 128)
+  renderCell(27, 384, 6 * 128)
+  renderCell(32, 0, 8 * 128)
+  renderCell(33, 128, 8 * 128)
+  renderCell(34, 256, 8 * 128)
+  full.dispose()
+  // Pirate Cannon v4.1 layered bake from cells 36 (barrel) and 37 (mount):
+  //   atlas 36 (row 9 col 0): barrel only
+  //   atlas 37 (row 9 col 1): yokeFar (behind barrel)
+  //   atlas 38 (row 9 col 2): pedestal + yokeNear + cannonPin + gears + crank (in front of barrel)
+  const barrel = buildFiltered((cx, cy) => Math.abs(cx - c36x) < 2.01 && Math.abs(cy - c36y) < 2.01)
+  await material.forceCompilationAsync(barrel)
+  renderCell(36, 0, 9 * 128)
+  barrel.dispose()
+  const backMount = buildFiltered((cx, cy, _cz, matName) =>
+    Math.abs(cx - c37x) < 2.01 && Math.abs(cy - c37y) < 2.01 && matName === 'yokeFar')
+  await material.forceCompilationAsync(backMount)
+  renderCell(37, 128, 9 * 128)
+  backMount.dispose()
+  const frontMount = buildFiltered((cx, cy, _cz, matName) =>
+    Math.abs(cx - c37x) < 2.01 && Math.abs(cy - c37y) < 2.01 && matName !== 'yokeFar')
+  await material.forceCompilationAsync(frontMount)
+  renderCell(37, 256, 9 * 128)
+  frontMount.dispose()
+  // Snowmere Lighthouse v5 (cell 26): bake snowBack_* and snowFront_* into separate 128x128 canvases
+  // so atlas height stays 10 rows and cell 38 stays exclusively for Pirate Cannon front mount.
+  const [c26x, c26y] = cellCenter(26)
+  const renderToCanvas = (cell: number) => {
+    const out = document.createElement('canvas')
+    out.width = 128
+    out.height = 128
+    const octx = out.getContext('2d')!
+    const row = Math.floor(cell / 4)
+    cam.orthoTop = 8 - row * 4
+    cam.orthoBottom = -12 - row * 4
+    scene.render(false)
+    octx.drawImage(canvas, (cell % 4) * 128, 0, 128, 128, 0, 0, 128, 128)
+    return out
+  }
+  const snowBackMesh = buildFiltered((cx, cy, _cz, matName) =>
+    Math.abs(cx - c26x) < 2.01 && Math.abs(cy - c26y) < 2.01 && matName.startsWith('snowBack_'))
+  await material.forceCompilationAsync(snowBackMesh)
+  atlas.snowBack = renderToCanvas(26)
+  snowBackMesh.dispose()
+  const snowFrontMesh = buildFiltered((cx, cy, _cz, matName) =>
+    Math.abs(cx - c26x) < 2.01 && Math.abs(cy - c26y) < 2.01 && matName.startsWith('snowFront_'))
+  await material.forceCompilationAsync(snowFrontMesh)
+  atlas.snowFront = renderToCanvas(26)
+  snowFrontMesh.dispose()
+  cam.orthoLeft = prevL
+  cam.orthoRight = prevR
+  cam.orthoTop = prevT
+  cam.orthoBottom = prevB
+  for (const m of prevMeshes) m.setEnabled(true)
+}
+
 // Bake the gear once on the existing context, outside the fish render loop.
 export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
   const scene = new Scene(pass.scene.getEngine())
   try {
     const material = configureLagoon(scene, true)
-    const { default: url } = await import('../../../../assets/fishing/gear.glb?url')
+    const { default: url } = await import('../../../../assets/fishing/soft/gear.glb.gz?url')
     if (signal.aborted) return
     let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
     if (signal.aborted) return
@@ -348,8 +497,9 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
       const batch = lagoonGeometry()
       for (let i = 0; i < 25; i++) {
         const part = (x: number, y: number, width: number, height: number, r = 1, g = .6, b = .1, z = 0) => {
-          const box = CreateBoxVertexData({ width, height, depth: 0.5 })
-          batch.append(box.positions!, box.normals!, box.indices!, r, g, b, 0, i % 4 * 4 + x, -Math.floor(i / 4) * 4 + y, z)
+          // Bars with round ends and eggs: still soft shapes when the model does not arrive.
+          const long = Math.max(width, height) > 1.6 * Math.min(width, height), soft = long ? rodData(width, height, Math.min(width, height, 0.5)) : eggData(width * 1.12, height * 1.12, 0.6)
+          batch.append(soft.positions, soft.normals, soft.indices, r, g, b, 0, i % 4 * 4 + x, -Math.floor(i / 4) * 4 + y, z)
         }
         if (i < 6) {
           if (i === 0 || i === 3) {
@@ -418,7 +568,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
     if (signal.aborted || pass.lost) return
     const atlas = document.createElement('canvas')
     atlas.width = 512
-    atlas.height = 8 * 128
+    atlas.height = 10 * 128
     const ctx = atlas.getContext('2d')!
     for (let row = 0; row < 7; row += 5) {
       if (signal.aborted || pass.lost) return
@@ -433,6 +583,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
     if (cabinModelLoaded) await bakeCabinV7(atlas, signal).catch(() => undefined)
     bakeTractorLight(ctx)
     ctx.drawImage(pass.canvas, 0, 0, 128, 128, 256, 7 * 128, 128, 128)
+    await bakeMachinesV3(scene, material, pass.canvas, atlas, ctx, signal).catch(() => undefined)
     return atlas
   } finally {
     scene.dispose()
@@ -521,8 +672,8 @@ export function createLagoon(onRestore?: () => void) {
       if (current) pass.select(current)
       pass.onRestore?.()
     })
-    const rigModules=import.meta.glob('../../../../assets/fishing/lagoon.rig.json', {import:'default'})
-    const rigModule=rigModules['../../../../assets/fishing/lagoon.rig.json']
+    const rigModules=import.meta.glob('../../../../assets/fishing/soft/lagoon.rig.json', {import:'default'})
+    const rigModule=rigModules['../../../../assets/fishing/soft/lagoon.rig.json']
     void (async () => {
       if (!rigModule) return loadSchool(scene,material,abort.signal)
       try {

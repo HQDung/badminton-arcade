@@ -45,11 +45,11 @@ export const grounds: Record<string, () => void> = {
     for (const [x, z] of [[.95, 1.05], [-1.15, .85]]) { block([.42, .06, .42], '#ff8a35', [x, .05, z], undefined, .03); turned([[0, .05], [.16, .05], [.05, .5], [0, .52]], '#ff8a35', [x, 0, z]); turned([[.125, .2], [.13, .22], [.1, .31], [.09, .33]], '#ffffff', [x, 0, z]) }
   },
   nursing() { base('#8fd070'); strip(.05, 1.25, .55, 1, '#f3e3c4'); bush(-1.35, .75); bush(1.35, .8, .9); tree(-1.5, -.45, .95); flower(-.55, 1.35, '#ff7a8a'); flower(.7, 1.35, '#ffd24a') },
-  'khu-dan-cu'() { base('#8fd070'); strip(0, 1.3, 3, .5, '#f3e3c4'); tree(1.5, -.1, .95); bush(-1.5, .35, .95); flower(1.35, .8, '#ff8fa3') },
+  'khu-dan-cu'() { base('#8fd070'); strip(0, 1.25, 2.2, .5, '#f3e3c4'); tree(1.5, -.1, .95); bush(-1.5, .35, .95); flower(1.35, .8, '#ff8fa3') },
   garden() { base('#3fb6dc'); foam(3.4); turned([[0, .02], [1.35, .02], [1.3, .18], [1.05, .32], [0, .36]], '#8fd070'); stone(-1.2, .75, 1.1); stone(1.15, .8, .9, '#cfc6bd'); stone(.4, 1.3, .75); bush(.85, .35, .75) },
   park() { base('#8fd070'); tree(1.25, -.5, 1.2); bush(-1.45, -.2); flower(.35, 1.3, '#ff7a8a'); flower(.75, 1.15, '#ffd24a'); flower(-1.25, .95, '#ffffff') },
   safari() {
-    base('#eec56a'); strip(0, 1.15, 3, .5, '#a9714a')
+    base('#eec56a'); strip(0, 1.12, 2.45, .5, '#a9714a')
     rod([[-1.3, 0, -.6], [-1.2, 1.1, -.6]], .09, wood); ball([1.5, .34, 1.2], leaf, [-1.15, 1.2, -.6]); ball([.95, .26, .8], light, [-1.05, 1.38, -.55])
     stone(1.35, .3, 1, '#c98a55'); bush(1.45, -.35, .7)
   },
@@ -58,7 +58,7 @@ export const grounds: Record<string, () => void> = {
     for (const [x, z, s] of [[-1.3, -.35, 1], [1.3, -.75, .8]]) { block([.72 * s, 1.05 * s, .24], '#a9b5b0', [x, .5 * s, z], [0, 0, x > 0 ? -.06 : .06], .16); block([.4 * s, .1, .05], '#7f8d88', [x, .68 * s, z + .13], undefined, .02) }
     for (const [x, z] of [[-1.15, 1], [1.05, 1.15]]) { ball([.34, .1, .3], '#6fb08d', [x, .05, z]); ball([.2, .16, .2], '#ffb7c8', [x, .13, z]) }
   },
-  'tuan-tour'() { base('#4a3a56'); strip(0, .85, 2.8, 1.3, '#2f2a3c'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
+  'tuan-tour'() { base('#4a3a56'); turned([[0, .02], [1.5, .02], [1.5, .04], [0, .05]], '#3d3052'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
   casilo() {
     base('#c99a4c', '#f7edd8')
     strip(0, .9, 1.05, 1.9, '#a41f3a')

@@ -23,7 +23,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => Number((parseInt(hex.slice(i, i + 2), 
 // Each group stands apart along x, so that no surface inside another is lost.
 const models = {
   ...Object.fromEntries(animalIds.map((id) => [id, groupsOf(id).map((group) => [group, groupParts(id, group), softnessOf(id)])])),
-  ...Object.fromEntries(carIds.map((id) => [id, [['body', carParts[id], carSoftness(id)]]])),
+  ...Object.fromEntries(carIds.map((id) => [id, [['body', carParts[id], carSoftness]]])),
   goods: goodIds.map((id) => [id, goodParts[id], goodSoftness(id)]),
 }
 

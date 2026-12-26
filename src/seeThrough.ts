@@ -11,8 +11,9 @@ import { SubMesh } from '@babylonjs/core/Meshes/subMesh'
 import type { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
+import { cutScenery, sameCells } from './meshCells'
 import { blockBounds, boxStride, clusterThings, groupBlocks } from './sceneObjects'
-import { hidesAny, placeThings, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
+import { hidesAny, pickFading, placeThings, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
 
 const uniforms = Array.from({ length: slots }, (_, i) => [`seeSides${i}`, `seeSpan${i}`])
 const names = uniforms.flat()
@@ -220,9 +221,27 @@ export async function warmGhosts(scene: Scene) {
   await warmShaders(scene, layoutGhosts(scene, ''), system.warmed)
   for (const glow of system.glows) if (!glow.dimmed && !scene.isDisposed) await dimmedOf(glow).forceCompilationAsync(glow.mesh)
 }
+// Copies are laid out inside a geometry, so a ghost with a list of its own needs its own geometry.
+// The corners themselves stay shared.
+function shareShape(from: Mesh, to: Mesh) {
+  for (const kind of from.getVerticesDataKinds()) {
+    const buffer = from.getVertexBuffer(kind)
+    if (buffer && !buffer.getIsInstanced()) to.setVerticesBuffer(buffer, false)
+  }
+  to.setIndices(from.getIndices()!, from.getTotalVertices())
+}
+// Of a wood only the plants that fade are drawn a second time. The ghost has a list of its own for them.
+const picks = new WeakMap<Mesh, Float32Array>()
 function copyLayout({ mesh, copies }: Layout, ghost: Mesh) {
-  if (!ghost.hasThinInstances) ghost.thinInstanceSetBuffer('matrix', copies, 16, false)
-  ghost.thinInstanceCount = mesh.thinInstanceCount
+  let own = picks.get(ghost)
+  if (!own) {
+    // Full at first, so that its shaders can be built ahead.
+    picks.set(ghost, own = copies.slice())
+    ghost.thinInstanceSetBuffer('matrix', own, 16, false)
+    ghost.thinInstanceCount = mesh.thinInstanceCount
+  }
+  if (!seeThrough.count) return
+  ghost.thinInstanceCount = pickFading(copies, mesh.thinInstanceCount, own)
   ghost.thinInstanceBufferUpdated('matrix')
 }
 
@@ -237,6 +256,7 @@ export function adoptThings(scene: Scene, meshes: AbstractMesh[], things = group
     if (!material.pluginManager?.getPlugin('SeeThrough')) new SeeThrough(material, false)
     // Freshly loaded meshes do not know their place in the world yet.
     mesh.computeWorldMatrix(true)
+    if (mesh instanceof Mesh) cutScenery(mesh)
     system.adopted.push({ mesh })
   }
   system.sources.push({ meshes, things })
@@ -288,7 +308,8 @@ function makeGhost(system: System, mesh: AbstractMesh, layout?: Layout): Mesh | 
   const material = system.ghosts.get(source)
   if (!material) return
   const ghost = new Mesh(`${mesh.name} see-through`, mesh.getScene())
-  mesh.geometry.applyToMesh(ghost)
+  if (layout) shareShape(mesh as Mesh, ghost)
+  else mesh.geometry.applyToMesh(ghost)
   ghost.material = material
   if (layout) copyLayout(layout, ghost)
   else if (mesh.hasThinInstances) {
@@ -304,6 +325,8 @@ function makeGhost(system: System, mesh: AbstractMesh, layout?: Layout): Mesh | 
   // walker's own soft shadow would be lost behind them: see `step`.
   ghost.alwaysSelectAsActiveMesh = true
   ghost.freezeWorldMatrix(mesh.computeWorldMatrix(true).clone())
+  // Only the cells that hold something fading are drawn a second time.
+  if (mesh instanceof Mesh && !mesh.hasThinInstances) sameCells(mesh, ghost, touchesHidden)
   return ghost
 }
 
@@ -392,6 +415,7 @@ export function makeSeeThrough(scene: Scene) {
         const ghost = item.ghost
         if (!ghost) continue
         if (ghost.isEnabled() !== show) ghost.setEnabled(show)
+        if (show && item.layout) copyLayout(item.layout, ghost)
         if (show) ghost.getBoundingInfo().boundingSphere.centerWorld.set(eye.x, eye.y, eye.z)
       }
       return changed

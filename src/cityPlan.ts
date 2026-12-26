@@ -20,7 +20,8 @@ export const cityAvenues: readonly Rect[] = [
 export const cityLanes: readonly Rect[] = [
   strip(-107.1, -103.9, -5, 72.8), strip(-170, -73.2, 51, 54), strip(-142.2, -36.6, 8.3, 11.3),
   // The ways up to the race gate, the nursing-home door and the lighthouse.
-  strip(-57, -53, cityAvenue.z1, 41), strip(-76.4, -73.2, 19.3, 22.5), strip(-157.4, -154.6, 54, 57),
+  // The first runs on under the gate and ends below the dark floor of the bowl.
+  strip(-57, -53, cityAvenue.z1, 42.7), strip(-76.4, -73.2, 19.3, 22.5), strip(-157.4, -154.6, 54, 57),
 ]
 
 // On the club side of the bridge: straight on from its foot to the way in to the gate.

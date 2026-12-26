@@ -1,8 +1,9 @@
+import { glint, mark, markFrame } from './softPen.hot'
 import type { Lagoon } from '../lagoon/lagoon'
 import { drawThief } from '../lagoon/lagoon.hot'
 import { tugGoal } from '../../modes/pond/pond.hot'
 import { dodgeMs, rescueMs, retreatMs, rodX, stealMs, waterline, type FishingRun } from '../../gameplay/fishing.hot'
-import { rodBody, rodEnd, rodLine, rodLayout } from './rodArt.hot'
+import { cannonShiftX, cannonShiftY, rodBody, rodEnd, rodLine, rodLayout } from './rodArt.hot'
 
 type Ink = CanvasRenderingContext2D
 const ink = '#241b46'
@@ -42,21 +43,30 @@ export function discoShark(c: Ink, frame: number) {
     c.lineTo(x + 5, 3)
     c.fill()
   }
-  c.fillStyle = '#ff65bd'
-  c.fillRect(-17, -12, 49, 5)
-  c.fillStyle = ink
-  c.fillRect(-13, -10, 46, 3)
+  // The head band and the glasses follow the round head.
+  c.lineCap = 'round'
+  c.strokeStyle = '#ff65bd'
+  c.lineWidth = 5
+  c.beginPath()
+  c.moveTo(-15, -11)
+  c.quadraticCurveTo(6, -15, 29, -8)
+  c.stroke()
+  c.strokeStyle = ink
+  c.lineWidth = 3
+  c.beginPath()
+  c.moveTo(-11, -8)
+  c.lineTo(30, -7)
+  c.stroke()
   for (let i = 0; i < 2; i++) {
     const x = i * 17
     oval(c, x + 7, -6, 8, 6, ink)
-    c.fillStyle = '#67ffed'
-    c.fillRect(x + 3 + frame * 2, -9, 3, 4)
+    oval(c, x + 4.5 + frame * 2, -7.4, 2, 2, '#67ffed')
   }
   oval(c, -15, 7 + frame * 4, 8, 5, '#42468c')
   oval(c, -25, -6, 4, 7, '#ffca43')
 }
 
-export function danceFloor(c: Ink, surface: number, depth: number, ms: number, voxel = false) {
+export function danceFloor(c: Ink, surface: number, depth: number, ms: number) {
   c.save()
   c.translate(320, surface)
   for (let i = 0; i < 4; i++) {
@@ -71,21 +81,18 @@ export function danceFloor(c: Ink, surface: number, depth: number, ms: number, v
     c.globalAlpha = 0.9
     for (let j = 0; j < 5; j++) {
       const y = depth - (ms / 6 + j * depth / 5 + i * 32) % depth
-      c.fillRect(x, y, 10, 4)
-      c.fillRect(x + 3, y - 3, 4, 10)
+      glint(c, lights[i], x + 5, y + 2, 7)
     }
   }
-  if (voxel) {
-    c.fillStyle = ink
-    c.fillRect(-26, -26, 52, 52)
-  } else oval(c, 0, 0, 28, 28, ink)
+  oval(c, 0, 0, 28, 28, ink)
   for (let i = -2; i <= 2; i++) {
     for (let j = -2; j <= 2; j++) {
-      if (!voxel && i * i + j * j > 5) continue
+      if (i * i + j * j > 5) continue
       c.fillStyle = lights[(i + j + 4 + Math.floor(ms / 200)) % 4]
-      c.fillRect(i * 9 - 4, j * 9 - 4, 8, 8)
+      mark(c, i * 9 - 4, j * 9 - 4, 8, 8)
     }
   }
+  oval(c, -10, -13, 6, 3.4, '#ffffff66')
   c.restore()
 }
 
@@ -95,9 +102,8 @@ export function spray(c: Ink, x: number, y: number, t: number) {
   c.globalAlpha = 1 - t * t
   for (let i = -10; i <= 10; i++) {
     const rise = (65 + 52 * Math.cos(i * 4)) * 4 * t * (1 - t)
-    const width = 12 - 7 * t
-    c.fillStyle = i % 2 ? '#fffcea' : '#8ef6fb'
-    c.fillRect(x + i * (3 + t * 13), y - rise, width, width * 1.6)
+    const width = 6 - 3.5 * t
+    oval(c, x + i * (3 + t * 13) + width, y - rise + width * 1.6, width, width * 1.5, i % 2 ? '#fffcea' : '#8ef6fb')
   }
   c.strokeStyle = '#b9ffff'
   c.lineWidth = 5
@@ -109,15 +115,64 @@ export function spray(c: Ink, x: number, y: number, t: number) {
 
 // The left tentacle lifts the handle (or hull) and the right one catches the
 // working end. Offsets are measured from the thief for a 200-unit model.
-const stolenTipX = [78, 88, 74, 77, 12, 94]
-const stolenTipY = [-119, -146, -111, -101, -83, -132]
-const leftGripY = [-62, -61, -85, -74, -120, -82]
+const stolenTipX = [78, 88, 74, 77, 12, 94, 78, 78]
+const stolenTipY = [-119, -146, -111, -101, -83, -132, -108, -118]
+const leftGripY = [-62, -61, -85, -74, -120, -82, -74, -74]
 
 function stolenGear(c: Ink, atlas: HTMLCanvasElement, id: number, x: number, y: number, size: number,
-  sky: number, travel: number, time: number, left: number, right: number, endY: number) {
+  sky: number, travel: number, time: number, left: number, right: number, endY: number, angler?: HTMLCanvasElement) {
   const zoom = Math.max(1, sky)
   const rig = rodLayout[id]
   const grip = rodX + (rig.gripX - rodX) * zoom
+  // Pirate Cannon (#6): keep carriage & Corgi fixed on the pier; shoot only the anchor
+  // down to bonk the octopus head at 25%, show bump + 3 spinning stars (30-75%), then ink.
+  if (id === 6) {
+    const p = travel
+    const bonk = Math.min(1, p / 0.25)
+    const ax = rodX + (x - rodX) * bonk
+    const ay = rig.originY * sky + (y - 36 * size - rig.originY * sky) * bonk
+    const recoilAge = p < 0.32 ? p : -1
+    const mx = rodX + cannonShiftX(0, recoilAge) * zoom
+    const my = rig.originY * sky + cannonShiftY(0, recoilAge) * sky
+    c.save()
+    c.translate(rodX, rig.originY * sky)
+    c.scale(zoom, sky)
+    rodBody(c, atlas, 6, rig.size, time, 0, false, 0, 0, 0, 0, recoilAge > 0 ? recoilAge : 0)
+    c.restore()
+    rodLine(c, atlas, 6, zoom, time, mx, my, ax, ay, 22, false)
+    rodEnd(c, atlas, 6, ax, ay, zoom, time, 0, true, false, 1)
+    if (p >= 0.3 && p <= 0.75) {
+      c.save()
+      c.translate(x, y - 38 * size)
+      c.fillStyle = '#ff98b4'
+      c.beginPath()
+      c.arc(0, 0, 9 * size, 0, 6.29)
+      c.fill()
+      c.fillStyle = '#ffe45e'
+      for (let i = 0; i < 3; i++) {
+        const a = time * 8 + i * 2.094
+        c.beginPath()
+        c.arc(Math.cos(a) * 18 * size, Math.sin(a) * 8 * size - 10 * size, 4 * size, 0, 6.29)
+        c.fill()
+      }
+      c.restore()
+    }
+    return
+  }
+  // Seagull Squadron (#7): keep control tower fixed on the pier; octopus grabs lead gull's feet,
+  // squadron pulls upward during first 75% of scene, then ink spray.
+  if (id === 7) {
+    const liftT = Math.min(1, travel / 0.75)
+    c.save()
+    c.translate(rodX, rig.originY * sky)
+    c.scale(zoom, sky)
+    rodBody(c, atlas, 7, rig.size, time, 0, false, 0, 0, 0, 0, 0, angler)
+    c.restore()
+    const gx = x
+    const gy = y - (24 + liftT * 42) * size
+    rodEnd(c, atlas, 7, gx, gy, zoom, time, 0, true, true, 1)
+    return
+  }
   const tipX = rodX + (x + stolenTipX[id] * size - rodX) * travel
   const tipY = rig.originY * sky * (1 - travel) + (y + stolenTipY[id] * size) * travel
   if (!rig.seated && travel > 0) {
@@ -143,7 +198,7 @@ function stolenGear(c: Ink, atlas: HTMLCanvasElement, id: number, x: number, y: 
   c.restore()
 }
 
-export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false, actors: Lagoon | null = null, atlas?: HTMLCanvasElement) {
+export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, actors: Lagoon | null = null, atlas?: HTMLCanvasElement, angler?: HTMLCanvasElement) {
   const ms = reduced ? 0 : run.motion
   const age = run.motion - run.tugAt
   const progress = reduced ? 1 : Math.min(1, age / 420)
@@ -163,11 +218,11 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   if (atlas && id >= 0) {
     // Close the short gap to the pier first, then descend with the tentacles.
     const reach = Math.min(1, intro * 3)
-    stolenGear(c, atlas, id, x, y, size, surface / waterline, reach * (1 - lift), ms / 1000, left, right, endY)
+    stolenGear(c, atlas, id, x, y, size, surface / waterline, reach * (1 - lift), ms / 1000, left, right, endY, angler)
   } else {
     const gripY = y - (actors?.loaded ? 66 : 44) * size
     const rodY = gripY + (surface - 42 - gripY) * lift
-    stolenPole(c, x, rodY, surface, size, ms, voxel)
+    stolenPole(c, x, rodY, surface, size, ms)
   }
   if (!reduced) spray(c, x, surface + depth * 0.78, (retreat - 0.52) / 0.48)
   const bodyY = y + depth * retreat * retreat - 55 * Math.sin(retreat * Math.PI)
@@ -196,18 +251,7 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
     const dx = gripping ? (i === 0 ? left : right) : (i - 3.5) * 24
     const dy = gripping ? (i === 0 ? leftGripY[id] : endY) : actors?.loaded ? (i === 0 ? -33 : -94) :
       i === 0 ? -15 : i === 7 ? -76 : 49 + 15 * Math.sin(ms / 125 + i)
-    if (voxel) {
-      for (let j = 1; j <= 10; j++) {
-        const t = j / 10
-        const u = Math.round(dx * t / 4) * 4
-        const v = Math.round((dy * t + Math.sin(t * Math.PI) * (i === 7 ? 5 : 20)) / 4) * 4
-        c.fillStyle = ink
-        c.fillRect(u - 11, v - 11, 22, 22)
-        c.fillStyle = j === 10 ? '#ffdda7' : j % 2 ? '#d74685' : '#ff85a4'
-        c.fillRect(u - 8, v - 8, 16, 16)
-      }
-      continue
-    }
+    c.lineCap = 'round'
     c.beginPath()
     c.moveTo(0, 0)
     c.quadraticCurveTo(dx * 0.85, 69, dx, dy)
@@ -224,33 +268,6 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
     c.restore()
     return
   }
-  if (voxel) {
-    c.fillStyle = ink
-    c.fillRect(-50, -31, 100, 64)
-    c.fillRect(-38, -45, 76, 88)
-    c.fillStyle = '#dc4382'
-    c.fillRect(-44, -26, 88, 54)
-    c.fillRect(-32, -39, 64, 76)
-    c.fillStyle = '#ff84aa'
-    c.fillRect(-38, -25, 76, 46)
-    c.fillRect(-29, -39, 58, 68)
-    c.fillStyle = '#ffd3cf'
-    c.fillRect(-24, -35, 33, 7)
-    c.fillStyle = ink
-    c.fillRect(-43, -19, 86, 31)
-    for (let side = -1; side <= 1; side += 2) {
-      c.fillStyle = '#fffbe0'
-      c.fillRect(side * 18 - 11, -14, 22, 20)
-      c.fillStyle = ink
-      c.fillRect(side * 18 - 5 + Math.round(4 * Math.sin(ms / 210)), -10, 10, 15)
-    }
-    c.fillStyle = '#ffe3ac'
-    c.fillRect(-13, 12, 26, 19)
-    c.fillStyle = ink
-    c.fillRect(-7, 16, 14, 10)
-    c.restore()
-    return
-  }
   oval(c, 0, 0, 51, 45, ink)
   oval(c, 0, 0, 46, 40, '#ff83ac')
   oval(c, -15, -24, 15, 6, '#ffb5cc')
@@ -264,7 +281,7 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   c.restore()
 }
 
-function stolenPole(c: Ink, x: number, rodY: number, surface: number, size: number, ms: number, voxel: boolean) {
+function stolenPole(c: Ink, x: number, rodY: number, surface: number, size: number, ms: number) {
   c.lineWidth = 5
   c.lineCap = 'round'
   c.strokeStyle = '#fff2a5'
@@ -276,19 +293,21 @@ function stolenPole(c: Ink, x: number, rodY: number, surface: number, size: numb
   c.translate(x, rodY)
   c.scale(size, size)
   c.rotate(-0.38 + 0.13 * Math.sin(ms / 230))
-  c.fillStyle = ink
-  c.fillRect(-86, -8, 176, 16)
+  // Thick at the grip, thin at the tip.
   c.fillStyle = '#ffc550'
-  c.fillRect(-84, -4, 170, 8)
-  if (voxel) {
-    c.fillStyle = ink
-    c.fillRect(-64, -2, 26, 26)
-    c.fillStyle = '#6df3da'
-    c.fillRect(-59, 3, 16, 16)
-  } else {
-    oval(c, -51, 11, 13, 13, ink)
-    oval(c, -51, 11, 8, 8, '#6df3da')
-  }
+  c.beginPath()
+  c.moveTo(-84, -6)
+  c.quadraticCurveTo(0, -5, 88, -1.4)
+  c.quadraticCurveTo(91, 0, 88, 1.4)
+  c.quadraticCurveTo(0, 5, -84, 6)
+  c.quadraticCurveTo(-90, 0, -84, -6)
+  c.fill()
+  c.fillStyle = '#8b5a3a'
+  c.beginPath()
+  c.roundRect(-86, -7, 30, 14, 6)
+  c.fill()
+  oval(c, -51, 11, 13, 13, ink)
+  oval(c, -51, 11, 8, 8, '#6df3da')
   c.restore()
 }
 
@@ -297,9 +316,14 @@ export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time
   if (kind === 'bomb') {
     oval(c, 0, 0, 27 + 2 * Math.sin(time * 7), 27, '#ff33335c')
     c.fillStyle = ink
-    c.fillRect(-7, -24, 14, 9)
-    c.fillStyle = '#ffc269'
-    c.fillRect(-2, -29, 5, 7)
+    mark(c, -7, -24, 14, 9)
+    c.lineCap = 'round'
+    c.strokeStyle = '#ffc269'
+    c.lineWidth = 3
+    c.beginPath()
+    c.moveTo(0, -22)
+    c.quadraticCurveTo(-3, -27, 1, -30)
+    c.stroke()
     const flash = 5 + 2 * Math.cos(time * 13)
     oval(c, 1, -30, flash, flash, '#ff5739')
     oval(c, 0, 0, 21, 21, '#ff8764')
@@ -307,8 +331,8 @@ export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time
     oval(c, -1, -2, 16, 14, '#d52040')
     oval(c, -10, -9, 4, 3, '#ffa47e')
     c.fillStyle = '#fff1b5'
-    c.fillRect(-3, -11, 6, 13)
-    c.fillRect(-3, 6, 6, 5)
+    mark(c, -3, -11, 6, 13)
+    mark(c, -3, 6, 6, 5)
   } else if (kind === 'shield') {
     oval(c, 0, 0, 24, 24, '#67ffeb48')
     c.fillStyle = '#067ca1'
@@ -323,20 +347,28 @@ export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time
     c.fill()
     c.stroke()
     c.fillStyle = 'white'
-    c.fillRect(-3, -9, 6, 17)
-    c.fillRect(-9, -4, 18, 6)
+    mark(c, -3, -9, 6, 17)
+    mark(c, -9, -4, 18, 6)
   } else if (kind === 'can') {
     c.rotate(0.42)
-    c.fillStyle = ink
-    c.fillRect(-12, -17, 24, 34)
     c.fillStyle = '#ba5542'
-    c.fillRect(-10, -12, 20, 24)
+    c.beginPath()
+    c.moveTo(-10, -14)
+    c.bezierCurveTo(-11, -5, -9, 5, -10, 14)
+    c.quadraticCurveTo(0, 19, 10, 14)
+    c.bezierCurveTo(9, 5, 11, -5, 10, -14)
+    c.closePath()
+    c.fill()
     c.fillStyle = '#e3e5ce'
-    c.fillRect(-10, -16, 20, 4)
-    c.fillRect(-10, 12, 20, 4)
-    c.fillRect(-10, -3, 20, 6)
-    c.fillStyle = '#773041'
-    c.fillRect(3, 1, 7, 6)
+    c.beginPath()
+    c.moveTo(-10, -4)
+    c.quadraticCurveTo(0, 1, 10, -4)
+    c.lineTo(10, 4)
+    c.quadraticCurveTo(0, 9, -10, 4)
+    c.closePath()
+    c.fill()
+    oval(c, 0, -14, 10, 3.6, '#f4f5e4')
+    oval(c, 0.6, -13.4, 7, 2.3, '#773041')
   } else {
     c.rotate(time * 1.6)
     c.lineWidth = 16
@@ -353,7 +385,7 @@ export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time
     c.lineWidth = 3
     for (let i = 0; i < 10; i++) {
       c.rotate(Math.PI / 5)
-      c.strokeRect(-2, -19, 3, 4)
+      markFrame(c, -2, -19, 3, 4)
     }
   }
   c.restore()
@@ -399,8 +431,8 @@ export function paintInk(c: Ink, run: FishingRun, surface: number, depth: number
     oval(c, -7, -1, 4, 5, '#fff')
     oval(c, 7, -1, 4, 5, '#fff')
     c.fillStyle = '#ffdc6a'
-    c.fillRect(-4, -64, 8, 15)
-    c.fillRect(-4, -45, 8, 5)
+    mark(c, -4, -64, 8, 15)
+    mark(c, -4, -45, 8, 5)
   }
   if (run.inkLeft > 0) {
     c.scale(1, depth / 384)

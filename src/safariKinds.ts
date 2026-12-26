@@ -99,13 +99,33 @@ export function readMet(raw: string | null | undefined): AnimalId[] {
   } catch { return [] }
 }
 
-export const carIds = ['jeep', 'buggy', 'truck', 'volt'] as const
+// How the island paces itself, in seconds: one meeting with predators at a time, then a
+// good while of nothing but animals to look at.
+export const pacing = {
+  // After the gate: no hunt, and nobody runs along with the car.
+  arrival: 25, settle: 15,
+  // Between two hunts, and up to so much longer.
+  peace: 26, more: 12,
+  // After changing cars: whoever was hunting stays with the old one.
+  fresh: 35,
+  // Scratches after which a predator has had its fun.
+  enough: 2,
+  // Once in each quiet while, that long into it, one predator goes for the car all for show:
+  // it bites and claws so many times, but the car takes no harm and drives on as before.
+  show: 7, bites: 5, breath: 5,
+  // As many run along beside a car at once, and the pause until the next do.
+  racers: 2, raceRest: 14,
+} as const
+
+export const carIds = ['jeep', 'buggy', 'volt'] as const
 export type CarId = typeof carIds[number]
 export type RideId = 'foot' | CarId
 export const rideIds: readonly RideId[] = ['foot', ...carIds]
 export type Car = {
   cost: number
+  // How fast it goes by itself, and flat out: a key held down or the stick pushed all the way.
   speed: number
+  rush: number
   // Scratches it takes before it limps: the dearer the car, the more. An elephant's shower or a stop by a hut mends it.
   armour: number
   // What is left of its speed then. The two dearest hardly slow down.
@@ -121,15 +141,20 @@ export type Car = {
   shock?: boolean
 }
 // A car is paid for once and kept, so it costs more than what is bought for every trip.
+// A predator leaves after about two scratches (`enough`), so these are three meetings for a
+// jeep and nine for the volt.
 export const cars: Record<CarId, Car> = {
-  jeep: { cost: 20, speed: 9, armour: 6, limp: 0.4, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
-  buggy: { cost: 40, speed: 13.5, armour: 10, limp: 0.4, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
-  truck: { cost: 65, speed: 10.5, armour: 45, limp: 0.85, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
-  volt: { cost: 90, speed: 12.5, armour: 70, limp: 0.9, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
+  jeep: { cost: 20, speed: 9, rush: 9.9, armour: 6, limp: 0.4, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
+  buggy: { cost: 65, speed: 9.5, rush: 11.5, armour: 14, limp: 0.87, roof: 2.35, turn: 1.7, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
+  volt: { cost: 90, speed: 10, rush: 13.5, armour: 18, limp: 0.9, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08, shock: true },
 }
 export const wheelRadius = 0.46
 // Out of five, for the desk's picture bars: speed, and safety from predators.
-export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], jeep: [2, 2], buggy: [5, 3], truck: [3, 4], volt: [4, 5] }
+export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], jeep: [2, 2], buggy: [3, 4], volt: [4, 5] }
+
+// What sets each apart, shown as small drawings at the desk.
+export type RideTrait = 'hide' | 'view' | 'rush' | 'steady' | 'shock'
+export const rideTraits: Record<RideId, readonly RideTrait[]> = { foot: ['hide'], jeep: ['view'], buggy: ['rush', 'steady'], volt: ['rush', 'shock'] }
 
 export const goodIds = ['fruit', 'fish', 'air', 'zebra', 'shoes'] as const
 export type GoodId = typeof goodIds[number]
@@ -162,14 +187,23 @@ export function takeOrder({ ride, packs }: Order, pass: Pass, day: string): Pass
 }
 export const afterTrip = (pass: Pass): Pass => ({ ...pass, day: '', bag: emptyBag() })
 export const passStorageKey = 'badminton-arcade.safari-pass'
+// The buggy took the truck's place: whoever paid for a truck has a buggy, and whoever paid for both is paid one back.
+const placeOf = (id: unknown) => id === 'truck' ? 'buggy' : id
+export function owedForOldCars(raw: string | null | undefined): number {
+  try {
+    const saved = JSON.parse(raw ?? '') as { cars?: unknown } | null
+    return Array.isArray(saved?.cars) && saved.cars.includes('truck') && saved.cars.includes('buggy') ? 40 : 0
+  } catch { return 0 }
+}
 // Anything missing or odd in the saved text counts as not owned.
 export function readPass(raw: string | null | undefined): Pass {
   const pass = emptyPass()
   try {
     const saved = JSON.parse(raw ?? '') as Partial<Pass> | null
     if (typeof saved?.day === 'string') pass.day = saved.day
-    if (Array.isArray(saved?.cars)) pass.cars = carIds.filter((id) => saved.cars!.includes(id))
-    if (saved?.ride && (pass.cars as readonly string[]).includes(saved.ride)) pass.ride = saved.ride
+    if (Array.isArray(saved?.cars)) pass.cars = carIds.filter((id) => saved.cars!.some((one) => placeOf(one) === id))
+    const ride = pass.cars.find((id) => id === placeOf(saved?.ride))
+    if (ride) pass.ride = ride
     for (const id of goodIds) {
       const left = Number(saved?.bag?.[id])
       if (Number.isFinite(left) && left > 0) pass.bag[id] = Math.min(99, Math.floor(left))

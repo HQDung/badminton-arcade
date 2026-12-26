@@ -48,7 +48,7 @@ describe('Heads-up Hold’em table UI', () => {
     it(`opens as a dialog offering the bot table and a 1v1 room (${locale})`, () => {
       const html = clean(renderToString(<HoldemTable text={text} onClose={() => {}} />))
       const copy = text.casilo.holdem
-      expect(html).toContain('class="casilo-table-dialog holdem-dialog"')
+      expect(html).toContain('class="sheet casilo-sheet casilo-table-sheet"')
       expect(html).toContain(copy.title)
       expect(html).toContain(copy.intro)
       expect(html).toContain(copy.playBot)

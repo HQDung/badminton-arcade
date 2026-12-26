@@ -3,6 +3,8 @@
 // screen, while every game room is listed with its floor and a clear Coming
 // soon badge. Nothing here starts a session, takes chips or changes Xu.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { CasiloGameIcon, OrbitIcon, VenueViewIcon } from './icons'
+import { Sheet } from './Sheet'
 import type { CasiloPreview, CasiloPreviewState } from './casiloPreview'
 import {
   casiloFloors, casiloGamesOnFloor, casiloPlayableGames, type CasiloFloorId, type CasiloGameId,
@@ -13,9 +15,6 @@ import './casiloViewer.css'
 
 type PreviewState = CasiloPreviewState | 'unavailable'
 
-const viewIcon: Record<CasiloViewId, string> = {
-  exterior: '◆', lobby: '⌂', 'floor-1': '1', 'floor-2': '2', 'floor-3': '3',
-}
 
 const floorOfView = (view: CasiloViewId): CasiloFloorId | null =>
   view === 'lobby' ? 0 : view === 'floor-1' ? 1 : view === 'floor-2' ? 2 : view === 'floor-3' ? 3 : null
@@ -34,17 +33,10 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
   const copy = text.casilo
   const [view, setView] = useState<CasiloViewId>(initialView)
   const [state, setState] = useState<PreviewState>('loading')
-  const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const preview = useRef<CasiloPreview | null>(null)
   const viewRef = useRef(view)
   viewRef.current = view
-
-  useEffect(() => {
-    const panel = dialog.current!
-    panel.showModal()
-    return () => panel.close()
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -89,16 +81,8 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
     : copy.floorNames[casiloFloors[activeFloor!].model]
 
   return (
-    <dialog ref={dialog} className="casilo-viewer" aria-labelledby="casilo-title"
-      onCancel={(event) => { event.preventDefault(); onClose() }}>
-      <header className="casilo-header">
-        <div>
-          <p>{copy.kicker}</p>
-          <h2 id="casilo-title">{copy.title}</h2>
-        </div>
-        <button type="button" className="casilo-close" aria-label={copy.close} onClick={onClose}>×</button>
-      </header>
-
+    <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
+      className="casilo-sheet casilo-viewer" badge={<span className="casilo-kicker">{copy.kicker}</span>}>
       <div className="casilo-body">
         <section className="casilo-stage" aria-label={copy.previewAria} data-view={view}>
           <canvas ref={canvas} tabIndex={0} aria-label={copy.previewInstructions}
@@ -115,19 +99,19 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
           </div>
           <div className="casilo-camera" role="group" aria-label={copy.cameraAria}>
             <button type="button" aria-label={copy.rotateLeft} title={copy.rotateLeft}
-              onClick={() => preview.current?.rotate(-0.3, 0)}>↺</button>
+              onClick={() => preview.current?.rotate(-0.3, 0)}><OrbitIcon kind="left" /></button>
             <button type="button" aria-label={copy.rotateRight} title={copy.rotateRight}
-              onClick={() => preview.current?.rotate(0.3, 0)}>↻</button>
+              onClick={() => preview.current?.rotate(0.3, 0)}><OrbitIcon kind="right" /></button>
             <button type="button" aria-label={copy.tiltUp} title={copy.tiltUp}
-              onClick={() => preview.current?.rotate(0, -0.16)}>↑</button>
+              onClick={() => preview.current?.rotate(0, -0.16)}><OrbitIcon kind="up" /></button>
             <button type="button" aria-label={copy.tiltDown} title={copy.tiltDown}
-              onClick={() => preview.current?.rotate(0, 0.16)}>↓</button>
+              onClick={() => preview.current?.rotate(0, 0.16)}><OrbitIcon kind="down" /></button>
             <button type="button" aria-label={copy.zoomOut} title={copy.zoomOut}
-              onClick={() => preview.current?.zoom(1.16)}>−</button>
+              onClick={() => preview.current?.zoom(1.16)}><span aria-hidden="true">−</span></button>
             <button type="button" aria-label={copy.zoomIn} title={copy.zoomIn}
-              onClick={() => preview.current?.zoom(0.86)}>+</button>
+              onClick={() => preview.current?.zoom(0.86)}><span aria-hidden="true">+</span></button>
             <button type="button" aria-label={copy.resetView} title={copy.resetView}
-              onClick={() => preview.current?.resetView()}>⟲</button>
+              onClick={() => preview.current?.resetView()}><OrbitIcon kind="reset" /></button>
           </div>
         </section>
 
@@ -136,7 +120,9 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
             {casiloViewIds.map((id) => (
               <button key={id} type="button" aria-pressed={view === id}
                 onClick={() => setView(id)}>
-                <span aria-hidden="true">{viewIcon[id]}</span>
+                <span aria-hidden="true" className="casilo-view-mark">
+                  {id === 'exterior' ? <VenueViewIcon view="exterior" /> : id === 'lobby' ? <VenueViewIcon view="lobby" /> : <span className="casilo-view-floor">{id.slice(-1)}</span>}
+                </span>
                 {id === 'exterior' ? copy.exterior : copy.floorTabs[casiloFloors[floorOfView(id)!].model]}
               </button>
             ))}
@@ -159,7 +145,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
                       <li key={game.id} data-playable>
                         <button type="button" onClick={() => setView(floor.model)}
                           aria-label={copy.gameRow(copy.games[game.id], copy.playable)}>
-                          <span className="casilo-game-icon" aria-hidden="true">{copy.gameIcons[game.id]}</span>
+                          <span className="casilo-game-icon" aria-hidden="true"><CasiloGameIcon game={game.id} /></span>
                           <span className="casilo-game-copy">
                             <strong>{copy.games[game.id]}</strong>
                             <small>{copy.roomOnFloor(floor.id)}</small>
@@ -174,7 +160,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
                       <li key={game.id}>
                         <button type="button" onClick={() => setView(floor.model)}
                           aria-label={copy.gameRow(copy.games[game.id], copy.comingSoon)}>
-                          <span className="casilo-game-icon" aria-hidden="true">{copy.gameIcons[game.id]}</span>
+                          <span className="casilo-game-icon" aria-hidden="true"><CasiloGameIcon game={game.id} /></span>
                           <span className="casilo-game-copy">
                             <strong>{copy.games[game.id]}</strong>
                             <small>{game.id === 'bowling' ? copy.bowlingNote : copy.roomOnFloor(floor.id)}</small>
@@ -192,7 +178,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
           })}
         </aside>
       </div>
-    </dialog>
+    </Sheet>
   )
 }
 

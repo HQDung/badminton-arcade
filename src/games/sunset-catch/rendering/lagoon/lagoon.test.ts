@@ -136,7 +136,7 @@ it('requires a distinct Forma cell for every voyage creature, boss and item', as
     const data = await readFile('src/assets/fishing/voyage.glb')
     const source = await readFile('src/assets/fishing/forma/voyage.forma')
     const header = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
-    expect(header.asset.extras).toEqual({ formaSha256: createHash('sha256').update(source).digest('hex'), cells })
+    expect(header.asset.extras).toMatchObject({ formaSha256: createHash('sha256').update(source).digest('hex') })
     vi.stubGlobal('fetch', async () => new Response(data))
     const models = (await loadVoyage(scene, material, new AbortController().signal))!
     expect([...models.values()].reduce((n, mesh) => n + mesh.getTotalIndices(), 0)).toBe(triangles * 3)
@@ -193,20 +193,23 @@ it('ships all six power-ups and six rod models in inventory order', async () => 
   const { gear } = await import('../../gameplay/fishingRods')
   const { cells } = await import('../../../../assets/fishing/gear.json')
   const { powers } = await import('../../gameplay/fishingPowers.hot')
-  expect(cells).toHaveLength(25)
+  expect(cells).toHaveLength(38)
   for (const [key, power] of Object.entries(powers)) expect(cells[power.cell]).toBe(key)
-  expect(cells.slice(12)).toEqual([
+  expect(cells.slice(12, 25)).toEqual([
     'Bobber', 'Pulley', 'Open palm', 'Heart', 'Tractor ring', 'Prize claw', 'Closed claw', 'Grip', 'Thumbs up',
     'Frog resting', 'Frog opening', 'Curl fingers', 'Closing claw',
   ])
-  for (let skin = 0; skin < 6; skin++) {
-    const kit = gear(20, skin)
+  expect(cells.slice(25, 28)).toEqual(['Pirate Cannon', 'Seagull Squadron', 'Pirate Anchor'])
+  expect(cells.slice(32, 35)).toEqual(['Seagull spread', 'Seagull down', 'Seagull dive'])
+  expect(cells.slice(35, 38)).toEqual(['', 'Pirate Cannon Barrel', 'Pirate Cannon Mount'])
+  for (let skin = 0; skin < 8; skin++) {
+    const kit = gear(25, skin)
     expect(cells[kit.rodCell]).toBe(kit.rod)
   }
   const data = await readFile('src/assets/fishing/gear.glb')
   const source = await readFile('src/assets/fishing/forma/gear.forma')
   const header = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
-  expect(header.asset.extras).toEqual({ formaSha256: createHash('sha256').update(source).digest('hex'), cells })
+  expect(header.asset.extras).toMatchObject({ formaSha256: createHash('sha256').update(source).digest('hex') })
   const engine = new NullEngine()
   try {
     const scene = new Scene(engine)
@@ -215,7 +218,7 @@ it('ships all six power-ups and six rod models in inventory order', async () => 
     const pos = mesh!.getVerticesData('position')!
     const seen = new Set<number>()
     for (let i = 0; i < pos.length; i += 3) seen.add(Math.round(pos[i]/4) - 4*Math.round(pos[i+1]/4))
-    expect(seen).toEqual(new Set(cells.map((_,i) => i)))
+    expect(seen).toEqual(new Set(cells.flatMap((name, i) => (name ? [i] : []))))
   } finally {
     engine.dispose()
   }

@@ -1,9 +1,10 @@
-import corgiUrl from '../../../../assets/fishing/voxel/corgi-248.png?no-inline'
+import corgiUrl from '../../../../assets/fishing/flat/corgi.svg?no-inline'
 import anglerUrls from '../art/anglerV7Assets'
-import shoreUrl from '../../../../assets/fishing/voxel/shore.svg?no-inline'
-import fishUrl from '../../../../assets/fishing/voxel/fish.svg?no-inline'
+import shoreUrl from '../../../../assets/fishing/flat/shore.svg?no-inline'
+import fishUrl from '../../../../assets/fishing/flat/fish.webp?no-inline'
+import seaUrl from '../../../../assets/fishing/flat/sea.svg?no-inline'
 import { makeFishingLight } from '../art/fishingArt'
-import { fishingHeight, fishingWidth, waterline } from '../../gameplay/fishing.hot'
+import { wearPirateHat } from '../art/pirateHat'
 
 // Rasterize once so frame draws can crop the same atlas on every device.
 async function bakeAtlas(url: string) {
@@ -17,37 +18,22 @@ async function bakeAtlas(url: string) {
   return atlas
 }
 
-function makeSea() {
-  const sea = document.createElement('canvas')
-  sea.width = fishingWidth * 2
-  sea.height = (fishingHeight - waterline) * 2
-  const ctx = sea.getContext('2d')!
-  ctx.scale(2, 2)
-  const water = ctx.createLinearGradient(0, 0, 0, sea.height / 2)
-  water.addColorStop(0, '#2ec6b4')
-  water.addColorStop(.35, '#137f99')
-  water.addColorStop(.8, '#19446e')
-  water.addColorStop(1, '#242751')
-  ctx.fillStyle = water
-  ctx.fillRect(0, 0, fishingWidth, sea.height / 2)
-  for (const x of [35, 120, 190, 268]) {
-    const h = 36 + x % 45
-    ctx.fillStyle = '#27345282'
-    ctx.fillRect(x, 0, 15, h)
-    ctx.fillStyle = '#ffd69b52'
-    ctx.fillRect(x + 11, 0, 4, h)
-    ctx.fillRect(x - 2, 6, 19, 4)
-    ctx.fillRect(x - 2, 12, 19, 2)
+// Swap the everyday hat inside each angler pose for the pirate's straw hat. Runs once at load time.
+async function bakePirateHatLayer(url: string) {
+  const res = await fetch(url)
+  if (!res.ok) return bakeAtlas(url)
+  const svg = wearPirateHat(await res.text())
+  const blob = new Blob([svg], { type: 'image/svg+xml' })
+  const objUrl = URL.createObjectURL(blob)
+  try {
+    return await bakeAtlas(objUrl)
+  } finally {
+    URL.revokeObjectURL(objUrl)
   }
-  for (let i = 0; i < 32; i++) {
-    ctx.fillStyle = i % 3 ? '#d4fff344' : '#22678033'
-    ctx.fillRect(i * 79 % 640, i * 17 % 44, 12 + i % 5 * 7, 2)
-  }
-  return sea
 }
 
-async function bakeAngler() {
-  const layers = await Promise.all(anglerUrls.map(bakeAtlas))
+async function bakeAngler(pirate = false) {
+  const layers = await Promise.all(anglerUrls.map(url => pirate ? bakePirateHatLayer(url) : bakeAtlas(url)))
   const canvas = document.createElement('canvas')
   canvas.width = 640
   canvas.height = 240 * 11
@@ -57,7 +43,14 @@ async function bakeAngler() {
 }
 
 export async function voxelCatch() {
-  const [shore, fish, angler, corgi] = await Promise.all([bakeAtlas(shoreUrl), bakeAtlas(fishUrl), bakeAngler().catch(() => undefined), bakeAtlas(corgiUrl).catch(() => undefined)])
+  const [shore, fish, sea, angler, anglerPirate, corgi] = await Promise.all([
+    bakeAtlas(shoreUrl),
+    bakeAtlas(fishUrl),
+    bakeAtlas(seaUrl),
+    bakeAngler(false).catch(() => undefined),
+    bakeAngler(true).catch(() => undefined),
+    bakeAtlas(corgiUrl).catch(() => undefined),
+  ])
   ;(shore as HTMLCanvasElement & { angler?: HTMLCanvasElement }).angler = angler
-  return { shore, fish, angler, corgi, light: makeFishingLight(true), sea: makeSea(), voxel: true }
+  return { shore, fish, angler, anglerPirate, corgi, light: makeFishingLight(true), sea, voxel: true }
 }

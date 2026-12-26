@@ -1,0 +1,26 @@
+/* Goku's gameplay transform button sits in the top-right HUD cluster. */
+.arcade .goku-transform-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe07b, #ffb23c);
+  color: #3a1d06;
+  font: 800 14px/1 var(--w-font, system-ui), sans-serif;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 3px 12px rgba(22, 16, 5, .45);
+  cursor: pointer;
+}
+.arcade .goku-transform-btn:active { transform: scale(.94); }
+.arcade .goku-transform-btn:disabled { opacity: .7; cursor: default; }
+.arcade .goku-transform-btn:focus-visible { outline: 3px solid var(--w-sky, #9ee8ff); outline-offset: 2px; }
+@media (max-width: 420px) {
+  .arcade .goku-transform-btn { padding: 0 10px; font-size: 12px; }
+}

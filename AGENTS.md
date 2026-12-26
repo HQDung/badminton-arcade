@@ -33,8 +33,8 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 2. **3D Babylon Layer (`court.ts`, `lobby.ts`, `gym.ts`, `venue.ts`, `courtyard.ts`, `walkway.ts`, `sunsetSky.ts`, `courtArchitecture.ts`, `athlete.ts`, `shuttle.ts`, `shuttleFire.ts`, etc.):**
    - Always use **tree-shaken ES imports** (`@babylonjs/core/Maths/math.vector`, etc.), never import from the `@babylonjs/core` root barrel.
    - Scene uses right-handed coordinates (`scene.useRightHandedSystem = true`).
-   - `Engine` intentionally uses `adaptToDeviceRatio: false` (1 render pixel per CSS pixel; DOM UI uses native DPR).
-   - Automatic performance governor (`src/perf.ts`) steps quality down (levels `1..3`) when smoothed frame time stays above `33 ms` for `60` frames, and never steps back up in-session.
+   - `Engine` intentionally uses `adaptToDeviceRatio: false` and sets its own sharpness: up to 2 render pixels per CSS pixel (`sharpSteps` in `src/perf.ts`; DOM UI uses native DPR).
+   - Automatic performance governor (`src/perf.ts`) first gives up sharpness, down to 1 render pixel per CSS pixel, when smoothed frame time stays above `22 ms` for `60` frames; then it steps quality down (levels `1..3`) above `33 ms`. It never steps back up in-session.
 3. **React UI Layer (`App.tsx`, `ShotReview.tsx`):**
    - Keeps per-frame state inside Babylon (`court.ts`) and updates React via callbacks/events (`onRally`, `onTimingWindow`, `onGuide`, `onFinish`, etc.).
 
@@ -57,6 +57,30 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 - **Gates, walls and canopies never move the camera.** The angle and distance stay as the player set them.
 - **Rooms with a roof keep their roof.** In every building of `cityEnterables` (`inRoofedRoom`) the camera comes closer and stays under the ceiling, while the walls around still turn see-through. Add new rooms to `cityEnterables`; do not write a camera rule for one room.
 
+### The Look (one style for every object, read `docs/LOOK.md` first)
+Every feature that adds or changes anything visible in 3D must follow [docs/LOOK.md](docs/LOOK.md). In short:
+- **People are joined blocks, everything else is smooth.** Every person is square with flat planes and smooth round edges, in one piece, made with `src/blockShapes.ts` and `src/squareShapes.ts` (`docs/LOOK.md`, section 3, "People").
+- **Real, smooth shapes.** Shape each thing as what it is, however small. No voxels, stacked boxes, stepped roofs or box-shaped plants, animals, fruit or tools. A box with eased edges is only for things that are boxes in life.
+- **One light.** Call `flatWorld()` before a scene makes materials, and make materials with `geometry.paint`. No new lit shader, gloss, rim light or pixel texture.
+- **The game's own colours**, natural proportions, and the same HUD, controls, layout, sizes and collision as before.
+- **Reuse first:** `src/itemShapes.ts`, `src/sceneryShapes.ts`, `src/peopleShapes.ts`, `src/cityShapes.ts`, `src/clubShapes.ts`, `src/safariShapes.ts`, `src/playerShapes.ts`, `src/roundShapes.ts`, and for people `src/blockShapes.ts`; model files come from `scripts/soft/` and load from a `soft/` folder.
+- **Look at it close up** in the running game, day and night, beside the old version or the approved sample, before reporting it done. Say what is still in the old style.
+- **Keep the world light:** build scenery inside `forTheWorld`, cut big merged meshes with `cutIntoCells`, and switch far groups off (`docs/LOOK.md`, section 6).
+- **Characters are joined square blocks** with smooth round edges, one colour of hair and every detail of the original. Scenery, things and animals keep their real smooth shape.
+- **Screens have no frames** (`docs/LOOK.md`, section 8): popups open through `Sheet`, icons are drawn, words come from `src/i18n.ts` and `src/i18n.vi.ts`, and no existing control is removed or moved.
+- **Start with the table in section 0 of `docs/LOOK.md`:** it says for each kind of thing which rules apply and which test stops you.
+- `src/look.test.ts` and `src/lookRules.test.ts` must pass. A new model goes on one of the lists in `lookRules.test.ts`. Lower the counts when you replace something old; never raise them to get a change through.
+- **Write new rules down:** when the owner gives a new rule or a fix teaches one, add it to `docs/LOOK.md` or this file in the same change.
+
+### Safari Pace (`pacing` in `src/safariKinds.ts`)
+- **One hunt at a time:** one predator, or one pride of lions. It leaves after about two scratches, and the next hunt waits 26 to 38 seconds.
+- **Calm at the gate:** no hunt for 25 seconds after coming in and nobody races the car for 15. At most two animals run beside a car at once; the others graze and only step out of its way.
+- **One hunt for show in each quiet while:** about 7 seconds in, a single predator goes for the car with every sound and gesture. The car takes no scratch, no push, no spin, no snow and no slowing down (`mock`; `stepSafari` puts the car back as it was). Never on foot.
+- **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one takes no harm for 35 seconds.
+- **Three cars, one feel** (`cars`): jeep, buggy and volt steer alike and cruise at 9, 9.5 and 10. The dearer two are clearly faster only while a key is held or the stick is pushed (`rush`: 9.9, 11.5, 13.5).
+- **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
+- The two round buttons for changing cars carry no key letters; the Y and X keys still work.
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.
@@ -64,12 +88,13 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 - **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
 - **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
 - **Show it on both maps:** add the place and its lane to `src/cityPlaces.ts`, its colour to `src/cityPlaceArt.ts`, and a 3D item from `scripts/map-items` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).
+- **Walk the way the map draws:** a trip picked on the map goes along the middle of the streets, turning where the map's line turns, never across a lot (`tripRoute` in `src/streetTrip.ts`, corners from `src/cityPlaces.ts`). A new place gets its lane there, and `src/streetTrip.test.ts` walks every pair of places.
 - **Resolving conflicts:** the layout on `main` wins. A branch cut before the grid still has old coordinates; move its feature to a lot even where Git reports no conflict. Do not bring back the removed stage (`san-khau`), sports corner (`the-thao`), vegetable garden (`vuon-rau`), market (`cho`) or food street (`am-thuc`), nor their stops, solids or tests.
 - **For PR 73:** the stage was centred on `(-97, 38.58)`, now free lots 6 and 7. `concertSolids` and `concertAudience` hold hard-coded coordinates, so they must move with `concertStageAnchor`. Drop that branch's changes to the market and food street.
 
 ## 4. 3D Assets & Licensing Boundaries
 
-- **Every new creature, boss and item in any game must use Forma 3D as its primary in-game model.** Include editable `.forma`, model spec, exported `.glb`, runtime mapping and coverage tests in the same change. Sprites and procedural substitutes are allowed only for fallback, UI and effects. Follow the [Forma checklist](src/assets/fishing/README.md).
+- **Every new creature, boss and item in any game must use Forma 3D as its primary in-game model.** Include editable `.forma`, model spec, exported `.glb`, runtime mapping and coverage tests in the same change. Sprites and procedural substitutes are allowed only for fallback, UI and effects. Follow the [Forma checklist](src/assets/fishing/README.md). The model the game loads is the smooth one made from that source by `scripts/soft/` and kept in `soft/` (see [docs/LOOK.md](docs/LOOK.md), section 5).
 
 - **Never commit Plumberry Plains Vol. 2 source files or generated modules:**  
   `src/zinnia.generated.ts`, `src/kiki.generated.ts`, `src/bruno.generated.ts`, and `src/orson.generated.ts` are intentionally `.gitignore`d per `TERMS.md` (see `docs/ASSETS.md`).

@@ -1,9 +1,10 @@
-import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './raceView.hot'
+import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
@@ -17,45 +18,31 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
-import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
-import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
-import { gymSign } from './gym'
+import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
+import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
 import { deckColors, makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import {
-  ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
-  driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
-  seaSurfaceAlpha, sectorAt, slopeFactor, startBeaconOffset, streetHalfWidth, trackLength, turnDelta, validateTrackPath,
-} from './grandPrix'
-import type { TrackSample } from './grandPrix'
-import type { makeGeometry } from './geometry'
-import type { RaceSound } from './audio'
-import type { Appearance } from './characterAppearance'
-import {
-  createProceduralRaceModels,
-  createProceduralRacerModels,
-  loadRaceModels,
-  loadRacerModels,
-  type KartModelKey,
-  type KartModelTemplates,
-  type RacerModelKey,
-  type RacerModelTemplates,
-} from './raceModels'
-import { buildRacerCharacterMeshes, ELDER_LOOKS, lookFromAppearance, type RacerLook } from './raceRacerArt'
-import {
-  applySteadyHands, BELL_RANGE_M, botDesiredLat, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
-  decideBotItemUse, DRAFT_BOOST_MS, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
-  inTrickZone, isDraftingBehind, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
-  PEEL_WOBBLE_MS, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, RACER_PROFILES, resetCarveState,
-  resolveChairContact, ROCK_WOBBLE_MS, ROCK_XU_DROP, rollRaceItem, rubberBandFactor, seabedShortcutRange,
-  SHUTTLE_WOBBLE_MS, stepCarve, stepDraft, stepEdgeRule, TAILWIND_BOOST_MS, tailwindStrips,
-  THERMOS_BOOST_MS, TRICK_BOOST_MS, trickZones, wrappedDist,
-  type CarveLevel, type PaceClass, type RaceItemId,
-} from './raceRules'
-import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } from './raceModes'
+  ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, beachRampY,
+  grandPrixPath, pitchAt, pointAt, rockObstacles, rollAt, SEA_Y,
+  sectorAt, startBeaconOffset, streetHalfWidth, trackCuts, trackLength, turnDelta, validateTrackPath,
+  type TrackSample,
+} from './games/wheelchair-race/track/grandPrix'
+import { attachFlatTone } from './flatTone'
+import { easedBoxData, squareBlock, type FigurePart, type makeGeometry } from './geometry'
+import { leafClumpData } from './softShapes'
+import { armPieces, eyeSpot, hairStyleAt, headHeight, headPieces, legPieces, movedPieces, personPieces, shoulder, shade, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
+import * as items from './itemShapes'
+import * as build from './buildingShapes'
+import * as street from './cityShapes'
+import { awning, pile, railing } from './clubShapes'
+import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
+import { move } from './itemShapes'
+import { flagstone, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
+import { sheetData } from './sceneryShapes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
@@ -64,6 +51,8 @@ import {
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
+
+type Put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void
 
 type RibbonBatch = {
   // Plain number arrays, exactly the arrays CreateBox hands the box path:
@@ -90,7 +79,7 @@ type RibbonPart = (hex: string, side: number, lift: number, w: number, h: number
   step: number, start: Quaternion, end: Quaternion, a: TrackSample, b: TrackSample) => void
 
 function makeRibbonDirect(scene: Scene, block: Block, deckInto: Mesh[], trimInto: Mesh[]) {
-  const template = block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain')
+  const template = squareBlock(block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain'), 1, 1, 1)
   const boxPositions = template.getVerticesData('position')!.slice()
   const boxUvs = template.getVerticesData('uv')!.slice()
   const boxIndices = template.getIndices()!.slice()
@@ -166,75 +155,8 @@ function makeRibbonDirect(scene: Scene, block: Block, deckInto: Mesh[], trimInto
 
 // Scratch samples and quaternions for the per-frame drive loop: posing six
 // racers must not allocate.
-const driveSampleA: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
-const driveSampleB: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
-const poseSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
-const poseYawQuat = new Quaternion()
-const posePitchQuat = new Quaternion()
-const poseRollQuat = new Quaternion()
-
-export type RaceStartOptions = {
-  mode?: RaceMode
-  paceClass?: PaceClass
-  laps?: number
-  nightLighting?: boolean
-  extraLanterns?: boolean
-  classicEdge?: boolean
-  steadyHands?: boolean
-  flyover?: boolean
-  podium?: boolean
-  ghostSamples?: readonly [number, number][] | null
-  equippedParts?: readonly ChairPartId[]
-  playerColors?: { jersey?: string; skin?: string }
-  playerAppearance?: Partial<Appearance>
-  seed?: number
-}
-
-export type RaceResult = {
-  seconds: number
-  place: number
-  total: number
-  bestLap?: number
-  coins?: number
-  aborted?: boolean
-  order?: number[]
-  pinkCarves?: number
-  tricksLanded?: number
-  xuCount?: number
-  ghostSamples?: [number, number][]
-}
-
-export type CityRaceHudState = {
-  lap: number
-  laps: number
-  place: number
-  total: number
-  sector: number
-  progress: number[]
-  edge: boolean
-  guide: string
-  rock: boolean
-  underwater: boolean
-  countdown: number
-  pushOffOpen: boolean
-  flyover: boolean
-  finalStretch: boolean
-  podium: boolean
-  boost: boolean
-  carveLevel: CarveLevel
-  carveSign: number
-  drafting: boolean
-  trickOpen: boolean
-  wobble: boolean
-  xuCount: number
-  item: RaceItemId | null
-  itemCharges: number
-  itemSpinning: boolean
-  incomingThreat: boolean
-  callout: string
-  speed: number
-  elapsedSec: number
-}
+export { type CityRaceHudState, type RaceResult, type RaceStartOptions } from './games/wheelchair-race/app/cityRace'
+import { createCityRace } from './games/wheelchair-race/app/cityRace'
 
 // Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
 const plaster = '#efe0c0'
@@ -254,8 +176,7 @@ const water = '#79c1cd'
 // Local heading axis of a deck segment: what the stunt roll turns about.
 const alongDeck = new Vector3(0, 0, 1)
 
-function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
-  const unit = CreateBoxVertexData({ size: 1 })
+function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[], place?: Put) {
   let data = ribbonBatch()
   let normals: number[] = []
   function flush() {
@@ -283,12 +204,11 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
     const color = Color3.FromHexString(hex)
     const pattern = patternIndex(pat ?? blockPattern(hex))
     const base = data.positions.length / 3
-    const p = unit.positions!
-    const n = unit.normals!
-    const uv = unit.uvs!
-    const indices = unit.indices!
+    const kind = roundKind(w, h, d)
+    const { positions: p, normals: n, uvs: uv, indices } = !pat && isLeafClump(hex, w, h, d)
+      ? leafClumpData(w, h, d) : kind ? roundBlockData(kind, w, h, d) : easedBoxData(w, h, d)
     for (let i = 0; i < p.length; i += 3) {
-      data.positions.push(p[i] * (w || 1) + Math.fround(x), p[i + 1] * (h || 1) + Math.fround(y), p[i + 2] * (d || 1) + Math.fround(z))
+      data.positions.push(p[i] + Math.fround(x), p[i + 1] + Math.fround(y), p[i + 2] + Math.fround(z))
       normals.push(n[i], n[i + 1], n[i + 2])
       data.colors.push(color.r, color.g, color.b, 1)
       data.uv2.push(pattern, 0)
@@ -297,7 +217,26 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
     for (let i = 0; i < indices.length; i++) data.indices.push(base + indices[i])
     data.parts++
   }
-  return { block, meshBlock, flush }
+  // Things with a shape of their own join the same batch as the blocks.
+  function put(pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0, size = 1): void {
+    if (!into) {
+      place?.(size === 1 ? pieces : move(pieces, 0, 0, 0, 0, size), x, y, z, yaw)
+      return
+    }
+    for (const { hex, shape } of yaw || size !== 1 ? move(pieces, 0, 0, 0, yaw, size) : pieces) {
+      const { r, g, b } = Color3.FromHexString(hex), base = data.positions.length / 3, { positions: p, normals: n } = shape
+      for (let i = 0; i < p.length; i += 3) {
+        data.positions.push(p[i] + x, p[i + 1] + y, p[i + 2] + z)
+        normals.push(n[i], n[i + 1], n[i + 2])
+        data.colors.push(r, g, b, 1)
+        data.uv2.push(0, 0)
+        data.uvs.push(0, 0)
+      }
+      for (const index of shape.indices) data.indices.push(base + index)
+      data.parts++
+    }
+  }
+  return { block, meshBlock, put, flush }
 }
 
 type Rest<F extends (...args: never[]) => unknown> = Parameters<F> extends [unknown, unknown, ...infer R] ? R : never
@@ -308,16 +247,26 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   onSeaSurfaceAlpha?: (alpha: number) => void,
   // The batch `block` appends to when no destination is given: the ribbon
   // pushes its prebuilt vertex batches there instead of thousands of boxes.
-  blockBatch?: Mesh[]) {
-  const { block, meshBlock, flush } = staticCityBlocks(scene, createBlock, blockBatch)
+  blockBatch?: Mesh[],
+  // Puts a thing of pieces in the same batch when there is no prebuilt one.
+  createItem?: Put,
+  // Neon Circuit skin: the neon track layer draws the deck markings, edge
+  // lines, kerbs and rail lights itself, so the legacy blocky ones are left
+  // out (they sat at almost the same height and bled through the dark deck).
+  neonTrack = false) {
+  const { block, meshBlock, put, flush } = staticCityBlocks(scene, createBlock, blockBatch, createItem)
   const { paint } = geometry
   // Declared before the first person() call below: the interiors block that defines it
   // runs later, and a const there hit the temporal dead zone.
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
+  // Whole people carry their colours in their corners and share this one.
+  const residents = residentMat('#ffffff')
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
   const lit = '#ffe3a8'
+  // Glass and water that glow are drawn apart from the solid things.
+  const shine = (pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0) => windows.push(geometry.item('city glow', yaw ? move(pieces, 0, 0, 0, yaw) : pieces, x, y, z, residents))
 
   // Pavement plate for the district, with a stone quay edge dropping into the sea.
   const landWidth = cityLand.x1 - cityLand.x0
@@ -326,7 +275,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const landZ = (cityLand.z0 + cityLand.z1) / 2
   // One paving for the whole city, the club plaza's own: same tint, same slab
   // size, laid out in world space so it runs unbroken from plate to plate.
-  const groundMat = paint('city pavement', '#dcd5cc')
+  const groundMat = attachFlatTone(paint('city pavement', '#ffffff'))
   groundMat.diffuseTexture = makePlazaPaverTexture(scene)
   groundMat.specularColor = Color3.Black()
   const pave = (mesh: Mesh, cx: number, cz: number) => {
@@ -362,7 +311,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Streets: dark charcoal slabs with a pale kerb, so the ways through the city
   // stand out from the light stone round them. One mesh for all of them.
   {
-    const streetMat = paint('city street', '#d5dade')
+    const streetMat = attachFlatTone(paint('city street', '#d5dade'))
     streetMat.diffuseTexture = makeStreetTexture(scene)
     streetMat.specularColor = Color3.Black()
     const plates: Mesh[] = []
@@ -417,10 +366,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // The beach: sand down to the little pier, with two parasols.
     block('#ecd6a2', (cityBeach.x0 - 1.2 + cityBeach.x1) / 2, 0.006, (cityBeach.z0 + cityBeach.z1) / 2, cityBeach.x1 - cityBeach.x0 + 1.2, 0.012, cityBeach.z1 - cityBeach.z0, undefined, 'plain')
     for (const [x, z, hex] of [[-150, 45.5, '#e8513a'], [-156, 37, '#3f8fc0']] as const) {
-      block('#f4efe3', x, 1.1, z, 0.1, 2.2, 0.1)
-      block(hex, x, 2.2, z, 2.4, 0.14, 2.4)
-      block('#fff8e8', x, 2.32, z, 1.3, 0.12, 1.3)
-      block('#fff8e8', x + 1.1, 0.03, z, 0.9, 0.04, 2)
+      put(items.parasol(1.25, 2.4, hex), x, 0, z)
+      put(items.sunBed(), x + 1.1, 0, z)
     }
   }
 
@@ -430,36 +377,29 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const lakeZ = (parkLake.z0 + parkLake.z1) / 2
     const lakeW = parkLake.x1 - parkLake.x0
     const lakeD = parkLake.z1 - parkLake.z0
-    block('#3f7f8a', lakeX, 0.02, lakeZ, lakeW, 0.03, lakeD)
-    for (const [dx, dz, w, d] of [[0, -1, lakeW + 0.6, 0.3], [0, 1, lakeW + 0.6, 0.3], [-1, 0, 0.3, lakeD + 0.6], [1, 0, 0.3, lakeD + 0.6]] as const) {
-      block('#b9b0a0', lakeX + dx * (lakeW / 2), 0.06, lakeZ + dz * (lakeD / 2), w, 0.12, d)
-    }
+    // Round corners, and a worn stone rim that runs all the way round.
+    put([build.layer('#3f7f8a', roundedRect(lakeW, lakeD, 2.4, 10), 0, 0.02, 0, 0.03)], lakeX, 0, lakeZ)
+    const rim = roundedRect(lakeW, lakeD, 2.4, 10)
+    put([items.bar('#b9b0a0', [...rim, rim[0]].map(([x, z]) => [x, 0.05, z, 0.17, 0.08]), { sides: 10, square: 3, ends: 0 })], lakeX, 0, lakeZ)
     for (const [dx, dz] of [[-4, 2], [5, -3]] as const) {
-      block('#f4efe3', lakeX + dx, 0.12, lakeZ + dz, 0.4, 0.22, 0.5)
-      block('#e8b23f', lakeX + dx, 0.18, lakeZ + dz - 0.28, 0.16, 0.16, 0.16)
-      block('#f4efe3', lakeX + dx, 0.28, lakeZ + dz - 0.2, 0.14, 0.18, 0.14)
+      put(items.lakeDuck(), lakeX + dx, 0.035, lakeZ + dz, dx > 0 ? 2.4 : 0.6)
     }
     for (const [bx, bz] of [[-110.8, 60], [-110.8, 66]] as const) {
-      block('#8a5a3b', bx, 0.28, bz, 1.6, 0.12, 0.4)
-      block('#8a5a3b', bx, 0.5, bz - 0.16, 1.6, 0.3, 0.1)
-      for (const seat of [-0.6, 0.6]) block('#5d4029', bx + seat, 0.14, bz, 0.12, 0.28, 0.36)
+      put(street.parkBench(1.6, '#8a5a3b'), bx, 0, bz + 0.05, Math.PI)
     }
-    block('#d34b3f', -134, 0.02, 63, 2.0, 0.02, 1.6)
-    block('#a9704a', -133.4, 0.18, 63.5, 0.5, 0.28, 0.4)
+    put(street.picnic(), -134, 0, 63)
     const px = (pierDeck.x0 + pierDeck.x1) / 2
     const pz = (pierDeck.z0 + pierDeck.z1) / 2
     block('#b78351', px, 0.04, pz, pierDeck.x1 - pierDeck.x0, 0.08, pierDeck.z1 - pierDeck.z0)
     for (let x = pierDeck.x0; x <= pierDeck.x1; x += 1.6) {
-      for (const z of [pierDeck.z0 + 0.3, pierDeck.z1 - 0.3]) block('#5d4029', x, -0.4, z, 0.2, 0.9, 0.2)
+      for (const z of [pierDeck.z0 + 0.3, pierDeck.z1 - 0.3]) put([items.spun('#5d4029', [[0, 0], [0.11, 0], [0.1, 1.2], [0.07, 1.26], [0, 1.27]])], x, -0.85, z)
     }
     for (const rail of pierRails) {
-      block('#8a5a3b', (rail.x0 + rail.x1) / 2, 0.5, (rail.z0 + rail.z1) / 2, rail.x1 - rail.x0, 0.08, 0.12)
+      put([items.bar('#8a5a3b', [[(rail.x0 - rail.x1) / 2, 0.5, 0, 0.055, 0.042], [0, 0.49, 0, 0.055, 0.042], [(rail.x1 - rail.x0) / 2, 0.5, 0, 0.055, 0.042]], { sides: 10 })], (rail.x0 + rail.x1) / 2, 0, (rail.z0 + rail.z1) / 2)
     }
-    block('#8a5a3b', -175, 0.05, 45.5, 4.0, 0.4, 1.6)
-    block('#d3a166', -175, 0.3, 45.5, 4.2, 0.16, 1.8)
-    block('#6d6a63', -175, 1.0, 45.5, 0.14, 1.6, 0.14)
-    block('#fff8e8', -174.4, 1.1, 45.5, 1.0, 1.0, 0.06)
-    block('#8a5a3b', -176, 0.3, 39.0, 1.4, 0.12, 0.4)
+    put(items.rowBoat(1.8, 4.2, 0.62, '#d3a166', '#8a5a3b', '#b78351'), -175, -0.12, 45.5, Math.PI / 2)
+    put([items.bar('#6d6a63', [[0, 0, 0, 0.07], [0, 1.9, 0, 0.05]]), items.bar('#fff8e8', [[0.06, 0.55, 0, 0.02, 0.02], [0.42, 0.62, 0.05, 0.42, 0.03], [0.3, 1.2, 0.07, 0.27, 0.03], [0.08, 1.8, 0, 0.03, 0.02]], { sides: 12, ends: 0.1 })], -175, 0.1, 45.5)
+    put(street.parkBench(1.4, '#8a5a3b'), -176, 0, 39)
     signs.push(gymSign(scene, geometry, 'BẾN TÀU NHỎ', '#7ee08a', -172, 2.2, 41, 2.4, 0.6, Math.PI / 2))
   }
 
@@ -469,13 +409,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const [index, rect] of houseSolids.entries()) {
       const cx = (rect.x0 + rect.x1) / 2
       const cz = (rect.z0 + rect.z1) / 2
-      block(plaster[index % plaster.length], cx, 1.5, cz, 5, 3.0, 4.5)
-      block('#b05a45', cx, 3.15, cz, 5.4, 0.3, 4.9)
-      block('#5d3829', cx + 1.8, 3.6, cz + 1.2, 0.5, 1.2, 0.5)
-      block('#6b4b32', cx, 0.8, cz - 2.30, 1.0, 1.6, 0.1)
-      block('#9ec6e0', cx - 1.5, 1.9, cz - 2.30, 0.9, 0.9, 0.08)
-      block('#8d9aa8', cx + 2.6, 0.3, cz - 2.6, 0.18, 0.6, 0.18)
-      block('#d34b3f', cx + 2.6, 0.7, cz - 2.6, 0.22, 0.22, 0.22)
+      put(street.cottage(5, 4.5, plaster[index % plaster.length]), cx, 0, cz)
+      put(street.mailbox(), cx - 2.6, 0, cz - 2.6)
     }
     person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
     person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
@@ -645,22 +580,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
     for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-      block(railMetal, spanX, 1.02, z, spanW, 0.1, 0.11)
-      block(railMetal, spanX, 0.5, z, spanW, 0.09, 0.09)
-      for (let x = spanX0 + 0.5; x <= spanX1 - 0.3; x += 1.35) {
-        block(railMetal, x, 0.55, z, 0.1, 1.0, 0.1)
-      }
+      put(railing(spanW, railMetal), spanX, 0.05, z)
     }
     for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
       for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
-        block(deckColors.post, x, -0.52, z, 0.3, 1.25, 0.3)
+        put(pile(deckColors.post, 1.15, 0.15), x, 0.05, z)
       }
     }
   }
   // Warm bridge lamps on alternating sides, outside the walking width.
   for (const [x, z] of [[-33.2, cityBridge.z0 - 0.12], [-17.2, cityBridge.z1 + 0.12]] as const) {
-    block(teal, x, 1.55, z, 0.12, 1.15, 0.12)
-    block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
+    put([items.spun(teal, [[0, 0.98], [0.075, 0.98], [0.05, 1.1], [0.045, 1.95], [0.1, 2.02], [0.13, 2.05], [0, 2.05]]), items.spun(teal, [[0.17, 2.3], [0.15, 2.36], [0.05, 2.44], [0.02, 2.5], [0, 2.5], [0, 2.3]])], x, 0, z)
+    shine([items.spun(lit, [[0, 2.04], [0.1, 2.05], [0.135, 2.16], [0.13, 2.27], [0, 2.31]])], x, 0, z)
   }
 
   // --- Shops along the street ---
@@ -680,7 +611,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const shell = cityEnterables.find((entry) => entry.id === building.id)
     if (shell) {
       // Hollow shop: floor, walls around a door gap, and a ceiling under the roof.
-      block('#d8c8a8', cx, 0.04, cz, width - 0.2, 0.08, depth - 0.2)
+      block('#d8c8a8', cx, -0.03, cz, width - 0.2, 0.1, depth - 0.2)
       block(style.body, cx, building.height - 0.14, cz, width, 0.28, depth)
       for (const wall of shell.walls) {
         block(style.body, (wall.x0 + wall.x1) / 2, building.height / 2, (wall.z0 + wall.z1) / 2,
@@ -690,37 +621,44 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       // Lintel above the open door and a welcome mat inside it.
       const door = shell.door
-      const doorX = door.side === 'east' || door.side === 'west' ? cx : door.at
-      const doorZ = door.side === 'east' || door.side === 'west' ? door.at : cz
-      block(style.trim, doorX, 2.72, doorZ, door.side === 'east' || door.side === 'west' ? wallThickness : door.width, 0.36,
-        door.side === 'east' || door.side === 'west' ? door.width : wallThickness)
-      block('#8a6b4f', doorX, 0.06, doorZ, door.side === 'east' || door.side === 'west' ? 0.8 : door.width - 0.3, 0.02,
-        door.side === 'east' || door.side === 'west' ? door.width - 0.3 : 0.8)
+      const doorX = door.at
+      const doorZ = faceZ - front * (0.02 + wallThickness / 2)
+      block(style.trim, doorX, 2.72, doorZ, door.width + 0.02, 0.36, wallThickness)
+      // One wall goes on above it from corner to corner, up to the ceiling.
+      block(style.body, cx, (2.88 + building.height) / 2, doorZ, width + 0.02, building.height - 2.88, wallThickness + 0.02)
+      put([build.layer('#8a6b4f', roundedRect(door.width - 0.3, 0.9, 0.12, 4), 0, 0.03, 0, 0.03), build.layer('#b98f66', roundedRect(door.width - 0.5, 0.7, 0.08, 4), 0, 0.04, 0, 0.02)], doorX, 0, doorZ - front * 0.75)
     } else {
       block(style.body, cx, building.height / 2, cz, width, building.height, depth)
       block(style.trim, cx, 0.32, cz, width + 0.08, 0.64, depth + 0.08)
     }
-    block('#6d675e', cx, building.height + 0.09, cz, width + 0.42, 0.18, depth + 0.42)
-    block(style.trim, cx, building.height - 0.5, cz, width + 0.06, 0.14, depth + 0.06)
-    // Shopfront: an open doorway for enterable shops, canopy and hanging sign.
-    if (shell) {
-      const half = shell.door.width / 2
-      for (const side of [-1, 1]) {
-        block('#33403f', cx + side * (half + 0.12), 1.22, faceZ + front * 0.05, 0.24, 2.44, 0.1)
-      }
-      block('#33403f', cx, 2.5, faceZ + front * 0.05, shell.door.width + 0.48, 0.2, 0.1)
-    } else {
-      block('#33403f', cx, 1.22, faceZ + front * 0.05, 1.5, 2.44, 0.08)
-      block('#8a6b4f', cx, 1.22, faceZ + front * 0.09, 1.24, 2.2, 0.05)
+    // A parapet with a rounded coping round a flat roof, over a moulded band.
+    block('#6d675e', cx, building.height + 0.03, cz, width + 0.2, 0.1, depth + 0.2)
+    for (const side of [-1, 1]) {
+      put([build.cornice(width + 0.44, '#6d675e', 0.17, 0.26)], cx, building.height + 0.12, cz + side * (depth / 2 + 0.04))
+      put([build.cornice(depth + 0.44, '#6d675e', 0.17, 0.26)], cx + side * (width / 2 + 0.04), building.height + 0.12, cz, Math.PI / 2)
+      put([build.cornice(width + 0.12, style.trim, 0.07, 0.16)], cx, building.height - 0.5, cz + side * depth / 2)
+      put([build.cornice(depth + 0.12, style.trim, 0.07, 0.16)], cx + side * width / 2, building.height - 0.5, cz, Math.PI / 2)
+      // Shuttered windows down both sides, and a rain pipe at the back corner.
+      for (const along of [-0.3, 0.02, 0.34]) put(build.shutters('#f2e6cf', style.trim, shade(style.trim, 0.75), 1.1, 1.3), cx + side * (width / 2 + 0.03), 2.05, cz + along * depth, side * Math.PI / 2)
+      put(build.downpipe(building.height - 0.6, '#6d675e'), cx + side * (width / 2), 0, cz - front * (depth / 2 - 0.35), side * Math.PI / 2)
     }
-    block(style.trim, cx, 2.62, faceZ + front * 0.42, width * 0.86, 0.1, 0.95)
-    for (let stripe = 0; stripe < Math.floor(width * 0.86 / 0.62); stripe++) {
-      if (stripe % 2) block('#f2e6cf', building.x0 + width * 0.07 + stripe * 0.62 + 0.3, 2.7, faceZ + front * 0.42, 0.6, 0.05, 0.92)
+    for (const x of [-0.27, 0.27]) put(build.shutters('#f2e6cf', style.trim, shade(style.trim, 0.75), 1.1, 1.3), cx + x * width, 2.05, cz - front * (depth / 2 + 0.03), front > 0 ? Math.PI : 0)
+    // Shopfront: a moulded doorway, a glazed window on either side, a cloth awning and a sign.
+    const doorHalf = shell ? shell.door.width / 2 : 0.75, facing = front > 0 ? 0 : Math.PI
+    for (const side of [-1, 1]) put([items.bar('#33403f', [[0, 0, 0, 0.11, 0.09], [0, 0.18, 0, 0.11, 0.09], [0, 0.24, 0, 0.085, 0.07], [0, 2.5, 0, 0.085, 0.07]], { sides: 10, square: 4, smooth: 1, ends: 0 })], cx + side * (doorHalf + 0.1), 0, faceZ + front * 0.05)
+    put([items.bar('#33403f', [[-doorHalf - 0.24, 2.5, 0, 0.1, 0.11], [doorHalf + 0.24, 2.5, 0, 0.1, 0.11]], { sides: 10, square: 4, ends: 0.2 })], cx, 0, faceZ + front * 0.05)
+    if (!shell) for (const side of [-1, 1] as const) put(build.doorLeaf(0.72, 2.4, '#8a6b4f', '#caa06a', side === 1 ? -1 : 1), cx + side * 0.37, 0, faceZ + front * 0.03, facing)
+    const glazed = (width - doorHalf * 2) / 2 - 0.9
+    if (glazed > 0.5) for (const side of [-1, 1]) {
+      const x = cx + side * (doorHalf + (width / 2 - doorHalf) / 2 + 0.05)
+      put([...build.sash(glazed, 1.15, '#33403f', '#f2e6cf', 3), build.pane('#cfe2f3', glazed, 1.15)], x, 1.5, faceZ, facing)
     }
+    put(awning(width * 0.9, 2.86, 0, 1.0, 0.36, [style.trim, '#f2e6cf'], Math.floor(width * 0.9 / 0.52) | 1, 0.17), cx, 0, faceZ, facing)
+    for (const side of [-1, 1]) put([items.bar('#33403f', [[side * width * 0.43, 2.0, 0.02, 0.02], [side * width * 0.43, 2.48, 0.86, 0.018]], { sides: 7 })], cx, 0, faceZ, facing)
     signs.push(gymSign(scene, geometry, style.sign, style.accent, cx, 3.34, faceZ + front * 0.33, width * 0.72, 0.66, north ? 0 : Math.PI))
     // Rooftop water tank / plant for a lived-in skyline.
-    block('#9a8b76', cx - width * 0.3, building.height + 0.55, cz, 0.85, 0.9, 0.85)
-    block('#b05a45', cx - width * 0.3, building.height + 1.06, cz, 0.95, 0.12, 0.95)
+    put([items.spun('#9a8b76', [[0, 0.3], [0.44, 0.3], [0.45, 0.5], [0.43, 0.54], [0.45, 0.58], [0.45, 0.8], [0.43, 0.84], [0.45, 0.88], [0.45, 1.14], [0, 1.14]], 0, 0, 0, 24), items.spun('#b05a45', [[0, 1.12], [0.5, 1.12], [0.48, 1.18], [0.12, 1.38], [0.05, 1.46], [0, 1.46]], 0, 0, 0, 24),
+      ...[0.785, 2.356, 3.927, 5.498].map((a) => items.bar('#6d675e', [[Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36, 0.035], [Math.cos(a) * 0.36, 0.34, Math.sin(a) * 0.36, 0.035]], { sides: 7 }))], cx - width * 0.3, building.height + 0.1, cz)
   }
 
   // --- Interiors: the shops and the nursing-home lobby, with people living in them ---
@@ -728,20 +666,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const walkers: { root: TransformNode; x0: number; x1: number; z0: number; z1: number; speed: number; phase: number }[] = []
   function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
     const root = new TransformNode('city resident', scene)
-    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
-      const mesh = geometry.box('resident part', px, py, pz, w, h, d, residentMat(hex))
-      mesh.parent = root
-      return mesh
-    }
-    part(pants, -0.14, 0.38, 0, 0.22, 0.76, 0.28)
-    part(pants, 0.14, 0.38, 0, 0.22, 0.76, 0.28)
-    part('#3c4148', -0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
-    part('#3c4148', 0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
-    part(shirt, 0, 1.02, 0, 0.56, 0.56, 0.32)
-    part(skinTone, -0.35, 0.96, 0, 0.16, 0.5, 0.18)
-    part(skinTone, 0.35, 0.96, 0, 0.16, 0.5, 0.18)
-    part(skinTone, 0, 1.48, 0, 0.4, 0.4, 0.36)
-    part(hairTone, 0, 1.68, -0.02, 0.42, 0.12, 0.38)
+    geometry.figure('resident part', personPieces({
+      shirt, pants, skin: skinTone, hair: hairTone, style: hairStyleAt(x, z),
+    }), residents).parent = root
     root.position.set(x, 0, z)
     root.rotation.y = yaw
     extra.push(...root.getChildMeshes() as Mesh[])
@@ -768,32 +695,31 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function elder(x: number, z: number, yaw: number, shirt: string, pants: string, hairTone: string, skinTone: string,
     kind: ElderPose, phase = 0, speed = 1) {
     const root = new TransformNode('city elder', scene)
-    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number, into: TransformNode = root) => {
-      const mesh = geometry.box('elder part', px, py, pz, w, h, d, residentMat(hex))
+    const part = (into: TransformNode, parts: readonly (FigurePart | Piece)[]) => {
+      const mesh = geometry.figure('elder part', parts, residents)
       mesh.parent = into
       extra.push(mesh)
-      return mesh
     }
-    part(pants, -0.13, 0.34, 0, 0.2, 0.68, 0.26)
-    part(pants, 0.13, 0.34, 0, 0.2, 0.68, 0.26)
-    part('#3c4148', -0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
-    part('#3c4148', 0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
-    part(shirt, 0, 0.92, -0.02, 0.5, 0.52, 0.3)
+    const look: PersonLook = { shirt, pants, skin: skinTone, hair: hairTone, style: hairStyleAt(x, z) === 'short' ? 'thin' : 'bun' }
+    part(root, [...legPieces(look), ...torsoPieces(look, 0.035)])
     const head = new TransformNode('elder head', scene)
     head.parent = root
-    head.position.set(0, 1.35, -0.04)
-    part(skinTone, 0, 0.12, 0, 0.36, 0.36, 0.33, head)
-    part(hairTone, 0, 0.3, 0.02, 0.39, 0.14, 0.37, head)
-    part(hairTone, 0, 0.42, -0.1, 0.16, 0.14, 0.16, head)
-    part('#c98a55', 0.11, 0.44, -0.1, 0.22, 0.03, 0.03, head)
-    part('#2b2e33', -0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
-    part('#2b2e33', 0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    head.position.set(0, headHeight - 0.02, 0.05)
+    // Round glasses, and a hairpin for whoever wears a bun.
+    part(head, [
+      ...headPieces(look),
+      ...[-1, 1].flatMap((side): Piece[] => [
+        { hex: '#5a4a3a', shape: placed(ringData(0.062, 0.007), side * eyeSpot.x, eyeSpot.y, eyeSpot.z + 0.006, [Math.PI / 2, 0, 0]) },
+        { hex: '#5a4a3a', shape: loftData([[side * 0.16, 0.012, eyeSpot.z + 0.006, 0.007], [side * 0.252, 0.012, eyeSpot.z - 0.004, 0.007], [side * 0.256, 0.012, 0.02, 0.007]], { sides: 6 }) },
+      ]),
+      { hex: '#5a4a3a', shape: loftData([[-0.036, 0.012, eyeSpot.z + 0.006, 0.007], [0.036, 0.012, eyeSpot.z + 0.006, 0.007]], { sides: 6 }) },
+      ...(look.style === 'bun' ? [{ hex: '#c98a55', shape: loftData([[-0.15, 0.33, -0.075, 0.011], [0.16, 0.37, -0.075, 0.015]], { sides: 6 }) }] : []),
+    ])
     const arm = (side: 1 | -1) => {
       const node = new TransformNode('elder arm', scene)
       node.parent = root
-      node.position.set(side * 0.32, 1.12, -0.02)
-      part(shirt, 0, -0.13, 0, 0.14, 0.3, 0.17, node)
-      part(skinTone, 0, -0.4, 0.03, 0.13, 0.26, 0.14, node)
+      node.position.set(side * shoulder.x, shoulder.y, 0.02)
+      part(node, armPieces(look, side, 0.14, 0.3))
       return node
     }
     const armL = arm(-1)
@@ -803,7 +729,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     elders.push({ root, armL, armR, head, kind, yaw, phase, speed })
     return root
   }
-  const lamp = (x: number, z: number, y = 3.4) => meshBlock(lit, x, y, z, 0.34, 0.16, 0.34, windows)
+  const lamp = (x: number, z: number, y = 3.4) => {
+    put([items.spun('#f2e6cf', [[0, 0.3], [0.03, 0.3], [0.03, 0.14], [0.08, 0.12], [0.24, 0], [0.22, -0.01], [0, 0.05]], 0, 0, 0, 18)], x, y, z)
+    shine([items.pebble(lit, 0, -0.01, 0, 0.2, 0.17, 0.2)], x, y, z)
+  }
 
   // Tạp hoá: shelves of goods, crates and a shopkeeper behind the counter.
   {
@@ -812,24 +741,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const y = 0.62 + shelf * 0.66
       for (const side of [0, 1]) {
         const z = room.z0 + 1.1 + side * 1.6
-        block(timber, room.x0 + 1.8, y, z, 3.0, 0.1, 0.4)
+        put([items.bar(timber, [[-1.5, 0, 0, 0.21, 0.045], [1.5, 0, 0, 0.21, 0.045]], { sides: 10, square: 5, ends: 0.1 })], room.x0 + 1.8, y, z)
+        if (!shelf) for (const post of [-1.42, 0, 1.42]) put([items.bar('#5d4029', [[0, 0, 0, 0.04], [0, 2.3, 0, 0.035]], { sides: 8, ends: 0.4 })], room.x0 + 1.8 + post, 0, z - 0.19)
         for (let item = 0; item < 8; item++) {
-          block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4],
-            room.x0 + 0.5 + item * 0.38, y + 0.22, z, 0.26, 0.32, 0.24)
+          put(items.goods(item * 3 + shelf, ['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4]), room.x0 + 0.5 + item * 0.38, y + 0.05, z, side ? 0 : Math.PI)
         }
       }
     }
     for (let crate = 0; crate < 4; crate++) {
-      block('#a9704a', room.x0 + 0.45, 0.22 + (crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7,
-        0.62, 0.4, 0.62)
-      block('#cfe2f3', room.x0 + 0.45, 0.44 + (crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7,
-        0.5, 0.1, 0.5)
+      const [y, z] = [(crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7]
+      put(street.crate(0.6, 0.4), room.x0 + 0.45, y, z)
+      for (let k = 0; k < 9; k++) put([items.pebble(crate % 2 ? '#e8913f' : '#7fae4a', 0, 0, 0, 0.17, 0.16, 0.17, undefined, 8)], room.x0 + 0.27 + (k % 3) * 0.18, y + 0.36 + (k === 4 ? 0.06 : 0), z - 0.18 + Math.floor(k / 3) * 0.18)
     }
     person(-50.6, 19.9, '#a8c9a0', '#3c4148', Math.PI)
-    block('#8a5a3b', -50.6, 0.52, 20.8, 2.4, 1.04, 0.6)
-    block(timber, -50.6, 1.06, 20.8, 2.5, 0.1, 0.7)
-    block('#f2e6cf', -50.2, 1.14, 20.8, 0.5, 0.08, 0.4)
-    block('#3c4148', -51.0, 1.2, 20.8, 0.3, 0.22, 0.3)
+    put(build.counter(2.5, 1.12, 0.68, '#8a5a3b', timber), -50.6, 0, 20.8)
+    // A till, a pad to write on and a jar of sweets.
+    put(build.till('#3c4148', '#cfe2f3'), -51.0, 1.12, 20.8, Math.PI)
+    put([build.layer('#f2e6cf', roundedRect(0.34, 0.24, 0.02, 2), 0, 0.02, 0, 0.03), items.bar('#b8503f', [[-0.1, 0.045, 0.05, 0.008], [0.08, 0.045, -0.02, 0.005]], { sides: 5 })], -50.35, 1.12, 20.78, 0.2)
+    put([items.spun('#cfe2f3', [[0, 0], [0.09, 0], [0.11, 0.04], [0.11, 0.17], [0.075, 0.21], [0, 0.21]], 0, 0, 0, 16), items.spun('#b8503f', [[0, 0.2], [0.085, 0.2], [0.085, 0.24], [0.02, 0.27], [0, 0.28]], 0, 0, 0, 16)], -49.85, 1.12, 20.8)
     lamp(-48.8, 20.2)
     lamp(-50.6, 23.2)
     walker(-47.2, 18.2, 23.2, '#e8d27a', '#4b5f7d', 0.5, 1.2)
@@ -839,20 +768,26 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const room = interiorOf('pho')
     for (const [x, z] of [[-43.6, 19.5], [-39.7, 19.5], [-43.6, 23.0]] as const) {
-      block('#a9704a', x, 0.62, z, 1.0, 0.1, 0.8)
-      block('#8a5a3b', x, 0.31, z, 0.18, 0.62, 0.18)
+      put(build.tableTop(1.0, 0.8, 0.63, '#a9704a', 0.2), x, 0, z)
+      put([items.spun('#8a5a3b', [[0, 0], [0.26, 0], [0.24, 0.05], [0.08, 0.1], [0.07, 0.5], [0.16, 0.6], [0, 0.62]])], x, 0, z)
       for (const side of [-1, 1]) {
-        block('#5d4029', x + side * 0.72, 0.28, z, 0.3, 0.56, 0.3)
-        block('#5d4029', x, 0.28, z + side * 0.58, 0.3, 0.56, 0.3)
+        put(items.stool(0.17, 0.5), x + side * 0.72, 0, z)
+        put(items.stool(0.17, 0.5), x, 0, z + side * 0.62)
+        put(items.phoBowl(0.14), x + side * 0.26, 0.67, z, side)
+        for (const gap of [0, 0.03]) put([items.bar('#5d4029', [[-0.12, 0.006, 0, 0.006], [0.12, 0.006, 0, 0.004]], { sides: 5 })], x + side * 0.26, 0.67, z + 0.2 + gap)
       }
-      block('#f2e6cf', x, 0.72, z, 0.7, 0.04, 0.52)
-      block('#e8e2d2', x - 0.2, 0.78, z, 0.16, 0.12, 0.16)
+      put(items.bottle(0.035, 0.2, '#b8503f'), x, 0.67, z - 0.24)
+      put(items.cup(0.04), x + 0.07, 0.67, z - 0.2)
     }
-    block('#8a5a3b', -43.5, 1.02, 20.8, 2.8, 0.1, 0.6)
-    block('#6d675e', -43.5, 0.5, 20.8, 2.6, 1.0, 0.5)
-    block('#9aa3a0', -42.6, 1.3, 20.8, 0.7, 0.46, 0.7)
-    block('#e8e2d2', -42.6, 1.58, 20.8, 0.72, 0.1, 0.72)
-    block('#f4efe3', -42.6, 1.85, 20.8, 0.2, 0.5, 0.2, windows)
+    put(build.counter(2.72, 1.07, 0.6, '#6d675e', '#8a5a3b'), -43.5, 0, 20.8)
+    put(items.pot(0.37, 0.5, '#9aa3a0', true), -42.6, 1.07, 20.8)
+    put(items.pot(0.22, 0.26), -44.4, 1.07, 20.8)
+    const steamMat = paint('pot steam', '#ffffff', 0.55)
+    steamMat.alpha = 0.6
+    const vapour = geometry.figure('pot steam', items.steam('#f4efe3', 0.75), steamMat)
+    vapour.position.set(-42.6, 1.55, 20.8)
+    extra.push(vapour)
+    for (const i of [0, 1, 2]) put(items.bowl(0.12), -43.75, 1.07 + i * 0.045, 20.8)
     person(-43.5, 19.9, '#d9a27c', '#f2e6cf', Math.PI)
     lamp(-41.5, 20.4)
     lamp(-43.4, 22.6)
@@ -869,94 +804,64 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const dz = nursingHome.z0 - 21
     const room = {
       block: (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[]) => block(hex, x + dx, y, z + dz, w, h, d, into),
+      put: (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => put(pieces, x + dx, y, z + dz, yaw),
       lamp: (x: number, z: number, y?: number) => lamp(x + dx, z + dz, y),
       person: (x: number, z: number, ...look: Rest<typeof person>) => person(x + dx, z + dz, ...look),
       elder: (x: number, z: number, ...look: Rest<typeof elder>) => elder(x + dx, z + dz, ...look),
       walker: (x: number, z0: number, z1: number, ...look: Rest3<typeof walker>) => walker(x + dx, z0 + dz, z1 + dz, ...look),
     }
     // Reception desk by the door: clipboard, phone and a reading poster.
-    room.block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
-    room.block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
-    room.block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
-    room.block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
-    room.block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
-    for (let paper = 0; paper < 3; paper++) {
-      room.block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
-    }
+    room.put(build.counter(4, 1.1, 0.62, '#8a5a3b', timber), -69.7, 0, 28.9, Math.PI / 2)
+    room.put([build.layer('#c98a55', roundedRect(0.3, 0.42, 0.04), 0, 0.02, 0, 0.03), build.layer('#f2e6cf', roundedRect(0.25, 0.35, 0.02, 2), 0, 0.04, 0.02, 0.015), items.bar('#8d9aa8', [[-0.05, 0.055, -0.17, 0.018], [0.05, 0.055, -0.17, 0.018]], { sides: 7 })], -69.62, 1.1, 28.7, 1.3)
+    // The desk telephone: a sloped body, a dial and a handset across the top.
+    room.put([items.bar('#cfe2f3', [[0, 0, 0, 0.13, 0.12], [0, 0.07, -0.02, 0.1, 0.08], [0, 0.11, -0.04, 0.08, 0.05]], { sides: 14, square: 3, ends: 0.1 }), items.bar('#cfe2f3', [[-0.16, 0.13, -0.04, 0.045], [-0.1, 0.17, -0.04, 0.025], [0.1, 0.17, -0.04, 0.025], [0.16, 0.13, -0.04, 0.045]], { sides: 9, smooth: 3 }), items.pebble('#3c4148', 0, 0.075, 0.075, 0.12, 0.1, 0.05, [-0.6, 0, 0], 12)], -69.62, 1.1, 27.6, Math.PI / 2)
+    room.put(build.noticeBoard(1.6, 1.2, '#c98a55', '#f2e6cf', ['#d9efb0', '#ffe3a8', '#cfe2f3'], 0.36, 0.5), -63.38, 1.6, 25.4, -Math.PI / 2)
     room.lamp(-68.2, 26.4, 3.1)
     room.lamp(-68.2, 30.8, 3.1)
     room.lamp(-75.6, 28.6, 3.1)
 
     // Dining hall (south-west): one long table, two benches, bowls, chopsticks
     // and a steaming pot of soup.
-    room.block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
-    for (const z of [22.68, 23.72]) room.block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
-    for (const x of [-78.5, -74.7]) {
-      for (const z of [22.85, 23.55]) room.block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
-    }
+    room.put(build.tableTop(4.6, 1.3, 1.02, timber, 0.3), -76.6, 0, 23.2)
+    for (const side of [-1, 1]) for (const across of [-0.42, 0.42]) room.put([build.turnedLeg('#5d4029', 0.96)], -76.6 + side * 1.95, 0, 23.2 + across)
+    for (const z of [22.68, 23.72]) room.put(build.plankBench(4.4, 0.48, 0.36, '#8a5a3b', '#5d4029'), -76.6, 0, z)
     for (const [x, z, hex] of [[-78.0, 23.15, '#f4efe3'], [-77.3, 23.3, '#f2e6cf'], [-76.5, 23.1, '#f4efe3'],
       [-75.7, 23.3, '#f2e6cf'], [-75.0, 23.15, '#f4efe3']] as const) {
-      room.block(hex, x, 1.1, z, 0.3, 0.1, 0.3)
-      room.block('#d9a27c', x, 1.17, z, 0.24, 0.06, 0.24)
-      room.block('#3c4148', x + 0.22, 1.13, z, 0.04, 0.03, 0.26)
+      room.put([...items.phoBowl(0.14), ...items.move([items.bar('#3c4148', [[0, 0.01, -0.13, 0.006], [0, 0.01, 0.13, 0.004]], { sides: 5 })], 0.22, 0, 0)], x, 1.06, z, hex === '#f4efe3' ? 0.4 : 2)
     }
-    room.block('#f2e6cf', -76.4, 1.11, 22.95, 0.9, 0.08, 0.62)
-    room.block('#d9a27c', -76.4, 1.18, 22.95, 0.74, 0.08, 0.5)
-    room.block('#9aa3a0', -78.9, 1.3, 23.2, 0.5, 0.34, 0.5)
-    room.block('#f4efe3', -78.9, 1.48, 23.2, 0.26, 0.12, 0.26)
-    room.block('#cfe2f3', -78.9, 1.7, 23.2, 0.18, 0.3, 0.18, windows)
+    room.put(items.platter(0.3), -76.4, 1.06, 22.92, Math.PI / 2)
+    room.put(items.pot(0.25, 0.32), -78.45, 1.06, 23.2)
+    room.put(items.cup(0.05), -77.65, 1.06, 23.45)
+    room.put(items.cup(0.05), -75.35, 1.06, 22.95)
 
     // Tai chi mat (north-west): painted mat, a chalkboard of poses, little
     // dumbbells and a boombox on a stool playing the tai-chi tape.
-    room.block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
-    room.block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
-    room.block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
-    room.block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
-    room.block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
-    for (const z of [29.4, 31.2]) {
-      room.block('#3c4148', -74.9, 0.14, z, 0.14, 0.14, 0.14)
-      room.block('#6d675e', -75.04, 0.16, z, 0.1, 0.1, 0.1)
-      room.block('#6d675e', -74.76, 0.16, z, 0.1, 0.1, 0.1)
-    }
-    room.block('#5d4029', -80.6, 0.28, 31.8, 0.36, 0.56, 0.36)
-    room.block('#2f3a44', -80.6, 0.66, 31.8, 0.78, 0.42, 0.3)
-    room.block('#d3f65a', -80.6, 0.66, 31.64, 0.56, 0.26, 0.02)
-    for (const side of [-1, 1]) room.block('#cfe2f3', -80.6 + side * 0.28, 0.66, 31.62, 0.2, 0.2, 0.02)
+    room.put([build.layer('#7fb8a8', roundedRect(5.2, 3.6, 0.5, 5), 0, 0.025, 0, 0.03), build.layer('#e2d4b8', roundedRect(4.8, 3.2, 0.4, 5), 0, 0.032, 0, 0.02), build.layer('#7fb8a8', build.coin(0.95, 36), 0, 0.044, 0, 0.012), build.layer('#e2d4b8', build.coin(0.8, 36), 0, 0.052, 0, 0.012)], -77.5, 0, 30.3)
+    // The board of poses on its easel.
+    room.put([...items.move(build.noticeBoard(0.66, 0.52, '#c98a55', '#3c4148', ['#f2e6cf'], 0.4, 0.3), 0, 1.24, 0), ...[-1, 1].map((s) => items.bar('#c98a55', [[s * 0.1, 1.45, -0.05, 0.022], [s * 0.3, 0, 0.12, 0.024]], { sides: 7 })), items.bar('#c98a55', [[0, 1.4, -0.06, 0.02], [0, 0, -0.35, 0.022]], { sides: 7 })], -80.4, 0, 28.6)
+    for (const z of [29.4, 31.2]) room.put(items.dumbbell(), -74.9, 0, z, z)
+    room.put(items.stool(0.24, 0.45), -80.6, 0, 31.8)
+    room.put(street.stereo('#2f3a44', '#d3f65a'), -80.6, 0.45, 31.8)
 
     // Tea and gossip corner (north-east): low table, four stools, a teapot, tiny
     // cups and a little radio.
-    room.block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
-    room.block('#8a5a3b', -66.3, 0.3, 31.6, 0.2, 0.6, 0.2)
+    room.put(build.tableTop(1.7, 1.2, 0.63, '#a9704a', 0.55), -66.3, 0, 31.6)
+    room.put([items.spun('#8a5a3b', [[0, 0], [0.3, 0], [0.28, 0.05], [0.09, 0.1], [0.08, 0.46], [0.2, 0.58], [0, 0.6]])], -66.3, 0, 31.6)
     for (const [x, z] of [[-66.3, 30.72], [-66.3, 32.48], [-67.32, 31.6], [-65.28, 31.6]] as const) {
-      room.block('#5d4029', x, 0.26, z, 0.34, 0.52, 0.34)
+      room.put(items.stool(0.18, 0.5), x, 0, z)
     }
-    room.block('#f2e6cf', -66.9, 0.73, 31.6, 0.34, 0.12, 0.34)
-    room.block('#d9a27c', -66.9, 0.84, 31.6, 0.2, 0.1, 0.2)
-    for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) {
-      room.block('#f4efe3', x, 0.73, z, 0.16, 0.1, 0.16)
-    }
-    room.block('#6d675e', -66.3, 0.86, 32.5, 0.52, 0.42, 0.24)
-    room.block('#2f3a44', -66.3, 0.88, 32.37, 0.36, 0.26, 0.04)
+    room.put(items.teapot(0.13), -66.9, 0.67, 31.6, 0.5)
+    for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) room.put(items.cup(0.055), x, 0.67, z)
+    room.put(move(street.stereo('#6d675e', '#2f3a44'), 0, 0, 0, 0, 0.66), -66.3, 0.5, 32.5)
 
     // Bà Sáu's bench in the south-east corner: where the bánh mì arrives.
-    room.block('#a9704a', -66.4, 0.46, 24.2, 2.2, 0.12, 0.6)
-    room.block('#a9704a', -66.4, 0.78, 24.47, 2.2, 0.44, 0.1)
-    for (const side of [-1, 1]) room.block('#5d4029', -66.4 + side * 0.85, 0.22, 24.2, 0.14, 0.44, 0.5)
+    room.put(street.parkBench(2.2), -66.4, 0, 24.2)
 
     // Potted plants and the bookshelf along the walls.
     for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.6]] as const) {
-      room.block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
-      room.block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
-      room.block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
+      room.put(items.pottedPlant(0.27, 0.46), x, 0, z, x)
     }
-    room.block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
-    for (let shelf = 0; shelf < 4; shelf++) {
-      room.block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
-      for (let book = 0; book < 8; book++) {
-        room.block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][book % 4],
-          -81.44, 0.55 + shelf * 0.5, 26.5 + book * 0.4, 0.14, 0.3, 0.18)
-      }
-    }
+    room.put(build.bookcase(4, 2.2, 0.4, '#8a5a3b', '#a9704a', ['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3']), -81.55, 0, 28.0, Math.PI / 2)
 
     // The elders: a noisy dining table, a tai chi class, a gossip ring, a tea
     // pourer, a fan-waver, a cheer leader and Bà Sáu waiting for her bánh mì.
@@ -978,17 +883,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // One resident shoves a zimmer frame around the room, two more stroll and
     // one keeps looping between the desk and the bookshelves.
     const zimmer = room.walker(-72.6, 25.2, 31.0, '#e8d27a', '#3c4148', 0.3, 0.0)
-    for (const side of [-1, 1]) {
-      const post = geometry.box('zimmer frame', side * 0.32, 0.5, 0.42, 0.05, 1.0, 0.05, residentMat('#cfe2f3'))
-      post.parent = zimmer
-      extra.push(post)
-      const bar = geometry.box('zimmer frame', side * 0.32, 0.98, 0.24, 0.05, 0.05, 0.42, residentMat('#cfe2f3'))
-      bar.parent = zimmer
-      extra.push(bar)
-    }
-    const zimmerBar = geometry.box('zimmer frame', 0, 0.98, 0.42, 0.69, 0.05, 0.05, residentMat('#cfe2f3'))
-    zimmerBar.parent = zimmer
-    extra.push(zimmerBar)
+    const frame = geometry.figure('zimmer frame', street.walkingFrame(), residents)
+    frame.parent = zimmer
+    extra.push(frame)
     room.walker(-68.0, 22.6, 31.8, '#cbe86b', '#3c4148', 0.34, 0.9)
     room.walker(-64.3, 23.0, 31.4, '#cfe2f3', '#5a4a63', 0.28, 2.7)
     room.walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
@@ -997,16 +894,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Chị bán chè pushes her cart along the street; Bin runs about on the kite field.
   {
     const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
-    const cartWood = residentMat('#c98a4b')
-    const canopy = residentMat('#e46f6f')
-    for (const mesh of [
-      geometry.box('che cart', 0, 0.5, 0.7, 0.9, 0.7, 1.3, cartWood),
-      geometry.box('che canopy', 0, 1.2, 0.7, 1.05, 0.1, 1.45, canopy),
-      geometry.box('che pot', 0, 0.95, 0.55, 0.5, 0.35, 0.5, residentMat('#d9d2c2')),
-    ]) {
-      mesh.parent = che
-      extra.push(mesh)
-    }
+    const cart = geometry.figure('che cart', street.cheCart(), residents)
+    cart.parent = che
+    extra.push(cart)
   }
   pathWalker(binPatrol.x0, binPatrol.z0, binPatrol.x1, binPatrol.z1, '#8fd0c0', '#3c4148', 0.8, 1.7)
 
@@ -1045,10 +935,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       Quaternion.RotationAxis(Vector3.Up(), yaw)
         .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
         .multiply(Quaternion.RotationAxis(alongDeck, roll))
+    const cuts = trackCuts(length)
     let index = 0
-    for (let s = 0; s < length; index++) {
-      // Shorter slabs where the deck twists, so the roll reads as a curve.
-      const step = Math.min(length - s, rollAt(s) || rollAt(s + 2) ? 1 : 2)
+    for (let s = 0; index < cuts.length - 1; index++) {
+      const step = cuts[index + 1] - s
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
@@ -1060,7 +950,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           directRibbon.part(hex, side, lift, w, h, d, along, step, start, end, a, b)
           return
         }
-        const mesh = meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
+        const mesh = squareBlock(meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain'), w, h, d)
         const positions = mesh.getVerticesData('position')!
         for (let i = 0; i < positions.length; i += 3) {
           const t = 0.5 + (positions[i + 2] + along) / step
@@ -1075,21 +965,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         VertexData.ComputeNormals(positions, mesh.getIndices()!, normals)
         mesh.setVerticesData('normal', normals)
       }
-      part('#303b49', 0, 0, streetHalfWidth * 2, 0.18, step)
-      part('#526070', 0, 0.095, streetHalfWidth * 2 - 0.4, 0.012, step)
-      for (const side of [-(streetHalfWidth - 0.18), streetHalfWidth - 0.18]) part('#fff4da', side, 0.1, 0.14, 0.012, step)
+      part('#070c15', 0, 0, streetHalfWidth * 2, 0.18, step)
+      if (!neonTrack) {
+        // A hair longer than its slab, so no dark line shows between two of them.
+        part('#526070', 0, 0.095, streetHalfWidth * 2 - 0.4, 0.012, step + 0.04)
+        for (const side of [-(streetHalfWidth - 0.18), streetHalfWidth - 0.18]) part('#fff4da', side, 0.1, 0.14, 0.012, step + 0.04)
+      }
       const dash = Math.min(step, 1.45 - s % 4)
-      if (dash > 0) part('#ffd478', 0, 0.11, 0.11, 0.012, dash, (dash - step) / 2)
+      if (!neonTrack && dash > 0) part('#ffd478', 0, 0.11, 0.11, 0.012, dash, (dash - step) / 2)
       // Kerbs only where the street bends sharply: alternating lime and cream
       // blocks at both edges, so a corner reads before the chair reaches it
       // instead of every slab carrying the detail.
       const bend = Math.abs(turnDelta(a.yaw, b.yaw))
-      if (bend > 0.16 && !rollAt(s) && !rollAt(s + step)) {
-        const kerbCount = Math.max(1, Math.round(step / 0.45))
+      if (!neonTrack && bend / step > 0.08 && !rollAt(s) && !rollAt(s + step)) {
+        const kerbCount = Math.max(1, Math.round(step / 0.5))
         const kerbStep = step / kerbCount
         for (let k = 0; k < kerbCount; k++) {
           const along = -step / 2 + (k + 0.5) * kerbStep
-          const hex = (k + index) % 2 === 0 ? '#d3f65a' : '#f4efe3'
+          const hex = Math.floor((s + (k + 0.5) * kerbStep) * 2) % 2 === 0 ? '#d3f65a' : '#f4efe3'
           for (const side of [-(streetHalfWidth - 0.15), streetHalfWidth - 0.15]) part(hex, side, 0.1, 0.24, 0.07, kerbStep * 0.96, along)
         }
       }
@@ -1098,16 +991,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // the sky track floats with no ground pillars at all, so nothing
       // stands in the streets, squares or gates below.
       if (a.y > 2.5) {
-        for (const side of [-(streetHalfWidth - 0.22), streetHalfWidth - 0.22]) part('#4b5f6d', side, -0.5, 0.36, 0.65, step)
+        for (const side of [-(streetHalfWidth - 0.22), streetHalfWidth - 0.22]) part('#08101c', side, -0.5, 0.36, 0.65, step)
         railParts += 2
       }
       // Low lime guard rails on the elevated ribbon: tall enough to read as
       // an edge, low enough that the road, racers and city beyond stay in view.
       if (elevated) {
         for (const side of [-streetHalfWidth, streetHalfWidth]) {
-          part('#253949', side, 0.23, 0.12, 0.28, step)
+          part('#0b1727', side, 0.23, 0.12, 0.28, step)
           // Shorter markers on the high spiral keep the horizon open.
-          if (s % 4 < 2) part('#d3f65a', side, 0.36, 0.135, 0.05, step * (a.y > 18 ? 0.48 : 0.8))
+          if (!neonTrack && s % 4 < 2) part('#d3f65a', side, 0.36, 0.135, 0.05, step * (a.y > 18 ? 0.48 : 0.8))
         }
         railParts += 2
       }
@@ -1144,9 +1037,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (const side of [-startBeaconOffset, startBeaconOffset]) {
         const x = at.x + perp.x * side
         const z = at.z + perp.z * side
-        geometry.box(`gp ${name} base`, x, at.y + 0.11, z, 0.46, 0.22, 0.46, dark)
-        geometry.box(`gp ${name} post`, x, at.y + 0.55, z, 0.18, 0.7, 0.18, dark)
-        lit.push(geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow))
+        geometry.shaped(`gp ${name} post`, x, at.y, z, turnedData([[0, 0], [0.24, 0], [0.24, 0.12], [0.2, 0.2], [0.1, 0.26], [0.085, 0.84], [0.13, 0.9], [0, 0.92]], 18), dark)
+        lit.push(geometry.shaped(`gp ${name} band`, x, at.y, z, turnedData([[0.09, 0.47], [0.118, 0.49], [0.118, 0.61], [0.09, 0.63]], 18), glow))
         lit.push(geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8))
       }
       raceLights.push(...lit)
@@ -1187,78 +1079,100 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     // Finish gantry over the arrival line: two posts on the deck edges, a
-    // crossbeam well above the chase camera, and a voxel chequered board.
-    // Everything is a block in `fillers` (no extra draw calls).
+    // crossbeam well above the chase camera, cloth flags and a chequered board.
+    // It all joins `fillers` (no extra draw calls).
     {
       const at = pointAt(0)
-      const quat = deckQuat(at.yaw, 0)
       const gantryHalf = streetHalfWidth + 0.85
-      const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
-        const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
-        meshBlock(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
+      const gantry = (pieces: Piece[]) => put(pieces, at.x, at.y, at.z, at.yaw)
+      const beam = (hex: string, y: number, r: number, deep: number) => items.bar(hex, [[-gantryHalf - 0.16, y, 0, deep, r], [gantryHalf + 0.16, y, 0, deep, r]], { sides: 16, square: 4, ends: 0.4 })
+      gantry([
+        ...[-gantryHalf, gantryHalf].flatMap((side) => [items.spun('#26343a', [[0, 0], [0.24, 0], [0.24, 0.08], [0.17, 0.14], [0.12, 0.3], [0.105, 4.6], [0.15, 4.78], [0, 4.8]], side, 0, 0, 18),
+          items.spun('#26343a', [[0, 5], [0.05, 5], [0.036, 6.2], [0.07, 6.24], [0.05, 6.32], [0, 6.35]], side, 0, 0, 12)]),
+        beam('#26343a', 4.9, 0.12, 0.13),
+      ])
+      raceTrim.push(geometry.item('race gantry trim', move([
+        ...[-gantryHalf, gantryHalf].flatMap((side) => [0.36, 2.45].map((y) => items.spun('#ff6f8f', [[0.1, y - 0.09], [0.145, y - 0.07], [0.155, y], [0.145, y + 0.07], [0.1, y + 0.09]], side, 0, 0, 18))),
+        beam('#ff6f8f', 5.06, 0.035, 0.14),
+      ], 0, 0, 0, at.yaw), at.x, at.y, at.z, residents))
+      // Two cloth flags fly outward, so the view through the gate stays clear.
+      const cells: Piece[] = []
+      for (const side of [-1, 1]) for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
+        cells.push({ hex: (row + col) % 2 ? '#13252a' : '#fff4da', shape: sheetData((u, v) => {
+          const out = (col + u) / 5, down = (row + v) / 3
+          return [side * (gantryHalf + 0.04 + out * 1.3), 6.2 - down * 0.78 - out * out * 0.12, Math.sin(out * 6.5 + down * 0.7) * 0.11 * out]
+        }, 4, 2, 0.02) })
       }
-      for (const side of [-gantryHalf, gantryHalf]) {
-        gantry('#26343a', side, 2.45, 0.22, 4.9, 0.22)
-        gantry('#ff6f8f', side, 0.36, 0.3, 0.12, 0.3)
-        gantry('#ff6f8f', side, 2.45, 0.26, 0.18, 0.26)
+      // The chequered board hangs from the beam on two hooks, 6 x 2 cells, kept well above the
+      // chase camera (which rides ~3.4 m over the deck) so driving under it never fills the view.
+      cells.push(build.panel('#13252a', roundedRect(2.34, 0.88, 0.12, 5), 0, 4.4, -0.035, 0.05), build.panel('#13252a', roundedRect(2.34, 0.88, 0.12, 5), 0, 4.4, 0.035, 0.05, [0, Math.PI, 0]))
+      for (const face of [0, Math.PI]) for (let row = 0; row < 2; row++) for (let col = 0; col < 6; col++) {
+        if ((row + col) % 2) cells.push(build.panel('#f4efe3', roundedRect(0.35, 0.35, 0.03, 2), (col - 2.5) * 0.36, 4.58 - row * 0.36, face ? -0.065 : 0.065, 0.03, [0, face, 0]))
       }
-      gantry('#26343a', 0, 4.9, gantryHalf * 2 + 0.22, 0.24, 0.26)
-      gantry('#ff6f8f', 0, 5.08, gantryHalf * 2 + 0.22, 0.06, 0.28)
-      // Outward flags keep the view through the gate clear.
-      for (const side of [-1, 1]) {
-        gantry('#26343a', side * gantryHalf, 5.62, 0.08, 1.24, 0.08)
-        for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
-          gantry((row + col) % 2 ? '#13252a' : '#fff4da', side * (gantryHalf + 0.17 + col * 0.26),
-            6.08 - row * 0.26, 0.26, 0.26, 0.06)
-        }
-      }
-      // Chequered board hanging from the beam, 6 x 2 cells, kept well above
-      // the chase camera (which rides ~3.4 m over the deck) so driving under
-      // it never fills the view.
-      for (let row = 0; row < 2; row++) {
-        for (let col = 0; col < 6; col++) {
-          gantry((row + col) % 2 ? '#f4efe3' : '#13252a', (col - 2.5) * 0.36, 4.66 - row * 0.36, 0.36, 0.36, 0.1)
-        }
-      }
+      gantry(cells)
     }
     // Single-section race: no sector gantries are drawn.
     // Paint the obstructed side in advance for each Forma 3D obstacle (the
     // 3D obstacle meshes themselves are mounted in rebuildRaceModelProps).
-    for (const rock of rockObstacles()) {
-      for (const distance of [12, 8, 4]) {
-        const at = rock.s - distance
-        const mark = pointAt(at)
-        const tilt = deckQuat(mark.yaw, pitchAt(at), rollAt(at))
-        const off = new Vector3(rock.lat, 0.135, 0).applyRotationQuaternion(tilt)
-        meshBlock('#ff7435', mark.x + off.x, mark.y + off.y, mark.z + off.z, 0.9, 0.025, 0.28, undefined, 'plain').rotationQuaternion = tilt
+    if (!neonTrack) {
+      for (const rock of rockObstacles()) {
+        for (const distance of [12, 8, 4]) {
+          const at = rock.s - distance
+          const mark = pointAt(at)
+          const tilt = deckQuat(mark.yaw, pitchAt(at), rollAt(at))
+          const off = new Vector3(rock.lat, 0.135, 0).applyRotationQuaternion(tilt)
+          meshBlock('#ff7435', mark.x + off.x, mark.y + off.y, mark.z + off.z, 0.9, 0.025, 0.28, undefined, 'plain').rotationQuaternion = tilt
+        }
       }
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
-    // One shared embossed disc geometry, matching the concentric wallet icon.
-    const coinMat = paint('gp coin', '#ffcf48', 0.18)
-    const disc = CreateCylinder('xu face', { diameter: 0.42, height: 0.075, tessellation: 12 }, scene)
-    const rim = CreateTorus('xu rim', { diameter: 0.39, thickness: 0.048, tessellation: 12 }, scene)
-    const stamp = CreateTorus('xu stamp', { diameter: 0.2, thickness: 0.038, tessellation: 12 }, scene)
-    rim.position.y = stamp.position.y = -0.041
-    for (const piece of [disc, rim, stamp]) {
-      const colors = new Float32Array(piece.getTotalVertices() * 4)
-      const tint = piece === stamp ? [0.55, 0.33, 0.15, 1] : piece === rim ? [1, 1, 1, 1] : [1, 0.78, 0.48, 1]
-      for (let v = 0; v < colors.length; v += 4) colors.set(tint, v)
-      piece.setVerticesData('color', colors)
+    let coinMat: StandardMaterial
+    let template: Mesh
+    const coinTilt = neonTrack ? Quaternion.Identity() : Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2)
+    const coinHeight = neonTrack ? 0.62 : 0.48
+    if (neonTrack) {
+      // Neon Circuit coin: angled Solar Gold ring around a bright pale-gold core.
+      coinMat = new StandardMaterial('gp coin neon', scene)
+      coinMat.diffuseColor = Color3.White()
+      coinMat.emissiveColor = Color3.FromHexString('#FFD54A').scale(0.42)
+      coinMat.specularColor = Color3.Black()
+      const ring = CreateTorus('xu ring', { diameter: 0.62, thickness: 0.11, tessellation: 28 }, scene)
+      ring.rotation.x = -0.38
+      const core = CreateSphere('xu core', { diameter: 0.34, segments: 12 }, scene)
+      core.scaling.y = 0.72
+      for (const piece of [ring, core]) {
+        const colors = new Float32Array(piece.getTotalVertices() * 4)
+        const tint = piece === core ? [1.0, 0.96, 0.80, 1] : [0.96, 0.76, 0.16, 1]
+        for (let v = 0; v < colors.length; v += 4) colors.set(tint, v)
+        piece.setVerticesData('color', colors)
+      }
+      template = Mesh.MergeMeshes([ring, core], true)!
+    } else {
+      // Legacy embossed disc, matching the concentric wallet icon when ?neon=off.
+      coinMat = paint('gp coin', '#ffcf48', 0.18)
+      const disc = CreateCylinder('xu face', { diameter: 0.42, height: 0.075, tessellation: 32 }, scene)
+      const rim = CreateTorus('xu rim', { diameter: 0.39, thickness: 0.048, tessellation: 32 }, scene)
+      const stamp = CreateTorus('xu stamp', { diameter: 0.2, thickness: 0.038, tessellation: 32 }, scene)
+      rim.position.y = stamp.position.y = -0.041
+      for (const piece of [disc, rim, stamp]) {
+        const colors = new Float32Array(piece.getTotalVertices() * 4)
+        const tint = piece === stamp ? [0.55, 0.33, 0.15, 1] : piece === rim ? [1, 1, 1, 1] : [1, 0.78, 0.48, 1]
+        for (let v = 0; v < colors.length; v += 4) colors.set(tint, v)
+        piece.setVerticesData('color', colors)
+      }
+      template = Mesh.MergeMeshes([disc, rim, stamp], true)!
     }
-    const template = Mesh.MergeMeshes([disc, rim, stamp], true)!
     template.material = coinMat
     template.isPickable = false
-    const upright = Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2)
     for (let i = 0; i < coinCount; i++) {
       const s = (length * i) / coinCount
       const p = pointAt(s)
       const orientation = deckQuat(p.yaw, pitchAt(s), rollAt(s))
-      const lift = new Vector3(0, 0.48, 0).applyRotationQuaternion(orientation)
+      const lift = new Vector3(0, coinHeight, 0).applyRotationQuaternion(orientation)
       const coin = i === 0 ? template : template.clone('gp coin')
       coin.position.set(p.x + lift.x, p.y + lift.y, p.z + lift.z)
-      coin.rotationQuaternion = orientation.multiply(upright)
+      coin.rotationQuaternion = orientation.multiply(coinTilt)
       coinMeshes.push(coin)
       gpStats.coins.push(s)
     }
@@ -1281,17 +1195,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const z = bedCz + Math.sin(x * 2.3) * (bedD - span - 2) / 2
       meshBlock('#c6ae80', x, sandTop + 0.008, z, 0.27, 0.02, span, undefined, 'plain').rotation.y = Math.sin(x) * 0.06
     }
-    // Stepped beach ramp: 1 m voxel steps from the seabed toe up to the
-    // quay top (y=0 at the land edge), the corridor the climb-out deck
-    // follows. Alternating tints make the steps read at speed.
-    {
-      let stepIndex = 0
-      for (let x = BEACH_RAMP.x0 + 0.5; x < BEACH_RAMP.x1; x += 1) {
-        const top = beachRampY(x)
-        const bottom = sandTop - 0.3
-        block(stepIndex++ % 2 ? '#c9b183' : '#bfa677', x, (top + bottom) / 2, (BEACH_RAMP.z0 + BEACH_RAMP.z1) / 2, 1.02, top - bottom, BEACH_RAMP.z1 - BEACH_RAMP.z0)
-      }
-    }
+    // The beach runs from the seabed's toe up to the quay (y = 0 at the land edge), the corridor
+    // the climb-out deck follows. Soft ripples across it make the slope read at speed.
+    put([{ hex: '#c9b183', shape: sheetData((u, v) => { const x = BEACH_RAMP.x0 + u * (BEACH_RAMP.x1 - BEACH_RAMP.x0); return [x, beachRampY(x) - 0.15 + Math.sin(x * 3.1 + Math.sin(v * 9) * 0.8) * 0.02, BEACH_RAMP.z1 - v * (BEACH_RAMP.z1 - BEACH_RAMP.z0)] }, Math.round((BEACH_RAMP.x1 - BEACH_RAMP.x0) * 3), 10, 0.3) },
+      ...Array.from({ length: Math.floor((BEACH_RAMP.x1 - BEACH_RAMP.x0) / 2) }, (_, i) => ({ hex: '#bfa677', shape: sheetData((u, v) => { const x = BEACH_RAMP.x0 + 0.6 + i * 2 + u * 0.7 * Math.sin(Math.PI * (0.08 + v * 0.84)) + Math.sin(v * 9 + i) * 0.18; return [x, beachRampY(x) + 0.012, BEACH_RAMP.z1 - 0.4 - v * (BEACH_RAMP.z1 - BEACH_RAMP.z0 - 0.8)] }, 3, 14, 0.02) }))], 0, 0, 0)
     // Track-relative scatter (rocks, shells, starfish) kept clear of the
     // ribbon: positions at least 3.2 m from every underwater sample.
     const uwTrackPts: { x: number; z: number }[] = []
@@ -1305,25 +1212,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const x = SEABED_RECT.x0 + 2 + scatterRnd(i, 1) * (bedW - 4)
       const z = SEABED_RECT.z0 + 2 + scatterRnd(i, 2) * (bedD - 4)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.9)) continue
-      const rock = meshBlock(i % 3 ? '#8a8378' : '#6f6a61', x, sandTop + 0.22, z, 0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.6)
-      rock.rotation.y = scatterRnd(i, 6) * Math.PI
+      put(items.boulder(0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.7, i % 3 ? '#8a8378' : '#6f6a61', i), x, sandTop, z, scatterRnd(i, 6) * Math.PI)
     }
     for (let i = 0; i < 14; i++) {
       const x = SEABED_RECT.x0 + 3 + scatterRnd(i + 40, 1) * (bedW - 6)
       const z = SEABED_RECT.z0 + 3 + scatterRnd(i + 40, 2) * (bedD - 6)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.6)) continue
-      const shell = meshBlock(i % 2 ? '#f4efe3' : '#f2c4ce', x, sandTop + 0.05, z, 0.24, 0.09, 0.2)
-      shell.rotation.y = scatterRnd(i + 40, 3) * Math.PI
+      put(items.shell(0.15, i % 2 ? '#f4efe3' : '#f2c4ce'), x, sandTop, z, scatterRnd(i + 40, 3) * Math.PI)
     }
     for (let i = 0; i < 6; i++) {
       const x = SEABED_RECT.x0 + 6 + scatterRnd(i + 80, 1) * (bedW - 12)
       const z = SEABED_RECT.z0 + 5 + scatterRnd(i + 80, 2) * (bedD - 10)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.8)) continue
-      block('#ff8c42', x, sandTop + 0.06, z, 0.3, 0.1, 0.3)
-      for (const a of [0.4, 2.5, 4.6]) {
-        const arm = meshBlock('#ffa53c', x + Math.cos(a) * 0.34, sandTop + 0.05, z + Math.sin(a) * 0.34, 0.42, 0.08, 0.16)
-        arm.rotation.y = -a
-      }
+      put(items.starfish(0.42), x, sandTop, z, scatterRnd(i + 80, 3) * 6)
     }
     // Animated plant/anemone builders: pivot nodes at the sand so the
     // sway/pulse rotations bend from the base instead of spinning.
@@ -1333,29 +1234,23 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (!m) { m = paint(`uw ${hex}`, hex); plantMats.set(hex, m) }
       return m
     }
+    // One mesh for each creature or moving part of one.
+    const seaMat = plantMat('#ffffff')
+    const sea = (pieces: readonly Piece[], parent: TransformNode, name: string) => {
+      const mesh = geometry.figure(name, pieces, seaMat)
+      mesh.parent = parent
+      return mesh
+    }
     const makePlant = (x: number, z: number, height: number, hex: string, phase: number) => {
       const node = new TransformNode('uw plant', scene)
       node.position.set(x, sandTop, z)
-      const blades = 1 + Math.floor(scatterRnd(Math.round(x * 10 + z), 7) * 2)
-      for (let b = 0; b < blades; b++) {
-        const bx = (b - (blades - 1) / 2) * 0.22
-        for (let seg = 0; seg < 3; seg++) {
-          const h = height / 3
-          const part = geometry.box('uw plant part', bx + seg * seg * 0.05, h * (seg + 0.5), (seg % 2 ? 0.06 : -0.04) * seg, 0.15, h, 0.15, plantMat(seg % 2 ? hex : '#5c9a62'))
-          part.parent = node
-        }
-      }
+      sea(items.kelp(height, hex, phase % 6), node, 'uw plant part')
       uwPlants.push({ node, phase, amp: 0.05 + scatterRnd(Math.round(x), 8) * 0.05 })
     }
     const makeAnemone = (x: number, z: number, hex: string, phase: number) => {
       const node = new TransformNode('uw anemone', scene)
       node.position.set(x, sandTop, z)
-      const base = geometry.box('uw anemone base', 0, 0.18, 0, 0.52, 0.36, 0.52, plantMat(hex))
-      base.parent = node
-      for (const [tx, tz] of [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]] as const) {
-        const tip = geometry.box('uw anemone tip', tx, 0.48, tz, 0.16, 0.28, 0.16, plantMat('#f4efe3'))
-        tip.parent = node
-      }
+      sea(items.anemone(hex), node, 'uw anemone')
       uwAnemones.push({ node, phase })
     }
     const ruinX = 20
@@ -1371,12 +1266,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cz = p.z + perp.z * side * (streetHalfWidth + 2.0 + jitter)
       if (!clearOfTrack(cx, cz, streetHalfWidth + 2.0)) continue
       const floorY = sandTop
-      // Coral stack: three shrinking coloured blocks on the sand. In the
-      // shallows near the shore the stacks come denser (a twin head).
+      // Branching coral, brain coral and tube sponges take turns on the sand.
       const tint = coralTints[Math.floor(s / 6) % coralTints.length]
-      block(tint, cx, floorY + 0.3, cz, 0.9, 0.6, 0.9)
-      block(tint, cx + 0.15, floorY + 0.85, cz - 0.1, 0.62, 0.55, 0.62)
-      block('#f4efe3', cx - 0.08, floorY + 1.3, cz + 0.06, 0.36, 0.4, 0.36)
+      const kind = Math.floor(s / 6) % 3, paler = coralTints[(Math.floor(s / 6) + 2) % coralTints.length]
+      put(kind === 0 ? items.branchCoral(tint, s) : kind === 1 ? items.domeCoral(0.5, tint) : items.tubeSponge(1.05, tint), cx, floorY, cz, s, 1.2)
+      put(kind === 1 ? items.branchCoral(paler, s + 2) : items.domeCoral(0.3, paler), cx + 0.62, floorY, cz - 0.3, s * 2, 0.8)
       // Swaying kelp and grass beside the coral; pulsing anemones on some.
       makePlant(cx + perp.x * 1.2, cz + perp.z * 1.2, 2.1, '#3f7f4f', s * 12.9898)
       makePlant(cx - perp.x * 0.9, cz - perp.z * 0.9, 1.1, '#5c9a62', s * 7.3 + 2)
@@ -1387,10 +1281,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // from the player's chair when it passes (updateUnderwaterFx).
     const makeFish = (hex: string) => {
       const node = new TransformNode('uw fish', scene)
-      const body = geometry.box('uw fish body', 0, 0, 0, 0.34, 0.3, 0.95, plantMat(hex))
-      body.parent = node
-      const tail = geometry.box('uw fish tail', 0, 0, -0.62, 0.14, 0.5, 0.4, plantMat(hex))
-      tail.parent = node
+      node.setEnabled(false)
+      sea(move(items.fishBody(hex), 0, 0, 0, 0, 1.15), node, 'uw fish body')
+      const tail = sea(move(items.fishTail(shade(hex, 0.8)), 0, 0, 0, 0, 1.15), node, 'uw fish tail')
+      tail.position.z = -0.4
       return { node, tail }
     }
     const schoolDefs = [
@@ -1414,54 +1308,30 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // A ray gliding a wide circle inside the exploration loop, wings flapping.
     {
       const node = new TransformNode('uw ray', scene)
-      const body = geometry.box('uw ray body', 0, 0, 0, 1.3, 0.14, 1.7, plantMat('#7d8fa3'))
-      body.parent = node
-      const wingL = geometry.box('uw ray wing', -1.05, 0, -0.1, 1.5, 0.08, 0.85, plantMat('#8fa5ba'))
-      wingL.parent = node
-      const wingR = geometry.box('uw ray wing', 1.05, 0, -0.1, 1.5, 0.08, 0.85, plantMat('#8fa5ba'))
-      wingR.parent = node
-      const tail = geometry.box('uw ray tail', 0, 0, -1.7, 0.09, 0.09, 1.9, plantMat('#7d8fa3'))
-      tail.parent = node
+      sea(items.rayBody(), node, 'uw ray body')
+      const wingL = sea(items.mirrored(items.rayWing()), node, 'uw ray wing')
+      wingL.position.x = -0.4
+      const wingR = sea(items.rayWing(), node, 'uw ray wing')
+      wingR.position.x = 0.4
       uwRay = { node, wingL, wingR }
     }
     // A slow turtle circling south of the exit run.
     {
       const node = new TransformNode('uw turtle', scene)
-      const shell = geometry.box('uw turtle shell', 0, 0.2, 0, 0.95, 0.4, 1.2, plantMat('#5c7a45'))
-      shell.parent = node
-      const top = geometry.box('uw turtle top', 0, 0.45, 0, 0.6, 0.18, 0.8, plantMat('#7a9a5c'))
-      top.parent = node
-      const head = geometry.box('uw turtle head', 0, 0.22, 0.85, 0.34, 0.3, 0.4, plantMat('#7a9a5c'))
-      head.parent = node
-      for (const [fx, fz] of [[-0.62, 0.4], [0.62, 0.4], [-0.62, -0.45], [0.62, -0.45]] as const) {
-        const flip = geometry.box('uw turtle flipper', fx, 0.08, fz, 0.3, 0.1, 0.42, plantMat('#5c7a45'))
-        flip.parent = node
-      }
+      sea(items.turtle(), node, 'uw turtle')
       uwTurtle = node
     }
     // Pulsing jellyfish drifting off the ribbon.
     for (const [jx, jy, jz, phase] of [[12, -3.6, 58, 0], [-26, -3.8, 60, 2.1], [-30, -3.8, 47, 4.2]] as const) {
       const node = new TransformNode('uw jellyfish', scene)
-      const dome = geometry.ball('uw jelly dome', 0, 0.18, 0, 0.72, 0.55, 0.72, plantMat('#f2a7d8'), 8)
-      dome.parent = node
-      for (const [tx, tz] of [[0.2, 0.1], [-0.18, 0.12], [0.05, -0.2], [-0.1, -0.08]] as const) {
-        const tent = geometry.box('uw jelly tentacle', tx, -0.35, tz, 0.09, 0.7, 0.09, plantMat('#e88bc4'))
-        tent.parent = node
-      }
+      sea(items.jellyfish(), node, 'uw jellyfish')
       node.position.set(jx, jy, jz)
       uwJellies.push({ node, cx: jx, cy: jy, cz: jz, r: 1.5, phase })
     }
     // Crabs on the sand: they sidestep away from the chair (update loop).
     for (const [hx, hz] of [[-28, 52], [20, 58], [-30, 45], [26, 68]] as const) {
       const node = new TransformNode('uw crab', scene)
-      const body = geometry.box('uw crab body', 0, 0.14, 0, 0.52, 0.2, 0.4, plantMat('#e07a4a'))
-      body.parent = node
-      for (const sideSign of [-1, 1]) {
-        const claw = geometry.box('uw crab claw', sideSign * 0.34, 0.16, 0.3, 0.2, 0.18, 0.3, plantMat('#c65f33'))
-        claw.parent = node
-        const leg = geometry.box('uw crab leg', sideSign * 0.36, 0.07, -0.05, 0.3, 0.08, 0.12, plantMat('#c65f33'))
-        leg.parent = node
-      }
+      sea(items.crab(), node, 'uw crab')
       node.position.set(hx, sandTop + 0.02, hz)
       uwCrabs.push({ node, hx, hz, x: hx, z: hz })
     }
@@ -1470,22 +1340,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const anchor = new TransformNode('uw anchor', scene)
       anchor.position.set(8, sandTop + 0.05, 56)
       anchor.rotation.set(0, 0.7, 0.1)
-      const iron = plantMat('#4a4f57')
-      const addPart = (x: number, y: number, z: number, w: number, h: number, d: number, rz = 0) => {
-        const part = geometry.box('uw anchor part', x, y, z, w, h, d, iron)
-        part.rotation.z = rz
-        part.parent = anchor
-        return part
-      }
-      addPart(0, 1.15, 0, 0.27, 2.3, 0.27)
-      addPart(0, 2.05, 0, 1.5, 0.22, 0.22)
-      addPart(-0.8, 0.5, 0, 1.6, 0.22, 0.22, -0.72)
-      addPart(0.8, 0.5, 0, 1.6, 0.22, 0.22, 0.72)
-      addPart(-1.5, 0.85, 0, 0.7, 0.65, 0.14, -0.45)
-      addPart(1.5, 0.85, 0, 0.7, 0.65, 0.14, 0.45)
+      sea(items.anchor(), anchor, 'uw anchor')
       for (let i = 0; i < 7; i++) {
-        const link = meshBlock('#565c64', 9.2 + i * 0.42, sandTop + 0.09, 56.6 - i * 0.16, 0.24, 0.12, 0.24)
-        link.rotation.y = i * 0.8
+        // Chain links lie flat and stand up by turns.
+        put([{ hex: '#565c64', shape: placed(ringData(0.15, 0.04, 14), 0, 0, 0, [i % 2 ? Math.PI / 2 : 0, 0, 0]) }], 8.6 + i * 0.27, sandTop + (i % 2 ? 0.14 : 0.05), 56.5 - i * 0.1, 0.35)
       }
     }
     // Landmark: a broken underwater temple ruin inside the far loop -
@@ -1497,16 +1355,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const stoneDark = '#6f8a90'
       // Broken two-layer platform, a few slabs missing.
       for (const [ox, oz, skip] of [[-3, -2, false], [-1, -2, true], [1, -2, false], [3, -2, false], [-3, 0, false], [-1, 0, false], [1, 0, true], [3, 0, false], [-3, 2, false], [-1, 2, false], [1, 2, false], [3, 2, true]] as const) {
-        if (!skip) block(ox % 2 ? stoneDark : stone, ruinX + ox * 1.6, sandTop + 0.2, ruinZ + oz * 1.6, 1.55, 0.4, 1.55)
+        if (!skip) put([build.layer(ox % 2 ? stoneDark : stone, flagstone(3.0, 2.9, ox * 1.7 + oz, 26), 0, 0.2, 0, 0.42)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
       }
       for (const [ox, oz, skip] of [[-2, -1, false], [0, -1, false], [2, -1, true], [-2, 1, false], [0, 1, false], [2, 1, false]] as const) {
-        if (!skip) block(stone, ruinX + ox * 1.6, sandTop + 0.55, ruinZ + oz * 1.6, 1.5, 0.3, 1.5)
+        if (!skip) put([build.layer(stone, flagstone(2.3, 2.2, ox + oz * 2.3, 24), 0, 0.55, 0, 0.32)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
       }
       const column = (cx: number, cz: number, blocksHigh: number) => {
         for (let b = 0; b < blocksHigh; b++) {
-          block(b % 2 ? stoneDark : stone, cx, sandTop + 0.7 + b * 0.85, cz, 0.9, 0.85, 0.9)
+          put(items.columnDrum(0.46, 0.85, b % 2 ? stoneDark : stone), cx, sandTop + 0.275 + b * 0.85, cz)
         }
-        block(stoneDark, cx, sandTop + 0.45, cz, 1.3, 0.3, 1.3)
+        put([build.columnFoot(stoneDark, 0.72, 0.42)], cx, sandTop + 0.25, cz)
       }
       column(ruinX - 3, ruinZ - 2, 4)
       column(ruinX + 3.5, ruinZ - 1.5, 4)
@@ -1515,26 +1373,23 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // Lintel stones stepping between the two tall columns.
       for (let i = 0; i <= 6; i++) {
         const t = i / 6
-        block(stone, ruinX - 3 + t * 6.5, sandTop + 4.35, ruinZ - 2 + t * 0.5, 1.05, 0.55, 0.95)
+        put([items.bar(i % 2 ? stoneDark : stone, [[-0.5, 0, 0, 0.44, 0.25], [0, 0.03, 0, 0.47, 0.28], [0.5, 0, 0, 0.44, 0.25]], { sides: 12, square: 3.5, ends: 0.25 })], ruinX - 3 + t * 6.5, sandTop + 3.92, ruinZ - 2 + t * 0.5, -0.08)
       }
       // Fallen column drums on the sand beside the platform.
       for (let i = 0; i < 3; i++) {
-        const drum = meshBlock(stoneDark, ruinX - 1 + i * 1.1, sandTop + 0.45, ruinZ + 4.6 - i * 0.5, 0.85, 0.85, 0.85)
-        drum.rotation.y = i * 0.7
+        put(items.columnDrum(0.43, 0.85, stoneDark).map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 0.43, 0, [Math.PI / 2, 0, 0]) })), ruinX - 1 + i * 1.1, sandTop, ruinZ + 4.6 - i * 0.5, i * 0.7)
       }
       // Glowing lantern blocks on the platform corners.
       for (const [ox, oz] of [[-3.6, -2.6], [3.9, -2.2], [-3.6, 2.6], [2.2, 2.8]] as const) {
-        block('#bdf3ff', ruinX + ox, sandTop + 0.95, ruinZ + oz, 0.42, 0.42, 0.42, windows)
+        shine([items.pebble('#bdf3ff', 0, 0, 0, 0.4, 0.44, 0.4)], ruinX + ox, sandTop + 0.97, ruinZ + oz)
+        put(items.lanternCage(0.24, 0.5), ruinX + ox, sandTop + 0.72, ruinZ + oz)
       }
       // Paired fans frame the arch and broken platform.
       for (const [dx, dz] of [[-5, -4.6], [4, -4.6], [6, 1], [-2, 5.2]]) {
         const x = ruinX + dx, z = ruinZ + dz
         if (!clearOfTrack(x, z, streetHalfWidth + 2.2)) continue
-        for (const side of [-1, 1]) {
-          const height = side === 1 ? 1.1 : 0.65
-          block(side === 1 ? '#ff7f9c' : '#ff9a5c', x + side * 0.32, sandTop + height / 2, z, 0.5, height, 0.55)
-          block('#ffd6b4', x + side * 0.32, sandTop + height, z, 0.62, 0.16, 0.65)
-        }
+        put(items.tubeSponge(1.2, '#ff7f9c'), x + 0.3, sandTop, z, dx)
+        put(items.branchCoral('#ff9a5c', dz), x - 0.45, sandTop, z)
       }
       // Kelp forest taller than the ribbon-side plants, off the track.
       for (const [kx, kz, kh] of [[ruinX - 5.5, ruinZ - 4, 3.6], [ruinX + 5, ruinZ + 4, 4.0], [ruinX - 4, ruinZ + 5.5, 3.2], [ruinX + 5.5, ruinZ - 3.5, 3.4], [ruinX - 6, ruinZ + 1, 2.8]] as const) {
@@ -1622,8 +1477,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         console.warn(`Grand Prix track validation: ${errors.length} error(s)`)
         for (const e of errors.slice(0, 40)) {
           console.warn(`  ${e.message}`)
-          const marker = meshBlock('#ff2a2a', e.x, e.y + 0.5, e.z, 0.7, 0.7, 0.7)
-          marker.isPickable = false
+          put([items.pebble('#ff2a2a', 0, 0, 0, 0.7, 0.7, 0.7)], e.x, e.y + 0.5, e.z, 0)
         }
       }
     }
@@ -1637,8 +1491,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const hairpin = pointAt(hairpinS)
     const hairpinPerp = { x: Math.cos(hairpin.yaw), z: -Math.sin(hairpin.yaw) }
     for (const side of [-1.6, 1.6]) {
-      block('#ff6f8f', hairpin.x + hairpinPerp.x * side, hairpin.y + 1.2, hairpin.z + hairpinPerp.z * side, 0.12, 2.4, 0.12)
-      block('#ffdc79', hairpin.x + hairpinPerp.x * side, hairpin.y + 2.4, hairpin.z + hairpinPerp.z * side, 0.3, 0.2, 0.3)
+      put([items.spun('#ff6f8f', [[0, 0], [0.09, 0], [0.06, 0.15], [0.045, 2.35], [0, 2.35]]), items.pebble('#ffdc79', 0, 2.42, 0, 0.2, 0.2, 0.2), ...move(street.wavingFlag('#ffdc79', 0.62, 0.42, 0.9, side), 0.03, 2.3, 0)], hairpin.x + hairpinPerp.x * side, hairpin.y, hairpin.z + hairpinPerp.z * side)
     }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts })
@@ -1719,21 +1572,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const fx = cityRoundabout.x
     const fz = cityRoundabout.z
-    const basin = '#c6b79f'
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2
-      block(basin, fx + Math.cos(a) * 1.34, 0.26, fz + Math.sin(a) * 1.34, 0.52, 0.52, 0.52)
-    }
-    block('#aeb39f', fx, 0.3, fz, 2.25, 0.05, 2.25)
-    block(water, fx, 0.34, fz, 2.1, 0.03, 2.1)
-    block('#a99a80', fx, 0.66, fz, 0.72, 1.0, 0.72)
-    block('#d5c8b0', fx, 1.2, fz, 1.35, 0.16, 1.35)
-    block(water, fx, 1.3, fz, 1.15, 0.03, 1.15)
-    block('#bfe9ef', fx, 1.62, fz, 0.16, 0.55, 0.16, windows)
-    block('#a9dfe8', fx, 1.98, fz, 0.26, 0.16, 0.26, windows)
-    for (const [dx, dz] of [[-0.55, 0.4], [0.6, 0.35], [0.15, -0.62]] as const) {
-      block('#a9dfe8', fx + dx, 1.52, fz + dz, 0.12, 0.3, 0.12, windows)
-    }
+    const { stone: body, water: jets } = street.fountain('#c6b79f', '#a99a80', '#d5c8b0', water)
+    put(body, fx, 0, fz)
+    shine(jets, fx, 0, fz)
   }
 
   // Notice board with the weekly programme and a small roof.
@@ -1741,20 +1582,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const b = cityProps.noticeBoard
     const x = (b.x0 + b.x1) / 2
     const z = (b.z0 + b.z1) / 2
-    block('#6b4b32', x, 0.55, z, 0.14, 1.1, 0.14)
-    block('#6b4b32', x, 0.55, z, 0.14, 1.1, 0.14)
-    block('#8a5a3b', x, 1.3, z, b.x1 - b.x0, 0.96, 0.08)
-    block('#f2e6cf', x, 1.3, z - 0.06, b.x1 - b.x0 - 0.12, 0.8, 0.03)
-    for (let paper = 0; paper < 3; paper++) {
-      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], x - 0.66 + paper * 0.66, 1.44, z - 0.085, 0.5, 0.36, 0.02)
-    }
-    block(teal, x, 1.86, z, b.x1 - b.x0 + 0.14, 0.1, 0.24)
+    for (const side of [-1, 1]) put(street.post('#6b4b32', 1.8, 0.055), x + side * (b.x1 - b.x0) * 0.42, 0, z + 0.05)
+    put(build.noticeBoard(b.x1 - b.x0, 0.96, '#8a5a3b', '#f2e6cf', ['#d9efb0', '#ffe3a8', '#cfe2f3'], 0.5, 0.42), x, 1.3, z - 0.03, Math.PI)
+    put(street.boardRoof(b.x1 - b.x0 + 0.2, 0.46, teal), x, 1.82, z)
+    for (let pin = 0; pin < 3; pin++) put([items.pebble('#d34b3f', 0, 0, 0, 0.045, 0.045, 0.035, undefined, 7)], x - 0.66 + pin * 0.66, 1.59, z - 0.1)
   }
 
   // Flagpole with a small pennant.
-  block('#ded6c6', cityProps.flag.x0 + 0.16, 2.05, cityProps.flag.z0 + 0.16, 0.09, 4.1, 0.09)
-  block('#d34b3f', cityProps.flag.x0 + 0.5, 3.72, cityProps.flag.z0 + 0.16, 0.72, 0.42, 0.05)
-  block('#e8b23f', cityProps.flag.x0 + 0.5, 3.3, cityProps.flag.z0 + 0.16, 0.48, 0.4, 0.05)
+  put(street.flagPole(4.1), cityProps.flag.x0 + 0.16, 0, cityProps.flag.z0 + 0.16)
+  put(street.wavingFlag('#d34b3f', 0.86, 0.46, 0.25), cityProps.flag.x0 + 0.18, 3.98, cityProps.flag.z0 + 0.16)
+  put(street.wavingFlag('#e8b23f', 0.6, 0.4, 0.25, 1), cityProps.flag.x0 + 0.18, 3.46, cityProps.flag.z0 + 0.16)
 
   // --- Viện dưỡng lão Bình Minh: the landmark at the end of the street ---
   const home = nursingHome
@@ -1767,7 +1604,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const roofY = lobbyH + (home.floors - 1) * floorH + 1.1
   const nursingShell = cityEnterables.find((entry) => entry.id === 'nursing')!
   // Ground-floor lobby is hollow and enterable; the upper floors stay a solid mass.
-  block('#d8c8a8', homeX, 0.04, homeZ, homeW - 0.2, 0.08, homeD - 0.2)
+  block('#d8c8a8', homeX, -0.03, homeZ, homeW - 0.2, 0.1, homeD - 0.2)
   for (const wall of nursingShell.walls) {
     block(plaster, (wall.x0 + wall.x1) / 2, lobbyH / 2, (wall.z0 + wall.z1) / 2,
       wall.x1 - wall.x0, lobbyH, wall.z1 - wall.z0)
@@ -1783,20 +1620,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#e2cba4', homeX, lobbyH + floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
   }
   block(teal, homeX, roofY + 0.08, homeZ, homeW + 0.38, 0.2, homeD + 0.38)
-  // Stepped terracotta roof with a ridge and two vents.
-  for (let step = 0; step < 4; step++) {
-    const shrink = step * 0.9
-    block(step % 2 ? '#a8463a' : terracotta, homeX, roofY + 0.32 + step * 0.42,
-      homeZ, homeW + 0.3 - shrink, 0.44, homeD + 0.3 - shrink)
-  }
-  block('#8f3b31', homeX, roofY + 1.98, homeZ, 0.5, 0.34, 0.5)
-  block('#8d9aa8', homeX + 1.3, roofY + 2.45, homeZ - 2.1, 0.8, 1.0, 0.8)
-  block('#5f6c79', homeX + 1.3, roofY + 2.98, homeZ - 2.1, 0.9, 0.12, 0.9)
+  // A tiled terracotta roof with two vents.
+  put(hipRoof(homeW + 0.4, homeD + 0.4, 1.9, terracotta), homeX, roofY + 0.2, homeZ)
+  put([items.spun('#8d9aa8', [[0, 0], [0.36, 0], [0.34, 1.2], [0, 1.2]], 0, 0, 0, 18), items.spun('#5f6c79', [[0, 1.3], [0.5, 1.3], [0.46, 1.36], [0.1, 1.52], [0, 1.53]], 0, 0, 0, 18), ...[0, 2.1, 4.2].map((a) => items.bar('#5f6c79', [[Math.cos(a) * 0.3, 1.15, Math.sin(a) * 0.3, 0.025], [Math.cos(a) * 0.3, 1.34, Math.sin(a) * 0.3, 0.025]], { sides: 6 }))], homeX + 1.3, roofY + 1.2, homeZ - 2.1)
   // Rooftop terrace rail and planters on the east edge.
-  block('#7f8f89', home.x1 - 0.32, roofY + 0.62, homeZ, 0.1, 0.72, homeD - 0.8)
+  put(railing(homeD - 0.8, '#7f8f89', 0.98), home.x1 - 0.32, roofY + 0.1, homeZ, Math.PI / 2)
   for (const z of [home.z0 + 1.5, homeZ - 1.4, homeZ + 1.8, home.z1 - 1.5]) {
-    block('#b06a4a', home.x1 - 0.85, roofY + 0.62, z, 0.7, 0.34, 0.7)
-    block(leafMid, home.x1 - 0.85, roofY + 0.88, z, 0.5, 0.24, 0.5)
+    put(street.planter(0.8, 0.7), home.x1 - 0.85, roofY + 0.3, z)
   }
 
   const doorZ = home.doorZ
@@ -1808,91 +1638,76 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let column = 0; column < columns; column++) {
       const z = home.z0 + 1.55 + column * ((homeD - 3.1) / (columns - 1))
       if (floor === 0 && Math.abs(z - doorZ) < home.doorHalf + 1.25) continue
-      block('#2f3a44', faceX + 0.02, y, z, 0.06, 1.42, 1.02)
-      block(lit, faceX + 0.07, y, z, 0.05, 1.2, 0.82, windows)
-      block(ochre, faceX + 0.1, y + 0.79, z, 0.11, 0.12, 1.12)
-      block(ochre, faceX + 0.11, y - 0.79, z, 0.14, 0.12, 1.12)
+      put(build.sash(0.86, 1.24, '#2f3a44', ochre), faceX, y, z, Math.PI / 2)
+      shine([build.pane(lit, 0.86, 1.24)], faceX, y, z, Math.PI / 2)
     }
     if (floor > 0) {
-      block('#cdbfa8', faceX + 0.46, y - 1.16, homeZ, 0.92, 0.14, homeD - 1.4)
-      block(teal, faceX + 0.9, y - 0.68, homeZ, 0.08, 0.1, homeD - 1.4)
-      for (let z = home.z0 + 1.0; z <= home.z1 - 1.0; z += 1.1) {
-        block(teal, faceX + 0.9, y - 0.9, z, 0.06, 0.3, 0.06)
-      }
+      put(build.balcony(homeD - 1.4, 0.95, '#cdbfa8', teal), faceX, y - 1.09, homeZ, Math.PI / 2)
     }
   }
-  // Entrance: porch, steps, an open doorway, canopy and the name board.
+  // Windows on the long street sides too, dark or lit by turns, and rain pipes at the corners.
   for (const side of [-1, 1]) {
-    block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
+    for (let floor = 0; floor < home.floors; floor++) for (let i = 0; i < 7; i++) {
+      const [x, y, z] = [home.x0 + 1.7 + i * (homeW - 3.4) / 6, floor === 0 ? 2.2 : lobbyH + (floor - 1) * floorH + 1.7, homeZ + side * homeD / 2]
+      put(build.sash(0.95, 1.24, '#2f3a44', ochre), x, y, z, side > 0 ? 0 : Math.PI)
+      if ((i * 3 + floor + (side > 0 ? 1 : 0)) % 4) shine([build.pane(lit, 0.95, 1.24)], x, y, z, side > 0 ? 0 : Math.PI)
+      else put([build.pane('#5f7f8c', 0.95, 1.24)], x, y, z, side > 0 ? 0 : Math.PI)
+    }
+    for (const x of [home.x0 + 0.5, home.x1 - 0.5]) put(build.downpipe(roofY - 0.1, '#cdbfa8'), x, 0, homeZ + side * homeD / 2, side > 0 ? 0 : Math.PI)
   }
-  block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
+  // Entrance: porch, steps, an open doorway, canopy and the name board.
+  for (const side of [-1, 1]) put([items.bar('#3a4744', [[0, 0, 0, 0.08, 0.07], [0, 2.8, 0, 0.08, 0.07]], { sides: 10, square: 4, ends: 0 })], faceX + 0.04, 0, doorZ + side * (home.doorHalf + 0.06))
+  put([items.bar('#3a4744', [[0, 0, -home.doorHalf - 0.12, 0.08, 0.12], [0, 0, home.doorHalf + 0.12, 0.08, 0.12]], { sides: 10, square: 4, ends: 0.1 })], faceX + 0.04, 2.76, doorZ)
   // Transom above the door: fills the wall gap from the lintel to the ceiling.
   block(plaster, home.x1 - 0.15, (lobbyH + 2.88) / 2, doorZ, 0.3, lobbyH - 2.88, home.doorHalf * 2 - 0.2)
   // Door leaf swung open against the inner wall, so the lobby entrance reads as open.
-  block('#8a6b4f', faceX - 0.45, 1.3, doorZ - home.doorHalf - 0.03, 0.9, 2.2, 0.06)
-  block('#caa06a', faceX - 0.82, 1.35, doorZ - home.doorHalf - 0.07, 0.18, 0.18, 0.04)
-  for (const side of [-1, 1]) {
-    block(plasterWarm, faceX + 0.72, 1.5, doorZ + side * (home.doorHalf + 0.55), 1.44, 3.0, 0.34)
-    block(teal, faceX + 1.5, 3.12, doorZ + side * (home.doorHalf + 0.55), 0.16, 0.22, 0.42)
-  }
-  block(plasterWarm, faceX + 0.72, 3.22, doorZ, 1.5, 0.24, home.doorHalf * 2 + 1.7)
-  block(teal, faceX + 1.44, 3.34, doorZ, 0.16, 0.2, home.doorHalf * 2 + 1.8)
-  block(stone, faceX + 0.34, 0.09, doorZ, 0.7, 0.18, home.doorHalf * 2 + 1.3)
-  block(stone, faceX + 0.62, 0.19, doorZ, 0.5, 0.16, home.doorHalf * 2 + 0.9)
-  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 0.2, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
+  put(build.doorLeaf(0.9, 2.4, '#8a6b4f', '#caa06a', -1), faceX - 0.45, 0, doorZ - home.doorHalf - 0.03)
+  // The porch: four round columns carry a slab with a moulded edge, over two worn steps.
+  for (const side of [-1, 1]) for (const out of [0.24, 1.26]) put(build.column(0.15, 3.12, plasterWarm, teal), faceX + out, 0, doorZ + side * (home.doorHalf + 0.55))
+  put([build.layer(plasterWarm, roundedRect(1.5, home.doorHalf * 2 + 1.7, 0.18, 4), 0, 0, 0, 0.24), build.layer(teal, roundedRect(1.66, home.doorHalf * 2 + 1.86, 0.24, 4), 0, 0.17, 0, 0.12)], faceX + 0.75, 3.22, doorZ)
+  put([build.layer(stone, roundedRect(0.98, home.doorHalf * 2 + 1.3, 0.2, 4), 0, 0.09, 0, 0.18)], faceX + 0.3, 0, doorZ)
+  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 1.05, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
   signs.push(gymSign(scene, geometry, 'BÌNH MINH', '#cfe9c7', faceX + 0.2, 2.9, doorZ, 1.7, 0.34, Math.PI / 2))
 
   // Wheelchair ramp on the north side of the entrance, with a teal handrail.
-  for (let step = 0; step < 7; step++) {
-    const z = doorZ + home.doorHalf + 1.1 + step * 0.34
-    const y = Math.max(0.06, 0.48 - step * 0.06)
-    block('#cfc3b0', faceX + 0.6, y, z, 1.0, 0.12, 0.36)
-  }
-  for (const side of [0.25, 0.95]) {
-    block(teal, faceX + 0.6 + side, 0.9, doorZ + home.doorHalf + 2.1, 0.05, 0.06, 2.5)
-    for (let post = 0; post < 4; post++) {
-      block(teal, faceX + 0.6 + side, 0.6, doorZ + home.doorHalf + 1.2 + post * 0.7, 0.05, 0.6, 0.05)
+  {
+    const [from, to] = [doorZ + home.doorHalf + 0.95, doorZ + home.doorHalf + 3.35]
+    const high = (z: number) => 0.52 - 0.4 * (z - from) / (to - from)
+    put([{ hex: '#cfc3b0', shape: sheetData((u, v) => [(u - 0.5) * 1.02, high(from + v * (to - from)) - 0.05, from + v * (to - from)], 4, 6, 0.12) }], faceX + 0.6, 0, 0)
+    for (const side of [0.25, 0.95]) {
+      put([items.bar(teal, [[0, high(from) + 0.3, from - 0.06, 0.028], [0, high(from) + 0.42, from + 0.05, 0.03], [0, high(to) + 0.72, to - 0.05, 0.03], [0, high(to) + 0.6, to + 0.06, 0.028]], { sides: 8, smooth: 2, ends: 0.4 }),
+        ...[0, 1, 2, 3].map((post) => { const z = from + 0.15 + post * 0.7; return items.bar(teal, [[0, high(z) - 0.05, z, 0.024], [0, high(z) + 0.44 + post * 0.08, z, 0.022]], { sides: 7 }) })], faceX + 0.6 + side, 0, 0)
     }
   }
   // Potted plants flanking the door.
   for (const side of [-1, 1]) {
     const z = doorZ + side * (home.doorHalf + 1.35)
-    block('#b06a4a', faceX + 0.95, 0.3, z, 0.46, 0.6, 0.46)
-    block(leafDark, faceX + 0.95, 0.74, z, 0.7, 0.5, 0.7)
-    block(leafLight, faceX + 0.95, 1.0, z, 0.44, 0.34, 0.44)
-  }
-
-  // Finish-line scoreboard, read on the way to the gate.
-  {
-    const board = cityProps.scoreboard
-    const x = (board.x0 + board.x1) / 2
-    const z = (board.z0 + board.z1) / 2
-    block('#6b4b32', x, 0.7, z, board.x1 - board.x0, 1.4, 0.12)
-    block('#f2e6cf', x, 0.92, z - 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
-    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z - 0.09, 2.3, 0.34, Math.PI))
+    put(items.pottedPlant(0.28, 0.58), faceX + 0.95, 0, z, side)
   }
 
   // --- Two residents already waiting for the race ---
   function staticWheelchair(x: number, z: number, jersey: string, yaw: number) {
     const root = new TransformNode('resident wheelchair', scene)
-    const mat = (hex: string) => paint(`resident ${hex}`, hex)
-    const at = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
-      const mesh = geometry.box('resident part', px, py, pz, w, h, d, mat(hex))
-      mesh.parent = root
-      return mesh
-    }
-    at(charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
-    at(charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
-    at('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
-    at('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
-    at('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
-    at('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
-    at('#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
-    at(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26)
-    at('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
-    at('#eceae2', 0, 1.16, 0.1, 0.3, 0.12, 0.28)
-    at('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
-    at('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    const look: PersonLook = { shirt: jersey, pants: '#4b5f7d', skin: '#f0c8a0', hair: '#eceae2', style: hairStyleAt(x, z) === 'short' ? 'thin' : 'bun' }
+    // Two spoked wheels with push rims, a cushioned seat and small casters.
+    geometry.figure('resident part', [
+      ...[-1, 1].flatMap((side): Piece[] => [
+        { hex: charcoal, shape: placed(ringData(0.31, 0.028), side * 0.33, 0.34, -0.04, [0, 0, Math.PI / 2]) },
+        { hex: '#c9cdd0', shape: placed(ringData(0.27, 0.01), side * 0.385, 0.34, -0.04, [0, 0, Math.PI / 2]) },
+        ...[0, 1, 2, 3].map((i): Piece => {
+          const a = i * Math.PI / 4, c = Math.cos(a) * 0.3, d = Math.sin(a) * 0.3
+          return { hex: '#a7acb0', shape: loftData([[side * 0.33, 0.34 - c, -0.04 - d, 0.007], [side * 0.33, 0.34 + c, -0.04 + d, 0.007]], { sides: 6 }) }
+        }),
+        { hex: charcoal, shape: placed(ringData(0.075, 0.022), side * 0.2, 0.097, 0.36, [0, 0, Math.PI / 2]) },
+        { hex: '#6d6a63', shape: loftData([[side * 0.24, 0.92, -0.32, 0.016], [side * 0.24, 0.84, -0.22, 0.016], [side * 0.24, 0.46, -0.2, 0.016], [side * 0.24, 0.44, 0.24, 0.016], [side * 0.2, 0.1, 0.36, 0.016]], { sides: 8 }) },
+        { hex: '#6d6a63', shape: loftData([[side * 0.33, 0.34, -0.04, 0.022], [side * 0.22, 0.34, -0.04, 0.022]], { sides: 8 }) },
+      ]),
+      { hex: '#4b5f7d', shape: loftData([[0, 0.48, -0.2, 0.22, 0.045], [0, 0.48, 0.24, 0.22, 0.045]], { sides: 16, square: 5, ends: 0.8 }) },
+      { hex: '#4b5f7d', shape: loftData([[0, 0.52, -0.22, 0.22, 0.03], [0, 0.88, -0.25, 0.21, 0.03]], { sides: 16, square: 5, ends: 0.8 }) },
+      ...movedPieces([...legPieces(look, true, 0.1), ...torsoPieces(look),
+        ...[-1, 1].flatMap((side) => movedPieces(armPieces(look, side as 1 | -1, 0.3, 1.1), side * shoulder.x, shoulder.y, 0)),
+        ...movedPieces(headPieces(look), 0, headHeight, 0)], 0, -0.215, -0.06),
+    ], residents).parent = root
     root.position.set(x, 0, z)
     root.rotation.y = yaw
     extra.push(...root.getChildMeshes() as Mesh[])
@@ -1904,18 +1719,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // A resident out for some sun in the square, waving.
   {
-    const x = -66.6
-    const z = 27
-    block('#5a4a63', x, 0.34, z, 0.5, 0.68, 0.34)
-    block('#b76f8a', x, 0.92, z, 0.58, 0.62, 0.4)
-    block('#f0c8a0', x, 1.12, z, 0.16, 0.5, 0.16)
-    block('#f0c8a0', x, 1.44, z, 0.4, 0.42, 0.38)
-    block('#dcdcdc', x, 1.66, z, 0.44, 0.2, 0.42)
-    block('#dcdcdc', x - 0.05, 1.55, z - 0.24, 0.3, 0.3, 0.24)
-    meshBlock('#f0c8a0', x + 0.42, 1.12, z - 0.06, 0.16, 0.62, 0.16).rotation.z = -0.85
-    block('#f0c8a0', x - 0.4, 0.95, z, 0.16, 0.5, 0.16)
-    block('#7c5a3c', x - 0.46, 0.5, z + 0.06, 0.06, 1.0, 0.06)
-    block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
+    const look: PersonLook = { shirt: '#b76f8a', pants: '#5a4a63', skin: '#f0c8a0', hair: '#dcdcdc', style: 'bun' }
+    const waving = geometry.figure('resident part', [
+      ...legPieces(look), ...torsoPieces(look), ...movedPieces(headPieces(look), 0, headHeight, 0),
+      ...movedPieces(armPieces(look, 1, 2.35, -0.15), shoulder.x, shoulder.y, 0),
+      ...movedPieces(armPieces(look, -1, 0.3, 0.5), -shoulder.x, shoulder.y, 0),
+      // A walking stick with a curved handle.
+      { hex: '#7c5a3c', shape: loftData([[-0.33, 0.01, 0.16, 0.016], [-0.33, 0.76, 0.14, 0.016], [-0.33, 0.84, 0.11, 0.017], [-0.33, 0.83, 0.03, 0.018]], { sides: 8 }) },
+    ], residents)
+    waving.position.set(-66.6, 0, 27)
+    extra.push(waving)
   }
 
   // --- The kite field ---
@@ -1926,7 +1739,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#7fa862', x, 0.006, z, x1 - x0, 0.012, z1 - z0)
     block('#8fb872', x, 0.01, z, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
     for (let i = 0; i < 40; i++) {
-      block(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.1, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), 0.16, 0.12, 0.16)
+      put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), i)
+      put(tuft(), x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6)), i, 1.5)
     }
   }
 
@@ -1944,20 +1758,22 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const ellipseX = (th: number, rx: number) => arenaX + Math.cos(th) * rx
     const ellipseZ = (th: number, rz: number) => arenaZ + Math.sin(th) * rz
     const ellipseYaw = (th: number, rx: number, rz: number) => Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
+    // The stands wear the colours of the track and its gate: navy, white and dark steel.
+    const [standNavy, standWhite, standSteel] = ['#2c3d52', '#e8f0f3', '#26343a']
     const px = (cityPlayground.x0 + cityPlayground.x1) / 2
     const pz = (cityPlayground.z0 + cityPlayground.z1) / 2
     const pw = cityPlayground.x1 - cityPlayground.x0
     const pd = cityPlayground.z1 - cityPlayground.z0
 
-    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
+    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 96 }, scene)
     foundation.scaling.z = arenaRZ / arenaRX
     foundation.position.set(arenaX, -1.35, arenaZ)
-    foundation.material = paint('arena foundation', '#8f8375')
+    foundation.material = paint('arena foundation', standNavy)
     foundation.isPickable = false
-    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 48 }, scene)
+    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 96 }, scene)
     bowlFloor.scaling.z = floorRZ / floorRX
     bowlFloor.position.set(arenaX, -0.07, arenaZ)
-    bowlFloor.material = paint('arena floor', '#3d434b')
+    bowlFloor.material = paint('arena floor', '#05090f')
     bowlFloor.isPickable = false
 
     // Painted rings on the oval floor: centre circle and an outer ring.
@@ -1965,23 +1781,32 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const ringRZ = ringRX * (floorRZ / floorRX)
       for (let seg = 0; seg < 24; seg++) {
         const th = (seg / 24) * Math.PI * 2
-        const tick = meshBlock('#f4efe3', ellipseX(th, ringRX), 0.05, ellipseZ(th, ringRZ), segLen, 0.02, 0.18)
+        const tick = meshBlock('#2fd0e6', ellipseX(th, ringRX), 0.05, ellipseZ(th, ringRZ), segLen, 0.02, 0.18)
         tick.rotation.y = ellipseYaw(th, ringRX, ringRZ)
       }
     }
 
-    // Low rim wall with a glowing light on every segment (skipped where
-    // the race lines and the main gate pass through): east arrival gap,
-    // north departure gap and the south gate.
-    for (let seg = 0; seg < 36; seg++) {
-      const deg = seg * 10
-      if (arenaGap(deg)) continue
-      const th = (deg * Math.PI) / 180
-      const wx = ellipseX(th, floorRX + 0.4)
-      const wz = ellipseZ(th, floorRZ + 0.4)
-      const wall = meshBlock('#6d675e', wx, 0.3, wz, 1.4, 0.6, 0.3)
-      wall.rotation.y = ellipseYaw(th, floorRX + 0.4, floorRZ + 0.4)
-      block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
+    // The stands run in unbroken curves, open where the race lines and the main gate pass
+    // through: east arrival gap, north departure gap and the south gate.
+    const stands: [number, number][] = []
+    for (let deg = 0; deg < 360; deg += 10) if (!arenaGap(deg)) {
+      const last = stands[stands.length - 1]
+      if (last && last[1] === deg) last[1] = deg + 10
+      else stands.push([deg, deg + 10])
+    }
+    const curve = (hex: string, rx: number, rz: number, y: number, deep: number, high: number, from: number, to: number, square = 9) => {
+      const n = Math.max(3, Math.round((to - from) / 2.5))
+      put([items.bar(hex, Array.from({ length: n + 1 }, (_, i) => { const th = (from + (to - from) * i / n) * Math.PI / 180; return [ellipseX(th, rx) - arenaX, y, ellipseZ(th, rz) - arenaZ, deep / 2, high / 2] }), { sides: 20, square, ends: 0.12 })], arenaX, 0, arenaZ)
+    }
+    // A low rim wall under a rounded coping, with a lamp every ten degrees.
+    for (const [from, to] of stands) {
+      curve(standNavy, floorRX + 0.4, floorRZ + 0.4, 0.27, 0.26, 0.54, from - 4, to - 4)
+      curve(standWhite, floorRX + 0.4, floorRZ + 0.4, 0.56, 0.36, 0.1, from - 4.4, to - 3.6, 3)
+      for (let deg = from; deg < to; deg += 10) {
+        const th = deg * Math.PI / 180, wx = ellipseX(th, floorRX + 0.4), wz = ellipseZ(th, floorRZ + 0.4)
+        put([items.spun('#3c4148', [[0, 0], [0.13, 0], [0.12, 0.05], [0.08, 0.08], [0, 0.08]], 0, 0, 0, 16)], wx, 0.6, wz)
+        shine([items.pebble(standWhite, 0, 0.16, 0, 0.23, 0.22, 0.23, undefined, 12)], wx, 0.6, wz)
+      }
     }
 
     // Three concentric oval tier rings with gaps for the race lines and gate.
@@ -1990,20 +1815,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       { rx: floorRX + 1.6, rz: floorRZ + 1.6, h: 1.1 },
       { rx: floorRX + 2.4, rz: floorRZ + 2.4, h: 1.65 },
     ]
-    for (const { rx, rz, h } of tierRings) {
-      for (let seg = 0; seg < 36; seg++) {
-        const deg = seg * 10
-        if (arenaGap(deg)) continue
-        const th0 = (deg * Math.PI) / 180
-        const th1 = ((deg + 10) * Math.PI) / 180
-        const segLen = Math.hypot(
-          ellipseX(th1, rx) - ellipseX(th0, rx),
-          ellipseZ(th1, rz) - ellipseZ(th0, rz),
-        ) * 0.94
-        const thm = ((deg + 5) * Math.PI) / 180
-        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 0.86)
-        tier.rotation.y = ellipseYaw(thm, rx, rz)
-      }
+    for (const { rx, rz, h } of tierRings) for (const [from, to] of stands) {
+      curve(standNavy, rx, rz, h / 2 - 0.03, 0.8, h - 0.06, from + 0.4, to - 0.4)
+      // The seat overhangs its riser a little.
+      curve(standWhite, rx, rz, h - 0.05, 0.92, 0.1, from, to, 4)
     }
 
     // Crowd on the tiers, facing the bowl centre.
@@ -2024,2104 +1839,184 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
       const top = roofY(i * 4)
-      block('#8d9aa8', cx, top / 2, cz, 0.3, top, 0.3)
-      block(teal, cx, top - 0.22, cz, 0.56, 0.32, 0.56)
+      put(build.column(0.15, top, standWhite, standNavy), cx, 0, cz)
     })
-    for (let i = 0; i < 16; i++) {
-      const a = (120 + i * 7.5) * Math.PI / 180
-      const b = a + Math.PI / 24
-      const panel = (color: string, rx: number, rz: number, drop: number, h: number, depth: number, lamp = false) => {
-        const x = ellipseX(a, rx), z = ellipseZ(a, rz)
-        const dx = ellipseX(b, rx) - x, dz = ellipseZ(b, rz) - z
-        const dy = roofY(i + 1) - roofY(i)
-        const mesh = meshBlock(color, x + dx / 2, roofY(i) + dy / 2 - drop, z + dz / 2,
-          Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
-        mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
-      }
-      panel('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7)
-      panel(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)
-      if (i % 2 === 0) panel('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, true)
-    }
+    // The canopy, its front beam and its lamps each follow the curve in one piece.
+    const canopy = (hex: string, rx: number, rz: number, drop: number, high: number, deep: number, from = 0, to = 16) =>
+      items.bar(hex, Array.from({ length: Math.round((to - from) * 2) + 1 }, (_, k) => {
+        const i = from + k / 2, a = (120 + i * 7.5) * Math.PI / 180
+        return [ellipseX(a, rx), roofY(i) - drop, ellipseZ(a, rz), deep / 2, high / 2] as const
+      }), { sides: 20, square: 5, smooth: 1, ends: 0.25 })
+    put([canopy(standWhite, arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7), canopy(standNavy, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)], 0, 0, 0, 0)
+    shine(Array.from({ length: 8 }, (_, n) => canopy(standWhite, arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, n * 2 + 0.1, n * 2 + 1.1)), 0, 0, 0)
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
     for (const deg of [150, 210, 315]) {
       const th = (deg * Math.PI) / 180
       const lx = ellipseX(th, arenaRX + 2)
       const lz = ellipseZ(th, arenaRZ + 2)
-      block('#6d675e', lx, 4, lz, 0.24, 8, 0.24)
+      put([items.spun(standSteel, [[0, 0], [0.34, 0], [0.33, 0.1], [0.17, 0.26], [0.15, 0.6], [0.09, 7.9], [0, 8]], 0, 0, 0, 14)], lx, 0, lz)
       const nx = -Math.cos(th) * (arenaRX + 2)
       const nz = -Math.sin(th) * (arenaRZ + 2)
       const nl = Math.hypot(nx, nz)
       const ux = nx / nl
       const uz = nz / nl
       const aim = Math.atan2(nx, nz)
-      const head = meshBlock('#3c4148', lx + ux * 0.16, 8.1, lz + uz * 0.16, 1.7, 0.75, 0.24)
-      head.rotation.y = aim
-      for (let lamp = 0; lamp < 4; lamp++) {
-        const off = -0.58 + lamp * 0.39
-        const bulb = meshBlock(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
-        bulb.rotation.y = aim
-      }
+      const spots = [-0.58, -0.19, 0.2, 0.59]
+      put([build.panel('#3c4148', roundedRect(1.72, 0.78, 0.16, 4), 0, 0, 0, 0.2), items.bar(standSteel, [[0, -0.5, -0.1, 0.07], [0, 0, -0.12, 0.05]], { sides: 8 }),
+        ...spots.map((x) => ({ hex: '#8d9aa8', shape: placed(ringData(0.17, 0.028, 20), x, 0, 0.11, [Math.PI / 2, 0, 0]) }))], lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
+      shine(spots.map((x) => items.pebble(lit, x, 0, 0.09, 0.32, 0.32, 0.12, undefined, 14)), lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
     }
 
-    // Main gate on the south side, square-on to the main street: two
-    // posts and a lintel with the race banner facing the street and
-    // facing into the bowl.
+    // Main gate on the south side, square-on to the main street: a TRON
+    // Legacy portal: an angular white frame with cyan edge lights and a
+    // light-cycle plinth beside it. No board, banner or screen hangs on it, and
+    // the city's own street is the only paving under it (`cityLanes`).
+    // Everything decorative is non-solid, so walkers pass straight through.
     const [gateA, gateB] = cityProps.playgroundGate
     const gateX = (gateA.x0 + gateB.x1) / 2
     const gateZ = (gateA.z0 + gateA.z1) / 2
-    for (const post of [gateA, gateB]) {
-      const gx = (post.x0 + post.x1) / 2
-      block(teal, gx, 2.1, gateZ, 0.22, 4.2, 0.22)
-      block('#e8e2d2', gx, 4.26, gateZ, 0.4, 0.16, 0.4)
+    const tronWhite = paint('tron frame white', '#f2f7f9')
+    tronWhite.specularColor = new Color3(0.32, 0.36, 0.38)
+    tronWhite.specularPower = 40
+    const tronDark = paint('tron frame dark', '#101920')
+    const tronCyan = paint('tron edge light', '#7ef7ff', 1)
+    // Every TRON part is batched by material and merged into one mesh per
+    // material, so the whole portal costs a handful of draw calls instead of
+    // ~45 tiny boxes.
+    const tronGlow = new Set<StandardMaterial>([tronCyan])
+    const tronBatches = new Map<StandardMaterial, Mesh[]>()
+    const tronPush = (material: StandardMaterial, mesh: Mesh) => {
+      const list = tronBatches.get(material)
+      if (list) list.push(mesh)
+      else tronBatches.set(material, [mesh])
+      return mesh
     }
-    block(ochre, gateX, 4.2, gateZ, gateB.x1 - gateA.x0 + 0.4, 0.22, 0.26)
-    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#ffe6b8', gateX, 4.5, gateZ - 0.18, 4.6, 0.6, Math.PI))
-    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#ffe6b8', gateX, 4.5, gateZ + 0.18, 4.6, 0.6, 0))
+    // Beams and blocks of the frame have eased, continuous edges along their longest side.
+    const tronBar = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) => {
+      const up = h >= w, half = (up ? h : w) / 2
+      const mesh = tronPush(material, geometry.surface(name, [loftData(up ? [[0, -half, 0, w / 2, d / 2], [0, half, 0, w / 2, d / 2]] : [[-half, 0, 0, d / 2, h / 2], [half, 0, 0, d / 2, h / 2]], { sides: 24, square: 6, ends: Math.min(0.3, 0.05 / Math.min(w, h, d)) })], material))
+      mesh.position.set(x, y, z)
+      return mesh
+    }
+    // The bowl is outlined in the gate's own light: a bright line along the edge of its floor and a fine one inside it.
+    // Lines only, no plate; the race ribbon covers them where it runs through.
+    const outline = (inset: number, wide: number) => sheetData((u, v) => {
+      const th = u * Math.PI * 2, off = inset + v * wide
+      return [ellipseX(th, floorRX - off), 0.05, ellipseZ(th, floorRZ - off)]
+    }, 160, 1, 0.02)
+    tronPush(tronCyan, geometry.surface('arena outline', [outline(0.12, 0.3), outline(0.72, 0.09)], tronCyan))
 
-    // Prize board by the scoreboard, on two posts with a little roof.
+    const gateHalf = 2.6
+
+    // Angular white portal frame on each post, with cyan edge lights.
+    for (const side of [-1, 1]) {
+      const px = gateX + side * gateHalf
+      tronPush(tronDark, geometry.shaped('tron base', px, 0, gateZ, loftData([[0, 0, 0, 0.5, 0.5], [0, 0.2, 0, 0.49, 0.49], [0, 0.36, 0, 0.38, 0.38]], { sides: 28, square: 6, smooth: 1, ends: 0.12 }), tronDark))
+      tronBar('tron pillar', px, 2.15, gateZ, 0.56, 3.7, 0.56, tronWhite)
+      for (const face of [-1, 1]) {
+        tronBar('tron pillar light', px - side * 0.2, 2.1, gateZ + face * 0.295, 0.075, 3.5, 0.035, tronCyan)
+      }
+      // Inward-leaning white blade sweeping up to the apex.
+      const sweep = (r: number, deep: number, z = 0) => loftData([[side * gateHalf, 3.86, z, r * 1.15, deep], [side * gateHalf * 0.97, 4.35, z, r * 1.1, deep], [side * gateHalf * 0.8, 5.05, z, r, deep], [side * gateHalf * 0.45, 5.72, z, r * 0.9, deep], [side * 0.5, 6.02, z, r * 0.85, deep]], { sides: 14, square: 4, smooth: 4, ends: 0.1 })
+      tronPush(tronWhite, geometry.surface('tron arch blade', [sweep(0.15, 0.23)], tronWhite)).position.set(gateX, 0, gateZ)
+      // Its light runs along both faces of the sweep.
+      tronPush(tronCyan, geometry.surface('tron arch blade light', [sweep(0.03, 0.02, 0.24), sweep(0.03, 0.02, -0.24)], tronCyan)).position.set(gateX, 0, gateZ)
+    }
+    tronBar('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
+    tronBar('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
+
+    // Glowing light-cycle plinth parked beside the left post, clear of the
+    // walking corridor between the planters and the portal opening.
     {
-      const bx = (cityProps.prizeBoard.x0 + cityProps.prizeBoard.x1) / 2
-      const bz = (cityProps.prizeBoard.z0 + cityProps.prizeBoard.z1) / 2
-      for (const side of [-1, 1]) block('#6b4b32', bx + side * 1.1, 0.95, bz, 0.16, 1.9, 0.16)
-      block('#8a5a3b', bx, 1.35, bz, 2.6, 1.3, 0.1)
-      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz - 0.08, 2.4, 0.6, Math.PI))
-      block(teal, bx, 2.12, bz, 2.9, 0.12, 0.5)
+      const cx = gateX - 3.0
+      const cz = gateZ - 1.1
+      const base = CreateCylinder('tron plinth', { diameter: 1.5, height: 0.22, tessellation: 6 }, scene)
+      base.position.set(cx, 0.16, cz)
+      tronPush(tronDark, base)
+      const rim = CreateTorus('tron plinth rim', { diameter: 1.42, thickness: 0.05, tessellation: 6 }, scene)
+      rim.position.set(cx, 0.275, cz)
+      tronPush(tronCyan, rim)
+      for (const wheelX of [-0.42, 0.42]) {
+        const wheel = CreateTorus('tron cycle wheel', { diameter: 0.62, thickness: 0.055, tessellation: 16 }, scene)
+        wheel.position.set(cx + wheelX, 0.6, cz)
+        wheel.rotation.x = Math.PI / 2
+        tronPush(tronCyan, wheel)
+      }
+      const shell = (material: StandardMaterial, rings: Parameters<typeof loftData>[0]) => tronPush(material, geometry.surface('tron cycle shell', [loftData(rings, { sides: 14, smooth: 4, ends: 0.8 })], material)).position.set(cx, 0, cz)
+      shell(tronCyan, [[-0.42, 0.6, 0, 0.07, 0.05], [0, 0.55, 0, 0.09, 0.06], [0.42, 0.6, 0, 0.07, 0.05]])
+      shell(tronWhite, [[-0.52, 0.84, 0, 0.05, 0.03], [-0.25, 0.9, 0, 0.09, 0.09], [0.08, 0.94, 0, 0.12, 0.15], [0.34, 0.86, 0, 0.09, 0.12], [0.52, 0.7, 0, 0.04, 0.05]])
     }
-
+    for (const [material, parts] of tronBatches) {
+      const merged = parts.length === 1 ? parts[0] : Mesh.MergeMeshes(parts, true, true)!
+      merged.name = `tron ${material.name}`
+      merged.material = material
+      merged.isPickable = false
+      extra.push(merged)
+      if (tronGlow.has(material)) raceLights.push(merged)
+    }
   }
 
   // --- Street furniture ---
   for (const { x, z } of cityProps.lamps) {
-    block(teal, x, 1.55, z, 0.14, 3.1, 0.14)
-    block(teal, x, 3.06, z, 0.14, 0.14, 0.9)
-    block(lit, x, 2.98, z + 0.44, 0.3, 0.3, 0.3, windows)
-    block('#8c6b51', x, 0.05, z, 0.36, 0.1, 0.36)
+    put(street.streetLamp(teal), x, 0, z)
+    shine(street.lampGlobe(lit), x, 0, z)
   }
   for (const bench of cityProps.benches) {
     const x = (bench.x0 + bench.x1) / 2
     const z = (bench.z0 + bench.z1) / 2
     const hx = (bench.x1 - bench.x0) / 2
-    block('#a9704a', x, 0.42, z, hx * 2, 0.13, 0.62)
-    block('#a9704a', x, 0.78, z + 0.26, hx * 2, 0.44, 0.1)
-    for (const side of [-1, 1]) block('#5d4029', x + side * (hx - 0.16), 0.2, z, 0.14, 0.4, 0.5)
+    put(street.parkBench(hx * 2), x, 0, z)
   }
   for (const planter of cityProps.planters) {
     const x = (planter.x0 + planter.x1) / 2
     const z = (planter.z0 + planter.z1) / 2
-    block('#b06a4a', x, 0.24, z, planter.x1 - planter.x0, 0.48, planter.z1 - planter.z0)
-    block(leafDark, x, 0.56, z, (planter.x1 - planter.x0) * 0.8, 0.28, (planter.z1 - planter.z0) * 0.8)
-    block(leafLight, x, 0.74, z, (planter.x1 - planter.x0) * 0.55, 0.2, (planter.z1 - planter.z0) * 0.55)
+    put(street.planter(planter.x1 - planter.x0, planter.z1 - planter.z0), x, 0, z)
   }
   // Bus shelter with a bench and a route board.
   {
     const b = cityProps.busStop
     const x = (b.x0 + b.x1) / 2
     const z = (b.z0 + b.z1) / 2
-    block(teal, x, 1.32, b.z1, 2.5, 0.14, 0.16)
-    for (const side of [-1, 1]) block(teal, x + side * 1.2, 0.75, b.z1, 0.12, 1.5, 0.12)
-    block('#dfe8e4', x, 1.02, b.z0 + 0.1, 2.3, 1.1, 0.05)
-    block('#a9704a', x, 0.46, b.z0 + 0.5, 1.9, 0.1, 0.42)
+    put(street.busShelter(teal), x + 0.25, 0, (b.z0 + b.z1) / 2 + 0.12)
   }
   // Parked scooter by the shops.
   {
     const s = cityProps.scooter
     const x = (s.x0 + s.x1) / 2
     const z = (s.z0 + s.z1) / 2
-    for (const side of [-1, 1]) {
-      block('#2b2f33', x + side * 0.66, 0.28, z, 0.2, 0.56, 0.56)
-      block('#8e9499', x + side * 0.66, 0.28, z, 0.1, 0.34, 0.34)
-    }
-    block('#5c9a92', x, 0.5, z, 1.3, 0.34, 0.42)
-    block('#40484c', x, 0.72, z, 0.7, 0.12, 0.44)
-    block('#40484c', x - 0.62, 0.95, z, 0.1, 0.8, 0.1)
-    block('#40484c', x - 0.62, 1.36, z - 0.26, 0.1, 0.1, 0.52)
+    put(items.scooter(), x, 0, z)
   }
-  block('#c6533f', cityProps.hydrant.x0 + 0.18, 0.28, cityProps.hydrant.z0 + 0.18, 0.26, 0.56, 0.26)
-  block('#e07a5f', cityProps.hydrant.x0 + 0.18, 0.6, cityProps.hydrant.z0 + 0.18, 0.34, 0.14, 0.34)
+  put(items.hydrant(), cityProps.hydrant.x0 + 0.18, 0, cityProps.hydrant.z0 + 0.18)
 
-  // Voxel trees along the kerb and in the square, each a trunk plus three leaf tiers.
-  for (const tree of cityProps.trees) {
-    const s = tree.size
-    block('#6b4531', tree.x, 1.1 * s, tree.z, 0.3 * s, 2.2 * s, 0.3 * s, undefined, 'log')
-    block(leafDark, tree.x, 2.35 * s, tree.z, 2.0 * s, 0.6 * s, 2.0 * s)
-    block(leafMid, tree.x, 2.92 * s, tree.z, 1.65 * s, 0.66 * s, 1.65 * s)
-    block(leafLight, tree.x, 3.45 * s, tree.z, 1.0 * s, 0.5 * s, 1.0 * s)
-  }
+  // Trees along the kerb and in the square, of three kinds.
+  const kinds = [roundTree(), slenderTree(), conifer()]
+  cityProps.trees.forEach((tree, i) => put(kinds[i % 5 === 4 ? 2 : i % 3 === 1 ? 1 : 0], tree.x, 0, tree.z, i * 1.7, tree.size))
 
   flush()
 
-  // --- Dynamic racers: the player and two residents race the Grand Prix loop ---
-  const materials = new Map<string, StandardMaterial>()
-  const racerMat = (hex: string, glow = 0) => {
-    const key = glow ? `${hex}|${glow}` : hex
-    let material = materials.get(key)
-    if (!material) {
-      material = paint(`racer ${key}`, hex, glow)
-      materials.set(key, material)
-    }
-    return material
-  }
-  // Soft radial contact shadow keeps the chair planted on the deck instead of
-  // floating over it; it pitches with the deck because it rides the root.
-  const racerShadowMat = paint('racer shadow', '#000000')
-  {
-    const texture = new DynamicTexture('racer shadow texture', { width: 64, height: 64 }, scene, true)
-    const ctx = texture.getContext()
-    const gradient = ctx.createRadialGradient(32, 32, 3, 32, 32, 31)
-    gradient.addColorStop(0, 'rgba(4,10,20,0.62)')
-    gradient.addColorStop(0.55, 'rgba(4,10,20,0.4)')
-    gradient.addColorStop(1, 'rgba(4,10,20,0)')
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, 64, 64)
-    texture.hasAlpha = true
-    texture.update()
-    racerShadowMat.diffuseTexture = texture
-    racerShadowMat.useAlphaFromDiffuseTexture = true
-  }
-  // Player-only lime ring on the deck under the chair (alpha, emissive) so
-  // "which one is me" reads at a glance even in a pack.
-  const racerRingMat = paint('racer player ring', '#d3f65a', 0.5)
-  racerRingMat.alpha = 0.5
-  racerRingMat.backFaceCulling = false
-  // Shared vertex-color material for baked racer character parts (torso, head, legs).
-  const racerCharMat = new StandardMaterial('racer char mat', scene)
-  racerCharMat.diffuseColor = Color3.White()
-  racerCharMat.emissiveColor = new Color3(0.22, 0.22, 0.22)
-  racerCharMat.specularColor = Color3.Black()
-
-  // Forma 3D racer models (sport wheelchair frame, spoked wheel, elder headgear/scarf) + fallbacks.
-  let racerTemplates: RacerModelTemplates = createProceduralRacerModels(scene)
-
-  // Rolling wheels per racer, spun in stepDrive from the distance driven so the
-  // chair reads as a wheelchair in motion from the chase camera.
-  const racerWheels: TransformNode[][] = []
-  const rigs: { torso: TransformNode; shoulders: TransformNode[]; elbows: TransformNode[] }[] = []
-  type RacerVisualSlots = {
-    root: TransformNode
-    torso: TransformNode
-    chairSlot: TransformNode
-    wheelSlots: TransformNode[]
-    charSlot: TransformNode
-    legsSlot: TransformNode
-    hatSlot: TransformNode
-    scarfSlot: TransformNode
-    sleeveMeshes: Mesh[]
-    skinMeshes: Mesh[]
-    look: RacerLook
-    isPlayer: boolean
-  }
-  const racerSlots: RacerVisualSlots[] = []
-
-  function disposeSlotChildren(slot: TransformNode) {
-    for (const child of slot.getChildMeshes()) child.dispose()
-    for (const child of slot.getChildTransformNodes()) child.dispose()
-  }
-
-  function mountRacerFormaPart(
-    key: RacerModelKey,
-    parent: TransformNode,
-    teamMat: StandardMaterial,
-    teamMeshName?: string,
-  ) {
-    const tpl = racerTemplates[key]
-    const base = tpl.base.clone(`${key}_base`)
-    base.parent = parent
-    base.setEnabled(true)
-    base.isPickable = false
-    if (tpl.team) {
-      const team = tpl.team.clone(teamMeshName ?? `${key}_team`)
-      team.name = teamMeshName ?? `${key}_team`
-      team.parent = parent
-      team.material = teamMat
-      team.setEnabled(true)
-      team.isPickable = false
-    }
-  }
-
-  function populateRacerVisuals(slot: RacerVisualSlots) {
-    const { look } = slot
-    const teamMat = racerMat(look.jersey, 0.2)
-    const skinMat = racerMat(look.skin)
-
-    // 1) Sport wheelchair frame
-    disposeSlotChildren(slot.chairSlot)
-    mountRacerFormaPart('chairFrame', slot.chairSlot, teamMat)
-
-    // 2) Twin spoked racing wheels (keep team mesh named 'push rim' for tests)
-    for (let w = 0; w < slot.wheelSlots.length; w++) {
-      disposeSlotChildren(slot.wheelSlots[w])
-      mountRacerFormaPart('chairWheel', slot.wheelSlots[w], teamMat, 'push rim')
-    }
-
-    // 3) Baked character torso, head, and seated legs
-    disposeSlotChildren(slot.charSlot)
-    disposeSlotChildren(slot.legsSlot)
-    const charMeshes = buildRacerCharacterMeshes(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}`, look, racerCharMat)
-    charMeshes.torsoMesh.parent = slot.charSlot
-    charMeshes.headMesh.parent = slot.charSlot
-    charMeshes.legsMesh.parent = slot.legsSlot
-
-    // 4) Forma headgear & scarf
-    disposeSlotChildren(slot.hatSlot)
-    if (look.headgear !== 'none') {
-      mountRacerFormaPart(look.headgear, slot.hatSlot, teamMat)
-    }
-    disposeSlotChildren(slot.scarfSlot)
-    if (look.scarf) {
-      mountRacerFormaPart('elderScarf', slot.scarfSlot, teamMat)
-    }
-
-    // 5) Articulated arm sleeves & forearms
-    for (const m of slot.sleeveMeshes) m.material = teamMat
-    for (const m of slot.skinMeshes) m.material = skinMat
-  }
-
-  function makeRacer(profile: (typeof RACER_PROFILES)[number]) {
-    const isPlayer = profile.index === 0
-    const look: RacerLook = isPlayer
-      ? lookFromAppearance(undefined, profile.jersey, profile.ink)
-      : (ELDER_LOOKS[profile.id] ?? lookFromAppearance(undefined, profile.jersey, profile.ink))
-    const root = new TransformNode(`wheelchair racer ${profile.number}`, scene)
-    const shadow = CreateGround('racer shadow', { width: 1.32, height: 1.62 }, scene)
-    shadow.position.y = 0.026
-    shadow.material = racerShadowMat
-    shadow.isPickable = false
-    shadow.parent = root
-
-    const chairSlot = new TransformNode(`racer ${profile.number} chair`, scene)
-    chairSlot.parent = root
-
-    // Twin cambered spoked racing wheels (~8 deg athletic inward tilt at top).
-    const wheels: TransformNode[] = []
-    const wheelSlots: TransformNode[] = []
-    for (const side of [-1, 1]) {
-      const camber = new TransformNode(`racer ${profile.number} camber`, scene)
-      camber.parent = root
-      camber.position.set(side * 0.34, 0.33, -0.02)
-      camber.rotation.z = -side * 0.14
-      const spin = new TransformNode(`racer ${profile.number} wheel`, scene)
-      spin.parent = camber
-      const holder = new TransformNode(`racer ${profile.number} wheel holder`, scene)
-      holder.parent = spin
-      if (side < 0) holder.rotation.y = Math.PI
-      wheels.push(spin)
-      wheelSlots.push(holder)
-    }
-    racerWheels.push(wheels)
-
-    const legsSlot = new TransformNode(`racer ${profile.number} legs`, scene)
-    legsSlot.parent = root
-
-    const torso = new TransformNode('racer torso', scene)
-    torso.parent = root
-    torso.position.set(0, 0.58, 0.03)
-    const shoulders: TransformNode[] = []
-    const elbows: TransformNode[] = []
-    rigs.push({ torso, shoulders, elbows })
-
-    const charSlot = new TransformNode(`racer ${profile.number} char`, scene)
-    charSlot.parent = torso
-
-    const hatSlot = new TransformNode(`racer ${profile.number} hat`, scene)
-    hatSlot.parent = torso
-    hatSlot.position.set(0, 0.72, 0.05)
-
-    const scarfSlot = new TransformNode(`racer ${profile.number} scarf`, scene)
-    scarfSlot.parent = torso
-    scarfSlot.position.set(0, 0.41, 0.04)
-
-    const sleeveMeshes: Mesh[] = []
-    const skinMeshes: Mesh[] = []
-    const gloveMat = racerMat('#253447')
-    for (const side of [-1, 1]) {
-      const shoulder = new TransformNode('shoulder', scene)
-      shoulder.parent = torso
-      shoulder.position.set(side * 0.285, 0.32, 0)
-      shoulders.push(shoulder)
-      const cap = geometry.box('racer shoulder cap', -side * 0.03, 0.01, 0, 0.11, 0.11, 0.12, racerMat(look.jersey, 0.2))
-      cap.parent = shoulder
-      const upper = geometry.box('racer upper arm', 0, -0.115, 0, 0.095, 0.23, 0.105, racerMat(look.jersey, 0.2))
-      upper.parent = shoulder
-      sleeveMeshes.push(cap, upper)
-      const elbow = new TransformNode('elbow', scene)
-      elbow.parent = shoulder
-      elbow.position.y = -0.23
-      elbows.push(elbow)
-      const fore = geometry.box('racer forearm', 0, -0.11, 0, 0.08, 0.22, 0.085, racerMat(look.skin))
-      fore.parent = elbow
-      skinMeshes.push(fore)
-      const glove = geometry.box('racer glove', 0, -0.22, 0, 0.095, 0.085, 0.095, gloveMat)
-      glove.parent = elbow
-    }
-
-    if (isPlayer) {
-      // Sleek circular ground ring under the player's chair (replaces old ski bars).
-      const ring = CreateTorus('racer player ring', { diameter: 1.22, thickness: 0.032, tessellation: 20 }, scene)
-      ring.parent = root
-      ring.position.y = 0.035
-      ring.scaling.y = 0.2
-      ring.material = racerRingMat
-      ring.isPickable = false
-    }
-
-    const slot: RacerVisualSlots = {
-      root,
-      torso,
-      chairSlot,
-      wheelSlots,
-      charSlot,
-      legsSlot,
-      hatSlot,
-      scarfSlot,
-      sleeveMeshes,
-      skinMeshes,
-      look,
-      isPlayer,
-    }
-    racerSlots.push(slot)
-    populateRacerVisuals(slot)
-
-    root.scaling.setAll(1.12)
-    extra.push(...root.getChildMeshes() as Mesh[])
-    return root
-  }
-  const racers = RACER_PROFILES.map((p) => makeRacer(p))
-  const raceRoot = new TransformNode('race props root', scene)
-
-  // Forma 3D race models (thermos, shuttlecock, mango peel, kite, bell, pouch,
-  // lantern, tailwind strip, podium, chair shop parts, and obstacle) + fallbacks.
-  let raceTemplates: KartModelTemplates = createProceduralRaceModels(scene)
-  const raceModelsAbort = new AbortController()
-  scene.onDisposeObservable.addOnce(() => raceModelsAbort.abort())
-
-  // Carve spark ring around the player's shadow (blue -> orange -> pink).
-  const carveRingMat = paint('carve spark ring', '#42b8ff', 0.7)
-  carveRingMat.alpha = 0.72
-  carveRingMat.backFaceCulling = false
-  const carveRingMesh = CreateTorus('carve spark ring', { diameter: 1.56, thickness: 0.06, tessellation: 18 }, scene)
-  carveRingMesh.parent = racers[0]
-  carveRingMesh.position.y = 0.045
-  carveRingMesh.scaling.y = 0.25
-  carveRingMesh.material = carveRingMat
-  carveRingMesh.isPickable = false
-  carveRingMesh.setEnabled(false)
-
-  // Translucent ghost chair for Time Trial (uses cloned racing wheelchair silhouette).
-  const ghostRoot = new TransformNode('wheelchair ghost', scene)
-  ghostRoot.parent = raceRoot
-  const ghostMat = paint('wheelchair ghost mat', '#9fe8ff', 0.5)
-  ghostMat.alpha = 0.42
-  ghostMat.backFaceCulling = false
-  function rebuildGhostVisuals() {
-    disposeSlotChildren(ghostRoot)
-    const fBase = racerTemplates.chairFrame.base.clone('ghost_frame')
-    fBase.parent = ghostRoot
-    fBase.material = ghostMat
-    fBase.setEnabled(true)
-    for (const side of [-1, 1]) {
-      const wBase = racerTemplates.chairWheel.base.clone('ghost_wheel')
-      wBase.parent = ghostRoot
-      wBase.position.set(side * 0.34, 0.33, -0.02)
-      wBase.rotation.z = -side * 0.14
-      if (side < 0) wBase.rotation.y = Math.PI
-      wBase.material = ghostMat
-      wBase.setEnabled(true)
-    }
-    const gBody = geometry.box('ghost body', 0, 0.78, 0.04, 0.38, 0.4, 0.24, ghostMat)
-    gBody.parent = ghostRoot
-    gBody.isPickable = false
-    const gHead = geometry.box('ghost head', 0, 1.15, 0.06, 0.28, 0.28, 0.26, ghostMat)
-    gHead.parent = ghostRoot
-    gHead.isPickable = false
-  }
-  rebuildGhostVisuals()
-  ghostRoot.setEnabled(false)
-
-  // Equipped chair shop part nodes (arrays so dual-wheel parts like rimGold mount on both wheels).
-  const playerPartNodes = new Map<ChairPartId, Mesh[]>()
-  let activeEquippedParts: ChairPartId[] = []
-  let playerKiteMesh: Mesh | null = null
-  let podiumMesh: Mesh | null = null
-  const stripMeshes: Mesh[] = []
-  const obstacleMeshes: Mesh[] = []
-
-  // Track features & item pools.
-  const gpLength = trackLength()
-  const gpRocks = rockObstacles()
-  const gpStrips = tailwindStrips()
-  const gpTricks = trickZones()
-  const baseLanternRows = lanternRows()
-  const gpShortcut = seabedShortcutRange()
-  const allLanternSlots: { s: number; lat: number; extraNight: boolean; respawnAt: number; mesh: Mesh | null }[] = []
-  for (const row of baseLanternRows) {
-    for (const lat of row.lats) allLanternSlots.push({ s: row.s, lat, extraNight: false, respawnAt: 0, mesh: null })
-  }
-  // Extra night lantern rows for Cup Race 2 ("Lantern night").
-  for (const extraS of [gpLength * (145 / 749.27), gpLength * (455 / 749.27)]) {
-    for (const lat of [-1.55, 0, 1.55]) allLanternSlots.push({ s: extraS, lat, extraNight: true, respawnAt: 0, mesh: null })
-  }
-
-  const shuttlePool: { active: boolean; owner: number; s: number; lat: number; life: number; mesh: Mesh | null }[] =
-    Array.from({ length: 6 }, () => ({ active: false, owner: 0, s: 0, lat: 0, life: 0, mesh: null }))
-  const peelPool: { active: boolean; owner: number; s: number; lat: number; safeUntil: number; life: number; mesh: Mesh | null }[] =
-    Array.from({ length: 8 }, () => ({ active: false, owner: 0, s: 0, lat: 0, safeUntil: 0, life: 0, mesh: null }))
-
-  function applyEquippedParts(ids: readonly ChairPartId[]) {
-    activeEquippedParts = [...ids]
-    const equipped = new Set(ids)
-    for (const [partId, meshes] of playerPartNodes) {
-      const on = equipped.has(partId)
-      for (const mesh of meshes) mesh.setEnabled(on)
-    }
-  }
-
-  function rebuildRaceModelProps() {
-    const clonePart = (key: KartModelKey, name: string): Mesh => {
-      const m = raceTemplates[key].clone(name)
-      m.isPickable = false
-      return m
-    }
-    // Rebuild Forma 3D road obstacles flush on the deck.
-    for (const m of obstacleMeshes) m.dispose()
-    obstacleMeshes.length = 0
-    for (let i = 0; i < gpRocks.length; i++) {
-      const rock = gpRocks[i]
-      const p = pointAt(rock.s)
-      const quat = Quaternion.RotationAxis(Vector3.Up(), p.yaw)
-        .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(rock.s)))
-        .multiply(Quaternion.RotationAxis(alongDeck, rollAt(rock.s)))
-      const off = new Vector3(rock.lat, 0.09, 0).applyRotationQuaternion(quat)
-      const mesh = clonePart('obstacle', `race obstacle ${i}`)
-      mesh.parent = raceRoot
-      mesh.position.set(p.x + off.x, p.y + off.y, p.z + off.z)
-      mesh.rotationQuaternion = quat
-      mesh.setEnabled(true)
-      obstacleMeshes.push(mesh)
-    }
-
-    // Rebuild static tailwind strip visuals (scaled for wider 4.8 m road).
-    for (const m of stripMeshes) m.dispose()
-    stripMeshes.length = 0
-    for (let i = 0; i < gpStrips.length; i++) {
-      const st = gpStrips[i]
-      const sample = pointAt(st.s)
-      const mesh = clonePart('tailwindStrip', `tailwind strip ${i}`)
-      mesh.parent = raceRoot
-      mesh.position.set(sample.x + Math.cos(sample.yaw) * st.lat, sample.y + 0.1, sample.z - Math.sin(sample.yaw) * st.lat)
-      mesh.rotation.set(-pitchAt(st.s), sample.yaw, 0)
-      mesh.scaling.set(1.45, 1.0, 4.2)
-      mesh.setEnabled(true)
-      stripMeshes.push(mesh)
-    }
-
-    for (const slot of allLanternSlots) {
-      slot.mesh?.dispose()
-      const sample = pointAt(slot.s)
-      const roll = rollAt(slot.s)
-      const across = slot.lat * Math.cos(roll)
-      const m = clonePart('giftLantern', 'gift lantern')
-      m.parent = raceRoot
-      m.position.set(sample.x + Math.cos(sample.yaw) * across, sample.y + 0.85 + slot.lat * Math.sin(roll), sample.z - Math.sin(sample.yaw) * across)
-      m.scaling.setAll(0.82)
-      m.setEnabled(false)
-      slot.mesh = m
-    }
-
-    podiumMesh?.dispose()
-    podiumMesh = clonePart('podium', 'arena podium')
-    podiumMesh.parent = raceRoot
-    podiumMesh.position.set(ARENA.x, ARENA.floorTop, ARENA.z)
-    podiumMesh.scaling.setAll(1.65)
-    podiumMesh.setEnabled(false)
-
-    playerKiteMesh?.dispose()
-    playerKiteMesh = clonePart('kiteTow', 'player kite tow')
-    playerKiteMesh.parent = racers[0]
-    playerKiteMesh.position.set(0, 2.35, 1.2)
-    playerKiteMesh.scaling.setAll(0.95)
-    playerKiteMesh.setEnabled(false)
-
-    for (const meshes of playerPartNodes.values()) {
-      for (const m of meshes) m.dispose()
-    }
-    playerPartNodes.clear()
-    const rimLeft = clonePart('rimGold', 'part rimGold L')
-    rimLeft.parent = racerWheels[0][0]
-    rimLeft.position.set(-0.07, 0, 0)
-    rimLeft.setEnabled(false)
-    const rimRight = clonePart('rimGold', 'part rimGold R')
-    rimRight.parent = racerWheels[0][1]
-    rimRight.position.set(0.07, 0, 0)
-    rimRight.setEnabled(false)
-    playerPartNodes.set('rimGold', [rimLeft, rimRight])
-
-    const cushionAttach = clonePart('cushionLotus', 'part cushionLotus')
-    cushionAttach.parent = racers[0]
-    cushionAttach.position.set(0, 0.56, -0.02)
-    cushionAttach.setEnabled(false)
-    playerPartNodes.set('cushionLotus', [cushionAttach])
-
-    const flagAttach = clonePart('flagBinhMinh', 'part flagBinhMinh')
-    flagAttach.parent = racers[0]
-    flagAttach.position.set(-0.22, 0.86, -0.26)
-    flagAttach.rotation.y = Math.PI / 2
-    flagAttach.setEnabled(false)
-    playerPartNodes.set('flagBinhMinh', [flagAttach])
-
-    const bellAttach = clonePart('bellBrass', 'part bellBrass')
-    bellAttach.parent = racers[0]
-    bellAttach.position.set(0.24, 0.56, 0.30)
-    bellAttach.setEnabled(false)
-    playerPartNodes.set('bellBrass', [bellAttach])
-
-    applyEquippedParts(activeEquippedParts)
-
-    for (const s of shuttlePool) {
-      s.mesh?.dispose()
-      s.mesh = clonePart('shuttlecock', 'active shuttlecock')
-      s.mesh.parent = raceRoot
-      s.mesh.scaling.setAll(0.8)
-      s.mesh.setEnabled(false)
-    }
-    for (const p of peelPool) {
-      p.mesh?.dispose()
-      p.mesh = clonePart('mangoPeel', 'active mango peel')
-      p.mesh.parent = raceRoot
-      p.mesh.scaling.setAll(0.85)
-      p.mesh.setEnabled(false)
-    }
-  }
-  rebuildRaceModelProps()
-  // Draw the procedural racers first so GLB parsing cannot hold up scene readiness.
-  scene.onAfterRenderObservable.addOnce(() => {
-    void loadRaceModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
-      if (scene.isDisposed || source !== 'forma') return
-      raceTemplates = templates
-      rebuildRaceModelProps()
-    }).catch(() => {})
-    void loadRacerModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
-      if (scene.isDisposed || source !== 'forma') return
-      racerTemplates = templates
-      for (const slot of racerSlots) populateRacerVisuals(slot)
-      rebuildGhostVisuals()
-    }).catch(() => {})
+  const {
+    racers, raceRoot, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction,
+    useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame,
+    setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled,
+    clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon,
+  } = createCityRace({
+    scene,
+    geometry,
+    extra,
+    coinMeshes,
+    gpStats,
+    neonTrack,
+    startLightsMesh,
+    startWait,
+    startGo,
+    onSeaSurfaceAlpha,
+    underwater: {
+      uwPlants, uwAnemones, uwFish, uwCrabs, uwJellies,
+      uwRay, uwTurtle, uwCausticTex, uwCausticMesh, uwSnellTex, uwSnellMesh, uwGodrayMat, uwGodrays,
+    },
   })
 
-  // Race state.
-  let raceMode: RaceMode = 'quick'
-  let paceClass: PaceClass = 'brisk'
-  let laps = 1
-  let raceDistance = laps * gpLength
-  let extraLanternRace = false
-  let classicEdge = false
-  let steadyHands = false
-  let podiumEnabled = false
-  let ghostSamples: readonly [number, number][] | null = null
-  let recordedGhost: [number, number][] = []
-  let nextGhostAt = 0
-  let raceSeed = 73129
-
-  const drive = RACER_PROFILES.map((p) => ({
-    total: 0,
-    lat: 0,
-    speed: 0,
-    stuck: false,
-    visYaw: 0,
-    yawTrack: 0,
-    xuCount: 0,
-    boostUntil: 0,
-    wobbleUntil: 0,
-    wobbleCooldownUntil: 0,
-    kiteUntil: 0,
-    draftTimer: 0,
-    draftBoostUntil: 0,
-    drafting: false,
-    rumble: false,
-    rumbleClock: 0,
-    trickLeftSec: 0,
-    pushOffLeftSec: 0,
-    lastTrickZone: -1,
-    lastStripIdx: -1,
-    item: null as RaceItemId | null,
-    itemCharges: 0,
-    itemSpinUntil: 0,
-    botItemWaitUntil: 0,
-    carve: createCarveState(),
-    finishPlace: 0,
-    weight: p.weight,
-  }))
-  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0 }
-  let steerInput = 0
-  let racing = false
-  let finishingStage: 'none' | 'slowmo' | 'podium' = 'none'
-  let stageUntil = 0
-  const clock = createRaceClock()
-  let raceStartAt = 0
-  let lastFrameAt = 0
-  let flyoverUntil = 0
-  let countdownUntil = 0
-  let pausedAt = 0
-  let lastCountdownSent = 0
-  let pushOffAttempted = false
-  let queuedPushOff: 'boost' | 'wobble' | 'none' = 'none'
-  let finalStretchTriggered = false
-  let pinkCarvesCount = 0
-  let tricksLandedCount = 0
-  let coinCombo = 0
-  let lastPlace = 1
-  let calloutText = ''
-  let calloutUntil = 0
-  let startLights = 0
-  const setStartLights = (state: number) => {
-    if (startLights === state) return
-    startLights = state
-    const material = state === 2 ? startGo : startWait
-    for (const mesh of startLightsMesh) mesh.material = material
-  }
-  let crossedOrder: number[] = []
-  let coinListener: ((n: number) => void) | undefined
-  let raceAudioListener: ((event: RaceSound, param?: number) => void) | undefined
-  let raceRollListener: ((speed: number, active: boolean, finalStretch: boolean) => void) | undefined
-  const collectedCoins = gpStats.coins.map(() => false)
-  let coinsCollected = 0
-  let playerLap = 0
-  let lapStartAt = 0
-  const lapTimes: number[] = []
-  const hudState: CityRaceHudState = {
-    lap: 1,
-    laps: 1,
-    place: 1,
-    total: 6,
-    sector: 0,
-    progress: RACER_PROFILES.map(() => 0),
-    edge: false,
-    guide: '',
-    rock: false,
-    underwater: false,
-    countdown: 0,
-    pushOffOpen: false,
-    flyover: false,
-    finalStretch: false,
-    podium: false,
-    boost: false,
-    carveLevel: 0,
-    carveSign: 0,
-    drafting: false,
-    trickOpen: false,
-    wobble: false,
-    xuCount: 0,
-    item: null,
-    itemCharges: 0,
-    itemSpinning: false,
-    incomingThreat: false,
-    callout: '',
-    speed: 0,
-    elapsedSec: 0,
-  }
-  function setCoinListener(fn: ((n: number) => void) | undefined) {
-    coinListener = fn
-  }
-  function setRaceAudioListener(
-    fn: ((event: RaceSound, param?: number) => void) | undefined,
-    rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void,
-  ) {
-    raceAudioListener = fn
-    raceRollListener = rollFn
-  }
-  function raceHud() {
-    return hudState
-  }
-  function resetLapCoinMeshes() {
-    collectedCoins.fill(false)
-    coinMeshes.forEach((m) => m.setEnabled(true))
-  }
-  function resetCoins() {
-    resetLapCoinMeshes()
-    coinsCollected = 0
-  }
-  let settle: ((result: RaceResult) => void) | undefined
-  let racePromise: Promise<RaceResult> | undefined
-
-  // Splash droplets and the underwater bubble trail: fixed-size pools of
-  // voxel bits reused every burst (no allocation in the frame loop).
-  let uwQuality = 0
-  const splashes: { mesh: Mesh; vel: Vector3; life: number; maxLife: number }[] = []
-  const bubbles: { mesh: Mesh; vel: Vector3; life: number; maxLife: number; seed: number }[] = []
-  let bubbleCursor = 0
-  let bubbleTimer = 0
-  {
-    const splashMat = paint('uw splash', '#dff4ff', 0.35)
-    for (let i = 0; i < 26; i++) {
-      const mesh = geometry.box('uw splash drop', 0, -50, 0, 0.13, 0.13, 0.13, splashMat)
-      mesh.isPickable = false
-      mesh.setEnabled(false)
-      splashes.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1 })
-    }
-    const bubbleMat = paint('uw bubble', '#bfe8ff', 0.25)
-    bubbleMat.alpha = 0.5
-    bubbleMat.backFaceCulling = false
-    for (let i = 0; i < 40; i++) {
-      const mesh = geometry.ball('uw bubble', 0, -50, 0, 0.16, 0.16, 0.16, bubbleMat, 8)
-      mesh.isPickable = false
-      mesh.setEnabled(false)
-      bubbles.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1, seed: i * 1.7 })
-    }
-  }
-  // Foam curtain right in front of the lens on the dive.
-  const foam: { mesh: Mesh; rise: number; size: number; life: number; maxLife: number }[] = []
-  {
-    const froth = paint('uw foam', '#f2fbff', 0.6)
-    const clear = paint('uw foam bubble', '#cdeeff', 0.45)
-    froth.alpha = 0.48
-    clear.alpha = 0.32
-    for (let i = 0; i < 28; i++) {
-      const mesh = geometry.ball('uw foam', 0, -50, 0, 0.17, 0.17, 0.17, i % 3 ? froth : clear, 6)
-      mesh.setEnabled(false)
-      foam.push({ mesh, rise: 0, size: 1, life: 0, maxLife: 1 })
-    }
-  }
-  function triggerFoam() {
-    const camera = scene.activeCamera
-    if (!camera) return
-    const count = uwQuality < 2 ? foam.length : foam.length / 2
-    for (let i = 0; i < count; i++) {
-      const puff = foam[i]
-      puff.maxLife = 0.25 + Math.random() * 0.15
-      puff.life = puff.maxLife
-      puff.rise = 1.2 + Math.random() * 2.2
-      puff.size = 0.32 + Math.random() * 0.55
-      puff.mesh.parent = camera
-      const z = 1.4 + Math.random()
-      const halfWidth = Math.tan(camera.fov / 2) * scene.getEngine().getAspectRatio(camera) * z
-      puff.mesh.position.set((i % 2 ? 1 : -1) * halfWidth * (0.68 + Math.random() * 0.32), z * (Math.random() - 0.65), -z)
-      puff.mesh.scaling.setAll(puff.size)
-      puff.mesh.setEnabled(true)
-    }
-  }
-  function stepFoam(dt: number) {
-    for (const puff of foam) {
-      if (puff.life <= 0) continue
-      puff.life -= dt
-      puff.mesh.position.y += puff.rise * dt
-      puff.mesh.scaling.setAll(puff.size * Math.min(1, (puff.life / puff.maxLife) * 2))
-      if (puff.life <= 0) puff.mesh.setEnabled(false)
-    }
-  }
-
-  // Race particles: one thin-instance pool (raceFx.hot.ts).
-  const raceFxMat = paint('race fx', '#ffffff', 0)
-  raceFxMat.disableLighting = true
-  raceFxMat.emissiveColor.copyFromFloats(1, 1, 1)
-  const raceFxPool = geometry.box('race fx pool', 0, 0, 0, 1, 1, 1, raceFxMat)
-  raceFxPool.isPickable = false
-  raceFxPool.alwaysSelectAsActiveMesh = true
-  raceFxPool.thinInstanceSetBuffer('matrix', raceFxMatrices, 16, false)
-  raceFxPool.thinInstanceSetBuffer('color', raceFxColors, 4, false)
-  raceFxPool.freezeWorldMatrix()
-  raceFxPool.setEnabled(false)
-  let raceFxAlive = 0
-  let raceFxLast = 0
-  function stepRaceParticles(dt: number, now: number) {
-    if (raceFxSuppressed) return
-    raceFxLast = now
-    const d0 = drive[0]
-    raceFxAlive = stepRaceFx(
-      dt,
-      now,
-      hudState.boost,
-      hudState.edge,
-      hudState.rock,
-      hudState.speed,
-      hudState.underwater,
-      d0.carve.level,
-      d0.carve.active ? d0.carve.sign : 0,
-      hudState.drafting,
-      hudState.wobble,
-    )
-    if (raceFxAlive === 0) {
-      if (raceFxPool.isEnabled()) raceFxPool.setEnabled(false)
-      return
-    }
-    raceFxPool.thinInstanceBufferUpdated('matrix')
-    raceFxPool.thinInstanceBufferUpdated('color')
-    if (!raceFxPool.isEnabled()) raceFxPool.setEnabled(true)
-  }
-  function stepRaceFxIdle(): boolean {
-    if (raceFxAlive === 0) return false
-    const now = performance.now()
-    const dt = raceFxLast ? Math.min(0.05, Math.max(0, (now - raceFxLast) / 1000)) : 0.016
-    stepRaceParticles(dt, now)
-    return raceFxAlive > 0
-  }
-  let reducedMotion = false
-  let raceFxSuppressed = false
-  function setRaceFxEnabled(on: boolean, reduced = false) {
-    reducedMotion = reduced
-    raceFxSuppressed = !on
-    if (!on) {
-      raceFxAlive = 0
-      clearRaceFx()
-      raceFxPool.setEnabled(false)
-    }
-  }
-  function clearRaceParticles() {
-    clearRaceFx()
-    raceFxPool.setEnabled(false)
-  }
-
-  function triggerSplash(x: number, z: number) {
-    for (const drop of splashes) {
-      drop.maxLife = 0.45 + Math.random() * 0.25
-      drop.life = drop.maxLife
-      drop.vel.set((Math.random() - 0.5) * 3.4, 1.8 + Math.random() * 2.6, (Math.random() - 0.5) * 3.4)
-      drop.mesh.position.set(x + (Math.random() - 0.5) * 0.7, SEA_Y + 0.1, z + (Math.random() - 0.5) * 0.7)
-      drop.mesh.scaling.setAll(0.7 + Math.random() * 0.7)
-      drop.mesh.setEnabled(true)
-    }
-  }
-
-  function poseDrive(index: number, now = performance.now()) {
-    const d = drive[index]
-    const sample = pointAt(d.total, grandPrixPath, poseSample)
-    const lat = d.lat
-    const roll = rollAt(d.total)
-    const across = lat * Math.cos(roll) - 0.09 * Math.sin(roll)
-    const x = sample.x + Math.cos(sample.yaw) * across
-    const z = sample.z - Math.sin(sample.yaw) * across
-    racers[index].position.set(x, sample.y + lat * Math.sin(roll) + 0.09 * Math.cos(roll), z)
-
-    const rig = rigs[index]
-    const boosting = now < d.boostUntil || now < d.kiteUntil
-    const wobbleLeft = d.wobbleUntil > now ? (d.wobbleUntil - now) / 1000 : 0
-    sampleRacerRig(
-      d.total,
-      d.speed,
-      boosting,
-      reducedMotion,
-      d.carve.active ? d.carve.sign : 0,
-      d.carve.active,
-      wobbleLeft,
-      d.rumble ? d.rumbleClock : 0,
-      d.trickLeftSec,
-      d.pushOffLeftSec,
-      d.finishPlace,
-    )
-
-    const yaw = d.yawTrack + (index === 0 ? d.visYaw : 0) + racerRigPose.yawOffset
-    Quaternion.RotationAxisToRef(Vector3.Up(), yaw, poseYawQuat)
-    const pitch = pitchAt(d.total) + racerRigPose.pitchOffset
-    Quaternion.RotationAxisToRef(Vector3.Right(), -pitch, posePitchQuat)
-    const rotation = racers[index].rotationQuaternion ?? (racers[index].rotationQuaternion = Quaternion.Identity())
-    poseYawQuat.multiplyToRef(posePitchQuat, rotation)
-    if (roll) {
-      Quaternion.RotationAxisToRef(alongDeck, roll, poseRollQuat)
-      rotation.multiplyInPlace(poseRollQuat)
-    }
-
-    racers[index].scaling.set(1.12, 1.12 * racerRigPose.squashY, 1.12)
-    rig.torso.rotation.set(racerRigPose.leanX, 0, racerRigPose.leanZ)
-    rig.shoulders[0].rotation.x = racerRigPose.leftShoulder
-    rig.elbows[0].rotation.x = racerRigPose.leftElbow
-    rig.shoulders[1].rotation.x = racerRigPose.rightShoulder
-    rig.elbows[1].rotation.x = racerRigPose.rightElbow
-
-    if (index === 0) {
-      const wasUnder = playerPose.y < SEA_Y
-      playerPose.x = x
-      playerPose.y = racers[0].position.y
-      playerPose.roll = roll
-      playerPose.z = z
-      playerPose.yaw = yaw
-      playerPose.dist = d.total
-      playerPose.carveLean = reducedMotion ? 0 : (d.carve.active ? d.carve.sign * 0.07 : 0)
-      raceFxOrigin.x = x
-      raceFxOrigin.y = racers[0].position.y
-      raceFxOrigin.z = z
-      raceFxOrigin.yaw = yaw
-      raceFxOrigin.roll = roll
-      raceFxOrigin.pitch = pitch
-      if (racing && d.total > 0 && wasUnder !== (playerPose.y < SEA_Y)) {
-        triggerSplash(x, z)
-        raceAudioListener?.('splash')
-      }
-      if (playerKiteMesh) playerKiteMesh.setEnabled(now < d.kiteUntil)
-    }
-  }
-
-  function showCallout(label: string, now: number, durationMs = 1500) {
-    calloutText = label
-    calloutUntil = now + durationMs
-  }
-
-  function spawnShuttle(owner: number, now: number) {
-    const slot = shuttlePool.find((s) => !s.active)
-    if (!slot) return
-    slot.active = true
-    slot.owner = owner
-    slot.s = drive[owner].total + 1.1
-    slot.lat = drive[owner].lat
-    slot.life = 2.6
-    void now
-    raceAudioListener?.('shuttle')
-  }
-
-  function spawnPeel(owner: number, now: number) {
-    const slot = peelPool.find((p) => !p.active)
-    if (!slot) return
-    slot.active = true
-    slot.owner = owner
-    slot.s = (((drive[owner].total - 1.0) % gpLength) + gpLength) % gpLength
-    slot.lat = drive[owner].lat
-    slot.safeUntil = now + 500
-    slot.life = 14
-    raceAudioListener?.('peel')
-  }
-
-  function activateItem(racerIdx: number, now: number) {
-    const d = drive[racerIdx]
-    if (!d.item || now < d.itemSpinUntil) return
-    const item = d.item
-    const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
-
-    if (item === 'thermos' || item === 'thermos3') {
-      d.boostUntil = extendBoostUntil(d.boostUntil, now, THERMOS_BOOST_MS)
-      if (racerIdx === 0) raceAudioListener?.('thermos')
-      d.itemCharges = Math.max(0, d.itemCharges - 1)
-      if (d.itemCharges <= 0) d.item = null
-      return
-    }
-    d.item = null
-    d.itemCharges = 0
-
-    if (item === 'xuPouch') {
-      d.xuCount += 3
-      if (racerIdx === 0) {
-        raceAudioListener?.('coin', 5)
-        emitPickup(racers[0].position.x, racers[0].position.y + 0.9, racers[0].position.z)
-      }
-      return
-    }
-    if (item === 'kiteTow') {
-      d.kiteUntil = now + KITE_TOW_MS
-      if (racerIdx === 0) raceAudioListener?.('kite')
-      return
-    }
-    if (item === 'bicycleBell') {
-      if (racerIdx === 0) raceAudioListener?.('bell')
-      for (let i = 0; i < activeCount; i++) {
-        if (i === racerIdx) continue
-        const gap = drive[i].total - d.total
-        if (gap > 0 && gap <= BELL_RANGE_M) {
-          const away = drive[i].lat >= d.lat ? 0.9 : -0.9
-          drive[i].lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, drive[i].lat + away))
-        }
-      }
-      // Clear one incoming shuttlecock near this racer.
-      for (const sh of shuttlePool) {
-        if (!sh.active || sh.owner === racerIdx) continue
-        const gap = d.total - sh.s
-        if (gap >= -2 && gap <= 12) {
-          sh.active = false
-          sh.mesh?.setEnabled(false)
-          break
-        }
-      }
-      return
-    }
-    if (item === 'shuttlecock') {
-      spawnShuttle(racerIdx, now)
-      return
-    }
-    if (item === 'mangoPeel') {
-      spawnPeel(racerIdx, now)
-    }
-  }
-
-  function useRaceItem() {
-    if (!racing || pausedAt || countdownUntil > 0 || flyoverUntil > 0 || finishingStage !== 'none') return
-    activateItem(0, performance.now())
-  }
-
-  function skipFlyover() {
-    if (!racing || flyoverUntil <= 0) return
-    const now = performance.now()
-    flyoverUntil = 0
-    countdownUntil = now + 3000
-    lastFrameAt = now
-    hudState.flyover = false
-    hudState.countdown = countdownSeconds(3000)
-    lastCountdownSent = hudState.countdown
-    raceAudioListener?.('countdown')
-  }
-
-  function triggerRaceAction() {
-    if (!racing || pausedAt) return
-    const now = performance.now()
-    if (flyoverUntil > 0) {
-      skipFlyover()
-      return
-    }
-    if (finishingStage === 'podium') {
-      stageUntil = now
-      return
-    }
-    if (countdownUntil > 0) {
-      if (pushOffAttempted) return
-      pushOffAttempted = true
-      queuedPushOff = evaluatePushOff(countdownUntil - now)
-      return
-    }
-    // In-race push-up / Space triggers a wheelie trick inside trick zones.
-    const d0 = drive[0]
-    const wrapped = ((d0.total % gpLength) + gpLength) % gpLength
-    const zoneIdx = inTrickZone(wrapped, gpTricks, gpLength)
-    if (zoneIdx >= 0 && zoneIdx !== d0.lastTrickZone) {
-      d0.lastTrickZone = zoneIdx
-      d0.trickLeftSec = 0.55
-      d0.boostUntil = extendBoostUntil(d0.boostUntil, now, TRICK_BOOST_MS)
-      tricksLandedCount++
-      raceAudioListener?.('trick')
-      showCallout('trick', now, 1100)
-    }
-  }
-
-  // Compatibility tap.
-  function boostRace() {
-    triggerRaceAction()
-  }
-  function setSteer(value: number) {
-    steerInput = -Math.max(-1, Math.min(1, value))
-  }
-  let lastBoostPad = false
-  function setBoost(down: boolean) {
-    if (down && !lastBoostPad) triggerRaceAction()
-    lastBoostPad = down
-  }
-  function racerPose() {
-    return playerPose
-  }
-
-  function stepDrive(dt: number) {
-    const now = performance.now()
-    const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
-    let playerRockHit = false
-
-    // Update gift lantern respawns & spin.
-    for (const slot of allLanternSlots) {
-      const enabled = !slot.extraNight || extraLanternRace
-      if (!enabled) {
-        slot.mesh?.setEnabled(false)
-        continue
-      }
-      if (slot.respawnAt > 0 && now >= slot.respawnAt) slot.respawnAt = 0
-      if (slot.mesh) {
-        const alive = slot.respawnAt === 0
-        slot.mesh.setEnabled(alive)
-        if (alive) slot.mesh.rotation.y += dt * 1.8
-      }
-    }
-
-    // Update flying shuttlecocks.
-    for (const sh of shuttlePool) {
-      if (!sh.active) {
-        sh.mesh?.setEnabled(false)
-        continue
-      }
-      sh.life -= dt
-      sh.s += 24 * dt
-      if (sh.life <= 0) {
-        sh.active = false
-        sh.mesh?.setEnabled(false)
-        continue
-      }
-      let hit = false
-      for (let i = 0; i < activeCount; i++) {
-        if (i === sh.owner) continue
-        if (Math.abs(drive[i].total - sh.s) < 1.15 && Math.abs(drive[i].lat - sh.lat) < 0.85) {
-          drive[i].wobbleUntil = Math.max(drive[i].wobbleUntil, now + SHUTTLE_WOBBLE_MS)
-          drive[i].speed *= 0.7
-          if (i === 0) raceAudioListener?.('rock')
-          if (sh.owner === 0) showCallout(RACER_PROFILES[i].id, now, 1200)
-          sh.active = false
-          sh.mesh?.setEnabled(false)
-          hit = true
-          break
-        }
-      }
-      if (!hit && sh.mesh) {
-        const sp = pointAt(sh.s, grandPrixPath, driveSampleA)
-        sh.mesh.position.set(sp.x + Math.cos(sp.yaw) * sh.lat, sp.y + 0.55, sp.z - Math.sin(sp.yaw) * sh.lat)
-        sh.mesh.rotation.set(Math.PI / 2, sp.yaw, 0)
-        sh.mesh.setEnabled(true)
-      }
-    }
-
-    // Update dropped mango peels.
-    for (const peel of peelPool) {
-      if (!peel.active) {
-        peel.mesh?.setEnabled(false)
-        continue
-      }
-      peel.life -= dt
-      if (peel.life <= 0) {
-        peel.active = false
-        peel.mesh?.setEnabled(false)
-        continue
-      }
-      let tripped = false
-      for (let i = 0; i < activeCount; i++) {
-        if (i === peel.owner && now < peel.safeUntil) continue
-        const ws = ((drive[i].total % gpLength) + gpLength) % gpLength
-        if (Math.abs(wrappedDist(ws, peel.s, gpLength)) < 0.9 && Math.abs(drive[i].lat - peel.lat) < 0.8) {
-          drive[i].wobbleUntil = Math.max(drive[i].wobbleUntil, now + PEEL_WOBBLE_MS)
-          if (i === 0) raceAudioListener?.('peel')
-          peel.active = false
-          peel.mesh?.setEnabled(false)
-          tripped = true
-          break
-        }
-      }
-      if (!tripped && peel.mesh) {
-        const sp = pointAt(peel.s, grandPrixPath, driveSampleA)
-        peel.mesh.position.set(sp.x + Math.cos(sp.yaw) * peel.lat, sp.y + 0.14, sp.z - Math.sin(sp.yaw) * peel.lat)
-        peel.mesh.rotation.y = sp.yaw
-        peel.mesh.setEnabled(true)
-      }
-    }
-
-    for (let index = 0; index < activeCount; index++) {
-      const d = drive[index]
-      const profile = RACER_PROFILES[index]
-      if (d.trickLeftSec > 0) d.trickLeftSec = Math.max(0, d.trickLeftSec - dt)
-      if (d.pushOffLeftSec > 0) d.pushOffLeftSec = Math.max(0, d.pushOffLeftSec - dt)
-
-      const slope = slopeFactor(
-        pointAt(d.total + 3, grandPrixPath, driveSampleA).y - pointAt(d.total, grandPrixPath, driveSampleB).y,
-      )
-      const wrappedNow = ((d.total % gpLength) + gpLength) % gpLength
-      const kiteActive = now < d.kiteUntil
-      const boosting = now < d.boostUntil
-      const draftingBoost = now < d.draftBoostUntil
-      const wobbling = now < d.wobbleUntil
-
-      // Drafting check.
-      const behindRival = activeCount > 1 && isDraftingBehind(d.total, d.lat, drive.slice(0, activeCount), index)
-      const draftStep = stepDraft(d.draftTimer, behindRival, dt)
-      d.draftTimer = draftStep.nextTimer
-      d.drafting = behindRival && d.draftTimer > 0.25
-      if (draftStep.triggered) {
-        d.draftBoostUntil = Math.max(d.draftBoostUntil, now + DRAFT_BOOST_MS)
-        if (index === 0) raceAudioListener?.('boost', 1)
-      }
-
-      // Rock hit (ignored while kite tow is active).
-      const rockHit = !kiteActive && rockBlocks(wrappedNow, d.lat, gpRocks, gpLength)
-      if (rockHit && now >= d.wobbleCooldownUntil) {
-        d.wobbleUntil = Math.max(d.wobbleUntil, now + ROCK_WOBBLE_MS)
-        d.wobbleCooldownUntil = now + 1100
-        d.xuCount = Math.max(0, d.xuCount - ROCK_XU_DROP)
-        d.speed *= 0.35
-        // Push gently toward the open side so the chair never wedges.
-        const openDir = d.lat >= 0 ? 1 : -1
-        d.lat = Math.max(-streetHalfWidth + 0.15, Math.min(streetHalfWidth - 0.15, d.lat + openDir * 0.55))
-        if (index === 0) {
-          playerRockHit = true
-          raceAudioListener?.('rock')
-        }
-      } else if (rockHit && index === 0) {
-        playerRockHit = true
-      }
-
-      // Tailwind strips.
-      const stripIdx = hitsTailwindStrip(wrappedNow, d.lat, gpStrips, gpLength)
-      if (stripIdx >= 0 && stripIdx !== d.lastStripIdx) {
-        d.lastStripIdx = stripIdx
-        d.boostUntil = extendBoostUntil(d.boostUntil, now, TAILWIND_BOOST_MS)
-        if (index === 0) raceAudioListener?.('boost', 2)
-      } else if (stripIdx < 0) {
-        d.lastStripIdx = -1
-      }
-
-      // Gift lanterns.
-      if (!d.item) {
-        for (const slot of allLanternSlots) {
-          if (slot.extraNight && !extraLanternRace) continue
-          if (slot.respawnAt > 0) continue
-          if (Math.abs(wrappedDist(wrappedNow, slot.s, gpLength)) < 1.3 && Math.abs(d.lat - slot.lat) < 0.95) {
-            slot.respawnAt = now + LANTERN_RESPAWN_MS
-            slot.mesh?.setEnabled(false)
-            let placeNow = 1
-            for (let k = 0; k < activeCount; k++) if (k !== index && drive[k].total > d.total) placeNow++
-            const rolled = rollRaceItem(raceSeed, placeNow, activeCount, Math.min(1, d.total / raceDistance))
-            raceSeed = rolled.nextSeed
-            d.item = rolled.item
-            d.itemCharges = rolled.item === 'thermos3' ? 3 : 1
-            d.itemSpinUntil = now + 800
-            d.botItemWaitUntil = now + 1100
-            if (index === 0) {
-              raceAudioListener?.('roulette', 1)
-              emitPickup(racers[0].position.x, racers[0].position.y + 0.8, racers[0].position.z)
-            }
-            break
-          }
-        }
-      }
-
-      let target: number
-      if (index === 0) {
-        const edgeRes = stepEdgeRule(d.lat, steerInput, classicEdge, d.stuck)
-        d.stuck = edgeRes.stuck
-        d.rumble = edgeRes.rumble
-        if (d.rumble) {
-          const prevTick = Math.floor(d.rumbleClock * 10)
-          d.rumbleClock += dt
-          if (Math.floor(d.rumbleClock * 10) > prevTick && d.speed > 2) raceAudioListener?.('kerb')
-        } else {
-          d.rumbleClock = 0
-        }
-
-        // Carve step (auto-steered kite tow temporarily suspends manual carve).
-        if (!kiteActive) {
-          const prevLevel = d.carve.level
-          const carveRes = stepCarve(d.carve, {
-            steer: steerInput,
-            speed: d.speed,
-            dt,
-            onEdge: d.rumble || d.stuck,
-            hitRock: rockHit,
-            steadyHands,
-          })
-          if (d.carve.level > prevLevel && d.carve.level > 0) {
-            raceAudioListener?.('carve', d.carve.level)
-          }
-          if (carveRes.boostMs > 0) {
-            d.boostUntil = extendBoostUntil(d.boostUntil, now, carveRes.boostMs)
-            if (carveRes.releasedLevel === 3) pinkCarvesCount++
-            raceAudioListener?.('boost', carveRes.releasedLevel)
-          }
-        } else {
-          resetCarveState(d.carve)
-        }
-
-        d.visYaw += (steerInput * 0.38 - d.visYaw) * Math.min(1, dt * 10)
-        target = computeTopSpeed({
-          slope,
-          xuCount: d.xuCount,
-          paceClass,
-          boosting,
-          kiteTow: kiteActive,
-          drafting: draftingBoost,
-          rumbleEdge: d.rumble,
-          wobble: wobbling,
-          classicStuck: d.stuck,
-        })
-      } else {
-        const elapsed = now - raceStartAt
-        const wanted = botDesiredLat(profile, wrappedNow, d.lat, gpLength, gpRocks, drive.slice(0, activeCount), index, elapsed, baseLanternRows)
-        const latSteer = Math.max(-1, Math.min(1, (wanted - d.lat) * 2.2))
-        d.lat += (wanted - d.lat) * Math.min(1, dt * 3.2)
-
-        const carveRes = stepCarve(d.carve, {
-          steer: latSteer,
-          speed: d.speed,
-          dt,
-          onEdge: Math.abs(d.lat) > streetHalfWidth - 0.3,
-          hitRock: rockHit,
-        })
-        if (carveRes.boostMs > 0) d.boostUntil = extendBoostUntil(d.boostUntil, now, carveRes.boostMs)
-
-        if (d.item && now >= d.botItemWaitUntil) {
-          const onStraight = Math.abs(turnDelta(pointAt(d.total).yaw, pointAt(d.total + 6).yaw)) < 0.14
-          if (decideBotItemUse(d.item, index, drive.slice(0, activeCount), gpLength, false, onStraight)) {
-            activateItem(index, now)
-          }
-        }
-
-        const paceScale = profile.baseSpeed / 9
-        const band = rubberBandFactor(d.total, drive[0].total)
-        target =
-          computeTopSpeed({
-            slope,
-            xuCount: d.xuCount,
-            paceClass,
-            boosting,
-            kiteTow: kiteActive,
-            drafting: draftingBoost,
-            wobble: wobbling,
-          }) *
-          paceScale *
-          band
-      }
-
-      d.speed += (target - d.speed) * Math.min(1, dt * 3.4)
-      if (index === 0 && d.stuck) d.speed = 0
-
-      const beforeYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
-      const shortcutBonus = inSeabedShortcut(wrappedNow, d.lat, boosting || kiteActive, gpShortcut) ? 1.24 : 1
-      d.total += d.speed * shortcutBonus * dt
-      const afterYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
-      d.yawTrack = approachYaw(d.yawTrack, afterYaw, dt, 5)
-
-      if (index === 0) {
-        if (kiteActive) {
-          // Kite tow auto-steers cleanly down the center line.
-          d.lat += (0 - d.lat) * Math.min(1, dt * 4)
-        } else {
-          const kickScale = d.carve.active ? 0.55 : 1.0
-          let nextLat = driftLat(d.lat, turnDelta(beforeYaw, afterYaw), steerInput, dt, d.speed, 0.18 * kickScale)
-          if (steadyHands) nextLat = applySteadyHands(nextLat, wrappedNow, gpRocks, gpLength, dt)
-          d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
-        }
-      }
-
-      if (index === 0) {
-        const lapNow = Math.floor(Math.max(0, d.total) / gpLength)
-        if (lapNow > playerLap) {
-          lapTimes.push((now - lapStartAt) / 1000)
-          lapStartAt = now
-          playerLap = lapNow
-          if (lapNow < laps) resetLapCoinMeshes()
-        }
-        const wrapped = ((d.total % gpLength) + gpLength) % gpLength
-        for (let c = 0; c < gpStats.coins.length; c++) {
-          if (collectedCoins[c]) continue
-          const dist = Math.abs(wrapped - gpStats.coins[c])
-          if (Math.min(dist, gpLength - dist) < 1.5 && Math.abs(d.lat - 0) < 0.85) {
-            collectedCoins[c] = true
-            coinsCollected++
-            d.xuCount++
-            coinCombo = Math.min(10, coinCombo + 1)
-            const coin = coinMeshes[c]
-            coin.setEnabled(false)
-            if (!raceFxSuppressed) emitPickup(coin.position.x, coin.position.y, coin.position.z)
-            raceAudioListener?.('coin', coinCombo)
-            coinListener?.(1)
-          }
-        }
-      }
-    }
-
-    // Lateral chair-to-chair bumps (never stops either racer).
-    if (activeCount > 1) resolveChairContact(drive.slice(0, activeCount))
-
-    for (let index = 0; index < activeCount; index++) {
-      poseDrive(index, now)
-      if (drive[index].total >= raceDistance && !crossedOrder.includes(index)) crossedOrder.push(index)
-    }
-
-    // Time Trial ghost chair update + recording.
-    if (raceMode === 'timeTrial') {
-      const elapsedSec = Math.max(0, (now - raceStartAt) / 1000)
-      if (elapsedSec >= nextGhostAt) {
-        recordedGhost.push([drive[0].total, drive[0].lat])
-        nextGhostAt += GHOST_INTERVAL_SEC
-      }
-      if (ghostSamples && ghostSamples.length > 0) {
-        const gSample = sampleGhostAt({ seconds: 999, samples: ghostSamples as [number, number][] }, elapsedSec)
-        if (gSample) {
-          const pt = pointAt(gSample.s, grandPrixPath, poseSample)
-          const roll = rollAt(gSample.s)
-          const across = gSample.lat * Math.cos(roll)
-          ghostRoot.position.set(pt.x + Math.cos(pt.yaw) * across, pt.y + gSample.lat * Math.sin(roll) + 0.09, pt.z - Math.sin(pt.yaw) * across)
-          ghostRoot.rotation.set(0, pt.yaw, 0)
-          ghostRoot.setEnabled(true)
-        }
-      }
-    } else {
-      ghostRoot.setEnabled(false)
-    }
-
-    // Carve ring around player shadow.
-    if (drive[0].carve.level > 0) {
-      const lvl = drive[0].carve.level
-      if (lvl === 1) carveRingMat.emissiveColor.set(0.25, 0.72, 1.0)
-      else if (lvl === 2) carveRingMat.emissiveColor.set(1.0, 0.56, 0.12)
-      else carveRingMat.emissiveColor.set(1.0, 0.24, 0.72)
-      carveRingMesh.setEnabled(true)
-    } else {
-      carveRingMesh.setEnabled(false)
-    }
-
-    // HUD & audio updates.
-    hudState.lap = Math.min(laps, Math.floor(Math.max(0, drive[0].total) / gpLength) + 1)
-    hudState.laps = laps
-    let placeNow = 1
-    for (let i = 1; i < activeCount; i++) if (drive[i].total > drive[0].total) placeNow++
-    if (placeNow < lastPlace && drive[0].total > 15) {
-      raceAudioListener?.('overtake')
-      showCallout('overtake', now, 1100)
-    }
-    lastPlace = placeNow
-    hudState.place = placeNow
-    hudState.total = activeCount
-    hudState.sector = sectorAt(drive[0].total)
-    for (let i = 0; i < racers.length; i++) {
-      hudState.progress[i] = i < activeCount ? Math.max(0, Math.min(1, drive[i].total / raceDistance)) : 0
-    }
-
-    let leaderProg = 0
-    for (let i = 0; i < activeCount; i++) leaderProg = Math.max(leaderProg, drive[i].total / raceDistance)
-    if (!finalStretchTriggered && leaderProg >= 0.85) {
-      finalStretchTriggered = true
-      raceAudioListener?.('finalStretch')
-    }
-    hudState.finalStretch = finalStretchTriggered
-
-    hudState.edge = drive[0].rumble || drive[0].stuck
-    hudState.guide = rockGuide(wrappedNow(drive[0].total), gpRocks)
-    hudState.rock = playerRockHit
-    hudState.underwater = pointAt(drive[0].total, grandPrixPath, driveSampleB).y < SEA_Y
-    hudState.boost = (now < drive[0].boostUntil || now < drive[0].kiteUntil) && drive[0].speed > 4.5
-    hudState.carveLevel = drive[0].carve.level
-    hudState.carveSign = drive[0].carve.active ? drive[0].carve.sign : 0
-    hudState.drafting = drive[0].drafting
-    hudState.wobble = now < drive[0].wobbleUntil
-    hudState.xuCount = Math.min(10, drive[0].xuCount)
-    hudState.trickOpen = inTrickZone(((drive[0].total % gpLength) + gpLength) % gpLength, gpTricks, gpLength) >= 0 && drive[0].trickLeftSec <= 0
-    hudState.item = drive[0].item
-    hudState.itemCharges = drive[0].itemCharges
-    hudState.itemSpinning = drive[0].item !== null && now < drive[0].itemSpinUntil
-    hudState.incomingThreat = shuttlePool.some(
-      (sh) => sh.active && sh.owner !== 0 && drive[0].total - sh.s > 0 && drive[0].total - sh.s < 16,
-    )
-    hudState.callout = now < calloutUntil ? calloutText : ''
-    hudState.speed = drive[0].speed
-    hudState.elapsedSec = Math.max(0, (now - raceStartAt) / 1000)
-
-    raceRollListener?.(drive[0].speed, true, finalStretchTriggered)
-
-    for (let i = 0; i < activeCount; i++) {
-      const wheels = racerWheels[i]
-      const angle = drive[i].total / 0.34
-      for (let w = 0; w < wheels.length; w++) wheels[w].rotation.x = angle
-    }
-  }
-
-  function wrappedNow(total: number) {
-    return ((total % gpLength) + gpLength) % gpLength
-  }
-
-  function resetGrid(opts: RaceStartOptions = {}) {
-    raceMode = opts.mode ?? 'quick'
-    paceClass = opts.paceClass ?? 'brisk'
-    laps = Math.max(1, opts.laps ?? 1)
-    raceDistance = laps * gpLength
-    extraLanternRace = opts.extraLanterns === true
-    classicEdge = opts.classicEdge === true
-    steadyHands = opts.steadyHands === true
-    podiumEnabled = opts.podium === true && !reducedMotion && raceMode !== 'timeTrial'
-    ghostSamples = opts.ghostSamples ?? null
-    recordedGhost = []
-    nextGhostAt = 0
-    raceSeed = opts.seed ?? 73129
-
-    // Apply player's equipped chair parts and Character Studio appearance.
-    applyEquippedParts(opts.equippedParts ?? activeEquippedParts)
-    if (opts.playerAppearance || opts.playerColors) {
-      const nextLook = lookFromAppearance(
-        opts.playerAppearance,
-        opts.playerColors?.jersey ?? RACER_PROFILES[0].jersey,
-        RACER_PROFILES[0].ink,
-      )
-      if (opts.playerColors?.skin && !opts.playerAppearance) nextLook.skin = opts.playerColors.skin
-      racerSlots[0].look = nextLook
-      populateRacerVisuals(racerSlots[0])
-    }
-
-    const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
-    const stagger = [-9.5, -8.5, -6.5, -5.5, -3.5, -2.5]
-    const gridLats = [-1.05, 1.05, -1.05, 1.05, -1.05, 1.05]
-    drive.forEach((d, i) => {
-      racers[i].setEnabled(i < activeCount)
-      d.total = stagger[i] ?? -6
-      d.lat = raceMode === 'timeTrial' ? 0 : (gridLats[i] ?? 0)
-      d.speed = 0
-      d.stuck = false
-      d.visYaw = 0
-      d.yawTrack = pointAt(d.total).yaw
-      d.xuCount = 0
-      d.boostUntil = 0
-      d.wobbleUntil = 0
-      d.wobbleCooldownUntil = 0
-      d.kiteUntil = 0
-      d.draftTimer = 0
-      d.draftBoostUntil = 0
-      d.drafting = false
-      d.rumble = false
-      d.rumbleClock = 0
-      d.trickLeftSec = 0
-      d.pushOffLeftSec = 0
-      d.lastTrickZone = -1
-      d.lastStripIdx = -1
-      d.item = raceMode === 'timeTrial' && i === 0 ? 'thermos3' : null
-      d.itemCharges = raceMode === 'timeTrial' && i === 0 ? 3 : 0
-      d.itemSpinUntil = 0
-      d.botItemWaitUntil = 0
-      resetCarveState(d.carve)
-      d.finishPlace = 0
-    })
-
-    for (const slot of allLanternSlots) slot.respawnAt = 0
-    for (const sh of shuttlePool) { sh.active = false; sh.mesh?.setEnabled(false) }
-    for (const p of peelPool) { p.active = false; p.mesh?.setEnabled(false) }
-    podiumMesh?.setEnabled(false)
-    carveRingMesh.setEnabled(false)
-    ghostRoot.setEnabled(false)
-    playerKiteMesh?.setEnabled(false)
-
-    hudState.lap = 1
-    hudState.laps = laps
-    hudState.place = 1
-    hudState.total = activeCount
-    hudState.sector = 0
-    hudState.progress.fill(0)
-    hudState.guide = ''
-    hudState.edge = false
-    hudState.rock = false
-    hudState.underwater = false
-    hudState.pushOffOpen = false
-    hudState.flyover = false
-    hudState.finalStretch = false
-    hudState.podium = false
-    hudState.boost = false
-    hudState.carveLevel = 0
-    hudState.carveSign = 0
-    hudState.drafting = false
-    hudState.trickOpen = false
-    hudState.wobble = false
-    hudState.xuCount = 0
-    hudState.item = drive[0].item
-    hudState.itemCharges = drive[0].itemCharges
-    hudState.itemSpinning = false
-    hudState.incomingThreat = false
-    hudState.callout = ''
-    hudState.speed = 0
-    hudState.elapsedSec = 0
-
-    finishingStage = 'none'
-    stageUntil = 0
-    lastCountdownSent = 0
-    pushOffAttempted = false
-    queuedPushOff = 'none'
-    finalStretchTriggered = false
-    pinkCarvesCount = 0
-    tricksLandedCount = 0
-    coinCombo = 0
-    lastPlace = 1
-    calloutText = ''
-    calloutUntil = 0
-
-    setStartLights(0)
-    clearRaceFx()
-    raceFxPool.setEnabled(false)
-    crossedOrder = []
-    lapTimes.length = 0
-    playerLap = 0
-    lapStartAt = performance.now()
-    resetCoins()
-    steerInput = 0
-    lastBoostPad = false
-    for (let i = 0; i < activeCount; i++) poseDrive(i)
-  }
-  resetGrid()
-
-  let pendingResult: RaceResult | null = null
-
-  function finalizeRaceResult() {
-    racing = false
-    finishingStage = 'none'
-    pausedAt = 0
-    flyoverUntil = 0
-    countdownUntil = 0
-    hudState.countdown = 0
-    hudState.podium = false
-    hudState.boost = false
-    hudState.edge = false
-    hudState.rock = false
-    hudState.speed = 0
-    podiumMesh?.setEnabled(false)
-    ghostRoot.setEnabled(false)
-    playerKiteMesh?.setEnabled(false)
-    raceRollListener?.(0, false, false)
-    const result = pendingResult
-    pendingResult = null
-    const done = settle
-    settle = undefined
-    racePromise = undefined
-    if (result) done?.(result)
-  }
-
-  function arrangePodium(order: readonly number[]) {
-    podiumMesh?.setEnabled(true)
-    const spots = [
-      { x: ARENA.x, y: ARENA.floorTop + 1.48, z: ARENA.z },
-      { x: ARENA.x - 1.48, y: ARENA.floorTop + 1.02, z: ARENA.z },
-      { x: ARENA.x + 1.48, y: ARENA.floorTop + 0.72, z: ARENA.z },
-    ]
-    for (let pos = 0; pos < 3 && pos < order.length; pos++) {
-      const idx = order[pos]
-      const spot = spots[pos]
-      drive[idx].finishPlace = pos + 1
-      racers[idx].position.set(spot.x, spot.y, spot.z)
-      Quaternion.RotationAxisToRef(Vector3.Up(), Math.PI, poseYawQuat)
-      const rotation = racers[idx].rotationQuaternion ?? (racers[idx].rotationQuaternion = Quaternion.Identity())
-      rotation.copyFrom(poseYawQuat)
-      sampleRacerRig(0, 0, false, reducedMotion, 0, false, 0, (performance.now() / 1000) + pos, 0, 0, pos + 1)
-      rigs[idx].torso.rotation.set(racerRigPose.leanX, 0, 0)
-      rigs[idx].shoulders[0].rotation.x = racerRigPose.leftShoulder
-      rigs[idx].elbows[0].rotation.x = racerRigPose.leftElbow
-      rigs[idx].shoulders[1].rotation.x = racerRigPose.rightShoulder
-      rigs[idx].elbows[1].rotation.x = racerRigPose.rightElbow
-    }
-  }
-
-  function finishRace(now: number) {
-    hudState.countdown = 0
-    hudState.boost = false
-    hudState.edge = false
-    hudState.rock = false
-    hudState.speed = 0
-    raceRollListener?.(0, false, false)
-
-    const seam = pointAt(gpLength + 2.2)
-    if (!raceFxSuppressed) emitFinishConfetti(seam.x, seam.y + 1.5, seam.z, seam.yaw)
-    setStartLights(0)
-    const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
-    const activeIndices = Array.from({ length: activeCount }, (_, i) => i)
-    const rest = activeIndices.filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
-    const order = [...crossedOrder, ...rest]
-    if (lapTimes.length > playerLap) lapTimes.length = playerLap
-    const finishLap = (now - lapStartAt) / 1000
-    const bestLap = Math.round((lapTimes.length ? Math.min(...lapTimes) : finishLap) * 10) / 10
-    const place = order.indexOf(0) + 1
-
-    const result: RaceResult = {
-      seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10,
-      place,
-      total: activeCount,
-      bestLap,
-      coins: coinsCollected,
-      order,
-      pinkCarves: pinkCarvesCount,
-      tricksLanded: tricksLandedCount,
-      xuCount: drive[0].xuCount,
-      ghostSamples: raceMode === 'timeTrial' ? recordedGhost : undefined,
-    }
-    raceAudioListener?.('finish', place)
-    pendingResult = result
-
-    if (podiumEnabled) {
-      finishingStage = 'slowmo'
-      stageUntil = now + 600
-      return
-    }
-    racing = false
-    pausedAt = 0
-    countdownUntil = 0
-    const complete = () => {
-      pendingResult = null
-      racePromise = undefined
-      const done = settle
-      settle = undefined
-      done?.(result)
-    }
-    if (reducedMotion) complete()
-    else setTimeout(complete, 600)
-  }
-
-  function quitRace() {
-    if (!racing) return
-    racing = false
-    finishingStage = 'none'
-    pausedAt = 0
-    flyoverUntil = 0
-    countdownUntil = 0
-    hudState.countdown = 0
-    hudState.boost = false
-    hudState.flyover = false
-    hudState.podium = false
-    setStartLights(0)
-    clearRaceFx()
-    if (raceFxPool.isEnabled()) raceFxPool.setEnabled(false)
-    podiumMesh?.setEnabled(false)
-    ghostRoot.setEnabled(false)
-    playerKiteMesh?.setEnabled(false)
-    for (const sh of shuttlePool) { sh.active = false; sh.mesh?.setEnabled(false) }
-    for (const p of peelPool) { p.active = false; p.mesh?.setEnabled(false) }
-    for (let i = 0; i < racers.length; i++) racers[i].setEnabled(true)
-    raceRollListener?.(0, false, false)
-    steerInput = 0
-    lastBoostPad = false
-    const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
-    const activeIndices = Array.from({ length: activeCount }, (_, i) => i)
-    const rest = activeIndices.filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
-    const order = [...crossedOrder, ...rest]
-    const result: RaceResult = {
-      seconds: Math.round(((performance.now() - raceStartAt) / 1000) * 10) / 10,
-      place: order.indexOf(0) + 1,
-      total: activeCount,
-      coins: coinsCollected,
-      aborted: true,
-    }
-    pendingResult = null
-    const done = settle
-    settle = undefined
-    racePromise = undefined
-    done?.(result)
-  }
-
-  function setUnderwaterQuality(level: number) {
-    uwQuality = Math.max(0, Math.min(3, Math.floor(level)))
-  }
-
-  // Underwater atmosphere + sea-life animation.
-  let uwBlend = 0
-  let uwFogApplied = false
-  let seaHidden = false
-  let wasChairUnder = false
-  let lastUwAt = 0
-  const baseFogColor = scene.fogColor.clone()
-  let baseFogDensity = scene.fogDensity
-  const baseClearColor = scene.clearColor.clone()
-  const shallowFog = Color3.FromHexString('#2e8fa3')
-  const deepFog = Color3.FromHexString('#0a3a5c')
-  const shallowClear = new Color4(0.25, 0.66, 0.72, 1)
-  const deepClear = new Color4(0.04, 0.21, 0.32, 1)
-  const tmpFog = new Color3()
-  const tmpClearDeep = new Color4()
-  const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
-  function updateUnderwaterFx(now: number) {
-    const dt = lastUwAt ? Math.min(0.1, Math.max(0.001, (now - lastUwAt) / 1000)) : 0.016
-    lastUwAt = now
-    const camY = scene.activeCamera ? scene.activeCamera.position.y : playerPose.y + 3.2
-    if (uwBlend <= 0.001 && camY >= SEA_Y) {
-      baseFogColor.copyFrom(scene.fogColor)
-      baseFogDensity = scene.fogDensity
-      baseClearColor.copyFrom(scene.clearColor)
-    }
-    const chairUnder = racing && playerPose.y < SEA_Y
-    const touched = chairUnder && !wasChairUnder
-    wasChairUnder = chairUnder
-    const alpha = racing ? seaSurfaceAlpha(playerPose.y, camY) : 1
-    if (seaHidden !== (alpha === 0)) {
-      seaHidden = alpha === 0
-      onSeaSurfaceAlpha?.(alpha)
-    }
-    if (touched && !raceFxSuppressed) triggerFoam()
-    stepFoam(dt)
-    const target = camY < SEA_Y || chairUnder ? 1 : 0
-    uwBlend += (target - uwBlend) * Math.min(1, dt * 3.2)
-    if (touched) uwBlend = 0.65
-    if (Math.abs(target - uwBlend) < 0.002) uwBlend = target
-    if (uwBlend > 0) {
-      const depthT = clamp01((SEA_Y - camY) / 4.5)
-      Color3.LerpToRef(shallowFog, deepFog, depthT, tmpFog)
-      Color3.LerpToRef(baseFogColor, tmpFog, uwBlend, scene.fogColor)
-      scene.fogDensity = baseFogDensity + (0.041 + 0.026 * depthT - baseFogDensity) * uwBlend
-      Color4.LerpToRef(shallowClear, deepClear, depthT, tmpClearDeep)
-      Color4.LerpToRef(baseClearColor, tmpClearDeep, uwBlend, scene.clearColor)
-      uwFogApplied = true
-    } else if (uwFogApplied) {
-      scene.fogColor.copyFrom(baseFogColor)
-      scene.fogDensity = baseFogDensity
-      scene.clearColor.copyFrom(baseClearColor)
-      uwFogApplied = false
-    }
-    for (const ray of uwGodrays) ray.setEnabled(uwBlend > 0.05 && uwQuality < 2)
-    if (uwGodrayMat) uwGodrayMat.alpha = 0.055 + 0.03 * (0.5 + 0.5 * Math.sin(now / 900))
-    const nearWater = camY < SEA_Y + 3.5
-    uwCausticMesh?.setEnabled(nearWater && uwQuality < 3)
-    uwSnellMesh?.setEnabled(nearWater && uwBlend > 0.05)
-    let anySplash = false
-    for (const drop of splashes) {
-      if (drop.life <= 0) continue
-      anySplash = true
-      drop.life -= dt
-      drop.vel.y -= 9 * dt
-      drop.mesh.position.addInPlace(drop.vel.scale(dt))
-      if (drop.life <= 0 || drop.mesh.position.y < SEA_Y - 0.25) {
-        drop.life = 0
-        drop.mesh.setEnabled(false)
-      }
-    }
-    if (!nearWater) return
-    const t = now / 1000
-    if (uwQuality < 2) {
-      for (const plant of uwPlants) {
-        plant.node.rotation.set(
-          Math.sin(t * 1.3 + plant.phase) * plant.amp,
-          0,
-          Math.cos(t * 1.1 + plant.phase * 1.7) * plant.amp,
-        )
-      }
-      for (const anemone of uwAnemones) {
-        const pulse = 1 + 0.16 * Math.sin(t * 2.2 + anemone.phase)
-        anemone.node.scaling.set(2 - pulse, pulse, 2 - pulse)
-      }
-    }
-    const fishBudget = uwQuality === 0 ? uwFish.length : uwQuality === 1 ? 16 : uwQuality === 2 ? 8 : 0
-    uwFish.forEach((fish, i) => {
-      const enabled = i < fishBudget
-      fish.node.setEnabled(enabled)
-      if (!enabled) return
-      const angle = t * fish.speed + fish.phase
-      let fx = fish.cx + Math.cos(angle) * fish.r
-      const fy = fish.cy + Math.sin(t * 1.7 + fish.bobPhase) * 0.35
-      let fz = fish.cz + Math.sin(angle) * fish.r
-      const dx = fx - playerPose.x
-      const dz = fz - playerPose.z
-      const dist = Math.hypot(dx, dz)
-      if (dist < 6 && dist > 0.001) {
-        const push = (6 - dist) * 0.9
-        fx += (dx / dist) * push
-        fz += (dz / dist) * push
-      }
-      fish.node.position.set(fx, fy, fz)
-      const dirSign = fish.speed >= 0 ? 1 : -1
-      const vx = -Math.sin(angle) * dirSign
-      const vz = Math.cos(angle) * dirSign
-      fish.node.rotation.set(0, Math.atan2(vx, vz), 0)
-      fish.tail.rotation.y = Math.sin(t * 9 + fish.bobPhase * 3) * 0.45
-    })
-    if (uwRay) {
-      const angle = t * 0.22 + 1.2
-      const rx = 18 + Math.cos(angle) * 5
-      const rz = 55 + Math.sin(angle) * 5
-      uwRay.node.position.set(rx, -3.3 + Math.sin(t * 0.5) * 0.3, rz)
-      uwRay.node.rotation.set(0, Math.atan2(-Math.sin(angle), Math.cos(angle)) + Math.PI / 2, 0)
-      const flap = Math.sin(t * 1.6) * 0.35
-      uwRay.wingL.rotation.z = flap
-      uwRay.wingR.rotation.z = -flap
-    }
-    if (uwTurtle) {
-      const angle = -t * 0.12 + 0.6
-      const tx = -28 + Math.cos(angle) * 3
-      const tz = 47 + Math.sin(angle) * 3
-      uwTurtle.position.set(tx, SEABED_TOP + 1.9 + Math.sin(t * 0.4) * 0.15, tz)
-      uwTurtle.rotation.set(0, Math.atan2(Math.sin(angle), -Math.cos(angle)), 0)
-    }
-    for (const jelly of uwJellies) {
-      const angle = t * 0.3 + jelly.phase
-      jelly.node.position.set(
-        jelly.cx + Math.cos(angle) * jelly.r,
-        jelly.cy + Math.sin(t * 0.7 + jelly.phase) * 0.5,
-        jelly.cz + Math.sin(angle) * jelly.r,
-      )
-      const pulse = 1 + 0.18 * Math.sin(t * 2.6 + jelly.phase * 2)
-      jelly.node.scaling.set(2 - pulse, pulse, 2 - pulse)
-    }
-    for (const crab of uwCrabs) {
-      const dx = crab.x - playerPose.x
-      const dz = crab.z - playerPose.z
-      const dist = Math.hypot(dx, dz)
-      let tx = crab.hx
-      let tz = crab.hz
-      if (dist < 4 && dist > 0.001) {
-        tx = crab.x + (dx / dist) * Math.min(2.5, (4 - dist) * 1.4)
-        tz = crab.z + (dz / dist) * Math.min(2.5, (4 - dist) * 1.4)
-      }
-      crab.x += (tx - crab.x) * Math.min(1, dt * 6)
-      crab.z += (tz - crab.z) * Math.min(1, dt * 6)
-      crab.node.position.set(crab.x, SEABED_TOP + 0.02, crab.z)
-      if (dist < 4 && dist > 0.001) crab.node.rotation.y = Math.atan2(dx, dz)
-    }
-    if (uwQuality < 2 && uwCausticTex) {
-      uwCausticTex.uOffset = (t * 0.008) % 1
-      uwCausticTex.vOffset = Math.sin(t * 0.11) * 0.05
-    }
-    if (uwSnellTex) {
-      uwSnellTex.uOffset = (t * 0.015) % 1
-      uwSnellTex.vOffset = (t * 0.006) % 1
-    }
-    const interval = bubbleInterval(hudState.speed, uwQuality)
-    if (racing && playerPose.y < SEA_Y && !raceFxSuppressed && interval < Infinity) {
-      bubbleTimer += dt
-      while (bubbleTimer > interval) {
-        bubbleTimer -= interval
-        const bubble = bubbles[bubbleCursor++ % bubbles.length]
-        const fx = Math.sin(playerPose.yaw)
-        const fz = Math.cos(playerPose.yaw)
-        const side = bubbleCursor % 2 ? 0.58 : -0.58
-        bubble.maxLife = 0.65 + Math.random() * 0.35
-        bubble.life = bubble.maxLife
-        bubble.vel.set(-fx * 0.8 + (Math.random() - 0.5) * 0.4, 0.7, -fz * 0.8 + (Math.random() - 0.5) * 0.4)
-        bubble.mesh.position.set(
-          playerPose.x - fx * 0.6 + fz * side,
-          playerPose.y + 0.45,
-          playerPose.z - fz * 0.6 - fx * side,
-        )
-        bubble.mesh.scaling.setAll(0.4 + Math.random() * 0.45)
-        bubble.mesh.setEnabled(true)
-      }
-    }
-    for (const bubble of bubbles) {
-      if (bubble.life <= 0) continue
-      bubble.life -= dt
-      bubble.vel.y += 1.1 * dt
-      bubble.vel.scaleAndAddToRef(dt, bubble.mesh.position)
-      bubble.mesh.position.x += Math.sin(t * 6 + bubble.seed) * 0.003
-      if (bubble.life <= 0 || bubble.mesh.position.y > SEA_Y - 0.15) {
-        bubble.life = 0
-        bubble.mesh.setEnabled(false)
-      }
-    }
-    void anySplash
-  }
-  const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
-  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
-
-  function stepRaceFrame() {
-    if (!racing) {
-      stepRaceFxIdle()
-      return
-    }
-    if (pausedAt) return
-    const now = performance.now()
-
-    if (finishingStage === 'slowmo') {
-      const dt = Math.min(0.02, Math.max(0.001, (now - lastFrameAt) / 1000)) * 0.35
-      lastFrameAt = now
-      stepDrive(dt)
-      stepRaceParticles(dt, now)
-      if (now >= stageUntil) {
-        finishingStage = 'podium'
-        stageUntil = now + 3000
-        hudState.podium = true
-        arrangePodium(pendingResult?.order ?? [0, 1, 2])
-      }
-      return
-    }
-
-    if (finishingStage === 'podium') {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
-      lastFrameAt = now
-      arrangePodium(pendingResult?.order ?? [0, 1, 2])
-      stepRaceParticles(dt, now)
-      if (now >= stageUntil) finalizeRaceResult()
-      return
-    }
-
-    if (flyoverUntil > 0) {
-      if (now < flyoverUntil) {
-        hudState.flyover = true
-        lastFrameAt = now
-        return
-      }
-      skipFlyover()
-      return
-    }
-
-    if (countdownUntil > 0) {
-      if (now < countdownUntil) {
-        const rem = countdownUntil - now
-        const sec = countdownSeconds(rem)
-        hudState.countdown = sec
-        hudState.pushOffOpen = isPushOffWindowOpen(rem)
-        if (sec !== lastCountdownSent) {
-          lastCountdownSent = sec
-          raceAudioListener?.('countdown')
-        }
-        lastFrameAt = now
-        return
-      }
-      // Green light: release the pack and apply queued push-off result.
-      countdownUntil = 0
-      hudState.countdown = 0
-      hudState.pushOffOpen = false
-      raceAudioListener?.('go')
-      if (queuedPushOff === 'boost') {
-        drive[0].boostUntil = extendBoostUntil(0, now, PUSH_OFF_BOOST_MS)
-        drive[0].pushOffLeftSec = 0.65
-        raceAudioListener?.('boost', 2)
-        showCallout('pushOff', now, 1100)
-      } else if (queuedPushOff === 'wobble') {
-        drive[0].wobbleUntil = now + PUSH_OFF_EARLY_WOBBLE_MS
-        raceAudioListener?.('rock')
-      }
-      raceStartAt = now
-      lapStartAt = now
-      lastFrameAt = now
-    }
-
-    setStartLights(2)
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
-    lastFrameAt = now
-    stepDrive(dt)
-    stepRaceParticles(dt, now)
-    if (drive[0].total < raceDistance) return
-    finishRace(now)
-    stepRaceParticles(0, now)
-  }
-
-  function setRacePaused(paused: boolean) {
-    if (!racing) return
-    if (paused) {
-      if (!pausedAt) {
-        pausedAt = performance.now()
-        raceRollListener?.(0, false, false)
-      }
-      return
-    }
-    if (!pausedAt) return
-    const now = performance.now()
-    const span = now - pausedAt
-    clock.pausedAt = pausedAt
-    clock.lastFrameAt = lastFrameAt
-    clock.raceStartAt = raceStartAt
-    clock.lapStartAt = lapStartAt
-    clock.countdownUntil = countdownUntil
-    clock.boostUntil = drive[0].boostUntil
-    clock.wobbleUntil = drive[0].wobbleUntil
-    clock.kiteUntil = drive[0].kiteUntil
-    clock.draftBoostUntil = drive[0].draftBoostUntil
-    shiftRaceClock(clock, pausedAt, now)
-    pausedAt = 0
-    lastFrameAt = clock.lastFrameAt
-    raceStartAt = clock.raceStartAt
-    lapStartAt = clock.lapStartAt
-    countdownUntil = clock.countdownUntil
-    drive[0].boostUntil = clock.boostUntil
-    drive[0].wobbleUntil = clock.wobbleUntil ?? 0
-    drive[0].kiteUntil = clock.kiteUntil ?? 0
-    drive[0].draftBoostUntil = clock.draftBoostUntil ?? 0
-    if (flyoverUntil > 0) flyoverUntil += span
-    if (stageUntil > 0) stageUntil += span
-    for (let i = 1; i < drive.length; i++) {
-      if (drive[i].boostUntil > 0) drive[i].boostUntil += span
-      if (drive[i].wobbleUntil > 0) drive[i].wobbleUntil += span
-      if (drive[i].kiteUntil > 0) drive[i].kiteUntil += span
-      if (drive[i].draftBoostUntil > 0) drive[i].draftBoostUntil += span
-    }
-    for (const slot of allLanternSlots) if (slot.respawnAt > 0) slot.respawnAt += span
-  }
-
-  function startRace(opts?: RaceStartOptions): Promise<RaceResult> {
-    if (racePromise) return racePromise
-    resetGrid(opts)
-    pausedAt = 0
-    const now = performance.now()
-    raceStartAt = now
-    lastFrameAt = now
-    if (opts?.flyover && !reducedMotion) {
-      flyoverUntil = now + 3000
-      countdownUntil = 0
-      hudState.flyover = true
-      hudState.countdown = 0
-    } else {
-      flyoverUntil = 0
-      countdownUntil = now + 3000
-      hudState.countdown = countdownSeconds(3000)
-      lastCountdownSent = hudState.countdown
-      raceAudioListener?.('countdown')
-    }
-    setStartLights(1)
-    clearRaceFx()
-    raceFxPool.setEnabled(false)
-    racing = true
-    racePromise = new Promise<RaceResult>((resolve) => { settle = resolve })
-    return racePromise
-  }
 
   // The cemetery's per-frame life: the fog closes in and the gloom settles as
   // the visitor walks in, banks of mist hang over the walks ahead and melt away
@@ -4242,5 +2137,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || haunting || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

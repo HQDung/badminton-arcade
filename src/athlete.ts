@@ -1,22 +1,28 @@
+import { buildFittedAppearance } from './fittedAppearance'
 import { buildVoxelAppearance } from './voxelAppearance'
 import type { Appearance } from './characterAppearance'
 import { poseWalker } from './character.hot'
-import { contactShadow as softShadow } from './courtFinish'
+import { contactShadow as softShadow } from './games/badminton/rendering/court/courtFinish'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeBlockHead, makeFoxTail } from './blockPeople'
+import { lumpData } from './squareShapes'
 import { color, vector } from './geometry'
 import type { makeGeometry } from './geometry'
-import { hitWindow, incoming, timingWindowFor } from './game'
-import type { Feed, Point, Shot } from './game'
-import { swingRecoveryMs } from './rally'
-import type { Smash } from './highlight'
+import { hitWindow, incoming, timingWindowFor } from './games/badminton/gameplay/game'
+import type { Feed, Point, Shot } from './games/badminton/gameplay/game'
+import { swingRecoveryMs } from './games/badminton/gameplay/rally'
+import type { Smash } from './games/badminton/gameplay/highlight'
+import { buildOf } from './tunBuild'
 import type { TunRig } from './tunModel'
-import { poseTunArm, poseTunLeg } from './tunPose.hot'
-import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
+import { clearChest, poseTunArm, poseTunLeg } from './tunPose.hot'
+import { poseTunSkin, strollTunArms } from './tunSkin.hot'
+import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './games/badminton/gameplay/stroke'
+import { stepGokuPlayer } from './gokuPlayer.hot'
+import type { GokuGameForm, GokuPlayer } from './gokuPlayer'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
 export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
@@ -36,8 +42,9 @@ export type RigSource = {
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
 export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root?: TransformNode, blockFox = false) {
-  const { ball, beam, blockBeam, box, paint } = geometry
-  const form = blockFox ? box : ball
+  const { ball, beam, blockBeam, box, shaped, soft, paint } = geometry
+  // The stand-in is square too, so nothing changes shape when the player's own model arrives.
+  const form: typeof ball = blockFox ? (name, x, y, z, w, h, d, material) => shaped(name, x, y, z, lumpData(w, h, d), material) : ball
   const limb = blockFox ? blockBeam : beam
   const meshesBefore = scene.meshes.length
   const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132', blockFox ? 0.08 : 0)
@@ -77,8 +84,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   form('waist of jersey', 0, 0.14, 0, 0.43, 0.36, 0.29, uniform).parent = shoulders
   form('jersey chest', 0, 0.34, 0, 0.55, 0.39, 0.32, uniform).parent = shoulders
   form('collar', 0, 0.5, -0.01, 0.23, 0.075, 0.21, panel).parent = shoulders
-  box('jersey back stripe', 0, 0.358, 0.158, 0.23, 0.025, 0.014, trim).parent = shoulders
-  box('jersey back stripe', 0, 0.321, 0.157, 0.15, 0.013, 0.016, trim).parent = shoulders
+  form('jersey back stripe', 0, 0.358, 0.152, 0.23, 0.028, 0.026, trim).parent = shoulders
+  form('jersey back stripe', 0, 0.321, 0.152, 0.15, 0.016, 0.026, trim).parent = shoulders
   for (const side of [-1, 1]) {
     form('jersey side panel', side * 0.167, 0.18, 0.038, 0.1, 0.27, 0.25, panel).parent = shoulders
   }
@@ -101,6 +108,25 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const offForearm = limb('off forearm', vector(-0.15, -0.253, -0.065), vector(-0.21, -0.237, -0.27), 0.092, skin)
   offSleeve.parent = offElbow.parent = offForearm.parent = offArm
 
+  // The free forearm points ahead for balance in play, and hangs beside the body on a walk.
+  const balanceRotation = offForearm.rotationQuaternion!.clone(), balancePosition = offForearm.position.clone()
+  const hangRotation = Quaternion.Identity(), hangPosition = Vector3.Zero()
+  {
+    const elbow = vector(-0.15, -0.253, -0.065), way = vector(-0.36, -0.92, -0.16).normalize(), half = Vector3.Distance(balancePosition, elbow)
+    Quaternion.FromUnitVectorsToRef(Vector3.Up(), way, hangRotation)
+    hangPosition.copyFrom(elbow).addInPlace(way.scaleInPlace(half))
+  }
+  let armHangs = false
+  /** Until the club player's joints are loaded, a chosen look stands on this procedural body. */
+  let tallLook = false
+  function hangOffArm(hangs: boolean) {
+    if (hangs === armHangs) return
+    armHangs = hangs
+    offForearm.position.copyFrom(hangs ? hangPosition : balancePosition)
+    offForearm.rotationQuaternion!.copyFrom(hangs ? hangRotation : balanceRotation)
+    offArm.rotation.z = hangs ? 0.36 : 0
+  }
+
   const arm = new TransformNode('racket shoulder', scene)
   arm.parent = shoulders
   arm.position.set(0.22, 0.41, 0)
@@ -108,7 +134,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const upper = limb('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
   const lower = limb('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
   const wrist = new TransformNode('racket wrist', scene)
-  const raisedFinger = blockFox ? box('raised finger', 0, 0, 0, .055, .19, .055, skin) : null
+  const raisedFinger = blockFox ? form('raised finger', 0, 0, 0, .05, .2, .05, skin) : null
   if (raisedFinger) {
     raisedFinger.parent = root ?? null
     raisedFinger.setEnabled(false)
@@ -160,8 +186,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     form('shoe sole', 0, 0.031, -0.062, 0.176, 0.062, 0.327, sole).parent = foot
     form('shoe upper', 0, 0.074, -0.067, 0.168, 0.107, 0.294, shoe).parent = foot
     form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
-    box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
-    box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
+    form('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
+    form('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
     const contactShadow = softShadow(footShadowMaterial, 0.32, 0.46)
     contactShadow.position.y = 0.017
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
@@ -188,6 +214,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   let tun: TunRig | undefined
+  let setBuild: ReturnType<typeof buildOf> | undefined
   let upperLength = 0.264
   let lowerLength = 0.255
   const tunTorso = Quaternion.Identity()
@@ -241,7 +268,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (tun) {
       Quaternion.FromEulerAnglesToRef(shoulders.rotation.x, shoulders.rotation.y, shoulders.rotation.z, tunTorso)
       poseTunArm(tun.arm, shoulder, solvedElbow, wrist.position, tunTorso, poseRotation)
-      tun.offArm.rotation.copyFrom(offArm.rotation)
+      if (tun.offArm.rotationQuaternion) {
+        Quaternion.FromEulerAnglesToRef(offArm.rotation.x, offArm.rotation.y, offArm.rotation.z, tun.offArm.rotationQuaternion)
+        clearChest(tun.offArm, -1)
+      } else tun.offArm.rotation.copyFrom(offArm.rotation)
     }
   }
 
@@ -359,6 +389,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
     const slumpDrop = slumped ? 0.095 : 0
     const lungeMag = Math.abs(lunge)
+    hangOffArm(false)
     pelvis.position.set(-0.035 + shiftX + lunge * 0.26,
       readyHipHeight - hipDrop - 0.13 * ready - 0.043 * load * turn + lift - landing - slumpDrop - lungeMag * 0.2,
       baseZ + shiftZ)
@@ -404,6 +435,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       joints.yaw = foot.rotation.y
       if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
+    stepGoku()
     rigUpdate?.(collect(contact))
   }
 
@@ -417,7 +449,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (foxTail) foxTail.rotation.y = 0.11 + swing * 0.18
     offArm.rotation.x = swing * 0.5
     locateShoulder()
-    wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.15, -0.34, swing * 0.13 - 0.05)
+    const relaxed = tallLook && !action && !racket.isEnabled(false)
+    hangOffArm(relaxed)
+    if (relaxed) wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.1, -0.475, swing * -0.2 - 0.07)
+    else wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.15, -0.34, swing * 0.13 - 0.05)
     const reachOut = Math.sin(Math.min(1,time/.65)*Math.PI)
     if(action==='Punch') wristGoal.addInPlaceFromFloats(0,.36*reachOut,-.62*reachOut)
     if(action==='Slap') wristGoal.addInPlaceFromFloats(.58*Math.sin(time*9)*reachOut,.44*reachOut,-.45*reachOut)
@@ -430,16 +465,21 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       offArm.rotation.x=1.5
       wristGoal.addInPlaceFromFloats(0,.28,-.36-.1*Math.sin(time*6))
     }
-    orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
+    // A loose hand points down along the arm; a hand with a racket holds it up.
+    if (relaxed) orient(poseRotation, 0.12, -0.96, -0.2, 1.2)
+    else orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
     placeArm()
+    if (tun?.offLower && !tallLook && !action && !racket.isEnabled(false)) strollTunArms(tun.arm, tun.offArm, tun.offLower, offArm.rotation.x)
     if (raisedFinger) {
       raisedFinger.setEnabled(action === 'Middle finger')
       raisedFinger.position.copyFrom(wrist.position).addInPlaceFromFloats(0,.11,0)
     }
+    // The authored body is slim: its feet belong under its hips.
+    const stance = !tun || tallLook ? 0.15 : appearance?.build === 'tall' ? 0.101 : 0.088
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : 0
       const strideOffset = side * swing * 0.26
-      foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
+      foot.position.set(side * stance + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
       contactShadow.position.set(foot.position.x, 0.017, foot.position.z - 0.055)
       const spread = 1 - footLift * 2
@@ -456,6 +496,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       joints.yaw = foot.rotation.y
       if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
+    stepGoku()
     rigUpdate?.(collect())
   }
 
@@ -463,17 +504,61 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
   const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial && mesh.material !== footShadowMaterial)
   const exposed = [neck, offElbow, offForearm, upper, lower, ...wrist.getChildMeshes(true), ...legs.map(({ calf }) => calf)]
+  const ownLimbs = [...exposed]
   if (raisedFinger) exposed.push(raisedFinger)
-  let cosmetics: ReturnType<typeof buildVoxelAppearance> | undefined
+  let cosmetics: ReturnType<typeof buildVoxelAppearance> | ReturnType<typeof buildFittedAppearance> | undefined
   let appearance: Appearance | undefined
+  let gokuPlayer: GokuPlayer | undefined
+  let gokuKit: typeof import('./gokuPlayer') | undefined
+  let gokuLoading: Promise<void> | undefined
+  let gokuActive = false
+  let gokuFormWanted: GokuGameForm = 'base'
+  let gokuReducedWanted = false
+  let gokuTransformAt: number | undefined
+
+  function ensureGoku() {
+    if (gokuPlayer || gokuLoading || scene.isDisposed) return
+    gokuLoading = import('./gokuPlayer').then(module => {
+      gokuKit = module
+      gokuLoading = undefined
+      if (!gokuActive || gokuPlayer || scene.isDisposed) return
+      gokuPlayer = module.createGokuPlayer(scene, geometry, root ?? null, baseZ)
+      module.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
+      module.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
+      module.setGokuPlayerActive(gokuPlayer, true)
+      if (gokuTransformAt !== undefined) {
+        module.startGokuPlayerTransform(gokuPlayer, gokuTransformAt)
+        gokuTransformAt = undefined
+      }
+      dress(appearance)
+      refreshAppearance()
+      pose(-1000)
+    }).catch(error => {
+      gokuLoading = undefined
+      gokuActive = false
+      if (!scene.isDisposed) console.warn('Goku player unavailable.', error)
+      refreshAppearance()
+    })
+  }
+
+  let awaiting = false
+  const standIn = [pelvis, shadow, sleeve, upper, lower, wrist, ...legs.flatMap(({ thigh, calf, foot, contactShadow }) => [thigh, calf, foot, contactShadow])]
 
   function refreshAppearance() {
+    const gokuOn = gokuActive && !!gokuPlayer
     if (tun) {
-      tun.body.setEnabled(!cosmetics)
-      for (const { leg } of tun.legs) leg.setEnabled(!cosmetics)
+      const showTun = !gokuOn && !tallLook
+      tun.body.setEnabled(showTun)
+      tun.skin?.root.setEnabled(showTun)
+      for (const { leg } of tun.legs) leg.setEnabled(showTun)
     }
     // The authored shoulder and bone lengths only fit the authored body.
-    if (tun && !cosmetics) {
+    if (gokuOn) {
+      arm.position.set(0.22, 0.41, 0)
+      upperLength = 0.264
+      lowerLength = 0.255
+      racket.parent = wrist
+    } else if (tun && !tallLook) {
       arm.position.copyFrom(tun.arm.upper.position).addInPlace(tun.body.position)
       upperLength = -tun.arm.lower.position.y
       lowerLength = -tun.arm.hand.position.y
@@ -484,25 +569,110 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       lowerLength = 0.255
       racket.parent = wrist
     }
-    for (const mesh of hidden) mesh.isVisible = mesh.isDescendantOf(racket) || (!tun && !cosmetics)
-    for (const mesh of exposed) {
-      mesh.material = cosmetics?.skin ?? skin
-      if (cosmetics) mesh.isVisible = true
+    for (const mesh of hidden) {
+      mesh.isVisible = gokuOn
+        ? mesh.isDescendantOf(racket)
+        : mesh.isDescendantOf(racket) || (!tun && !cosmetics)
     }
-    if (cosmetics?.coveredElbow) upper.material = offElbow.material = cosmetics.coveredElbow
+    for (const mesh of exposed) {
+      if (gokuOn) {
+        mesh.isVisible = mesh.isDescendantOf(racket)
+        continue
+      }
+      mesh.material = cosmetics?.skin ?? skin
+      if (tallLook) mesh.isVisible = true
+    }
+    // The outfit brings its own neck, arms, hands and lower legs.
+    if (gokuOn) {
+      for (const mesh of ownLimbs) {
+        if (!mesh.isDescendantOf(racket)) mesh.isVisible = false
+      }
+    } else if (cosmetics) {
+      for (const mesh of ownLimbs) mesh.isVisible = false
+    }
   }
 
   function setAppearance(next?: Appearance) {
     if (!blockFox || appearance === next) return
     appearance = next
+    if (!awaiting) dress(next)
+  }
+
+  /** While its own model is on the way nobody stands here: the procedural figure is another character, and must not flash by first. */
+  function awaitModel(on: boolean) {
+    if (awaiting === on) return
+    awaiting = on
+    for (const node of standIn) node.setEnabled(!on)
+    if (!on && !tun && appearance) dress(appearance)
+  }
+
+  function dress(next?: Appearance) {
     const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
     cosmetics?.dispose()
-    cosmetics = next && !next.original
-      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, legs })
-      : undefined
+    cosmetics = gokuActive ? undefined
+      : !next || next.original ? undefined
+        : tun?.skin ? buildFittedAppearance(scene, geometry, next, tun)
+          : buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, upper, lower, offSleeve, offElbow, offForearm, wrist, legs })
+    setBuild?.(next?.build ?? 'classic')
+    tallLook = cosmetics !== undefined && !cosmetics.fitted
     const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
     if (headRotation) head?.rotation.copyFrom(headRotation)
     refreshAppearance()
+  }
+
+  function setGoku(active: boolean) {
+    if (gokuActive === active) {
+      if (active) ensureGoku()
+      return
+    }
+    gokuActive = active
+    if (!active) gokuFormWanted = 'base'
+    if (active) ensureGoku()
+    if (gokuPlayer && gokuKit) {
+      gokuKit.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
+      gokuKit.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
+      gokuKit.setGokuPlayerActive(gokuPlayer, active)
+    }
+    if (gokuPlayer) {
+      if (awaiting) {
+        cosmetics?.dispose()
+        cosmetics = undefined
+        tallLook = false
+      } else dress(appearance)
+    }
+    refreshAppearance()
+    if (active && gokuPlayer) pose(-1000)
+  }
+
+  function setGokuForm(form: GokuGameForm) {
+    gokuFormWanted = form
+    if (gokuPlayer && gokuKit) gokuKit.setGokuPlayerForm(gokuPlayer, form)
+  }
+
+  function startGokuTransform(now: number) {
+    if (!gokuActive) return
+    if (gokuPlayer && gokuKit) {
+      gokuKit.startGokuPlayerTransform(gokuPlayer, now)
+      gokuTransformAt = undefined
+    } else gokuTransformAt = now
+  }
+
+  function setGokuReduced(reduced: boolean) {
+    gokuReducedWanted = reduced
+    if (gokuPlayer && gokuKit) gokuKit.setGokuPlayerReduced(gokuPlayer, reduced)
+  }
+
+  function gokuState(): GokuGameForm | 'transforming' {
+    if (!gokuActive || !gokuPlayer) return 'base'
+    if (gokuPlayer.transformStartedAt >= 0) return 'transforming'
+    return gokuPlayer.gold ? 'gold' : 'base'
+  }
+
+  function stepGoku() {
+    if (!gokuActive || !gokuPlayer || !gokuKit) return
+    gokuKit.syncGokuPlayer(gokuPlayer)
+    stepGokuPlayer(gokuPlayer, pelvis.position, shoulders.rotation, shoulder, solvedElbow, wrist.position, offArm.rotation,
+      legs[0].foot.position, legs[1].foot.position, legs[0].foot.rotation.y, legs[1].foot.rotation.y, performance.now())
   }
 
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
@@ -584,6 +754,23 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       leg.parent = pelvis
       leg.position.y -= restPelvis
     }
+    const skin = rig.skin
+    if (skin) {
+      skin.root.parent = root ?? null
+      skin.shoes = legs.map(({ foot }) => foot)
+      const chain = new Set<TransformNode>()
+      const climb = (node: TransformNode | null) => {
+        if (!node || chain.has(node)) return
+        climb(node.parent as TransformNode | null)
+        chain.add(node)
+      }
+      for (const node of [...skin.joints, ...skin.shoes]) climb(node)
+      skin.chain = [...chain]
+      const follow = scene.onBeforeRenderObservable.add(() => poseTunSkin(skin))
+      skin.root.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(follow))
+    }
+    setBuild = buildOf(rig)
+    if (appearance) dress(appearance)
     refreshAppearance()
     rig.setMood(lastMood)
     pose(-1000)
@@ -594,8 +781,9 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       shoulders.position.y = 0.06
       if (!moving) shoulders.rotation.set(0, 0, 0)
     }
-    poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, cosmetics ? undefined : tun, seconds, moving, still)
+    poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, tallLook ? undefined : tun, seconds, moving, still)
   }
 
-  return { pose, walk, lobbyExpression, setExpression, setAppearance, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
+  return { pose, walk, lobbyExpression, setExpression, setAppearance, awaitModel, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket,
+    setGoku, setGokuForm, setGokuReduced, startGokuTransform, gokuState, goku: () => gokuPlayer }
 }

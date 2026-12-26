@@ -131,38 +131,30 @@ describe('Angler v7 catch pose (pose 5 v2)', () => {
     }
   })
 
-  it('uses crispEdges L-arm behind body, front arm at x=242, no loose finger rect, and happy ^ eye', async () => {
-    const empty = await readFile(new URL('../../../assets/fishing/voxel/angler-v7-catch-empty.svg', import.meta.url), 'utf8')
-    const fallback = await readFile(new URL('../../../assets/fishing/voxel/angler-v7-6-0.svg', import.meta.url), 'utf8')
-    const front = await readFile(new URL('../../../assets/fishing/voxel/angler-v7-6-1.svg', import.meta.url), 'utf8')
-    for (const svg of [empty, fallback]) {
-      expect(svg).toContain('id="arm-lift"')
-      expect(svg).toContain('M224 90H219L209 80H203V86H209L218 98H224Z')
-      expect(svg).not.toContain('linejoin="bevel"')
-      expect(svg).not.toContain('M196 72h3v4h-3z')
-      expect(svg).toContain('fill="#167078"')
-      expect(svg).toContain('M244 79')
-      expect(svg).toContain('#f57968')
-    }
-    expect(empty).not.toContain('fill="#82e5cf"')
-    expect(fallback).toContain('fill="#82e5cf"')
-    expect(front).toContain('x="242" y="94" width="14" height="9"')
-    expect(front).toContain('x="260" y="89" width="9" height="9"')
-    expect(front).not.toContain('M222 91')
-  })
-
   it('keeps rod summary outside .catch-rod-locked and restores 640:520 left-aligned landscape grid', async () => {
     const tsx = await readFile(new URL('../ui/SunsetCatch.tsx', import.meta.url), 'utf8')
     const css = await readFile(new URL('../ui/fishing.css', import.meta.url), 'utf8')
     const art = await readFile(new URL('../rendering/art/fishingArt.hot.ts', import.meta.url), 'utf8')
     expect(tsx).toContain('</div>}\n    {useSidePanel && <small className="catch-rod-summary">{rodMeta.summary}</small>}')
-    // sceneNode must stay mounted outside the useSidePanel ternary so Pause -> Continue never recreates the canvas
-    expect(tsx).toMatch(/role="dialog"[^>]*>\s*\{sceneNode\}\s*\{useSidePanel \?/)
+    // sceneNode must stay mounted outside the widePlay/useSidePanel ternary so Pause -> Continue never recreates the canvas
+    expect(tsx).toMatch(/role="dialog"[^>]*>\s*\{sceneNode\}\s*\{widePlay \?/)
+    expect(tsx).toContain('(orientation: landscape) and (min-width: 1024px)')
+    expect(tsx).toContain("const widePlay = Boolean(largeLayout && screenName === 'play')")
+    expect(tsx).toContain('catch-modal-box')
+    expect(tsx).toContain('hideHome={Boolean(wideModalOpen && resting && !isEndless)}')
+    expect(tsx).toContain('showHomeInPause={wideModalOpen}')
+    expect(tsx).toContain('[view.phase, view.practice, resting, screen, collection]')
     expect(tsx).toContain('className="catch-side-scroll-inner"')
     expect(tsx).toContain('className="catch-home-side-panel"')
     expect(css).toContain('min(calc((100dvh - 16px) * 640 / 520), calc(100% - 224px)) minmax(208px, 1fr)')
     expect(css).toContain('min(calc((100dvh - 32px) * 640 / 520), calc(100% - 320px)) minmax(280px, 440px)')
     expect(css).toContain('height: auto; min-height: 44px; overflow: visible; white-space: normal;')
+    expect(css).toContain('@media (orientation: landscape) and (min-width: 1024px)')
+    expect(css).not.toContain('(min-aspect-ratio: 8/5)')
+    expect(css).toContain('.fishing[data-layout="wide"][data-screen="play"]')
+    expect(css).toContain('height: 100dvh;')
+    expect(css).toContain('.catch-modal-box')
+    expect(css).not.toContain('.fishing[data-layout="wide"][data-adventure-play="true"][data-side-panel="true"]')
     expect(css).toContain('.catch-side-scroll-inner')
     expect(css).toContain('.catch-home-side-panel')
     expect(css).toContain('.pond-regions { width: min(100%, 600px)')

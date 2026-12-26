@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { MenuIcon } from './menuIcons'
 import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
 import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
@@ -375,7 +376,13 @@ export function useArcadeHub({
 
 // The Arcade tab of the Menu when no game page is open: the game list, the
 // live Shared City room (if any) and the gesture shortcuts.
-export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void }) {
+export function ArcadeHome({ arcade, keys, text, onOpen, onClub, onCourtPvp }: {
+  arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void
+  /** The walking Club Room sheet. */
+  onClub?: () => void
+  /** The badminton 1v1 room form in the Play tab. */
+  onCourtPvp?: () => void
+}) {
   if (arcade.page) {
     return (
       <>
@@ -392,11 +399,27 @@ export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubVi
   return (
     <div className="arcade-page arcade-home">
       {arcade.sessionCard}
+      {/* Solo games, then every way to play with a friend in one place. */}
+      <h3>{text.arcade.soloHeading}</h3>
       <div className="arcade-list">
-        {arcadeGames.map(({ mode }) => (
-          <button key={mode} type="button" onClick={() => onOpen(mode)}>{text.arcade.games[mode]}</button>
+        {arcadeGames.filter(({ mode }) => mode !== 'duel').map(({ mode }) => (
+          <button key={mode} type="button" onClick={() => onOpen(mode)}><MenuIcon kind={mode === 'board' ? 'blocks' : 'towers'} />{text.arcade.games[mode]}</button>
         ))}
-        <button type="button" onClick={() => onOpen('city')}>{text.arcade.sharedCity}</button>
+      </div>
+      <h3>{text.arcade.friendsHeading}</h3>
+      <div className="arcade-list arcade-friends">
+        {onCourtPvp && <button type="button" onClick={onCourtPvp}>
+          <MenuIcon kind="friends" /><span>{text.menu.playPvp}<small>{text.arcade.friendHints.court}</small></span>
+        </button>}
+        <button type="button" onClick={() => onOpen('duel')}>
+          <MenuIcon kind="towers" /><span>{text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small></span>
+        </button>
+        <button type="button" onClick={() => onOpen('city')}>
+          <MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span>
+        </button>
+        {onClub && <button type="button" onClick={onClub}>
+          <MenuIcon kind="music" /><span>{text.club.open}<small>{text.arcade.friendHints.club}</small></span>
+        </button>}
       </div>
       <h3>{text.arcade.actions}</h3>
       <div className="arcade-gestures">

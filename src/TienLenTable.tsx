@@ -15,6 +15,7 @@ import {
 import { connectCasilo, type CasiloConnection, type CasiloFailure, type CasiloSeatView, type CasiloStatus, type CasiloRequest } from './multiplayer/casiloClient'
 import { isValidCasiloCode, normalizeCasiloCode } from './multiplayer/casiloProtocol'
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
+import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
 import './casiloTable.css'
 
@@ -464,33 +465,21 @@ export type TienLenTableProps = {
 
 export function TienLenTable({ text, onClose, endpoint }: TienLenTableProps) {
   const copy = text.casilo.tienLen
-  const dialog = useRef<HTMLDialogElement>(null)
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
 
-  useEffect(() => {
-    const panel = dialog.current!
-    panel.showModal()
-    return () => panel.close()
-  }, [])
 
   return (
-    <dialog ref={dialog} className="casilo-table-dialog tien-len-dialog" aria-labelledby="tien-len-title"
-      onCancel={(event) => { event.preventDefault(); onClose() }}>
-      <header className="xd-header">
-        <div>
-          <p>{copy.kicker}</p>
-          <h2 id="tien-len-title">{copy.title}</h2>
-        </div>
-        <button type="button" className="xd-close" aria-label={copy.close} onClick={onClose}>×</button>
-      </header>
+    <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
+      className="casilo-sheet casilo-table-sheet">
       <div className="xd-body">
+        <p className="casilo-kicker">{copy.kicker}</p>
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
         {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
         {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
       </div>
-    </dialog>
+    </Sheet>
   )
 }
 

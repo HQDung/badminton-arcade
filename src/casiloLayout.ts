@@ -1,4 +1,4 @@
-// Casilô — Bình Minh City's casino-inspired indoor games house.
+// Casilô — the city's casino-inspired indoor games house.
 // Pure plan geometry: exterior shell, four storeys, room bounds for all
 // eleven furnished game areas, model catalogue, floor-directory data and
 // camera limits. No DOM or Babylon imports. The Forma generator, the 3D

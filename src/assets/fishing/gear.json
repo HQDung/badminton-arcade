@@ -11,8 +11,8 @@
   ],
   "bounds": {
     "min": [
-      -1.7518150806427002,
-      -25.550777435302734,
+      -1.8125,
+      -37.43754959106445,
       -0.9643481373786926
     ],
     "max": [
@@ -21,7 +21,7 @@
       1.1774221658706665
     ]
   },
-  "triangles": 25280,
+  "triangles": 38478,
   "cells": [
     "extraTime",
     "shield",
@@ -47,25 +47,28 @@
     "Frog resting",
     "Frog opening",
     "Curl fingers",
-    "Closing claw"
+    "Closing claw",
+    "Pirate Cannon",
+    "Seagull Squadron",
+    "Pirate Anchor",
+    "",
+    "",
+    "",
+    "",
+    "Seagull spread",
+    "Seagull down",
+    "Seagull dive",
+    "",
+    "Pirate Cannon Barrel",
+    "Pirate Cannon Mount"
   ],
   "materials": [
     {
-      "name": "gold",
+      "name": "mint",
       "color": [
-        1,
-        0.55,
-        0.025
-      ],
-      "metallic": 0,
-      "roughness": 0.8
-    },
-    {
-      "name": "coral",
-      "color": [
-        1,
-        0.075,
-        0.025
+        0.03,
+        0.95,
+        0.5
       ],
       "metallic": 0,
       "roughness": 0.8
@@ -81,21 +84,11 @@
       "roughness": 0.8
     },
     {
-      "name": "ink",
+      "name": "gold",
       "color": [
-        0.045,
-        0.025,
-        0.11
-      ],
-      "metallic": 0,
-      "roughness": 0.8
-    },
-    {
-      "name": "violet",
-      "color": [
-        0.5,
-        0.05,
-        0.98
+        1,
+        0.55,
+        0.025
       ],
       "metallic": 0,
       "roughness": 0.8
@@ -111,11 +104,41 @@
       "roughness": 0.8
     },
     {
-      "name": "mint",
+      "name": "coral",
       "color": [
-        0.03,
-        0.95,
-        0.5
+        1,
+        0.075,
+        0.025
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "violet",
+      "color": [
+        0.5,
+        0.05,
+        0.98
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "amber",
+      "color": [
+        1,
+        0.23,
+        0.005
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "leaf",
+      "color": [
+        0.09,
+        0.46,
+        0.01
       ],
       "metallic": 0,
       "roughness": 0.8
@@ -131,11 +154,11 @@
       "roughness": 0.8
     },
     {
-      "name": "pink",
+      "name": "ink",
       "color": [
-        1,
         0.045,
-        0.31
+        0.025,
+        0.11
       ],
       "metallic": 0,
       "roughness": 0.8
@@ -146,6 +169,16 @@
         1,
         0.85,
         0.62
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "glass",
+      "color": [
+        0.03,
+        0.35,
+        0.54
       ],
       "metallic": 0,
       "roughness": 0.8
@@ -171,31 +204,521 @@
       "roughness": 0.8
     },
     {
-      "name": "amber",
+      "name": "pink",
       "color": [
         1,
-        0.23,
-        0.005
+        0.045,
+        0.31
       ],
       "metallic": 0,
       "roughness": 0.8
     },
     {
-      "name": "glass",
+      "name": "white",
+      "color": [
+        0.94,
+        0.95,
+        0.97
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "navy",
       "color": [
         0.03,
-        0.35,
-        0.54
+        0.06,
+        0.16
       ],
       "metallic": 0,
       "roughness": 0.8
     },
     {
-      "name": "leaf",
+      "name": "orange",
       "color": [
-        0.09,
-        0.46,
-        0.01
+        1,
+        0.34,
+        0.04
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cannonWoodDk",
+      "color": [
+        0.147,
+        0.0395,
+        0.013
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelBand",
+      "color": [
+        0.6724,
+        0.2961,
+        0.0802
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelChamber",
+      "color": [
+        0.305,
+        0.0931,
+        0.0319
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cannonWoodLt",
+      "color": [
+        0.5089,
+        0.1746,
+        0.0612
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelSteel",
+      "color": [
+        0.0545,
+        0.0369,
+        0.0561
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelSteelLt",
+      "color": [
+        0.1384,
+        0.0953,
+        0.1413
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelSteelDk",
+      "color": [
+        0.0242,
+        0.0168,
+        0.0262
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelLip",
+      "color": [
+        0.2542,
+        0.1746,
+        0.2086
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "barrelBore",
+      "color": [
+        0.0097,
+        0.0086,
+        0.0212
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cannonIron",
+      "color": [
+        0.0802,
+        0.0865,
+        0.1248
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cannonIronLt",
+      "color": [
+        0.2918,
+        0.314,
+        0.3564
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cannonWood",
+      "color": [
+        0.3185,
+        0.0953,
+        0.0331
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "yokeFar",
+      "color": [
+        0.0685,
+        0.0423,
+        0.0482
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "yokeNear",
+      "color": [
+        0.1559,
+        0.0704,
+        0.0423
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cannonPin",
+      "color": [
+        0.7605,
+        0.3813,
+        0.1022
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "gearLink",
+      "color": [
+        0.2051,
+        0.2232,
+        0.2623
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "gearBig",
+      "color": [
+        0.5647,
+        0.1779,
+        0.0319
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "gearSmall",
+      "color": [
+        0.4678,
+        0.1356,
+        0.0232
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "crankArm",
+      "color": [
+        0.1095,
+        0.1221,
+        0.162
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "crankKnob",
+      "color": [
+        0.4564,
+        0.1384,
+        0.0343
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_stoneLt",
+      "color": [
+        0.3005,
+        0.305,
+        0.3613
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_stone",
+      "color": [
+        0.0823,
+        0.0865,
+        0.1301
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_stoneDk",
+      "color": [
+        0.0423,
+        0.0452,
+        0.0742
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_door",
+      "color": [
+        0.0999,
+        0.0369,
+        0.0137
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_brass",
+      "color": [
+        0.7835,
+        0.4179,
+        0.1046
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_lantern",
+      "color": [
+        1,
+        0.5149,
+        0.0782
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_redLt",
+      "color": [
+        0.6584,
+        0.0595,
+        0.0595
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_redMid",
+      "color": [
+        0.402,
+        0.0185,
+        0.0343
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_redDk",
+      "color": [
+        0.162,
+        0.013,
+        0.0296
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_creamLt",
+      "color": [
+        1,
+        0.9131,
+        0.7379
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_creamMid",
+      "color": [
+        0.7454,
+        0.7835,
+        0.8388
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_creamDk",
+      "color": [
+        0.3613,
+        0.4287,
+        0.5647
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_winRim",
+      "color": [
+        0.5776,
+        0.6445,
+        0.7605
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_win",
+      "color": [
+        0.0194,
+        0.0222,
+        0.0467
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_oakDk",
+      "color": [
+        0.0409,
+        0.0212,
+        0.0356
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_oak",
+      "color": [
+        0.1356,
+        0.0529,
+        0.0203
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_postFar",
+      "color": [
+        0.0685,
+        0.0331,
+        0.0212
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_coreEdge",
+      "color": [
+        0.807,
+        0.3613,
+        0.0595
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowBack_core",
+      "color": [
+        1,
+        0.6939,
+        0.2159
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_oak",
+      "color": [
+        0.1356,
+        0.0529,
+        0.0203
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_oakLt",
+      "color": [
+        0.2346,
+        0.0931,
+        0.0356
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_oakDk",
+      "color": [
+        0.0409,
+        0.0212,
+        0.0356
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_post",
+      "color": [
+        0.0887,
+        0.0369,
+        0.0176
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_glass",
+      "color": [
+        0.5841,
+        0.8388,
+        0.956
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_roofLt",
+      "color": [
+        0.3916,
+        0.0343,
+        0.0723
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_roof",
+      "color": [
+        0.2307,
+        0.0176,
+        0.0395
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_roofDk",
+      "color": [
+        0.0612,
+        0.0103,
+        0.0296
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "snowFront_brassDk",
+      "color": [
+        0.3813,
+        0.1559,
+        0.0307
       ],
       "metallic": 0,
       "roughness": 0.8
@@ -219,5 +742,238 @@
       "distance": 0.2,
       "material": "ice"
     }
-  ]
+  ],
+  "reservedEffectCells": [
+    28,
+    29,
+    30,
+    31
+  ],
+  "machineAnchors": {
+    "pirateCannon": {
+      "cell": 25,
+      "anchorCell": 27,
+      "size": 128,
+      "head": 46,
+      "tipX": 1.5,
+      "tipZ": -0.1875,
+      "originY": 80,
+      "gripX": 246,
+      "seated": true,
+      "tilt": 0,
+      "muzzlePx": [
+        112,
+        70
+      ],
+      "wheelBottomY": 110,
+      "anchorRingPx": [
+        64,
+        18
+      ],
+      "anchorCatchPx": [
+        64,
+        102
+      ],
+      "jointSeparation": {
+        "barrelPivotPx": [
+          56,
+          62
+        ],
+        "barrelFilter": "cell25 && lx>-0.32 && ly>-0.45 && material in [barrel,gold,ink]",
+        "aimDeg": [
+          -5,
+          5
+        ],
+        "recoilPx": -5
+      }
+    },
+    "seagullSquadron": {
+      "cell": 26,
+      "wingCells": [
+        32,
+        33,
+        34
+      ],
+      "size": 128,
+      "head": 48,
+      "tipX": 1.5,
+      "tipZ": 0.6875,
+      "originY": 52,
+      "gripX": 253,
+      "seated": true,
+      "tilt": 0,
+      "spawnPx": [
+        112,
+        42
+      ],
+      "towerBottomY": 110,
+      "pierFloorMatch": "110 + (52 - 42) = 120",
+      "gullBodyCenterPx": [
+        64,
+        60
+      ],
+      "gullCatchPx": [
+        64,
+        94
+      ],
+      "wandBasesPx": [
+        [
+          24,
+          56
+        ],
+        [
+          67,
+          56
+        ]
+      ],
+      "wandWidthPx": "4-5",
+      "jointSeparation": {
+        "wingsFilter": "cells [32,33,34] approved from v2, legs fixed at (55,94)/(73,94)"
+      }
+    }
+  },
+  "reservedEmptyCells": [
+    35
+  ],
+  "pirateV41": {
+    "shopCell": 25,
+    "barrelCell": 36,
+    "mountCell": 37,
+    "cell25Equals36Plus37": true,
+    "size": 128,
+    "head": 46,
+    "seated": false,
+    "tilt": 0,
+    "tipX": 1.625,
+    "tipZ": 0.71875,
+    "originY": 51,
+    "sceneOrigin": [
+      204,
+      10
+    ],
+    "pivotLocalPx": [
+      63,
+      41
+    ],
+    "pivotWorldPx": [
+      267,
+      51
+    ],
+    "muzzleLocalPx": [
+      116,
+      41
+    ],
+    "gripX": 215,
+    "gripY": 95,
+    "bottomY": 120,
+    "anglerShiftLeftPx": 12,
+    "elevationUpDeg": 12,
+    "elevationDownDeg": -8,
+    "recoilPx": -5,
+    "recoilMs": 70,
+    "recoverMs": 240,
+    "bigGear": {
+      "centerPx": [
+        59,
+        72
+      ],
+      "pitchRadius": 18,
+      "teeth": 14,
+      "material": "gearBig"
+    },
+    "smallGear": {
+      "centerPx": [
+        34,
+        85
+      ],
+      "pitchRadius": 10,
+      "teeth": 8,
+      "material": "gearSmall"
+    },
+    "crankKnobPx": [
+      23,
+      85
+    ],
+    "layerOrder": [
+      "yokeFar",
+      "barrel (cell 36)",
+      "yokeNear + cannonPin",
+      "gearBig + gearSmall + gearLink + crankArm + crankKnob"
+    ]
+  },
+  "snowmereV5": {
+    "cell": 26,
+    "size": 128,
+    "seated": true,
+    "tipLocalPx": [
+      112,
+      42
+    ],
+    "originY": 52,
+    "gripX": 253,
+    "sceneOrigin": [
+      208,
+      10
+    ],
+    "towerAxisX": 49,
+    "bottomY": 110,
+    "pierFloorMatch": "110 + 10 = 120",
+    "clearRightFromX": 84,
+    "layerPrefixes": {
+      "back": "snowBack_",
+      "front": "snowFront_"
+    },
+    "layerOrder": [
+      "snowBack_*",
+      "art.angler (feet 46,47, hat top y22, eye 49,30, h=25px)",
+      "snowFront_*"
+    ],
+    "angler": {
+      "feetPx": [
+        46,
+        47
+      ],
+      "hatTopY": 22,
+      "eyePx": [
+        49,
+        30
+      ],
+      "heightPx": 25,
+      "elbowsPx": [
+        [
+          43,
+          37
+        ],
+        [
+          52,
+          37
+        ]
+      ],
+      "handsPx": [
+        [
+          52,
+          33
+        ],
+        [
+          58,
+          33
+        ]
+      ],
+      "binoculars": {
+        "lengthPx": 12,
+        "thickPx": 4,
+        "rightEdgeX": 64,
+        "color": "#222137",
+        "rim": "#d7944c",
+        "tiltDeg": [
+          -6,
+          6
+        ]
+      }
+    },
+    "clearances": {
+      "hatToRoofPx": 2,
+      "binocularsToRightPostPx": 5
+    }
+  }
 }

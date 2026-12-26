@@ -46,7 +46,7 @@ describe('Tiến lên table UI', () => {
     it(`opens as a dialog offering the bot table and a 1v1 room (${locale})`, () => {
       const html = clean(renderToString(<TienLenTable text={text} onClose={() => {}} />))
       const copy = text.casilo.tienLen
-      expect(html).toContain('class="casilo-table-dialog tien-len-dialog"')
+      expect(html).toContain('class="sheet casilo-sheet casilo-table-sheet"')
       expect(html).toContain(copy.title)
       expect(html).toContain(copy.intro)
       expect(html).toContain(copy.playBot)

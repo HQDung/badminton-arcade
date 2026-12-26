@@ -1,3 +1,4 @@
+import { bamboo, coral, glint, icicle, kelp, oval, pill, root, mark, markFrame } from './softPen.hot'
 import { swimTime } from '../../gameplay/fishingPowers.hot'
 import { armored, requiredPull, upcomingPull } from '../../modes/voyage/voyageBoss.hot'
 import type { Lagoon } from '../lagoon/lagoon'
@@ -76,13 +77,20 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
   const rest = fighting && fishingFightCue(run) === 'release'
   const flow = stage === 32 && run.phase === 'fight' ? (run.beats % 2 ? -1 : 1) : v.tool === 'pin' && v.until > t ? 0 : current(stage, t)
   if (!isPinStage(stage) && stage !== 87 && (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset' || habitat === 'clockwork')) {
-    c.fillStyle = '#bcfaff88'
+    c.strokeStyle = '#bcfaff88'
+    c.lineWidth = 3
+    c.lineCap = c.lineJoin = 'round'
+    c.beginPath()
     for (let i = 0; i < 12; i++) {
       const x = (i * 131 + (reduced ? 0 : 46 * flow)) % 640
       const y = depth * (i + 1) / 13
-      c.fillRect(x, y, flow * 45, 3)
-      c.fillRect(x + flow * 37, y - 4, 4, 11)
+      c.moveTo(x, y)
+      c.bezierCurveTo(x + flow * 15, y - 4, x + flow * 30, y + 4, x + flow * 45, y)
+      c.moveTo(x + flow * 38, y - 6)
+      c.lineTo(x + flow * 45, y)
+      c.lineTo(x + flow * 38, y + 6)
     }
+    c.stroke()
   }
   if (stage === 35 && t % 3000 < 1500 && Math.floor(t / 3000) !== v.lastFlash) {
     const p = reduced ? 0.3 : (t % 3000) / 1500
@@ -127,36 +135,49 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
     const edge = stage === 39 ? 115 : 166
     c.fillStyle = '#baffdc55'
     for (let y = 0; y < depth; y += 26) {
-      c.fillRect(320 - edge, y, 3, 12)
-      c.fillRect(320 + edge, y, 3, 12)
+      mark(c, 320 - edge, y, 3, 12)
+      mark(c, 320 + edge, y, 3, 12)
     }
   }
   if (stage >= 61 && stage <= 64 || stage >= 25 && stage <= 28) {
-    for (let i = 0; i < 40; i++) {
-      const offset = Math.sin(i / 5 + (reduced ? 0 : t / 2600))
-      c.fillStyle = stage >= 61 ? (i % 2 ? '#8affe328' : '#9fbaff22') : '#e9aaff1f'
-      c.fillRect(i * 16, 0, 16, depth * (0.14 + offset * 0.09))
+    // Two curtains of light hang from the surface, one behind the other.
+    for (let layer = 0; layer < 2; layer++) {
+      c.fillStyle = stage >= 61 ? (layer ? '#8affe328' : '#9fbaff22') : '#e9aaff1f'
+      c.beginPath()
+      c.moveTo(0, 0)
+      for (let i = 0; i <= 40; i++) {
+        const wave = Math.sin(i / 5 + layer * 1.3 + (reduced ? 0 : t / 2600))
+        c.lineTo(i * 16, depth * (0.15 + layer * 0.05 + wave * 0.08))
+      }
+      c.lineTo(640, 0)
+      c.fill()
     }
   }
   if (stage >= 65 && stage <= 68 || habitat === 'sunset' || habitat === 'moon') {
-    c.fillStyle = '#fffad4bb'
     for (let i = 0; i < 16; i++) {
       const x = (i * 133 + (reduced ? 0 : t * 0.025)) % 640
       const y = (i * 173 + (reduced ? 0 : t * 0.035)) % depth
-      c.fillRect(x - 4, y, 10, 2)
-      c.fillRect(x, y - 4, 2, 10)
+      glint(c, '#fffad4bb', x + 1, y + 1, 6.4)
     }
   }
   if ((stage >= 33 && stage <= 36) || habitat === 'storm') {
     if (stage !== 87) {
       c.fillStyle = '#d5f4ff66'
-      for (let i = 0; i < 48; i++) c.fillRect(i * 173 % 640, (i * 71 + (reduced ? 0 : t * 0.45)) % depth, 2, 14)
+      for (let i = 0; i < 48; i++) mark(c, i * 173 % 640, (i * 71 + (reduced ? 0 : t * 0.45)) % depth, 2, 14)
     }
     if (habitat === 'storm' && (stage === 85 ? flow * current(stage, t + 500) < 0
       : stage === 88 && fighting ? next >= 3 && next < v.coast.pulls && (rest || t - run.beatAt < 270)
       : t % 3000 < 240)) {
       c.fillStyle = '#fff8c4'
-      c.fillRect(48, 12, 6, 20); c.fillRect(42, 32, 12, 5); c.fillRect(42, 37, 6, 16)
+      c.beginPath()
+      c.moveTo(55, 11)
+      c.lineTo(41, 36)
+      c.lineTo(49, 36)
+      c.lineTo(43, 55)
+      c.lineTo(60, 29)
+      c.lineTo(51.5, 29)
+      c.closePath()
+      c.fill()
     }
   }
   for (let side = 0; side < 2; side++) {
@@ -167,20 +188,13 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
       c.fillStyle = 'rgba(22, 38, 24, 0.36)'
       c.fillRect(0, 0, 163, depth)
       for (let i = 0; i < 6; i++) {
-        const x = 4 + 27 * i
+        const x = 11 + 27 * i
         const h = depth * (0.94 - (i % 3) * 0.08)
-        c.fillStyle = i % 2 ? '#4d3623cc' : '#5e432bcc'
-        c.fillRect(x, depth - h, 14, h)
-        c.fillStyle = '#3b2819cc'
-        c.fillRect(x + 4, depth - h, 6, h)
-        c.fillStyle = '#8b6a4688'
-        for (let k = 0; k < 3; k++) {
-          const y = depth - h + h * (k + 0.4) / 3
-          c.fillRect(x - 4, y, 22, 5)
-        }
+        root(c, i % 2 ? '#4d3623cc' : '#5e432bcc', x, depth, h, 27, i % 2 ? 15 : -12)
+        root(c, '#8b6a4659', x + 4, depth, h * 0.9, 7, i % 2 ? 15 : -12)
       }
       c.fillStyle = '#ffe29c44'
-      for (let y = 0; y < depth; y += 22) c.fillRect(162, y, 2, 11)
+      for (let y = 0; y < depth; y += 22) mark(c, 162, y, 2, 11)
     } else if (habitat === 'bamboo' || habitat === 'reef' || (habitat === 'wreck' && v.tool !== 'key')) {
       if (stage === 92 && v.side === side + 1) c.scale(0.42, 1)
       if (stage === 72 && fighting && (run.beats + (rest ? 1 : 0)) % 2) {
@@ -194,19 +208,25 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
       for (let i = 0; i < 5; i++) {
         const x = 8 + 29 * i
         const height = depth * (stage === 70 ? (0.95 - i * 0.07) : (0.88 - i * 0.14))
-        c.fillStyle = stage === 70 ? '#4d7a36cc' : habitat === 'bamboo' ? '#7baa52aa' : habitat === 'reef' ? '#ff736dae' : '#723e3bbe'
-        c.fillRect(x, depth - height, stage === 70 ? 18 : 14, height)
-        c.fillStyle = habitat === 'reef' ? '#ffb599ad' : stage === 70 ? '#c8e87888' : '#ffe39373'
-        for (let k = 0; k < 4; k++) {
-          const y = depth - height + height * k / 4
-          c.fillRect(x - 3, y, stage === 70 ? 24 : 20, 4)
-          if (habitat === 'reef') c.fillRect(x + 12, y - 13, 6, 16)
-          if (habitat === 'wreck') c.fillRect(x, y + 9, 29, 7)
-        }
+        if (habitat === 'reef') coral(c, '#ff736dae', '#ffb599ad', x + 9, depth, height, 13, i % 2 ? 7 : -5)
+        else if (habitat === 'wreck') {
+          // Broken masts, leaning, with a spar across each.
+          root(c, '#723e3bbe', x + 8, depth, height, 17, i % 2 ? 10 : -8)
+          c.lineCap = 'round'
+          c.lineWidth = 6
+          c.strokeStyle = '#ffe39373'
+          c.beginPath()
+          for (let k = 1; k < 4; k++) {
+            const y = depth - height + height * k / 4
+            c.moveTo(x - 4, y + 5)
+            c.quadraticCurveTo(x + 12, y + 1, x + 27, y - 3)
+          }
+          c.stroke()
+        } else bamboo(c, stage === 70 ? '#4d7a36cc' : '#7baa52aa', stage === 70 ? '#c8e87888' : '#ffe39373', x, depth, height, stage === 70 ? 18 : 14)
       }
       if (stage === 70) {
         c.fillStyle = '#c8f29c55'
-        for (let y = 0; y < depth; y += 22) c.fillRect(153, y, 2, 11)
+        for (let y = 0; y < depth; y += 22) mark(c, 153, y, 2, 11)
       }
     } else if (stage >= 37 && stage <= 40 || stage === 63 || habitat === 'crystal' && stage % 4 !== 0) {
       const width = stage === 82 ? 224 : habitat === 'crystal' ? 172 : stage === 38 || stage === 39 || stage === 63 ? 205 : 66
@@ -216,10 +236,9 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
         c.fillStyle = stage === 82 && v.side === side + 1 ? 'rgba(4, 12, 28, 0.42)' : '#c3f2ff66'
         c.fillRect(0, 0, width, depth)
         for (let i = 0; i < 6; i++) {
-          c.fillStyle = '#c6faffb0'
-          c.fillRect(width - 30, depth * i / 6, 30, depth / 9)
-          c.fillStyle = '#ffffffb0'
-          c.fillRect(width - 30, depth * i / 6, 30, 5)
+          const y = depth * (i + 0.5) / 6
+          icicle(c, '#9fe6f3c0', '#f4ffffd0', width - 34, y, 36, depth / 9.4, 1)
+          icicle(c, '#b9f3fbb0', '#ffffffc0', width - 34, y + depth / 14, 22, depth / 18, 1)
         }
       } else if (stage === 82 && v.side !== side + 1) {
         // Highlight the open target zone behind the melted gate
@@ -239,7 +258,7 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
         for (let i = 0; i < 6; i++) {
           const sx = width - 22 + (reduced ? 12 : (i % 2 ? 1 : -1) * (12 + p * 54))
           const sy = depth * (i + 0.5) / 6 + (reduced ? 0 : (i - 2.5) * p * 14)
-          c.fillRect(sx - 6, sy - 4, 12 - p * 4, 8 - p * 3)
+          glint(c, '#e6fbff', sx, sy, 9 - p * 3)
         }
         c.strokeStyle = '#fff2a6'
         c.lineWidth = 3
@@ -284,14 +303,11 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
 
       // Draw dark interior cavity when cracked (closed) or wide open.
       if (open) {
-        c.fillStyle = '#1b1224'
-        c.fillRect(88, seamY - 12, 52, 16)
-        c.fillStyle = '#ffdf7444'
-        c.fillRect(90, seamY - 6, 48, 8)
+        pill(c, '#1b1224', 88, seamY - 12, 52, 16, 5)
+        pill(c, '#ffdf7444', 90, seamY - 6, 48, 8)
       } else if (crackLift > 0.5) {
         const cavH = crackLift + 4
-        c.fillStyle = '#090a16'
-        c.fillRect(88, seamY - crackLift - 1, 52, cavH)
+        pill(c, '#090a16', 88, seamY - crackLift - 1, 52, cavH, 3)
         // Subtle peeking fish silhouette inside the gap.
         c.fillStyle = '#3f627d'
         c.beginPath()
@@ -302,8 +318,8 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
         const eyeY = seamY - crackLift * 0.48
         const eyeH = blink ? 1.2 : 3.2
         c.fillStyle = '#fff2a6'
-        c.fillRect(chestCenterX - 6, eyeY - eyeH * 0.5, 3.6, eyeH)
-        c.fillRect(chestCenterX + 2.5, eyeY - eyeH * 0.5, 3.6, eyeH)
+        oval(c, '#fff2a6', chestCenterX - 4.2, eyeY, 1.9, eyeH * 0.5)
+        oval(c, '#fff2a6', chestCenterX + 4.3, eyeY, 1.9, eyeH * 0.5)
       }
 
       // Draw chest body & lid separately so the lid can crack or swing wide open.
@@ -324,21 +340,17 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
         c.restore()
       } else {
         // Fallback vector chest aligned to the exact same mouth coordinates.
-        c.fillStyle = '#692f38'
-        c.fillRect(84, seamY, 60, 32)
-        c.fillStyle = '#ffd059'
-        c.fillRect(84, seamY, 60, 5)
-        c.fillRect(92, seamY, 6, 32)
-        c.fillRect(130, seamY, 6, 32)
+        pill(c, '#692f38', 84, seamY, 60, 32, 8)
+        pill(c, '#ffd059', 84, seamY, 60, 5)
+        pill(c, '#ffd059', 92, seamY, 6, 32)
+        pill(c, '#ffd059', 130, seamY, 6, 32)
         c.save()
         c.translate(84, seamY - (open ? 2 : crackLift))
         c.rotate(open ? openAngle : crackTilt)
-        c.fillStyle = '#8b3e36'
-        c.fillRect(0, -19, 60, 19)
-        c.fillStyle = '#ffd059'
-        c.fillRect(0, -4, 60, 4)
-        c.fillRect(8, -19, 6, 19)
-        c.fillRect(46, -19, 6, 19)
+        pill(c, '#8b3e36', 0, -19, 60, 19, 9)
+        pill(c, '#ffd059', 0, -4, 60, 4)
+        pill(c, '#ffd059', 8, -19, 6, 19)
+        pill(c, '#ffd059', 46, -19, 6, 19)
         c.restore()
       }
 
@@ -359,13 +371,13 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
         c.fillStyle = '#ffd059'
         c.strokeStyle = '#1b1224'
         c.lineWidth = 1.4
-        c.fillRect(lx - 6.5, ly - 6, 13, 10)
-        c.strokeRect(lx - 6.5, ly - 6, 13, 10)
+        mark(c, lx - 6.5, ly - 6, 13, 10)
+        markFrame(c, lx - 6.5, ly - 6, 13, 10)
         c.fillStyle = '#1b1224'
         c.beginPath()
         c.arc(lx, ly - 1.5, 1.8, 0, Math.PI * 2)
         c.fill()
-        c.fillRect(lx - 0.9, ly - 1, 1.8, 3.2)
+        mark(c, lx - 0.9, ly - 1, 1.8, 3.2)
       }
 
       c.restore()
@@ -426,23 +438,14 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
       }
     } else if (stage <= 24 || stage >= 29 && stage <= 32) {
       const roots = stage <= 20
-      c.fillStyle = roots ? '#50313dab' : stage <= 24 ? '#fa8373a8' : '#3abc89ad'
       if (roots) { c.translate(0, depth); c.scale(1, -1) }
       for (let i = 0; i < 6; i++) {
-        const x = i * (roots ? 27 : 14)
+        const x = 8 + i * (roots ? 27 : 17)
         const h = depth * (0.25 + (i * 7 % 5) * 0.14)
-        if (roots) {
-          c.fillStyle = i % 2 ? '#50313d95' : '#74464988'
-          for (let k = 0; k < 8; k++) {
-            const branch = x + 12 * Math.sin(i + k * 0.5)
-            c.fillRect(branch, depth - k * h / 8 - h / 8, 16 - k, h / 8 + 2)
-            if (k === 5) c.fillRect(branch - 14, depth - k * h / 8, 22, 7)
-          }
-          continue
-        }
-        c.fillRect(x, depth - h, 12, h)
-        c.fillRect(x, depth - h + 55, 29, 10)
-        c.fillRect(x + 20, depth - h + 38, 9, 26)
+        const bend = 14 * Math.sin(i * 1.7 + 0.6)
+        if (roots) root(c, i % 2 ? '#50313d95' : '#74464988', x, depth, h, 26, bend)
+        else if (stage <= 24) coral(c, '#fa8373a8', '#ffc3a8b0', x, depth, h, 11, bend * 0.6)
+        else kelp(c, '#3abc89ad', '#8ff0bd70', x, depth, h, 12, bend)
       }
     }
     c.restore()
@@ -458,8 +461,10 @@ function drawModel(c: Context, source: HTMLCanvasElement, column: number, row: n
   } else if (row5a >= 0 && phase5aFallback && phase5aFallback.naturalWidth) {
     const w = 32 * comp5a
     const h = 24 * comp5a
-    c.imageSmoothingEnabled = false
-    c.drawImage(phase5aFallback, frame * 32, row5a * 24, 32, 24, offset - w * 0.5, y - h * 0.5, w, h)
+    const wide = phase5aFallback.naturalWidth / 2
+    const high = wide * 0.75
+    c.imageSmoothingEnabled = true
+    c.drawImage(phase5aFallback, frame * wide, row5a * high, wide, high, offset - w * 0.5, y - h * 0.5, w, h)
   } else {
     c.drawImage(source, frame * 128, row * 96, 128, 96, offset - 16, y - 12, 32, 24)
   }
@@ -508,18 +513,18 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     const flash2 = abyssPhase2a ? pulse >= 220 && pulse < 380 : pulse >= 260 && pulse < 440
     if (reduced && abyssPhase2a) {
       c.fillStyle = '#0c1c30'
-      c.fillRect(-10, -20, 20, 6)
+      mark(c, -10, -20, 20, 6)
       c.fillStyle = pulse < 220 ? '#fff7a6' : '#74ffdb'
-      c.fillRect(-8, -19, 6, 4)
-      if (pulse >= 220 && pulse < 440) c.fillRect(2, -19, 6, 4)
+      mark(c, -8, -19, 6, 4)
+      if (pulse >= 220 && pulse < 440) mark(c, 2, -19, 6, 4)
     } else if (flash1 || flash2) {
       c.fillStyle = '#fff7a6'
       if (run.stage === 60) {
-        c.fillRect(10, -9, 6, 6)
+        mark(c, 10, -9, 6, 6)
         c.fillStyle = '#74ffdb'
-        c.fillRect(12, -7, 3, 3)
+        mark(c, 12, -7, 3, 3)
       } else if (run.stage === 96) {
-        c.fillRect(-2, -13, 6, 6)
+        mark(c, -2, -13, 6, 6)
         c.strokeStyle = '#93f6e4'
         c.lineWidth = 1.5
         const reach = flash1 ? 9 : 16
@@ -530,7 +535,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
           c.stroke()
         }
       } else {
-        c.fillRect(-3, -3, 6, 6)
+        mark(c, -3, -3, 6, 6)
       }
     }
     c.restore()
@@ -623,11 +628,11 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (f.species === 'Meteor Fish' && (phase < 580 || phase > 2420)) {
     c.fillStyle = '#ffdf79bb'
-    c.fillRect(-26, -2, 19, 2); c.fillRect(-22, 2, 14, 1)
+    mark(c, -26, -2, 19, 2); mark(c, -22, 2, 14, 1)
   }
   if (f.species === 'Clownfish' && Math.abs(f.x - 320) <= 44) {
     c.fillStyle = v.until > t ? '#a5ffeb99' : '#fe846f'
-    for (let i = -2; i <= 2; i++) c.fillRect(i * 5, -5 + i % 2 * 3, 3, 14)
+    for (let i = -2; i <= 2; i++) mark(c, i * 5, -5 + i % 2 * 3, 3, 14)
   }
   const isMarkedStage = run.stage === 38 || run.stage === 50 || run.stage === 78
   const bellLuredActive = isBellStage(run.stage) && hasLuredFish(run, t)
@@ -673,8 +678,8 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (!model && f.species === 'Hermit Crab' && !ready) {
     c.globalAlpha = 1
-    c.fillStyle = '#994d42'; c.fillRect(-7,-4,14,10)
-    c.fillStyle = '#ffa875'; c.fillRect(-4,-7,8,5)
+    c.fillStyle = '#994d42'; mark(c, -7,-4,14,10)
+    c.fillStyle = '#ffa875'; mark(c, -4,-7,8,5)
   } else {
     if (run.stage === 28 && cue === 'release') {
       c.strokeStyle = '#fff69a'
@@ -781,8 +786,8 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     const left = f.x < 320
     const towardLeft = run.stage === 50 && v.gates[left ? 0 : 1] > t ? !left : left
     c.fillStyle = '#fff8ce'
-    c.fillRect(towardLeft ? -21 : 11, -1, 10, 2)
-    c.fillRect(towardLeft ? -21 : 18, -3, 3, 6)
+    mark(c, towardLeft ? -21 : 11, -1, 10, 2)
+    mark(c, towardLeft ? -21 : 18, -3, 3, 6)
   }
   if (!hooked && run.stage === 75 && t % 4000 >= 3200 && missionSide(run, f, t + 800, f.x)) {
     c.strokeStyle = '#fff5a6'
@@ -831,7 +836,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.arc(10, -8, 3.5, 0, 2 * Math.PI)
     c.fill()
     c.fillStyle = '#ffd58b'
-    c.fillRect(8, -8.7, 4, 1.4)
+    mark(c, 8, -8.7, 4, 1.4)
   }
   if (cue && run.stage === 48) c.globalAlpha = 1
   if (cue && armored(run)) {
@@ -899,16 +904,16 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       }
     }
     if (run.stage === 72 && (run.beats + (cue === 'release' ? 1 : 0)) % 2) {
-      c.fillRect(-12, -19, 7, 2)
-      c.fillRect(5, -19, 7, 2)
+      mark(c, -12, -19, 7, 2)
+      mark(c, 5, -19, 7, 2)
     }
     if (run.stage === 84 && upcoming === 2) {
       c.fillStyle = '#baf9ff'
-      c.fillRect(-12, -4, 24 * (cue === 'release' ? 1 : Math.min(1, run.beatPull / requiredPull(run))), 2)
+      mark(c, -12, -4, 24 * (cue === 'release' ? 1 : Math.min(1, run.beatPull / requiredPull(run))), 2)
     }
-    if (run.stage === 36) { c.fillRect(8, 1, 8, 1); c.fillRect(9, 3, 6, 1) }
-    if (run.stage === 40 || run.stage === 64) c.fillRect(-8, (cue === 'pull') === (run.stage === 40) ? -9 : -4, 5, 6)
-    if (run.stage === 48 || run.stage === 68) c.fillRect(run.beats % 2 ? 23 : -7, 7, 15, 2)
+    if (run.stage === 36) { mark(c, 8, 1, 8, 1); mark(c, 9, 3, 6, 1) }
+    if (run.stage === 40 || run.stage === 64) mark(c, -8, (cue === 'pull') === (run.stage === 40) ? -9 : -4, 5, 6)
+    if (run.stage === 48 || run.stage === 68) mark(c, run.beats % 2 ? 23 : -7, 7, 15, 2)
   }
   if (f.species === 'Lanternfish' || run.stage === 60 || v.coast.habitat === 'abyss' && boss || (run.stage === 68 && run.cleanBeats >= 1 && run.cleanBeats < 4)) {
     const next = run.beatAt - t + (cue && cue !== 'bite' ? fightCycle(run) : 0)
@@ -917,7 +922,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     const lit = cue ? double || decoy : phase < 140 || (phase >= 260 && phase < 440)
     if (lit) {
       c.globalAlpha = 1
-      c.fillStyle = '#fff7a6'; c.fillRect(10, -11, 6, 6)
+      c.fillStyle = '#fff7a6'; mark(c, 10, -11, 6, 6)
     }
   }
   c.restore()

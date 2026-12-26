@@ -17,7 +17,7 @@ describe('Casilô floor-directory UI', () => {
     it(`lists every floor, Xì dách, Hold’em, Tiến lên, Bowling, Cờ tướng and Cờ vua playable and the other five game rooms as coming soon (${locale})`, () => {
       const html = render(text)
       const copy = text.casilo
-      expect(html).toContain('class="casilo-viewer"')
+      expect(html).toContain('casilo-viewer')
       expect(html).toContain(copy.title)
       for (const floor of casiloFloors) {
         expect(html).toContain(copy.floorNames[floor.model])

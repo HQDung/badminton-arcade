@@ -142,6 +142,8 @@ export function stepPuffs(dt: number): boolean {
 export type Herd = {
   first: number
   count: number
+  // Not drawn while its model is on the way, so the block stand-in is not seen.
+  waiting?: boolean
   // Where the legs hang from, and half the width of the shadow.
   hip: number
   tall: number
@@ -283,7 +285,8 @@ export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3
     const glass = herd.glass
     let n = 0
     let g = 0
-    for (let i = herd.first; i < herd.first + herd.count; i++) {
+    const end = herd.waiting ? herd.first : herd.first + herd.count
+    for (let i = herd.first; i < end; i++) {
       const a = animals[i]
       const d = Math.hypot(a.x - eyeX, a.z - eyeZ)
       if (d > reach) continue

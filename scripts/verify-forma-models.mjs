@@ -1,3 +1,4 @@
+import { verifyGoku } from './verify-goku.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -22,7 +23,7 @@ models.push('race/kart-racers')
 models.push('concert/singer')
 models.push('concert/stage')
 for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
-for (const name of 'buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau truck vang voi volt'.split(' ')) models.push('safari/' + name)
+for (const name of 'buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau vang voi volt'.split(' ')) models.push('safari/' + name)
 for (const name of 'exterior lobby floor-1 floor-2 floor-3 xi-dach holdem tien-len bowling pool darts chess xiangqi dominoes carrom air-hockey'.split(' ')) models.push('casilo/' + name)
 const engine = new NullEngine()
 
@@ -59,11 +60,13 @@ async function inspect(path, spec, name) {
       near([material.metallic, material.roughness, material.alpha],
         [specMaterial.metallic, specMaterial.roughness, 1], material.name)
 
-      const indices = mesh.getIndices()
       const positions = mesh.getVerticesData('position')
       const normals = mesh.getVerticesData('normal')
       assert.equal(positions.length, normals.length)
       assert.ok(positions.every(Number.isFinite))
+      // A glTF primitive without an index list draws its corners in order, three to a triangle.
+      const listed = mesh.getIndices()
+      const indices = listed?.length ? listed : Array.from({ length: positions.length / 3 }, (_, corner) => corner)
       assert.equal(indices.length % 3, 0)
       triangles += indices.length / 3
       for (let i = 0; i < normals.length; i += 3) {
@@ -163,6 +166,7 @@ async function inspectConcert(path, spec, name) {
 }
 
 try {
+  await verifyGoku(assets)
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
     if (name.startsWith('concert/')) {
