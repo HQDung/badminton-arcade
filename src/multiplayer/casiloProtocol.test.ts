@@ -5,6 +5,7 @@ import {
 import { applyHoldem, freshHoldemDeck, holdemView, newHoldemMatch } from '../casiloHoldem'
 import { applyTienLen, freshTienLenDeck, newTienLenMatch, tienLenView, type TienLenCard } from '../casiloTienLen'
 import { BOWLING_ROLLS_PER_MATCH, applyBowling, bowlingRolls, bowlingView, newBowlingMatch, type BowlingState } from '../casiloBowling'
+import { applyXiangqi, newXiangqiMatch, xiangqiView } from '../casiloXiangqi'
 import {
   CASILO_GAME, CASILO_MAX_MESSAGE_BYTES, CASILO_PROTOCOL_VERSION, isValidCasiloCode, normalizeCasiloCode,
   parseCasiloClientMessage, parseCasiloServerMessage, type CasiloSeatInfo, type CasiloServerMessage,
@@ -449,6 +450,109 @@ describe('Casilô session protocol — Bowling game and views', () => {
     expect(set({ result: { gameNumber: 1, winner: 'player', stake: 25, playerTotal: 301, dealerTotal: 0 } })).toBe(false)
     expect(set({ winner: 'nobody' })).toBe(false)
     expect(set({ matchEndReason: 'timeout' })).toBe(false)
+    expect(set({ matchEndReason: 'forfeit' })).toBe(true)
+  })
+})
+
+describe('Casilô session protocol — Cờ tướng game and views', () => {
+  const xiangqiViewFixture = () => xiangqiView(newXiangqiMatch(), 'player')
+  const seats = [
+    { seat: 0, role: 'player', connected: true, rematch: false },
+    { seat: 1, role: 'dealer', connected: true, rematch: false },
+  ]
+  const roundTrip = (message: unknown) => parseCasiloServerMessage(JSON.stringify(message))
+
+  it('parses cờ tướng create, join and the move command with on-board squares', () => {
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_create', game: 'xiangqi' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_create', game: 'xiangqi' },
+    })
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_join', game: 'xiangqi', code: 'd5eg' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_join', game: 'xiangqi', code: 'D5EG' },
+    })
+    const command = (action: object) => parseCasiloClientMessage(JSON.stringify({
+      v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action,
+    }))
+    expect(command({ type: 'move', from: { x: 4, y: 3 }, to: { x: 4, y: 4 } })).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'move', from: { x: 4, y: 3 }, to: { x: 4, y: 4 } } },
+    })
+    expect(command({ type: 'nextHand' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'nextHand' } } })
+    // Squares outside the 9×10 board, fractional or missing coordinates never parse into a move.
+    expect(command({ type: 'move', from: { x: 9, y: 0 }, to: { x: 3, y: 1 } }).ok).toBe(false)
+    expect(command({ type: 'move', from: { x: 0, y: 0 }, to: { x: 8, y: 10 } }).ok).toBe(false)
+    expect(command({ type: 'move', from: { x: -1, y: 0 }, to: { x: 3, y: 1 } }).ok).toBe(false)
+    expect(command({ type: 'move', from: { x: 1.5, y: 0 }, to: { x: 3, y: 1 } }).ok).toBe(false)
+    expect(command({ type: 'move', from: { x: 4, y: 3 } }).ok).toBe(false)
+    expect(command({ type: 'move', to: { x: 4, y: 4 } }).ok).toBe(false)
+    expect(command({ type: 'move' }).ok).toBe(false)
+    expect(command({ type: 'move', from: '4,3', to: '4,4' }).ok).toBe(false)
+    // The other games' vocabularies still parse to their own shapes.
+    expect(command({ type: 'roll', delivery: 'hook' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'roll', delivery: 'hook' } } })
+    expect(command({ type: 'hit' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'hit' } } })
+  })
+
+  it('accepts cờ tướng joined and view frames only with a cờ tướng view under the cờ tướng game', () => {
+    const view = xiangqiViewFixture()
+    const joined = {
+      v: 1, type: 'casilo_joined', game: 'xiangqi', code: 'ABCD', seat: 0, role: 'player', reconnectToken: 'tok-1234',
+      matchId: 'm1', serverSeq: 2, players: seats, view,
+    }
+    expect(roundTrip(joined)).toEqual({ ok: true, value: joined })
+    const shown = { v: 1, type: 'casilo_view', game: 'xiangqi', matchId: 'm1', serverSeq: 3, view, players: seats }
+    expect(roundTrip(shown)).toEqual({ ok: true, value: shown })
+    // A cờ tướng view under another game (or another game's view under cờ tướng) is rejected.
+    for (const game of ['xi-dach', 'holdem', 'tien-len', 'bowling']) {
+      expect(roundTrip({ ...shown, game }).ok, game).toBe(false)
+    }
+    const bowling = newBowlingMatch(bowlingRolls(4242))
+    expect(roundTrip({ ...shown, view: bowlingView(bowling, 'player') }).ok).toBe(false)
+    // A view after a move and a settled game-over view both round-trip.
+    const moved = applyXiangqi(newXiangqiMatch(), 'player', { type: 'move', from: { x: 4, y: 3 }, to: { x: 4, y: 4 } })
+    if (!moved.ok) throw new Error(moved.code)
+    expect(roundTrip({ ...shown, view: xiangqiView(moved.state, 'dealer') }).ok).toBe(true)
+    const over = {
+      ...moved.state,
+      phase: 'gameOver' as const,
+      result: { gameNumber: 1, winner: 'red' as const, reason: 'checkmate' as const, stake: 25 },
+    }
+    expect(roundTrip({ ...shown, view: xiangqiView(over, 'dealer') }).ok).toBe(true)
+  })
+
+  it('rejects malformed cờ tướng views', () => {
+    const view = xiangqiViewFixture()
+    const shown = { v: 1, type: 'casilo_view', game: 'xiangqi', matchId: 'm1', serverSeq: 3, view, players: seats }
+    const bad = (patch: Record<string, unknown>) => roundTrip({ ...shown, ...patch }).ok
+    const set = (patch: Record<string, unknown>) => bad({ view: { ...view, ...patch } })
+    expect(bad({})).toBe(true)
+    expect(set({ you: 'spectator' })).toBe(false)
+    expect(set({ side: 'blue' })).toBe(false)
+    expect(set({ phase: 'thinking' })).toBe(false)
+    expect(set({ turn: 'green' })).toBe(false)
+    expect(set({ handNumber: 0 })).toBe(false)
+    expect(set({ chips: { player: 100 } })).toBe(false)
+    expect(set({ stake: -1 })).toBe(false)
+    expect(set({ board: view.board.slice(0, 89) })).toBe(false)
+    expect(set({ board: [...view.board.slice(0, -1), { type: 'Q', color: 'red' }] })).toBe(false)
+    expect(set({ board: [...view.board.slice(0, -1), { type: 'R', color: 'white' }] })).toBe(false)
+    expect(set({ board: [...view.board.slice(0, -1), 'K'] })).toBe(false)
+    expect(set({ inCheck: 'no' })).toBe(false)
+    expect(set({ inCheck: true })).toBe(true)
+    expect(set({ ply: -1 })).toBe(false)
+    expect(set({ quietPlies: 121 })).toBe(false)
+    expect(set({ quietPlies: 120 })).toBe(true)
+    expect(set({ lastMove: { color: 'red', from: { x: 4, y: 3 }, to: { x: 4, y: 4 }, piece: 'P', captured: null } })).toBe(true)
+    expect(set({ lastMove: { color: 'red', from: { x: 9, y: 3 }, to: { x: 4, y: 4 }, piece: 'P', captured: null } })).toBe(false)
+    expect(set({ lastMove: { color: 'red', from: { x: 4, y: 3 }, to: { x: 4, y: 4 }, piece: 'Z', captured: null } })).toBe(false)
+    expect(set({ lastMove: { color: 'red', from: { x: 4, y: 3 }, to: { x: 4, y: 4 }, piece: 'P', captured: 'Q' } })).toBe(false)
+    expect(set({ legal: ['jump'] })).toBe(false)
+    expect(set({ legal: ['move'] })).toBe(true)
+    expect(set({ drawsInRow: 4 })).toBe(false)
+    expect(set({ drawsInRow: 3 })).toBe(true)
+    expect(set({ result: { gameNumber: 1, winner: 'red', reason: 'drag', stake: 25 } })).toBe(false)
+    expect(set({ result: { gameNumber: 1, winner: null, reason: 'noProgress', stake: 0 } })).toBe(true)
+    expect(set({ result: { gameNumber: 1, winner: 'black', reason: 'stalemate', stake: 25 } })).toBe(true)
+    expect(set({ winner: 'boss' })).toBe(false)
+    expect(set({ matchEndReason: 'timeout' })).toBe(false)
+    expect(set({ matchEndReason: 'draws' })).toBe(true)
     expect(set({ matchEndReason: 'forfeit' })).toBe(true)
   })
 })

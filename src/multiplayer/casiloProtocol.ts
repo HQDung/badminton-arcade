@@ -19,12 +19,17 @@ import {
   type BowlingActionKind, type BowlingCommand, type BowlingDelivery, type BowlingFrameCard, type BowlingLastRoll,
   type BowlingPhase, type BowlingSeat, type BowlingView,
 } from '../casiloBowling.ts'
+import {
+  XIANGQI_DRAW_CAP, XIANGQI_NO_PROGRESS_PLIES,
+  type XiangqiActionKind, type XiangqiColor, type XiangqiCommand, type XiangqiGameEndReason, type XiangqiLastMove,
+  type XiangqiMatchEndReason, type XiangqiPhase, type XiangqiPieceType, type XiangqiSquare, type XiangqiView,
+} from '../casiloXiangqi.ts'
 
 export const CASILO_PROTOCOL_VERSION = 1 as const
 /** Default game kept for callers that only know Xì dách. */
 export const CASILO_GAME = 'xi-dach' as const
-export type CasiloGame = 'xi-dach' | 'holdem' | 'tien-len' | 'bowling'
-export const CASILO_GAMES: readonly CasiloGame[] = ['xi-dach', 'holdem', 'tien-len', 'bowling']
+export type CasiloGame = 'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi'
+export const CASILO_GAMES: readonly CasiloGame[] = ['xi-dach', 'holdem', 'tien-len', 'bowling', 'xiangqi']
 export const CASILO_MAX_MESSAGE_BYTES = 2048
 export const CASILO_MAX_MATCH_ID = 64
 export const CASILO_MAX_TOKEN = 64
@@ -38,7 +43,7 @@ export type CasiloErrorCode =
 export const casiloErrorText: Record<CasiloErrorCode, string> = {
   invalid_message: 'That message is not a valid Casilô command.',
   wrong_version: 'This Casilô room speaks another protocol version.',
-  unsupported_game: 'Only Xì dách, Hold’em, Tiến lên and Bowling tables exist at Casilô right now.',
+  unsupported_game: 'Only Xì dách, Hold’em, Tiến lên, Bowling and Cờ tướng tables exist at Casilô right now.',
   invalid_code: 'Enter a 4-character room code (no I, O, 0 or 1).',
   wrong_game: 'That room code belongs to a different game.',
   room_not_found: 'Room not found. Check the code or create a room.',
@@ -65,12 +70,12 @@ export type CasiloSeatInfo = {
 }
 
 /** One seat's redacted table view; the message's `game` says which shape it is. */
-export type CasiloView = XiDachView | HoldemView | TienLenView | BowlingView
+export type CasiloView = XiDachView | HoldemView | TienLenView | BowlingView | XiangqiView
 
 export type CasiloClientMessage =
   | { v: 1; type: 'casilo_create'; game: CasiloGame }
   | { v: 1; type: 'casilo_join'; game: CasiloGame; code: string; reconnectToken?: string }
-  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand }
+  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand }
   | { v: 1; type: 'casilo_rematch'; matchId: string; seq: number }
   | { v: 1; type: 'casilo_leave' }
 
@@ -125,7 +130,7 @@ const isReason = (value: unknown): value is NonNullable<XiDachView['result']>['r
   value === 'playerBust' || value === 'dealerBust' || value === 'hand' || value === 'total' || value === 'tie'
 const isActionKind = (value: unknown): value is XiDachActionKind =>
   value === 'bet' || value === 'hit' || value === 'stand' || value === 'nextHand'
-const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem' || value === 'tien-len' || value === 'bowling'
+const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem' || value === 'tien-len' || value === 'bowling' || value === 'xiangqi'
 
 export function isCasiloCard(value: unknown): value is XiDachCard {
   if (!isRecord(value)) return false
@@ -188,7 +193,7 @@ function isCounter(value: unknown): value is number {
   return isIntIn(value, 0, 2_147_483_647)
 }
 
-function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | null {
+function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand | null {
   if (!isRecord(value)) return null
   switch (value.type) {
     case 'hit': return { type: 'hit' }
@@ -222,6 +227,19 @@ function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCo
     case 'roll':
       // Bowling: a roll names one of the three deliveries, nothing else.
       return isBowlingDelivery(value.delivery) ? { type: 'roll', delivery: value.delivery } : null
+    case 'move': {
+      // Cờ tướng: one piece from a square to a square; both must be on the 9×10 board.
+      const from = value.from
+      const to = value.to
+      const readSquare = (raw: unknown): XiangqiSquare | null => {
+        if (!isRecord(raw)) return null
+        if (!isIntIn(raw.x, 0, 8) || !isIntIn(raw.y, 0, 9)) return null
+        return { x: raw.x, y: raw.y }
+      }
+      const a = readSquare(from)
+      const b = readSquare(to)
+      return a && b ? { type: 'move', from: a, to: b } : null
+    }
     default: return null
   }
 }
@@ -386,12 +404,62 @@ export function isBowlingView(value: unknown): value is BowlingView {
   return true
 }
 
+// ── Cờ tướng view validation ─────────────────────────────────────────────────
+
+const isXiangqiSide = (value: unknown): boolean => value === 'player' || value === 'dealer'
+const isXiangqiColor = (value: unknown): value is XiangqiColor => value === 'red' || value === 'black'
+const isXiangqiPhase = (value: unknown): value is XiangqiPhase =>
+  value === 'playing' || value === 'gameOver' || value === 'matchOver'
+const isXiangqiAction = (value: unknown): value is XiangqiActionKind => value === 'move' || value === 'nextHand'
+const isXiangqiPieceType = (value: unknown): value is XiangqiPieceType =>
+  typeof value === 'string' && value.length === 1 && 'KAEHRCP'.includes(value)
+const isXiangqiSquareValue = (value: unknown): value is XiangqiSquare =>
+  isRecord(value) && isIntIn(value.x, 0, 8) && isIntIn(value.y, 0, 9)
+const isXiangqiBoardValue = (value: unknown): boolean => {
+  if (!Array.isArray(value) || value.length !== 90) return false
+  return value.every((entry) => entry === null || (isRecord(entry) && isXiangqiPieceType(entry.type) && isXiangqiColor(entry.color)))
+}
+const isXiangqiLastMove = (value: unknown): value is XiangqiLastMove => {
+  if (!isRecord(value)) return false
+  return isXiangqiColor(value.color) && isXiangqiSquareValue(value.from) && isXiangqiSquareValue(value.to)
+    && isXiangqiPieceType(value.piece) && (value.captured === null || isXiangqiPieceType(value.captured))
+}
+const isXiangqiGameReason = (value: unknown): value is XiangqiGameEndReason =>
+  value === 'checkmate' || value === 'stalemate' || value === 'noProgress'
+const isXiangqiMatchReason = (value: unknown): value is XiangqiMatchEndReason =>
+  value === 'chips' || value === 'forfeit' || value === 'draws'
+
+export function isXiangqiView(value: unknown): value is XiangqiView {
+  if (!isRecord(value)) return false
+  if (!isXiangqiSide(value.you) || !isXiangqiColor(value.side) || !isXiangqiPhase(value.phase) || !isXiangqiColor(value.turn)) return false
+  if (!isIntIn(value.handNumber, 1, 1_000_000)) return false
+  if (!isRecord(value.chips) || !isIntIn(value.chips.player, 0, 1_000_000) || !isIntIn(value.chips.dealer, 0, 1_000_000)) return false
+  if (!isIntIn(value.stake, 0, 1_000_000)) return false
+  if (!isXiangqiBoardValue(value.board)) return false
+  if (typeof value.inCheck !== 'boolean') return false
+  if (!isIntIn(value.ply, 0, 10_000) || !isIntIn(value.quietPlies, 0, XIANGQI_NO_PROGRESS_PLIES)) return false
+  if (!(value.lastMove === null || isXiangqiLastMove(value.lastMove))) return false
+  if (!Array.isArray(value.legal) || !value.legal.every(isXiangqiAction)) return false
+  if (!isIntIn(value.drawsInRow, 0, XIANGQI_DRAW_CAP)) return false
+  if (value.result !== null) {
+    if (!isRecord(value.result)) return false
+    if (!isIntIn(value.result.gameNumber, 1, 1_000_000)) return false
+    if (!(value.result.winner === null || isXiangqiColor(value.result.winner))) return false
+    if (!isXiangqiGameReason(value.result.reason)) return false
+    if (!isIntIn(value.result.stake, 0, 1_000_000)) return false
+  }
+  if (!(value.winner === null || isXiangqiSide(value.winner))) return false
+  if (!(value.matchEndReason === null || isXiangqiMatchReason(value.matchEndReason))) return false
+  return true
+}
+
 /** True when `view` is a valid redacted view for `game`. */
 export function isCasiloViewForGame(game: CasiloGame, view: unknown): view is CasiloView {
   if (game === 'xi-dach') return isXiDachView(view)
   if (game === 'holdem') return isHoldemView(view)
   if (game === 'tien-len') return isTienLenView(view)
-  return isBowlingView(view)
+  if (game === 'bowling') return isBowlingView(view)
+  return isXiangqiView(view)
 }
 
 export function parseCasiloClientMessage(raw: string): CasiloParseResult<CasiloClientMessage> {

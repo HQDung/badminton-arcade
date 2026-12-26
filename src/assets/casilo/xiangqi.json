@@ -120,7 +120,7 @@
     "x": 1.1,
     "z": 1.2
   },
-  "playable": false,
+  "playable": true,
   "role": "casilo-game-prop",
   "cells": [
     {

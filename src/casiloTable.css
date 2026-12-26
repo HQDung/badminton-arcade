@@ -460,3 +460,103 @@
 .bw-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
 .bw-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
 .bw-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }
+
+/* Cờ tướng board: a 9×10 grid of square buttons. Cells are 9-across on a
+   390 px phone (≈38 px wide, 44 px tall); every other control is >= 44 px. */
+.xiangqi-dialog .xd-body { padding: 10px 10px 12px; }
+.xq-board-wrap { display: flex; flex-direction: column; gap: 8px; }
+.xq-seats { display: flex; justify-content: space-between; gap: 8px; }
+.xq-seat { display: flex; align-items: baseline; gap: 6px; font-size: .82rem; flex-wrap: wrap; }
+.xq-seat-head { display: flex; align-items: baseline; gap: 6px; }
+.xq-color {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid #3d6b5c;
+  color: var(--xd-gold);
+  font-size: .68rem;
+  font-weight: 700;
+}
+.xq-chips { color: var(--xd-dim); font-variant-numeric: tabular-nums; }
+.xq-info { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: .8rem; color: var(--xd-dim); font-variant-numeric: tabular-nums; }
+.xq-stake { color: var(--xd-gold); font-weight: 800; }
+.xq-board {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid #2a5a4d;
+  background: radial-gradient(ellipse at top, var(--xd-felt), var(--xd-felt-deep));
+}
+.xq-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; }
+.casilo-table-dialog .xq-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid #2a5a4d;
+  background: #0c2420cc;
+  box-shadow: none;
+  font: inherit;
+}
+.casilo-table-dialog .xq-cell:hover:not(:disabled) { background: #16382f; border-color: #3d6b5c; }
+.casilo-table-dialog .xq-cell[data-target] { background: #1b3a2f; border-color: var(--xd-gold); }
+.casilo-table-dialog .xq-cell[data-last] { box-shadow: inset 0 0 0 2px #4f7f9f; }
+.casilo-table-dialog .xq-cell[aria-pressed="true"] { border-color: var(--xd-gold); box-shadow: inset 0 0 0 2px var(--xd-gold); background: #234a3c; }
+.casilo-table-dialog .xq-cell[aria-disabled="true"] { opacity: 1; cursor: default; }
+.xq-glyph {
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "PingFang SC", serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.xq-glyph[data-color="red"] { color: #ff8a6b; text-shadow: 0 1px 0 #5a1d12; }
+.xq-glyph[data-color="black"] { color: #dbe8f4; text-shadow: 0 1px 0 #0b1f2b; }
+.xq-dot {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--xd-gold);
+  pointer-events: none;
+}
+.xq-status { margin: 0; font-size: .95rem; font-weight: 700; color: var(--xd-text); }
+.xq-last { margin: 0; font-size: .78rem; color: var(--xd-dim); }
+.xq-check {
+  margin: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #3a1c18;
+  border: 1px solid #b05a4a;
+  color: #ffd7c9;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.xq-draws { margin: 0; font-size: .78rem; color: var(--xd-dim); }
+.xq-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #08201c;
+  border: 1px solid #2a5a4d;
+}
+.xq-result strong { color: var(--xd-gold); }
+.xq-result span { font-size: .82rem; color: var(--xd-dim); }
+.xq-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.xq-actions > button { flex: 1 1 110px; }
+.xq-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.xq-footer button { flex: 1 1 auto; }
+.xq-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
+.xq-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
+.xq-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }
