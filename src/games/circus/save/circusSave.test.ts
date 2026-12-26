@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actIds, finishAct, isOpen, nextNight, nightsOpen, readCircus, writeCircus, type CircusSave } from './circusSave'
+import { actIds, finishAct, isOpen, nextNight, nights, nightsOpen, readCircus, writeCircus, type CircusSave } from './circusSave'
 
 describe('the circus save', () => {
   it('reads anything broken as never played', () => {
@@ -37,6 +37,8 @@ describe('the circus save', () => {
     // One stands before the first rack that still has something to do.
     expect([{ stars: {} }, readCircus(first), all].map(nextNight)).toEqual([0, 1, 2])
     const three = { stars: { ...all.stars, trapeze: 1, silks: 2, seesaw: 3 } } as CircusSave
-    expect([nightsOpen(three), nextNight(three)]).toEqual([3, 0])
+    expect([nightsOpen(three), nextNight(three)]).toEqual([4, 3])
+    const every = { stars: Object.fromEntries(actIds.map((id) => [id, 1])) } as CircusSave
+    expect([nightsOpen(every), nextNight(every)]).toEqual([nights.length, 0])
   })
 })

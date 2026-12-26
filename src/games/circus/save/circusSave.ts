@@ -1,6 +1,6 @@
 // Which acts were passed, how well, and what that pays.
 /** The nights in their order, each with its acts from left to right on the rack. */
-export const nights = [['juggling', 'plates', 'chairs'], ['rope', 'spinning', 'hats'], ['trapeze', 'silks', 'seesaw']] as const
+export const nights = [['juggling', 'plates', 'chairs'], ['rope', 'spinning', 'hats'], ['trapeze', 'silks', 'seesaw'], ['chest', 'globe', 'hoops']] as const
 export type ActId = typeof nights[number][number]
 export const actIds: readonly ActId[] = nights.flat()
 export type Stars = 1 | 2 | 3

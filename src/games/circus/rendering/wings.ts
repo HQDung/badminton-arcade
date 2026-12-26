@@ -1,5 +1,6 @@
 // The room behind the ring: a rack for every night with a costume for each of its acts, and the player before one of them.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { size } from './performer.hot'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { cuts, solid } from '../../../blockShapes'
@@ -9,7 +10,7 @@ import { movedPieces, shade, type Piece } from '../../../peopleShapes'
 import { forTheWorld, ringData, type Ring } from '../../../roundShapes'
 import { cutData } from '../../../squareShapes'
 import { isOpen, nextNight, nights, nightsOpen, type ActId, type CircusSave } from '../save/circusSave'
-import { bowlerHat, boxCap, costumes, type ActView, type Backstage } from './acts/view'
+import { bowlerHat, boxCap, costumes, helmet, type ActView, type Backstage } from './acts/view'
 import { makePerformer } from './performer'
 import { drawWings, type WingsState } from './wings.hot'
 
@@ -66,6 +67,9 @@ const hats: Record<ActId, () => Piece[]> = {
   trapeze: () => [],
   silks: () => [],
   seesaw: () => [],
+  chest: () => [],
+  globe: () => helmet(),
+  hoops: () => [],
 }
 
 function room(): Piece[] {
@@ -156,7 +160,7 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
   }), costumesHung = racks.flatMap(({ hung }) => hung), idOf = costumesHung.map(({ id }) => id)
   const own = await makePerformer(scene, geometry, look)
   own.root.parent = parent
-  const s: WingsState = { time: 0, own, hooks: costumesHung.map(({ hook }) => hook), places: costumesHung.map(({ x }) => x), glow: stage.wingsGlow('#ffcf7a'), next: 0, x: 0, goal: 0, chosen: -1, at: 0, other: null, home: null, done: null }
+  const s: WingsState = { time: 0, own, hooks: costumesHung.map(({ hook }) => hook), places: costumesHung.map(({ x }) => x), glow: stage.wingsGlow('#ffcf7a'), next: 0, x: 0, goal: 0, chosen: -1, at: 0, other: null, home: null, homeSize: 1, done: null }
 
   const world = new Vector3(), screen = new Vector3()
   let night = 0, open = 1
@@ -198,12 +202,15 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
       s.at = 0
       s.done = done
       s.other = view.who
-      s.home = view.root
+      // They may sit on something, and be smaller there.
+      s.home = view.who.root.parent as TransformNode
+      s.homeSize = view.who.root.scaling.x
       view.who.root.parent = parent
+      view.who.root.scaling.setAll(size)
       view.who.root.setEnabled(false)
     },
     rest() {
-      if (s.other && s.home) { s.other.root.parent = s.home; s.other.root.setEnabled(true) }
+      if (s.other && s.home) { s.other.root.parent = s.home; s.other.root.scaling.setAll(s.homeSize); s.other.root.setEnabled(true) }
       s.other = s.home = s.done = null
       s.chosen = -1
       own.root.setEnabled(true)

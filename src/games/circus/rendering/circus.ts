@@ -5,7 +5,10 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { Appearance } from '../../../characterAppearance'
 import { flatWorld } from '../../../flatTone'
 import { createChairs, overTower, type Chairs } from '../gameplay/chairs'
+import { createChest } from '../gameplay/chest'
+import { createGlobe, turnNow, type Globe } from '../gameplay/globe'
 import { createHats, type Hats } from '../gameplay/hats'
+import { createHoops, type Hoops } from '../gameplay/hoops'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
 import { createPlates } from '../gameplay/plates'
 import { createRope } from '../gameplay/rope'
@@ -16,7 +19,10 @@ import { createSpinning } from '../gameplay/spinning'
 import { createTrapeze, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
 import { isOpen, nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
 import { makeChairs } from './acts/chairs'
+import { makeChest } from './acts/chest'
+import { makeGlobe } from './acts/globe'
 import { makeHats } from './acts/hats'
+import { makeHoops } from './acts/hoops'
 import { makeJuggling } from './acts/juggling'
 import { makePlates } from './acts/plates'
 import { makeRope } from './acts/rope'
@@ -74,8 +80,10 @@ export type CircusView = {
 }
 
 const chance = () => 1 + Math.floor(Math.random() * 1e6)
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()) }
-const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw }
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()) }
+const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops }
+/** Shown through the whole first part: the right moment, or the thing that calls, takes more than one to learn. */
+const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops'])
 const beatOfCount = 0.5
 const openEngine = (canvas: HTMLCanvasElement): AbstractEngine => new Engine(canvas, true, { adaptToDeviceRatio: false, powerPreference: 'high-performance', doNotHandleContextLost: true })
 
@@ -86,7 +94,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let save = options.save, gone = false, paused = false
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; show: Show } | null = null
-  let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0
+  let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9
   let seen: Seen | null = null
 
   const ready = (async () => {
@@ -103,14 +111,15 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   function lessonOf(): Seen['lesson'] {
     if (place !== 'ring' || !act || act.show.phase !== 'play' || count) return null
     const { part, bulbs } = act.show
-    // The right moment, and the plate that calls, take more than one to learn.
-    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || act.id === 'chairs' || act.id === 'spinning' || act.id === 'trapeze' || act.id === 'seesaw'))) return null
+    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || longLesson.has(act.id)))) return null
     if (act.id === 'chairs') return overTower(act.show.act as Chairs) ? 'tap' : 'wait'
     if (act.id === 'plates' || act.id === 'rope') return 'drag'
     if (act.id === 'spinning') return act.view.points?.(act.show) ? 'here' : null
     if (act.id === 'hats') return (act.show.act as Hats).stage === 'choose' ? 'pick' : null
     if (act.id === 'trapeze') { const fly = act.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
-    if (act.id === 'silks') return act.view.points?.(act.show) ? 'follow' : null
+    if (act.id === 'globe') return turnNow(act.show.act as Globe) ? 'tap' : 'wait'
+    if (act.id === 'hoops') return act.view.points?.(act.show) ? 'here' : null
+    if (act.id === 'silks' || act.id === 'chest') return act.view.points?.(act.show) ? 'follow' : null
     if (act.id === 'seesaw') return swipes[calling(act.show.act as Seesaw)] ?? null
     const next = nextBall(act.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
@@ -136,11 +145,13 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   function listen(seconds: number) {
     const { show, id } = act!
     applause = Math.max(0, applause - seconds)
+    // Every ring has a note of its own, in the song and under the finger.
+    if (id === 'hoops') { const { lit, litAt } = show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
     if (told !== show.beats) {
       const beat = show.beat
       told = show.beats
       stage.setBulbs(show.bulbs)
-      if (beat === 'good' || beat === 'near' || beat === 'bulb' || beat === 'hush') sound.knock(knocks++)
+      if ((beat === 'good' && id !== 'hoops') || beat === 'near' || beat === 'bulb' || beat === 'hush') sound.knock(knocks++)
       if (beat === 'bulb') { applause = 2.2; sound.cheer() }
       if (beat === 'near') { stage.gasp(); sound.gasp() }
       if (beat === 'fall') { stage.gasp(); sound.gasp(); sound.tumble(id); applause = knocks = 0; stuck = show.bulbs }

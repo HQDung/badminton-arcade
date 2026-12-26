@@ -324,6 +324,9 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không
 | Đu bay | `trapeze` | 353.420 | 61.304 |
 | Bập bênh (ván và chân đế) | `seesaw` | 135.948 | 99.300 |
 | Ghế bành | `armchair` | 109.024 | 66.524 |
+| Tủ thoát thân | `cabinet` | 104.888 | 85.052 |
+| Mô tô | `motorbike` | 127.724 | 65.980 |
+| Vòng lắc | `hoop` | 114.544 | 60.008 |
 
 - `node scripts/make-circus-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ hình trong `src/games/circus/rendering/props.ts`; bản mịn làm bằng `scripts/soft/circus.mjs`. Kiểm tra chung vẫn dùng `scripts/verify-forma-models.mjs`.
 - Thiếu hoặc lỗi model nào thì hình cùng dáng dựng bằng code trong `props.ts` ở lại thay chỗ.

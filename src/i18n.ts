@@ -250,7 +250,7 @@ const en = {
   circus: {
     name: 'Circus',
     enter: 'Go in',
-    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw' },
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light' },
     how: {
       juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
       plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
@@ -261,6 +261,9 @@ const en = {
       trapeze: 'The flying trapeze. Hold anywhere, or hold the space bar, to swing higher. Let go when the way to the other bar shines gold.',
       silks: 'Dancing on silks. Draw the artist along the way of light before it goes out behind them, or steer with the arrow keys.',
       seesaw: 'The seesaw. In the air, swipe the way the bright arrow points, or press that arrow key.',
+      chest: 'The locked cabinet. Move a finger round the ring, or use the left and right arrow keys, and stay where it shines brightest.',
+      globe: 'The ball of steel. Tap or press the space bar to turn round when the track ahead glows red.',
+      hoops: 'The rings of light. Watch the order they light up in, then tap them in the same order or use the four arrow keys.',
     },
     closed: 'Opens once the act before it is passed',
     before: 'The rack before',

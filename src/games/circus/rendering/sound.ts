@@ -76,6 +76,23 @@ export function makeSound(): Sound {
         for (const [wait, from, to] of [[0, 700, 1900], [1.5, 1900, 800]]) core.layer('noise', at + wait, 0.7, from, to, 0.09, 0.12)
         return
       }
+      if (act === 'chest') {
+        // The lock gives way, and the doors fly open on nobody.
+        for (const [wait, note] of [[0, 420], [0.09, 300]]) { core.layer('tone', at + wait, 0.12, note, note * 0.7, 0.14, 0.002); core.layer('noise', at + wait, 0.08, 900, 400, 0.1, 0.002) }
+        core.layer('tone', at + 0.35, 0.4, 500, 760, 0.07, 0.03)
+        return
+      }
+      if (act === 'globe') {
+        // Three bags of air, and the horn.
+        for (let i = 0; i < 3; i++) core.layer('noise', at + i * 0.05, 0.4, 260, 900, 0.14, 0.02)
+        for (const wait of [0.35, 0.55]) core.layer('tone', at + wait, 0.14, 415, 410, 0.09, 0.01)
+        return
+      }
+      if (act === 'hoops') {
+        // One ring after the other, lower and lower.
+        ;[784, 659, 523, 392].forEach((note, i) => core.layer('tone', at + 0.1 + i * 0.12, 0.35, note, note * 0.98, 0.09, 0.004))
+        return
+      }
       if (act === 'seesaw') {
         // A fat cushion, and its springs.
         core.layer('noise', at + 0.5, 0.35, 300, 120, 0.22, 0.01)

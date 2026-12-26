@@ -249,13 +249,13 @@ function cabinet(): Piece[] {
     sheet('#3a1f38', (u, v) => [(u - 0.5) * 2 * (w - 0.04), cabinetFloor + 0.03 + v * (cabinetTop - cabinetFloor - 0.12), -d + 0.05 + 0.035 * Math.sin(u * tau * 8)], 64, 1, 0.02),
   ]
 }
-/** One of its doors, hinged at x = 0 and reaching along +x: a frame with a handle, and light lying on the glass. */
+/** Its one wide door, hinged at x = 0 and reaching along +x: a frame with a handle, and light lying on the glass. */
 function door(): Piece[] {
-  const w = cabinetHalf - 0.03, y0 = cabinetFloor + 0.08, y1 = cabinetTop - 0.14, rail = (a: Ring, b: Ring) => bar(gold, [a, b], { sides: 10, ends: 0.3 })
+  const w = cabinetHalf * 2 - 0.02, y0 = cabinetFloor + 0.08, y1 = cabinetTop - 0.14, rail = (a: Ring, b: Ring) => bar(gold, [a, b], { sides: 10, ends: 0.3 })
   return [
     rail([0.05, y0, 0, 0.04], [0.05, y1, 0, 0.04]), rail([w - 0.045, y0, 0, 0.04], [w - 0.045, y1, 0, 0.04]), rail([0.05, y0, 0, 0.04], [w - 0.045, y0, 0, 0.04]), rail([0.05, y1, 0, 0.04], [w - 0.045, y1, 0, 0.04]),
     ...([[0.25, 3.1, 0.3], [0.42, 2.96, 0.34]] as const).map(([x, y, long]) => bar('#cfe3ea', [[x, y, 0, 0.011], [x + long, y + long, 0, 0.011]], { sides: 8 })),
-    ring(coral, 0.075, 0.018, [w - 0.1, 0.72, 0.05], [Math.PI / 2, 0, 0], 20),
+    ring(coral, 0.075, 0.018, [w - 0.1, 1.95, 0.05], [Math.PI / 2, 0, 0], 20),
   ]
 }
 /** A small round motorbike that rides along +x, on y = 0. */

@@ -198,7 +198,7 @@ export const vi: Copy = {
   circus: {
     name: 'Rạp Xiếc',
     enter: 'Vào rạp',
-    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh' },
+    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng' },
     how: {
       juggling: 'Hề tung hứng. Chạm nửa trái hoặc nửa phải khi có món rơi tới tay bên đó, hoặc dùng phím mũi tên trái và phải.',
       plates: 'Hứng đĩa trên xe một bánh. Kéo ngang, hoặc giữ phím mũi tên, để chạy tới dưới từng chiếc đĩa.',
@@ -209,6 +209,9 @@ export const vi: Copy = {
       trapeze: 'Đu bay. Giữ tay ở bất cứ đâu, hoặc giữ phím cách, để đu cao dần. Buông ra khi đường bay sang xà bên kia sáng vàng.',
       silks: 'Múa lụa. Kéo người diễn theo vệt sáng trước khi nó tắt dần phía sau, hoặc lái bằng các phím mũi tên.',
       seesaw: 'Bập bênh. Khi đang trên không, vuốt theo hướng mũi tên sáng, hoặc nhấn phím mũi tên đó.',
+      chest: 'Mở khóa thoát tủ. Đưa ngón tay quanh vòng sáng, hoặc dùng phím trái và phải, rồi dừng ở chỗ sáng nhất.',
+      globe: 'Mô tô lồng cầu. Chạm hoặc nhấn phím cách để quay đầu khi đoạn đường phía trước đỏ đèn.',
+      hoops: 'Múa vòng sáng. Nhớ thứ tự các vòng sáng lên, rồi chạm lại đúng thứ tự hoặc dùng bốn phím mũi tên.',
     },
     closed: 'Mở khi diễn xong màn trước',
     before: 'Giá đồ trước',

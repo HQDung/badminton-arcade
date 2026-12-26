@@ -24,6 +24,14 @@ export const hitBy = (act: Globe): boolean => {
   return !!wave && act.clock >= wave.at && act.clock < wave.at + crossing && wave.spots.some((spot) => away(act.angle, spot) < act.zone)
 }
 
+/** Riding on would end in somebody's way, and it is time to turn round. */
+export const turnNow = (act: Globe): boolean => {
+  const wave = act.waves[0]
+  if (!wave || wave.at - act.clock > 1.1) return false
+  const there = act.angle + act.dir * act.pace * Math.max(0, wave.at + crossing / 2 - act.clock)
+  return wave.spots.some((spot) => away(there, spot) < act.zone + act.pace * crossing / 2 + 0.05)
+}
+
 export function createGlobe(): Globe {
   let ease = 1, bulbs = 0, next = 0, scared = false
   const act: Globe = {

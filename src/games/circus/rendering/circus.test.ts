@@ -279,6 +279,32 @@ it('hangs a third rack after the second night, and puts on each of its acts', as
   view.dispose()
 }, 60_000)
 
+it('hangs a fourth rack, puts on each of its acts, and shows each one its move', async () => {
+  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1 } })
+  expect(last()).toMatchObject({ night: 3, open: 4 })
+  const lessons = { chest: ['follow'], globe: ['tap', 'wait'], hoops: ['here', 'null'] }
+  for (const id of ['chest', 'globe', 'hoops'] as const) {
+    await enter(view, id, last)
+    const hands = new Set<string>()
+    for (let i = 0; i < 160; i++) { view.step(1 / 60); hands.add(String(last().lesson)) }
+    expect([...hands].sort()).toEqual(expect.arrayContaining(lessons[id]))
+    view.home(); run(view, 4)
+    expect(last()).toMatchObject({ place: 'wings', night: 3 })
+  }
+  view.dispose()
+}, 60_000)
+
+it('puts the rider back on the bike after the dressing room, as small as the ball needs', async () => {
+  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1 } })
+  await enter(view, 'globe', last)
+  view.step(1 / 60)
+  const rider = view.scene.transformNodes.filter((node) => node.name === 'acrobat' && node.parent?.name === 'bike')
+  expect(rider).toHaveLength(1)
+  expect(rider[0].scaling.x).toBeLessThan(1)
+  expect(rider[0].position.length()).toBeLessThan(1)
+  view.dispose()
+}, 60_000)
+
 it('presses the hand down to swing, and lifts it only while letting go is a flight', async () => {
   const { view, last } = await open(thirdNight)
   await enter(view, 'trapeze', last)

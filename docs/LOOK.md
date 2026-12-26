@@ -310,4 +310,7 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - A tilt must be seen from the front, so the rope runs from the back of the ring to the front, a little aslant. Whoever falls is always caught: by a hand on the rope, a net or a foot.
 - What the hands do must not hide the face. Whoever works behind a table or a row of sticks stands on a step or beside them.
 - A turned body goes through `lathe` in `src/circusShapes.ts`. `spun` with its outline written from the bottom turns its skin inwards, and what lies under it shows through.
+- **Nothing stands before a face.** A door, a bar or a rim never crosses the face of whoever performs: the cabinet has one wide door for that reason.
+- What is dangerous glows red before it comes, right where it will be; what one should touch or follow glows gold. No act mixes the two up.
+- Whoever sits on something keeps their seat: a view sets the place of its artist in every frame, since the dressing room borrows them in between.
 - The dressing room has one rack for each night, in one row. **Nothing is shown ahead** (owner, 2026-12-26): acts open one after the other (`isOpen` in `circusSave.ts`), a costume that is not open yet is a black shape without a name, and a rack that is not open yet is not there at all.

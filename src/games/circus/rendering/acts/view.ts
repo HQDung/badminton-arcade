@@ -6,7 +6,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { cuts, solid } from '../../../../blockShapes'
 import { customLook, type Appearance } from '../../../../characterAppearance'
 import { coral, cream, gold, sheet } from '../../../../circusShapes'
-import { eggData, placed } from '../../../../roundShapes'
+import { eggData, placed, ringData } from '../../../../roundShapes'
 import { movedPieces, type Piece } from '../../../../peopleShapes'
 import { cutData } from '../../../../squareShapes'
 import type { Show } from '../../gameplay/show'
@@ -88,6 +88,12 @@ export const boxCap = (): Piece[] => [
   solid('#4f7fd0', block, [[0.17, 0.4, 0.38, 0, 0.03], [0.3, 0.41, 0.39, 0, 0.035]], 0.07, [0.012, 0.03]),
   solid(gold, block, [[0.166, 0.412, 0.392, 0, 0.03], [0.2, 0.412, 0.392, 0, 0.031]], 0.072, [0.006, 0.006]),
   pebble(coral, 0, 0.318, 0.035, 0.07, 0.05, 0.07),
+]
+/** A round helmet with a stripe over it and a visor pushed up. */
+export const helmet = (): Piece[] => [
+  solid('#e0584d', block, [[0.02, 0.6, 0.42, 0, 0.09], [0.13, 0.62, 0.6, 0, 0.005], [0.29, 0.6, 0.58, 0, 0.005], [0.41, 0.44, 0.42, 0, 0.005]], 0.12, [0.012, 0.06]),
+  solid(cream, block, [[0.13, 0.13, 0.62, 0, 0.005], [0.29, 0.13, 0.6, 0, 0.005], [0.422, 0.12, 0.43, 0, 0.005]], 0.03, [0.01, 0.03]),
+  solid('#33303d', block, [[0.15, 0.5, 0.05, 0, -0.31], [0.24, 0.48, 0.05, 0, -0.3]], 0.024, [0.012, 0.012]),
 ]
 type Costume = { look: Partial<Record<keyof Appearance, unknown>>; trimmings: Trimmings; /** Covers the crown of the head. */ hat?: boolean }
 export const costumes: Record<ActId, Costume> = {
@@ -208,6 +214,45 @@ export const costumes: Record<ActId, Costume> = {
         ...[0.12, 0.24].flatMap((y, i) => ([-1, 1] as const).map((s) => sheet(i ? coral : '#b83f3a', (u, v) => [s * v * 0.13, y + 0.1 - v * 0.09 + (u - 0.5) * 0.045, -0.147], 2, 6, 0.012))),
       ],
       cuffs: [cuff(coral, 1)],
+    },
+  },
+  chest: {
+    look: { top: 'long-sleeve', topColor: '#f6ead2', trimColor: gold, bottom: 'trousers', bottomColor: '#5b2a3c', shoes: 'sneakers', shoeColor: '#5b2a3c' },
+    trimmings: {
+      torso: [
+        belt(gold),
+        // A dark red waistcoat, and a key on a cord.
+        solid('#8f2f3a', block, [[0.03, 0.418, 0.312], [0.26, 0.442, 0.318], [0.36, 0.41, 0.3]], block.body, [0.01, 0.02]),
+        solid(cream, block, [[0.17, 0.05, 0.02, 0, -0.158], [0.36, 0.17, 0.02, 0, -0.148]], 0.008, [0.006, 0.006]),
+        ...front({ hex: gold, shape: placed(ringData(0.034, 0.011, 18), 0, 0, 0, [Math.PI / 2, 0, 0]) }, 0, 0.15, -0.172),
+        solid(gold, block, [[0.04, 0.018, 0.018, 0, -0.172], [0.12, 0.018, 0.018, 0, -0.172]], 0.005, [0.004, 0.004]),
+        solid(gold, block, [[0.045, 0.045, 0.018, -0.014, -0.172], [0.066, 0.045, 0.018, -0.014, -0.172]], 0.004, [0.004, 0.004]),
+      ],
+      cuffs: [cuff(gold, 1)],
+    },
+  },
+  globe: {
+    look: { top: 'long-sleeve', topColor: '#e0584d', trimColor: cream, bottom: 'trousers', bottomColor: '#33303d', shoes: 'sneakers', shoeColor: '#33303d' },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt('#33303d'),
+        solid(cream, block, [[0.17, 0.446, 0.314], [0.25, 0.446, 0.314]], block.body, [0.008, 0.008]),
+        ...front({ hex: gold, shape: cutData(star(0.06), 0.02, 0.006) }, 0, 0.21, -0.158),
+      ],
+      head: helmet(),
+      cuffs: [cuff('#33303d', 1.05, 0.045)],
+    },
+  },
+  hoops: {
+    look: { top: 'plain-tee', topColor: '#8a6fd0', trimColor: gold, bottom: 'leggings', bottomColor: '#5a4596', shoes: 'sneakers', shoeColor: '#ffe3b0' },
+    trimmings: {
+      torso: [
+        belt('#ffe3b0'),
+        // Four round spots in the colours of the rings.
+        ...([['#ff7fa8', 0.08, 0.2], ['#ffd45c', 0, 0.28], ['#5fe0d0', -0.08, 0.2], ['#fffaf0', 0, 0.12]] as const).map(([hex, x, y]) => pebble(hex, x, y, -0.147, 0.066, 0.066, 0.03)),
+      ],
+      cuffs: [cuff('#ffd45c', 1)],
     },
   },
 }

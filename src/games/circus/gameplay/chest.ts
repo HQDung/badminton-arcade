@@ -13,6 +13,7 @@ export type Chest = Act & {
   /** The share of the stay that is done. */ held: number
   /** The share of the light that is left. */ left: number
   /** Seconds since the last ring sprang open and the lid goes up; less than 0 while there is a lock. */ opened: number
+  /** A finger lies on it. */ feeling: boolean
   lost: number | null
 }
 
@@ -38,7 +39,7 @@ export function createChest(seed = 1): Chest {
     next()
   }
   const act: Chest = {
-    clock: 0, part: 'learn', rings: 1, ring: 0, angle: 0, target: 1.8, close: 0, held: 0, left: 1, opened: -1, lost: null,
+    clock: 0, part: 'learn', rings: 1, ring: 0, angle: 0, target: 1.8, close: 0, held: 0, left: 1, opened: -1, feeling: false, lost: null,
     begin(part, easier, lit) {
       Object.assign(act, { clock: 0, part, lost: null, close: 0 })
       ease = easier
@@ -48,8 +49,9 @@ export function createChest(seed = 1): Chest {
       lock()
     },
     input({ kind, x, y = 0 }) {
-      if (kind === 'key') { turning = x; touched ||= x !== 0; return }
-      if (kind === 'up' || kind === 'cancel') return
+      if (kind === 'key') { turning = x; act.feeling = x !== 0; touched ||= x !== 0; return }
+      if (kind === 'up' || kind === 'cancel') { act.feeling = false; return }
+      if (kind === 'down') act.feeling = true
       // Right in the middle a finger points nowhere.
       if (Math.hypot(x, y) < 0.12) return
       turning = 0

@@ -18,6 +18,7 @@ export type WingsState = {
   /** The same person in the clothes of the act, and where they belong. */
   other: Performer | null
   home: TransformNode | null
+  homeSize: number
   done: (() => void) | null
 }
 const footA = [0.09, 0, 0] as [number, number, number], footB = [0.09, 0, 0] as [number, number, number]
