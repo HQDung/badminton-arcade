@@ -180,6 +180,19 @@ it('draws along the silks and swipes on the seesaw in all four ways, with a fing
   expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: 0, y: -1 }], [{ kind: 'key', x: -1, y: 0 }]])
 })
 
+it('lifts the lady while something is held, and leads the water with a finger and with keys', async () => {
+  await show(props()); await see({ place: 'ring', act: 'lady' })
+  await key('Space'); await key('Space', 'keyup')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'down', x: 0 }], [{ kind: 'up', x: 0 }]])
+  view.input.mockClear()
+  await see({ place: 'ring', act: 'elephant' })
+  await key('ArrowLeft'); await key('ArrowLeft', 'keyup')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: -1, y: 0 }], [{ kind: 'key', x: 0, y: 0 }]])
+  await key('ArrowRight')
+  await act(async () => { window.dispatchEvent(new Event('blur')) })
+  expect(view.input).toHaveBeenLastCalledWith({ kind: 'key', x: 0, y: 0 })
+})
+
 it('lets go of a held way on the silks when the window is left', async () => {
   await show(props()); await see({ place: 'ring', act: 'silks' })
   await key('ArrowUp')

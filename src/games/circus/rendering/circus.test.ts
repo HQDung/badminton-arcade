@@ -294,6 +294,21 @@ it('hangs a fourth rack, puts on each of its acts, and shows each one its move',
   view.dispose()
 }, 60_000)
 
+it('hangs a fifth rack, brings the animals in, and shows each act its move', async () => {
+  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1, hoops: 1, monkey: 1, elephant: 1 } })
+  expect(last()).toMatchObject({ night: 4, open: 5 })
+  const lessons = { monkey: ['tap', 'wait'], elephant: ['follow'], lady: ['hold', 'release'] }
+  for (const id of ['monkey', 'elephant', 'lady'] as const) {
+    await enter(view, id, last)
+    const hands = new Set<string>()
+    for (let i = 0; i < 400; i++) { if (id === 'lady' && i === 100) view.input({ kind: 'down', x: 0 }); view.step(1 / 60); hands.add(String(last().lesson)) }
+    expect([...hands]).toEqual(expect.arrayContaining(lessons[id]))
+    view.home(); run(view, 4)
+    expect(last()).toMatchObject({ place: 'wings', night: 4 })
+  }
+  view.dispose()
+}, 60_000)
+
 it('puts the rider back on the bike after the dressing room, as small as the ball needs', async () => {
   const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1 } })
   await enter(view, 'globe', last)

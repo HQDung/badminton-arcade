@@ -198,7 +198,7 @@ export const vi: Copy = {
   circus: {
     name: 'Rạp Xiếc',
     enter: 'Vào rạp',
-    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng' },
+    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng', monkey: 'Khỉ nhảy vòng sáng', elephant: 'Voi chữa cháy', lady: 'Người bay lơ lửng' },
     how: {
       juggling: 'Hề tung hứng. Chạm nửa trái hoặc nửa phải khi có món rơi tới tay bên đó, hoặc dùng phím mũi tên trái và phải.',
       plates: 'Hứng đĩa trên xe một bánh. Kéo ngang, hoặc giữ phím mũi tên, để chạy tới dưới từng chiếc đĩa.',
@@ -212,6 +212,9 @@ export const vi: Copy = {
       chest: 'Mở khóa thoát tủ. Đưa ngón tay quanh vòng sáng, hoặc dùng phím trái và phải, rồi dừng ở chỗ sáng nhất.',
       globe: 'Mô tô lồng cầu. Chạm hoặc nhấn phím cách để quay đầu khi đoạn đường phía trước đỏ đèn.',
       hoops: 'Múa vòng sáng. Nhớ thứ tự các vòng sáng lên, rồi chạm lại đúng thứ tự hoặc dùng bốn phím mũi tên.',
+      monkey: 'Khỉ nhảy vòng sáng. Chạm hoặc nhấn phím cách khi vòng hóa vàng để khỉ nhảy qua.',
+      elephant: 'Voi chữa cháy. Kéo tay, hoặc dùng phím trái và phải, để giữ dòng nước trên ngọn đuốc đến khi tắt.',
+      lady: 'Người bay lơ lửng. Giữ tay hoặc phím cách để nâng lên, thả ra để hạ xuống, sao cho người bay lọt qua các vòng sáng.',
     },
     closed: 'Mở khi diễn xong màn trước',
     before: 'Giá đồ trước',

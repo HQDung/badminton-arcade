@@ -71,7 +71,7 @@ export function createElephant(seed = 1): Elephant {
           if (fire.heat === 0) tell('good')
           continue
         }
-        fire.heat = Math.min(1, fire.heat + seconds * 0.4)
+        fire.heat = Math.min(1, fire.heat + seconds * 0.2)
         if (act.part === 'learn') continue
         fire.left -= seconds / time
         if (fire.left < 0.25 && !scared) { scared = true; tell('near') }

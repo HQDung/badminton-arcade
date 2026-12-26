@@ -21,11 +21,15 @@ export type CircusOverlayProps = {
   mount?: typeof mountCircus
 }
 /** Acts that are led up and down as well as across. */
-const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops'])
+const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant'])
+/** Acts where a finger stays down, and has to be let go when the page is left. */
+const holding: ReadonlySet<string> = new Set(['trapeze', 'lady'])
+/** Acts that a held arrow key leads. */
+const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant'])
 const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
 
-const Hand = ({ how, spot }: { how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
-  <svg className="circus-hand" data-how={how} style={spot ? { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` } : undefined} viewBox="0 0 92 112" aria-hidden="true">
+const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
+  <svg className="circus-hand" data-act={act ?? undefined} data-how={how} style={spot ? { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` } : undefined} viewBox="0 0 92 112" aria-hidden="true">
     <circle className="circus-hand-ring" cx="35" cy="22" r="19" fill="none" stroke="#ffd45c" strokeWidth="5" />
     <path fill="#fffaf0" stroke="#5a2a44" strokeWidth="3" strokeLinejoin="round" d="M27 24a8 8 0 0 1 16 0v31c1-5 13-5 14 2 2-5 13-4 14 3 3-4 12-2 12 5v19c0 16-10 26-26 26H48c-9 0-14-4-19-11L12 76c-5-7 4-14 10-9l5 5z" />
   </svg>
@@ -72,7 +76,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.input({ kind: now.current.seen.act === 'trapeze' ? 'cancel' : 'up', x: 0 }); made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: holding.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -105,7 +109,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       const act = view.current?.show?.act as { x?: number } | undefined
       // The pole tips halfway while a key is held, and levels when it is let go.
       if (now.current.seen.act === 'rope') view.current?.input({ kind: 'move', x: way * 0.4 })
-      if (now.current.seen.act === 'silks' || now.current.seen.act === 'chest') view.current?.input({ kind: 'key', x: way, y: high })
+      if (allWays.has(now.current.seen.act ?? '') && led.has(now.current.seen.act ?? '')) view.current?.input({ kind: 'key', x: way, y: high })
       if (now.current.seen.act === 'plates') view.current?.input({ kind: 'move', x: way || (act?.x ?? 0) / 2.5 })
     }
     const down = (event: KeyboardEvent) => {
@@ -127,7 +131,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       event.preventDefault(); event.stopPropagation()
       if (event.repeat) return
       held.add(event.code)
-      if (act === 'plates' || act === 'rope' || act === 'silks' || act === 'chest') steer()
+      if (led.has(act ?? '')) steer()
       else if (act === 'seesaw' || act === 'hoops') { if (side || high) view.current?.input({ kind: 'key', x: side, y: high }) }
       else if (act === 'hats' || act === 'spinning') view.current?.input({ kind: 'key', x: side })
       else view.current?.input({ kind: 'down', x: side })
@@ -135,11 +139,11 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const up = (event: KeyboardEvent) => {
       if (!held.delete(event.code)) return
       steer()
-      if (now.current.seen.act === 'trapeze' && !held.size) view.current?.input({ kind: 'up', x: 0 })
+      if (holding.has(now.current.seen.act ?? '') && !held.size) view.current?.input({ kind: 'up', x: 0 })
     }
     window.addEventListener('keydown', down, true)
     // A key let go elsewhere is never heard of.
-    const forget = () => { if (held.size && (now.current.seen.act === 'silks' || now.current.seen.act === 'chest')) view.current?.input({ kind: 'key', x: 0, y: 0 }); held.clear() }
+    const forget = () => { if (held.size && (allWays.has(now.current.seen.act ?? '') && led.has(now.current.seen.act ?? ''))) view.current?.input({ kind: 'key', x: 0, y: 0 }); held.clear() }
     window.addEventListener('keyup', up, true)
     window.addEventListener('blur', forget)
     return () => {
@@ -174,7 +178,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const way = swiped.current === null ? 0 : across(event) - swiped.current
     swiped.current = null
     if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
-    view.current?.input({ kind: event.type === 'pointercancel' && seen.act === 'trapeze' ? 'cancel' : 'up', ...at(event) })
+    view.current?.input({ kind: event.type === 'pointercancel' && holding.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
   }
 
   const ring = seen.place === 'ring'
@@ -190,7 +194,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       {!failed && seen.place === 'wings' && seen.night < seen.open - 1 && <button type="button" className="circus-round circus-after" onClick={() => view.current?.turn(1)} aria-label={copy.after}><Chevron way={1} /></button>}
       <button type="button" className="circus-round circus-back" onClick={failed ? onClose : leave} aria-label={ring ? copy.toWings : copy.leave}>{ring ? <BackIcon /> : <CloseIcon />}</button>
       {!failed && <button type="button" className="circus-round circus-sound" onClick={onToggleAudio} aria-pressed={muted} aria-label={muted ? copy.soundOn : copy.soundOff}><SpeakerIcon off={muted} /></button>}
-      {ring && seen.lesson && <Hand how={seen.lesson} spot={seen.spot} />}
+      {ring && seen.lesson && <Hand act={seen.act} how={seen.lesson} spot={seen.spot} />}
       {ring && seen.count > 0 && <div className="circus-count" aria-hidden="true">{[3, 2, 1].map((n) => <i key={n} data-on={n >= seen.count || undefined} />)}</div>}
       {ring && seen.over && (
         <div className="circus-end">

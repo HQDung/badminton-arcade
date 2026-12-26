@@ -41,6 +41,8 @@
 .circus-hand[data-how="drag"] .circus-hand-ring { opacity: 0.8; animation: none; }
 /* Pressed down it stays, with its ring; it lifts the moment letting go is right, and only then. */
 .circus-hand:is([data-how="hold"], [data-how="release"]) { left: 50%; animation: none; transition: transform 0.1s ease-out; transform: rotate(-8deg) scale(0.92); }
+/* Beside her, never over her. */
+.circus-hand[data-act="lady"] { left: 82%; }
 .circus-hand[data-how="hold"] .circus-hand-ring { animation: none; opacity: 0.9; }
 .circus-hand[data-how="release"] { transform: translateY(-44px) rotate(-8deg) scale(1.12); }
 .circus-hand[data-how="release"] .circus-hand-ring { animation: circus-gone 0.4s ease-out both; transform-origin: 35px 22px; }

@@ -95,6 +95,21 @@ export const helmet = (): Piece[] => [
   solid(cream, block, [[0.13, 0.13, 0.62, 0, 0.005], [0.29, 0.13, 0.6, 0, 0.005], [0.422, 0.12, 0.43, 0, 0.005]], 0.03, [0.01, 0.03]),
   solid('#33303d', block, [[0.15, 0.5, 0.05, 0, -0.31], [0.24, 0.48, 0.05, 0, -0.3]], 0.024, [0.012, 0.012]),
 ]
+/** A fire helmet: a wide brim that is longer behind, a comb over the crown and a badge. */
+export const fireHelmet = (): Piece[] => [
+  solid('#e0584d', block, [[0.13, 0.66, 0.74, 0, 0.05], [0.16, 0.66, 0.74, 0, 0.05]], 0.24, [0.012, 0.012]),
+  solid('#e0584d', block, [[0.15, 0.56, 0.54], [0.29, 0.54, 0.52], [0.4, 0.4, 0.38]], 0.12, [0.01, 0.06]),
+  solid(gold, block, [[0.16, 0.09, 0.57], [0.3, 0.08, 0.55], [0.425, 0.07, 0.4]], 0.02, [0.01, 0.02]),
+  solid(gold, block, [[0.17, 0.2, 0.03, 0, -0.285], [0.33, 0.16, 0.03, 0, -0.27]], 0.012, [0.01, 0.01]), pebble('#ffffff', 0, 0.25, -0.297, 0.08, 0.08, 0.03),
+]
+/** A turban wound in three folds, with a jewel and a feather. */
+export const turban = (): Piece[] => [
+  solid('#f6ead2', block, [[0.08, 0.6, 0.57], [0.17, 0.62, 0.59]], 0.16, [0.03, 0.03]),
+  solid('#e8d6f0', block, [[0.16, 0.58, 0.55], [0.26, 0.58, 0.55]], 0.16, [0.03, 0.03]),
+  solid('#f6ead2', block, [[0.25, 0.48, 0.46], [0.35, 0.42, 0.4]], 0.14, [0.03, 0.05]),
+  pebble(gold, 0, 0.19, -0.29, 0.13, 0.13, 0.06), pebble('#5fe0d0', 0, 0.19, -0.318, 0.08, 0.08, 0.04),
+  sheet('#ff7fa8', (u, v) => [(u - 0.5) * 0.12 * Math.sin(0.35 + v * 2.6), 0.24 + v * 0.3, -0.29 + v * v * 0.1], 3, 8, 0.014),
+]
 type Costume = { look: Partial<Record<keyof Appearance, unknown>>; trimmings: Trimmings; /** Covers the crown of the head. */ hat?: boolean }
 export const costumes: Record<ActId, Costume> = {
   juggling: {
@@ -253,6 +268,47 @@ export const costumes: Record<ActId, Costume> = {
         ...([['#ff7fa8', 0.08, 0.2], ['#ffd45c', 0, 0.28], ['#5fe0d0', -0.08, 0.2], ['#fffaf0', 0, 0.12]] as const).map(([hex, x, y]) => pebble(hex, x, y, -0.147, 0.066, 0.066, 0.03)),
       ],
       cuffs: [cuff('#ffd45c', 1)],
+    },
+  },
+  monkey: {
+    look: { top: 'long-sleeve', topColor: '#2f9c95', trimColor: gold, bottom: 'trousers', bottomColor: cream, shoes: 'sneakers', shoeColor: '#5b3a2a' },
+    trimmings: {
+      torso: [
+        belt('#5b3a2a'),
+        // Gold cords across the chest, a button at each end.
+        ...[0.12, 0.22, 0.32].flatMap((y, i) => [solid(gold, block, [[y - 0.012, 0.2 + i * 0.03, 0.02, 0, -0.146], [y + 0.012, 0.2 + i * 0.03, 0.02, 0, -0.146]], 0.006, [0.004, 0.004]), ...([-1, 1] as const).map((s) => pebble(gold, s * (0.1 + i * 0.015), y, -0.156, 0.04, 0.04, 0.03))]),
+        solid(coral, block, [[0.43, 0.27, 0.25], [0.462, 0.262, 0.242]], 0.08, [0.008, 0.01]),
+      ],
+      cuffs: [cuff(gold, 1)],
+    },
+  },
+  elephant: {
+    look: { top: 'long-sleeve', topColor: '#3d4a7c', trimColor: gold, bottom: 'trousers', bottomColor: '#3d4a7c', shoes: 'sneakers', shoeColor: '#2a2a38' },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt('#2a2a38'),
+        // Two bright bands that shine in the dark.
+        ...[0.12, 0.27].flatMap((y) => [solid('#ffd45c', block, [[y, 0.446, 0.314], [y + 0.05, 0.446, 0.314]], block.body, [0.006, 0.006]), solid(cream, block, [[y + 0.016, 0.45, 0.318], [y + 0.034, 0.45, 0.318]], block.body, [0.004, 0.004])]),
+      ],
+      head: fireHelmet(),
+      cuffs: [cuff('#ffd45c', 1.02)],
+    },
+  },
+  lady: {
+    look: { top: 'long-sleeve', topColor: '#5b3f8c', trimColor: gold, bottom: 'trousers', bottomColor: '#33284f', shoes: 'sneakers', shoeColor: gold },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt('#ff7fa8'),
+        ...([[-0.1, 0.32], [0.08, 0.22], [-0.05, 0.12]] as const).flatMap(([x, y]) => front({ hex: gold, shape: cutData(star(0.045), 0.02, 0.006) }, x, y, -0.15)),
+        // A short cape behind the shoulders, dark outside and pink within.
+        sheet('#33284f', (u, v) => [(u - 0.5) * (0.42 + v * 0.22), 0.43 - v * 0.62, 0.15 + v * 0.1 + 0.02 * Math.sin(u * Math.PI * 4) * v], 14, 6, 0.014),
+        sheet('#ff7fa8', (u, v) => [(u - 0.5) * (0.4 + v * 0.22), 0.42 - v * 0.6, 0.136 + v * 0.1 + 0.02 * Math.sin(u * Math.PI * 4) * v], 14, 6, 0.01),
+        solid(gold, block, [[0.43, 0.3, 0.27], [0.458, 0.29, 0.26]], 0.08, [0.008, 0.01]),
+      ],
+      head: turban(),
+      cuffs: [cuff(gold, 1)],
     },
   },
 }

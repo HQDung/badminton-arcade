@@ -250,7 +250,7 @@ const en = {
   circus: {
     name: 'Circus',
     enter: 'Go in',
-    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light' },
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light', monkey: 'The monkey and the rings', elephant: 'The fire elephant', lady: 'The floating lady' },
     how: {
       juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
       plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
@@ -264,6 +264,9 @@ const en = {
       chest: 'The locked cabinet. Move a finger round the ring, or use the left and right arrow keys, and stay where it shines brightest.',
       globe: 'The ball of steel. Tap or press the space bar to turn round when the track ahead glows red.',
       hoops: 'The rings of light. Watch the order they light up in, then tap them in the same order or use the four arrow keys.',
+      monkey: 'The monkey and the rings. Tap or press the space bar when the ring turns to gold, and the monkey jumps through it.',
+      elephant: 'The fire elephant. Drag, or use the left and right arrow keys, to keep the water on a torch until it goes out.',
+      lady: 'The floating lady. Hold a finger or the space bar down to lift her and let go to lower her, so that she passes through the rings.',
     },
     closed: 'Opens once the act before it is passed',
     before: 'The rack before',

@@ -76,6 +76,25 @@ export function makeSound(): Sound {
         for (const [wait, from, to] of [[0, 700, 1900], [1.5, 1900, 800]]) core.layer('noise', at + wait, 0.7, from, to, 0.09, 0.12)
         return
       }
+      if (act === 'monkey') {
+        // The ring rattles down over the ears, and the monkey has its say.
+        for (let i = 0; i < 4; i++) core.layer('tone', at + i * 0.07, 0.09, 900 - i * 110, 780 - i * 110, 0.08, 0.002)
+        for (const [wait, note] of [[0.42, 620], [0.58, 760], [0.74, 560]]) core.layer('tone', at + wait, 0.13, note, note * 1.35, 0.1, 0.012)
+        return
+      }
+      if (act === 'elephant') {
+        // A puff of paper, and a sad trumpet.
+        core.layer('noise', at, 0.3, 1400, 300, 0.2, 0.003)
+        core.layer('tone', at + 0.3, 0.55, 330, 208, 0.13, 0.05)
+        core.layer('tone', at + 0.3, 0.55, 336, 212, 0.08, 0.05)
+        return
+      }
+      if (act === 'lady') {
+        // Down, and softly onto feathers.
+        core.layer('tone', at, 0.45, 880, 260, 0.09, 0.01)
+        core.layer('noise', at + 0.45, 0.35, 420, 160, 0.2, 0.02)
+        return
+      }
       if (act === 'chest') {
         // The lock gives way, and the doors fly open on nobody.
         for (const [wait, note] of [[0, 420], [0.09, 300]]) { core.layer('tone', at + wait, 0.12, note, note * 0.7, 0.14, 0.002); core.layer('noise', at + wait, 0.08, 900, 400, 0.1, 0.002) }

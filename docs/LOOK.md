@@ -295,7 +295,7 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - **Show the right moment, on the thing itself.** Light falls from the hanging chair to where it would land and flares gold while a tap is right; the hand comes down only then. The hand comes back for whoever has just fallen.
 - **Every tap gets an answer.** After an act a tap brings out the stars, and the next one goes on.
 - **Held breath, then the burst.** While something can still go wrong the hall is dim, the crowd sits still and one lamp follows the performer. When it works, every lamp, voice and arm goes up at once. Never let the crowd cheer all the time.
-- **No animals.** What they would do is done by people, or by things such as the rubber chicken.
+- **Animals are partners.** From the fifth night on they play along (owner, 2026-12-26). They keep their real shapes from the safari (`rendering/acts/animal.ts`), wear a hat, a ruff or a rug, and only do what is fun for them: no whip, no cage, no fire near them that they do not put out themselves. A ring they jump through is made of light.
 - **No numbers during an act.** Ten bulbs on the arch show how far one is; a hand shows what to do, beside the performer and never over them.
 - One set of colours in and out of the tent (`src/circusShapes.ts`): coral, cream, velvet, gold, sand and plum. Shaded gold hems and seams, never outlines.
 - Costumes are sewn onto the player's own body (`src/games/circus/rendering/performer.ts`): the same face and skin, with the hair lying flat under a hat.
