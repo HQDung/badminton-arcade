@@ -233,11 +233,14 @@ export function paintNeonSkyDome(ctx: SkyCanvas, width: number, height: number, 
   const rand = skySeeded(variant === 'lanternNight' ? 73 : variant === 'dawn' ? 11 : 41)
   if (variant === 'lanternNight') {
     for (let i = 0; i < 150; i++) {
+      const size = 1.2 + rand() * 1.2
       const x = rand() * width
       const y = horizon + rand() * span * 0.8
       const a = 0.25 + rand() * 0.65
       ctx.fillStyle = `rgba(210, 240, 255, ${a.toFixed(2)})`
-      ctx.fillRect(x, y, 1.2 + rand() * 1.2, 1.2 + rand() * 1.2)
+      ctx.fillRect(x, y, size, size)
+      // Wrap stars crossing the u=0/u=1 meridian so no vertical seam appears on the sphere.
+      if (x + size > width) ctx.fillRect(x - width, y, size, size)
     }
     // Distant city glow just above the horizon.
     const band = Math.round(span * 0.32)

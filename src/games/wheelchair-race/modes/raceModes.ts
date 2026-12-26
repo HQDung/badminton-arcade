@@ -2,6 +2,7 @@
 // Time Trial local ghost, Daily Challenge, and Chair Parts Shop.
 // No Babylon or DOM imports.
 import type { PaceClass } from '../gameplay/raceRules'
+import { parseBestTime, serializeBestTime, type GrandPrixBest } from '../track/grandPrix'
 
 export type RaceMode = 'quick' | 'cup' | 'timeTrial'
 export type CupRaceVariant = 'dawn' | 'lanternNight' | 'seaBreeze'
@@ -62,6 +63,8 @@ export function cupOverallPlace(scores: readonly number[], playerIndex = 0): num
 export const GP_PROGRESS_KEY = 'badminton-arcade.gp-progress'
 export const GP_PREFS_KEY = 'badminton-arcade.gp-prefs'
 export const GP_GHOST_KEY = 'badminton-arcade.gp-ghost'
+export const GP_GHOSTS_KEY = 'badminton-arcade.gp-ghosts'
+export const GP_BESTS_KEY = 'badminton-arcade.gp-bests'
 export const GP_DAILY_KEY = 'badminton-arcade.gp-daily'
 export const GP_PARTS_KEY = 'badminton-arcade.gp-parts'
 
@@ -164,12 +167,119 @@ export function serializeRacePrefs(prefs: RacePrefs): string {
   return JSON.stringify(prefs)
 }
 
-// --- Time Trial Local Ghost ----------------------------------------------
+// --- Time Trial Local Ghost & Sector Split Comparison --------------------
 export const GHOST_INTERVAL_SEC = 0.1
+export const SECTOR_SPLIT_COUNT = 3
 
 export type GhostRun = {
   seconds: number
   samples: [number, number][] // [s, lat] sampled every 0.1 s
+  sectorSplits?: number[] // cumulative seconds at 1/3, 2/3, 3/3 of race distance
+  configKey?: string // canonical config signature so incompatible records never compare
+}
+
+export type GhostRunMap = Record<string, GhostRun>
+
+export function ghostForConfig(map: GhostRunMap | null | undefined, configKey: string): GhostRun | null {
+  if (!map || !configKey) return null
+  const entry = map[configKey]
+  return entry && entry.configKey === configKey ? entry : null
+}
+
+export function parseGhostMap(raw: string | null | undefined): GhostRunMap {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out: GhostRunMap = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!key) continue
+      const run = parseGhostRun(JSON.stringify(value))
+      if (run && run.configKey === key) out[key] = run
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+export function serializeGhostMap(map: GhostRunMap): string {
+  const out: Record<string, unknown> = {}
+  for (const [key, run] of Object.entries(map)) {
+    if (!key || !run || run.configKey !== key) continue
+    out[key] = JSON.parse(serializeGhostRun(run))
+  }
+  return JSON.stringify(out)
+}
+
+export type BestTimeMap = Record<string, GrandPrixBest>
+
+export function bestTimeForConfig(map: BestTimeMap | null | undefined, configKey: string): GrandPrixBest | null {
+  if (!map || !configKey) return null
+  return map[configKey] ?? null
+}
+
+export function parseBestTimeMap(raw: string | null | undefined): BestTimeMap {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out: BestTimeMap = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!key) continue
+      const best = parseBestTime(JSON.stringify(value))
+      if (best) out[key] = best
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+export function serializeBestTimeMap(map: BestTimeMap): string {
+  const out: Record<string, unknown> = {}
+  for (const [key, best] of Object.entries(map)) {
+    if (!key || !best || !Number.isFinite(best.lap) || !Number.isFinite(best.total) || best.lap <= 0 || best.total <= 0) continue
+    out[key] = JSON.parse(serializeBestTime(best))
+  }
+  return JSON.stringify(out)
+}
+
+export type SectorSplitComparison = {
+  sector: number
+  seconds: number
+  deltaSec: number | null
+}
+
+export function raceConfigKey(cfg: {
+  mode: RaceMode
+  variant: CupRaceVariant
+  laps: number
+  paceClass: PaceClass
+  classicEdge: boolean
+  steadyHands: boolean
+}): string {
+  return `${cfg.mode}:${cfg.variant}:${cfg.laps}:${cfg.paceClass}:${cfg.classicEdge ? 1 : 0}:${cfg.steadyHands ? 1 : 0}`
+}
+
+export function compareSectorSplits(
+  currentSplits: readonly number[] | null | undefined,
+  ghost: GhostRun | null | undefined,
+  expectedConfigKey: string,
+): SectorSplitComparison[] | null {
+  if (!currentSplits || currentSplits.length === 0) return null
+  const compatible = Boolean(
+    expectedConfigKey &&
+    ghost &&
+    ghost.configKey === expectedConfigKey &&
+    Array.isArray(ghost.sectorSplits) &&
+    ghost.sectorSplits.length === currentSplits.length,
+  )
+  return currentSplits.map((sec, i) => ({
+    sector: i + 1,
+    seconds: Math.round(sec * 10) / 10,
+    deltaSec: compatible ? Math.round((sec - ghost!.sectorSplits![i]) * 10) / 10 : null,
+  }))
 }
 
 export function parseGhostRun(raw: string | null | undefined): GhostRun | null {
@@ -187,17 +297,32 @@ export function parseGhostRun(raw: string | null | undefined): GhostRun | null {
       if (!Number.isFinite(s) || !Number.isFinite(lat)) return null
       samples.push([s, lat])
     }
-    return { seconds: data.seconds, samples }
+    const result: GhostRun = { seconds: data.seconds, samples }
+    if (Array.isArray(data.sectorSplits) && data.sectorSplits.length > 0 &&
+      data.sectorSplits.every((v) => typeof v === 'number' && Number.isFinite(v) && v > 0)) {
+      result.sectorSplits = data.sectorSplits.map((v) => Math.round(v * 10) / 10)
+    }
+    if (typeof data.configKey === 'string' && data.configKey.length > 0) {
+      result.configKey = data.configKey
+    }
+    return result
   } catch {
     return null
   }
 }
 
 export function serializeGhostRun(run: GhostRun): string {
-  return JSON.stringify({
+  const payload: GhostRun = {
     seconds: Math.round(run.seconds * 10) / 10,
     samples: run.samples.map(([s, lat]) => [Math.round(s * 100) / 100, Math.round(lat * 1000) / 1000]),
-  })
+  }
+  if (run.sectorSplits && run.sectorSplits.length > 0) {
+    payload.sectorSplits = run.sectorSplits.map((v) => Math.round(v * 10) / 10)
+  }
+  if (run.configKey) {
+    payload.configKey = run.configKey
+  }
+  return JSON.stringify(payload)
 }
 
 export function sampleGhostAt(run: GhostRun | null, elapsedSec: number): { s: number; lat: number } | null {

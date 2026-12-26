@@ -776,7 +776,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
     if (neonSkyVariant === variant) return
     const tex = new DynamicTexture(`neon sky ${variant}`, { width: 32, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
-    tex.wrapU = Texture.CLAMP_ADDRESSMODE
+    tex.wrapU = Texture.WRAP_ADDRESSMODE
     tex.wrapV = Texture.CLAMP_ADDRESSMODE
     paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, 32, 512, variant)
     tex.update()
