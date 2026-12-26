@@ -8,7 +8,7 @@ import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 // thing itself. Curves in a few flat colours, no letters (docs/LOOK.md).
 export type ActionKind =
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
-  | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy'
+  | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'dice'
 
 const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -117,6 +117,14 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M19 13.500q-4 10 0 21M29 13.500q4 10 0 21" {...ink} stroke="#fff0d2" strokeWidth="2.600" />
   </g>,
   cancel: <path d="M13 13l22 22M35 13L13 35" {...ink} stroke="#fff" strokeWidth="6" />,
+  // Casilô's die: a red rounded cube with five cream pips.
+  dice: <g transform="rotate(-14 24 24)">
+    <rect x="7" y="7" width="34" height="34" rx="8" fill="#c62f46" />
+    <rect x="9.500" y="9.500" width="29" height="29" rx="6" {...ink} stroke="#ffd66b" strokeWidth="2" />
+    <circle cx="16.500" cy="16.500" r="3.200" fill="#fff3d6" /><circle cx="31.500" cy="16.500" r="3.200" fill="#fff3d6" />
+    <circle cx="24" cy="24" r="3.200" fill="#fff3d6" />
+    <circle cx="16.500" cy="31.500" r="3.200" fill="#fff3d6" /><circle cx="31.500" cy="31.500" r="3.200" fill="#fff3d6" />
+  </g>,
 }
 
 export function ActionIcon({ kind }: { kind: ActionKind }) {
@@ -125,7 +133,7 @@ export function ActionIcon({ kind }: { kind: ActionKind }) {
 
 export const stopAction: Partial<Record<CityStop, ActionKind>> = {
   grocery: 'basket', pho: 'noodles', square: 'board', garden: 'lighthouse', park: 'kite', bus: 'bus',
-  nursing: 'heart', race: 'race', safari: 'ticket', 'cu-an': 'bowl', 'cu-tap': 'stretch', 'cu-che': 'tea',
+  nursing: 'heart', race: 'race', safari: 'ticket', 'cu-an': 'bowl', 'cu-tap': 'stretch', 'cu-che': 'tea', casilo: 'dice',
 }
 
 export const questAction: Record<QuestStepId, ActionKind> = { bread: 'bread', deliver: 'bread', kite: 'kite', race: 'race' }

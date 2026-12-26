@@ -32,6 +32,7 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { makeCasiloCity } from './casiloCity'
 import { makeConcertStage } from './concertStage'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './games/badminton/rendering/court/gym'
@@ -603,6 +604,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
   const concert = makeConcertStage(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
+  // Casilô, the Forma games house on its approved mainland parcel. The
+  // procedural shell stands at once and the exterior GLB replaces it when it
+  // loads; both join the shared see-through system.
+  const casilo = makeCasiloCity(scene)
+  scene.onDisposeObservable.addOnce(() => casilo.dispose())
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -1458,6 +1464,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     for (const { root } of visitorNodes) root.setEnabled(enabled)
     concert.setEnabled(enabled)
     concert.setLite(reduced)
+    casilo.setEnabled(enabled)
+    casilo.setLite(reduced)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
     grass.setEnabled(enabled && fxState.bloom)

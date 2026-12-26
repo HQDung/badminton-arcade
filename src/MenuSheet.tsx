@@ -5,6 +5,7 @@ import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './games/badminton/ui/CourtPane'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { CityAtlas } from './CityAtlas'
+import { ChevronIcon, DiceIcon } from './icons'
 import { CoinIcon, StampIcon } from './icons'
 import { MenuIcon, type MenuIconKind } from './menuIcons'
 import { ActionIcon, questAction } from './actionIcons'
@@ -45,6 +46,7 @@ export type MenuSheetProps = {
     onFish: () => void
     onArcade: () => void
     onBoard: () => void
+    onCasilo: () => void
     stamps: StampBook
     onStamps: () => void
   }
@@ -143,6 +145,7 @@ export function MenuSheet(p: MenuSheetProps) {
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
             onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
+            onCasilo={p.city.onCasilo}
             stamps={p.city.stamps} onStamps={p.city.onStamps} />
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
@@ -156,7 +159,7 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps }: {
+function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, onCasilo, stamps, onStamps }: {
   text: Copy
   quest: QuestState
   player: () => Point
@@ -166,6 +169,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
   onFish: () => void
   onArcade: () => void
   onBoard: () => void
+  onCasilo: () => void
   stamps: StampBook
   onStamps: () => void
 }) {
@@ -178,6 +182,14 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
   return (
     <div className="city-map">
       <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
+      <button type="button" className="casilo-map-entry" onClick={onCasilo} aria-label={text.casilo.open}>
+        <span className="casilo-map-mark" aria-hidden="true"><DiceIcon /></span>
+        <span className="casilo-map-copy">
+          <strong>{text.casilo.menuTitle}</strong>
+          <small>{text.casilo.openHint}</small>
+        </span>
+        <span className="casilo-map-action" aria-hidden="true"><ChevronIcon /></span>
+      </button>
       <div className="city-map-pins">
         <button type="button" className="city-map-pin" onClick={onCourt}>
           <img src={placeItem('court')} alt="" width="68" height="68" />{map.pinCourt}

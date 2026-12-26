@@ -13,6 +13,7 @@ import { districtForState, type DistrictId } from './gtaMap'
 import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlockingStinger, removeStinger, type GtaStinger, type GtaStingerInput, type StingerTone } from './gtaStinger'
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
+import type { CasiloGameId } from './casiloLayout'
 import { Sheet } from './Sheet'
 import { SplashScreen } from './SplashScreen'
 import type { SplashStage } from './bootSplash'
@@ -275,6 +276,13 @@ const loadFishing = loadSunsetCatch
 const loadMenuSheet = () => import('./MenuSheet').then((module) => ({ default: module.MenuSheet }))
 const loadStampsSheet = () => import('./StampsSheet').then((module) => ({ default: module.StampsSheet }))
 const loadCharacterStudio = () => import('./CharacterStudio').then((module) => ({ default: module.CharacterStudio }))
+const loadCasiloOverlay = () => import('./CasiloOverlay').then((module) => ({ default: module.CasiloOverlay }))
+const loadXiDachTable = () => import('./XiDachTable').then((module) => ({ default: module.XiDachTable }))
+const loadHoldemTable = () => import('./HoldemTable').then((module) => ({ default: module.HoldemTable }))
+const loadTienLenTable = () => import('./TienLenTable').then((module) => ({ default: module.TienLenTable }))
+const loadBowlingTable = () => import('./BowlingTable').then((module) => ({ default: module.BowlingTable }))
+const loadXiangqiTable = () => import('./XiangqiTable').then((module) => ({ default: module.XiangqiTable }))
+const loadChessTable = () => import('./ChessTable').then((module) => ({ default: module.ChessTable }))
 const loadGtaWheel = () => import('./GtaWheelOverlay').then((module) => ({ default: module.GtaWheel }))
 
 let screensWarmed = false
@@ -285,7 +293,7 @@ function warmDeferredScreens() {
   screensWarmed = true
   const load = () => {
     void Promise.all([
-      loadMenuSheet(), loadStampsSheet(), loadCharacterStudio(), loadGtaWheel(), loadRaceHud(), loadRaceEntrySheet(),
+      loadMenuSheet(), loadStampsSheet(), loadCharacterStudio(), loadCasiloOverlay(), loadGtaWheel(), loadRaceHud(), loadRaceEntrySheet(),
     ]).catch(() => {
       // A failed warmup is not a failure: LazyChunk retries it on the tap.
     })
@@ -331,6 +339,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [studioOpen, setStudioOpen] = useState(false)
   const studioOpenRef = useRef(studioOpen)
   studioOpenRef.current = studioOpen
+  const [casiloOpen, setCasiloOpen] = useState(false)
+  const casiloOpenRef = useRef(casiloOpen)
+  casiloOpenRef.current = casiloOpen
+  // Which playable Casilô table is open above the floor directory, if any.
+  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi' | 'chess' | null>(null)
   const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
   const [gokuCharacter, setGokuCharacter] = useState(() => readSetting(gokuCharacterKey) === '1')
   const gokuCharacterRef = useRef(gokuCharacter)
@@ -535,7 +548,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     phase,
     overlay: chrome.overlay,
     raceRunning,
-    studioOpen,
+    studioOpen: studioOpen || casiloOpen,
   })
   const finishStingerActive = activeStinger !== null && isResultBlockingStinger(activeStinger)
   // The gate sheet shows only the Play pane; the Menu shows the four tabs.
@@ -600,7 +613,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onWheelchairRace: setAtWheelchairRace,
         onCityStop: setCityStop,
         onGateApproach: (near) => {
-          if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
+          if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
           joystickPointer.current = null
           orbitPointer.current = null
           setJoystickKnob({ x: 0, y: 0, active: false })
@@ -790,7 +803,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [phase, finishStingerActive])
 
   useEffect(() => {
-    if (!chrome.worldInput || studioOpen) return
+    if (!chrome.worldInput || studioOpen || casiloOpen) return
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
@@ -864,7 +877,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen, casiloOpen])
 
   useEffect(() => {
     courtGesture.current = null
@@ -905,6 +918,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (studioOpenRef.current) {
       controller.current?.setStudioOpen(false)
       setStudioOpen(false)
+    }
+    if (casiloOpenRef.current) {
+      controller.current?.setStudioOpen(false)
+      setCasiloOpen(false)
     }
   }
 
@@ -965,13 +982,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // Collapse the expanded radar automatically after 4.5 s or whenever leaving lobby free-roam.
   useEffect(() => {
     if (!radarExpanded) return
-    if (!chrome.lobby || raceRunning || studioOpen) {
+    if (!chrome.lobby || raceRunning || studioOpen || casiloOpen) {
       setRadarExpanded(false)
       return
     }
     const id = window.setTimeout(() => setRadarExpanded(false), 4500)
     return () => window.clearTimeout(id)
-  }, [radarExpanded, chrome.lobby, raceRunning, studioOpen])
+  }, [radarExpanded, chrome.lobby, raceRunning, studioOpen, casiloOpen])
 
   const toggleRadarExpand = useCallback(() => {
     setRadarExpanded((open) => !open)
@@ -1037,7 +1054,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     dispatchWheelSlice(slice, {
       closeWheel: () => setWheelOpen(false),
       getChrome: () => chromeRef.current,
-      isStudioOpen: () => studioOpenRef.current,
+      isStudioOpen: () => studioOpenRef.current || casiloOpenRef.current,
       atQuickPlay: onDeck || inHall,
       startQuickPlayNow: () => {
         setTrip(null)
@@ -2122,7 +2139,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setTrip((current) => current === travel ? null : current)
       // Arriving at the gate opens its sheet from onGateApproach; if the walk
       // stopped just short of that radius, open it here as well.
-      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) {
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) {
         setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
       }
     })
@@ -2257,7 +2274,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     walkToShipForQuickPlay((arrived) => {
-      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) {
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) {
         start('kiki', { ship: true, teachMovement: true, quickPlay: true })
       }
     })
@@ -2286,7 +2303,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
-      if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
+      if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
       if (place === 'race') openRaceEntry()
     })
   }
@@ -2356,6 +2373,33 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.setStudioOpen(false)
     setStudioOpen(false)
     requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+  function openCasilo() {
+    releaseLobbyLook()
+    if (trip) cancelTravel()
+    setGameMenuOpen(false)
+    setHubOpen(false)
+    controller.current?.setStudioOpen(true)
+    setCasiloOpen(true)
+  }
+  function closeCasilo() {
+    setCasiloGame(null)
+    controller.current?.setStudioOpen(false)
+    setCasiloOpen(false)
+    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+  // A playable table (Xì dách, Hold'em, Tiến lên, Bowling or Cờ tướng) opens
+  // above Casilô's floor directory; the directory stays open behind it, so
+  // the world controls keep belonging to the overlay stack.
+  function openCasiloGame(game: CasiloGameId) {
+    if (game === 'xi-dach' || game === 'holdem' || game === 'tien-len' || game === 'bowling' || game === 'xiangqi' || game === 'chess') setCasiloGame(game)
+  }
+  function closeCasiloGame() {
+    setCasiloGame(null)
+    requestAnimationFrame(() => {
+      const back = document.querySelector<HTMLElement>('dialog.casilo-viewer .casilo-close')
+      if (back) back.focus({ preventScroll: true })
+    })
   }
   function saveAppearance(next: Appearance) {
     saveSetting(appearanceKey, JSON.stringify(next))
@@ -2488,6 +2532,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }, undefined, 'nursing')
     } else if (atWheelchairRace) {
       pill = pillButton('race', text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
+    } else if (cityStop === 'casilo') {
+      pill = pillButton('dice', text.city.stops.casilo.pill, text.city.stops.casilo.label, openCasilo, undefined, 'casilo')
     } else if (inHall || onDeck) {
       pill = pillButton('shuttle', onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
@@ -2518,7 +2564,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
-    <main inert={chrome.overlay === 'fishing' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
+    <main inert={chrome.overlay === 'fishing' || studioOpen || casiloOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
       <h1 className="visually-hidden">{text.brand.name}</h1>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
@@ -3023,6 +3069,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 },
                 onArcade: () => { pickMenuTab('arcade') },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
+                onCasilo: openCasilo,
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
               }}
@@ -3078,13 +3125,48 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </main>
     {walking && (
       <LazyChunk load={loadArcadeRuntime} text={text}>
-        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen}
+        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen && !casiloOpen}
           text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
       </LazyChunk>
     )}
     {studioOpen && (
       <LazyChunk load={loadCharacterStudio} text={text} onDismiss={closeStudio}>
         {(Studio) => <Studio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && (
+      <LazyChunk load={loadCasiloOverlay} text={text} onDismiss={closeCasilo}>
+        {(Casilo) => <Casilo text={text} reduced={reduced} onPlay={openCasiloGame} onClose={closeCasilo} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'xi-dach' && (
+      <LazyChunk load={loadXiDachTable} text={text} onDismiss={closeCasiloGame}>
+        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'holdem' && (
+      <LazyChunk load={loadHoldemTable} text={text} onDismiss={closeCasiloGame}>
+        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'tien-len' && (
+      <LazyChunk load={loadTienLenTable} text={text} onDismiss={closeCasiloGame}>
+        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'bowling' && (
+      <LazyChunk load={loadBowlingTable} text={text} onDismiss={closeCasiloGame}>
+        {(Bowling) => <Bowling text={text} onClose={closeCasiloGame} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'xiangqi' && (
+      <LazyChunk load={loadXiangqiTable} text={text} onDismiss={closeCasiloGame}>
+        {(Xiangqi) => <Xiangqi text={text} onClose={closeCasiloGame} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'chess' && (
+      <LazyChunk load={loadChessTable} text={text} onDismiss={closeCasiloGame}>
+        {(Chess) => <Chess text={text} onClose={closeCasiloGame} />}
       </LazyChunk>
     )}
     {arcade && (
