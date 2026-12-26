@@ -1,5 +1,5 @@
 import { flatWorld } from './flatTone'
-import { aimRaceView, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
+import { aimRaceView, computePodiumCameraDistance, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
@@ -567,18 +567,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const lz = ARENA.z + 4.5 - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (hud?.podium) {
-        camera.fov = raceFov(walkFov)
-        camera.position.set(ARENA.x, ARENA.floorTop + 2.35, ARENA.z - 5.4)
+        const fov = raceFov(walkFov)
+        const rw = Math.max(1, engine.getRenderWidth())
+        const rh = Math.max(1, engine.getRenderHeight())
+        const frame = computePodiumCameraDistance(rw / rh, fov, rh)
+        camera.fov = fov
+        camera.position.set(ARENA.x, ARENA.floorTop + frame.camY, ARENA.z - frame.distance)
         const lx = ARENA.x - camera.position.x
-        const ly = ARENA.floorTop + 1.4 - camera.position.y
+        const ly = ARENA.floorTop + frame.targetY - camera.position.y
         const lz = ARENA.z - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (pose) {
         // Boost FOV kick: a small eased widening while boosting on the flat;
-        // never on climbs/dives or with reduced motion / the light tier.
+        // eases in cleanly and releases softer; off on slopes or reduced motion.
         const boosting = hud?.boost === true
         const kick = !lite && boosting && Math.abs(pitchAt(pose.dist)) < 0.08 ? raceFovKickMax : 0
-        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / 0.15))
+        const fovTau = kick > raceFovKick ? 0.14 : 0.28
+        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / fovTau))
         if (Math.abs(kick - raceFovKick) < 0.0005) raceFovKick = kick
         camera.fov = raceFov(walkFov, raceFovKick)
         // Ease the chase heading through corners instead of snapping to the
@@ -590,21 +595,25 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const viewYaw = rear ? raceCamYaw + Math.PI : raceCamYaw
         const fx = Math.sin(viewYaw)
         const fz = Math.cos(viewYaw)
-        const back = raceCamBack + (boosting && !lite ? 0.4 : 0)
+        const airLiftPeek = (pose as { flightLift?: number }).flightLift ?? 0
+        const back = raceCamBack + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0)
         const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
         raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
         const dist = raceCamDist
         const targetY = chaseCamY(pose.dist, dist, pose.y)
-        const rate = targetY > raceCamY ? 18 : 2.5
+        const rate = targetY > raceCamY ? 18 : (Math.abs(pose.roll) < 0.15 ? 4.2 : 2.5)
         raceCamY += (targetY - raceCamY) * (1 - Math.exp(-frameDt * rate))
         const sinRoll = Math.sin(pose.roll)
         const cosRoll = Math.cos(pose.roll)
-        const height = raceCamY - pose.y
+        const airLift = airLiftPeek
+        const airBoostH = airLift > 0 ? Math.min(2.4, airLift * 0.28) : 0
+        const airLookDip = airLift > 0 ? Math.min(1.8, airLift * 0.22) : 0
+        const height = raceCamY - pose.y + airBoostH
         raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
         camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
         const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
-        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - camera.position.y
+        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
       } else camera.fov = raceFov(walkFov)
