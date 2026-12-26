@@ -1,10 +1,26 @@
 # The Look: how everything in the game is shaped, coloured and checked
 
-This guide is binding for every feature, by any person or agent. `src/look.test.ts` enforces the parts a
-machine can check. If a new prompt or review brings a new rule or formula, add it here in the same change.
+This guide is binding for every feature, by any person or agent. `src/look.test.ts` and `src/lookRules.test.ts`
+enforce the parts a machine can check, in `npm test` and on every pull request. If a new prompt or review brings
+a new rule or formula, add it here in the same change, with a check when a machine can tell.
 
 **The style in one line:** real, smooth shapes in flat colour with one soft shadow tone, in the game's own
 colours. It is inspired by bruno-simon.com, but never uses that site's pink and purple palette.
+
+## 0. Start here: what are you adding?
+
+| You add | It must be | Read | `npm test` stops you when |
+| --- | --- | --- | --- |
+| A person, or a character inside a game | One joined square body with smooth round edges, every old detail kept | 3, "People" | its model has sharp creases, or is on no list |
+| An animal, a fish | Its real smooth shape, one skin | 3, 4 | the same |
+| Scenery, a building, an item, a vehicle | Its real smooth shape; a box only for what is a box in life | 3 | a file gets more boxes; a model has sharp creases or comes from outside `soft/` |
+| A material or a light | `geometry.paint`, the one light, the item's own colours | 2 | a new lit shader appears |
+| A button, a HUD part, a popup, a screen | No frames, pictures before words, both languages | 8 | a new border, `<dialog>`, typed icon or untranslated word appears |
+| A picture of something in the game | Photographed from the model or drawn with curves | 3, 7 | it is drawn as pixels |
+
+A new model file goes on one of the three lists in `src/lookRules.test.ts` (`characters`, `animals`, `things`). The list
+says which rules it follows. The numbers in both test files count what is left of the old style: lower them when you
+replace something, never raise them to get a change through. A green test is not a finished look: section 7 still applies.
 
 ## 1. What the owner decided
 
@@ -148,6 +164,13 @@ node scripts/soft/animals.mjs
   (4 below 2 cm, 6 below 4.5 cm, 8 below 9 cm, 10 below 20 cm, 14 below 45 cm). Characters and things held in the hand are built outside it.
 - A big merged scene goes through `cutIntoCells(mesh)` (`src/meshCells.ts`): the camera then skips the cells behind it, and pieces
   under 12 cm past 18 m, under 35 cm past 38 m and under 1 m past 95 m. Lay the pieces one after another, as `geometry.item` and the batches do.
+  Loaded and merged scenery above 3,000 triangles is cut by itself when it goes through `adoptThings` (`cutScenery`), if it stands still,
+  is opaque and is one mesh.
+- Cut scenery and the figures given to `thinAfar` get far looks by themselves (`makeFarLooks`, worked out in a worker after loading): fewer
+  triangles over the same corners, drawn only from where they are less than a pixel off (`farErrors`, `farFrom` in `src/meshCells.hot.ts`).
+  Do not hand-make a rougher copy of a thing for this.
+- Shadows of what stands still are drawn once and kept (`src/stillShadows.ts`). Give people, animals and anything else that bends or walks to
+  `addMover` in `src/walkway.ts`; a still thing that is touched in every frame makes all shadows be drawn anew.
 - Crowds, sea life and other far groups are switched off when the walker is too far to make them out.
 - A wood of hundreds of plants has two forms: the whole plant within 32 m, and `forTheWorld(make, true)` beyond it, a stand-in with
   the same outline and colours and about a third of the triangles (`src/safariStage.ts`).
@@ -176,7 +199,23 @@ such as `scripts/soft/shore-art.mjs`), two tones with the lit side towards the s
 Define each part once and pose it, so that a face or a hand looks the same in every picture.
 A new tail, trunk, wheel or other loose part is checked where the game puts it, not only in its own file.
 
-## 8. Mistakes already made here
+## 8. Screens: HUD, buttons and popups
+
+The owner chose "no frames" for the HUD and for every popup. The code is `src/hud.css`; its first lines draw the layout.
+
+- **No frames.** No card, border, bevel or box shadow behind a picture or a number. White drawings with a soft navy shadow lie straight on the scene. Only a thing to press may have a see-through navy disc.
+- **One popup.** Every popup is `Sheet` (`src/Sheet.tsx`): the whole screen turns soft and plum, and the content lies on it. Never a new `<dialog>` or a floating panel.
+- **One main action.** One coral button at most, the rest are words. Gold is for Xu and streaks. Take colours from the `--w-` and `--m-` variables of `hud.css`.
+- **Even spacing:** steps of 8, 16, 24 and 32, side margin 24, a row 64 tall, anything to press at least 44 by 44. A new arrangement needs its spacing thought through, not only its colours.
+- **Little text.** A picture, a movement or a light says it first. Words for screen readers stay in `aria-label`. Every word is in `src/i18n.ts` and `src/i18n.vi.ts`.
+- **Icons are curves** from `src/icons.tsx` and `src/actionIcons.tsx`, never emoji or font characters.
+- **Adding never takes away.** Keep every control, the joystick, the map, the wallet and mouse look as they are. If a mode seems to need a cleaner screen, ask the owner first. Small round buttons carry no key letters.
+- **No blur over the running game.** `backdrop-filter` only on an open popup: on the HUD it would blur the canvas in every frame.
+- **Show a mock-up first** when a screen changes its arrangement, then build exactly what was approved.
+- **Names:** nothing new is named "Bình Minh". Use a plain name.
+- Not yet in this style: the fishing game's own screens and parts of `src/style.css`. Their counts are in `src/lookRules.test.ts`.
+
+## 9. Mistakes already made here
 
 | Mistake | Do this instead |
 | --- | --- |
@@ -188,6 +227,8 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 | Fell back on a box because the item was small | Small things are seen close up too |
 | A detail hung in the air or cut through a sleeve | Lay it on the body's own surface (section 3) |
 | The whole world was drawn in every frame, 2.4 million triangles | `forTheWorld`, `cutIntoCells`, and count again after adding scenery |
+| A far look lost the stripes of a lifebuoy and the bars of a window: thin things sank into what is behind them | A piece may be off by no more than a share of its thinnest side (`thinShare` in `src/farShape.ts`). Compare far looks with the full ones pixel by pixel, then zoom in on the differences |
+| Shadows cost as many triangles in every frame as the picture | Keep the still ones (`src/stillShadows.ts`) |
 | The safari's plants were drawn while the player stood in town, 5 million triangles | Switch far things off where they are made, and count from every area |
 | Seats and a ray's wings stood on edge | `loftData` rings are `[x, y, z, wide, deep]`: `wide` is along x for a tube that starts up or forward, along z for one that starts sideways (then `deep` is along y) |
 | A single NaN in a fin threw a whole surface out of place | `Math.max(0, ...)` under every fractional power; model scripts refuse numbers that are not finite |

@@ -68,7 +68,8 @@ import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
 import * as club from './clubShapes'
 import * as build from './buildingShapes'
-import { cutIntoCells } from './meshCells'
+import { cutIntoCells, thinAfar } from './meshCells'
+import { keepStillShadows } from './stillShadows'
 import { forTheWorld, placed, ringData, roundedRect } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
@@ -895,6 +896,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
+  thinAfar(scene, city.extra.filter((mesh): mesh is Mesh => mesh instanceof Mesh && /^(resident|elder) part$/.test(mesh.name)))
   // Clouds drift together and appear in the ocean reflection.
   const summitCloudRoot = new TransformNode('summit cloud drift', scene)
   for (const cloud of courtyard.summitCloud) cloud.parent = summitCloudRoot
@@ -1313,9 +1315,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   sunsetKey.orthoBottom = -24
   sunsetKey.shadowMinZ = 1
   sunsetKey.shadowMaxZ = 130
+  const stillShadows = keepStillShadows(scene, shadowGen)
+  const addMover = (mesh: AbstractMesh) => {
+    shadowGen.addShadowCaster(mesh, false)
+    stillShadows.moves(mesh)
+  }
   for (const racer of city.racers) {
     for (const mesh of racer.getChildMeshes()) {
-      if (mesh.name !== "racer shadow" && mesh.name !== "racer player ring") shadowGen.addShadowCaster(mesh, false)
+      if (mesh.name !== "racer shadow" && mesh.name !== "racer player ring") addMover(mesh)
     }
   }
   shadowGen.addShadowCaster(fillersMerged, false)
@@ -1323,7 +1330,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   shadowGen.addShadowCaster(shapes.conifer, false)
   shadowGen.addShadowCaster(shapes.slender, false)
   shadowGen.addShadowCaster(gateSignMesh, false)
-  for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) shadowGen.addShadowCaster(mesh, false)
+  for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) addMover(mesh)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
   adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
@@ -1631,7 +1638,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       apply()
     },
     addShadowCaster(node: TransformNode) {
-      for (const mesh of node.getChildMeshes()) shadowGen.addShadowCaster(mesh, false)
+      for (const mesh of node.getChildMeshes()) addMover(mesh)
     },
   }
 }

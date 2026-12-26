@@ -7,6 +7,7 @@ import { makeMooredShip, shipWaterline } from './mooredShip'
 import { rockMooredShip } from './mooredShip.hot'
 import { waitForScene } from './lobbyReady'
 import { makeOceanRippleTexture } from './sunsetSky'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { courtCloudOffset, stepCourtBreeze } from './atmosphere.hot'
@@ -26,6 +27,7 @@ import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race'
 import { color, makeGeometry, vector } from './geometry'
 import { makeStadiumLighting } from './games/badminton/rendering/court/gym'
+import { cutScenery, makeFarLooks } from './meshCells'
 import { makeVenue } from './games/badminton/rendering/court/venue'
 import { makeLobby } from './lobby'
 import { createConcertAudio } from './concertAudio'
@@ -295,6 +297,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks,
   })
   applyAtmosphere(0, true)
+  // Nothing of the stadium outside the picture is drawn.
+  for (const mesh of scene.meshes) if (mesh instanceof Mesh) cutScenery(mesh)
 
   const lobbyReadyPromise = lobby.ready.then(() => {
     if (scene.isDisposed) return
@@ -303,6 +307,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }).catch((error) => { console.error('lobby ready failed', error) })
   lobby.warm()
   const drawable = waitForScene(scene)
+  void drawable.then(() => makeFarLooks(scene)).catch((error) => { console.warn('Far looks unavailable.', error) })
   const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).

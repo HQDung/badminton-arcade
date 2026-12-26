@@ -50,7 +50,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     data.colors = soup.colors
     data.indices = soup.indices
     data.applyToMesh(mesh)
-    if (!glow) cutIntoCells(mesh, 24)
+    if (!glow) cutIntoCells(mesh)
     const material = geometry.paint(`cemetery ${name}`, '#ffffff', glow ? 1 : 0)
     material.specularColor.set(0, 0, 0)
     material.disableLighting = glow
