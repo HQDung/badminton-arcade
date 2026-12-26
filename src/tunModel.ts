@@ -69,7 +69,20 @@ function readRig(asset: AssetContainer): TunRig {
   return { body, head, eyes, offArm, offLower, skin, arm, legs: [legL, legR], setMood }
 }
 
-export async function loadTun(scene: Scene, athlete: Pick<ReturnType<typeof makeAthlete>, 'mountTun'>, onLoaded: () => void) {
+/** How long a player stays unseen for its model before the procedural figure stands in. */
+const patience = 6000
+
+/** Nobody is shown until the model stands there in the chosen look; without it, or when it takes too long, the procedural figure steps in. */
+export async function loadTun(scene: Scene, athlete: Pick<ReturnType<typeof makeAthlete>, 'awaitModel' | 'mountTun'>, onLoaded: () => void, onShown = () => {}) {
+  let shown = false
+  const show = () => {
+    if (shown || scene.isDisposed) return
+    shown = true
+    athlete.awaitModel(false)
+    onShown()
+  }
+  athlete.awaitModel(true)
+  const wait = setTimeout(show, patience)
   const lifetime = new AbortController()
   const disposal = scene.onDisposeObservable.addOnce(() => lifetime.abort())
   let asset: AssetContainer | undefined
@@ -88,9 +101,12 @@ export async function loadTun(scene: Scene, athlete: Pick<ReturnType<typeof make
     if (lifetime.signal.aborted) return
     asset.addAllToScene()
     athlete.mountTun(rig)
+    show()
     onLoaded()
     asset = undefined
   } finally {
+    clearTimeout(wait)
+    show()
     asset?.dispose()
     disposal.remove()
   }

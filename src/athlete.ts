@@ -504,6 +504,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   if (raisedFinger) exposed.push(raisedFinger)
   let cosmetics: ReturnType<typeof buildVoxelAppearance> | ReturnType<typeof buildFittedAppearance> | undefined
   let appearance: Appearance | undefined
+  let awaiting = false
+  const standIn = [pelvis, shadow, sleeve, upper, lower, wrist, ...legs.flatMap(({ thigh, calf, foot, contactShadow }) => [thigh, calf, foot, contactShadow])]
 
   function refreshAppearance() {
     if (tun) {
@@ -535,7 +537,15 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   function setAppearance(next?: Appearance) {
     if (!blockFox || appearance === next) return
     appearance = next
-    dress(next)
+    if (!awaiting) dress(next)
+  }
+
+  /** While its own model is on the way nobody stands here: the procedural figure is another character, and must not flash by first. */
+  function awaitModel(on: boolean) {
+    if (awaiting === on) return
+    awaiting = on
+    for (const node of standIn) node.setEnabled(!on)
+    if (!on && !tun && appearance) dress(appearance)
   }
 
   function dress(next?: Appearance) {
@@ -660,5 +670,5 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, tallLook ? undefined : tun, seconds, moving, still)
   }
 
-  return { pose, walk, lobbyExpression, setExpression, setAppearance, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
+  return { pose, walk, lobbyExpression, setExpression, setAppearance, awaitModel, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
 }

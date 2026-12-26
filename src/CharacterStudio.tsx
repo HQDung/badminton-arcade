@@ -34,7 +34,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
   const [category, setCategory] = useState<Category>('Face')
   const [angle, setAngle] = useState(0)
   const [zoom, setZoom] = useState(previewZoom.initial)
-  const [previewState, setPreviewState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
+  const [previewState, setPreviewState] = useState<'loading' | 'dressing' | 'ready' | 'unavailable'>('loading')
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const options = useRef<HTMLElement>(null)
@@ -51,8 +51,8 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
     let active = true
     import('./characterPreview').then(({ mountCharacterPreview }) => {
       if (!active) return
-      view.current = mountCharacterPreview(canvas.current!)
-      setPreviewState('ready')
+      view.current = mountCharacterPreview(canvas.current!, saved, () => { if (active) setPreviewState('ready') })
+      setPreviewState('dressing')
     }).catch(() => { if (active) setPreviewState('unavailable') })
     return () => {
       active = false
@@ -173,7 +173,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
             setAngle(value => (value + (event.key === 'ArrowLeft' ? -.24 : .24)) % (Math.PI * 2))
           }} />
         {previewState !== 'ready' && <p className="studio-preview-message" role="status">
-          {previewState === 'loading' ? text.studio.loading : text.studio.unavailable}
+          {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
         </p>}
         <span className="studio-model-state">{draft.original ? text.studio.original : text.studio.custom}</span>
         <div className="studio-camera">

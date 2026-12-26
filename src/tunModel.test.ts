@@ -22,7 +22,11 @@ it('keeps the fallback on a 404, then mounts Tũn with a rigid arm and working e
     const fallback = scene.getMeshByName('jersey chest')!
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 404 }))
     vi.stubGlobal('fetch', fetchMock)
-    await expect(loadTun(scene, athlete, loaded)).rejects.toThrow('HTTP 404')
+    // The procedural figure is another character: nobody is shown until the model is there, or has failed.
+    const missing = loadTun(scene, athlete, loaded)
+    expect(fallback.isEnabled()).toBe(false)
+    await expect(missing).rejects.toThrow('HTTP 404')
+    expect(fallback.isEnabled()).toBe(true)
     expect(loaded).not.toHaveBeenCalled()
     expect(fallback.isVisible).toBe(true)
     expect(scene.getTransformNodeByName('tun')).toBeNull()
