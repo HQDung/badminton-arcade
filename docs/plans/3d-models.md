@@ -60,6 +60,12 @@ The captures are in the chat's private scratchpad, `/scratchpad/screenshots/`, a
 
 **Stop here until the owner explicitly approves this revision in chat.** R1 was approved by the owner in chat; the animation above is implemented only in the private preview. Any later visible model change requires repeating the static review.
 
+### Gameplay integration (owner request)
+
+The owner asked for both approved Goku models in gameplay, with a Transform button that starts the transformation when the player chooses Goku. Goku is chosen in the game menu settings row “Play as Goku” / “Chơi Goku”; the choice is stored under `badminton-arcade.goku-character`. While active, the ordinary athlete body is hidden and the R1 Base model is mounted in the lobby and court, while the player's existing racket stays in the right hand. Goku is loaded on demand so a player who never picks him does not fetch the model.
+
+When the Transform button is shown in the HUD (lobby walk and badminton play, hidden while Goku is already Super Saiyan), pressing it starts the same 2.2 s timeline from the approved motion record with the procedural gold aura. At the 1.6 s peak the hair and eyes switch and stay Super Saiyan for the session. Form state is shared when moving between lobby and court, resets to Base when Goku is deselected or the game is reloaded, and respects reduced-motion aura flicker. Gameplay pose uses a two-bone leg solve and arm IK in `src/gokuPlayer.hot.ts`, keeping per-frame joint work allocation-free.
+
 ### Motion implementation record — after R1 approval
 
 The approved GLB stays unchanged: R1, 851,744 bytes, 7,336 triangles, 19 rigid joints, SHA-256 `5264190c48ca169409fbb514a7e2822dc1f4768b78cd1a821290ade5e559cf95`. Animation only rotates the existing joint pivots and translates the pelvis; arm scaling is never changed. A two-bone leg solve keeps both boot pivots at `(±0.26, 0.18, 0)` and boot world rotation at zero, so the soles stay planted. The gold aura is a separate procedural studio effect, not part of the GLB and not gameplay.

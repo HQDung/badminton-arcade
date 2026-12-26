@@ -297,7 +297,7 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 
 ## Goku R1
 
-Bản xem riêng, không thuộc danh sách CC0. Dựng hình mới theo ảnh Goku / Ultimate LSW do chủ dự án gửi trong chat, không dùng ảnh làm texture hoặc lưu trong Git. Chưa xác minh giấy phép phân phối bản chuyển thể. Cần xác nhận trước khi đẩy GLB lên repo công khai. Mô hình tĩnh R1 đã được chủ dự án duyệt ngày 2026-12-25; hoạt cảnh biến hình chỉ chỉnh khớp trong bản xem riêng, không đổi GLB và không thuộc gameplay. Vòng sáng vàng là hiệu ứng thủ tục riêng của studio, không nằm trong GLB.
+Bản xem riêng, không thuộc danh sách CC0. Dựng hình mới theo ảnh Goku / Ultimate LSW do chủ dự án gửi trong chat, không dùng ảnh làm texture hoặc lưu trong Git. Chưa xác minh giấy phép phân phối bản chuyển thể. Cần xác nhận trước khi đẩy GLB lên repo công khai. Mô hình tĩnh R1 đã được chủ dự án duyệt ngày 2026-12-25; hoạt cảnh biến hình và nút Biến hình trong gameplay chỉ chỉnh khớp trong bản xem/game riêng, không đổi GLB. Vòng sáng vàng là hiệu ứng thủ tục riêng, không nằm trong GLB.
 
 - [Forma](../src/assets/goku/forma/goku.forma) và [bảng màu, pivot và hai dạng](../src/assets/goku/goku.json). Trục Forma +Z lên, −Y trước; GLB +Y lên, +Z trước.
 - `node scripts/export-goku.mjs` dùng Forma 0.4.2, ghép hình theo từng khớp, xuất `src/assets/goku/goku.glb` và kiểm tra bằng Babylon NullEngine. Các bước `predev`, `pretest`, `prebuild` tái tạo tệp này trước khi dùng. Không cần Forma phía trình duyệt.
