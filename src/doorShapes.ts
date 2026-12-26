@@ -16,7 +16,7 @@ const around = (count: number, i: number) => {
 }
 
 /** An angry face on a body of radius r at height y, facing +z. */
-const face = (r: number, y: number, z: number): Piece[] => [...both((s) => [
+export const face = (r: number, y: number, z: number): Piece[] => [...both((s) => [
   pebble('#fffdf4', s * 0.3 * r, y + 0.12 * r, z, 0.42 * r, 0.5 * r, 0.2 * r, undefined, 14),
   pebble('#1f2030', s * 0.25 * r, y + 0.1 * r, z + 0.09 * r, 0.19 * r, 0.27 * r, 0.1 * r, undefined, 12),
   pebble('#ffffff', s * 0.25 * r + 0.04 * r, y + 0.17 * r, z + 0.14 * r, 0.07 * r, 0.08 * r, 0.04 * r, undefined, 7),

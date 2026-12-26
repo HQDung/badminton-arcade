@@ -58,6 +58,29 @@ const en = {
     dismiss: 'Back to the game',
   },
 
+  // --- Beyond the door by the bridge ----------------------------------------
+  door: {
+    title: 'The door to the other side',
+    step: 'Step through',
+    hold: 'Hold the door',
+    next: 'Carry on',
+    park: 'To the park',
+    retry: 'Try again',
+    map: 'Back to the map',
+    close: 'Back to the city',
+    book: 'Book of friends',
+    pause: 'Pause',
+    resume: 'Keep going',
+    field: 'Three lanes to the door. Pull back from the sling to shoot.',
+    coming: 'Zombies on their way',
+    level: (n: number) => `Level ${n}`,
+    locked: 'not open yet',
+    stars: (n: number) => n === 1 ? '1 star out of 3' : `${n} stars out of 3`,
+    lamps: (n: number) => n === 1 ? '1 lamp still lit' : `${n} lamps still lit`,
+    light: (n: number) => `Light: ${n}`,
+    seed: (name: string, cost: number) => `Plant ${name}, ${cost} light`,
+  },
+
   // --- Boot splash ----------------------------------------------------------
   // The screen that holds the first paint while the 3D world builds up: a
   // poster slideshow, the label of the step that is running, and one tip.

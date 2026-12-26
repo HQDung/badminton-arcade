@@ -59,8 +59,8 @@ const hero = (): Piece[] => {
     ...movedPieces([...headPieces(look), solid('#e0483e', cuts.block, [[0.075, 0.512, 0.488, 0, 0], [0.14, 0.512, 0.488, 0, 0]], 0.09, [0.012, 0.012]), bar('#e0483e', [[0.1, 0.1, -0.24, 0.035, 0.03], [0.17, 0, -0.34, 0.05, 0.015], [0.14, -0.12, -0.37, 0.05, 0.012]])], 0, headHeight, 0)]
 }
 
-/** Everything that stands still, each with its place. */
-function scenery(): Piece[] {
+/** What lies on the ground: the grass, the stones and the beds. */
+function ground(): Piece[] {
   const all: Piece[] = [{ hex: '#4f7f5a', shape: placed(slabData(roundedRect(90, 90, 2), 0.06), 0, -0.06, -20) }]
   for (const x of lanes) {
     const hexes = ['#8d9a90', '#7f8d86', '#98a498'], from = -26, long = 30.4, count = Math.round(long / 0.62)
@@ -70,6 +70,12 @@ function scenery(): Piece[] {
     }
     cells.forEach((z, j) => all.push(...move([pebble('#5b3d2c', 0, 0.03, 0, 1.45, 0.2, 1.3), pebble('#6e4b34', 0, 0.07, 0, 1.1, 0.16, 0.95)], x, 0, z, x + j)))
   }
+  return all
+}
+
+/** Everything that stands still and throws a shadow. */
+function things(): Piece[] {
+  const all: Piece[] = []
   for (const [x, z, wide, wall, roof] of [[-7.5, -12, 4.4, '#8fa39a', '#5d6f7a'], [7.6, -14, 4.6, '#9aa08f', '#6a5a66'], [-8.5, -21, 5, '#7f958f', '#54646e'], [8.2, -23, 5, '#8b9a94', '#5d6f7a'], [-4, -31, 5, '#7f958f', '#54646e'], [3.5, -32, 5.4, '#8b9a94', '#6a5a66']] as const) {
     all.push(...move(cottage(wide, 3.4, wall, roof, '#4a4450', '#4a4450', '#5f7a7a'), x, 0, z, x < 0 ? 0.7 : -0.7, 1.25))
   }
@@ -120,7 +126,7 @@ function build(canvas: HTMLCanvasElement, engine: AbstractEngine): BattleView {
   camera.maxZ = 90
 
   const geometry = makeGeometry(scene), white = geometry.paint('twin city', '#ffffff')
-  const shadow = engine.name !== 'NullEngine' ? new ShadowGenerator(1024, sun) : null
+  const shadow = engine.name !== 'NullEngine' ? new ShadowGenerator(2048, sun) : null
   if (shadow) {
     shadow.usePercentageCloserFiltering = true
     shadow.bias = 0.003
@@ -133,11 +139,13 @@ function build(canvas: HTMLCanvasElement, engine: AbstractEngine): BattleView {
     mesh.isPickable = false
     return mesh
   }
-  const still = lay('twin city', joined(forTheWorld(scenery)))
-  still.receiveShadows = true
-  shadow?.addShadowCaster(still)
-  still.freezeWorldMatrix()
-  still.doNotSyncBoundingInfo = true
+  for (const [name, pieces, casts] of [['twin ground', ground, false], ['twin city', things, true]] as const) {
+    const mesh = lay(name, joined(forTheWorld(pieces)))
+    mesh.receiveShadows = true
+    if (casts) shadow?.addShadowCaster(mesh)
+    mesh.freezeWorldMatrix()
+    mesh.doNotSyncBoundingInfo = true
+  }
   for (const lit of [true, false]) {
     const globes = joined(lamps.filter((lamp) => lamp.lit === lit).flatMap(({ x, z }) => move(lampGlobe('#ffffff'), x, 0, z)))
     const mesh = geometry.shaped('lamp globes', 0, 0, 0, { ...globes, uvs: [] }, geometry.paint('lamp globes', lit ? '#ffd98a' : '#6f8a8c', 1))
