@@ -76,7 +76,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | Thư mục | Nội dung | GLB | Byte | Tạo lại |
 | --- | --- | --- | --- | --- |
 | `src/assets/safari/soft/` | 35 loài safari | 35 | 2.077.216 | `node scripts/soft/animals.mjs [tên ...]` |
-| `src/assets/safari/soft/` | bốn xe và năm món ở quầy vé | 5 | 653.628 | `node scripts/soft/things.mjs safari/<tên>` |
+| `src/assets/safari/soft/` | ba xe và năm món ở quầy vé | 4 | 585.792 | `node scripts/soft/things.mjs safari/<tên>` |
 | `src/assets/club/soft/` | vịt ở quảng trường | 1 | 90.184 | `node scripts/soft/ducks.mjs` |
 | `src/assets/club/soft/` | chó | 1 | 266.472 | `node scripts/soft/dog.mjs` |
 | `src/assets/club/soft/` | ninja | 1 | 561.800 | `node scripts/soft/melt.mjs` |

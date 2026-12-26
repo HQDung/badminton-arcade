@@ -45,6 +45,7 @@ import { clipShipRig, walkElevation } from './walkCamera.hot'
 import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
+import { tripRoute } from './streetTrip'
 import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
 import type { SafariStage } from './safariStage'
 import { cars as safariCars } from './safariKinds'
@@ -1342,7 +1343,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return
     }
     skipIntro()
-    move(target.x, target.z)
+    // On foot along the streets, just as the map shows it.
+    move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race

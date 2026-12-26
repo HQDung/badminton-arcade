@@ -85,6 +85,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
 - **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
 - **Show it on both maps:** add the place and its lane to `src/cityPlaces.ts`, its colour to `src/cityPlaceArt.ts`, and a 3D item from `scripts/map-items` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).
+- **Walk the way the map draws:** a trip picked on the map goes along the middle of the streets, turning where the map's line turns, never across a lot (`tripRoute` in `src/streetTrip.ts`, corners from `src/cityPlaces.ts`). A new place gets its lane there, and `src/streetTrip.test.ts` walks every pair of places.
 - **Resolving conflicts:** the layout on `main` wins. A branch cut before the grid still has old coordinates; move its feature to a lot even where Git reports no conflict. Do not bring back the removed stage (`san-khau`), sports corner (`the-thao`), vegetable garden (`vuon-rau`), market (`cho`) or food street (`am-thuc`), nor their stops, solids or tests.
 - **For PR 73:** the stage was centred on `(-97, 38.58)`, now free lots 6 and 7. `concertSolids` and `concertAudience` hold hard-coded coordinates, so they must move with `concertStageAnchor`. Drop that branch's changes to the market and food street.
 
