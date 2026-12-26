@@ -2471,7 +2471,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         controller.current?.sipJuice()
       })
     } else if (cityStop === 'rap-xiec') {
-      pill = pillButton('ticket', text.city.stops['rap-xiec'].pill, text.city.stops['rap-xiec'].label, openCircus, undefined, 'circus')
+      pill = pillButton('tent', text.city.stops['rap-xiec'].pill, text.city.stops['rap-xiec'].label, openCircus, undefined, 'circus')
     } else if (atNursingHome) {
       pill = pillButton('heart', text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
         setNursingOpen(true)
