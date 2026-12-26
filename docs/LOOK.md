@@ -227,6 +227,13 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - `src/buildingShapes.ts` has the parts: `sash` and `pane` (window), `shutters`, `doorLeaf`, `balcony`, `column`, `cornice`, `downpipe`, `counter`, `tableTop`, `plankBench`, `bookcase`, `noticeBoard`, `till`. Look there before drawing a new one.
 - No wall that can be seen stays blank: every side of a house gets windows, a band and a rain pipe, not only the front.
 - What runs in a curve (stands, kerbs, a pond's rim) is one `bar` along the curve, never a row of straight pieces.
+- One paving in one place. A street, a forecourt and a floor meet edge to edge; never lay a second coloured plate, grid or outline over a
+  street that is already there. The way to the race gate is the city's own street and nothing else.
+- The race area carries no boards, banners or screens (owner, 2026-12-26). The gate is known by its shape and light; the chequered
+  finish gantry stays, because it marks the line.
+- The race stands wear the colours of the track and its gate (owner, 2026-12-26): navy risers and rim, white seats, columns,
+  canopy and lamps, dark steel masts. New things in the race area take from these and the gate's cyan, not the city's sandstone.
+  The round floor is outlined in glowing cyan, as lines laid on it and never as a second plate.
 - A floor's top is level with the feet (y about 0.02). A thicker floor swallows shoes, mats and table legs.
 - `src/stadiumShapes.ts` has the arena's parts: `runData` (a moulding, step or sill from its profile), `archBay`, `standStep`, `aisleStep`, `stonePier`, `pilaster`, `balconyFront`, `courtWall`, `lampBank`. An opening in a wall ends in a round arch with a ring and a keystone, never in stepped blocks.
 - Two walls that meet share one round pier at their corner. A rail that turns gets a post at each turn.

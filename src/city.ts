@@ -1685,17 +1685,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     put(items.pottedPlant(0.28, 0.58), faceX + 0.95, 0, z, side)
   }
 
-  // Finish-line scoreboard, read on the way to the gate.
-  {
-    const board = cityProps.scoreboard
-    const x = (board.x0 + board.x1) / 2
-    const z = (board.z0 + board.z1) / 2
-    put(build.noticeBoard(board.x1 - board.x0 - 0.04, 1.08, '#6b4b32', '#f2e6cf'), x, 0.9, z - 0.03, Math.PI)
-    for (const side of [-1, 1]) put(street.post('#6b4b32', 1.86, 0.07), x + side * (board.x1 - board.x0) * 0.47, 0, z + 0.03)
-    put(street.boardRoof(board.x1 - board.x0 + 0.3, 0.44, teal), x, 1.88, z)
-    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z - 0.09, 2.3, 0.34, Math.PI))
-  }
-
   // --- Two residents already waiting for the race ---
   function staticWheelchair(x: number, z: number, jersey: string, yaw: number) {
     const root = new TransformNode('resident wheelchair', scene)
@@ -1769,6 +1758,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const ellipseX = (th: number, rx: number) => arenaX + Math.cos(th) * rx
     const ellipseZ = (th: number, rz: number) => arenaZ + Math.sin(th) * rz
     const ellipseYaw = (th: number, rx: number, rz: number) => Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
+    // The stands wear the colours of the track and its gate: navy, white and dark steel.
+    const [standNavy, standWhite, standSteel] = ['#2c3d52', '#e8f0f3', '#26343a']
     const px = (cityPlayground.x0 + cityPlayground.x1) / 2
     const pz = (cityPlayground.z0 + cityPlayground.z1) / 2
     const pw = cityPlayground.x1 - cityPlayground.x0
@@ -1777,7 +1768,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 96 }, scene)
     foundation.scaling.z = arenaRZ / arenaRX
     foundation.position.set(arenaX, -1.35, arenaZ)
-    foundation.material = paint('arena foundation', '#8f8375')
+    foundation.material = paint('arena foundation', standNavy)
     foundation.isPickable = false
     const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 96 }, scene)
     bowlFloor.scaling.z = floorRZ / floorRX
@@ -1809,12 +1800,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     // A low rim wall under a rounded coping, with a lamp every ten degrees.
     for (const [from, to] of stands) {
-      curve('#6d675e', floorRX + 0.4, floorRZ + 0.4, 0.27, 0.26, 0.54, from - 4, to - 4)
-      curve(shade('#6d675e', 1.14), floorRX + 0.4, floorRZ + 0.4, 0.56, 0.36, 0.1, from - 4.4, to - 3.6, 3)
+      curve(standNavy, floorRX + 0.4, floorRZ + 0.4, 0.27, 0.26, 0.54, from - 4, to - 4)
+      curve(standWhite, floorRX + 0.4, floorRZ + 0.4, 0.56, 0.36, 0.1, from - 4.4, to - 3.6, 3)
       for (let deg = from; deg < to; deg += 10) {
         const th = deg * Math.PI / 180, wx = ellipseX(th, floorRX + 0.4), wz = ellipseZ(th, floorRZ + 0.4)
         put([items.spun('#3c4148', [[0, 0], [0.13, 0], [0.12, 0.05], [0.08, 0.08], [0, 0.08]], 0, 0, 0, 16)], wx, 0.6, wz)
-        shine([items.pebble('#ffe3a8', 0, 0.16, 0, 0.23, 0.22, 0.23, undefined, 12)], wx, 0.6, wz)
+        shine([items.pebble(standWhite, 0, 0.16, 0, 0.23, 0.22, 0.23, undefined, 12)], wx, 0.6, wz)
       }
     }
 
@@ -1825,9 +1816,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       { rx: floorRX + 2.4, rz: floorRZ + 2.4, h: 1.65 },
     ]
     for (const { rx, rz, h } of tierRings) for (const [from, to] of stands) {
-      curve('#b8a888', rx, rz, h / 2 - 0.03, 0.8, h - 0.06, from + 0.4, to - 0.4)
+      curve(standNavy, rx, rz, h / 2 - 0.03, 0.8, h - 0.06, from + 0.4, to - 0.4)
       // The seat overhangs its riser a little.
-      curve(shade('#b8a888', 1.08), rx, rz, h - 0.05, 0.92, 0.1, from, to, 4)
+      curve(standWhite, rx, rz, h - 0.05, 0.92, 0.1, from, to, 4)
     }
 
     // Crowd on the tiers, facing the bowl centre.
@@ -1848,7 +1839,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
       const top = roofY(i * 4)
-      put(build.column(0.15, top, '#8d9aa8', teal), cx, 0, cz)
+      put(build.column(0.15, top, standWhite, standNavy), cx, 0, cz)
     })
     // The canopy, its front beam and its lamps each follow the curve in one piece.
     const canopy = (hex: string, rx: number, rz: number, drop: number, high: number, deep: number, from = 0, to = 16) =>
@@ -1856,15 +1847,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const i = from + k / 2, a = (120 + i * 7.5) * Math.PI / 180
         return [ellipseX(a, rx), roofY(i) - drop, ellipseZ(a, rz), deep / 2, high / 2] as const
       }), { sides: 20, square: 5, smooth: 1, ends: 0.25 })
-    put([canopy('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7), canopy(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)], 0, 0, 0, 0)
-    shine(Array.from({ length: 8 }, (_, n) => canopy('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, n * 2 + 0.1, n * 2 + 1.1)), 0, 0, 0)
+    put([canopy(standWhite, arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7), canopy(standNavy, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)], 0, 0, 0, 0)
+    shine(Array.from({ length: 8 }, (_, n) => canopy(standWhite, arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, n * 2 + 0.1, n * 2 + 1.1)), 0, 0, 0)
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
     for (const deg of [150, 210, 315]) {
       const th = (deg * Math.PI) / 180
       const lx = ellipseX(th, arenaRX + 2)
       const lz = ellipseZ(th, arenaRZ + 2)
-      put([items.spun('#6d675e', [[0, 0], [0.34, 0], [0.33, 0.1], [0.17, 0.26], [0.15, 0.6], [0.09, 7.9], [0, 8]], 0, 0, 0, 14)], lx, 0, lz)
+      put([items.spun(standSteel, [[0, 0], [0.34, 0], [0.33, 0.1], [0.17, 0.26], [0.15, 0.6], [0.09, 7.9], [0, 8]], 0, 0, 0, 14)], lx, 0, lz)
       const nx = -Math.cos(th) * (arenaRX + 2)
       const nz = -Math.sin(th) * (arenaRZ + 2)
       const nl = Math.hypot(nx, nz)
@@ -1872,16 +1863,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const uz = nz / nl
       const aim = Math.atan2(nx, nz)
       const spots = [-0.58, -0.19, 0.2, 0.59]
-      put([build.panel('#3c4148', roundedRect(1.72, 0.78, 0.16, 4), 0, 0, 0, 0.2), items.bar('#6d675e', [[0, -0.5, -0.1, 0.07], [0, 0, -0.12, 0.05]], { sides: 8 }),
+      put([build.panel('#3c4148', roundedRect(1.72, 0.78, 0.16, 4), 0, 0, 0, 0.2), items.bar(standSteel, [[0, -0.5, -0.1, 0.07], [0, 0, -0.12, 0.05]], { sides: 8 }),
         ...spots.map((x) => ({ hex: '#8d9aa8', shape: placed(ringData(0.17, 0.028, 20), x, 0, 0.11, [Math.PI / 2, 0, 0]) }))], lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
       shine(spots.map((x) => items.pebble(lit, x, 0, 0.09, 0.32, 0.32, 0.12, undefined, 14)), lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
     }
 
     // Main gate on the south side, square-on to the main street: a TRON
-    // Legacy portal — angular white frame, cyan edge lights, a dark glossy
-    // forecourt pad with glowing lane strips, portal kiosks either side and
-    // a glowing light-cycle plinth. Everything decorative is non-solid, so
-    // walkers still pass straight through the opening.
+    // Legacy portal: an angular white frame with cyan edge lights and a
+    // light-cycle plinth beside it. No board, banner or screen hangs on it, and
+    // the city's own street is the only paving under it (`cityLanes`).
+    // Everything decorative is non-solid, so walkers pass straight through.
     const [gateA, gateB] = cityProps.playgroundGate
     const gateX = (gateA.x0 + gateB.x1) / 2
     const gateZ = (gateA.z0 + gateA.z1) / 2
@@ -1890,16 +1881,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     tronWhite.specularPower = 40
     const tronDark = paint('tron frame dark', '#101920')
     const tronCyan = paint('tron edge light', '#7ef7ff', 1)
-    const tronCyanDim = paint('tron edge light dim', '#3fd4ea', 0.9)
-    const tronFloor = paint('tron floor', '#08131b')
-    tronFloor.specularColor = new Color3(0.5, 0.8, 0.9)
-    tronFloor.specularPower = 96
-    const tronPortal = paint('tron portal glow', '#54e9ff', 1)
-    tronPortal.alpha = 0.62
     // Every TRON part is batched by material and merged into one mesh per
     // material, so the whole portal costs a handful of draw calls instead of
     // ~45 tiny boxes.
-    const tronGlow = new Set<StandardMaterial>([tronCyan, tronCyanDim, tronPortal])
+    const tronGlow = new Set<StandardMaterial>([tronCyan])
     const tronBatches = new Map<StandardMaterial, Mesh[]>()
     const tronPush = (material: StandardMaterial, mesh: Mesh) => {
       const list = tronBatches.get(material)
@@ -1907,8 +1892,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       else tronBatches.set(material, [mesh])
       return mesh
     }
-    const tronBox = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) =>
-      tronPush(material, geometry.box(name, x, y, z, w, h, d, material))
     // Beams and blocks of the frame have eased, continuous edges along their longest side.
     const tronBar = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) => {
       const up = h >= w, half = (up ? h : w) / 2
@@ -1916,23 +1899,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       mesh.position.set(x, y, z)
       return mesh
     }
-    const gateHalf = 2.6
+    // The bowl is outlined in the gate's own light: a bright line along the edge of its floor and a fine one inside it.
+    // Lines only, no plate; the race ribbon covers them where it runs through.
+    const outline = (inset: number, wide: number) => sheetData((u, v) => {
+      const th = u * Math.PI * 2, off = inset + v * wide
+      return [ellipseX(th, floorRX - off), 0.05, ellipseZ(th, floorRZ - off)]
+    }, 160, 1, 0.02)
+    tronPush(tronCyan, geometry.surface('arena outline', [outline(0.12, 0.3), outline(0.72, 0.09)], tronCyan))
 
-    // Dark glossy forecourt pad running from the planter corridor under the gate.
-    const padW = 6.4
-    const padZ = gateZ - 2.15
-    const padD = 7.0
-    tronBox('tron forecourt floor', gateX, 0.02, padZ, padW, 0.03, padD, tronFloor)
-    // Cyan outline and lane strips across the pad (the TRON floor grid).
-    for (const side of [-1, 1]) {
-      tronBox('tron pad edge', gateX + side * (padW / 2 - 0.06), 0.045, padZ, 0.07, 0.018, padD - 0.12, tronCyan)
-      tronBox('tron pad edge', gateX, 0.045, padZ + side * (padD / 2 - 0.06), padW - 0.12, 0.018, 0.07, tronCyan)
-    }
-    for (let lane = 0; lane < 7; lane++) {
-      const lz = padZ - 2.7 + lane * 0.9
-      const half = lane % 2 === 0 ? padW / 2 - 0.55 : padW / 2 - 1.15
-      tronBox('tron pad lane', gateX, 0.043, lz, half * 2, 0.014, 0.035, tronCyanDim)
-    }
+    const gateHalf = 2.6
 
     // Angular white portal frame on each post, with cyan edge lights.
     for (const side of [-1, 1]) {
@@ -1950,28 +1925,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     tronBar('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
     tronBar('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
-    // White lintel with a cyan under-light, carrying the race banner on both faces.
-    tronBar('tron lintel', gateX, 4.44, gateZ, 6.0, 0.7, 0.46, tronWhite)
-    tronBar('tron lintel light', gateX, 4.02, gateZ, 4.9, 0.08, 0.48, tronCyan)
-    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#8ef7ff', gateX, 4.44, gateZ - 0.245, 4.6, 0.6, Math.PI))
-    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#8ef7ff', gateX, 4.44, gateZ + 0.245, 4.6, 0.6, 0))
-
-    // Portal kiosks flanking the frame: white surround, glowing cyan screen.
-    for (const side of [-1, 1]) {
-      const kx = gateX + side * 3.15
-      const kz = gateZ - 0.25
-      tronBar('tron kiosk post', kx - 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
-      tronBar('tron kiosk post', kx + 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
-      tronBar('tron kiosk bar', kx, 2.245, kz, 0.78, 0.11, 0.2, tronWhite)
-      tronBar('tron kiosk bar', kx, 0.055, kz, 0.78, 0.11, 0.2, tronWhite)
-      tronBox('tron kiosk screen', kx, 1.15, kz - 0.06, 0.56, 2.02, 0.05, tronPortal)
-    }
 
     // Glowing light-cycle plinth parked beside the left post, clear of the
     // walking corridor between the planters and the portal opening.
     {
       const cx = gateX - 3.0
-      const cz = padZ + 1.05
+      const cz = gateZ - 1.1
       const base = CreateCylinder('tron plinth', { diameter: 1.5, height: 0.22, tessellation: 6 }, scene)
       base.position.set(cx, 0.16, cz)
       tronPush(tronDark, base)
@@ -1996,17 +1955,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       extra.push(merged)
       if (tronGlow.has(material)) raceLights.push(merged)
     }
-
-    // Prize board by the scoreboard, on two posts with a little roof.
-    {
-      const bx = (cityProps.prizeBoard.x0 + cityProps.prizeBoard.x1) / 2
-      const bz = (cityProps.prizeBoard.z0 + cityProps.prizeBoard.z1) / 2
-      for (const side of [-1, 1]) put(street.post('#6b4b32', 2.06, 0.075), bx + side * 1.1, 0, bz + 0.09)
-      put(build.noticeBoard(2.6, 1.3, '#8a5a3b', '#a97a52'), bx, 1.35, bz - 0.01, Math.PI)
-      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz - 0.08, 2.4, 0.6, Math.PI))
-      put(street.boardRoof(2.9, 0.6, teal), bx, 2.1, bz)
-    }
-
   }
 
   // --- Street furniture ---

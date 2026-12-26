@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
 import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
-import { cityLots } from './cityPlan'
+import { cityLanes, cityLots } from './cityPlan'
+import { ARENA, arenaSurfaceAt } from './games/wheelchair-race'
 import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids } from './wharfLayout'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
@@ -297,6 +298,13 @@ describe('walkmap', () => {
 })
 
 describe('khu phố Bình Minh', () => {
+  it('leads one street from the avenue under the race gate to the bowl, with no gap before its floor', () => {
+    const [west, east] = cityProps.playgroundGate
+    const lane = cityLanes.find(({ x0, x1, z0, z1 }) => x0 > west.x1 && x1 < east.x0 && z0 < west.z0 && z1 > west.z1)
+    expect(lane).toBeDefined()
+    for (const x of [lane!.x0, lane!.x1]) expect(arenaSurfaceAt(x, lane!.z1)).toBe(ARENA.floorTop)
+  })
+
   const nursing = { x: cityStops.nursing.x, z: cityStops.nursing.z }
 
   it('crosses the footbridge, walks the street and reaches the nursing-home door', () => {
