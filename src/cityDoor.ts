@@ -8,7 +8,7 @@ import { bar, move, plate } from './itemShapes'
 import { movedPieces, type Piece } from './peopleShapes'
 import { cutData, forTheWorld, type Spot } from './roundShapes'
 import { adoptThings } from './seeThrough'
-import { cityDoor, cityDoorPots, cityDoorShelf } from './walkmap'
+import { farGate as cityDoor, gatePots as cityDoorPots, gateShelf as cityDoorShelf } from './gateLayout'
 
 const ground = 0.062
 const potSize = 0.55

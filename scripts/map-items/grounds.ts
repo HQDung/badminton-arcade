@@ -33,6 +33,10 @@ export const grounds: Record<string, () => void> = {
     base('#3fb6dc'); ring(1.5, .08, '#eafcff', [0, .03, .1]); ring(2.5, .06, '#a8e8f7', [0, .03, .1])
     for (const [x, y, z, s] of [[-.95, .5, .6, .2], [-.6, .28, .95, .26], [.75, .3, .95, .24], [1.1, .6, .5, .16], [.2, .22, 1.15, .18]]) ball(s, '#d9f8ff', [x, y, z])
   },
+  gate() {
+    base('#3fb6dc'); foam(3.5); wave(-1.6, .75); wave(1.05, 1.05)
+    for (let i = 0; i < 7; i++) strip(0, -1 + i * .4, i > 4 ? 1.25 : 2.9, .37, i % 2 ? '#94775f' : '#7f6654')
+  },
   pho() { base('#c98a52'); for (const x of [-1.05, 0, 1.05]) strip(x, 0, .05, 3 - Math.abs(x) * .6, '#a86c3a'); block([2.7, .06, 1.9], '#e85a48', [0, .05, 0], undefined, .03); block([2.4, .07, 1.6], cream, [0, .06, 0], undefined, .03) },
   grocery() { base('#ecd9b8'); tree(1.45, -.55, 1.05); bush(-1.5, .35, .9); flower(1.35, .9, '#ff7a8a'); flower(1.1, 1.15, '#ffd24a') },
   bus() {
@@ -62,7 +66,7 @@ export const grounds: Record<string, () => void> = {
 }
 // How large the thing itself is, [widest, tallest], and how high it floats.
 export const stands: Record<string, readonly [number, number, number?]> = {
-  court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
+  court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], gate: [2.9, 3.2, .08], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
   race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
   'tuan-tour': [2.9, 3, .1],
 }

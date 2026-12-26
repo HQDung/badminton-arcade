@@ -40,7 +40,7 @@ export type MenuSheetProps = {
   city?: {
     player: () => Point
     quest: QuestState
-    onGo: (place: CityStop) => void
+    onGo: (place: CityStop | 'gate') => void
     onCourt: () => void
     onShip: () => void
     onFish: () => void
@@ -163,7 +163,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
   text: Copy
   quest: QuestState
   player: () => Point
-  onGo: (place: CityStop) => void
+  onGo: (place: CityStop | 'gate') => void
   onCourt: () => void
   onShip: () => void
   onFish: () => void

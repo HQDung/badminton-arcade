@@ -8,7 +8,7 @@ import { parkPlantIds } from './friends'
 import { makeGeometry } from './geometry'
 import { makeSeeThrough } from './seeThrough'
 import { seeThrough } from './seeThrough.hot'
-import { cityDoor } from './walkmap'
+import { farGate as cityDoor } from './gateLayout'
 
 it('shows a pot for everyone who came along, without piling up meshes', () => {
   const scene = new Scene(new NullEngine())

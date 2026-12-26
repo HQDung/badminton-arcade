@@ -16,7 +16,7 @@ import type { makeGeometry } from './geometry'
 import { bar, move, pebble } from './itemShapes'
 import type { Piece } from './peopleShapes'
 import { forTheWorld } from './roundShapes'
-import { cityDoor } from './walkmap'
+import { farGate } from './gateLayout'
 
 export const throwReach = 8
 const runnerCount = 10, doorShot = 4.4, lookShot = 1.9
@@ -183,7 +183,7 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
     rest()
     const view = views[shot - 1]
     if (!view) {
-      const { x, z } = cityDoor
+      const { x, z } = farGate
       from.eye = [x + 1.5, 3.1, z + 10.6]
       from.look = [x, 1.3, z]
       to.eye = [x + 1, 2.4, z + 12.6]

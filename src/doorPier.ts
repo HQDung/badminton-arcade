@@ -1,6 +1,6 @@
 // The side bridge and the deck under the door, planked and railed like the footbridge.
 import { pile, railing } from './clubShapes'
-import { doorBridge, doorDeck } from './doorPierLayout'
+import { gateBridge as doorBridge, gateDeck as doorDeck } from './gateLayout'
 import type { Piece } from './peopleShapes'
 import { deckColors } from './sunsetSky'
 
@@ -8,8 +8,7 @@ type Block = (hex: string, x: number, y: number, z: number, w: number, h: number
 type Put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void
 
 export function makeDoorPier(block: Block, put: Put, metal: string): void {
-  // The footbridge's own planks end at its edge; these begin there.
-  const start = 28.75
+  const start = -10.2
   for (const { x0, x1, z0, z1 } of [{ ...doorBridge, z1: start }, doorDeck]) {
     const x = (x0 + x1) / 2
     block(deckColors.frame, x, -0.02, (z0 + z1) / 2, x1 - x0 + 0.3, 0.16, z1 - z0 + 0.1)
@@ -24,5 +23,5 @@ export function makeDoorPier(block: Block, put: Put, metal: string): void {
   rail(x0, z1, doorBridge.x0, z1)
   rail(doorBridge.x1, z1, x1, z1)
   for (const x of [x0 + 0.3, x1 - 0.3]) for (const z of [z0 + 0.3, (z0 + z1) / 2, z1 - 0.3]) put(pile(deckColors.post, 1.15, 0.17), x, 0.05, z)
-  for (const x of [doorBridge.x0 + 0.3, doorBridge.x1 - 0.3]) put(pile(deckColors.post, 1.15, 0.15), x, 0.05, 25.6)
+  for (const x of [doorBridge.x0 + 0.3, doorBridge.x1 - 0.3]) put(pile(deckColors.post, 1.15, 0.15), x, 0.05, -18)
 }

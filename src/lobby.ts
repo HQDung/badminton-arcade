@@ -1,3 +1,4 @@
+import { nearbyGate, type GateSpot } from './gateLayout'
 import { flatWorld } from './flatTone'
 import { aimRaceView, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
@@ -30,7 +31,7 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
-  nearbyCityStop, nearbyDoor, type DoorSpot, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
+  nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './cemetery'
@@ -66,7 +67,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: DoorSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents) {
   flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
@@ -272,7 +273,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atJuiceCounter = false
   let atNursingHome = false
   let atCityStop: CityStop | undefined
-  let atDoor: DoorSpot | null = null, doorPots: ParkPlantId[] = [], doorLit = false
+  let atDoor: GateSpot | null = null, doorPots: ParkPlantId[] = [], doorLit = false
   let bittenIds: readonly string[] = [], friendsNow: FriendsSave | null = null
   let atWheelchairRace = false
   let raceActive = false
@@ -669,7 +670,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       atCityStop = nearCity
       onCityStop?.(nearCity ?? null)
     }
-    const nearDoor = inside ? null : nearbyDoor(player.position)
+    const nearDoor = inside ? null : nearbyGate(player.position)
     if (nearDoor !== atDoor) {
       atDoor = nearDoor
       onDoorSpot?.(nearDoor)

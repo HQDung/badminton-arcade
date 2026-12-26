@@ -91,7 +91,7 @@ const wideFrom = 1.2
 export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }: {
   player: Point
   quest: QuestState
-  onGo: (place: CityStop) => void
+  onGo: (place: CityStop | 'gate') => void
   onCourt: () => void
   onShip: () => void
   onFish: () => void
@@ -106,7 +106,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
   const [opened, setOpened] = useState(false)
   const pick = (id: PlaceId) => { setPicked({ place: id }); setOpened(true) }
   const nameOf = (id: PlaceId | CityStop) => (
-    id === 'court' || id === 'ship' || id === 'fish' ? text.city.map.places[id] : text.city.stops[id].label
+    id === 'court' || id === 'ship' || id === 'fish' || id === 'gate' ? text.city.map.places[id] : text.city.stops[id].label
   )
   // Short enough for one line, the same on the map and on its card.
   const shortName = (id: PlaceId | CityStop) => text.city.map.short[id] ?? nameOf(id)
@@ -128,7 +128,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
   const back = useMemo(() => (out ? leaveLand(player) : []), [out, player])
   const path = useMemo(() => [...(back.length ? [player, ...back].map(onSheet) : []), ...streetWay(onSheet(back.at(-1) ?? player), place)].map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), [player, back, place])
   const goal = target ? placeOfStop(target) : undefined
-  const to = chosen === 'court' || chosen === 'ship' || chosen === 'fish' ? placePoint(chosen) : null
+  const to = chosen === 'court' || chosen === 'ship' || chosen === 'fish' || chosen === 'gate' ? placePoint(chosen) : null
   const distance = to
     ? Math.round(Math.hypot(player.x - to.x, player.z - to.z))
     : cityMapDistance(player, chosen as CityStop)

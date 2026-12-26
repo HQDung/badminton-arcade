@@ -142,7 +142,7 @@ export function GtaCityRadar({
     for (const place of places) {
       const distance = Math.hypot(place.at.x - pose.x, place.at.z - pose.z)
       if (distance > 16 || (best && distance >= best.distance)) continue
-      const label = place.id === 'court' || place.id === 'ship' || place.id === 'fish'
+      const label = place.id === 'court' || place.id === 'ship' || place.id === 'fish' || place.id === 'gate'
         ? text.city.map.places[place.id]
         : text.city.stops[place.id].label
       const at = projectRadarPoint(place.at, pose, pose.cameraYaw, w, h, scale)

@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest'
 import { cityFolk } from './cityFolk'
 import { makeFolkStage, throwReach } from './folkStage'
 import { makeGeometry } from './geometry'
-import { cityDoor } from './walkmap'
+import { farGate } from './gateLayout'
 
 function city() {
   const scene = new Scene(new NullEngine())
@@ -47,7 +47,7 @@ it('plays the flood by itself: out of the door first, then a look at every bitte
   // Whoever was bitten before is well again when it starts.
   expect(stage.zombies()).toEqual([])
   run(1)
-  expect(Math.hypot(stage.movie.look[0] - cityDoor.x, stage.movie.look[2] - cityDoor.z)).toBeLessThan(8)
+  expect(Math.hypot(stage.movie.look[0] - farGate.x, stage.movie.look[2] - farGate.z)).toBeLessThan(8)
   expect(stage.zombies()).toEqual([])
   const seen = new Set<string>()
   let last = 0

@@ -41,6 +41,25 @@ export const items: Record<string, () => void> = {
     ball([.5, .5, .24], '#ffffff', [.72, .22, .5], [0, .5, 0])
     ball([.28, .3, .16], dark, [.8, .23, .61], [0, .5, 0])
   },
+  // The old gate: two stone pillars, an arch, iron leaves standing open, dusk beyond.
+  gate() {
+    const old = '#8b857f', cap = '#a19a92', iron = '#2f323a'
+    for (const s of [1, -1]) {
+      block([.86, .2, .86], '#6f6a68', [s * 1.12, -1.15, 0], undefined, .06)
+      for (const [y, w] of [[-.82, .66], [-.36, .64], [.1, .66], [.54, .64]]) block([w, .43, .66], y === -.36 || y === .54 ? '#7d7772' : old, [s * 1.12, y, 0], undefined, .07)
+      block([.82, .16, .82], cap, [s * 1.12, .84, 0], undefined, .05)
+      block([.07, 1.75, .62], iron, [s * .8, -.33, .62], [0, s * .32, 0], .03)
+      for (const y of [-.9, .3]) block([.1, .09, .66], '#454954', [s * .8, y, .62], [0, s * .32, 0], .03)
+      turned([[0, -.14], [.12, -.12], [.15, .02], [.1, .15], [0, .18]], '#ffcf7a', [s * 1.12, .3, .46])
+      block([.22, .06, .22], iron, [s * 1.12, .5, .46], undefined, .02)
+    }
+    for (let i = 0; i < 9; i++) { const a = (i + .5) / 9 * PI, key = i === 4; block([key ? .66 : .52, .41, key ? .74 : .62], key ? cap : i % 2 ? '#7d7772' : old, [cos(a) * 1.12, .92 + sin(a) * 1.12, 0], [0, 0, a], .06) }
+    // The other side, seen through it.
+    turned([[0, 0], [.86, 0]], '#4f8286', [0, .92, -.12], [PI / 2, 0, 0])
+    block([1.72, 2.1, .06], '#4f8286', [0, -.13, -.15], undefined, .02)
+    ball([.34, .34, .06], '#e9efd2', [.3, 1.1, -.06])
+    for (const [x, w, h] of [[-.5, .5, .8], [.02, .42, .56], [.52, .5, .72]]) block([w, h, .06], '#2f5359', [x, -1.18 + h / 2, -.08], undefined, .03)
+  },
   // Noodle soup and chopsticks.
   pho() {
     turned([[0, -.75], [.62, -.75], [.66, -.55], [1.05, -.3], [1.42, .15], [1.58, .62], [1.5, .66], [1.42, .5], [1, .1], [0, .1]], '#3f7fc0')

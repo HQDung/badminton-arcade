@@ -3,10 +3,11 @@
 // through onSheet(). Only the cemetery is drawn a little smaller than it is. The
 // safari, far bigger than the city, lies beyond the city's own part of the sheet
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
+import { farGate, gateArrival } from './gateLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
 import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
-export type PlaceId = 'court' | 'ship' | 'fish'
+export type PlaceId = 'court' | 'ship' | 'fish' | 'gate'
   | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour'>
 
 export type Place = {
@@ -86,6 +87,8 @@ export const places: readonly Place[] = [
   place('ship', 32.6, 31, [50, street]),
   // The wharf, beyond the south end of the avenue.
   place('fish', -71, -30, [433, 530]),
+  // The old gate, at the end of the next bridge along.
+  place('gate', farGate.x, farGate.z, [344, 530]),
   place('square', -71, 30.2, [433, street], ['chi-che']),
   place('pho', -41, 18, [331, south]),
   place('grocery', -49.3, 18, [390, south]),
@@ -102,6 +105,7 @@ export function placePoint(id: PlaceId | CityStop): Point {
   if (id === 'court') return singlesGate
   if (id === 'ship') return shipEntry
   if (id === 'fish') return fishingSpot
+  if (id === 'gate') return gateArrival
   return cityArrival(id)
 }
 
@@ -127,12 +131,12 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151], ['fish', 436]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151], ['fish', 436], ['gate', 436]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
 const streets: readonly Line[] = [
-  [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
+  [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [344, 436, 688, 436],
   [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 215, 170, street],
 ]
 const roads: readonly Line[] = [...lanes, [498, 302, 498, 326], ...streets]

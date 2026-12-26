@@ -12,7 +12,7 @@ import {
   plaza, shipDeck, shipGangway, type Point, type Rect,
 } from './walkmap'
 
-import { doorBridge, doorDeck } from './doorPierLayout'
+import { gateBridge, gateDeck } from './gateLayout'
 import { baitHut, wharfBridge, wharfDeck, wharfJetty } from './wharfLayout'
 
 export type GroundKind =
@@ -87,7 +87,7 @@ export const cityGround: readonly Ground[] = [
   ...Object.entries(parkPlan.beds).flatMap(([id, bed]) => of(id === 'sen' ? 'water' : 'thicket', oval(bed.x, bed.z, bed.rx, bed.rz))),
   ...of('stands', oval(ARENA.x, ARENA.z, ARENA.foundationRx, ARENA.foundationRz)),
   ...of('arena', oval(ARENA.x, ARENA.z, ARENA.floorRx, ARENA.floorRz)),
-  ...of('deck', box(cityBridge), box(wharfBridge), box(wharfDeck), box(wharfJetty), ...[doorBridge, doorDeck].map(box), box(pierDeck), box(coastalBalcony), box(shipGangway)),
+  ...of('deck', box(cityBridge), box(wharfBridge), box(wharfDeck), box(wharfJetty), ...[gateBridge, gateDeck].map(box), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
   ...of('building', stadium, ...concertSolids.map(box)),
   ...of('stage', box(concertStageBounds)),

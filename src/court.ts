@@ -60,7 +60,7 @@ type Callbacks = {
   onWheelchairRace: (near: boolean) => void
   onGateApproach: (near: boolean) => void
   onCityStop?: (stop: import('./walkmap').CityStop | null) => void
-  onDoorSpot?: (spot: import('./walkmap').DoorSpot | null) => void
+  onDoorSpot?: (spot: import('./gateLayout').GateSpot | null) => void
   onFolk?: import('./folkStage').FolkEvents
   onPark?: import('./walkway').ParkEvents
   onEntered: () => void

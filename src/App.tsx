@@ -91,7 +91,8 @@ import {
   type RaceRecordSummary,
 } from './games/wheelchair-race'
 import type { RaceResult } from './city'
-import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type DoorSpot, type Point } from './walkmap'
+import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { gateArrival, type GateSpot } from './gateLayout'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
 import {
@@ -395,7 +396,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [trip, setTrip] = useState<Travel | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
-  const [doorSpot, setDoorSpot] = useState<DoorSpot | null>(null)
+  const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
   const [doorOpen, setDoorOpen] = useState(false)
   const raidRef = useRef<'film' | 'guide' | null>(null)
   const doorOpenRef = useRef(doorOpen)
@@ -2308,13 +2309,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  function goToPlace(place: CityStop) {
+  function goToPlace(place: CityStop | 'gate') {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
     if (place === 'nghia-trang' && cityStop === place) return
-    const target = cityArrival(place)
-    const travel: Travel = { id: 'goto', label: text.city.stops[place].label, target }
+    const target = place === 'gate' ? gateArrival : cityArrival(place)
+    const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2542,7 +2543,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // other moment gets the right action here, so there is never more than one
   // #city-action-pill in the DOM.
   const shelfPill = doorSpot === 'shelf' && friends.open && !trip
-  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip && doorSpot !== 'door' && !shelfPill && !parkSpot
+  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip && doorSpot !== 'gate' && !shelfPill && !parkSpot
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
@@ -2556,7 +2557,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
-  const doorPill = doorSpot === 'door' && !trip
+  const doorPill = doorSpot === 'gate' && !trip
   if (chrome.pill && !stopHasOwnPill) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
@@ -2758,7 +2759,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
                   chrome={chrome.lobby}
-                  suppressPill={trip !== null || doorSpot === 'door' || shelfPill || parkSpot !== null}
+                  suppressPill={trip !== null || doorSpot === 'gate' || shelfPill || parkSpot !== null}
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
