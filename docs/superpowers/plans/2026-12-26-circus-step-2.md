@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Nhánh `feat/circus-night-2` từ `feat/circus-night-1`; PR riêng, **tiếng Anh toàn bộ**, nền `feat/circus-night-1`. Không gộp PR nào.
+- Nhánh `feat/circus-night-1`, **chung PR 122 với Đêm 1** (chủ dự án chọn ngày 2026-12-26); tiêu đề và mô tả PR **tiếng Anh toàn bộ**, nói đủ cả hai đêm. Không gộp PR nào.
 - Không sửa `src/App.tsx`, `src/court.ts`, thành phố hay file của `feat/zombie-door`. Chỉ `src/games/circus/`, `src/assets/circus/`, hai file i18n, script mô hình, hai danh sách kiểm tra và tài liệu.
 - Hình đã duyệt giữ nguyên: sân khấu, đèn, khán giả, ba trò Đêm 1.
 - 15 giây học (3 bóng), 30 giây dồn (tới 9), khoảng 10 giây nín thở. Trò giữ thăng bằng: 5 giây không rơi là một bóng. Trượt 3 lần một đoạn: rộng thêm 30%.
@@ -86,8 +86,8 @@
 
 - [ ] Test: lưu rỗng thì giá 2 tối và nút của nó bị khóa; đủ Đêm 1 thì vào là đứng trước giá 2; qua trò cuối của Đêm 1 rồi về cánh gà thì tự trượt sang giá 2; mũi tên đổi giá; chọn bộ đồ của giá khóa không làm gì. Trượt, viết, qua; xem hình; commit.
 
-### Task 8: Chơi thật, tài liệu, kiểm tra, PR
+### Task 8: Chơi thật, tài liệu, kiểm tra, cập nhật PR 122
 
 - [ ] Chơi cả ba trò từ phố tới lúc nhận thưởng: dọc, ngang, rộng; có một lần trượt; ngày và đêm. So với hình đã duyệt.
 - [ ] `docs/LOOK.md`, `docs/ASSETS.md`; `npm test`, `npm run build`, `git diff --check`, `node scripts/verify-forma-models.mjs`; thử gộp với `origin/feat/zombie-door`.
-- [ ] Tự duyệt toàn nhánh; đẩy; mở PR tiếng Anh; cập nhật memory.
+- [ ] Tự duyệt toàn nhánh; đẩy lên PR 122; viết lại tiêu đề và mô tả tiếng Anh cho cả hai đêm; cập nhật memory.
