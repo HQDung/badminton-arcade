@@ -8,10 +8,14 @@ import {
 } from '../casiloXiDach'
 import type { HoldemView } from '../casiloHoldem'
 import {
-  parseCasiloServerMessage, type CasiloServerMessage,
+  parseCasiloServerMessage, type CasiloServerMessage, type CasiloView,
 } from './casiloProtocol'
 import { connectCasilo, type CasiloConnection, type CasiloFailure, type CasiloSeatView, type CasiloStatus } from './casiloClient'
 import { holdemBotChoice } from '../casiloHoldem'
+import {
+  freshTienLenDeck, sortTienLen, shuffledTienLenDeck, tienLenBotChoice,
+  type TienLenCard, type TienLenView,
+} from '../casiloTienLen'
 
 const SUITS: Record<string, number> = { S: 0, H: 1, D: 2, C: 3 }
 const card = (code: string): XiDachCard => {
@@ -64,6 +68,8 @@ class RawSeat {
   send(message: object) { this.ws.send(JSON.stringify(message)) }
   views() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: XiDachView })[] }
   holdemViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: HoldemView })[] }
+  tienLenViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: TienLenView })[] }
+  tienLenJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as TienLenView | null })) }
   joined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as XiDachView | null })) }
   holdemJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as HoldemView | null })) }
   errors() { return this.messages.filter((m): m is ErrorMessage => m.type === 'casilo_error') }
@@ -102,7 +108,7 @@ describe('Casilô online 1v1 over real sockets', () => {
     let hostConn: CasiloConnection | undefined
     let guestConn: CasiloConnection | undefined
 
-    const play = (conn: CasiloConnection, seatView: XiDachView | HoldemView) => {
+    const play = (conn: CasiloConnection, seatView: CasiloView) => {
       const view = seatView as XiDachView
       if (!auto || view.phase === 'matchOver') return
       if (view.turn !== view.you || view.legal.length === 0) return
@@ -535,5 +541,269 @@ describe('Casilô Hold’em 1v1 over real sockets', () => {
     await vi.waitFor(() => expect(host.lastError()).toBe('wrong_phase'))
     // The table is untouched by all refused commands.
     expect(host.holdemViews().at(-1)!.view).toMatchObject({ phase: 'preflop', chips: { player: 92, dealer: 96 } })
+  })
+})
+
+describe('Casilô Tiến lên 1v1 over real sockets', () => {
+  const tlCard = (code: string): TienLenCard => {
+    const suit = SUITS[code.slice(-1)]!
+    const text = code.slice(0, -1)
+    const rank = text === 'A' ? 1 : text === 'J' ? 11 : text === 'Q' ? 12 : text === 'K' ? 13 : Number(text)
+    return { rank, suit }
+  }
+  const tlHand = (codes: string): TienLenCard[] => codes.split(' ').filter(Boolean).map(tlCard)
+  const tlKey = (c: TienLenCard) => `${c.rank}-${c.suit}`
+  /** Full deck whose top 26 cards are the player's 13 then the dealer's 13. */
+  const tlDeckFor = (player: string, dealer: string): TienLenCard[] => {
+    const head = [...tlHand(player), ...tlHand(dealer)]
+    const used = new Set(head.map(tlKey))
+    return [...head, ...freshTienLenDeck().filter((c) => !used.has(tlKey(c)))]
+  }
+  const TL_PLAYER = '3S 4S 5H 6D 7C 8S 9H 10D JC QS KH AD 2C'
+  const TL_DEALER = '3C 4H 5D 6S 7D 8C 9S 10C JD QH KD AC 2D'
+  /** Seeded shuffle stream: hand n is dealt from shuffledTienLenDeck(1 + 1009 * (n - 1)). */
+  const SEED_BASE = 1
+  const SEED_STEP = 1009
+  const tlDeckAt = (index: number): TienLenCard[] => shuffledTienLenDeck(SEED_BASE + SEED_STEP * index)
+
+  const startTienLenServer = async (createTienLenDeck: () => TienLenCard[]) => {
+    const server = await createPvpServer({
+      port: 0, host: '127.0.0.1',
+      casilo: {
+        reconnectGraceMs: 400, turnTimeoutMs: 20000, roomIdleMs: 60000, roomTtlMs: 120000,
+        createDeck: decks(fixture('AS KH', '10S 9H')),
+        createTienLenDeck: createTienLenDeck as never,
+      },
+    })
+    servers.push(server)
+    return server
+  }
+
+  it('seats two browser clients, keeps each hand private, plays a whole bot match to the server verdict and rematches fresh', async () => {
+    let handIndex = 0
+    const server = await startTienLenServer(() => tlDeckAt(handIndex++))
+    const viewed: { label: string; seat: Omit<CasiloSeatView, 'view'> & { view: TienLenView } }[] = []
+    const failures: { label: string; failure: CasiloFailure }[] = []
+    const statuses: { label: string; status: CasiloStatus }[] = []
+    const conns: CasiloConnection[] = []
+    /** Each hand's dealt 13+13: the first view each seat records for that hand is its deal. */
+    const expectedHands = new Map<number, { player: TienLenCard[]; dealer: TienLenCard[] }>()
+    const noteHand = (view: TienLenView) => {
+      if (view.phase !== 'playing') return
+      const slot = expectedHands.get(view.handNumber) ?? { player: undefined as never, dealer: undefined as never }
+      if (!slot[view.you]) slot[view.you] = [...view.yourHand]
+      expectedHands.set(view.handNumber, slot)
+    }
+
+    /** What the auto-driver wants to send for a view; null when it is not this seat's move. */
+    const drive = (view: TienLenView): Parameters<CasiloConnection['act']>[0] | null => {
+      if (view.phase === 'handOver') {
+        // One auto-driver asks for the next hand, so the two seats never race two frames.
+        return view.you === 'player' ? { type: 'nextHand' } : null
+      }
+      if (view.turn !== view.you || view.phase !== 'playing') return null
+      return tienLenBotChoice(view)
+    }
+    const connect = (label: string, request: Parameters<typeof connectCasilo>[0]) => {
+      const views: (Omit<CasiloSeatView, 'view'> & { view: TienLenView })[] = []
+      const own = { current: undefined as CasiloConnection | undefined }
+      // A whole bot match is ~100 frames per seat: pace them under the room's 30/s rate limit.
+      const queue: Parameters<CasiloConnection['act']>[0][] = []
+      let pumping = false
+      const pump = () => {
+        if (pumping) return
+        const next = queue.shift()
+        if (!next) return
+        pumping = true
+        const timer = setTimeout(() => {
+          pumping = false
+          own.current?.act(next)
+          pump()
+        }, 45)
+        cleanups.push(() => clearTimeout(timer))
+      }
+      own.current = connectCasilo(request, {
+        view: (seat) => {
+          const cast = seat as Omit<CasiloSeatView, 'view'> & { view: TienLenView }
+          views.push(cast)
+          viewed.push({ label, seat: cast })
+          noteHand(cast.view)
+          const command = drive(cast.view)
+          if (command) { queue.push(command); pump() }
+        },
+        status: (status) => { statuses.push({ label, status }) },
+        error: (failure) => { failures.push({ label, failure }) },
+        closed: (failure) => { failures.push({ label, failure }) },
+      }, server.url)
+      cleanups.push(() => own.current?.leave())
+      conns.push(own.current)
+      return { conn: own.current, views }
+    }
+
+    const host = connect('host', { type: 'create', game: 'tien-len' })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
+    const guest = connect('guest', { type: 'join', game: 'tien-len', code: waiting.code })
+
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    // First dealt position: 13 cards each, 100/100 chips, stake 25, and the 3♠ holder is the only one who may lead.
+    const firstHost = host.views[0]!.view
+    const firstGuest = guest.views[0]!.view
+    expect(firstHost).toMatchObject({ you: 'player', phase: 'playing', handNumber: 1, chips: { player: 100, dealer: 100 }, stake: 25, trick: null, reveal: null })
+    expect(firstGuest).toMatchObject({ you: 'dealer', phase: 'playing', handNumber: 1, chips: { player: 100, dealer: 100 }, stake: 25, trick: null, reveal: null })
+    expect(firstHost.yourHand).toHaveLength(13)
+    expect(firstGuest.yourHand).toHaveLength(13)
+    expect(new Set([...firstHost.yourHand, ...firstGuest.yourHand].map(tlKey)).size).toBe(26)
+    expectedHands.set(1, { player: firstHost.yourHand, dealer: firstGuest.yourHand })
+    // Exactly the seat holding 3♠ is told the opening is its to make.
+    const hasThree = (hand: TienLenCard[]) => hand.some((c) => c.rank === 3 && c.suit === 0)
+    expect(hasThree(firstHost.yourHand) !== hasThree(firstGuest.yourHand)).toBe(true)
+    const holder: 'player' | 'dealer' = hasThree(firstHost.yourHand) ? 'player' : 'dealer'
+    expect(firstHost.opening).toBe(holder === 'player')
+    expect(firstGuest.opening).toBe(holder === 'dealer')
+    expect(firstHost.legal).toEqual(holder === 'player' ? ['play'] : [])
+    expect(firstGuest.legal).toEqual(holder === 'dealer' ? ['play'] : [])
+
+    // The whole match runs to the server's chip verdict.
+    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 20000 })
+    const finalHost = host.views.at(-1)!.view
+    const finalGuest = guest.views.at(-1)!.view
+    expect(finalHost.winner).toBe(finalGuest.winner)
+    expect(finalHost.matchEndReason).toBe('chips')
+    expect(finalHost.winner).not.toBeNull()
+    const loser = finalHost.winner === 'player' ? 'dealer' : 'player'
+    expect(finalHost.chips).toEqual(finalHost.winner === 'player' ? { player: 200, dealer: 0 } : { player: 0, dealer: 200 })
+    expect(finalHost.chips[loser]).toBe(0)
+    expect(finalHost.handNumber).toBeGreaterThan(1)
+    expect(finalHost.legal).toEqual([])
+    expect(finalGuest.legal).toEqual([])
+
+    // Every hand was settled with the stake moving between the two stacks, and both hands were revealed only then.
+    const settled = host.views.filter((s) => s.view.phase === 'handOver')
+    expect(settled.length).toBeGreaterThanOrEqual(2)
+    for (const { view } of settled) {
+      expect(view.result).not.toBeNull()
+      expect(view.reveal).not.toBeNull()
+      expect(view.reveal!.player).toHaveLength(view.result!.winner === 'player' ? 0 : view.result!.loserCards)
+      expect(view.reveal!.dealer).toHaveLength(view.result!.winner === 'dealer' ? 0 : view.result!.loserCards)
+      expect(view.chips.player + view.chips.dealer).toBe(200)
+    }
+
+    // Privacy: at every live view the seat held exactly its own dealt hand and never saw a hidden opponent card.
+    const live = viewed.filter(({ seat }) => seat.view.phase === 'playing' && seat.view.reveal === null)
+    expect(live.length).toBeGreaterThanOrEqual(20)
+    for (const { label, seat } of live) {
+      const view = seat.view
+      const hands = expectedHands.get(view.handNumber)
+      expect(hands, `dealt hands for hand ${view.handNumber}`).toBeDefined()
+      const other = view.you === 'player' ? 'dealer' : 'player'
+      // Every card still in this seat's hand was one of the 13 it was dealt.
+      for (const card of view.yourHand) expect(hands![view.you].map(tlKey), `${label} h${view.handNumber}`).toContain(tlKey(card))
+      const text = JSON.stringify(view)
+      expect(text).not.toContain('"deck"')
+      // No frame leaks a hidden opponent card: anything visible publicly (the trick, the opening 3♠) is fine.
+      const visible = new Set<number>([3 * 4 + 0])
+      if (view.trick) for (const card of view.trick.cards) visible.add(card.rank * 4 + card.suit)
+      for (const card of hands![other]) {
+        const id = card.rank * 4 + card.suit
+        if (visible.has(id)) continue
+        expect(text, `${label} h${view.handNumber} leaked ${tlKey(card)}`).not.toContain(`{"rank":${card.rank},"suit":${card.suit}}`)
+      }
+    }
+
+    // Rematch: both seats ask; the new match deals fresh 100/100 from the next decks.
+    const finishedMatch = host.views.at(-1)!.matchId
+    const handIndexAtRematch = handIndex
+    host.conn.rematch()
+    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
+    guest.conn.rematch()
+    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 3000 })
+    const nextHost = host.views.find((s) => s.matchId !== finishedMatch)!
+    const nextGuest = guest.views.find((s) => s.matchId !== finishedMatch)!
+    expect(nextHost.matchId).toBe(nextGuest.matchId)
+    expect(nextHost.view).toMatchObject({ you: 'player', phase: 'playing', handNumber: 1, chips: { player: 100, dealer: 100 }, stake: 25, reveal: null })
+    expect(nextGuest.view).toMatchObject({ you: 'dealer', phase: 'playing', handNumber: 1, chips: { player: 100, dealer: 100 }, stake: 25 })
+    expect(handIndexAtRematch).toBeGreaterThan(1)
+    expect(failures).toEqual([])
+    void conns
+  })
+
+  it('refuses out-of-turn, non-opening, wrong-combo, stale, foreign-vocabulary and outsider Tiến lên commands over the wire', async () => {
+    const server = await startTienLenServer(() => tlDeckFor(TL_PLAYER, TL_DEALER))
+    const url = wsEndpoint(server)
+    const host = new RawSeat(url)
+    const guest = new RawSeat(url)
+    const outsider = new RawSeat(url)
+    cleanups.push(() => { for (const seat of [host, guest, outsider]) seat.ws.terminate() })
+    await Promise.all([host.open(), guest.open(), outsider.open()])
+    host.send({ v: 1, type: 'casilo_create', game: 'tien-len' })
+    await vi.waitFor(() => expect(host.tienLenJoined()).toHaveLength(1))
+    expect(host.tienLenJoined()[0]).toMatchObject({ game: 'tien-len', seat: 0, role: 'player' })
+    const code = host.tienLenJoined()[0]!.code
+
+    // Another game's code check: a Hold'em join on a Tiến lên code is refused as the wrong game.
+    const wrongGame = new RawSeat(url)
+    cleanups.push(() => wrongGame.ws.terminate())
+    await wrongGame.open()
+    wrongGame.send({ v: 1, type: 'casilo_join', game: 'holdem', code })
+    await vi.waitFor(() => expect(wrongGame.errors()).toHaveLength(1))
+    expect(wrongGame.lastError()).toBe('wrong_game')
+
+    guest.send({ v: 1, type: 'casilo_join', game: 'tien-len', code })
+    await vi.waitFor(() => expect(host.tienLenViews().length > 0 && guest.tienLenViews().length > 0).toBe(true))
+    const matchId = host.tienLenViews().at(-1)!.matchId
+    expect(host.tienLenViews().at(-1)!.view).toMatchObject({ you: 'player', phase: 'playing', turn: 'player', opening: true, legal: ['play'] })
+    expect(guest.tienLenViews().at(-1)!.view).toMatchObject({ you: 'dealer', phase: 'playing', turn: 'player', opening: false, legal: [] })
+
+    outsider.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('3S') } })
+    await vi.waitFor(() => expect(outsider.errors()).toHaveLength(1))
+    expect(outsider.lastError()).toBe('not_in_room')
+
+    // The dealer is not first; the leader cannot pass; the opening needs 3♠; foreign vocabularies are refused.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'pass' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'pass' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('4S 5H 6D') } }) // no 3♠
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('5D') } }) // not in hand
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'stand' } }) // Xì dách word
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'check' } }) // Hold'em word
+    await vi.waitFor(() => {
+      expect(host.errors()).toHaveLength(5)
+      expect(guest.errors()).toHaveLength(1)
+    })
+    expect(host.errors().map((e) => e.code)).toEqual(['illegal_action', 'illegal_action', 'illegal_action', 'illegal_action', 'illegal_action'])
+    expect(guest.lastError()).toBe('wrong_turn')
+    // Refused commands left the table at its opening position.
+    expect(host.tienLenViews().at(-1)!.view).toMatchObject({ phase: 'playing', turn: 'player', opening: true, trick: null })
+
+    // A legal opening 3-4-5 sequence reaches the guest, who is offered play or pass.
+    const guestBefore = guest.tienLenViews().length
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('3S 4S 5H') } })
+    await vi.waitFor(() => expect(guest.tienLenViews()).toHaveLength(guestBefore + 1))
+    expect(guest.tienLenViews().at(-1)!.view).toMatchObject({
+      turn: 'dealer', legal: ['play', 'pass'], opening: false, opponentCards: 10,
+      trick: { kind: 'sequence', length: 3, by: 'player' },
+    })
+    expect(guest.tienLenViews().at(-1)!.view.trick?.cards).toHaveLength(3)
+    // Replaying the same frame is a stale sequence; a non-beating pair and a wrong length are refused.
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('3S 4S 5H') } })
+    await vi.waitFor(() => expect(host.lastError()).toBe('stale_sequence'))
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('4H') } }) // single vs sequence
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('4H 5D 6S 7D') } }) // 4 cards vs 3
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'play', cards: tlHand('3C 4H 5D') } }) // lower sequence
+    await vi.waitFor(() => expect(guest.errors()).toHaveLength(4))
+    expect(guest.errors().slice(1).map((e) => e.code)).toEqual(['illegal_action', 'illegal_action', 'illegal_action'])
+    expect(host.tienLenViews().at(-1)!.view.trick).toMatchObject({ kind: 'sequence', length: 3, by: 'player' })
+    // Premature nextHand and rematch are refused while the hand is live.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'nextHand' } })
+    host.send({ v: 1, type: 'casilo_rematch', matchId, seq: 2 })
+    await vi.waitFor(() => {
+      expect(guest.lastError()).toBe('illegal_action')
+      expect(host.lastError()).toBe('wrong_phase')
+    })
+    // A legal pass reopens the trick for the player, who must lead again.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'pass' } })
+    await vi.waitFor(() => expect(host.tienLenViews().at(-1)!.view).toMatchObject({ turn: 'player', trick: null, legal: ['play'] }))
+    expect(guest.tienLenViews().at(-1)!.view).toMatchObject({ turn: 'player', trick: null, legal: [] })
   })
 })

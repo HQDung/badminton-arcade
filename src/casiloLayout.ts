@@ -23,7 +23,7 @@ export const casiloModelIds: readonly CasiloModelId[] = [
   'exterior', 'lobby', 'floor-1', 'floor-2', 'floor-3', ...casiloGameIds,
 ]
 // Stations that have a playable bot and 1v1 session; the rest stay Coming soon.
-export const casiloPlayableGames: readonly CasiloGameId[] = ['xi-dach', 'holdem']
+export const casiloPlayableGames: readonly CasiloGameId[] = ['xi-dach', 'holdem', 'tien-len']
 
 // Shell dimensions in metres, shared by the Forma source and runtime.
 // Local coordinates: x -14..14 east-west, z -7..7 south-north, +Y up;

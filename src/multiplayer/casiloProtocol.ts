@@ -9,12 +9,17 @@ import {
   type HoldemHandValue, type HoldemLegal, type HoldemMatchEndReason, type HoldemOutcome, type HoldemPhase,
   type HoldemRole, type HoldemView,
 } from '../casiloHoldem.ts'
+import {
+  TIEN_LEN_OPENING_CARD,
+  type TienLenActionKind, type TienLenCard, type TienLenCommand, type TienLenKind, type TienLenMatchEndReason,
+  type TienLenPhase, type TienLenRole, type TienLenView,
+} from '../casiloTienLen.ts'
 
 export const CASILO_PROTOCOL_VERSION = 1 as const
 /** Default game kept for callers that only know Xì dách. */
 export const CASILO_GAME = 'xi-dach' as const
-export type CasiloGame = 'xi-dach' | 'holdem'
-export const CASILO_GAMES: readonly CasiloGame[] = ['xi-dach', 'holdem']
+export type CasiloGame = 'xi-dach' | 'holdem' | 'tien-len'
+export const CASILO_GAMES: readonly CasiloGame[] = ['xi-dach', 'holdem', 'tien-len']
 export const CASILO_MAX_MESSAGE_BYTES = 2048
 export const CASILO_MAX_MATCH_ID = 64
 export const CASILO_MAX_TOKEN = 64
@@ -28,7 +33,7 @@ export type CasiloErrorCode =
 export const casiloErrorText: Record<CasiloErrorCode, string> = {
   invalid_message: 'That message is not a valid Casilô command.',
   wrong_version: 'This Casilô room speaks another protocol version.',
-  unsupported_game: 'Only Xì dách and Hold’em tables exist at Casilô right now.',
+  unsupported_game: 'Only Xì dách, Hold’em and Tiến lên tables exist at Casilô right now.',
   invalid_code: 'Enter a 4-character room code (no I, O, 0 or 1).',
   wrong_game: 'That room code belongs to a different game.',
   room_not_found: 'Room not found. Check the code or create a room.',
@@ -55,12 +60,12 @@ export type CasiloSeatInfo = {
 }
 
 /** One seat's redacted table view; the message's `game` says which shape it is. */
-export type CasiloView = XiDachView | HoldemView
+export type CasiloView = XiDachView | HoldemView | TienLenView
 
 export type CasiloClientMessage =
   | { v: 1; type: 'casilo_create'; game: CasiloGame }
   | { v: 1; type: 'casilo_join'; game: CasiloGame; code: string; reconnectToken?: string }
-  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand }
+  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand | TienLenCommand }
   | { v: 1; type: 'casilo_rematch'; matchId: string; seq: number }
   | { v: 1; type: 'casilo_leave' }
 
@@ -115,7 +120,7 @@ const isReason = (value: unknown): value is NonNullable<XiDachView['result']>['r
   value === 'playerBust' || value === 'dealerBust' || value === 'hand' || value === 'total' || value === 'tie'
 const isActionKind = (value: unknown): value is XiDachActionKind =>
   value === 'bet' || value === 'hit' || value === 'stand' || value === 'nextHand'
-const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem'
+const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem' || value === 'tien-len'
 
 export function isCasiloCard(value: unknown): value is XiDachCard {
   if (!isRecord(value)) return false
@@ -178,7 +183,7 @@ function isCounter(value: unknown): value is number {
   return isIntIn(value, 0, 2_147_483_647)
 }
 
-function parseCommand(value: unknown): XiDachCommand | HoldemCommand | null {
+function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCommand | null {
   if (!isRecord(value)) return null
   switch (value.type) {
     case 'hit': return { type: 'hit' }
@@ -194,6 +199,21 @@ function parseCommand(value: unknown): XiDachCommand | HoldemCommand | null {
     case 'check': return { type: 'check' }
     case 'call': return { type: 'call' }
     case 'allIn': return { type: 'allIn' }
+    case 'play': {
+      // Tiến lên play: one to thirteen distinct cards from the sender's hand.
+      if (!Array.isArray(value.cards) || value.cards.length < 1 || value.cards.length > 13) return null
+      const cards: TienLenCard[] = []
+      const seen = new Set<number>()
+      for (const card of value.cards) {
+        if (!isCasiloCard(card)) return null
+        const key = card.rank * 4 + card.suit
+        if (seen.has(key)) return null
+        seen.add(key)
+        cards.push({ rank: card.rank, suit: card.suit })
+      }
+      return { type: 'play', cards }
+    }
+    case 'pass': return { type: 'pass' }
     default: return null
   }
 }
@@ -258,9 +278,53 @@ export function isHoldemView(value: unknown): value is HoldemView {
   return true
 }
 
+// ── Tiến lên view validation ─────────────────────────────────────────────────
+
+const isTienLenRole = (value: unknown): value is TienLenRole => value === 'player' || value === 'dealer'
+const isTienLenPhase = (value: unknown): value is TienLenPhase =>
+  value === 'playing' || value === 'handOver' || value === 'matchOver'
+const isTienLenKind = (value: unknown): value is TienLenKind =>
+  value === 'single' || value === 'pair' || value === 'triple' || value === 'quad' || value === 'sequence'
+const isTienLenAction = (value: unknown): value is TienLenActionKind =>
+  value === 'play' || value === 'pass' || value === 'nextHand'
+const isTienLenHand = (value: unknown, max: number): value is TienLenCard[] =>
+  Array.isArray(value) && value.length <= max && value.every(isCasiloCard)
+
+export function isTienLenView(value: unknown): value is TienLenView {
+  if (!isRecord(value)) return false
+  if (!isTienLenRole(value.you) || !isTienLenPhase(value.phase) || !isTienLenRole(value.turn)) return false
+  if (!isIntIn(value.handNumber, 1, 1_000_000)) return false
+  if (!isRecord(value.chips) || !isIntIn(value.chips.player, 0, 1_000_000) || !isIntIn(value.chips.dealer, 0, 1_000_000)) return false
+  if (!isIntIn(value.stake, 0, 1_000_000)) return false
+  if (!isTienLenHand(value.yourHand, 13) || !isIntIn(value.opponentCards, 0, 13)) return false
+  if (value.trick !== null) {
+    if (!isRecord(value.trick)) return false
+    const trick = value.trick
+    if (!isTienLenHand(trick.cards, 13) || trick.cards.length < 1) return false
+    if (!isTienLenKind(trick.kind) || !isIntIn(trick.length, 1, 13) || !isIntIn(trick.high, 0, 51) || !isTienLenRole(trick.by)) return false
+  }
+  if (typeof value.opening !== 'boolean') return false
+  // The opening card is the fixed 3♠ constant, never a caller-chosen card.
+  if (!isCasiloCard(value.openingCard) || value.openingCard.rank !== TIEN_LEN_OPENING_CARD.rank
+    || value.openingCard.suit !== TIEN_LEN_OPENING_CARD.suit) return false
+  if (!Array.isArray(value.legal) || !value.legal.every(isTienLenAction)) return false
+  if (value.result !== null) {
+    if (!isRecord(value.result)) return false
+    if (!isTienLenRole(value.result.winner) || !isIntIn(value.result.stake, 0, 1_000_000) || !isIntIn(value.result.loserCards, 0, 13)) return false
+  }
+  if (value.reveal !== null) {
+    if (!isRecord(value.reveal) || !isTienLenHand(value.reveal.player, 13) || !isTienLenHand(value.reveal.dealer, 13)) return false
+  }
+  if (!(value.winner === null || isTienLenRole(value.winner))) return false
+  if (!(value.matchEndReason === null || value.matchEndReason === 'chips' || value.matchEndReason === 'forfeit')) return false
+  return true
+}
+
 /** True when `view` is a valid redacted view for `game`. */
 export function isCasiloViewForGame(game: CasiloGame, view: unknown): view is CasiloView {
-  return game === 'xi-dach' ? isXiDachView(view) : isHoldemView(view)
+  if (game === 'xi-dach') return isXiDachView(view)
+  if (game === 'holdem') return isHoldemView(view)
+  return isTienLenView(view)
 }
 
 export function parseCasiloClientMessage(raw: string): CasiloParseResult<CasiloClientMessage> {

@@ -1,6 +1,6 @@
-// Authoritative Casilô room engine. Runs the shared Xì dách and Hold'em
-// reducers on the server: it owns shuffling, the full deck, both hands and
-// the legal transitions. Sockets only ever receive their own seat's redacted
+// Authoritative Casilô room engine. Runs the shared Xì dách, Hold'em and
+// Tiến lên reducers on the server: it owns shuffling, the full deck, both hands
+// and the legal transitions. Sockets only ever receive their own seat's redacted
 // view, and every command is checked for sender, room, game, phase, turn,
 // legal action, amount and per-seat sequence before it can change anything.
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../src/multiplayer/protocol.ts'
@@ -18,6 +18,11 @@ import {
   shuffledHoldemDeck, type HoldemAction, type HoldemCard, type HoldemCommand, type HoldemRole,
   type HoldemState,
 } from '../src/casiloHoldem.ts'
+import {
+  applyTienLen, newTienLenMatch, randomTienLenSeed, shuffledTienLenDeck, tienLenBotChoice,
+  tienLenTurn, tienLenView, type TienLenAction, type TienLenCard, type TienLenCommand,
+  type TienLenState,
+} from '../src/casiloTienLen.ts'
 import type { PvpSocket } from './roomCore.ts'
 
 export type CasiloRoomEngineOptions = {
@@ -37,6 +42,8 @@ export type CasiloRoomEngineOptions = {
   createDeck?: () => XiDachCard[]
   /** Server-owned Hold'em shuffle; injectable so tests can replay exact deals. */
   createHoldemDeck?: () => HoldemCard[]
+  /** Server-owned Tiến lên shuffle; injectable so tests can replay exact deals. */
+  createTienLenDeck?: () => TienLenCard[]
   newMatchId?: () => string
   newToken?: () => string
 }
@@ -45,6 +52,9 @@ type CasiloRole = XiDachRole
 type Table =
   | { game: 'xi-dach'; state: XiDachState }
   | { game: 'holdem'; state: HoldemState }
+  | { game: 'tien-len'; state: TienLenState }
+type WireCommand = XiDachCommand | HoldemCommand | TienLenCommand
+type WireAction = XiDachAction | HoldemAction | TienLenAction
 
 type Seat = {
   seat: 0 | 1
@@ -92,17 +102,24 @@ function defaultGenerateCode(existing: Set<string>): string {
 }
 
 const tableOver = (table: Table | null): boolean => table !== null && table.state.phase === 'matchOver'
-const tableTurn = (table: Table): CasiloRole | null =>
-  table.game === 'xi-dach' ? xiDachTurn(table.state) : holdemTurn(table.state)
-const tableView = (table: Table, role: CasiloRole): CasiloView =>
-  table.game === 'xi-dach' ? xiDachView(table.state, role) : holdemView(table.state, role)
+const tableTurn = (table: Table): CasiloRole | null => {
+  if (table.game === 'xi-dach') return xiDachTurn(table.state)
+  if (table.game === 'holdem') return holdemTurn(table.state)
+  return tienLenTurn(table.state)
+}
+const tableView = (table: Table, role: CasiloRole): CasiloView => {
+  if (table.game === 'xi-dach') return xiDachView(table.state, role)
+  if (table.game === 'holdem') return holdemView(table.state, role)
+  return tienLenView(table.state, role)
+}
 
-/** Which game a wire command belongs to; nextHand exists in both vocabularies. */
-function commandGame(command: XiDachCommand | HoldemCommand): CasiloGame | 'both' {
+/** Which game a wire command belongs to; nextHand exists in every vocabulary. */
+function commandGame(command: WireCommand): CasiloGame | 'both' {
   switch (command.type) {
     case 'hit': case 'stand': return 'xi-dach'
     case 'fold': case 'check': case 'call': case 'allIn': case 'raise': return 'holdem'
     case 'bet': return 'stake' in command ? 'xi-dach' : 'holdem'
+    case 'play': case 'pass': return 'tien-len'
     case 'nextHand': return 'both'
   }
 }
@@ -121,6 +138,7 @@ export class CasiloRoomEngine {
   private readonly now: () => number
   private readonly createDeck: () => XiDachCard[]
   private readonly createHoldemDeck: () => HoldemCard[]
+  private readonly createTienLenDeck: () => TienLenCard[]
   private readonly newMatchId: () => string
   private readonly newToken: () => string
   private readonly startedAt: number
@@ -136,6 +154,7 @@ export class CasiloRoomEngine {
     this.now = options.now ?? (() => Date.now())
     this.createDeck = options.createDeck ?? (() => shuffledXiDachDeck(randomXiDachSeed()))
     this.createHoldemDeck = options.createHoldemDeck ?? (() => shuffledHoldemDeck(randomHoldemSeed()))
+    this.createTienLenDeck = options.createTienLenDeck ?? (() => shuffledTienLenDeck(randomTienLenSeed()))
     this.newMatchId = options.newMatchId ?? defaultToken
     this.newToken = options.newToken ?? defaultToken
     this.startedAt = this.now()
@@ -264,7 +283,15 @@ export class CasiloRoomEngine {
   }
 
   /** Default legal action when a seat lets its turn time run out. */
-  private autoAction(table: Table): XiDachAction | HoldemAction | null {
+  private autoAction(table: Table): WireAction | null {
+    if (table.game === 'tien-len') {
+      const role = tableTurn(table)
+      if (!role) return null
+      // The legal bot reads only the seat's redacted view; between hands it deals the next one.
+      const choice = tienLenBotChoice(tienLenView(table.state, role))
+      if (!choice) return null
+      return choice.type === 'nextHand' ? { type: 'nextHand', deck: this.createTienLenDeck() } : choice
+    }
     if (table.game === 'xi-dach') {
       const state = table.state
       if (state.phase === 'betting') {
@@ -291,7 +318,7 @@ export class CasiloRoomEngine {
   }
 
   /** Apply one action in the room's game vocabulary and swap in the new state. */
-  private applyAndStore(room: Room, role: CasiloRole, action: XiDachAction | HoldemAction): { ok: true } | { ok: false; code: CasiloErrorCode } {
+  private applyAndStore(room: Room, role: CasiloRole, action: WireAction): { ok: true } | { ok: false; code: CasiloErrorCode } {
     const table = room.table
     if (!table) return { ok: false, code: 'wrong_phase' }
     if (table.game === 'xi-dach') {
@@ -300,9 +327,15 @@ export class CasiloRoomEngine {
       room.table = { game: 'xi-dach', state: result.state }
       return { ok: true }
     }
-    const result = applyHoldem(table.state, role, action as HoldemAction)
+    if (table.game === 'holdem') {
+      const result = applyHoldem(table.state, role, action as HoldemAction)
+      if (!result.ok) return { ok: false, code: result.code }
+      room.table = { game: 'holdem', state: result.state }
+      return { ok: true }
+    }
+    const result = applyTienLen(table.state, role, action as TienLenAction)
     if (!result.ok) return { ok: false, code: result.code }
-    room.table = { game: 'holdem', state: result.state }
+    room.table = { game: 'tien-len', state: result.state }
     return { ok: true }
   }
 
@@ -354,11 +387,16 @@ export class CasiloRoomEngine {
         second.role = 'dealer'
       }
       room.table = { game: 'xi-dach', state: newXiDachState() }
-    } else {
+    } else if (room.game === 'holdem') {
       // Hold'em seats are symmetric; the button rotates hand by hand inside the state.
       first.role = 'player'
       second.role = 'dealer'
       room.table = { game: 'holdem', state: newHoldemMatch(this.createHoldemDeck(), 'player') }
+    } else {
+      // Tiến lên seats are symmetric too; the 3♠ holder opens, then winners lead.
+      first.role = 'player'
+      second.role = 'dealer'
+      room.table = { game: 'tien-len', state: newTienLenMatch(this.createTienLenDeck()) }
     }
     this.scheduleTurn(room)
     this.broadcastViews(room)
@@ -381,8 +419,10 @@ export class CasiloRoomEngine {
     const winner = other?.role ?? null
     if (room.table.game === 'xi-dach') {
       room.table = { game: 'xi-dach', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
-    } else {
+    } else if (room.table.game === 'holdem') {
       room.table = { game: 'holdem', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
+    } else {
+      room.table = { game: 'tien-len', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
     }
     this.clearTurnTimer(room)
     this.scheduleIdle(room)
@@ -534,7 +574,17 @@ export class CasiloRoomEngine {
     return this.applyAndStore(room, seat.role, command)
   }
 
-  private handleAction(socket: PvpSocket, matchId: string, seq: number, command: XiDachCommand | HoldemCommand): void {
+  private handleTienLenAction(room: Room, seat: Seat, command: TienLenCommand): { ok: true } | { ok: false; code: CasiloErrorCode } {
+    const table = room.table
+    if (!table || table.game !== 'tien-len') return { ok: false, code: 'wrong_phase' }
+    if (command.type === 'nextHand') {
+      if (table.state.phase !== 'handOver') return { ok: false, code: 'illegal_action' }
+      return this.applyAndStore(room, seat.role, { type: 'nextHand', deck: this.createTienLenDeck() })
+    }
+    return this.applyAndStore(room, seat.role, command)
+  }
+
+  private handleAction(socket: PvpSocket, matchId: string, seq: number, command: WireCommand): void {
     const membership = this.memberships.get(socket)
     if (!membership) return this.sendError(socket, 'not_in_room')
     const room = this.rooms.get(membership.code)
@@ -548,7 +598,9 @@ export class CasiloRoomEngine {
     if (target !== 'both' && target !== room.game) return this.sendError(socket, 'illegal_action')
     const result = room.game === 'xi-dach'
       ? this.handleXiDachAction(room, seat, command as XiDachCommand)
-      : this.handleHoldemAction(room, seat, command as HoldemCommand)
+      : room.game === 'holdem'
+        ? this.handleHoldemAction(room, seat, command as HoldemCommand)
+        : this.handleTienLenAction(room, seat, command as TienLenCommand)
     if (!result.ok) return this.sendError(socket, result.code)
     seat.lastSeq = seq
     this.afterStateChange(room)

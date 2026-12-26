@@ -279,7 +279,7 @@ describe('Casilô room engine — malicious, late and duplicated commands', () =
     const { engine, host, guest, opened, join, client } = setup({ maxRooms: 1, maxMessageBytes: 512, createDeck: decks(fixture('10S 7D', '9H 10C')) })
     const third = client()
     third.send({ v: 2, type: 'casilo_create', game: 'xi-dach' })
-    third.send({ v: 1, type: 'casilo_create', game: 'tien-len' })
+    third.send({ v: 1, type: 'casilo_create', game: 'chess' })
     third.send({ v: 1, type: 'casilo_create', game: 'xi-dach' })
     expect(errorCodes(third)).toEqual(['wrong_version', 'unsupported_game', 'server_busy'])
     const stranger = client()

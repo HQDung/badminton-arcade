@@ -150,7 +150,7 @@
     "x": 1.5,
     "z": 1.75
   },
-  "playable": false,
+  "playable": true,
   "role": "casilo-game-prop",
   "cells": [
     {

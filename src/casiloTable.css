@@ -256,3 +256,109 @@
 .he-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
 .he-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
 .he-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }
+
+/* Tiến lên board: opponent seat above, the trick in the middle, own 13-card
+   hand as selectable buttons at the bottom. Every button is at least 44 px. */
+.tl-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #2a5a4d;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at top, var(--xd-felt), var(--xd-felt-deep));
+}
+.tl-seat { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 11px; background: #0c2420cc; }
+.tl-seat-head { display: flex; align-items: baseline; gap: 8px; font-size: .86rem; flex-wrap: wrap; }
+.tl-seat-head strong { margin-right: auto; }
+.tl-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #3d6b5c;
+  color: var(--xd-gold);
+  font-size: .68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tl-chips { color: var(--xd-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-backs { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; min-height: 40px; }
+.tl-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 46px;
+  border-radius: 6px;
+  background: #f8f3e6;
+  color: #17222b;
+  border: 1px solid #c9bfa8;
+  box-shadow: 0 2px 0 #b8ad96;
+  font-weight: 800;
+  line-height: 1;
+  flex: none;
+}
+.tl-card[data-red] { color: #bb2331; }
+.tl-rank { font-size: .86rem; }
+.tl-suit { font-size: .96rem; margin-top: 1px; }
+.tl-card.tl-back {
+  background: repeating-linear-gradient(135deg, #7a2238 0 5px, #4a1324 5px 10px);
+  border-color: var(--xd-gold);
+  box-shadow: none;
+}
+.tl-middle { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
+.tl-info { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: .8rem; color: var(--xd-dim); font-variant-numeric: tabular-nums; }
+.tl-stake { color: var(--xd-gold); font-weight: 800; }
+.tl-trick { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; min-height: 56px; }
+.tl-trick-label { flex-basis: 100%; margin: 0; text-align: center; font-size: .78rem; color: var(--xd-dim); }
+.tl-trick-empty { margin: 0; font-size: .84rem; color: var(--xd-dim); text-align: center; }
+.tl-status { margin: 0; font-size: .95rem; font-weight: 700; color: var(--xd-text); }
+.tl-hint-line { margin: 0; font-size: .8rem; color: var(--xd-gold); }
+.tl-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #08201c;
+  border: 1px solid #2a5a4d;
+}
+.tl-result strong { color: var(--xd-gold); }
+.tl-result span { font-size: .82rem; color: var(--xd-dim); }
+.tl-own-hand { display: flex; flex-wrap: wrap; gap: 5px; }
+.casilo-table-dialog .tl-hand-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 44px;
+  height: 62px;
+  min-height: 62px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid #c9bfa8;
+  background: #f8f3e6;
+  color: #17222b;
+  box-shadow: 0 2px 0 #b8ad96;
+  font-weight: 800;
+  line-height: 1;
+  flex: none;
+}
+.casilo-table-dialog .tl-hand-card[data-red] { color: #bb2331; }
+.casilo-table-dialog .tl-hand-card:hover:not(:disabled) { background: #fffaf0; border-color: var(--xd-gold); }
+.casilo-table-dialog .tl-hand-card[aria-pressed="true"] {
+  transform: translateY(-8px);
+  background: #fff4d6;
+  border-color: var(--xd-gold);
+  box-shadow: 0 0 0 2px var(--xd-gold);
+  opacity: 1;
+}
+.casilo-table-dialog .tl-hand-card:disabled { opacity: .72; }
+.tl-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.tl-actions > button { flex: 1 1 96px; }
+.tl-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-footer button { flex: 1 1 auto; }
+.tl-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
+.tl-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
+.tl-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }

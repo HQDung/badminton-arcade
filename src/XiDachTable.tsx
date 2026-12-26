@@ -238,8 +238,8 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
     setStatus({ state: 'connecting' })
     connection.current = connectCasilo(request, {
       view: (next) => {
-        // This table only ever runs Xì dách rooms; the protocol also carries Hold'em views.
-        if ('yourHand' in next.view) setSeat({ ...next, view: next.view })
+        // This table only ever runs Xì dách rooms; the protocol also carries other games' views.
+        if ('yourScore' in next.view) setSeat({ ...next, view: next.view })
         setNotice('')
       },
       status: (next) => { setStatus(next) },

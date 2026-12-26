@@ -3,6 +3,7 @@ import {
   applyXiDach, newXiDachState, xiDachView,
 } from '../casiloXiDach'
 import { applyHoldem, freshHoldemDeck, holdemView, newHoldemMatch } from '../casiloHoldem'
+import { applyTienLen, freshTienLenDeck, newTienLenMatch, tienLenView, type TienLenCard } from '../casiloTienLen'
 import {
   CASILO_GAME, CASILO_MAX_MESSAGE_BYTES, CASILO_PROTOCOL_VERSION, isValidCasiloCode, normalizeCasiloCode,
   parseCasiloClientMessage, parseCasiloServerMessage, type CasiloSeatInfo, type CasiloServerMessage,
@@ -59,8 +60,9 @@ describe('Casilô session protocol — client messages', () => {
     expect(code('x'.repeat(CASILO_MAX_MESSAGE_BYTES + 1))).toBe('invalid_message')
     expect(code(JSON.stringify({ ...create, v: 2 }))).toBe('wrong_version')
     expect(code(JSON.stringify({ ...create, v: undefined }))).toBe('wrong_version')
-    expect(code(JSON.stringify({ ...create, game: 'tien-len' }))).toBe('unsupported_game')
+    expect(code(JSON.stringify({ ...create, game: 'chess' }))).toBe('unsupported_game')
     expect(code(JSON.stringify({ ...create, game: 'holdem' }))).toBe('ok')
+    expect(code(JSON.stringify({ ...create, game: 'tien-len' }))).toBe('ok')
     expect(code(JSON.stringify({ ...join, game: 'chess' }))).toBe('unsupported_game')
     // I, O, 0 and 1 are not in the room-code alphabet.
     for (const bad of ['abc', 'abcde', 'ABCDE', 'ab0d', 'I234', 'O234']) {
@@ -215,5 +217,112 @@ describe('Casilô session protocol — Hold’em game and views', () => {
     expect(bad({ view: { ...view, result: { outcome: 'split', reason: 'fold', potTotal: 8, awarded: { player: 4, dealer: 4 }, foldedBy: 'boss' } } })).toBe(false)
     expect(bad({ view: { ...view, result: { outcome: 'split', reason: 'showdown', potTotal: 8, awarded: { player: 4, dealer: 4 }, foldedBy: null } } })).toBe(true)
     expect(bad({ view: { ...view, matchEndReason: 'timeout' } })).toBe(false)
+  })
+})
+
+describe('Casilô session protocol — Tiến lên game and views', () => {
+  const tlCard = (rank: number, suit: number): TienLenCard => ({ rank, suit })
+  const tienLenViewFixture = () => {
+    const state = newTienLenMatch(freshTienLenDeck())
+    return tienLenView(state, 'player')
+  }
+  const seats = [
+    { seat: 0, role: 'player', connected: true, rematch: false },
+    { seat: 1, role: 'dealer', connected: true, rematch: false },
+  ]
+  const roundTrip = (message: unknown) => parseCasiloServerMessage(JSON.stringify(message))
+
+  it('parses Tiến lên create, join, play and pass with a validated card list', () => {
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_create', game: 'tien-len' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_create', game: 'tien-len' },
+    })
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_join', game: 'tien-len', code: 'b3ef' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_join', game: 'tien-len', code: 'B3EF' },
+    })
+    const command = (action: object) => parseCasiloClientMessage(JSON.stringify({
+      v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action,
+    }))
+    expect(command({ type: 'pass' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'pass' } } })
+    expect(command({ type: 'nextHand' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'nextHand' } } })
+    const cards = [tlCard(3, 0), tlCard(4, 0), tlCard(5, 1)]
+    expect(command({ type: 'play', cards })).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'play', cards } },
+    })
+    // Thirteen cards is the maximum a Tiến lên play may name.
+    const thirteen = Array.from({ length: 13 }, (_, index) => tlCard(index + 1, 0))
+    expect(command({ type: 'play', cards: thirteen }).ok).toBe(true)
+    // Empty, oversized, duplicated, out-of-range or non-card lists are refused.
+    expect(command({ type: 'play', cards: [] }).ok).toBe(false)
+    expect(command({ type: 'play', cards: [...thirteen, tlCard(2, 3)] }).ok).toBe(false)
+    expect(command({ type: 'play', cards: [tlCard(3, 0), tlCard(3, 0)] }).ok).toBe(false)
+    expect(command({ type: 'play', cards: [tlCard(14, 0)] }).ok).toBe(false)
+    expect(command({ type: 'play', cards: [tlCard(3, 4)] }).ok).toBe(false)
+    expect(command({ type: 'play', cards: [{ rank: 3 }] }).ok).toBe(false)
+    expect(command({ type: 'play', cards: '3S' }).ok).toBe(false)
+    expect(command({ type: 'play' }).ok).toBe(false)
+    // The other games' vocabularies still parse to their own shapes.
+    expect(command({ type: 'hit' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'hit' } } })
+    expect(command({ type: 'fold' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'fold' } } })
+  })
+
+  it('accepts Tiến lên joined and view frames only with a Tiến lên view under the Tiến lên game', () => {
+    const view = tienLenViewFixture()
+    const joined = {
+      v: 1, type: 'casilo_joined', game: 'tien-len', code: 'ABCD', seat: 0, role: 'player', reconnectToken: 'tok-1234',
+      matchId: 'm1', serverSeq: 2, players: seats, view,
+    }
+    expect(roundTrip(joined)).toEqual({ ok: true, value: joined })
+    const shown = { v: 1, type: 'casilo_view', game: 'tien-len', matchId: 'm1', serverSeq: 3, view, players: seats }
+    expect(roundTrip(shown)).toEqual({ ok: true, value: shown })
+    // A Tiến lên view under another game (or another game's view under Tiến lên) is rejected.
+    expect(roundTrip({ ...shown, game: 'xi-dach' }).ok).toBe(false)
+    expect(roundTrip({ ...shown, game: 'holdem' }).ok).toBe(false)
+    const holdem = newHoldemMatch(freshHoldemDeck())
+    expect(roundTrip({ ...shown, view: holdemView(holdem, 'player') }).ok).toBe(false)
+    // A settled view with the reveal and a trick-carrying view both round-trip.
+    const played = applyTienLen(newTienLenMatch(freshTienLenDeck()), 'player', { type: 'play', cards: [{ rank: 3, suit: 0 }] })
+    if (!played.ok) {
+      // The player may not hold 3♠ for this shuffle: use the view fixture's own legal opening instead.
+      expect(roundTrip(shown).ok).toBe(true)
+    } else {
+      const afterPlay = tienLenView(played.state, 'dealer')
+      expect(afterPlay.trick).not.toBeNull()
+      expect(roundTrip({ ...shown, view: afterPlay }).ok).toBe(true)
+    }
+  })
+
+  it('rejects malformed Tiến lên views', () => {
+    const view = tienLenViewFixture()
+    const shown = { v: 1, type: 'casilo_view', game: 'tien-len', matchId: 'm1', serverSeq: 3, view, players: seats }
+    const bad = (patch: Record<string, unknown>) => roundTrip({ ...shown, ...patch }).ok
+    const set = (patch: Record<string, unknown>) => bad({ view: { ...view, ...patch } })
+    expect(bad({})).toBe(true)
+    expect(set({ you: 'spectator' })).toBe(false)
+    expect(set({ phase: 'dealing' })).toBe(false)
+    expect(set({ turn: 'banker' })).toBe(false)
+    expect(set({ handNumber: 0 })).toBe(false)
+    expect(set({ chips: { player: 100 } })).toBe(false)
+    expect(set({ stake: -1 })).toBe(false)
+    expect(set({ yourHand: Array.from({ length: 14 }, (_, index) => ({ rank: (index % 13) + 1, suit: 0 })) })).toBe(false)
+    expect(set({ yourHand: [{ rank: 14, suit: 0 }] })).toBe(false)
+    expect(set({ opponentCards: 14 })).toBe(false)
+    expect(set({ opponentCards: -1 })).toBe(false)
+    expect(set({ trick: { cards: [], kind: 'single', length: 1, high: 0, by: 'player' } })).toBe(false)
+    expect(set({ trick: { cards: [tlCard(3, 0)], kind: 'royal', length: 1, high: 0, by: 'player' } })).toBe(false)
+    expect(set({ trick: { cards: [tlCard(3, 0)], kind: 'single', length: 1, high: 99, by: 'player' } })).toBe(false)
+    expect(set({ trick: { cards: [tlCard(3, 0)], kind: 'single', length: 1, high: 0, by: 'boss' } })).toBe(false)
+    expect(set({ trick: { cards: [tlCard(3, 0)], kind: 'single', length: 1, high: 0, by: 'player' } })).toBe(true)
+    expect(set({ trick: { cards: [{ rank: 3, suit: 9 }], kind: 'single', length: 1, high: 0, by: 'player' } })).toBe(false)
+    expect(set({ opening: 'yes' })).toBe(false)
+    expect(set({ openingCard: { rank: 4, suit: 0 } })).toBe(false)
+    expect(set({ legal: ['fold'] })).toBe(false)
+    expect(set({ legal: ['play', 'pass'] })).toBe(true)
+    expect(set({ result: { winner: 'player', stake: 25, loserCards: 14 } })).toBe(false)
+    expect(set({ result: { winner: 'player', stake: 25, loserCards: 13 } })).toBe(true)
+    expect(set({ reveal: { player: [], dealer: [] } })).toBe(true)
+    expect(set({ reveal: { player: 'none', dealer: [] } })).toBe(false)
+    expect(set({ winner: 'boss' })).toBe(false)
+    expect(set({ matchEndReason: 'timeout' })).toBe(false)
+    expect(set({ matchEndReason: 'forfeit' })).toBe(true)
   })
 })
