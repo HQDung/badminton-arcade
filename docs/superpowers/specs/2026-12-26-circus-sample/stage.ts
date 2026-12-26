@@ -33,6 +33,9 @@ export type Stage = {
   showRing(done: () => void): void
   setMood(mood: Mood): void
   gasp(): void
+  /** Shuts the curtain, lets `behind` change the stage, and opens it again. */ redraw(behind: () => void, done: () => void): void
+  /** The stars over the arch, one after the other; 0 takes them away. */ showStars(earned: number): void
+  /** The clock the crowd claps by. */ readonly clock: number
   setBulbs(lit: number): void
   follow(x: number, y: number): void
   keepLit(meshes: readonly AbstractMesh[]): void
@@ -161,9 +164,9 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     skyDome.material = material; skyDome.hasVertexAlpha = false; skyDome.parent = outside; skyDome.applyFog = false
   }
   // Stars, and a thin moon over the flag.
-  const stars = Array.from({ length: 70 }, (_, i): [number, number, number] => { const a = Math.PI + (own(i, 2) - 0.5) * 1.5, h = 24 + own(i, 3) * 52; return [Math.sin(a) * 74, h, Math.cos(a) * 60] })
+  const nightSky = Array.from({ length: 70 }, (_, i): [number, number, number] => { const a = Math.PI + (own(i, 2) - 0.5) * 1.5, h = 24 + own(i, 3) * 52; return [Math.sin(a) * 74, h, Math.cos(a) * 60] })
   const starPaint = paint('star', '#fff1d8', 1)
-  many(lay('stars', [spun('#ffffff', [[0, -0.13], [0.13, 0], [0, 0.13]], 0, 0, 0, 8)], outside, starPaint), matricesAt(stars))
+  many(lay('stars', [spun('#ffffff', [[0, -0.13], [0.13, 0], [0, 0.13]], 0, 0, 0, 8)], outside, starPaint), matricesAt(nightSky))
   still(lay('moon', [{ hex: '#ffffff', shape: sheetData((u, v) => { const a = (v - 0.5) * 3.1 - 0.5, wide = Math.cos((v - 0.5) * Math.PI) * 1.15; return [13 - Math.cos(a) * (3.4 - wide * u), 43 - Math.sin(a) * (3.4 - wide * u), -62] }, 4, 24, 0.02) }], outside, paint('moon', '#ffe9c0', 1)))
   // Small flags on two lines, from the pole down to the lamps.
   const lines = [-1, 1].flatMap((s) => Array.from({ length: 15 }, (_, i): Piece => {
@@ -224,6 +227,12 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
   const mind: Mind = { time: 0, clap: 0, hush: 0, burst: 0, gasp: 0, sinceBurst: 9 }
 
   // The ten bulbs that count.
+  const starGold = Color3.FromHexString('#ffc94a'), starDim = Color3.FromHexString('#4a2440')
+  const stars = kit.stars().map(({ at, shape }, i) => {
+    const gold = paint('star over the arch ' + i, '#ffffff'), mesh = lay('star over the arch', [{ hex: '#ffffff', shape }], inside, gold)
+    mesh.position.set(...at); mesh.setEnabled(false)
+    return { mesh, paint: gold, age: -99 }
+  })
   const bulbs = kit.bulbSpots().map(([x, y, z], i) => {
     const glass = paint('bulb ' + i, '#7a5a55'), mesh = lay('bulb', kit.bulbGlass(), inside, glass)
     mesh.position.set(x, y, z)
@@ -287,7 +296,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
   scene.setRenderingAutoClearDepthStencil(1, false)
   scene.onBeforeRenderingGroupObservable.add(({ renderingGroupId }) => { if (renderingGroupId === 0) light(...house); else if (renderingGroupId === 1) light(1, 1, 1); else light(0.8, 0.8, 0.8) })
 
-  let mood: Mood = 'watch', gaspLeft = 0, view: 'tent' | 'ring' = 'tent', back = 0, backWanted = 0, passage = 0, passed: (() => void) | null = null, time = 0, level = 0.62
+  let mood: Mood = 'watch', gaspLeft = 0, view: 'tent' | 'ring' = 'tent', back = 0, backWanted = 0, passage = 0, passed: (() => void) | null = null, behindVeil: (() => void) | null = null, time = 0, level = 0.62
   const near = (value: number, to: number, seconds: number, speed = 7) => value + (to - value) * (1 - Math.exp(-seconds * speed))
   const levels: Record<Mood, number> = { watch: 0.6, clap: 0.72, hush: 0.055, burst: 1 }
 
@@ -314,8 +323,11 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
   showOnly('tent')
   return {
     scene, camera, geometry,
-    showTent() { showOnly('tent'); passage = 0; passed = null; veil.setEnabled(false) },
-    showRing(done) { passed = done; passage = 1e-3 },
+    get clock() { return time },
+    showTent() { showOnly('tent'); passage = 0; passed = behindVeil = null; veil.setEnabled(false) },
+    showRing(done) { if (passed) return; passed = done; behindVeil = () => showOnly('ring'); passage = 1e-3 },
+    redraw(behind, done) { if (passed) return; passed = done; behindVeil = behind; passage = 0.75 },
+    showStars(earned) { stars.forEach((star, i) => { star.age = earned ? -i * 0.32 : -99; star.mesh.setEnabled(false); star.paint.diffuseColor.copyFrom(i < earned ? starGold : starDim); star.paint.diffuseColor.scaleToRef(i < earned ? 0.45 : 0.1, star.paint.emissiveColor) }) },
     setMood(next) {
       if (next === 'burst' && mood !== 'burst') { mind.sinceBurst = 0; throwPaper() }
       mood = next
@@ -381,6 +393,14 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
           bulb.halo.alpha = 0.85 * glow
           bulb.mesh.scaling.setAll(1 + 0.35 * Math.sin(Math.PI * Math.min(1, bulb.lit)))
         }
+        for (const star of stars) {
+          star.age += seconds
+          if (star.age <= 0 || star.age > 1.2) continue
+          const k = Math.min(1, star.age / 0.5)
+          star.mesh.setEnabled(true)
+          star.mesh.scaling.setAll(k < 1 ? k * (1 + 0.6 * Math.sin(k * Math.PI)) : 1)
+          star.mesh.rotation.y = calm ? 0 : (1 - k) * 2.4
+        }
         const flying = paper.left > 0
         scraps.setEnabled(flying)
         if (flying) { writePaper(paper, seconds); scraps.thinInstanceBufferUpdated('matrix') }
@@ -388,10 +408,10 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
       // --- through the door ---
       if (passed) {
         passage += seconds
-        if (view === 'tent' && passage > 0.75) veil.setEnabled(true)
-        const shut = view === 'tent' ? ease(Math.min(1, Math.max(0, (passage - 0.75) / 0.45))) : 1 - ease(Math.min(1, Math.max(0, (passage - 1.35) / 0.9)))
+        if (passage > 0.75) veil.setEnabled(true)
+        const shut = behindVeil ? ease(Math.min(1, Math.max(0, (passage - 0.75) / 0.45))) : 1 - ease(Math.min(1, Math.max(0, (passage - 1.35) / 0.9)))
         for (const { mesh, s } of drapes) mesh.position.x = s * (1 - shut) * 4.6
-        if (view === 'tent' && passage > 1.25) showOnly('ring')
+        if (behindVeil && passage > 1.25) { behindVeil(); behindVeil = null }
         if (passage > 2.3) { const done = passed; passed = null; veil.setEnabled(false); done() }
       }
       frameCamera()

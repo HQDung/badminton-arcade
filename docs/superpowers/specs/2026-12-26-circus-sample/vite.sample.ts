@@ -26,7 +26,8 @@ const onePage: Plugin = {
       html = html.replace(/<script type="module"[^>]*><\/script>/, '').replace('</body>', () => `<script type="module">${file.code.replaceAll('</script', '<\\/script').replace(/__VITE_PRELOAD__\w*/g, 'void 0')}</script>\n</body>`)
       delete bundle[name]
     }
-    page.source = html
+    // Shader texts end some lines with blanks, which `git diff --check` refuses.
+    page.source = html.replace(/[ \t]+$/gm, '')
     page.fileName = '2026-12-26-circus-prototype.html'
   },
 }

@@ -8,7 +8,9 @@ export type Crowd = {
   left: Float32Array
   right: Float32Array
 }
-/** How far the crowd is in each mood, 0 to 1, and the seconds since the last start and the last burst. */
+/** Everyone claps this often, and the hands meet a quarter of the way in. */
+export const clapsPerSecond = 2
+/** How far the crowd is in each mood, 0 to 1, and the seconds since the start and since the last burst. */
 export type Mind = { time: number; clap: number; hush: number; burst: number; gasp: number; sinceBurst: number }
 export type Paper = { n: number; at: Float32Array; speed: Float32Array; turn: Float32Array; matrices: Float32Array; left: number }
 
@@ -36,7 +38,7 @@ export function writeCrowd({ n, at, body, left, right }: Crowd, mind: Mind) {
     const up = mind.burst * Math.min(1, Math.max(0, (mind.sinceBurst - own * 0.4) * 5))
     const bounce = up * Math.abs(Math.sin(mind.time * (6.2 + own * 1.6) + own * 9)) * 0.09
     const sway = Math.sin(mind.time * (0.9 + own * 0.5) + own * 20) * 0.03 * still
-    const beat = Math.sin(mind.time * Math.PI * 4)
+    const beat = Math.sin(mind.time * Math.PI * 2 * clapsPerSecond)
     const lean = mind.hush * 0.14 * (1 - up) - mind.gasp * 0.2 + mind.clap * beat * 0.02
     Quaternion.RotationYawPitchRollToRef(at[k + 3] + sway, lean, sway * 0.8 + up * Math.sin(mind.time * 5 + own * 12) * 0.05, turn)
     place.set(at[k], at[k + 1] + up * 0.25 + bounce, at[k + 2])

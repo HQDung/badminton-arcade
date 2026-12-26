@@ -4,6 +4,7 @@ import { bar, pebble, spun } from '../../../../src/itemShapes'
 import { shade, type Piece } from '../../../../src/peopleShapes'
 import { placed, ringData, type Ring, type Shape } from '../../../../src/roundShapes'
 import { sheetData } from '../../../../src/sceneryShapes'
+import { cutData } from '../../../../src/squareShapes'
 
 export const coral = '#c8503f', cream = '#f6ead2', velvet = '#8f2f3a', gold = '#e7b04e', sand = '#dba765', plum = '#4b2a44'
 const tau = Math.PI * 2
@@ -173,6 +174,11 @@ export function archPieces(): Piece[] {
 }
 export function bulbSpots(): [number, number, number][] {
   return Array.from({ length: 10 }, (_, i) => { const a = Math.PI * (1 - (i + 0.5) / 10); return [Math.cos(a) * arch.r, arch.y + Math.sin(a) * arch.r, arch.z + 0.27] })
+}
+/** A plump star over the arch: gold when it is earned, plum when it is not. */
+export function stars(): { at: [number, number, number]; shape: Shape }[] {
+  const outline = Array.from({ length: 10 }, (_, i): [number, number] => { const a = Math.PI / 2 + i / 10 * tau, k = i % 2 ? 0.27 : 0.5; return [Math.cos(a) * k, Math.sin(a) * k] })
+  return [-1, 0, 1].map((i) => ({ at: [i * 1.3, arch.y + arch.r + (i ? 0.75 : 1.15), arch.z + 0.4], shape: cutData(outline, 0.2, 0.07) }))
 }
 export const bulbGlass = (): Piece[] => [pebble('#ffffff', 0, 0, 0, 0.27, 0.27, 0.22, undefined, 16)]
 /** A lamp of the show: a turned can with a lens, looking down its own -y. */

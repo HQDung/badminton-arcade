@@ -1,6 +1,6 @@
 // The trapeze act as one sees it: two bars, the acrobat and the partner, all placed from the rules' own numbers.
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Appearance } from '../../../../src/characterAppearance'
 import { netHeight, netPieces, rig, rigPieces, trapezeBar, trapezePieces } from './kit'
@@ -8,7 +8,7 @@ import { makePerformer, size, type Performer, type Pose } from './performer'
 import type { Stage } from './stage'
 import { angleOf, fallTime, flightTime, offBeat, periodOf, somersaultTime, windowOf, type Trapeze } from './trapeze'
 
-export type Act = { update(t: Trapeze, seconds: number): void; at: Vector3 }
+export type Act = { update(t: Trapeze, seconds: number): void; /** Back to the first swing, with the partner on the floor. */ reset(): void; at: Vector3 }
 
 // Poses: [out, up, ahead] for an arm, [apart, up, ahead] for a foot.
 const hang: Pose = { arm: [0.26, 0.55, 0.8], foot: [0.08, 0, -0.02], head: [0, 0.12] }
@@ -60,14 +60,33 @@ export async function makeAct(stage: Stage, look: Appearance): Promise<Act> {
   /** Puts the body so that its hands are at `out`. */
   const byHands = (who: Performer, out: Vector3) => { who.hands.rotateByQuaternionToRef(who.root.rotationQuaternion!, world); who.root.position.copyFrom(out).subtractInPlace(world) }
   const facing = (side: number) => side < 0 ? -Math.PI / 2 : Math.PI / 2
-  const landing = (0.25 + 0.75 * 0.35) * 0.72, wait = 0.42
-  let time = 0, leftBeat = 0, leftSwing = 0, was: Trapeze['phase'] = 'swing', hung = 0, partnerSide = 1, seen = -1
+  const landing = drawnAngle((0.25 + 0.75 * 0.35) * 0.72), wait = 0.42
+  let time = 0, leftBeat = 0, leftSwing = 0, was: Trapeze['phase'] = 'swing', hung = 0, partnerSide = 1, starCut = false, partnerCut = false
+
+  /** Where a body was last seen. When the movement changes, what is left between the old place and the new one melts away. */
+  const joinOf = (who: Performer) => ({ who, seen: false, place: new Vector3(), way: new Quaternion(), gap: new Vector3(), spin: Quaternion.Identity() })
+  const joins = [joinOf(star), joinOf(partner)], none = Quaternion.Identity(), back = new Quaternion()
+  function join(j: (typeof joins)[number], cut: boolean, seconds: number) {
+    const { position } = j.who.root, way = j.who.root.rotationQuaternion!
+    if (cut && j.seen) {
+      j.place.subtractToRef(position, j.gap)
+      Quaternion.InverseToRef(way, back)
+      j.way.multiplyToRef(back, j.spin)
+    }
+    const k = Math.exp(-seconds * 9)
+    j.gap.scaleInPlace(k)
+    Quaternion.SlerpToRef(none, j.spin, k, j.spin)
+    position.addInPlace(j.gap)
+    j.spin.multiplyToRef(way, way)
+    j.place.copyFrom(position); j.way.copyFrom(way); j.seen = true
+  }
 
   function placeStar(t: Trapeze, seconds: number) {
     const bar = barOf(t.side), other = barOf(-t.side)
     if (t.phase !== was) {
       if (t.phase === 'flight' || t.phase === 'somersault' || t.phase === 'fall') { leftSwing = bar.angle; leftBeat = time; from.copyFrom(at) }
       was = t.phase
+      starCut = true
     }
     if (t.phase === 'swing') {
       bar.angle = drawnAngle(angleOf(t))
@@ -109,18 +128,19 @@ export async function makeAct(stage: Stage, look: Appearance): Promise<Act> {
       Vector3.LerpToRef(star.root.position, spot, lead, star.root.position)
       at.copyFrom(hold)
     } else if (t.phase === 'fall') {
-      const s = t.at, side = t.side, x = from.x * 0.55
+      const s = t.at, side = t.side, x = from.x * (1 - 0.45 * clamp(s / 0.62))
       const ground = netHeight - 0.16
-      const drop = 0.62, hops = [[drop, 0.62, 0.55], [drop + 0.62, 0.42, 0.22]] as const
+      const drop = 0.62, hops = [[drop, 0.5, 0.5], [drop + 0.5, 0.33, 0.2]] as const, bow = 1.45, climb = 1.78
       let y = ground, roll = 0, pose: Pose = tumbling, yaw = facing(side)
       if (s < drop) { const k = s / drop; y = from.y - 0.8 * size + (ground - from.y + 0.8 * size) * k * k; roll = side * k * 1.35; star.mood('miss') } else {
+        if (s - seconds < drop) starCut = true
         yaw = Math.PI
         const hop = hops.find(([start, long]) => s >= start && s < start + long)
         if (hop) { const k = (s - hop[0]) / hop[1]; y = ground + Math.sin(k * Math.PI) * hop[2]; roll = hop === hops[0] ? side * 1.35 * (1 - ease(k * 1.3)) : 0; pose = hop === hops[0] ? tumbling : standing } else pose = bowing
       }
-      const back = ease((s - 2.0) / (fallTime - 2.0)), begin = barAt(-1, 0.18, to)
+      const back = ease((s - climb) / (fallTime - climb)), begin = barAt(-1, 0.18, to)
       star.pose(back > 0 ? hang : pose, seconds, 13)
-      star.turn(roll * (1 - back) + (0.18 + lean) * back, yaw + (facing(-1) - yaw) * back, pose === bowing && !back ? -0.55 : 0)
+      star.turn(roll * (1 - back) + (0.18 + lean) * back, yaw + (facing(-1) - yaw) * back, -0.5 * ease((s - bow) / 0.18) * (1 - back))
       const from0 = star.root.position.set(x, y, 0)
       if (back > 0) { spot.copyFrom(from0); byHands(star, begin); Vector3.LerpToRef(spot, star.root.position, back, star.root.position); star.root.position.y += Math.sin(back * Math.PI) * 0.5; barOf(-1).angle += (0.18 - barOf(-1).angle) * back; star.mood('normal') }
       at.set(star.root.position.x, star.root.position.y + 0.9, 0)
@@ -128,11 +148,11 @@ export async function makeAct(stage: Stage, look: Appearance): Promise<Act> {
   }
   function placePartner(t: Trapeze, seconds: number) {
     if (t.phase === 'won') return
-    if (t.phase !== 'somersault' && t.phase !== 'fall') partnerSide = -t.side
-    if (t.phase === 'fall') partnerSide = 1
+    // Changing to the other bar goes by way of the floor.
+    const wanted = t.phase === 'somersault' ? partnerSide : t.phase === 'fall' ? 1 : -t.side, crossing = wanted !== partnerSide && hung > 0.02
+    if (wanted !== partnerSide && !crossing) { partnerSide = wanted; partnerCut = true }
     // While the first nine bulbs are lit one by one they watch from below; then a rope takes them up.
-    hung += ((t.section === 'breath' ? 1 : 0) - hung) * Math.min(1, seconds * 3.2)
-    if (t.section === 'breath' && hung > 0.995) hung = 1
+    hung = clamp(hung + (t.section === 'breath' && !crossing ? seconds / 0.95 : -seconds / 0.7))
     const side = partnerSide, bar = barOf(side)
     if (t.section === 'breath') {
       const beat = t.phase === 'somersault' ? t.at / somersaultTime : t.phase === 'swing' ? t.at / periodOf(t) : 0
@@ -141,9 +161,8 @@ export async function makeAct(stage: Stage, look: Appearance): Promise<Act> {
     }
     const reach = t.phase === 'somersault' && t.at > somersaultTime * 0.45
     partner.pose(hung > 0.6 ? reach ? kneeReach : kneeHang : watching, seconds, 8)
-    if (seen !== t.beats) seen = t.beats
     const up = ease(hung)
-    partner.turn(up * (Math.PI - side * bar.angle), up > 0.5 ? facing(-side) : Math.PI + 0.35 * side)
+    partner.turn(up * (Math.PI - side * bar.angle), Math.PI + side * (0.35 + (Math.PI / 2 - 0.35) * up))
     barAt(side, bar.angle, hold)
     // The crook of the knees lies over the bar.
     world.set(0, 0.27 * size, 0).rotateByQuaternionToRef(partner.root.rotationQuaternion!, world)
@@ -194,10 +213,19 @@ export async function makeAct(stage: Stage, look: Appearance): Promise<Act> {
 
   return {
     at,
+    reset() {
+      hung = 0; partnerSide = 1; was = 'swing'
+      for (const bar of bars) bar.angle = 0
+      for (const j of joins) { j.seen = false; j.gap.setAll(0); j.spin.copyFrom(none) }
+    },
     update(t, seconds) {
       time += seconds
-      if (t.phase === 'won') placeWon(t, seconds)
-      else { placePartner(t, seconds); placeStar(t, seconds) }
+      if (t.phase === 'won') {
+        if (was !== 'won') { was = 'won'; starCut = true }
+        placeWon(t, seconds)
+      } else { placePartner(t, seconds); placeStar(t, seconds) }
+      join(joins[0], starCut, seconds); join(joins[1], partnerCut, seconds)
+      starCut = partnerCut = false
       for (const bar of bars) {
         bar.pivot.rotation.z = -bar.side * bar.angle
         // The bar in hand shines when it is time to let go.

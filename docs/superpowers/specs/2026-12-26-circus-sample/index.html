@@ -11,6 +11,11 @@ canvas{display:block;width:100vw;height:100dvh;touch-action:none;outline:0;user-
 .round{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#4a1f3dcc;color:#fff3dc;display:grid;place-items:center;touch-action:manipulation}
 .round svg{width:24px;height:24px}
 .round:focus-visible{outline:3px solid #ffd45c;outline-offset:2px}
+#mute{left:auto;right:12px}
+#mute .off,#mute[aria-pressed=true] .on{display:none}
+#mute[aria-pressed=true] .off{display:inline}
+#again{top:auto;left:50%;bottom:calc(5vh + env(safe-area-inset-bottom));width:64px;height:64px;margin-left:-32px;background:#c8472f}
+#again svg{width:34px;height:34px}
 #hand{position:fixed;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));width:92px;margin-left:-34px;opacity:0;pointer-events:none;transition:opacity .4s,transform .18s;transform:translateY(-16px) rotate(-8deg);filter:drop-shadow(0 6px 10px #2a102688)}
 #hand.on{opacity:1}
 #hand.down{transform:translateY(0) rotate(-8deg) scale(.92)}
@@ -19,12 +24,14 @@ canvas{display:block;width:100vw;height:100dvh;touch-action:none;outline:0;user-
 </style>
 </head>
 <body>
-<canvas aria-label="Rạp xiếc. Chạm để vào."></canvas>
+<canvas tabindex="0" aria-label="Rạp xiếc. Chạm hoặc nhấn phím cách để vào, giữ để đu, thả để bay."></canvas>
 <svg id="hand" viewBox="0 0 92 112" aria-hidden="true">
 <circle class="ring" cx="35" cy="22" r="19" fill="none" stroke="#ffd45c" stroke-width="5"/>
 <path fill="#fffaf0" stroke="#5a2a44" stroke-width="3" stroke-linejoin="round" d="M27 24a8 8 0 0 1 16 0v31c1-5 13-5 14 2 2-5 13-4 14 3 3-4 12-2 12 5v19c0 16-10 26-26 26H48c-9 0-14-4-19-11L12 76c-5-7 4-14 10-9l5 5z"/>
 </svg>
 <button id="back" class="round" hidden aria-label="Quay lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></button>
+<button id="mute" class="round" hidden aria-pressed="false" aria-label="Tắt tiếng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M4 9.5v5h3.2l4.8 4v-13l-4.8 4z"/><path class="on" d="M15.6 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+<button id="again" class="round" hidden aria-label="Diễn lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5L19.5 9"/><path d="M19.8 4v5h-5"/></svg></button>
 <script type="module" src="./main.ts"></script>
 </body>
 </html>
