@@ -74,6 +74,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Calm at the gate:** no hunt for 25 seconds after coming in and nobody races the car for 15. At most two animals run beside a car at once; the others graze and only step out of its way.
 - **One hunt for show in each quiet while:** about 7 seconds in, a single predator goes for the car with every sound and gesture. The car takes no scratch, no push, no spin, no snow and no slowing down (`mock`; `stepSafari` puts the car back as it was). Never on foot.
 - **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one takes no harm for 35 seconds.
+- **Three cars, one feel** (`cars`): jeep, buggy and volt steer alike and cruise at 9, 9.5 and 10. The dearer two are clearly faster only while a key is held or the stick is pushed (`rush`: 9.9, 11.5, 13.5).
 - **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
 - The two round buttons for changing cars carry no key letters; the Y and X keys still work.
 
@@ -84,6 +85,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
 - **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
 - **Show it on both maps:** add the place and its lane to `src/cityPlaces.ts`, its colour to `src/cityPlaceArt.ts`, and a 3D item from `scripts/map-items` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).
+- **Walk the way the map draws:** a trip picked on the map goes along the middle of the streets, turning where the map's line turns, never across a lot (`tripRoute` in `src/streetTrip.ts`, corners from `src/cityPlaces.ts`). A new place gets its lane there, and `src/streetTrip.test.ts` walks every pair of places.
 - **Resolving conflicts:** the layout on `main` wins. A branch cut before the grid still has old coordinates; move its feature to a lot even where Git reports no conflict. Do not bring back the removed stage (`san-khau`), sports corner (`the-thao`), vegetable garden (`vuon-rau`), market (`cho`) or food street (`am-thuc`), nor their stops, solids or tests.
 - **For PR 73:** the stage was centred on `(-97, 38.58)`, now free lots 6 and 7. `concertSolids` and `concertAudience` hold hard-coded coordinates, so they must move with `concertStageAnchor`. Drop that branch's changes to the market and food street.
 

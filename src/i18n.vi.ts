@@ -704,8 +704,7 @@ export const vi: Copy = {
       ride: {
         foot: { name: 'Đi bộ', note: 'Trốn nhờ xe đậu ven đường' },
         jeep: { name: 'Jeep cũ', note: 'Thoáng, dễ ngắm thú' },
-        buggy: { name: 'Xe địa hình', note: 'Chạy nhanh hơn mọi thú dữ' },
-        truck: { name: 'Xe bọc thép', note: 'Thép dày, rất bền, húc không lay' },
+        buggy: { name: 'Xe địa hình', note: 'Bền, bị húc không lay' },
         volt: { name: 'Xe điện Volt', note: 'Bền nhất, lại chích điện cù lét thú' },
       },
       good: {

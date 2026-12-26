@@ -52,7 +52,6 @@ export const safariModelUrls: Record<SafariModel, string> = {
   tegiac: new URL('./assets/safari/soft/tegiac.glb', import.meta.url).href,
   tete: new URL('./assets/safari/soft/tete.glb', import.meta.url).href,
   trau: new URL('./assets/safari/soft/trau.glb', import.meta.url).href,
-  truck: new URL('./assets/safari/soft/truck.glb', import.meta.url).href,
   vang: new URL('./assets/safari/soft/vang.glb', import.meta.url).href,
   voi: new URL('./assets/safari/soft/voi.glb', import.meta.url).href,
   volt: new URL('./assets/safari/soft/volt.glb', import.meta.url).href,

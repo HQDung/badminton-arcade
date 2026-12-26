@@ -2658,7 +2658,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
