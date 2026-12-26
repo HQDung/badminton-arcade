@@ -33,6 +33,7 @@ export type Stage = {
   readonly view: View
   /** Shuts the velvet, lets `behind` change the stage, and opens it on `view`. */
   through(view: View, behind: () => void, done: () => void): void
+  /** The velvet is on its way. */ readonly passing: boolean
   setMood(mood: Mood): void
   gasp(): void
   /** The stars over the arch, one after the other; 0 takes them away. */ showStars(earned: number): void
@@ -167,7 +168,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
   const stars = kit.stars().map(({ at, shape }, i) => {
     const gold = paint('star over the arch ' + i, '#ffffff'), mesh = lay('star over the arch', [{ hex: '#ffffff', shape }], inside, gold)
     mesh.position.set(...at); mesh.setEnabled(false)
-    return { mesh, paint: gold, age: -99 }
+    return { mesh, paint: gold, age: -Infinity }
   })
   const bulbs = kit.bulbSpots().map(([x, y, z], i) => {
     const glass = paint('bulb ' + i, '#7a5a55'), mesh = lay('bulb', kit.bulbGlass(), inside, glass)
@@ -296,15 +297,16 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     },
     get view() { return s.view },
     get clock() { return s.time },
+    get passing() { return !!s.passed },
     through(view, behind, done) {
       if (s.passed) return
       s.passed = done
-      s.behind = () => { showOnly(view); behind() }
+      s.behind = () => { paper.left = 0; showOnly(view); behind() }
       // The first time the velvet is shut already.
       s.passage = opened ? 0.75 : 1.2
       opened = true
     },
-    showStars(earned) { stars.forEach((star, i) => { star.age = earned ? -i * 0.32 : -99; star.mesh.setEnabled(false); star.paint.diffuseColor.copyFrom(i < earned ? starGold : starDim); star.paint.diffuseColor.scaleToRef(i < earned ? 0.9 : 0.1, star.paint.emissiveColor) }) },
+    showStars(earned) { stars.forEach((star, i) => { star.age = earned ? -i * 0.32 : -Infinity; star.mesh.setEnabled(false); star.paint.diffuseColor.copyFrom(i < earned ? starGold : starDim); star.paint.diffuseColor.scaleToRef(i < earned ? 0.9 : 0.1, star.paint.emissiveColor) }) },
     setMood(next) {
       if (next === 'burst' && s.mood !== 'burst') { mind.sinceBurst = 0; throwPaper() }
       s.mood = next
