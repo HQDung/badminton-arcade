@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyFriends, plantFriend, type FriendsSave, type ParkPlantId } from '../../../friends'
-import { copyFor, type Locale } from '../../../i18n'
+import { copyFor, loadCopy, type Locale } from '../../../i18n'
 import type { Battle } from '../gameplay/battle'
 import type { DoorSave } from '../save/doorSave'
 import type { BattleView } from '../rendering/battleScene'
@@ -16,6 +16,7 @@ const spies = () => ({ onDoor: vi.fn(), onBook: vi.fn(), onPark: vi.fn(), onClos
 let on: ReturnType<typeof spies>
 const having = (...ids: ParkPlantId[]): FriendsSave => ({ ...emptyFriends(), open: true, hearts: Object.fromEntries(ids.map((id) => [plantFriend(id), 1])) })
 
+beforeAll(() => loadCopy('vi'))
 beforeEach(() => {
   host = document.createElement('div')
   document.body.append(host)
@@ -197,6 +198,7 @@ describe('the screens behind the door', () => {
       named()
       await click('[data-level="1"]')
       named()
+      expect(get('[data-go]')!.textContent).toBe(locale === 'vi' ? 'Giữ cửa' : 'Hold the door')
       await click('[data-go]')
       await run(3)
       named()
