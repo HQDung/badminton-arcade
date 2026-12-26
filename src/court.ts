@@ -60,6 +60,9 @@ type Callbacks = {
   onWheelchairRace: (near: boolean) => void
   onGateApproach: (near: boolean) => void
   onCityStop?: (stop: import('./walkmap').CityStop | null) => void
+  onDoorSpot?: (spot: import('./walkmap').DoorSpot | null) => void
+  onFolk?: import('./folkStage').FolkEvents
+  onPark?: import('./walkway').ParkEvents
   onEntered: () => void
   onPaused: (paused: boolean) => void
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
@@ -87,6 +90,16 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  /** Beyond the door nothing here is drawn or walks. */
+  setDoorOpen: (open: boolean) => void
+  setFriends: (save: import('./friends').FriendsSave) => void
+  setDoorLit: (on: boolean) => void
+  setBitten: (ids: readonly string[]) => void
+  playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
+  skipFlood: () => void
+  throwFruit: () => boolean
+  throwAt: (x: number, y: number) => boolean
+  actPark: () => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
   nightSound?: (event: GhostSound) => void
   nightAmbience?: (level: number) => void
@@ -251,7 +264,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
-    callbacks.onFishingSpot)
+    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
@@ -340,7 +353,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
 
-  let fishingOpen = false
+  let fishingOpen = false, doorOpen = false
   let studioOpen = false
   let gokuActive = false
   let reportedGokuForm: 'base' | 'gold' | 'transforming' = 'base'
@@ -362,7 +375,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onGokuForm?.(form)
   }
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen || studioOpen) return
+    if (document.hidden || fishingOpen || doorOpen || studioOpen) return
     // The game menu freezes the clock and simulation, but keeps drawing the
     // last frame so a fullscreen resize never leaves a blank canvas behind it.
     if (menuPaused) {
@@ -421,6 +434,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
+    setDoorOpen(open) {
+      doorOpen = open
+      lobby.stopWalking()
+    },
+    setFriends: lobby.setFriends,
+    setDoorLit: lobby.setDoorLit,
+    setBitten: lobby.setBitten,
+    playFlood: lobby.playFlood,
+    skipFlood: lobby.skipFlood,
+    throwFruit: lobby.throwFruit,
+    throwAt: lobby.throwAt,
+    actPark: lobby.actPark,
     fishingSound: audio.fishing,
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,

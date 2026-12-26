@@ -32,6 +32,10 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { makeCityDoor } from './cityDoor'
+import { makeFolkStage, type FolkEvents } from './folkStage'
+import type { ParkPlantId } from './friends'
+import { makeParkStage, type ParkAct, type ParkSpot } from './parkStage'
 import { makeConcertStage } from './concertStage'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './games/badminton/rendering/court/gym'
@@ -58,7 +62,8 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
+} from './walkmap'
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
 import * as club from './clubShapes'
@@ -70,20 +75,23 @@ import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
 import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
+export type ParkEvents = { spot(spot: ParkSpot | null): void; done(plant: ParkPlantId, act: ParkAct): void; sound(kind: 'shake' | 'water' | 'fill' | 'please' | 'heart'): void }
+const quietFolk: FolkEvents = { cured() {}, near() {}, sound() {} }
+const quietPark: ParkEvents = { spot() {}, done() {}, sound() {} }
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
-export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false) {
+export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false, folkEvents?: FolkEvents, parkEvents?: ParkEvents) {
   // Block repeated scene-wide material invalidation during construction. Restoring
   // the caller's setting keeps Babylon's normal dirty-update behavior.
   const previousBlockMaterialDirtyMechanism = scene.blockMaterialDirtyMechanism
   scene.blockMaterialDirtyMechanism = true
   try {
-    return forTheWorld(() => buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded, neonTrack))
+    return forTheWorld(() => buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded, neonTrack, folkEvents, parkEvents))
   } finally {
     scene.blockMaterialDirtyMechanism = previousBlockMaterialDirtyMechanism
   }
 }
 
-function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false) {
+function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false, folkEvents: FolkEvents = quietFolk, parkEvents: ParkEvents = quietPark) {
   RegisterThinInstanceMesh()
   const { box, prop, leaves: leafClump, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
@@ -602,6 +610,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     fillers,
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
   const concert = makeConcertStage(scene, geometry)
+  const cityDoor = makeCityDoor(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
 
   // Foyer furniture.
@@ -1263,6 +1272,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const duck = makeDuck(scene, geometry, root, colors, index + 1)
     return { root, duck, path }
   })
+  const folk = makeFolkStage(scene, geometry, { ...city.kept, ...Object.fromEntries(visitorNodes.map(({ root }, i) => [`vit-${i + 1}`, root])) }, folkEvents)
+  const park = makeParkStage(scene, geometry, parkPlan, parkEvents)
   const pose = visitorStateAt(0, visitors[0], 0)
   let lastVisitorFrame = 0
   function animateVisitors(now: number, moving = true) {
@@ -1456,6 +1467,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     for (const { root } of visitorNodes) root.setEnabled(enabled)
+    folk.setEnabled(enabled)
+    park.setEnabled(enabled)
     concert.setEnabled(enabled)
     concert.setLite(reduced)
     if (reduced) animateVisitors(0, false)
@@ -1531,6 +1544,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     stepCityNeon: city.stepCityNeon,
     setUnderwaterQuality: city.setUnderwaterQuality,
     cemetery: city.cemetery,
+    cityDoor,
+    folk,
+    park,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

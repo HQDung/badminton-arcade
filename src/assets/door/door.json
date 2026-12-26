@@ -1,0 +1,101 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.6430000066757202,
+      -0.014000000432133675,
+      -0.5009999871253967
+    ],
+    "max": [
+      4.801000118255615,
+      3.196000099182129,
+      1.093999981880188
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 852,
+  "materials": [
+    {
+      "name": "frame #ff6b4a",
+      "color": [
+        1,
+        0.42,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #c7533a",
+      "color": [
+        0.78,
+        0.325,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #d5c8b0",
+      "color": [
+        0.835,
+        0.784,
+        0.69
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #c6b79f",
+      "color": [
+        0.776,
+        0.718,
+        0.624
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "leaf #ff8a66",
+      "color": [
+        1,
+        0.541,
+        0.4
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "leaf #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

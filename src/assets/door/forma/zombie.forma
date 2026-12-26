@@ -1,0 +1,123 @@
+# "zombie" of the zombie door. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-door-forma.mjs from src/doorShapes.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+body_7a6a8f_0 = sphere(1, segs=12) | scale(0.209,0.122,0.254) | move(0,-0.011,0.989) | move(0,0,0)
+body_7a6a8f = body_7a6a8f_0
+  | mat("body #7a6a8f", color=(0.478,0.416,0.561), metallic=0, roughness=0.9)
+body_93b487_0 = sphere(1, segs=13) | scale(0.085,0.075,0.08) | move(0,-0.05,1.28) | move(0.002,0.005,0.007)
+body_93b487 = body_93b487_0
+  | mat("body #93b487", color=(0.576,0.706,0.529), metallic=0, roughness=0.9)
+body_645775_0 = sphere(1, segs=14) | scale(0.108,0.092,0.016) | move(0,-0.05,1.24) | move(0.005,0.001,0.006)
+body_645775_1 = sphere(1, segs=11) | scale(0.215,0.148,0.022) | move(0,-0.001,0.754) | move(0.002,0.004,0.006)
+body_645775 = body_645775_0 | add(body_645775_1)
+  | mat("body #645775", color=(0.392,0.341,0.459), metallic=0, roughness=0.9)
+body_625572_0 = sphere(1, segs=11) | scale(0.048,0.03,0.05) | move(-0.13,-0.142,0.71) | move(0.007,0.006,0.005)
+body_625572_1 = sphere(1, segs=12) | scale(0.049,0.03,0.07) | move(0.02,-0.142,0.69) | move(0.004,0,0.005)
+body_625572_2 = sphere(1, segs=13) | scale(0.048,0.03,0.05) | move(0.14,-0.142,0.71) | move(0.001,0.003,0.004)
+body_625572 = body_625572_0 | add(body_625572_1) | add(body_625572_2)
+  | mat("body #625572", color=(0.384,0.333,0.447), metallic=0, roughness=0.9)
+body_9f8aba_0 = sphere(1, segs=12) | scale(0.05,0.03,0.05) | move(0.08,-0.137,0.97) | move(0.001,0.002,0.004)
+body_9f8aba = body_9f8aba_0
+  | mat("body #9f8aba", color=(0.624,0.541,0.729), metallic=0, roughness=0.9)
+head_93b487_0 = sphere(1, segs=13) | scale(0.23,0.215,0.208) | move(3,0,-0.007) | move(0.004,0.007,0.003)
+head_93b487_1 = sphere(1, segs=14) | scale(0.018,0.035,0.043) | move(3.244,0,-0.035) | move(0.001,0.002,0.002)
+head_93b487_2 = sphere(1, segs=11) | scale(0.018,0.035,0.043) | move(2.756,0,-0.035) | move(0.006,0.004,0.002)
+head_93b487 = head_93b487_0 | add(head_93b487_1) | add(head_93b487_2)
+  | mat("head #93b487", color=(0.576,0.706,0.529), metallic=0, roughness=0.9)
+head_4a4a3e_0 = sphere(1, segs=14) | scale(0.247,0.116,0.12) | move(3,0.116,-0.02) | move(0.006,0.004,0.001)
+head_4a4a3e = head_4a4a3e_0
+  | mat("head #4a4a3e", color=(0.29,0.29,0.243), metallic=0, roughness=0.9)
+head_1f2030_0 = box(0.056,0.06,0.086) | move(3.098,-0.218,0.004) | move(0,0,0)
+head_1f2030_1 = box(0.056,0.06,0.086) | move(2.902,-0.218,0.004) | move(0.005,0.003,0)
+head_1f2030 = head_1f2030_0 | add(head_1f2030_1)
+  | mat("head #1f2030", color=(0.122,0.125,0.188), metallic=0, roughness=0.9)
+head_ffffff_0 = sphere(1, segs=12) | scale(0.03,0.03,0.03) | move(3.087,-0.222,0.025) | move(0.002,0.005,0.007)
+head_ffffff_1 = sphere(1, segs=13) | scale(0.03,0.03,0.03) | move(3.109,-0.222,-0.02) | move(0.008,0.007,0.007)
+head_ffffff_2 = sphere(1, segs=14) | scale(0.03,0.03,0.03) | move(2.891,-0.221,0.025) | move(0.005,0.002,0.007)
+head_ffffff_3 = sphere(1, segs=11) | scale(0.03,0.03,0.03) | move(2.913,-0.222,-0.02) | move(0.002,0.004,0.007)
+head_ffffff = head_ffffff_0 | add(head_ffffff_1) | add(head_ffffff_2) | add(head_ffffff_3)
+  | mat("head #ffffff", color=(1,1,1), metallic=0, roughness=0.9)
+head_ef8576_0 = box(0.056,0.06,0.03) | move(3.155,-0.217,-0.066) | move(0.005,0.001,0.006)
+head_ef8576_1 = box(0.056,0.06,0.03) | move(2.845,-0.216,-0.066) | move(0.002,0.004,0.006)
+head_ef8576 = head_ef8576_0 | add(head_ef8576_1)
+  | mat("head #ef8576", color=(0.937,0.522,0.463), metallic=0, roughness=0.9)
+head_46463b_0 = tube([(3.068,-0.219,0.068), (3.1,-0.223,0.07), (3.132,-0.219,0.072)], r=0.02, segs=10) | move(0.007,0.006,0.005)
+head_46463b_1 = tube([(2.868,-0.219,0.072), (2.9,-0.223,0.07), (2.932,-0.219,0.068)], r=0.02, segs=7) | move(0.004,0.001,0.005)
+head_46463b = head_46463b_0 | add(head_46463b_1)
+  | mat("head #46463b", color=(0.275,0.275,0.231), metallic=0, roughness=0.9)
+head_819e77_0 = sphere(1, segs=11) | scale(0.03,0.018,0.024) | move(3.261,-0.004,-0.035) | move(0.001,0.003,0.004)
+head_819e77_1 = sphere(1, segs=12) | scale(0.03,0.018,0.024) | move(2.739,-0.004,-0.035) | move(0.007,0.005,0.004)
+head_819e77 = head_819e77_0 | add(head_819e77_1)
+  | mat("head #819e77", color=(0.506,0.62,0.467), metallic=0, roughness=0.9)
+head_84a27a_0 = sphere(1, segs=12) | scale(0.017,0.03,0.015) | move(3,-0.221,-0.036) | move(0.004,0.007,0.003)
+head_84a27a = head_84a27a_0
+  | mat("head #84a27a", color=(0.518,0.635,0.478), metallic=0, roughness=0.9)
+head_44533e_0 = tube([(2.96,-0.216,-0.087), (2.986,-0.214,-0.103), (3.014,-0.214,-0.103), (3.04,-0.216,-0.087)], r=0.02, segs=9) | move(0.006,0.004,0.002)
+head_44533e = head_44533e_0
+  | mat("head #44533e", color=(0.267,0.325,0.243), metallic=0, roughness=0.9)
+head_fff2a0_0 = box(0.105,0.06,0.12) | move(2.902,-0.226,0.004) | move(0,0.001,0.001)
+head_fff2a0_1 = box(0.135,0.06,0.15) | move(3.098,-0.226,0.004) | move(0.006,0.003,0.001)
+head_fff2a0 = head_fff2a0_0 | add(head_fff2a0_1)
+  | mat("head #fff2a0", color=(1,0.949,0.627), metallic=0, roughness=0.9)
+head_2a2a30_0 = box(0.045,0.06,0.05) | move(2.902,-0.243,0) | move(0.003,0.005,0.008)
+head_2a2a30_1 = box(0.045,0.06,0.05) | move(3.098,-0.243,0) | move(0.008,0.008,0.007)
+head_2a2a30 = head_2a2a30_0 | add(head_2a2a30_1)
+  | mat("head #2a2a30", color=(0.165,0.165,0.188), metallic=0, roughness=0.9)
+head_4c3a40_0 = box(0.16,0.06,0.07) | move(3,-0.215,-0.118) | move(0.005,0.002,0.007)
+head_4c3a40 = head_4c3a40_0
+  | mat("head #4c3a40", color=(0.298,0.227,0.251), metallic=0, roughness=0.9)
+head_fffbe8_0 = sphere(1, segs=13) | scale(0.015,0.03,0.015) | move(3.035,-0.234,-0.1) | move(0.007,0.006,0.006)
+head_fffbe8 = head_fffbe8_0
+  | mat("head #fffbe8", color=(1,0.984,0.91), metallic=0, roughness=0.9)
+weed_6c8f3e_0 = tube([(5.997,0,0.204), (6.032,0,0.412)], r=0.02, segs=10) | move(0.001,0.003,0.004)
+weed_6c8f3e_1 = tube([(5.807,0.074,0.447), (5.905,0.033,0.481), (5.967,0.022,0.458), (6.032,0,0.38)], r=0.027, segs=7) | move(0.007,0.005,0.004)
+weed_6c8f3e = weed_6c8f3e_0 | add(weed_6c8f3e_1)
+  | mat("weed #6c8f3e", color=(0.424,0.561,0.243), metallic=0, roughness=0.9)
+weed_8fae4a_0 = tube([(6.028,0,0.381), (6.103,-0.026,0.461), (6.164,-0.045,0.496), (6.266,-0.094,0.453)], r=0.028, segs=7) | move(0.004,0.008,0.003)
+weed_8fae4a = weed_8fae4a_0
+  | mat("weed #8fae4a", color=(0.561,0.682,0.29), metallic=0, roughness=0.9)
+armL_93b487_0 = tube([(8.965,-0.026,-0.525), (8.973,-0.016,-0.432), (8.984,-0.003,-0.289), (8.993,0,-0.138)], r=0.055, segs=8) | move(0.006,0.004,0.002)
+armL_93b487_1 = sphere(1, segs=13) | scale(0.017,0.027,0.034) | move(9.018,-0.07,-0.52) | move(0.003,0.007,0.002)
+armL_93b487 = armL_93b487_0 | add(armL_93b487_1)
+  | mat("armL #93b487", color=(0.576,0.706,0.529), metallic=0, roughness=0.9)
+armL_7a6a8f_0 = sphere(1, segs=13) | scale(0.097,0.076,0.146) | move(9.01,0,-0.055) | move(0,0.001,0.001)
+armL_7a6a8f = armL_7a6a8f_0
+  | mat("armL #7a6a8f", color=(0.478,0.416,0.561), metallic=0, roughness=0.9)
+armL_645775_0 = sphere(1, segs=14) | scale(0.079,0.083,0.021) | move(8.991,0,-0.19) | move(0.003,0.005,0)
+armL_645775 = armL_645775_0
+  | mat("armL #645775", color=(0.392,0.341,0.459), metallic=0, roughness=0.9)
+armR_93b487_0 = tube([(12.035,-0.026,-0.525), (12.027,-0.016,-0.432), (12.016,-0.003,-0.289), (12.007,0,-0.138)], r=0.055, segs=7) | move(0.005,0.002,0.007)
+armR_93b487_1 = sphere(1, segs=12) | scale(0.017,0.027,0.034) | move(11.982,-0.07,-0.52) | move(0.002,0.005,0.007)
+armR_93b487 = armR_93b487_0 | add(armR_93b487_1)
+  | mat("armR #93b487", color=(0.576,0.706,0.529), metallic=0, roughness=0.9)
+armR_7a6a8f_0 = sphere(1, segs=12) | scale(0.097,0.076,0.146) | move(11.99,0,-0.055) | move(0.007,0.007,0.006)
+armR_7a6a8f = armR_7a6a8f_0
+  | mat("armR #7a6a8f", color=(0.478,0.416,0.561), metallic=0, roughness=0.9)
+armR_645775_0 = sphere(1, segs=13) | scale(0.079,0.083,0.021) | move(12.009,0,-0.19) | move(0.002,0.003,0.005)
+armR_645775 = armR_645775_0
+  | mat("armR #645775", color=(0.392,0.341,0.459), metallic=0, roughness=0.9)
+legL_4a4a58_0 = tube([(14.901,0,-0.696), (14.905,0,-0.384), (14.905,0,-0.317), (14.91,0,0.007)], r=0.085, segs=10) | move(0.004,0.008,0.004)
+legL_4a4a58 = legL_4a4a58_0
+  | mat("legL #4a4a58", color=(0.29,0.29,0.345), metallic=0, roughness=0.9)
+legL_4a4148_0 = sphere(1, segs=11) | scale(0.085,0.143,0.044) | move(14.899,-0.043,-0.726) | move(0.006,0.004,0.003)
+legL_4a4148 = legL_4a4148_0
+  | mat("legL #4a4148", color=(0.29,0.255,0.282), metallic=0, roughness=0.9)
+legL_efe6d6_0 = sphere(1, segs=12) | scale(0.092,0.151,0.021) | move(14.899,-0.045,-0.779) | move(0.001,0.001,0.002)
+legL_efe6d6 = legL_efe6d6_0
+  | mat("legL #efe6d6", color=(0.937,0.902,0.839), metallic=0, roughness=0.9)
+legL_3d3d48_0 = sphere(1, segs=13) | scale(0.087,0.096,0.025) | move(14.901,0,-0.675) | move(0.003,0.006,0)
+legL_3d3d48 = legL_3d3d48_0
+  | mat("legL #3d3d48", color=(0.239,0.239,0.282), metallic=0, roughness=0.9)
+legR_4a4a58_0 = tube([(18.099,0,-0.696), (18.095,0,-0.384), (18.095,0,-0.317), (18.09,0,0.007)], r=0.085, segs=10) | move(0.005,0.002,0.007)
+legR_4a4a58 = legR_4a4a58_0
+  | mat("legR #4a4a58", color=(0.29,0.29,0.345), metallic=0, roughness=0.9)
+legR_4a4148_0 = sphere(1, segs=11) | scale(0.085,0.143,0.044) | move(18.101,-0.043,-0.726) | move(0.007,0.007,0.006)
+legR_4a4148 = legR_4a4148_0
+  | mat("legR #4a4148", color=(0.29,0.255,0.282), metallic=0, roughness=0.9)
+legR_efe6d6_0 = sphere(1, segs=12) | scale(0.092,0.151,0.021) | move(18.101,-0.045,-0.779) | move(0.002,0.003,0.005)
+legR_efe6d6 = legR_efe6d6_0
+  | mat("legR #efe6d6", color=(0.937,0.902,0.839), metallic=0, roughness=0.9)
+legR_3d3d48_0 = sphere(1, segs=13) | scale(0.087,0.096,0.025) | move(18.099,0,-0.675) | move(0.004,0,0.004)
+legR_3d3d48 = legR_3d3d48_0
+  | mat("legR #3d3d48", color=(0.239,0.239,0.282), metallic=0, roughness=0.9)
+model = body_7a6a8f | add(body_93b487) | add(body_645775) | add(body_625572) | add(body_9f8aba) | add(head_93b487) | add(head_4a4a3e) | add(head_1f2030) | add(head_ffffff) | add(head_ef8576) | add(head_46463b) | add(head_819e77) | add(head_84a27a) | add(head_44533e) | add(head_fff2a0) | add(head_2a2a30) | add(head_4c3a40) | add(head_fffbe8) | add(weed_6c8f3e) | add(weed_8fae4a) | add(armL_93b487) | add(armL_7a6a8f) | add(armL_645775) | add(armR_93b487) | add(armR_7a6a8f) | add(armR_645775) | add(legL_4a4a58) | add(legL_4a4148) | add(legL_efe6d6) | add(legL_3d3d48) | add(legR_4a4a58) | add(legR_4a4148) | add(legR_efe6d6) | add(legR_3d3d48)

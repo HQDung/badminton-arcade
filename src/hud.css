@@ -1350,3 +1350,32 @@
   .arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: 66%; }
   .arcade .gta-race-pills { top: calc(var(--hud-top) + 40px); }
 }
+
+/* The book of friends: pictures on the plum, the missing ones as shadows. */
+.arcade .friend-bar { flex: none; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.arcade .friend-bar i { display: block; height: 100%; border-radius: 4px; background: var(--m-go); }
+.arcade .sheet .friend-filters { display: flex; gap: 4px; margin: 16px 0 8px; }
+.arcade .sheet .friend-filters button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; color: var(--m-ink-2); font: 700 17px/1 var(--w-font); }
+.arcade .sheet .friend-filters button[aria-pressed='true'] { background: #fff; color: #3e2848; }
+.arcade .friend-sheet h3 { margin: 16px 0 4px; color: var(--m-ink-2); font: 700 17px/1.2 var(--w-font); }
+.arcade .friend-none { color: var(--m-ink-2); font: 600 18px/1.3 var(--w-font); }
+.arcade .friend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 4px; }
+.arcade .sheet .friend-grid button { display: grid; justify-items: center; align-content: start; min-height: 92px; padding: 0; border: 0; background: none; }
+.arcade .friend-grid img { width: 72px; height: 72px; object-fit: contain; }
+.arcade .friend-sheet [data-missing] img { filter: brightness(0); opacity: 0.45; }
+.arcade .friend-hearts { display: inline-flex; gap: 3px; }
+.arcade .friend-hearts svg { width: 16px; height: 16px; fill: rgba(255, 255, 255, 0.24); }
+.arcade .friend-hearts svg[data-on] { fill: #ff6b8a; }
+.arcade .friend-kinds { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+.arcade .sheet .friend-kinds button { display: grid; justify-items: center; min-height: 64px; padding: 4px 0; border: 0; background: none; color: #fff; font: 700 16px/1.2 var(--w-font); opacity: 0.55; }
+.arcade .sheet .friend-kinds button[aria-selected='true'] { opacity: 1; }
+.arcade .friend-kinds img { width: 44px; height: 44px; object-fit: contain; }
+.arcade .friend-one { display: grid; justify-items: center; gap: 8px; text-align: center; color: #fff; }
+.arcade .friend-one > img { width: min(208px, 28vh); height: auto; }
+.arcade .friend-one > span .friend-hearts svg { width: 26px; height: 26px; }
+.arcade .friend-one > strong { color: var(--m-gold); font: 800 22px/1.2 var(--w-font); }
+.arcade .friend-one > p { margin: 0; font: 600 18px/1.35 var(--w-font); }
+.arcade .friend-one > .friend-next { margin-top: 8px; color: var(--m-ink-2); }
+.arcade .friend-one ol { width: 100%; margin: 8px 0 0; padding: 0; list-style: none; text-align: left; }
+.arcade .friend-one li { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 8px 0; font: 600 18px/1.3 var(--w-font); opacity: 0.5; }
+.arcade .friend-one li[data-on] { opacity: 1; }

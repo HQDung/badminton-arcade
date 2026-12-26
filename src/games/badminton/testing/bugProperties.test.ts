@@ -1,3 +1,4 @@
+import { onDoorPier } from '../../../doorPierLayout'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PvpRoomEngine, type PvpSocket } from '../../../../server/roomCore.ts'
 import { pondRun } from '../../sunset-catch/gameplay/fishing'
@@ -884,7 +885,8 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
         return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
       }
       if (inside(coastalBalcony, x, z) || inside(cityBridge, x, z)
-        || inside(wharfBridge, x, z) || inside(wharfDeck, x, z) || inside(wharfJetty, x, z)) return dockSurfaceY
+        || inside(wharfBridge, x, z) || inside(wharfDeck, x, z) || inside(wharfJetty, x, z)
+        || onDoorPier({ x, z })) return dockSurfaceY
       return 0
     }
     expect(walkSurfaceY(cityBridge.x0 + 1, cityBridge.z1 - 0.1)).toBe(dockSurfaceY)
@@ -894,14 +896,14 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
       const bz = cityBridge.z0 + next() * (cityBridge.z1 - cityBridge.z0)
       expect(walkSurfaceY(bx, bz), `bridge point ${bx.toFixed(2)},${bz.toFixed(2)}`).toBe(dockSurfaceY)
 
-      // Just outside the bridge over open water stays at sea level 0.
+      // Just outside the bridge over open water stays at sea level 0; the pier of the magic door starts there.
       const edgeX = next() < 0.5
         ? cityBridge.x0 + 0.5 + next() * 4.5
         : -17 + next() * 0.6
       const outsideZ = next() < 0.5
         ? cityBridge.z0 - 0.05 - next() * 2
         : cityBridge.z1 + 0.05 + next() * 2
-      expect(walkSurfaceY(edgeX, outsideZ), `outside bridge ${edgeX.toFixed(2)},${outsideZ.toFixed(2)}`).toBe(0)
+      expect(walkSurfaceY(edgeX, outsideZ), `outside bridge ${edgeX.toFixed(2)},${outsideZ.toFixed(2)}`).toBe(onDoorPier({ x: edgeX, z: outsideZ }) ? dockSurfaceY : 0)
 
       const kind = Math.floor(next() * 5)
       let x: number

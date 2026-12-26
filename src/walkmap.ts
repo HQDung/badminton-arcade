@@ -1,4 +1,5 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
+import { parkLayout } from './parkLayout'
 import {
   enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland,
   safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
@@ -12,6 +13,8 @@ import {
 } from './wharfLayout'
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
+import { cityDoorSolids, doorBridge, doorDeck, doorPierArea, doorPierEntry, doorPierMouth, onDoorPier, outOnDoorPier } from './doorPierLayout'
+export { cityDoor, cityDoorPots, cityDoorShelf, cityDoorSolids, nearbyDoor, type DoorSpot } from './doorPierLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 
@@ -565,7 +568,11 @@ const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
   return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
 })
 
+/** The garden round the kite field: beds of six plants, a pump, a path. */
+export const parkPlan = parkLayout(cityKitePark)
+
 export const citySolids: Rect[] = [
+  ...cityDoorSolids, ...parkPlan.solids,
   ...cityWalls, ...cityInteriorSolids, ...cityGardenHedges,
   ...cityProps.lamps.map(({ x, z }) => around(x, z, 0.18, 0.18)),
   ...cityProps.benches, ...cityProps.planters,
@@ -644,11 +651,11 @@ export function walkSurfaceY(x: number, z: number) {
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
   if ((x >= cemeteryBridge.x0 && x <= cemeteryBridge.x1 && z >= cemeteryBridge.z0 && z <= cemeteryBridge.z1) ||
-    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z })) return dockSurfaceY
+    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z }) || onDoorPier({ x, z })) return dockSurfaceY
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, wharfBridge, wharfDeck, wharfJetty, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, wharfBridge, wharfDeck, wharfJetty, doorBridge, doorDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -835,6 +842,15 @@ function cityRoute(from: Point, to: Point): Point[] {
     const sea = startOut ? avoidSolids(from, wharfEntry, wharfArea) : avoidSolids(wharfEntry, to, wharfArea)
     if (!land.length || !sea.length) return []
     return startOut ? [...sea, wharfMouth, ...land] : [...land, wharfEntry, ...sea]
+  }
+  // So is the door's pier, which leaves the footbridge halfway over.
+  const startPier = outOnDoorPier(from), endPier = outOnDoorPier(to)
+  if (startPier && endPier) return avoidSolids(from, to, doorPierArea)
+  if (startPier || endPier) {
+    const land = startPier ? cityRoute(doorPierMouth, to) : cityRoute(from, doorPierMouth)
+    const pier = startPier ? avoidSolids(from, doorPierEntry, doorPierArea) : avoidSolids(doorPierEntry, to, doorPierArea)
+    if (!land.length || !pier.length) return []
+    return startPier ? [...pier, doorPierMouth, ...land] : [...land, doorPierEntry, ...pier]
   }
   // Trips to/from the race arena chain along the main street to the
   // turn north, then straight through the main gate (square-on to the

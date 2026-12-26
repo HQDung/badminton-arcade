@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoor, cityDoorShelf, cityDoorSolids, cityDoorwayAt, nearbyDoor, festivalZ, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 import { cityLanes, cityLots } from './cityPlan'
 import { ARENA, arenaSurfaceAt } from './games/wheelchair-race'
 import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids } from './wharfLayout'
@@ -638,5 +638,45 @@ describe('rooms with a roof', () => {
       }
     }
     for (const { x, z } of [{ x: 0, z: 21 }, { x: 0, z: 26.6 }, { x: 0, z: 14 }, startOutside]) expect(inRoofedRoom(x, z)).toBe(false)
+  })
+})
+
+describe('the door on its pier', () => {
+  const front: Point = { x: cityDoor.x, z: cityDoor.z + 1 }, shelf: Point = { x: cityDoorShelf.x, z: cityDoorShelf.z + 1 }
+  it('is reached from the club and from the street, and so is its shelf', () => {
+    for (const from of [startOutside, cityStops.square]) {
+      const at = walkTrip(from, front)
+      expect(nearbyDoor(at)).toBe('door')
+      expect(nearbyDoor(walkTrip(at, shelf))).toBe('shelf')
+    }
+    expect(nearbyDoor({ x: (cityBridge.x0 + cityBridge.x1) / 2, z: festivalZ })).toBeNull()
+    // Walking straight over the bridge never offers it.
+    for (let x = -46; x < -17; x += 0.2) expect(nearbyDoor({ x, z: festivalZ }), `x ${x}`).toBeNull()
+  })
+  it('stands clear of the way over the bridge, the shops and everything else', () => {
+    const touch = (a: typeof cityBridge, b: typeof cityBridge) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
+    const others = citySolids.filter((rect) => !cityDoorSolids.includes(rect))
+    for (const rect of cityDoorSolids) {
+      expect(solids.open).toContain(rect)
+      expect(rect.z1).toBeLessThan(22.5)
+      expect(others.filter((other) => touch(rect, other))).toEqual([])
+    }
+    for (const id of ['pho', 'grocery', 'bus', 'race', 'park'] as const) {
+      const at = walkTrip(startOutside, cityStops[id])
+      expect(nearbyCityStop(at), id).toBe(id)
+      const back = walkTrip(cityStops[id], startOutside)
+      expect(Math.hypot(back.x - startOutside.x, back.z - startOutside.z), `back from ${id}`).toBeLessThan(0.6)
+    }
+  })
+  it('is over the water: only its bridge leads there', () => {
+    // Pushing off any edge of the deck or its bridge, one stays on them.
+    for (const [x, z, dx, dz] of [[-35, 19, -1, 0], [-31, 20, 1, 0], [-32.9, 25, -1, 0], [-32.9, 25, 1, 0], [-34.9, 22, 0, 1], [-34.5, 15.2, 0, -1]] as const) {
+      const at = { x, z }
+      for (let i = 0; i < 60; i++) { at.x += dx * 0.1; at.z += dz * 0.1; constrain(at, true) }
+      expect(at.x).toBeGreaterThan(-36.3)
+      expect(at.x).toBeLessThan(-29.5)
+      expect(at.z).toBeGreaterThan(14)
+      expect(walkSurfaceY(at.x, at.z)).toBe(dockSurfaceY)
+    }
   })
 })

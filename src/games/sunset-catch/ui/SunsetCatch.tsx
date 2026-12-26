@@ -1,3 +1,4 @@
+import { tellPlayed } from '../../../plays'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { cancelFishingHold } from '../gameplay/fishingInput'
 import lagoonAssetUrl from '../../../assets/fishing/soft/lagoon.glb.gz?url'
@@ -557,6 +558,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
 
   const finalizeEndlessRun = useEffectEvent((sess: EndlessSession) => {
+    tellPlayed()
     const savedBest = fishingStore.read().endlessBest
     const { nextBest, isNewPersonal, isNewWeekly } = recordEndlessRunBest(savedBest, {
       score: sess.score,

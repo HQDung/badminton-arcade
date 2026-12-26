@@ -23,6 +23,10 @@ import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
+import { doorBridge } from './doorPierLayout'
+import { makeDoorPier } from './doorPier'
+import { makeParkGarden } from './parkGarden'
+import { onParkPath } from './parkLayout'
 import { deckColors, makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import {
@@ -45,7 +49,7 @@ import { flagstone, loftData, placed, ringData, roundBlockData, roundedRect, rou
 import { sheetData } from './sceneryShapes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
-  cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
+  parkPlan, cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
   arenaGap, cityKitePark, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, houseSolids, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
@@ -261,6 +265,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
   // Whole people carry their colours in their corners and share this one.
   const residents = residentMat('#ffffff')
+  // Residents the zombies can bite (cityFolk.ts lists them).
+  const kept: Record<string, TransformNode> = {}
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
@@ -412,8 +418,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       put(street.cottage(5, 4.5, plaster[index % plaster.length]), cx, 0, cz)
       put(street.mailbox(), cx - 2.6, 0, cz - 2.6)
     }
-    person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
-    person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
+    kept['co-lan'] = person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
+    kept['chu-bay'] = person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
   }
 
   // Cemetery state, animated by animateCemetery near the return: the banks of
@@ -579,9 +585,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let x = spanX0 + 0.4; x < spanX1; x += 0.3) {
       block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
-    for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-      put(railing(spanW, railMetal), spanX, 0.05, z)
-    }
+    put(railing(spanW, railMetal), spanX, 0.05, cityBridge.z1 - 0.1)
+    // The south rail opens where the door's pier leaves.
+    for (const [a, b] of [[spanX0, doorBridge.x0], [doorBridge.x1, spanX1]]) put(railing(b - a, railMetal), (a + b) / 2, 0.05, cityBridge.z0 + 0.1)
+    makeDoorPier(block, put, railMetal)
     for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
       for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
         put(pile(deckColors.post, 1.15, 0.15), x, 0.05, z)
@@ -589,7 +596,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
   // Warm bridge lamps on alternating sides, outside the walking width.
-  for (const [x, z] of [[-33.2, cityBridge.z0 - 0.12], [-17.2, cityBridge.z1 + 0.12]] as const) {
+  for (const [x, z] of [[doorBridge.x1 + 0.5, cityBridge.z0 - 0.12], [-17.2, cityBridge.z1 + 0.12]] as const) {
     put([items.spun(teal, [[0, 0.98], [0.075, 0.98], [0.05, 1.1], [0.045, 1.95], [0.1, 2.02], [0.13, 2.05], [0, 2.05]]), items.spun(teal, [[0.17, 2.3], [0.15, 2.36], [0.05, 2.44], [0.02, 2.5], [0, 2.5], [0, 2.3]])], x, 0, z)
     shine([items.spun(lit, [[0, 2.04], [0.1, 2.05], [0.135, 2.16], [0.13, 2.27], [0, 2.31]])], x, 0, z)
   }
@@ -893,7 +900,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // Chị bán chè pushes her cart along the street; Bin runs about on the kite field.
   {
-    const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
+    const che = kept.che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
     const cart = geometry.figure('che cart', street.cheCart(), residents)
     cart.parent = che
     extra.push(cart)
@@ -1739,9 +1746,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#7fa862', x, 0.006, z, x1 - x0, 0.012, z1 - z0)
     block('#8fb872', x, 0.01, z, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
     for (let i = 0; i < 40; i++) {
-      put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), i)
-      put(tuft(), x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6)), i, 1.5)
+      const [fx, fz] = [x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6))]
+      const [tx, tz] = [x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6))]
+      if (!onParkPath(parkPlan, fx, fz)) put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), fx, 0.01, fz, i)
+      if (!onParkPath(parkPlan, tx, tz)) put(tuft(), tx, 0.01, tz, i, 1.5)
     }
+    makeParkGarden(put, parkPlan)
   }
 
   // --- Oval race arena ---
@@ -2137,5 +2147,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || haunting || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
+  return { kept, ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

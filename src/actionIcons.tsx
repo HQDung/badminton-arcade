@@ -8,11 +8,25 @@ import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 // thing itself. Curves in a few flat colours, no letters (docs/LOOK.md).
 export type ActionKind =
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
-  | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy'
+  | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door' | 'throw' | 'friends' | 'hand' | 'can' | 'sun' | 'stake' | 'leaf'
 
 const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 const art: Record<ActionKind, ReactNode> = {
+  friends: <><path d="M24 11Q15 5 5 8v31q10-2 19 4 9-6 19-4V8q-10-3-19 3Z" fill="#fff4dc" /><path d="M24 11v31" {...ink} stroke="#d9b98a" strokeWidth="2.400" /><path d="M14 30q-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2q0 4-7 9Z" fill="#ff6b8a" /><path d="M29 18l9-1M29 25l9-1M29 32l6-1" {...ink} stroke="#8fc07a" strokeWidth="3" /></>,
+  hand: <><path d="M14 27V13a3 3 0 0 1 6 0v9-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-7a3 3 0 0 1 6 0v14q0 15-13 15-9 0-13-8l-6-11q-1-4 3-4 2 0 5 5Z" fill="#ffd9b8" /><path d="M20 22v6M26 22v6M32 23v5" {...ink} stroke="#e0a884" strokeWidth="1.800" /></>,
+  can: <><path d="M12 19q0-13 12-13t13 12" {...ink} stroke="#e0584d" strokeWidth="3.600" /><path d="M31 27L43 15" {...ink} stroke="#2f7a72" strokeWidth="5" /><path d="M10 19h22l3 23H7Z" fill="#3f9a90" /><path d="M10 25h23" {...ink} stroke="#7fd0c6" strokeWidth="2.600" /><path d="M39 11l8 7" {...ink} stroke="#ffd45c" strokeWidth="5" /></>,
+  sun: <><circle cx="24" cy="24" r="10" fill="#ffd45c" /><path d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4" {...ink} stroke="#ffb53c" strokeWidth="4" /></>,
+  stake: <><path d="M24 45V20L13 6M24 20L35 6" {...ink} stroke="#a9704a" strokeWidth="5.600" /><path d="M14 17q10 7 20 0" {...ink} stroke="#ffd45c" strokeWidth="8" /></>,
+  leaf: <><path d="M6 40Q4 12 42 7 44 38 14 38Z" fill="#d6893f" /><path d="M7 43Q18 24 34 15M18 29l-1-9M25 23l9 2" {...ink} stroke="#9c5a24" strokeWidth="2.600" /></>,
+  throw: <>
+    <path d="M5 40q4-16 16-22" {...ink} stroke="#ffd45c" strokeWidth="4" strokeDasharray="1 8" /><circle cx="31" cy="18" r="13" fill="#3f8f46" />
+    <path d="M25 7.500q-4 10 0 21M31 5v26M37 7.500q4 10 0 21" {...ink} stroke="#1f5a34" strokeWidth="2.400" /><path d="M31 6q0-4 4-4" {...ink} stroke="#8a6a3a" strokeWidth="2.600" />
+  </>,
+  door: <>
+    <path d="M10 45V18a14 14 0 0 1 28 0v27Z" fill="#ff6b8a" /><path d="M15 45V19a9 9 0 0 1 18 0v26Z" fill="#5f9aa0" />
+    <path d="M15 45V34q9-5 18 0v11Z" fill="#3a6a58" /><path d="M15 45V19a9 9 0 0 1 3-6.700L9 16.500V48Z" fill="#ff8a66" /><circle cx="12.500" cy="31" r="1.600" fill="#ffd45c" />
+  </>,
   shuttle: <>
     <path d="M15 29L7 9Q24 2 41 9L33 29Z" fill="#fff" />
     <path d="M18.500 28L15 7.500M24 28V5.500M29.500 28L33 7.500M10.500 18q13.500-5 27 0" {...ink} stroke="#a9bfd6" strokeWidth="1.800" />

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import * as build from './buildingShapes'
 import * as graves from './cemeteryShapes'
 import * as club from './clubShapes'
+import * as door from './doorShapes'
 import { copyFor } from './i18n'
 import * as items from './itemShapes'
 import { fanPieces, personPieces, type Piece } from './peopleShapes'
@@ -61,6 +62,7 @@ const shapes: [string, readonly Piece[]][] = [
   ['buoy', scenes.buoy()], ['gull', [...scenes.flyingGull(), ...scenes.gullWings()]], ['butterfly', [...scenes.butterflyBody(), ...scenes.butterflyWings()]], ['lighthouse', scenes.lighthouseTower()],
   ['roof', scenes.hipRoof(5, 4, 1.3, '#b85c48')], ['bicycle', scenes.bicycle('#57a895')], ['orange', scenes.orangeHalf()], ['spool', scenes.spool(0.3, 0.2, '#e5bd61')],
   ['bench', club.slatBench(1.6, 0.5, '#e7b277')], ['railing', club.railing(5, '#403b42')], ['racket', club.racketOnEnd('#28424b')], ['table', club.longTable(3)], ['rod', club.waitingRod()], ['juice cup', club.juiceCup()], ['clog', club.clog('#f98974')],
+  ...door.doorModelNames.map((name): [string, readonly Piece[]] => [`door ${name}`, Object.values(door.doorShapes[name]).flat()]), ['flower pot', door.pot()], ['heart', door.heart('#ff6b4a')], ['pouch', door.pouch()], ['door lamps', door.doorLamps('#ffd45c')],
   ...Object.entries(wild.floraPieces).map(([name, make]): [string, readonly Piece[]] => [`safari ${name}`, make()]), ['lookout', wild.lookout()], ['safari gate', wild.safariGate()], ['ticket booth', wild.ticketBooth()], ['wheel', wild.wheelPieces(0.46)],
 ]
 

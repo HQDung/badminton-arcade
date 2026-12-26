@@ -20,6 +20,7 @@ const counts = (names: string[], pattern: RegExp) => Object.fromEntries(names.ma
 const characters = [
   ...['block-bruno', 'block-kiki', 'block-orson', 'block-zinnia', 'bruno-arm', 'bruno-arm-r', 'bruno-head', 'bruno-leg', 'bruno-torso', 'kiki-arm', 'kiki-head', 'kiki-leg', 'kiki-torso'].map((name) => `court/people/soft/${name}.glb`),
   ...['bong', 'chui', 'chuong', 'den', 'dinh', 'do', 'domdom', 'em', 'giay', 'gieng', 'luoi', 'nhai', 'nhang', 'non', 'phong', 'ruoc', 'thay', 'trang'].map((name) => `cemetery/soft/${name}.glb`),
+  'door/soft/zombie.glb', 'door/soft/zombie-toc.glb',
   'club/soft/ninja-lead.glb', 'concert/soft/singer.glb', 'court/people/tun.glb', 'festival/soft/anglers.glb', 'festival/soft/grill.glb', 'race/soft/kart-racers.glb',
 ]
 const animals = [
@@ -29,7 +30,8 @@ const animals = [
 const things = [
   ...['bike-rack', 'club-planter', 'juice-stand', 'singles-gate', 'string-counter', 'string-machine', 'sunset-sailboat', 'wooden-court-ship', 'zinnia-sling'].map((name) => `club/soft/${name}.glb`),
   ...['amber-shuttle', 'gear-post', 'shuttle', 'spectator-seat', 'stadium-floodlight', 'zinnia-racket'].map((name) => `court/soft/${name}.glb`),
-  ...['buggy', 'goods', 'jeep', 'truck', 'volt'].map((name) => `safari/soft/${name}.glb`),
+  ...['buggy', 'goods', 'jeep', 'volt'].map((name) => `safari/soft/${name}.glb`),
+  ...['chomChom', 'chuoi', 'door', 'duaHau', 'ot', 'sauRieng', 'sen', 'sling'].map((name) => `door/soft/${name}.glb`),
   'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb.gz', 'race/soft/kart-items.glb',
 ]
 // The share of sharp creases, in percent. Stacked blocks have 25 to 40, a smooth model under 3.

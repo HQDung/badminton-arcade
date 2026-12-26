@@ -1,0 +1,319 @@
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { Camera } from '@babylonjs/core/Cameras/camera'
+import { Engine } from '@babylonjs/core/Engines/engine'
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent'
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { Scene } from '@babylonjs/core/scene'
+import '@babylonjs/loaders/glTF'
+import { ghostGroups, ghostModels, ghostSpread } from '/home/tntn/badminton-arcade/src/cemeteryGhostParts'
+import { ghostIds } from '/home/tntn/badminton-arcade/src/cemeteryGhosts'
+import { cemeteryModelUrls } from '/home/tntn/badminton-arcade/src/cemeteryModels'
+import { spiritGroups, spiritModels } from '/home/tntn/badminton-arcade/src/cemeterySpiritParts'
+import { spiritIds } from '/home/tntn/badminton-arcade/src/cemeterySpirits'
+import { flatWorld } from '/home/tntn/badminton-arcade/src/flatTone'
+import { makeGeometry } from '/home/tntn/badminton-arcade/src/geometry'
+import { groupShapes, safariModelUrls } from '/home/tntn/badminton-arcade/src/safariModels'
+import { groupsOf } from '/home/tntn/badminton-arcade/src/safariParts'
+import { floraPieces, wheelPieces } from '/home/tntn/badminton-arcade/src/safariShapes'
+import { bendTrunk, trunkLinks, writeFan, writeTrunk } from '/home/tntn/badminton-arcade/src/safariSpray.hot'
+import { roundTree, slenderTree, tuft, flower } from '/home/tntn/badminton-arcade/src/sceneryShapes'
+import { cottage, fountain, lampGlobe, streetLamp, cheCart, parkBench, busShelter } from '/home/tntn/badminton-arcade/src/cityShapes'
+import { cutData, flagstone, roundedRect, slabData, tablet } from '/home/tntn/badminton-arcade/src/roundShapes'
+import { fish } from '/home/tntn/badminton-arcade/src/itemShapes'
+import { habitatAt, habitats, groundY, safariIsland, onSafari } from '/home/tntn/badminton-arcade/src/safariLand'
+import { wheelRadius } from '/home/tntn/badminton-arcade/src/safariKinds'
+import * as K from './kit'
+
+const canvas = document.querySelector('canvas')!
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, premultipliedAlpha: false })
+flatWorld()
+type Opts = { light?: [number, number, number]; sky?: string; fog?: [string, number]; shadows?: boolean }
+const rand = (s: number) => { const v = Math.sin(s * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
+
+function stage({ light = [1, 1, 1], sky, fog, shadows = true }: Opts) {
+  const scene = new Scene(engine)
+  scene.useRightHandedSystem = true
+  scene.clearColor = sky ? Color4.FromHexString(sky + 'ff') : new Color4(0, 0, 0, 0)
+  const L = new Color3(light[0] * 1.79, light[1] * 1.38, light[2] * 1.1)
+  const sun = new DirectionalLight('sun', new Vector3(0.55, -1, -0.5), scene); sun.diffuse = L.scale(0.6); sun.position = new Vector3(-14, 26, 14)
+  const hemi = new HemisphericLight('sky', new Vector3(0, 1, 0), scene); hemi.diffuse = L.scale(0.4)
+  if (fog) { scene.fogMode = Scene.FOGMODE_EXP2; scene.fogColor = Color3.FromHexString(fog[0]); scene.fogDensity = fog[1] }
+  const g = makeGeometry(scene), white = g.paint('w', '#ffffff')
+  const shadow = shadows ? new ShadowGenerator(2048, sun) : null
+  if (shadow) { shadow.usePercentageCloserFiltering = true; shadow.bias = 0.003; shadow.normalBias = 0.02; shadow.darkness = 0.1 }
+  const cast = (m: Mesh) => { shadow?.addShadowCaster(m); m.receiveShadows = true; return m }
+  const item = (pieces: readonly K.P[], x = 0, y = 0, z = 0, yaw = 0, k = 1) => { const m = g.item('it', pieces, x, y, z, white); m.rotation.y = yaw; m.scaling.setAll(k); return cast(m) }
+  const glow = (pieces: readonly K.P[], x: number, y: number, z: number, hex: string, yaw = 0, k = 1) => { const m = g.item('gl', pieces.map((p) => ({ ...p, hex: '#ffffff' })), x, y, z, g.paint('g' + hex, hex, 1)); m.rotation.y = yaw; m.scaling.setAll(k); return m }
+  const flat = (hex: string, outline: [number, number][], x: number, y: number, z: number, thick = 0.06, lit = 0) => { const m = g.shaped('fl', x, y, z, slabData(outline, thick), g.paint('p' + hex, hex, lit)); m.receiveShadows = true; return m }
+  async function animal(id: string, x: number, z: number, yaw: number, k = 1, y = 0) {
+    const root = new TransformNode(id, scene), groups = groupsOf(id as never)
+    const asset = await LoadAssetContainerAsync(safariModelUrls[id as never], scene, { pluginExtension: '.glb' })
+    groupShapes(asset, groups).forEach((shape: any, i: number) => {
+      const lay = () => { const m = g.shaped('animals', 0, 0, 0, { ...shape, positions: [...shape.positions], normals: [...shape.normals], uvs: [] }, white); m.setVerticesData('color', shape.colors); m.parent = root; return cast(m) }
+      if (groups[i] === 'trunk' || (groups[i] as string) === 'fan') {
+        const links = groups[i] === 'trunk' ? trunkLinks : 1, at = new Float32Array(16 * links)
+        if (links > 1) { bendTrunk(0, 0, 0, 0, 1, 0.12, 0); writeTrunk(at, 0, 0, 1) } else writeFan(at, 0, 0, 0, 0, 0, 1, 1)
+        for (let n = 0; n < links; n++) lay().bakeTransformIntoVertices(Matrix.FromArray(at, n * 16))
+      } else lay()
+    })
+    root.position.set(x, y, z); root.rotation.y = yaw; root.scaling.setAll(k); return root
+  }
+  async function ghost(id: string, x: number, z: number, yaw: number, k = 1, y = 0) {
+    const root = new TransformNode(id, scene), spirit = (spiritIds as readonly string[]).includes(id)
+    const asset = await LoadAssetContainerAsync((cemeteryModelUrls as any)[id], scene, { pluginExtension: '.glb' })
+    asset.addAllToScene()
+    const groups: readonly string[] = spirit ? spiritGroups : ghostGroups, colors = (spirit ? spiritModels : ghostModels as any)[id].colors
+    for (const mesh of asset.meshes) {
+      const [group, colour] = mesh.material?.name.split(' ') ?? []
+      if (!group) continue
+      mesh.position.x = -groups.indexOf(group) * ghostSpread
+      mesh.setEnabled(!['disguise', 'tongue', 'mouth', 'mouthtop'].includes(group))
+      mesh.material = g.paint(`${id} ${colour}`, colors[colour], ['eye', 'glow', 'faint', 'ember', 'lamp'].includes(colour) ? 1 : 0.25)
+    }
+    for (const r of asset.rootNodes) r.parent = root
+    root.position.set(x, y, z); root.rotation.y = yaw; root.scaling.setAll(k)
+  }
+  return { scene, g, item, glow, flat, animal, ghost, cast }
+}
+type S = ReturnType<typeof stage>
+const spots: Record<string, [number, number]> = {}
+async function snap(s: S, w: number, h: number, from: number[], to: number[], fov = 0.9, ortho?: number, marks: Record<string, number[]> = {}, type = 'image/webp') {
+  engine.setSize(w, h)
+  const cam = new FreeCamera('c', new Vector3(from[0], from[1], from[2]), s.scene); cam.setTarget(new Vector3(to[0], to[1], to[2])); cam.fov = fov; cam.minZ = 0.2; cam.maxZ = 400
+  if (ortho) { cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.orthoLeft = -ortho; cam.orthoRight = ortho; cam.orthoTop = ortho * h / w; cam.orthoBottom = -ortho * h / w }
+  await s.scene.whenReadyAsync(); s.scene.render(); s.scene.render()
+  for (const [k, v] of Object.entries(marks)) { const p = Vector3.Project(new Vector3(v[0], v[1], v[2]), Matrix.Identity(), s.scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); spots[k] = [p.x / w, p.y / h] }
+  const url = canvas.toDataURL(type, 0.9); s.scene.dispose(); return url
+}
+/** One thing on a clear ground, filling a square. */
+async function icon(make: (s: S) => unknown, yaw = 0.35, tilt = 0.25, size = 256) {
+  const s = stage({ shadows: false }); await make(s)
+  const cam = new FreeCamera('c', new Vector3(Math.sin(yaw) * 30 * Math.cos(tilt), Math.sin(tilt) * 30, Math.cos(yaw) * 30 * Math.cos(tilt)), s.scene); cam.setTarget(Vector3.Zero())
+  const view = cam.getViewMatrix(true), lo = new Vector3(99, 99, 99), hi = new Vector3(-99, -99, -99)
+  for (const m of s.scene.meshes) { const p = m.isEnabled() && m.getVerticesData('position'); if (!p) continue; const mm = m.computeWorldMatrix(true).multiply(view); for (let i = 0; i < p.length; i += 3) { const v = Vector3.TransformCoordinates(new Vector3(p[i], p[i + 1], p[i + 2]), mm); lo.minimizeInPlace(v); hi.maximizeInPlace(v) } }
+  const half = Math.max(hi.x - lo.x, hi.y - lo.y) / 2 * 1.04, x = (lo.x + hi.x) / 2, y = (lo.y + hi.y) / 2
+  engine.setSize(size * 2, size * 2); cam.mode = Camera.ORTHOGRAPHIC_CAMERA; cam.orthoLeft = x - half; cam.orthoRight = x + half; cam.orthoTop = y + half; cam.orthoBottom = y - half
+  await s.scene.whenReadyAsync(); s.scene.render(); s.scene.render()
+  const im = new Image(); await new Promise((d) => { im.onload = d; im.src = canvas.toDataURL('image/png') }); s.scene.dispose()
+  const o = document.createElement('canvas'); o.width = o.height = size; const c = o.getContext('2d')!; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, size, size); return o.toDataURL('image/webp', 0.88)
+}
+const dusk: Opts = { light: [0.62, 0.8, 0.86], sky: '#4f7f86', fog: ['#4f7f86', 0.021] }
+const looks = [
+  { shirt: '#7a6a8f', pants: '#4a4a58' }, { shirt: '#b06a4a', pants: '#3f4a5a', hat: 'non' as const, tilt: -0.14, step: -0.3 }, { shirt: '#5f8f8a', pants: '#5a4a42', hat: 'pot' as const, tilt: 0.1 },
+  { shirt: '#c9a24a', pants: '#4a4a58', tilt: -0.2, step: -0.4, style: 'short' as const }, { shirt: '#8f4f56', pants: '#3f4a42', tilt: 0.22 }, { shirt: '#5a6f9a', pants: '#54483f', style: 'bob' as const, tilt: -0.12 },
+]
+const lamp = (s: S, x: number, z: number, on = true) => { s.item(streetLamp('#3b4a55'), x, 0, z); s.glow(lampGlobe('#ffffff'), x, 0, z, on ? '#ffd98a' : '#6f8a8c') }
+const stones = (s: S, x0: number, z0: number, x1: number, z1: number, wide: number, hexes: string[], seed = 0) => {
+  const long = Math.hypot(x1 - x0, z1 - z0), n = Math.round(long / 0.62)
+  for (let i = 0; i < n; i++) for (let j = 0; j < Math.round(wide / 0.7); j++) { const t = (i + 0.5) / n, off = (j + 0.5) * 0.7 - wide / 2, dx = (x1 - x0) / long, dz = (z1 - z0) / long, q = seed + i * 13 + j * 7
+    s.flat(hexes[Math.floor(rand(q) * hexes.length)], flagstone(0.62, 0.55, q), x0 + (x1 - x0) * t - dz * off, 0.03 + rand(q) * 0.01, z0 + (z1 - z0) * t + dx * off, 0.05) }
+}
+const scenes: Record<string, () => Promise<string>> = {
+  async battle() {
+    const s = stage(dusk)
+    s.flat('#4f7f5a', roundedRect(90, 90, 2), 0, -0.06, -20, 0.06)
+    // Three lanes of worn stone, the soil beds and the light from the open door.
+    for (const x of [-2.15, 0, 2.15]) stones(s, x, -26, x, 4.4, 1.4, ['#8d9a90', '#7f8d86', '#98a498'], x * 9)
+    for (const [i, x] of [-2.15, 0, 2.15].entries()) for (const [j, z] of [2.5, 0, -2.5].entries()) s.item([K.pebble('#5b3d2c', 0, 0.03, 0, 1.45, 0.2, 1.3), K.pebble('#6e4b34', 0, 0.07, 0, 1.1, 0.16, 0.95)], x, 0, z, i + j)
+    const put = (id: K.Fruit, x: number, z: number, yaw: number) => s.item(K.plant(id), x, 0.04, z, yaw)
+    put('duaHau', -2.15, 0, 0.75); put('ot', 0, 0, -0.5); put('dua', 2.15, 2.5, -0.55); put('chuoi', -2.15, 2.5, 0.5); s.item(K.bamboo(), 0, 0.04, -2.5); s.item(K.bamboo(), 2.15, 0.04, -2.5); s.item(K.lotus(), 2.15, 0.04, 0)
+    const z: [number, number, number, number][] = [[-2.3, -5, 0, 1], [0.2, -6.4, 2, 1.05], [2.2, -7.4, 1, 1], [-1.7, -9.4, 3, 1], [1.0, -10.6, 4, 1], [-0.7, -13.2, 5, 1], [2.5, -13.8, 0, 1], [-2.6, -15.2, 1, 1.0], [0.4, -18, 2, 1.9]]
+    for (const [x, zz, l, k] of z) s.item(K.zombie(looks[l]), x, 0, zz, rand(x + zz) * 0.5 - 0.25, k * 1.12)
+    s.item(K.sling(1.15, 0.5), 0, 0, 5.2, 0, 1.0); s.item(K.fruit.sauRieng(), 0, 0.98, 6.45, Math.PI - 0.55, 0.62)
+    s.item(K.hero(false), -1.25, 0, 5.75, Math.PI - 0.5, 0.95)
+    // A fruit on its way.
+    s.item(K.fruit.duaHau(), -1.2, 3.3, -5.6, 0.4, 0.62)
+    for (const [x, zz, w, wall, roof] of [[-7.5, -12, 4.4, '#8fa39a', '#5d6f7a'], [7.6, -14, 4.6, '#9aa08f', '#6a5a66'], [-8.5, -21, 5, '#7f958f', '#54646e'], [8.2, -23, 5, '#8b9a94', '#5d6f7a'], [-4, -31, 5, '#7f958f', '#54646e'], [3.5, -32, 5.4, '#8b9a94', '#6a5a66']] as const) s.item(cottage(w, 3.4, wall, roof, '#4a4450', '#4a4450', '#5f7a7a'), x, 0, zz, x < 0 ? 0.7 : -0.7, 1.25)
+    for (const [x, zz] of [[-5, -5], [5, -7.5], [-5.2, -16], [5.4, -19]]) s.item(floraPieces.chay(), x, 0, zz, x, 1.15)
+    lamp(s, -3.9, -0.8); lamp(s, 3.95, -3.4); lamp(s, -4.1, -10, false); lamp(s, 4.1, -12, false)
+    for (let i = 0; i < 46; i++) { const x = (rand(i) - 0.5) * 13, zz = 5 - rand(i + 50) * 22; if (Math.abs(x) > 3.2) s.item(tuft(['#5f9156', '#46784e', '#7a9f5c']), x, 0, zz, i, 1.2) }
+    return snap(s, 780, 1688, [0, 8.6, 14.6], [0, 0.6, -0.9], 0.86, undefined, { lane1: [-2.15, 0.2, -2.5], lane2: [0, 0.2, 2.5], sling: [0, 1, 6.4], fly: [-1.2, 3.3, -5.6] })
+  },
+  async raid() {
+    const s = stage({ light: [0.5, 0.66, 0.82], sky: '#3f6673', fog: ['#3f6673', 0.03] })
+    s.flat('#46725a', roundedRect(80, 80, 2), 0, -0.06, -14, 0.06)
+    stones(s, 0.4, 7, 0, -9, 2.2, ['#81908a', '#75847f', '#8d9a94'], 3)
+    s.item(K.nestRoots(), 0.3, 0, -9.5, 0.2, 1.15); s.glow(K.nestGlow(), 0.3, 0, -9.3, '#c8f27a', 0, 1.15); s.flat('#7fae5a', roundedRect(5.4, 4.4, 2), 0.3, 0.08, -8.8, 0.004)
+    s.item(K.zombie(looks[3]), -1.6, 0, -5.2, 0.25, 1.1); s.item(K.zombie(looks[1]), 1.9, 0, -6.2, -0.3, 1.1); s.item(K.zombie(looks[4]), 3.3, 0, -8.6, -0.4, 1.1); s.item(K.zombie(looks[2]), -2.9, 0, -8, 0.4, 1.1)
+    s.item(K.hero(false, 0.45), 0.25, 0, 2.7, Math.PI + 0.05); s.item(K.bar('#6b4a32', [[0, 0, 0, 0.025], [0, 0.35, 0, 0.02]]) ? [K.bar('#6b4a32', [[0, 0, 0, 0.022], [0, 0.32, 0, 0.018]]), K.spun('#3d322c', [[0, -0.3], [0.13, -0.28], [0.13, -0.25], [0, -0.25]]), K.spun('#3d322c', [[0.14, 0], [0.1, 0.06], [0, 0.08]])] : [], 0.58, 0.45, 2.62); s.glow([K.pebble('#ffffff', 0, -0.13, 0, 0.22, 0.24, 0.22)], 0.58, 0.45, 2.62, '#ffd98a'); 0
+    await s.animal('voi', -1.75, -1.6, Math.PI - 0.2, 0.52); await s.ghost('den', 1.75, -0.6, Math.PI + 0.35, 0.62); await s.animal('khi', 0.75, -1.9, Math.PI, 0.95)
+    for (const [x, zz, k] of [[-5, -3, 1], [5, -2, 1.1], [-6, -10, 1.2], [6, -11, 1.3], [-3.6, -15, 1.3], [4, -17, 1.2]]) s.item(floraPieces.chay(), x, 0, zz, x * 2, k * 1.2)
+    for (const [x, zz] of [[-6.8, -16], [7.4, -17]]) s.item(cottage(4.6, 3.4, '#7f958f', '#54646e', '#4a4450', '#4a4450', '#5f7a7a'), x, 0, zz, x < 0 ? 0.6 : -0.6, 1.25)
+    for (let i = 0; i < 40; i++) { const x = (rand(i) - 0.5) * 12, zz = 5 - rand(i + 50) * 18; if (Math.abs(x) > 1.8) s.item(tuft(['#5a8a58', '#416f4e', '#739a5c']), x, 0, zz, i, 1.2) }
+    return snap(s, 780, 1688, [0.2, 4.6, 9.6], [0.1, 0.8, -2.2], 0.86, undefined, { nest: [0.3, 3.7, -9.5] })
+  },
+  async map() {
+    // One tall sheet: the other city from above, from the door (bottom) to the far end (top).
+    const s = stage({ light: [0.7, 0.86, 0.92], sky: '#3f7480', fog: ['#3f7480', 0.0001] })
+    const marks: Record<string, number[]> = {}, zones = 5, step = 13, way = (t: number) => Math.sin(t * 1.62 + 0.4) * 2.55
+    const tint = [['#5f8f64', '#8fa39a'], ['#7f8a6a', '#b0a08a'], ['#4f8f5e', '#8fa39a'], ['#46665f', '#7f8f92'], ['#9a8a56', '#b8a272']]
+    for (let q = 0; q < zones; q++) { const z = 20 - q * step - step / 2 + 0.4
+      s.flat('#4f8a94', Array.from({ length: 90 }, (_, i): [number, number] => { const a = i / 90 * 6.283, r = 1 + 0.03 * Math.sin(a * 5 + q); return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.7 * 6.2 * r, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * 6.0 * r] }), 0, -0.5, z, 0.12)
+      s.flat('#6b5a4e', Array.from({ length: 90 }, (_, i): [number, number] => { const a = i / 90 * 6.283, r = 1 + 0.03 * Math.sin(a * 5 + q * 2); return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.7 * 5.95 * r, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * 5.55 * r] }), 0, -0.38, z, 0.4)
+      s.flat(tint[q][0], Array.from({ length: 90 }, (_, i): [number, number] => { const a = i / 90 * 6.283, r = 1 + 0.03 * Math.sin(a * 5 + q * 2); return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.7 * 5.8 * r, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * 5.4 * r] }), 0, 0, z, 0.2) }
+    const zAt = (n: number) => { const q = Math.min(4, Math.floor(n / 4)), f = n - q * 4; return 18.2 - q * step - (f <= 3 ? f * 2.9 : 8.7 + (f - 3) * 4.3) }
+    for (let i = 0; i < 20 * 5; i++) { const t = i / 5, z = zAt(t), x = way(t), hex = tint[Math.min(4, Math.floor(t / 4))][1]; if (t <= 19) for (const o of [-0.34, 0.34]) s.flat(shadeOf(hex, 0.95 + rand(i + o) * 0.15), flagstone(0.66, 0.6, i + o * 9), x + o, 0.2, z, 0.07) }
+    for (let n = 0; n < 20; n++) { const x = way(n), z = zAt(n); marks['l' + (n + 1)] = [x, 0.3, z]
+      if (n % 4 === 3) { s.item(K.nestRoots(), x, 0.15, z, n, 0.42); s.glow(K.nestGlow(), x, 0.15, z, '#c8f27a', 0, 0.42) } else s.item([K.spun(n < 4 ? '#ffd98a' : n === 4 ? '#ff8a66' : '#a9b8b2', [[0, 0], [0.86, 0], [0.86, 0.16], [0.78, 0.22], [0, 0.22]], 0, 0, 0, 30)], x, 0.18, z) }
+    const at = (q: number, x: number, dz: number, p: K.P[], yaw = 0, k = 1) => s.item(p, x, 0.18, 20 - q * step - dz, yaw, k)
+    // The door, then the twin of each real place.
+    at(0, -3.9, 1.8, K.doorFrame(), 0.45, 0.85); { const m = s.g.shaped('d', -3.9, 0.18, 18.2, cutData(doorPts, 0.03), s.g.paint('dl', '#ffe2a0', 1)); m.rotation.y = 0.45; m.scaling.setAll(0.85) }
+    const f = fountain('#93a59c', '#7a8c86', '#a5b5ac', '#5f9aa0') as any; for (const part of Object.values(f)) if (Array.isArray(part)) at(0, -3.2, 7.4, part as K.P[], 0, 0.6)
+    at(0, 4.4, 8.6, cottage(3, 2.4, '#8fa39a', '#5d6f7a', '#4a4450', '#4a4450', '#5f7a7a'), -0.4, 0.62); at(0, 4.7, 4.4, floraPieces.chay(), 1, 0.7); at(0, -4.6, 10.6, roundTree(), 0, 0.55)
+    for (const [x, d, y] of [[-4.1, 3.4, 0.4], [4.5, 7.4, -0.4], [-4.5, 8.4, 0.5]]) at(1, x, d, cottage(3, 2.4, x < 0 ? '#a09a86' : '#94a094', x < 0 ? '#7a5a56' : '#5d6f7a', '#4a4450', '#4a4450', '#5f7a7a'), y, 0.64)
+    at(1, 3.4, 10.6, cheCart(), -0.4, 0.95); at(1, 4.6, 2.6, busShelter('#4a5a66'), -0.3, 0.5)
+    s.flat('#4f8f98', Array.from({ length: 22 }, (_, i): [number, number] => { const a = i / 22 * 6.283; return [Math.cos(a) * 1.75, Math.sin(a) * 1.3 * (1 + 0.1 * Math.sin(i))] }), -3.4, 0.24, 20 - 2 * step - 4.6, 0.05)
+    for (const [x, d, k] of [[4.2, 1.8, 0.62], [4.6, 5.6, 0.7], [-4.6, 9, 0.7], [3.7, 10.6, 0.6], [-4.7, 1.8, 0.6]]) at(2, x, d, k > 0.65 ? slenderTree() : roundTree(), x, k * 0.95)
+    at(2, 3.3, 7.8, parkBench(1.6), -0.6, 0.9); at(2, -3.4, 4.6, K.lotus(), 0, 0.6)
+    for (let i = 0; i < 13; i++) { const x = (i % 2 ? 1 : -1) * (3.1 + rand(i) * 1.8), d = 1.6 + i * 0.75; const m = s.g.shaped('tomb', x, 0.18, 20 - 3 * step - d, cutData(tablet(0.6, 0.95), 0.16), s.g.paint('tb' + i % 3, ['#8d9a9e', '#a0aaa8', '#7c8a90'][i % 3])); m.rotation.y = rand(i) * 0.5 - 0.25; s.cast(m) }
+    at(3, 4.7, 3.2, floraPieces.chay(), 2, 0.75); at(3, -4.8, 7.6, floraPieces.chay(), 0, 0.8); await s.ghost('em', 3.4, 20 - 3 * step - 9.8, -0.3, 1, 0.18)
+    at(4, -4.0, 3.4, floraPieces.baobab(), 0, 0.42); at(4, 4.2, 4.4, floraPieces.acacia(), 0, 0.6); at(4, 4.2, 9.4, floraPieces.ghe(), 0, 0.9); at(4, -4.2, 9.2, floraPieces.xrong(), 0, 0.8); at(4, -2.6, 6.4, floraPieces.co(), 0, 0.9)
+    for (const [l, n, o] of [[0, 5.5, -1.3], [2, 6.4, -1.4], [4, 9.5, -1.5], [1, 13.5, -1.3]]) s.item(K.zombie(looks[l]), way(n) + o, 0.18, zAt(n), 0, 0.8)
+    s.item(K.hero(), way(4) - 0.05, 0.4, zAt(4), 0.1, 0.95)
+    return snap(s, 780, 3180, [0, 60, 34.4], [0, 0, -12.2], 0.8, 6.4, marks)
+  },
+  async plant() {
+    const s = stage({ sky: '#a8d8e0', fog: ['#a8d8e0', 0.012] })
+    s.flat('#d8c9b0', roundedRect(40, 30, 1), 0, -0.06, -6, 0.06); stones(s, -9, -0.6, 9, -0.6, 7.5, ['#e2d5bf', '#d5c6ac', '#dccdb4'], 5)
+    door(s, 0, -1.9, 0); s.item(K.pot(), -2.75, 0.06, 0.2); s.item(K.plant('ot', false), -2.75, 0.5, 0.2, 0.3, 0.72); s.item(K.pot(), 1.75, 0.06, -0.5); s.item(K.sprout(2), 1.75, 0.5, -0.5, 0, 1.15)
+    s.item(K.pot(), 2.05, 0.06, 1.0); s.item(K.sprout(1), 2.05, 0.5, 1.0, 1, 1); s.item(K.pot(), -1.75, 0.06, 1.3); s.item(K.plant('duaHau', false), -1.75, 0.42, 1.3, 0.4, 0.66)
+    s.item(K.hero(true), 0.75, 0.06, 0.75, 1.55)
+    s.flat('#6fb8cc', roundedRect(90, 24, 1), 0, -0.1, -24, 0.06); for (const x of [-5, 5.2]) s.item(roundTree(), x, 0, -5.4, x, 1)
+    return snap(s, 780, 900, [0.1, 3.5, 11.2], [-0.2, 1.2, -0.4], 0.6, undefined, { a: [-2.75, 2.2, 0.2], b: [1.75, 1.6, -0.5] })
+  },
+  async doorScene() {
+    const s = stage({ sky: '#a8d8e0', fog: ['#a8d8e0', 0.007] })
+    s.flat('#6fb8cc', roundedRect(160, 120, 2), 0, -0.9, -40, 0.06)
+    s.flat('#d8c9b0', roundedRect(26, 12, 0.6), 0, -0.06, 1.6, 0.9); stones(s, -8, 0.4, 8, 0.4, 7.6, ['#e2d5bf', '#d5c6ac', '#dccdb4'], 5)
+    door(s, -0.75, -2.2, 0); s.item(K.pot(), -3.0, 0.06, -0.6, 0, 0.85); s.item(K.plant('ot', false), -3.0, 0.45, -0.6, 0.3, 0.62); s.item(K.pot(), 0.75, 0.06, -1.1, 0, 0.8); s.item(K.sprout(2), 0.75, 0.42, -1.1, 0, 1)
+    // The bridge to the city, right beside it: planks, bent rails and lamps.
+    const rise = (t: number) => Math.sin(t * Math.PI) * 0.7, X = 2.55, far = 19
+    for (let i = 0; i < 62; i++) { const t = i / 61; s.item([K.plate(i % 3 ? '#b07a4c' : '#a06c42', 0, 0, 0, 2.3, 0.12, 0.29)], X, rise(t) - 0.02, -3.2 - t * far) }
+    for (const side of [-1.15, 1.15]) { s.item([0.95, 0.5].map((y) => K.bar('#8a5a38', Array.from({ length: 15 }, (_, i) => [0, y + rise(i / 14), -3.2 - i / 14 * far, 0.07] as const), { ends: 0 })), X + side); for (let i = 0; i <= 10; i++) s.item([K.spun('#7a4e30', [[0, -0.7], [0.1, -0.7], [0.1, 1.0], [0.13, 1.04], [0, 1.14]])], X + side, rise(i / 10), -3.2 - i / 10 * far) }
+    s.flat('#8fbf6a', roundedRect(70, 14, 3), 4, -0.3, -29, 0.7)
+    for (const [x, w, wall, roof] of [[-9, 5, '#f3e2c4', '#c8674a'], [-2, 4.6, '#d9e4e0', '#5f8f8a'], [9, 5.2, '#f0d3c0', '#b05a45']] as const) s.item(cottage(w, 3.6, wall, roof), x, 0.05, -28, 0, 1.3)
+    for (const x of [-13, -5.5, 5.8, 14]) s.item(roundTree(), x, 0, -25, x, 1.2)
+    lamp(s, 4.35, -1.6); s.item(K.hero(false, 0.4), 0.55, 0.06, 2.3, Math.PI - 0.35)
+    return snap(s, 780, 1688, [0.75, 3.7, 10.2], [0.55, 1.75, -1.6], 0.84)
+  },
+  async park() {
+    // The kite field as it is (25.2 by 29.2 m), seen from the north. x here is x + 156, z is z - 11.
+    const s = stage({ sky: '#8fd0dc', fog: ['#8fd0dc', 0.0001] }), marks: Record<string, number[]> = {}
+    s.flat('#6fb8cc', roundedRect(90, 90, 2), 0, -0.9, 0, 0.06); s.flat('#d8c9b0', roundedRect(28, 32, 2), 0.6, -0.92, 0, 0.8)
+    s.flat('#7fa862', roundedRect(25.2, 29.2, 1.6), 0, -0.02, 0, 0.12); s.flat('#8fb872', roundedRect(13.5, 11.5, 5.5), 0, 0.02, 3.2, 0.1)
+    s.flat('#d8c9b0', roundedRect(4, 3, 0.3), 13.6, -0.02, -1.2, 0.1)
+    const ring = (t: number): [number, number] => { const a = t * 6.283; return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.75 * 8, 1.6 + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.75 * 8.3] }
+    for (let i = 0; i < 76; i++) for (const o of [-0.4, 0.4]) { const [x, z] = ring((i + 0.5) / 76), [cx, cz] = [0, 1.6], d = Math.hypot(x - cx, z - cz); s.flat(['#e2d5bf', '#d5c6ac', '#dccdb4'][Math.floor(rand(i + o) * 3)], flagstone(0.72, 0.66, i + o * 5), x + (x - cx) / d * o, 0.1, z + (z - cz) / d * o, 0.06) }
+    stones(s, 12.6, -1.2, 8.2, -1.2, 1.6, ['#e2d5bf', '#d5c6ac', '#dccdb4'], 40)
+    const arch = s.item(K.leafArch(), 12.1, 0.05, -1.2, Math.PI / 2)
+    const put = (id: string, p: K.P[], x: number, z: number, rx: number, rz: number, yaw = 0, k = 1.5) => { s.item(K.bed(rx, rz), x, 0.05, z); s.item(p, x, 0.12, z, yaw, k); marks['pk_' + id] = [x, 1.6 * k * 0.7, z] }
+    put('duaHau', K.plant('duaHau', false), 5.2, -9.6, 2.3, 1.4, 0.2, 1.7); s.item(K.move(K.fruit.duaHau(), 0, 0.3, 0, 0.5, 0.75), 3.7, 0.1, -9.2); s.item(K.move(K.fruit.duaHau(), 0, 0.3, 0, -0.4, 0.62), 6.7, 0.1, -9.3)
+    put('ot', K.plant('ot', false), 10.4, 3.4, 1.4, 1.7, -0.25, 1.5); s.item(K.plant('ot', false), 10.0, 0.1, 4.6, 0.2, 0.75); s.item(K.plant('ot', false), 11.1, 0.1, 2.2, 0.2, 0.7)
+    put('chuoi', K.plant('chuoi', false), -4.4, 12.1, 1.7, 1.3, 0.1, 1.75); put('chomChom', K.plant('chomChom', false), 3.6, 12.1, 1.7, 1.3, 0, 1.6); put('sauRieng', K.plant('sauRieng', false), -10.4, 5.8, 1.4, 1.6, 0.3, 1.75)
+    // The lotus pond with its worn stone rim.
+    s.flat('#4f9aa6', roundedRect(8.2, 4.8, 2.3), -3.4, 0.07, -10.4, 0.1); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; s.item([K.pebble(['#b9b0a0', '#a99f90', '#c8bfae'][i % 3], 0, 0, 0, 0.72, 0.36, 0.5)], -3.4 + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.7 * 4.15, 0.1, -10.4 + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * 2.5, -a) }
+    for (const [x, z, k] of [[-3.2, -10.4, 1.7], [-5.6, -11.3, 0.9], [-1.0, -9.6, 0.9]]) s.item(K.lotus().slice(1), x, 0.12, z, x, k); marks.pk_sen = [-3.2, 1.6, -10.4]
+    s.item(K.pump(), 1.4, 0.08, -6.9, 0.3, 1.25); marks.pump = [1.4, 1.4, -6.9]; s.item(K.can(), 2.7, 0.1, -6.2, 0.4, 1.2)
+    // What is there today: four trees, Bin with a kite, Mr Tu's chess table.
+    for (const [x, z, k] of [[-9, 10.5, 0.9], [9, 11, 0.75], [-9.5, -10, 0.8], [9.5, -10.5, 0.9]]) s.item(roundTree(), x, 0.05, z, x, k)
+    s.item(K.chess(), -6, 0.05, -2.4); s.item(K.personPieces({ shirt: '#6f8f7a', pants: '#54483f', hair: '#e8e4dc', style: 'thin' }), -6, 0.05, -3.4); marks.tu = [-6, 2, -3.2]
+    s.item(K.personPieces({ shirt: '#f0b23f', pants: '#2f5f8a', hair: '#2e2430' }), 5.2, 0.1, 7, -0.6, 0.76); marks.bin = [5.2, 1.8, 7]
+    const k1 = s.item(K.kite(), 0.2, 5.4, 1.2, 0.3, 1.5); k1.rotation.z = 0.35; s.item([K.bar('#fffaf0', [[5.0, 1.0, 7.1, 0.015], [3.0, 2.6, 4.6, 0.015], [0.4, 4.6, 1.6, 0.015]])]); marks.kite = [0.2, 5.4, 1.2]
+    for (const [x, z, y] of [[-8.6, -5.6, 1.2], [8.7, 8.2, -2.4], [0, -4.4, 0]]) s.item(parkBench(1.8), x, 0.08, z, y)
+    s.item(K.hero(false, 0.4), 6.6, 0.12, -3.0, -1.2)
+    for (let i = 0; i < 120; i++) { const x = (rand(i) - 0.5) * 23.5, z = (rand(i + 200) - 0.5) * 27, d = Math.abs(Math.hypot(x / 8, (z - 1.6) / 8.3) - 1); if (d < 0.2 || (z < -7 && x < 8) || Math.hypot(x, z - 3) < 5) continue; s.item(i % 3 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 9 / 3 | 0], 0.25, '#e5a341', 0, 0, 1.5), x, 0.09, z, i, 1.5) }
+    void arch
+    return snap(s, 1080, 1010, [0, 32, 30], [0.6, 0, 0.4], 0.8, 14.8, marks)
+  },
+  async parkWalk() {
+    const s = stage({ sky: '#a8d8e0', fog: ['#a8d8e0', 0.01] })
+    s.flat('#6fb8cc', roundedRect(160, 90, 2), 0, -0.9, -56, 0.06); s.flat('#7fa862', roundedRect(34, 24, 2), 0, -0.02, -3, 0.12); stones(s, -9, 3.5, 9, 3.5, 2.8, ['#e2d5bf', '#d5c6ac', '#dccdb4'], 40)
+    s.item(K.bed(2.3, 1.5), 0, 0.05, -1.6); s.item(K.plant('duaHau', false), 0.1, 0.12, -1.6, 0.1, 1.75); s.item(K.move(K.fruit.duaHau(), 0, 0.3, 0, 0.5, 0.8), -1.55, 0.1, -1.1); s.item(K.move(K.fruit.duaHau(), 0, 0.3, 0, -0.4, 0.62), 1.6, 0.1, -1.0)
+    s.item(K.hero(true), 0.85, 0.08, 1.7, Math.PI + 0.35); const c = s.item(K.can(), 0.62, 0.9, 0.95, 2.1, 0.95); c.rotation.z = -0.5
+    s.flat('#4f9aa6', roundedRect(8.2, 4, 2), -3.6, 0.07, -8, 0.1); for (const [x, z, k] of [[-3, -7.6, 1.4], [-5, -8.4, 0.9]]) s.item(K.lotus().slice(1), x, 0.12, z, x, k)
+    s.item(K.pump(), 3.0, 0.06, -4.4, -0.3, 1.1); for (const [x, z, k] of [[-5.5, -12, 1.1], [5.5, -11, 1.1], [0.5, -13.5, 1]]) s.item(roundTree(), x, 0, z, x, k)
+    const k1 = s.item(K.kite(), -1.7, 5.9, -9, 0.3, 1.1); k1.rotation.z = 0.35
+    for (let i = 0; i < 50; i++) { const x = (rand(i) - 0.5) * 14, z = 1.4 - rand(i + 60) * 9; if (Math.hypot(x / 2.8, (z + 1.6) / 2) < 1.1 || z < -5) continue; s.item(i % 3 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 9 / 3 | 0], 0.25, '#e5a341', 0, 0, 1.4), x, 0.09, z, i, 1.4) }
+    return snap(s, 780, 1688, [0, 4.4, 9.8], [0, 1.15, -1.6], 0.8, undefined, { melon: [0.1, 2.0, -1.6] })
+  },
+  async wild() {
+    const s = stage({ sky: '#f0d9a8', fog: ['#f0d9a8', 0.012] })
+    s.flat('#c9b35c', roundedRect(80, 60, 1), 0, -0.06, -14, 0.06)
+    s.item([...floraPieces.baobab(), ...wildFace.baobab()], -0.9, 0, -3.4, 0.15, 0.62); await s.animal('voi', 2.35, -1.6, -1.25, 0.6); s.item(K.hero(), 0.9, 0, 1.6, Math.PI - 0.5, 0.95)
+    for (let i = 0; i < 16; i++) { const t = i / 15; s.glow([K.pebble('#ffffff', 0, 0, 0, 0.1, 0.1, 0.1)], 1.35 - t * 1.5, 1.15 + Math.sin(t * 2.6) * 0.95 + rand(i) * 0.12, -1.3 - t * 1.0 + rand(i + 9) * 0.15, '#bfe9f5') }
+    const jeep = groupShapes(await LoadAssetContainerAsync(safariModelUrls.jeep, s.scene, { pluginExtension: '.glb' }), ['body'] as never)[0] as any, m = s.g.shaped('jeep', -3.4, 0, 0.4, { ...jeep, uvs: [] }, s.g.paint('j', '#ffffff')); m.setVerticesData('color', jeep.colors); m.rotation.y = 0.7; m.scaling.setAll(0.7); s.cast(m)
+    for (const sd of [-1, 1]) for (const z of [1.25, -1.3]) { const w = s.item(wheelPieces(wheelRadius)); w.parent = m; w.position.set(sd * 0.95, wheelRadius, z) }
+    for (const [x, z, k] of [[-4.6, -4, 1.1], [3.6, 1.2, 1], [4.4, -4.5, 1.1], [-2.4, 2.4, 0.9], [1.8, -7, 1.1], [-3.2, -7, 1.1]]) s.item(floraPieces.co(), x, 0, z, x, k)
+    for (const [x, z, k] of [[-6, -13, 1.1], [5.5, -14, 1.1]]) s.item(floraPieces.acacia(), x, 0, z, x, k)
+    return snap(s, 780, 900, [0.3, 3.2, 9.6], [0, 1.6, -1.2], 0.64)
+  },
+  async isle() {
+    // The island as it lies, north up, west to the right as on the game's own maps.
+    const w = 900, { x0, x1, z0, z1 } = safariIsland, h = Math.round(w * (z1 - z0) / (x1 - x0)), n = 300, m = Math.round(n * h / w)
+    const small = document.createElement('canvas'); small.width = n; small.height = m; const c = small.getContext('2d')!, d = c.createImageData(n, m), col = Object.fromEntries(habitats.map((q) => [q.id, q.color]))
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const x = x1 - (i + 0.5) / n * (x1 - x0), z = z1 - (j + 0.5) / m * (z1 - z0), y = groundY(x, z), k = (j * n + i) * 4, water = y < -1.4 || !onSafari(x, z)
+      const hex = water ? '#6fb8cc' : col[habitatAt(x, z)], lift = water ? 1 : 0.94 + Math.max(-0.12, Math.min(0.14, (groundY(x + 2, z + 2) - y) * -0.07)); for (let q = 0; q < 3; q++) d.data[k + q] = Math.min(255, parseInt(hex.slice(1 + q * 2, 3 + q * 2), 16) * lift); d.data[k + 3] = 255 }
+    c.putImageData(d, 0, 0); const big = document.createElement('canvas'); big.width = w; big.height = h; const g = big.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.filter = 'blur(2px)'; g.drawImage(small, 0, 0, w, h)
+    for (const q of habitats) spots['h_' + q.id] = [(x1 - q.x) / (x1 - x0), (z1 - q.z) / (z1 - z0)]
+    return big.toDataURL('image/webp', 0.9)
+  },
+  async fierce() {
+    const s = stage({ sky: '#b4dcc4', fog: ['#b4dcc4', 0.02] })
+    s.flat('#7fa653', roundedRect(60, 50, 1), 0, -0.06, -14, 0.06)
+    // The tiger has eaten and rolls over, paws up.
+    const tiger = await s.animal('ho', -0.55, -0.1, 1.25, 1.15, 1.25); tiger.rotation.z = Math.PI - 0.35
+    s.item(K.hero(true), 1.25, 0, 0.75, -2.1); s.item(fish('#7fb6c4'), -1.9, 0.12, 1.3, 0.8, 1.1)
+    for (const [id, x, z, k] of [['tre', -4, -6, 0.9], ['rung', 4.6, -9, 0.9], ['duongxi', -2.9, 1.4, 1], ['duongxi', 2.9, -1.6, 1], ['duongxi', -3, -2.6, 1.1], ['tre', 1.5, -9, 0.9]] as const) s.item(floraPieces[id](), x, 0, z, x, k)
+    return snap(s, 780, 900, [0.4, 3.0, 9.0], [0, 1.35, -0.6], 0.62)
+  },
+  async animal() {
+    const s = stage({ sky: '#b8dfd8', fog: ['#b8dfd8', 0.012] })
+    s.flat('#9fb85a', roundedRect(60, 50, 1), 0, -0.06, -14, 0.06)
+    await s.animal('voi', -0.75, -1.4, 0.75, 0.82); s.item(K.hero(true), 1.35, 0, 0.8, -2.2, 1); s.item(K.fruit.chuoi(), 0.78, 1.05, 0.42, 0.5, 0.3)
+    for (const [id, x, z, k] of [['acacia', -4.2, -8, 1.1], ['acacia', 4.4, -10, 1.2], ['co', -2.6, 1.3, 1], ['co', 2.7, -1.2, 1], ['ghe', 3.4, -4, 1], ['co', -3.4, -3, 1.1], ['co', 0.6, -5, 1], ['bui', 2.6, 2.2, 1]] as const) s.item(floraPieces[id](), x, 0, z, x, k)
+    return snap(s, 780, 900, [0.4, 3.0, 9.0], [0, 1.35, -0.6], 0.62)
+  },
+  async ghost() {
+    const s = stage({ light: [0.5, 0.58, 0.82], sky: '#39527a', fog: ['#39527a', 0.03] })
+    s.flat('#4a6f5e', roundedRect(60, 50, 1), 0, -0.06, -14, 0.06); stones(s, 0, 5, 0, -14, 2.2, ['#8d97a8', '#7e899b', '#98a2b0'], 5)
+    await s.ghost('chuong', -0.75, -0.4, 0.75, 1.05); s.item(K.hero(), 0.85, 0.05, 0.5, -1.05)
+    for (let i = 0; i < 12; i++) { const x = (i % 2 ? 1 : -1) * (2.0 + rand(i) * 2.2), z = 0.4 - i * 0.9; const m = s.g.shaped('tomb', x, 0, z, cutData(tablet(0.8, 1.15), 0.2), s.g.paint('tb' + i % 3, ['#8d9aae', '#a0aabb', '#7c8a9e'][i % 3])); m.rotation.y = rand(i) * 0.4 - 0.2; s.cast(m) }
+    for (const x of [-3.9, 4.0]) s.item(floraPieces.chay(), x, 0, -6, x, 1.1); lamp(s, 2.5, -2.4)
+    return snap(s, 780, 900, [0.4, 2.8, 8.4], [0, 1.1, -0.6], 0.6)
+  },
+}
+// Where the face sits on each of the safari's plants: size, height, how far forward.
+const F = (r: number, y: number, z: number, x = 0) => () => K.move(K.face(r, 0, 0), x, y, z)
+const wildFace: Record<string, () => K.P[]> = {
+  acacia: F(0.75, 4.05, 1.75), co: F(0.24, 0.42, 0.34), baobab: F(0.85, 2.0, 1.02), hoa: F(0.15, 0.76, 0.12), oaihuong: F(0.17, 0.62, 0.22), anhdao: F(0.75, 3.55, 1.4), xrong: F(0.38, 1.55, 0.25), bui: F(0.24, 0.36, 0.34),
+  lau: F(0.28, 0.9, 0.3), duoc: F(0.75, 3.35, 1.2), rung: F(1.1, 5.7, 1.95), duongxi: F(0.26, 0.45, 0.42), mo: F(0.85, 5.1, 1.8), nam: F(0.42, 2.95, 0.86), thong: F(0.5, 1.62, 1.02), chay: F(0.3, 1.3, 0.13),
+}
+const shadeOf = K.shade, doorPts = K.doorOutline()
+function door(s: S, x: number, z: number, yaw: number, guest = true) {
+  s.item(K.doorFrame(), x, 0.06, z, yaw)
+  const m = s.g.shaped('d', x, 0.06, z - 0.05, cutData(doorPts, 0.03), s.g.paint('in', '#5f9aa0', 1)); m.rotation.y = yaw
+  // The other side seen through it: far roofs and somebody coming.
+  const inner = (hex: string, pts: [number, number][], d: number) => s.g.shaped('i', x, 0.06, z + d, cutData(pts, 0.01), s.g.paint('i' + hex, hex, 1))
+  inner('#467a80', [[-0.92, 0.07], [0.92, 0.07], [0.92, 1.1], [0.6, 1.1], [0.38, 1.45], [0.12, 1.1], [-0.2, 1.1], [-0.2, 1.5], [-0.5, 1.75], [-0.8, 1.5], [-0.92, 1.5]], 0.0); inner('#3a6a58', [[-0.92, 0.07], [0.92, 0.07], [0.92, 0.5], [0, 0.62], [-0.92, 0.45]], 0.03)
+  if (guest) s.item(K.zombie({ ...looks[0] }), x + 0.12, 0.14, z - 0.02, 0.1, 0.66)
+  // The leaf, swung open.
+  const leaf = s.g.shaped('leaf', x - 0.95, 0.06, z + 0.1, cutData(K.doorOutline(0.9).map(([a, b]) => [a + 0.9, b]), 0.1, 0.03, true), s.g.paint('leaf', '#ff8a66')); leaf.rotation.y = -2.62; s.cast(leaf)
+}
+const fruits = ['duaHau', 'ot', 'sauRieng', 'dua', 'chuoi', 'chomChom'] as const
+const icons: Record<string, () => Promise<string>> = {
+  ...Object.fromEntries(fruits.flatMap((f) => [['f_' + f, () => icon((s) => s.item(K.fruit[f]()), 0.3, 0.15)], ['p_' + f, () => icon((s) => s.item(K.plant(f)), 0.35, 0.25)]])),
+  ...Object.fromEntries(Object.keys(wildFace).map((f) => ['w_' + f, () => icon((s) => s.item([...(floraPieces as any)[f](), ...wildFace[f]()]), 0.25, 0.12)])), can: () => icon((s) => s.item(K.can()), 0.35, 0.2), pumpI: () => icon((s) => s.item(K.pump()), 0.5, 0.2), kiteI: () => icon((s) => s.item(K.kite()), 0.25, 0),
+  p_tre: () => icon((s) => s.item(K.bamboo())), p_sen: () => icon((s) => s.item(K.lotus())),
+  ...Object.fromEntries(looks.map((l, i) => ['z_' + i, () => icon((s) => s.item(K.zombie(l)), 0.45, 0.12)])),
+  z_head: () => icon((s) => s.item(K.zombie(looks[0]).slice(-30)), 0.3, 0.05),
+  nest: () => icon((s) => { s.item(K.nestRoots()); s.glow(K.nestGlow(), 0, 0, 0, '#c8f27a') }, 0.2, 0.3), door: () => icon((s) => door(s, 0, 0, 0), 0.35, 0.12, 384),
+  doorOk: () => icon((s) => door(s, 0, 0, 0, false), 0.35, 0.12, 384), hero: () => icon((s) => s.item(K.hero()), 0.35, 0.12), sling: () => icon((s) => s.item(K.sling(0.3, 0.1)), 0.4, 0.15), sprout: () => icon((s) => { s.item(K.pot()); s.item(K.sprout(2), 0, 0.45, 0) }),
+}
+Object.assign(window, { K, shot: async (id: string) => ({ url: await (scenes[id] ?? icons[id])(), spots }), all: { scenes: Object.keys(scenes), icons: Object.keys(icons) }, ready: true })
