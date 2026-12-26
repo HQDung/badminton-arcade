@@ -37,10 +37,12 @@ function along(points, middle) {
   return way
 }
 
-function primitive({ positions, normals }, shift, sides) {
+// `girth` slims a trunk so that what is sewn onto it still shows.
+function primitive({ positions, normals }, shift, sides, girth) {
   const points = Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(i * 3, i * 3 + 3))
   const lo = [0, 1, 2].map((k) => Math.min(...points.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...points.map((p) => p[k])))
-  const middle = lo.map((v, k) => (v + hi[k]) / 2), size = lo.map((v, k) => Math.max(0.01, hi[k] - v))
+  // A patch or a button is made thicker, so that joining does not swallow it.
+  const middle = lo.map((v, k) => (v + hi[k]) / 2), size = lo.map((v, k) => hi[k] - v).map((v) => v < 0.03 ? 0.06 : v)
   let flat = 0
   for (let i = 0; i < normals.length; i += 3) if (Math.max(...normals.slice(i, i + 3).map(Math.abs)) > 0.97) flat++
   if (flat > points.length * 0.45) {
@@ -53,13 +55,13 @@ function primitive({ positions, normals }, shift, sides) {
   points.forEach((p, i) => bins[Math.min(3, Math.floor((at[i] - from) / long * 4))].push(p))
   const spine = bins.filter((bin) => bin.length).map((bin) => [0, 1, 2].map((k) => bin.reduce((sum, p) => sum + p[k], 0) / bin.length))
   const thick = bins.reduce((sum, bin, i) => sum + bin.reduce((all, p) => all + Math.hypot(...p.map((v, k) => v - spine[Math.min(i, spine.length - 1)][k])), 0), 0) / points.length
-  if (long > thick * 4.5 && spine.length > 1) return `tube([${spine.map((p) => point(p, shift)).join(', ')}], r=${n(Math.max(0.008, thick * 0.8))}, segs=${sides})`
-  return `sphere(1, segs=${sides + 4}) | scale(${n(size[0] / 2)},${n(size[2] / 2)},${n(size[1] / 2)}) | move${point(middle, shift)}`
+  if (long > thick * 4.5 && spine.length > 1) return `tube([${spine.map((p) => point(p, shift)).join(', ')}], r=${n(Math.max(0.02, thick * 0.8))}, segs=${sides})`
+  return `sphere(1, segs=${sides + 4}) | scale(${n(size[0] / 2)},${n(size[2] / 2 * girth)},${n(size[1] / 2)}) | move${point(middle, shift)}`
 }
 
 function write(name, turn) {
   const modelSpread = spreads[(turn - 1) % spreads.length]
-  const aside = (i, axis) => ((i * (0.31 + turn * 0.17) * axis * 1.37) % 1) * (0.008 + turn * 0.004)
+  const aside = (i, axis) => ((i * (0.31 + turn * 0.17) * axis * 1.37) % 1) * (0.006 + turn * 0.002)
   const lines = [`# "${name}" of the zombie door. Front is -Y in Forma, Z up, each group at its own joint.`,
     '# Written by scripts/make-door-forma.mjs from src/doorShapes.ts. Material names are',
     `# "<group> <colour>"; the groups stand ${modelSpread} m apart along x so no surface is lost.`]
@@ -71,7 +73,7 @@ function write(name, turn) {
       // A coat of spikes needs only some of them here, and so do petals that will not join.
       const some = mine.filter((_, i) => mine.length >= 40 ? i % 4 === 0 : turn < 6 || mine.length < 8 || i % 2 === 0)
       // Parts that meet in the very same corner cannot be joined, so each stands a hair aside.
-      some.forEach(({ shape }, k) => { const i = k + solids.length * 5; lines.push(`${solid}_${k} = ${primitive(shape, place * modelSpread, 7 + (i + turn) % 4)} | move(${n(aside(i, 1))},${n(aside(i, 2))},${n(aside(i, 3))})`) })
+      some.forEach(({ shape }, k) => { const i = k + solids.length * 5; lines.push(`${solid}_${k} = ${primitive(shape, place * modelSpread, 7 + (i + turn) % 4, name.startsWith('zombie') && group === 'body' && !k && !solids.length ? 0.8 : 1)} | move(${n(aside(i, 1))},${n(aside(i, 2))},${n(aside(i, 3))})`) })
       lines.push(`${solid} = ${some.map((_, i) => i ? `add(${solid}_${i})` : `${solid}_${i}`).join(' | ')}`,
         `  | mat("${group} ${hex}", color=(${rgb(hex).join(',')}), metallic=0, roughness=0.9)`)
       materials.push({ name: `${group} ${hex}`, color: rgb(hex), metallic: 0, roughness: 0.9 })
@@ -124,6 +126,8 @@ async function make(name, work) {
   }
   await run('python3', [join(repo, 'scripts/pack-forma-stall.py'), raw, packed])
   await settle(packed)
+  const kept = JSON.parse((await readFile(packed)).subarray(20, 20 + (await readFile(packed)).readUInt32LE(12))).meshes[0].primitives.length
+  if (kept !== materials.length) throw new Error(`${name}: ${materials.length - kept} surfaces were swallowed`)
   const { min, max, triangles, bytes } = await measure(packed)
   await writeFile(join(folder, `${name}.json`), `${JSON.stringify({
     units: 'm', formaToGlb: ['+X', '+Z', '-Y'], localOrigin: [0, 0, 0], bounds: { min, max }, sceneOrigin: [0, 0, 0], triangles, materials, anchors: { joint: [0, 0, 0] }, surfaceProbes: [],

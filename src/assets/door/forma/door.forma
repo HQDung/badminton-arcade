@@ -4,20 +4,20 @@
 frame_ff6b4a_0 = sphere(1, segs=12) | scale(1.152,0.16,1.598) | move(0,0,1.598) | move(0,0,0)
 frame_ff6b4a = frame_ff6b4a_0
   | mat("frame #ff6b4a", color=(1,0.42,0.29), metallic=0, roughness=0.9)
-frame_c7533a_0 = box(0.42,0.46,0.26) | bevel(all, 0.052) | move(-1.02,0,0.12) | move(0.003,0.007,0.01)
-frame_c7533a_1 = box(0.42,0.46,0.26) | bevel(all, 0.052) | move(1.02,0,0.12) | move(0.011,0.011,0.01)
+frame_c7533a_0 = box(0.42,0.46,0.26) | bevel(all, 0.052) | move(-1.02,0,0.12) | move(0.002,0.005,0.007)
+frame_c7533a_1 = box(0.42,0.46,0.26) | bevel(all, 0.052) | move(1.02,0,0.12) | move(0.008,0.007,0.007)
 frame_c7533a = frame_c7533a_0 | add(frame_c7533a_1)
   | mat("frame #c7533a", color=(0.78,0.325,0.227), metallic=0, roughness=0.9)
-frame_d5c8b0_0 = box(2.9,1.2,0.1) | bevel(all, 0.02) | move(0,-0.1,0.03) | move(0.007,0.002,0.009)
+frame_d5c8b0_0 = box(2.9,1.2,0.1) | bevel(all, 0.02) | move(0,-0.1,0.03) | move(0.005,0.001,0.006)
 frame_d5c8b0 = frame_d5c8b0_0
   | mat("frame #d5c8b0", color=(0.835,0.784,0.69), metallic=0, roughness=0.9)
-frame_c6b79f_0 = box(3.3,1.5,0.06) | move(0,-0.35,0.02) | move(0.01,0.009,0.007)
+frame_c6b79f_0 = box(3.3,1.5,0.06) | move(0,-0.35,0.02) | move(0.007,0.006,0.005)
 frame_c6b79f = frame_c6b79f_0
   | mat("frame #c6b79f", color=(0.776,0.718,0.624), metallic=0, roughness=0.9)
-leaf_ff8a66_0 = sphere(1, segs=12) | scale(0.9,0.05,1.455) | move(3.9,0,1.515) | move(0.002,0.004,0.005)
+leaf_ff8a66_0 = sphere(1, segs=12) | scale(0.9,0.05,1.455) | move(3.9,0,1.515) | move(0.001,0.002,0.004)
 leaf_ff8a66 = leaf_ff8a66_0
   | mat("leaf #ff8a66", color=(1,0.541,0.4), metallic=0, roughness=0.9)
-leaf_ffd45c_0 = box(0.13,0.12,0.13) | bevel(all, 0.024) | move(4.62,-0.12,1.12) | move(0.005,0.011,0.004)
+leaf_ffd45c_0 = box(0.13,0.12,0.13) | bevel(all, 0.024) | move(4.62,-0.12,1.12) | move(0.004,0.007,0.003)
 leaf_ffd45c = leaf_ffd45c_0
   | mat("leaf #ffd45c", color=(1,0.831,0.361), metallic=0, roughness=0.9)
 model = frame_ff6b4a | add(frame_c7533a) | add(frame_d5c8b0) | add(frame_c6b79f) | add(leaf_ff8a66) | add(leaf_ffd45c)

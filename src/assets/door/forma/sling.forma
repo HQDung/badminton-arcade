@@ -1,17 +1,17 @@
 # "sling" of the zombie door. Front is -Y in Forma, Z up, each group at its own joint.
 # Written by scripts/make-door-forma.mjs from src/doorShapes.ts. Material names are
-# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
-frame_7a5233_0 = tube([(0,0,-0.157), (0,0,0.63)], r=0.084, segs=7) | move(0,0,0)
-frame_7a5233_1 = tube([(0.014,0,0.423), (-0.254,0,0.804), (-0.43,0,1.175), (-0.513,0,1.502)], r=0.083, segs=8) | move(0.009,0.017,0.002)
-frame_7a5233_2 = tube([(-0.014,0,0.423), (0.254,0,0.804), (0.43,0,1.175), (0.513,0,1.502)], r=0.083, segs=9) | move(0.017,0.01,0.003)
+# "<group> <colour>"; the groups stand 4 m apart along x so no surface is lost.
+frame_7a5233_0 = tube([(0,0,-0.157), (0,0,0.63)], r=0.084, segs=9) | move(0,0,0)
+frame_7a5233_1 = tube([(0.014,0,0.423), (-0.254,0,0.804), (-0.43,0,1.175), (-0.513,0,1.502)], r=0.083, segs=10) | move(0.009,0.008,0.007)
+frame_7a5233_2 = tube([(-0.014,0,0.423), (0.254,0,0.804), (0.43,0,1.175), (0.513,0,1.502)], r=0.083, segs=7) | move(0.008,0.006,0.003)
 frame_7a5233 = frame_7a5233_0 | add(frame_7a5233_1) | add(frame_7a5233_2)
   | mat("frame #7a5233", color=(0.478,0.322,0.2), metallic=0, roughness=0.9)
-frame_8d6240_0 = sphere(1, segs=12) | scale(0.112,0.112,0.065) | move(-0.505,0,1.47) | move(0.019,0.014,0.008)
-frame_8d6240_1 = sphere(1, segs=13) | scale(0.112,0.112,0.065) | move(0.505,0,1.47) | move(0.003,0.007,0.01)
+frame_8d6240_0 = sphere(1, segs=14) | scale(0.112,0.112,0.065) | move(-0.505,0,1.47) | move(0.005,0.009,0.004)
+frame_8d6240_1 = sphere(1, segs=11) | scale(0.112,0.112,0.065) | move(0.505,0,1.47) | move(0.003,0.007,0)
 frame_8d6240 = frame_8d6240_0 | add(frame_8d6240_1)
   | mat("frame #8d6240", color=(0.553,0.384,0.251), metallic=0, roughness=0.9)
-frame_e0584d_0 = sphere(1, segs=13) | scale(0.135,0.135,0.08) | move(-0.485,0,1.32) | move(0.014,0.003,0.017)
-frame_e0584d_1 = sphere(1, segs=14) | scale(0.135,0.135,0.08) | move(0.485,0,1.32) | move(0.022,0.02,0.018)
+frame_e0584d_0 = sphere(1, segs=11) | scale(0.135,0.135,0.08) | move(-0.485,0,1.32) | move(0.009,0.008,0.007)
+frame_e0584d_1 = sphere(1, segs=12) | scale(0.135,0.135,0.08) | move(0.485,0,1.32) | move(0.008,0.006,0.004)
 frame_e0584d = frame_e0584d_0 | add(frame_e0584d_1)
   | mat("frame #e0584d", color=(0.878,0.345,0.302), metallic=0, roughness=0.9)
 model = frame_7a5233 | add(frame_8d6240) | add(frame_e0584d)
