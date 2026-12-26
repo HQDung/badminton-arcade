@@ -70,7 +70,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -129,10 +129,14 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     }
     const up = (event: KeyboardEvent) => { if (held.delete(event.code)) steer() }
     window.addEventListener('keydown', down, true)
+    // A key let go elsewhere is never heard of.
+    const forget = () => held.clear()
     window.addEventListener('keyup', up, true)
+    window.addEventListener('blur', forget)
     return () => {
       window.removeEventListener('keydown', down, true)
       window.removeEventListener('keyup', up, true)
+      window.removeEventListener('blur', forget)
     }
   }, [leave])
 

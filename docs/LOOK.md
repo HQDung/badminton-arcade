@@ -296,3 +296,8 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - Costumes are sewn onto the player's own body (`src/games/circus/rendering/performer.ts`): the same face and skin, with the hair lying flat under a hat.
 - A doorway never shows an empty inside: hang cloth in it with the dark behind (`tentDark`).
 - The walker stops in front of an awning or porch (a solid in `circusLayout.ts`). Under it they would stand within the building's outline, and all of it would turn see-through. Lay the carpet as a thing of its own for the same reason.
+- Every act has its own light: a colour for the house (`tint`) and for the lamps (`hues`). Blue for the rope, a rainbow for the plates, violet for the hats.
+- A tilt must be seen from the front, so the rope runs from the back of the ring to the front, a little aslant. Whoever falls is always caught: by a hand on the rope, a net or a foot.
+- What the hands do must not hide the face. Whoever works behind a table or a row of sticks stands on a step or beside them.
+- A turned body goes through `lathe` in `src/circusShapes.ts`. `spun` with its outline written from the bottom turns its skin inwards, and what lies under it shows through.
+- The dressing room has one rack for each night, in one row. A rack that is not open yet hangs there with its lamps out, without a lock or a word.

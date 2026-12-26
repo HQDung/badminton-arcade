@@ -124,3 +124,12 @@ it('levels the pole when a finger or a key lets go, and points at the hats with 
   await key('ArrowLeft'); await key('Space')
   expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: -1 }], [{ kind: 'key', x: 0 }]])
 })
+
+it('forgets a held key and levels the pole when the window is left', async () => {
+  await show(props()); await see({ place: 'ring', act: 'rope' })
+  await key('ArrowLeft')
+  await act(async () => { window.dispatchEvent(new Event('blur')) })
+  expect(view.input).toHaveBeenLastCalledWith({ kind: 'up', x: 0 })
+  await key('ArrowRight')
+  expect(view.input).toHaveBeenLastCalledWith({ kind: 'move', x: 0.4 })
+})
