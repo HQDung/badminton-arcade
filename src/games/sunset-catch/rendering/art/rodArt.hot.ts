@@ -10,11 +10,260 @@ export const rodLayout = [
   { size: 142, head: 29, tipX: 1.47, tipZ: -.36, originY: 77, gripX: 219, seated: false, tilt: .37 }, // Frog
   { size: 146, head: 38, tipX: .32, tipZ: -.9, originY: 102, gripX: 308, seated: true, tilt: .17 }, // UFO
   { size: 143, head: 56, tipX: 1.52, tipZ: .64, originY: 46, gripX: 207, seated: false, tilt: .27 }, // Claw
+  { size: 128, head: 46, tipX: 1.625, tipZ: .71875, originY: 51, gripX: 215, seated: false, tilt: 0 }, // Pirate Cannon v4.1
+  { size: 128, head: 48, tipX: 1.5, tipZ: .6875, originY: 52, gripX: 253, seated: true, tilt: 0 }, // Seagull Squadron
 ] as const
-const lines = ['#ffd47e', '#8a91a5', '', '#ff5699', '', '#675374']
+const lines = ['#ffd47e', '#8a91a5', '', '#ff5699', '', '#675374', '#536681', '']
 const dash = [3, 4]
 const forkHeight = 30
 const effectY = 7 * 128
+const cannonUpRad = 12 * Math.PI / 180
+const cannonDownRad = 8 * Math.PI / 180
+const gullTiltMaxRad = 6 * Math.PI / 180
+const gullFlapMs = 0.18
+const cannonCellBarrel = 36
+const cannonCellBack = 37
+const cannonCellFront = 38
+const cannonPivotX = 63
+const cannonPivotY = 41
+const cannonMuzzleX = 116
+const cannonMuzzleY = 41
+const cannonBarrelLen = cannonMuzzleX - cannonPivotX
+const cannonPx = rodLayout[6].size / 128
+const gullCellSpread = 32
+const gullCellDown = 33
+const gullCellDive = 34
+const gullOrbitOmega = 1.9
+const gullTransitionMs = 200
+const gullSplashMs = 520
+const puffDx = [0.22, 0.56, 0.9]
+const puffDy = [-0.14, 0.08, -0.24]
+const puffBase = [0.26, 0.34, 0.2]
+
+export function gullOrbitX(cx: number, time: number, rx: number, reduced = false) {
+  return reduced ? cx + rx * 0.62 : cx + Math.cos(time * gullOrbitOmega) * rx
+}
+
+export function gullOrbitY(cy: number, time: number, ry: number, reduced = false) {
+  return reduced ? cy - ry * 0.15 : cy + Math.sin(time * gullOrbitOmega) * ry
+}
+
+export function gullOrbitVx(time: number, rx: number) {
+  return -Math.sin(time * gullOrbitOmega) * rx * gullOrbitOmega
+}
+
+export function gullOrbitVy(time: number, ry: number) {
+  return Math.cos(time * gullOrbitOmega) * ry * gullOrbitOmega
+}
+
+export function gullOrbitScale(time: number, reduced = false) {
+  if (reduced) return 0.96
+  const depth = Math.sin(time * gullOrbitOmega)
+  return 0.86 + 0.18 * (depth * 0.5 + 0.5)
+}
+
+export function gullTransitionDurationMs() {
+  return gullTransitionMs
+}
+
+export function drawGullActor(
+  ctx: CanvasRenderingContext2D,
+  atlas: HTMLCanvasElement,
+  x: number,
+  y: number,
+  unit: number,
+  time: number,
+  vx: number,
+  vy: number,
+  dive: boolean,
+  caught: boolean,
+  isBoss: boolean,
+  scale = 1,
+  reduced = false,
+) {
+  const hasGulls = atlas.height >= 9 * 128
+  const size = rodLayout[7].head * unit * scale
+  const u = size / 4
+  const count = caught && isBoss ? 3 : 1
+  const flipX = vx < -0.001
+  // Cells 32/33/34 all face right (+X). After optional scale(-1, 1), local +X maps to world (-cos(rot), sin(rot)).
+  const rot = dive
+    ? Math.atan2(vy, Math.max(0.001, Math.abs(vx)))
+    : Math.max(-0.34, Math.min(0.28, Math.atan2(vy, Math.max(24 * unit, Math.abs(vx) * 2.2)) * 0.65))
+  for (let i = count - 1; i >= 0; i--) {
+    const cellId = !hasGulls ? 15
+      : dive ? gullCellDive
+      : reduced ? gullCellSpread
+      : Math.floor((time + i * 0.06) / gullFlapMs) % 2 === 0 ? gullCellSpread : gullCellDown
+    ctx.save()
+    ctx.translate(x + (flipX ? i : -i) * size * 0.42, y - i * size * 0.34 - (caught ? .52 * u : 0))
+    if (flipX) ctx.scale(-1, 1)
+    if (rot) ctx.rotate(rot)
+    if (dive && !reduced) ctx.scale(1.13, 0.89)
+    model(ctx, atlas, cellId, 0, 0, size * (i === 0 ? 1 : 0.86))
+    ctx.restore()
+  }
+}
+
+export function drawGullFlightTrail(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  submerged: boolean,
+  time: number,
+  unit: number,
+  pixelUnit: number,
+) {
+  const len = Math.hypot(vx, vy)
+  if (len < 0.001) return
+  const dx = vx / len
+  const dy = vy / len
+  const px = -dy
+  const py = dx
+  ctx.save()
+  if (submerged) {
+    for (let i = 0; i < 4; i++) {
+      const dist = (14 + i * 11 + ((time * 42 + i * 7) % 10)) * unit
+      const side = (i % 2 === 0 ? 1 : -1) * (2.5 + (i % 3) * 1.8) * unit
+      const bx = x - dx * dist + px * side
+      const by = y - dy * dist + py * side
+      const r = (1.6 + (3 - i) * 0.65) * unit
+      ctx.globalAlpha = 0.72 - i * 0.14
+      ctx.strokeStyle = '#d4ffff'
+      ctx.lineWidth = 1.2 * pixelUnit
+      ctx.beginPath()
+      ctx.arc(bx, by, r, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  } else {
+    ctx.strokeStyle = '#e8fbff'
+    ctx.lineCap = 'round'
+    for (let i = -1; i <= 1; i++) {
+      const offset = i * 7 * unit
+      const lead = (10 + Math.abs(i) * 4) * unit
+      const streakLen = (i === 0 ? 28 : 20) * unit
+      ctx.globalAlpha = i === 0 ? 0.68 : 0.45
+      ctx.lineWidth = (i === 0 ? 2.0 : 1.3) * pixelUnit
+      ctx.beginPath()
+      ctx.moveTo(x - dx * lead + px * offset, y - dy * lead + py * offset)
+      ctx.lineTo(x - dx * (lead + streakLen) + px * offset, y - dy * (lead + streakLen) + py * offset)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+export function drawGullSplash(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  surface: number,
+  hitAgeMs: number,
+  unit: number,
+  pixelUnit: number,
+  reduced: boolean,
+) {
+  if (hitAgeMs < 0 || hitAgeMs >= gullSplashMs) return
+  const k = hitAgeMs / gullSplashMs
+  ctx.save()
+  if (reduced) {
+    ctx.globalAlpha = 0.45 * (1 - k)
+    ctx.strokeStyle = '#c8fff5'
+    ctx.lineWidth = 1.8 * pixelUnit
+    ctx.beginPath()
+    ctx.ellipse(x, surface, (8 + k * 24) * unit, (2 + k * 5) * unit, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+  for (let r = 0; r < 2; r++) {
+    const rk = (hitAgeMs - r * 110) / (gullSplashMs - r * 110)
+    if (rk <= 0 || rk >= 1) continue
+    ctx.globalAlpha = (1 - rk) * (r === 0 ? 0.92 : 0.72)
+    ctx.strokeStyle = r === 0 ? '#eaffff' : '#9ff5ff'
+    ctx.lineWidth = (r === 0 ? 2.4 : 1.7) * pixelUnit * (1 - rk * 0.45)
+    ctx.beginPath()
+    ctx.ellipse(x, surface, (6 + rk * 36) * unit, (2 + rk * 7.5) * unit, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  const foamAlpha = Math.max(0, 1 - k * 1.45)
+  if (foamAlpha > 0) {
+    ctx.globalAlpha = foamAlpha * 0.9
+    ctx.fillStyle = '#f2ffff'
+    const fw = (16 + k * 18) * unit
+    const fh = (5 + (1 - k) * 4) * unit
+    ctx.beginPath()
+    ctx.ellipse(x, surface, fw, fh, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const jetK = hitAgeMs / 260
+  if (jetK < 1) {
+    const jetH = (12 + Math.sin(jetK * Math.PI) * 34) * unit
+    const spread = (6 + jetK * 22) * unit
+    ctx.globalAlpha = (1 - jetK) * 0.92
+    ctx.fillStyle = '#e8ffff'
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.beginPath()
+      ctx.moveTo(x + side * 3 * unit, surface + unit)
+      ctx.lineTo(x + side * (spread + 6 * unit), surface - jetH)
+      ctx.lineTo(x + side * (spread - 3 * unit), surface - jetH * 0.55)
+      ctx.lineTo(x + side * unit, surface + unit)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.globalAlpha = (1 - jetK) * 0.75
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.moveTo(x - 6 * unit, surface)
+    ctx.lineTo(x, surface - jetH * 0.78)
+    ctx.lineTo(x + 6 * unit, surface)
+    ctx.closePath()
+    ctx.fill()
+  }
+  const tSec = hitAgeMs / 1000
+  const grav = 380 * unit
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? -1 : 1
+    const tier = Math.floor(i / 2)
+    const vxDrop = side * (22 + tier * 20) * unit
+    const vyDrop = (118 + (tier % 3) * 38) * unit
+    const dx = x + vxDrop * tSec
+    const dy = surface - vyDrop * tSec + 0.5 * grav * tSec * tSec
+    if (dy > surface + 3 * unit) continue
+    const size = (tier < 2 ? 4.2 : 3.1) * (1 - k * 0.55) * unit
+    ctx.globalAlpha = Math.max(0, 1 - k * 1.1)
+    ctx.fillStyle = i % 3 === 0 ? '#ffffff' : '#c8fff5'
+    mark(ctx, dx - size * 0.5, dy - size * 0.5, size, size)
+  }
+  ctx.restore()
+}
+
+type SnowAtlas = HTMLCanvasElement & { snowBack?: HTMLCanvasElement; snowFront?: HTMLCanvasElement }
+
+export function gullTiltAngle(aimAngle: number) {
+  return Math.max(-gullTiltMaxRad, Math.min(gullTiltMaxRad, aimAngle * 0.25))
+}
+
+export function cannonCanvasAngle(aimAngle: number) {
+  // Negative canvas rotation elevates barrel (+deg); positive depresses (-deg).
+  return Math.max(-cannonUpRad, Math.min(cannonDownRad, -aimAngle * 0.35))
+}
+
+export function cannonRecoilPx(recoilAgeSec: number) {
+  if (recoilAgeSec < 0 || recoilAgeSec >= 0.24) return 0
+  return recoilAgeSec < 0.07 ? 5 * (recoilAgeSec / 0.07) : 5 * (1 - (recoilAgeSec - 0.07) / 0.17)
+}
+
+export function cannonShiftX(rotRad: number, recoilAgeSec: number) {
+  const len = (cannonBarrelLen - cannonRecoilPx(recoilAgeSec)) * cannonPx
+  return len * Math.cos(rotRad) - cannonBarrelLen * cannonPx
+}
+
+export function cannonShiftY(rotRad: number, recoilAgeSec: number) {
+  const len = (cannonBarrelLen - cannonRecoilPx(recoilAgeSec)) * cannonPx
+  return len * Math.sin(rotRad)
+}
 
 function model(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, cell: number, x: number, y: number, size: number) {
   ctx.drawImage(atlas, cell % 4 * 128, Math.floor(cell / 4) * 128, 128, 128, x - size / 2, y - size / 2, size, size)
@@ -38,7 +287,7 @@ export function craneShiftY(angle: number) {
 }
 
 export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, size: number, time: number,
-  angle: number, pulling: boolean, extension: number, drop = 0, brace = 0, boom = 0, flex = 0) {
+  angle: number, pulling: boolean, extension: number, drop = 0, brace = 0, boom = 0, flex = 0, angler?: HTMLCanvasElement, binocAngle?: number) {
   ctx.save()
   const u = size / 4
   const x = -rodLayout[id].tipX * u
@@ -68,6 +317,116 @@ export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
     return
   }
   if (id === 2 && pulling) ctx.rotate(.075 * brace)
+
+  // Pirate Cannon v4.1 (#6): yokeFar (37) -> articulated barrel (36) -> yokeNear + pin + gears + crank (38)
+  if (id === 6) {
+    const hasSplit = atlas.height >= 10 * 128
+    const px = size / 128
+    if (hasSplit) {
+      model(ctx, atlas, cannonCellBack, x, y, size)
+      // Pivot at trunnion P(63, 41) in cell px; elevate +12°, depress -8°
+      const pivotX = x + (cannonPivotX - 64) * px
+      const pivotY = y + (cannonPivotY - 64) * px
+      const aim = cannonCanvasAngle(angle)
+      // Recoil 5 px along barrel axis in 0..70 ms, recover to 240 ms when flex > 0
+      const recoilAge = flex > 0 ? flex : 99
+      const recoil = cannonRecoilPx(recoilAge) * px
+      ctx.save()
+      ctx.translate(pivotX, pivotY)
+      ctx.rotate(aim)
+      ctx.translate(-recoil, 0)
+      model(ctx, atlas, cannonCellBarrel, x - pivotX, y - pivotY, size)
+      // 3 expanding smoke puffs at muzzle M(116, 41) for 320 ms
+      if (recoilAge >= 0 && recoilAge < 0.32) {
+        const sp = recoilAge / 0.32
+        ctx.fillStyle = '#e7edf5'
+        ctx.globalAlpha = (1 - sp) * 0.85
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath()
+          ctx.arc((cannonMuzzleX - cannonPivotX) * px + puffDx[i] * u * (0.6 + sp * 1.6), (cannonMuzzleY - cannonPivotY) * px + puffDy[i] * u * (0.5 + sp * 1.8), (puffBase[i] + sp * 0.28) * u, 0, 6.29)
+          ctx.fill()
+        }
+      }
+      ctx.restore()
+      model(ctx, atlas, cannonCellFront, x, y, size)
+    } else {
+      model(ctx, atlas, rodCells[id], x, y, size)
+    }
+    ctx.restore()
+    return
+  }
+
+  // Seagull Squadron (#7): Snowmere Lighthouse v5 layered as
+  //   snowBack_* -> art.angler with binoculars (tilt ±6° around eye) -> snowFront_* (full cell, keeps door knob)
+  if (id === 7) {
+    const px = size / 128
+    const ox = x - size / 2
+    const oy = y - size / 2
+    const snow = atlas as SnowAtlas
+    if (snow.snowBack && snow.snowFront) {
+      ctx.drawImage(snow.snowBack, ox, oy, size, size)
+      // Angler inside lantern room: feet (46,47), hat top y22, eye (49,30), height 25px
+      const scale = 25 / 68
+      const drawX = ox + 46 * px
+      const drawY = oy + 47 * px
+      const tilt = binocAngle !== undefined ? binocAngle : gullTiltAngle(angle)
+      if (angler) {
+        // Crop original angler idle pose 1 (body/head/hat, no rod): SVG (218..258, 52..120) -> atlas (116..196, 64..200)
+        const w = 40 * scale * px
+        const h = 68 * scale * px
+        ctx.drawImage(angler, 116, 64, 80, 136, drawX - w * 0.56, drawY - h, w, h)
+      } else {
+        // Head/hat/shirt fallback aligned to exact v5 lantern room bounds
+        ctx.fillStyle = '#40d1b1'
+        mark(ctx, ox + 40 * px, oy + 34 * px, 12 * px, 13 * px)
+        ctx.fillStyle = '#ffbd86'
+        mark(ctx, ox + 42 * px, oy + 26 * px, 10 * px, 9 * px)
+        ctx.fillStyle = '#30243f'
+        mark(ctx, ox + 48 * px, oy + 29 * px, 2 * px, 2 * px)
+        ctx.fillStyle = '#efbd55'
+        mark(ctx, ox + 38 * px, oy + 24 * px, 18 * px, 2.5 * px)
+        mark(ctx, ox + 41 * px, oy + 21.5 * px, 11 * px, 3 * px)
+        ctx.fillStyle = '#ce4039'
+        mark(ctx, ox + 41 * px, oy + 23.5 * px, 11 * px, 1.5 * px)
+      }
+      // Arms + dual-tube black binoculars pivoting around eye (49,30), max ±6° (0 when angle===0)
+      const eyeX = ox + 49 * px
+      const eyeY = oy + 30 * px
+      ctx.save()
+      ctx.translate(eyeX, eyeY)
+      if (tilt) ctx.rotate(tilt)
+      ctx.translate(-eyeX, -eyeY)
+      ctx.lineCap = 'round'
+      ctx.lineWidth = 3.2 * px
+      ctx.strokeStyle = '#ffbd86'
+      ctx.beginPath()
+      ctx.moveTo(ox + 43 * px, oy + 37 * px)
+      ctx.lineTo(ox + 52 * px, oy + 33 * px)
+      ctx.moveTo(ox + 52 * px, oy + 37 * px)
+      ctx.lineTo(ox + 58 * px, oy + 33 * px)
+      ctx.stroke()
+      // Back tube (upper, staggered 2px)
+      ctx.fillStyle = '#222137'
+      mark(ctx, ox + 52 * px, oy + 28 * px, 12 * px, 4 * px)
+      ctx.fillStyle = '#d7944c'
+      mark(ctx, ox + 55 * px, oy + 28 * px, 2 * px, 4 * px)
+      ctx.fillStyle = '#5ce6ff'
+      mark(ctx, ox + 62 * px, oy + 28.5 * px, 2 * px, 3 * px)
+      // Front tube (lower)
+      ctx.fillStyle = '#222137'
+      mark(ctx, ox + 50 * px, oy + 30 * px, 12 * px, 4 * px)
+      ctx.fillStyle = '#d7944c'
+      mark(ctx, ox + 53 * px, oy + 30 * px, 2 * px, 4 * px)
+      ctx.fillStyle = '#5ce6ff'
+      mark(ctx, ox + 60 * px, oy + 30.5 * px, 2 * px, 3 * px)
+      ctx.restore()
+      ctx.drawImage(snow.snowFront, ox, oy, size, size)
+    } else {
+      model(ctx, atlas, rodCells[id], x, y, size)
+    }
+    ctx.restore()
+    return
+  }
 
   const cell = id === 3 && extension < 1 ? (extension === 0 ? 21 : 22) : rodCells[id]
   if (id === 1 && boom) {
@@ -176,8 +535,74 @@ function tractorLight(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, l
 export function rodLine(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, u: number, time: number,
   originX: number, originY: number, x: number, y: number, radius: number, release: boolean,
   entryX = originX, entryY = originY, slack = 0, load = 0) {
+  // Seagull Squadron (#7): NO line in any state.
+  if (id === 7) return
   const pulling = radius > 0
   ctx.save()
+  // Pirate Cannon (#6): 2-pass interlocking hollow steel chain links from muzzle to anchor ring.
+  if (id === 6) {
+    const sag = pulling ? Math.max(0, 6 * (1 - Math.min(1, load + 0.35))) * u : (slack > 0 ? 6 * u : 0)
+    const dx = x - originX
+    const dy = y - originY
+    const len = Math.hypot(dx, dy)
+    const count = Math.max(2, Math.min(64, Math.floor(len / (6.5 * u))))
+    const nx = len > 0.01 ? -dy / len : 0
+    const ny = len > 0.01 ? dx / len : 0
+    // Pass 1: wide hollow oval links (i % 2 === 0)
+    for (let i = 0; i < count; i += 2) {
+      const t = (i + 0.5) / count
+      const s = 4 * t * (1 - t) * sag
+      const lx = originX + dx * t + nx * s
+      const ly = originY + dy * t + ny * s
+      const dsd = 4 * (1 - 2 * t) * sag
+      const ang = Math.atan2(dy + ny * dsd, dx + nx * dsd)
+      ctx.save()
+      ctx.translate(lx, ly)
+      ctx.rotate(ang)
+      ctx.beginPath()
+      ctx.ellipse(0, 0, 5.25 * u, 3.3 * u, 0, 0, Math.PI * 2)
+      ctx.lineWidth = 3.1 * u
+      ctx.strokeStyle = '#1a152e'
+      ctx.stroke()
+      ctx.lineWidth = 1.65 * u
+      ctx.strokeStyle = '#c7e2e8'
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.ellipse(0, -0.6 * u, 4.9 * u, 2.8 * u, 0, Math.PI * 1.1, Math.PI * 1.9)
+      ctx.lineWidth = 0.7 * u
+      ctx.strokeStyle = '#eef7fa'
+      ctx.stroke()
+      ctx.restore()
+    }
+    // Pass 2: edge-on connecting links interlocking between wide links (i % 2 === 1)
+    ctx.lineCap = 'round'
+    for (let i = 1; i < count; i += 2) {
+      const t = (i + 0.5) / count
+      const s = 4 * t * (1 - t) * sag
+      const lx = originX + dx * t + nx * s
+      const ly = originY + dy * t + ny * s
+      const dsd = 4 * (1 - 2 * t) * sag
+      const ang = Math.atan2(dy + ny * dsd, dx + nx * dsd)
+      ctx.save()
+      ctx.translate(lx, ly)
+      ctx.rotate(ang)
+      ctx.beginPath()
+      ctx.moveTo(-4.75 * u, 0)
+      ctx.lineTo(4.75 * u, 0)
+      ctx.lineWidth = 3.2 * u
+      ctx.strokeStyle = '#1a152e'
+      ctx.stroke()
+      ctx.lineWidth = 1.7 * u
+      ctx.strokeStyle = '#6f86a3'
+      ctx.stroke()
+      ctx.lineWidth = 0.65 * u
+      ctx.strokeStyle = '#dceef5'
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
   if (id === 2 || id === 4) {
     const dy = y - originY - (id === 2 && pulling ? forkHeight * u : 0)
     const length = Math.hypot(x - originX, dy)
@@ -243,7 +668,7 @@ export function rodEnd(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, 
   ctx.translate(x, y)
   const size = rodLayout[id].head * unit
   const u = size / 4
-  if (!caught && id !== 4 && id !== 5) ctx.rotate(-angle)
+  if (!caught && id !== 4 && id !== 5 && id !== 7) ctx.rotate(-angle)
   if (id === 0) ctx.translate(0, .16 * u * Math.sin(time * 6))
   if (id === 4) {
     ctx.globalAlpha = .62
@@ -252,6 +677,19 @@ export function rodEnd(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, 
     glow(ctx, atlas, 0, 0, size * 1.55, size * .48)
   }
   let cell = 12 + id
+  if (id === 6) {
+    // Pirate Anchor (cell 27): align hollow ring / catch point cleanly
+    model(ctx, atlas, 27, 0, caught ? -.42 * u : -.1 * u, size)
+    ctx.restore()
+    return
+  }
+  if (id === 7) {
+    // Seagull Squadron: dive (cell 34), spread (cell 32), down flap (cell 33) on 180 ms cycle
+    const dive = !caught && grip > 0.5
+    drawGullActor(ctx, atlas, 0, 0, unit, time, dive ? Math.sin(angle) : 1, dive ? Math.cos(angle) : 0, dive, caught, perfect, 1, false)
+    ctx.restore()
+    return
+  }
   if (id === 2 || id === 5) {
     const claw = id === 5
     if (grip > .7) cell = claw ? 18 : 19
@@ -297,18 +735,21 @@ export function previewRod(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasEleme
   const beam = id === 4
   const frog = id === 3
   const hand = id === 2 || id === 5
+  const cannon = id === 6
+  const gull = id === 7
   const cycle = time ? time % 3.6 : 1.5
   const caught = cycle >= 1.55 && cycle < 3.18
   const open = Math.max(0, Math.min(1, (cycle - .55) * 6, (3.32 - cycle) * 7))
   const idle = open === 0
-  const grip = caught ? Math.min(1, (cycle - 1.55) * 4.4) : hand ? 1 - open : 0
+  const grip = caught ? Math.min(1, (cycle - 1.55) * 4.4) : hand ? 1 - open : gull ? (open > .3 ? .9 : 0) : 0
   const drop = Math.max(0, Math.min(1, (cycle - .58) / .97))
   const lift = catchLift((cycle - 1.55) / 1.63, beam ? .32 : .14)
-  const top = beam ? 119 : frog || id === 2 ? 87 : id === 5 ? 56 : 44
-  const parked = hand ? 50 : frog || beam ? 0 : 37
+  const top = beam ? 119 : frog || id === 2 ? 87 : id === 5 ? 56 : cannon ? 84 : gull ? 58 : 44
+  const parked = hand ? 50 : frog || beam || gull ? 0 : 37
   const end = parked + (164 - top - parked) * drop * drop * (1 - lift)
   ctx.translate(beam ? 164 : id === 2 ? 207 : 226, top)
-  const showLine = parked > 0 || !idle
+  const showLine = !gull && (parked > 0 || !idle)
+  const cannonRecoil = cannon && cycle >= .58 && cycle < .9 ? cycle - .58 : 0
   if (showLine) rodLine(ctx, atlas, id, 1.4, time, 0, 0, 0, end, caught ? 20 : 0, false)
   if (cycle > .2 && cycle < 3.18) {
     ctx.save()
@@ -318,8 +759,8 @@ export function previewRod(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasEleme
     model(ctx, atlas, 30, 0, 0, 84)
     ctx.restore()
   }
-  if (showLine && end > 10) rodEnd(ctx, atlas, id, 0, end, 1.45, time, 0, caught, false, grip)
-  rodBody(ctx, atlas, id, beam ? 174 : id === 5 ? 184 : id === 1 ? 172 : 208, time, 0, caught, open)
+  if ((showLine || gull) && end > 10) rodEnd(ctx, atlas, id, 0, end, 1.45, time, 0, caught, false, grip)
+  rodBody(ctx, atlas, id, beam ? 174 : id === 5 ? 184 : id === 1 ? 172 : cannon || gull ? 188 : 208, time, 0, caught, open, 0, 0, 0, cannonRecoil)
 }
 
 export function bambooFlexY(x: number, grip: number, flex: number) {

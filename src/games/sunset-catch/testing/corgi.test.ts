@@ -74,3 +74,14 @@ it('shows thin foot contact only at rest, landing or reduced motion', () => {
   paintHarbour(reduced,run,0,.65,0,150,320,true)
   expect(reduced.ellipse).toHaveBeenCalledWith(-14,.4,9,1.4,0,0,Math.PI*2)
 })
+
+it('hides both the corgi sprite and its vector fallback when hideCorgi is true', () => {
+  const ctx=context(), run=makeFishingRun(42), sprite={} as HTMLCanvasElement
+  paintHarbour(ctx,run,0,1,0,150,-1,false,246,sprite,true)
+  expect(ctx.drawImage).not.toHaveBeenCalled()
+  expect(ctx.ellipse).not.toHaveBeenCalledWith(-14,.4,9,1.4,0,0,Math.PI*2)
+  expect(ctx.ellipse).not.toHaveBeenCalledWith(14,-19,2.4,3,0,0,Math.PI*2)
+  const fallback=context()
+  paintHarbour(fallback,run,0,1,0,150,-1,false,253,undefined,true)
+  expect(fallback.ellipse).not.toHaveBeenCalledWith(14,-19,2.4,3,0,0,Math.PI*2)
+})

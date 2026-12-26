@@ -66,7 +66,9 @@ it('preserves completed stages through repeated cloud and local upgrades', async
 it('shows route numbers, 26 active coasts including Phase 5A species, and never suggests Stage 0', () => {
   expect(nextRod([], 0)).toContain('Stage 4')
   expect(nextRod([], 1)).toContain('Stage 16')
-  for (const count of [15, 24, 25, 30]) {
+  expect(nextRod([], 15)).toContain('Pirate Cannon · 15/20')
+  expect(nextRod([], 24)).toContain('Seagull Squadron · 24/25')
+  for (const count of [25, 30]) {
     expect(nextRod([], count)).toBe('All Adventure styles unlocked')
     expect(nextRod([], count)).not.toContain('Stage 0')
   }
@@ -169,6 +171,8 @@ it('passes all 5 Phase 2B save migration & route continuity profiles idempotentl
     await p5Store.init({ load: async () => JSON.stringify({ version: 2, fishing: { pond: old84, rodProgress: count, rodSkin: 5 } }), save: async () => {} })
     expect(p5Store.read().rodProgress).toBe(count)
     expect(gear(p5Store.read().rodProgress!, p5Store.read().rodSkin).rodId).toBe(5)
-    expect(nextRod(p5Store.read().pond!, p5Store.read().rodProgress!)).toBe('All Adventure styles unlocked')
+    const label = nextRod(p5Store.read().pond!, p5Store.read().rodProgress!)
+    if (count < 25) expect(label).toContain(`Seagull Squadron · ${count}/25`)
+    else expect(label).toBe('All Adventure styles unlocked')
   }
 })

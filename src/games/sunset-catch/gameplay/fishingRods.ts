@@ -1,9 +1,9 @@
 import { rewardStages, stageNumber } from '../modes/pond/adventure'
 
-export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine'] as const
-export const rodCells = [6, 7, 8, 9, 10, 11] as const
+export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine', 'Pirate Cannon', 'Seagull Squadron'] as const
+export const rodCells = [6, 7, 8, 9, 10, 11, 25, 26] as const
 // Distinct boss milestones (30 across 120 stages). Star upgrades never count twice.
-export const rodRequirements = [0, 1, 5, 8, 12, 15] as const
+export const rodRequirements = [0, 1, 5, 8, 12, 15, 20, 25] as const
 
 type RodPassiveMeta = {
   readonly id: number
@@ -41,6 +41,16 @@ const rodPassives: readonly RodPassiveMeta[] = [
     id: 5,
     en: { name: 'Claw Machine', short: 'Claw', role: 'Streak Guard', summary: 'Save 1st miss streak · +6% aim speed' },
     vi: { name: 'Claw Machine', short: 'Máy gắp', role: 'Giữ chuỗi', summary: 'Giữ chuỗi hụt đầu · quét +6%' },
+  },
+  {
+    id: 6,
+    en: { name: 'Pirate Cannon', short: 'Cannon', role: 'Armor Breaker', summary: '×0.92 cast speed · Breaks 1 fish armor · −20% Boss slip' },
+    vi: { name: 'Pirate Cannon', short: 'Pháo', role: 'Phá giáp', summary: 'Thả ×0,92 · Phá 1 lớp giáp cá · −20% tụt dây Boss' },
+  },
+  {
+    id: 7,
+    en: { name: 'Seagull Squadron', short: 'Gulls', role: 'Rescue Dive', summary: 'U-turn scoop on miss (80% pts) · No line' },
+    vi: { name: 'Seagull Squadron', short: 'Hải âu', role: 'Quắp bù', summary: 'Hụt ngoặt U vớt 1 cá (80% điểm) · Không dây' },
   },
 ] as const
 

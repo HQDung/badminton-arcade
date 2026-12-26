@@ -3,7 +3,7 @@ import type { Lagoon } from '../lagoon/lagoon'
 import { drawThief } from '../lagoon/lagoon.hot'
 import { tugGoal } from '../../modes/pond/pond.hot'
 import { dodgeMs, rescueMs, retreatMs, rodX, stealMs, waterline, type FishingRun } from '../../gameplay/fishing.hot'
-import { rodBody, rodEnd, rodLine, rodLayout } from './rodArt.hot'
+import { cannonShiftX, cannonShiftY, rodBody, rodEnd, rodLine, rodLayout } from './rodArt.hot'
 
 type Ink = CanvasRenderingContext2D
 const ink = '#241b46'
@@ -115,15 +115,64 @@ export function spray(c: Ink, x: number, y: number, t: number) {
 
 // The left tentacle lifts the handle (or hull) and the right one catches the
 // working end. Offsets are measured from the thief for a 200-unit model.
-const stolenTipX = [78, 88, 74, 77, 12, 94]
-const stolenTipY = [-119, -146, -111, -101, -83, -132]
-const leftGripY = [-62, -61, -85, -74, -120, -82]
+const stolenTipX = [78, 88, 74, 77, 12, 94, 78, 78]
+const stolenTipY = [-119, -146, -111, -101, -83, -132, -108, -118]
+const leftGripY = [-62, -61, -85, -74, -120, -82, -74, -74]
 
 function stolenGear(c: Ink, atlas: HTMLCanvasElement, id: number, x: number, y: number, size: number,
-  sky: number, travel: number, time: number, left: number, right: number, endY: number) {
+  sky: number, travel: number, time: number, left: number, right: number, endY: number, angler?: HTMLCanvasElement) {
   const zoom = Math.max(1, sky)
   const rig = rodLayout[id]
   const grip = rodX + (rig.gripX - rodX) * zoom
+  // Pirate Cannon (#6): keep carriage & Corgi fixed on the pier; shoot only the anchor
+  // down to bonk the octopus head at 25%, show bump + 3 spinning stars (30-75%), then ink.
+  if (id === 6) {
+    const p = travel
+    const bonk = Math.min(1, p / 0.25)
+    const ax = rodX + (x - rodX) * bonk
+    const ay = rig.originY * sky + (y - 36 * size - rig.originY * sky) * bonk
+    const recoilAge = p < 0.32 ? p : -1
+    const mx = rodX + cannonShiftX(0, recoilAge) * zoom
+    const my = rig.originY * sky + cannonShiftY(0, recoilAge) * sky
+    c.save()
+    c.translate(rodX, rig.originY * sky)
+    c.scale(zoom, sky)
+    rodBody(c, atlas, 6, rig.size, time, 0, false, 0, 0, 0, 0, recoilAge > 0 ? recoilAge : 0)
+    c.restore()
+    rodLine(c, atlas, 6, zoom, time, mx, my, ax, ay, 22, false)
+    rodEnd(c, atlas, 6, ax, ay, zoom, time, 0, true, false, 1)
+    if (p >= 0.3 && p <= 0.75) {
+      c.save()
+      c.translate(x, y - 38 * size)
+      c.fillStyle = '#ff98b4'
+      c.beginPath()
+      c.arc(0, 0, 9 * size, 0, 6.29)
+      c.fill()
+      c.fillStyle = '#ffe45e'
+      for (let i = 0; i < 3; i++) {
+        const a = time * 8 + i * 2.094
+        c.beginPath()
+        c.arc(Math.cos(a) * 18 * size, Math.sin(a) * 8 * size - 10 * size, 4 * size, 0, 6.29)
+        c.fill()
+      }
+      c.restore()
+    }
+    return
+  }
+  // Seagull Squadron (#7): keep control tower fixed on the pier; octopus grabs lead gull's feet,
+  // squadron pulls upward during first 75% of scene, then ink spray.
+  if (id === 7) {
+    const liftT = Math.min(1, travel / 0.75)
+    c.save()
+    c.translate(rodX, rig.originY * sky)
+    c.scale(zoom, sky)
+    rodBody(c, atlas, 7, rig.size, time, 0, false, 0, 0, 0, 0, 0, angler)
+    c.restore()
+    const gx = x
+    const gy = y - (24 + liftT * 42) * size
+    rodEnd(c, atlas, 7, gx, gy, zoom, time, 0, true, true, 1)
+    return
+  }
   const tipX = rodX + (x + stolenTipX[id] * size - rodX) * travel
   const tipY = rig.originY * sky * (1 - travel) + (y + stolenTipY[id] * size) * travel
   if (!rig.seated && travel > 0) {
@@ -149,7 +198,7 @@ function stolenGear(c: Ink, atlas: HTMLCanvasElement, id: number, x: number, y: 
   c.restore()
 }
 
-export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, actors: Lagoon | null = null, atlas?: HTMLCanvasElement) {
+export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, actors: Lagoon | null = null, atlas?: HTMLCanvasElement, angler?: HTMLCanvasElement) {
   const ms = reduced ? 0 : run.motion
   const age = run.motion - run.tugAt
   const progress = reduced ? 1 : Math.min(1, age / 420)
@@ -169,7 +218,7 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   if (atlas && id >= 0) {
     // Close the short gap to the pier first, then descend with the tentacles.
     const reach = Math.min(1, intro * 3)
-    stolenGear(c, atlas, id, x, y, size, surface / waterline, reach * (1 - lift), ms / 1000, left, right, endY)
+    stolenGear(c, atlas, id, x, y, size, surface / waterline, reach * (1 - lift), ms / 1000, left, right, endY, angler)
   } else {
     const gripY = y - (actors?.loaded ? 66 : 44) * size
     const rodY = gripY + (surface - 42 - gripY) * lift

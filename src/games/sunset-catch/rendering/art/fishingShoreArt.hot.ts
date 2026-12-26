@@ -163,7 +163,7 @@ function drawAnglerLayer(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement
 }
 
 export function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: FishingRun, scale: number,
-  crane: boolean, splash: boolean, slip: number, grip = 264, celebrating = false, jokeAge = 0, pierOnly = false, angler?: HTMLCanvasElement, reduced = false, actors: Lagoon | null = null, lowQuality = false) {
+  crane: boolean, splash: boolean, slip: number, grip = 264, celebrating = false, jokeAge = 0, pierOnly = false, angler?: HTMLCanvasElement, reduced = false, actors: Lagoon | null = null, lowQuality = false, hideReel = false) {
   if (pierOnly) {
     ctx.save()
     ctx.beginPath()
@@ -255,10 +255,12 @@ export function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: Fis
       anglerV7Pivot(ctx, scale, 93, anglerV7Arm(run, reduced))
       drawAnglerLayer(ctx, angler, row + 1, scale)
       ctx.restore()
-      ctx.save()
-      anglerV7Pivot(ctx, scale, 99, anglerV7Reel(run, reduced))
-      drawAnglerLayer(ctx, angler, row + 2, scale)
-      ctx.restore()
+      if (!hideReel) {
+        ctx.save()
+        anglerV7Pivot(ctx, scale, 99, anglerV7Reel(run, reduced))
+        drawAnglerLayer(ctx, angler, row + 2, scale)
+        ctx.restore()
+      }
     } else {
     // Shear only above the palm. The lower body and handle stay registered.
     if (slip) {
