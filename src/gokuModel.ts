@@ -117,18 +117,23 @@ function makeFallback(scene: Scene) {
     thighL: j('ThighL'), shinL: j('ShinL'), bootL: j('BootL'),
     thighR: j('ThighR'), shinR: j('ShinR'), bootR: j('BootR'),
   }
+  const goldHair = Color3.FromHexString(spec.palette.gold)
+  const blackHair = Color3.FromHexString(spec.palette.black)
+  const tealEyes = Color3.FromHexString(spec.palette.teal)
+  const inkEyes = Color3.FromHexString(spec.palette.ink)
   function select(form: GokuForm) {
     const gold = form === 'gold'
-    hair.diffuseColor = Color3.FromHexString(gold ? spec.palette.gold : spec.palette.black)
-    eyes.diffuseColor = Color3.FromHexString(gold ? spec.palette.teal : spec.palette.ink)
+    hair.diffuseColor.copyFrom(gold ? goldHair : blackHair)
+    eyes.diffuseColor.copyFrom(gold ? tealEyes : inkEyes)
     spikes[0].rotation.z = gold ? .33 : 1.05
     spikes[1].rotation.z = gold ? -.33 : -.86
   }
   return { root, joints, select }
 }
 
-export function createGoku(scene: Scene, loader: typeof loadGlb = loadGlb) {
+export function createGoku(scene: Scene, loader: typeof loadGlb = loadGlb, mount?: TransformNode) {
   const fallback = makeFallback(scene)
+  if (mount) fallback.root.parent = mount
   const fallbackRig: GokuRig = { joints: fallback.joints, basePelvisY }
   const abort = new AbortController()
   scene.onDisposeObservable.addOnce(() => abort.abort())
@@ -184,6 +189,7 @@ export function createGoku(scene: Scene, loader: typeof loadGlb = loadGlb) {
         for (const name of spec.forms.gold) byName.get(name)!.setEnabled(form === 'gold')
       }
       activeRig = { joints: gltfJoints, basePelvisY }
+      if (mount) gltfJoints.pelvis.parent = mount
       applyForm = gltfForm
       gltfForm(selected)
       fallback.root.setEnabled(false)

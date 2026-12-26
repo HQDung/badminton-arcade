@@ -299,6 +299,7 @@ const en = {
     close: 'Close menu',
     onlineNote: 'Online match continues while this menu is open.',
     characterStudio: 'Character Studio',
+    gokuCharacter: 'Play as Goku',
     customize: 'Customize',
     movement: 'Movement',
     swipe: 'Swipe',
@@ -329,7 +330,7 @@ const en = {
     title: 'Goku', label: 'Model review', base: 'Base', gold: 'Super Saiyan',
     turn: 'Drag to rotate', quarter: '¾ view', side: 'Side', reset: 'Reset view',
     glb: 'GLB', fallback: 'Fallback · GLB unavailable', approved: 'R1 approved',
-    controlsAria: 'Animation controls', transform: 'Transform', play: 'Play', pause: 'Pause',
+    controlsAria: 'Animation controls', transform: 'Transform', transforming: 'Transforming…', play: 'Play', pause: 'Pause',
     replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
   },
 

@@ -18,6 +18,8 @@ import type { TunRig } from './tunModel'
 import { poseTunArm, poseTunLeg } from './tunPose.hot'
 import { poseTunSkin, strollTunArms } from './tunSkin.hot'
 import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './games/badminton/gameplay/stroke'
+import { stepGokuPlayer } from './gokuPlayer.hot'
+import type { GokuGameForm, GokuPlayer } from './gokuPlayer'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
 export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
@@ -407,6 +409,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       joints.yaw = foot.rotation.y
       if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
+    stepGoku()
     rigUpdate?.(collect(contact))
   }
 
@@ -462,6 +465,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       joints.yaw = foot.rotation.y
       if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
+    stepGoku()
     rigUpdate?.(collect())
   }
 
@@ -473,15 +477,52 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   if (raisedFinger) exposed.push(raisedFinger)
   let cosmetics: ReturnType<typeof buildVoxelAppearance> | undefined
   let appearance: Appearance | undefined
+  let gokuPlayer: GokuPlayer | undefined
+  let gokuKit: typeof import('./gokuPlayer') | undefined
+  let gokuLoading: Promise<void> | undefined
+  let gokuActive = false
+  let gokuFormWanted: GokuGameForm = 'base'
+  let gokuReducedWanted = false
+  let gokuTransformAt: number | undefined
+
+  function ensureGoku() {
+    if (gokuPlayer || gokuLoading || scene.isDisposed) return
+    gokuLoading = import('./gokuPlayer').then(module => {
+      gokuKit = module
+      gokuLoading = undefined
+      if (!gokuActive || gokuPlayer || scene.isDisposed) return
+      gokuPlayer = module.createGokuPlayer(scene, geometry, root ?? null, baseZ)
+      module.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
+      module.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
+      module.setGokuPlayerActive(gokuPlayer, true)
+      if (gokuTransformAt !== undefined) {
+        module.startGokuPlayerTransform(gokuPlayer, gokuTransformAt)
+        gokuTransformAt = undefined
+      }
+      refreshAppearance()
+      pose(-1000)
+    }).catch(error => {
+      gokuLoading = undefined
+      gokuActive = false
+      if (!scene.isDisposed) console.warn('Goku player unavailable.', error)
+      refreshAppearance()
+    })
+  }
 
   function refreshAppearance() {
+    const gokuOn = gokuActive && !!gokuPlayer
     if (tun) {
-      tun.body.setEnabled(!cosmetics)
-      tun.skin?.root.setEnabled(!cosmetics)
-      for (const { leg } of tun.legs) leg.setEnabled(!cosmetics)
+      tun.body.setEnabled(!gokuOn && !cosmetics)
+      tun.skin?.root.setEnabled(!gokuOn && !cosmetics)
+      for (const { leg } of tun.legs) leg.setEnabled(!gokuOn && !cosmetics)
     }
     // The authored shoulder and bone lengths only fit the authored body.
-    if (tun && !cosmetics) {
+    if (gokuOn) {
+      arm.position.set(0.22, 0.41, 0)
+      upperLength = 0.264
+      lowerLength = 0.255
+      racket.parent = wrist
+    } else if (tun && !cosmetics) {
       arm.position.copyFrom(tun.arm.upper.position).addInPlace(tun.body.position)
       upperLength = -tun.arm.lower.position.y
       lowerLength = -tun.arm.hand.position.y
@@ -492,27 +533,90 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       lowerLength = 0.255
       racket.parent = wrist
     }
-    for (const mesh of hidden) mesh.isVisible = mesh.isDescendantOf(racket) || (!tun && !cosmetics)
+    for (const mesh of hidden) {
+      mesh.isVisible = gokuOn
+        ? mesh.isDescendantOf(racket)
+        : mesh.isDescendantOf(racket) || (!tun && !cosmetics)
+    }
     for (const mesh of exposed) {
+      if (gokuOn) {
+        mesh.isVisible = mesh.isDescendantOf(racket)
+        continue
+      }
       mesh.material = cosmetics?.skin ?? skin
       if (cosmetics) mesh.isVisible = true
     }
     // The outfit brings its own neck, hands and lower legs.
-    if (cosmetics) for (const mesh of ownLimbs) mesh.isVisible = false
-    if (cosmetics?.coveredElbow) upper.material = offElbow.material = cosmetics.coveredElbow
+    for (const mesh of ownLimbs) {
+      if (gokuOn ? !mesh.isDescendantOf(racket) : !!cosmetics) mesh.isVisible = false
+    }
+    if (!gokuOn && cosmetics?.coveredElbow) upper.material = offElbow.material = cosmetics.coveredElbow
+  }
+
+  function applyCosmetics() {
+    const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
+    cosmetics?.dispose()
+    cosmetics = !gokuActive && appearance && !appearance.original
+      ? buildVoxelAppearance(scene, geometry, appearance, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, wrist, legs })
+      : undefined
+    const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
+    if (headRotation) head?.rotation.copyFrom(headRotation)
   }
 
   function setAppearance(next?: Appearance) {
     if (!blockFox || appearance === next) return
     appearance = next
-    const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
-    cosmetics?.dispose()
-    cosmetics = next && !next.original
-      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, wrist, legs })
-      : undefined
-    const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
-    if (headRotation) head?.rotation.copyFrom(headRotation)
+    applyCosmetics()
     refreshAppearance()
+  }
+
+  function setGoku(active: boolean) {
+    if (gokuActive === active) {
+      if (active) ensureGoku()
+      return
+    }
+    gokuActive = active
+    if (!active) gokuFormWanted = 'base'
+    if (active) ensureGoku()
+    if (gokuPlayer && gokuKit) {
+      gokuKit.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
+      gokuKit.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
+      gokuKit.setGokuPlayerActive(gokuPlayer, active)
+    }
+    applyCosmetics()
+    refreshAppearance()
+    if (active && gokuPlayer) pose(-1000)
+  }
+
+  function setGokuForm(form: GokuGameForm) {
+    gokuFormWanted = form
+    if (gokuPlayer && gokuKit) gokuKit.setGokuPlayerForm(gokuPlayer, form)
+  }
+
+  function startGokuTransform(now: number) {
+    if (!gokuActive) return
+    if (gokuPlayer && gokuKit) {
+      gokuKit.startGokuPlayerTransform(gokuPlayer, now)
+      gokuTransformAt = undefined
+    } else gokuTransformAt = now
+  }
+
+  function setGokuReduced(reduced: boolean) {
+    gokuReducedWanted = reduced
+    if (gokuPlayer && gokuKit) gokuKit.setGokuPlayerReduced(gokuPlayer, reduced)
+  }
+
+  function gokuState(): GokuGameForm | 'transforming' {
+    if (!gokuActive || !gokuPlayer) return 'base'
+    if (gokuPlayer.transformStartedAt >= 0) return 'transforming'
+    return gokuPlayer.gold ? 'gold' : 'base'
+  }
+
+  function stepGoku() {
+    if (!gokuActive || !gokuPlayer || !gokuKit) return
+    gokuKit.syncGokuPlayer(gokuPlayer)
+    stepGokuPlayer(gokuPlayer, pelvis.position, shoulders.rotation, shoulder, solvedElbow, wrist.position, offArm.rotation,
+      legs[0].foot.position, legs[1].foot.position, legs[0].foot.rotation.y, legs[1].foot.rotation.y, performance.now())
   }
 
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
@@ -622,5 +726,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, cosmetics ? undefined : tun, seconds, moving, still)
   }
 
-  return { pose, walk, lobbyExpression, setExpression, setAppearance, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
+  return { pose, walk, lobbyExpression, setExpression, setAppearance, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket,
+    setGoku, setGokuForm, setGokuReduced, startGokuTransform, gokuState, goku: () => gokuPlayer }
 }

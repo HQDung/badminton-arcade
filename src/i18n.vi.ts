@@ -246,6 +246,7 @@ export const vi: Copy = {
     close: 'Đóng menu',
     onlineNote: 'Trận trực tuyến vẫn tiếp tục khi menu này đang mở.',
     characterStudio: 'Studio nhân vật',
+    gokuCharacter: 'Chơi Goku',
     customize: 'Tùy chỉnh',
     movement: 'Điều khiển',
     swipe: 'Vuốt',
@@ -276,7 +277,7 @@ export const vi: Copy = {
     title: 'Goku', label: 'Duyệt mô hình', base: 'Thường', gold: 'Super Saiyan',
     turn: 'Kéo để xoay', quarter: 'Góc ¾', side: 'Ngang', reset: 'Đặt lại góc',
     glb: 'GLB', fallback: 'Bản dự phòng · lỗi GLB', approved: 'Đã duyệt R1',
-    controlsAria: 'Điều khiển hoạt cảnh', transform: 'Biến hình', play: 'Phát', pause: 'Tạm dừng',
+    controlsAria: 'Điều khiển hoạt cảnh', transform: 'Biến hình', transforming: 'Đang biến hình…', play: 'Phát', pause: 'Tạm dừng',
     replay: 'Phát lại', resetPose: 'Đặt lại', reduced: 'Giảm chuyển động',
   },
 
