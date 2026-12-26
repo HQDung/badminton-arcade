@@ -224,7 +224,7 @@ describe('Casilô room engine — a whole match, rematch and role swap', () => {
 describe('Casilô room engine — malicious, late and duplicated commands', () => {
   it('rejects wrong turn, wrong match, bad stake, stale sequence and outsiders without changing the table', () => {
     vi.useFakeTimers()
-    const { engine, host, guest, join, client } = setup({ createDeck: decks(fixture('10S 7D', '9H 6C')) })
+    const { engine, host, guest, join, client } = setup({ createDeck: decks(fixture('10S 7D', '9H 5C')) })
     join()
     const matchId = host.views().at(-1)!.matchId
     const outsider = client()
@@ -257,7 +257,7 @@ describe('Casilô room engine — malicious, late and duplicated commands', () =
     // The dealer may not stand on the player's turn even with a fresh sequence.
     act(guest, matchId, 1, { type: 'stand' })
     expect(errorCodes(guest).at(-1)).toBe('wrong_turn')
-    // Host stands; guest must hit below 16 and may not stand.
+    // Host stands; guest must hit below 15 (dealer 14) and may not stand.
     act(host, matchId, 2, { type: 'stand' })
     expect(guest.views().at(-1)!.view.legal).toEqual(['hit'])
     guest.clear(); host.clear()
@@ -403,7 +403,7 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     vi.advanceTimersByTime(5000)
     expect(guest.views().at(-1)!.view.phase).toBe('dealerTurn')
     expect(guest.views().at(-1)!.view.legal).toEqual(['hit', 'stand'])
-    // Dealer has 19 (≥ 16): automatic stand settles the hand for the dealer.
+    // Dealer has 19 (≥ 15): automatic stand settles the hand for the dealer.
     vi.advanceTimersByTime(5000)
     expect(host.views().at(-1)!.view.phase).toBe('handOver')
     expect(host.views().at(-1)!.view.chips).toEqual({ player: 95, dealer: 105 })

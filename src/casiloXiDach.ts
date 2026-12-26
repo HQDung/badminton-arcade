@@ -35,9 +35,12 @@ export const XI_DACH_RANKS = 13
 export const XI_DACH_SUITS = 4
 export const XI_DACH_DECK_SIZE = XI_DACH_RANKS * XI_DACH_SUITS
 
-// House rule chosen by the project owner for Casilô's first playable game.
+// House rule chosen by the project owner (answered 26/12/2026): the dealer
+// draws below 15 and may hit or stand from 15 up; xì bàng > xì dách > ngũ linh
+// > normal; equal hands push and the stake goes back. The table's rules help
+// and every test read these three fields, so another choice is one edit here.
 export const XI_DACH_POLICY: XiDachPolicy = {
-  dealerDrawBelow: 16,
+  dealerDrawBelow: 15,
   ranking: 'standard',
   ties: 'push',
 }

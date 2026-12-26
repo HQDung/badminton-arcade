@@ -88,7 +88,7 @@ describe('Xì dách table UI', () => {
       expect(html).toContain(copy.chips(100))
       // The rules help explains the chosen policy from the same constants.
       expect(html).toContain(copy.rules)
-      expect(html).toContain(copy.ruleDealer(16))
+      expect(html).toContain(copy.ruleDealer(15))
       expect(html).toContain(copy.ruleRanking.standard)
       expect(html).toContain(copy.ruleTies.push)
     })
@@ -96,12 +96,12 @@ describe('Xì dách table UI', () => {
 
   it('hides the bot turn actions while the dealer decides and never shows a stake button off-turn', () => {
     const copy = copyFor.en.casilo.xiDach
-    const dealerTurn = act(bet(fixture('10S 7D', '9H 6C', '9S')), 'player', { type: 'stand' })
+    const dealerTurn = act(bet(fixture('10S 7D', '9H 5C', '9S')), 'player', { type: 'stand' })
     const waiting = renderBoard(copyFor.en, dealerTurn)
     expect(waiting).toContain(copyFor.en.casilo.xiDach.waitTurn(copyFor.en.casilo.xiDach.dealer))
     expect(waiting).not.toContain(copy.draw)
     expect(waiting).not.toContain(copy.stand)
-    // The dealer seat sees its own hand and must draw below 16: only Draw is offered.
+    // The dealer seat sees its own hand at 14 (below 15): only Draw is offered.
     const dealerView = clean(renderToString(
       <XiDachBoard copy={copyFor.en.casilo.xiDach} view={xiDachView(dealerTurn, 'dealer')} onCommand={() => {}} />,
     ))

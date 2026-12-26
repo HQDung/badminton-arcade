@@ -128,6 +128,22 @@ describe('Xì dách house-rule policy', () => {
     expect(xiDachCompare(nguLinh, xiDach, policy({ ranking: 'noNguLinh' })).outcome).toBe('dealer')
   })
 
+  it('locks in the owner-chosen defaults: dealer draws below 15, standard ranking, ties push', () => {
+    expect(XI_DACH_POLICY).toEqual({ dealerDrawBelow: 15, ranking: 'standard', ties: 'push' })
+    const fourteen = act(bet(newXiDachState(), 10, fixture('2S 3D', '9H 5C')), 'player', { type: 'stand' })
+    expect(scoreXiDach(fourteen.hands.dealer).total).toBe(14)
+    expect(xiDachLegal(fourteen, 'dealer')).toEqual(['hit'])
+    const fifteen = act(bet(newXiDachState(), 10, fixture('2S 3D', '9H 6C')), 'player', { type: 'stand' })
+    expect(scoreXiDach(fifteen.hands.dealer).total).toBe(15)
+    expect(xiDachLegal(fifteen, 'dealer')).toEqual(['hit', 'stand'])
+    // The dealer bot draws below 15 and stands at 15 (the house policy).
+    expect(xiDachBotChoice(xiDachView(fourteen, 'dealer'))).toEqual({ type: 'hit' })
+    expect(xiDachBotChoice(xiDachView(fifteen, 'dealer'))).toEqual({ type: 'stand' })
+    expect(xiDachCompare(hand('AS AH'), hand('AS KH'), XI_DACH_POLICY).outcome).toBe('player')
+    expect(xiDachCompare(hand('AS KH'), hand('2S 3H 4D 5C 7S'), XI_DACH_POLICY).outcome).toBe('player')
+    expect(xiDachCompare(hand('10S 9H'), hand('KD 9C'), XI_DACH_POLICY).outcome).toBe('push')
+  })
+
   it('settles ties and dealer behaviour under each chosen policy', () => {
     const equal = hand('10S 9H')
     expect(xiDachCompare(equal, hand('KD 9C'), policy({ ties: 'push' }))).toEqual({ outcome: 'push', reason: 'tie' })
@@ -135,7 +151,7 @@ describe('Xì dách house-rule policy', () => {
     expect(xiDachCompare(equal, hand('KD 9C'), policy({ ties: 'playerWins' }))).toEqual({ outcome: 'player', reason: 'tie' })
     // Matching special hands go to the tie rule, not to a kicker.
     expect(xiDachCompare(hand('AS KH'), hand('AD QS'), policy({ ties: 'push' }))).toEqual({ outcome: 'push', reason: 'tie' })
-    // The dealer must draw below 16 and may hit or stand from 16 up.
+    // Any threshold can be chosen: the legal set follows dealerDrawBelow.
     const fifteen = bet(newXiDachState(), 10, fixture('2S 3D', '9H 6C'))
     expect(scoreXiDach(fifteen.hands.dealer).total).toBe(15)
     expect(xiDachLegal(fifteen, 'dealer')).toEqual([]) // the player acts first
@@ -199,7 +215,7 @@ describe('Xì dách reducer', () => {
     let state = bet(newXiDachState(), 10, fixture('10S 8D', '6H 7C', '9S'))
     state = act(state, 'player', { type: 'stand' })
     expect(state.phase).toBe('dealerTurn')
-    // Dealer has 13: 6+7, below 16 → must draw 9S → 22 bust.
+    // Dealer has 13: 6+7, below 15 → must draw 9S → 22 bust.
     expect(xiDachLegal(state, 'dealer')).toEqual(['hit'])
     state = act(state, 'dealer', { type: 'hit' })
     expect(state.phase).toBe('handOver')
@@ -291,10 +307,10 @@ describe('Xì dách reducer', () => {
     const poor: XiDachState = { ...betting, chips: { player: 100, dealer: 5 } }
     expect(xiDachAllowedStakes(poor)).toEqual([5])
     expect(applyXiDach(poor, 'player', { type: 'bet', stake: 10, deck: deckTop('AS AH') })).toEqual({ ok: false, code: 'bad_stake' })
-    const playing = bet(betting, 10, fixture('10S 7D', '9H 6C'))
+    const playing = bet(betting, 10, fixture('10S 7D', '9H 5C'))
     expect(applyXiDach(playing, 'dealer', { type: 'stand' })).toEqual({ ok: false, code: 'wrong_turn' })
     expect(applyXiDach(playing, 'player', { type: 'nextHand' })).toEqual({ ok: false, code: 'illegal_action' })
-    const dealerTurn = act(playing, 'player', { type: 'stand' }) // dealer 15 < 16
+    const dealerTurn = act(playing, 'player', { type: 'stand' }) // dealer 14 < 15
     expect(applyXiDach(dealerTurn, 'dealer', { type: 'stand' })).toEqual({ ok: false, code: 'illegal_action' })
     expect(applyXiDach(dealerTurn, 'player', { type: 'hit' })).toEqual({ ok: false, code: 'wrong_turn' })
     const settled = act(act(bet(betting, 10, fixture('10S 7D', '10H 6C')), 'player', { type: 'stand' }), 'dealer', { type: 'stand' })
@@ -358,7 +374,7 @@ describe('Xì dách redacted views and legal bot', () => {
   })
 
   it('lets the bot act only from the redacted view and always choose a legal action', () => {
-    // Dealer bot: draws below the threshold, stands at or above it, never sees the player's hand.
+    // Dealer bot: draws below 15, stands from 15 up, never sees the player's hand.
     const dealerTurn = act(bet(newXiDachState(), 10, fixture('7S 8D', '8H 5C', '9S')), 'player', { type: 'stand' })
     const dealerView = xiDachView(dealerTurn, 'dealer')
     expect(dealerView.yourScore.total).toBe(13)

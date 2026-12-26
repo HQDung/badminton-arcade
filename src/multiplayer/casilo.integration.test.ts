@@ -192,7 +192,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
       port: 0, host: '127.0.0.1',
       casilo: {
         reconnectGraceMs: 400, turnTimeoutMs: 20000, roomIdleMs: 60000, roomTtlMs: 120000,
-        createDeck: decks(fixture('10S 7D', '9H 6C', '9S'), fixture('AS KH', '10S 9H')),
+        createDeck: decks(fixture('10S 7D', '9H 5C', '9S'), fixture('AS KH', '10S 9H')),
       },
     })
     servers.push(server)
@@ -238,7 +238,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     expect(host.views()).toHaveLength(hostViewsBefore)
     expect(guest.views()).toHaveLength(guestViewsBefore)
 
-    // The legal bet starts hand 1: player 10S+7D=17, dealer 9H+6C=15.
+    // The legal bet starts hand 1: player 10S+7D=17, dealer 9H+5C=14.
     host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 10 } })
     await vi.waitFor(() => expect(host.views()).toHaveLength(hostViewsBefore + 1))
     expect(host.views().at(-1)!.view).toMatchObject({ phase: 'playerTurn', stake: 10 })
@@ -253,7 +253,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     host.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'stand' } })
     await vi.waitFor(() => expect(guest.views().at(-1)!.view.phase).toBe('dealerTurn'))
     const guestViews = guest.views().length
-    // Dealer 15 is below the threshold: standing is refused, no view is sent.
+    // Dealer 14 is below the threshold (15): standing is refused, no view is sent.
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'stand' } })
     await vi.waitFor(() => expect(guest.errors().at(-1)?.code).toBe('illegal_action'))
     expect(guest.views()).toHaveLength(guestViews)
@@ -261,11 +261,11 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     host.send({ v: 1, type: 'casilo_rematch', matchId, seq: 3 })
     await vi.waitFor(() => expect(host.lastError()).toBe('wrong_phase'))
 
-    // The dealer's required hit draws 9S: 15 + 9 = 24 bust → the player wins the hand.
+    // The dealer's required hit draws 9S: 14 + 9 = 23 bust → the player wins the hand.
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'hit' } })
     await vi.waitFor(() => expect(host.views().at(-1)!.view.phase).toBe('handOver'))
     expect(host.views().at(-1)!.view.result).toEqual({ outcome: 'player', reason: 'dealerBust', stake: 10 })
-    expect(host.views().at(-1)!.view.reveal?.dealer.cards).toEqual([card('9H'), card('6C'), card('9S')])
+    expect(host.views().at(-1)!.view.reveal?.dealer.cards).toEqual([card('9H'), card('5C'), card('9S')])
     expect(host.views().at(-1)!.view.chips).toEqual({ player: 110, dealer: 90 })
 
     // Host drops mid-game: the dealer sees the seat offline and the turn timer pauses.
