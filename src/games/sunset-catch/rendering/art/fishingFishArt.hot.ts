@@ -17,7 +17,7 @@ export function loaded(image: Atlas) {
   return 'naturalWidth' in image ? image.naturalWidth : image.width
 }
 
-export type FishingArt = { light: HTMLCanvasElement; shore: Atlas; sea: Atlas; fish: Atlas; voxel?: boolean; angler?: HTMLCanvasElement; corgi?: HTMLCanvasElement }
+export type FishingArt = { light: HTMLCanvasElement; shore: Atlas; sea: Atlas; fish: Atlas; voxel?: boolean; angler?: HTMLCanvasElement; anglerPirate?: HTMLCanvasElement; corgi?: HTMLCanvasElement }
 const atlasRows = { minnow: 0, puffer: 1, gold: 2, boot: 3, grouper: 4, balloon: 5, tuna: 6, whale: 7, shark: 8 }
 
 export function paintAtlasFish(ctx: CanvasRenderingContext2D, art: FishingArt, kind: Fish['kind'],

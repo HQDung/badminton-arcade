@@ -114,7 +114,7 @@ it('keeps at most two buttons and the bag by the thumb', () => {
 describe('the one bar about cars', () => {
   const ok = { car: 'volt', left: 5, state: 'ok', turn: 0, metres: 0 } as const
   const bar = (props: Partial<Parameters<typeof CarBar>[0]>) =>
-    renderToString(<CarBar note={ok} offer="" offerLeft={0} desktop={false} onAnswer={() => {}} text={copyFor.en} {...props} />)
+    renderToString(<CarBar note={ok} offer="" offerLeft={0} onAnswer={() => {}} text={copyFor.en} {...props} />)
 
   it('shows how whole the car is, and next to it another one to swap for', () => {
     expect(bar({ note: { ...ok, car: '' } })).toBe('')
@@ -128,9 +128,9 @@ describe('the one bar about cars', () => {
       expect(html.match(/<button/g)).toHaveLength(2)
       expect(html.match(/<img/g)).toHaveLength(2)
       expect(html.match(/data-on="true"/g)).toHaveLength(8)
+      // The two round buttons say it all: no key letters on them.
       expect(html).not.toContain('<kbd')
     }
-    expect(bar({ offer: 'jeep', offerLeft: 5, desktop: true }).match(/<kbd/g)).toHaveLength(2)
   })
 
   it('leads the visitor from a broken car to another one, which still drives on', () => {

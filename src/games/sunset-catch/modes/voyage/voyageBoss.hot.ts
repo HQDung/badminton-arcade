@@ -99,7 +99,8 @@ export function tickLine(run: FishingRun, delta: number) {
   }
   if (!run.held && run.motion - run.beatAt < v.holdMs) {
     // An unfinished ice break freezes over. Anchor crab, upstream drag & bent reeds drain line gradually.
-    const drainScale = run.stage && run.gear?.rodId === 1 ? 0.7 : 1
+    const rodId = run.stage ? (run.gear?.rodId ?? 0) : 0
+    const drainScale = rodId === 1 ? 0.7 : rodId === 6 ? 0.8 : 1
     const loss = run.stage === 40 && run.beatPull < requiredPull(run) ? run.beatPull
       : run.stage === 52 ? Math.min(run.beatPull, delta * 0.65 * drainScale)
       : run.stage === 64 ? Math.min(run.beatPull, delta * 0.7 * drainScale)

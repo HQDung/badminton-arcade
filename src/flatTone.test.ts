@@ -4,7 +4,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Scene } from '@babylonjs/core/scene'
 import { expect, it, vi } from 'vitest'
-import { paintFlatProps } from './flatTone'
+import { attachFlatTone, paintFlatProps } from './flatTone'
 import { loadGlb } from './loadGlb'
 
 vi.mock('@babylonjs/core/Materials/Textures/dynamicTexture', async () => {
@@ -41,6 +41,20 @@ it.each([
     }
   } finally {
     vi.unstubAllGlobals()
+    scene.dispose()
+    engine.dispose()
+  }
+})
+
+it('declares toneLight and toneSun in the fragment uniforms', () => {
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  try {
+    const material = attachFlatTone(new StandardMaterial('check-flat', scene))
+    const uniforms = material.pluginManager?.getPlugin('FlatTone')?.getUniforms() as { fragment?: string } | undefined
+    expect(uniforms?.fragment).toContain('uniform vec3 toneLight;')
+    expect(uniforms?.fragment).toContain('uniform vec3 toneSun;')
+  } finally {
     scene.dispose()
     engine.dispose()
   }

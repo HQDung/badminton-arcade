@@ -40,7 +40,7 @@ function aimAt(stage: number, selector: (f: FishingRun['fish'][number]) => boole
 
 describe('Phase 3A · 6 Rod Passives & Combo-to-Power (Adventure only)', () => {
   it('exposes complete EN/VI passive metadata and HUD snapshot flags for Phase 3B', () => {
-    expect(rods).toHaveLength(6)
+    expect(rods).toHaveLength(8)
     for (let id = 0; id < rods.length; id++) {
       const en = rodPassiveInfo(id, 'en')
       const vi = rodPassiveInfo(id, 'vi')

@@ -3,7 +3,7 @@
 //
 // Nobody is ever hurt. A predator that catches a walker tosses them in the air; at
 // a car it scratches the paint. A car sends the gentle ones flying the same way.
-import { cars, footPace, meetReach } from './safariKinds'
+import { cars, footPace, meetReach, pacing } from './safariKinds'
 import { creekY, groundY, nearestRoad, safariBoomX, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
 import { surfaces } from './safariSurface'
 import { bendTrunk, dropWeight, trunkTip } from './safariSpray.hot'
@@ -65,10 +65,22 @@ export function scare(safari: Safari, x: number, z: number, reach: number, fierc
   }
 }
 
+// Whether the predator has had its fun, for real or for show.
+const fed = (safari: Safari): boolean => safari.toll >= (safari.mock ? pacing.bites : pacing.enough)
+
 // At the side of a car: claw the paint, or bump it.
 function attackCar(safari: Safari, a: Animal, car: CarState, dx: number, dz: number, d: number, dt: number) {
   a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), dt * 7)
   a.rear = 0.55 + 0.35 * Math.sin(safari.time * 15)
+  // For show it keeps up with the car, which does not slow down for it.
+  if (safari.mock) {
+    const x = a.x + Math.sin(car.yaw) * car.speed * dt
+    const z = a.z + Math.cos(car.yaw) * car.speed * dt
+    if (canStand(a.kind, x, z)) {
+      a.x = x
+      a.z = z
+    }
+  }
   if (a.kind.rams && car.id === 'truck') {
     a.rear = 1
     a.jump = 0.8
@@ -171,6 +183,8 @@ function toss(safari: Safari, a: Animal, dx: number, dz: number, d: number) {
   visitor.rise = 7.5
   visitor.fallX = dx / d * 5
   visitor.fallZ = dz / d * 5
+  // One toss, and the others let it be too.
+  safari.toll = pacing.enough
   a.mode = 'idle'
   a.timer = 3
   a.cool = 10
@@ -459,6 +473,8 @@ function think(safari: Safari, a: Animal, dt: number) {
   a.rear *= Math.exp(-6 * dt)
   a.wait -= dt
   a.up *= Math.exp(-12 * dt)
+  const raced = a.race
+  a.race = 0
   const loose = a.act > 0 && kind.trick !== undefined
   if (!loose) {
     a.tuck *= Math.exp(-6 * dt)
@@ -486,7 +502,7 @@ function think(safari: Safari, a: Animal, dt: number) {
         burst(safari, 'spark', 4, a.x, a.y, a.z, 4, 3, 0.08, 0.5)
       }
     }
-    if (a.timer > 0 && host === car) return
+    if (a.timer > 0 && host === car && !(kind.fierce && fed(safari))) return
     letGo(safari, a, host)
     return
   }
@@ -588,14 +604,26 @@ function think(safari: Safari, a: Animal, dt: number) {
     pace = trickPace
     if (kind.trick !== 'fan') a.lift = 0
   } else if (kind.fierce) {
-    if (a.mode !== 'hunt' && a.cool <= 0 && d < (car ? 17 : 14) && !visitor.inAir && mx < safariGateX - 8) {
+    // One at a time, or one pride, and only after a rest from the last.
+    const show = car !== null && safari.hunters === 0 && safari.showIn <= 0 && safari.truce > pacing.breath
+    const turn = show || (safari.truce <= 0 && (safari.hunters === 0 || (kind.attack === 'pack' && safari.pride && safari.hunters < 3)))
+    if (a.mode !== 'hunt' && turn && a.cool <= 0 && d < (car ? 17 : 14) && !visitor.inAir && mx < safariGateX - 8) {
       a.mode = 'hunt'
-      a.timer = 14
+      a.timer = 11
       a.jump = 0.5
+      safari.hunters++
+      safari.pride = kind.attack === 'pack' && !show
+      safari.mock = show
       safari.sound(a.id === 'casau' ? 'snap' : 'growl')
     }
-    if (a.mode === 'hunt') {
+    if (a.mode === 'hunt' && ((a.move <= 0 && fed(safari)) || (safari.mock && !car))) {
+      // It has had its fun and runs off.
+      a.mode = 'flee'
+      a.timer = 2.5
+      a.cool = 20
+    } else if (a.mode === 'hunt') {
       pace = car ? kind.run * 1.68 : kind.run
+      if (safari.mock) pace = Math.max(pace, Math.abs(car!.speed) * 1.2)
       gx = mx
       gz = mz
       // Busy with an attack of its own, it sees that through.
@@ -638,8 +666,9 @@ function think(safari: Safari, a: Animal, dt: number) {
     pace = kind.run * 1.7
     gx = mx
     gz = mz
-  } else if (kind.races && car && car.speed > 3 && d < 18 && a.cool <= 0) {
-    a.race += dt
+  } else if (kind.races && car && car.speed > 3 && d < 18 && a.cool <= 0 && (raced > 0 || (safari.raceIn <= 0 && safari.racers < pacing.racers))) {
+    if (!raced) safari.racers++
+    a.race = raced + dt
     const side = a.index % 2 ? 4.6 : -4.6
     const ahead = 6 + a.index % 3
     gx = car.x + Math.sin(car.yaw) * ahead + Math.cos(car.yaw) * side
@@ -647,7 +676,7 @@ function think(safari: Safari, a: Animal, dt: number) {
     pace = kind.run * 1.15
     if (a.race > 9) {
       a.race = 0
-      a.cool = 16
+      a.cool = 30
     }
   } else if (kind.sprays && (a.spray > 0 ? d < 18 : d < 13 && (a.cool <= 0 || (a.cool <= 4 && car !== null && car.scars > 0)))) {
     blow(safari, a, car, dx, dz, d, dt)
@@ -667,7 +696,8 @@ function think(safari: Safari, a: Animal, dt: number) {
       pace = Math.min(4.2, Math.hypot(gx - a.x, gz - a.z) * 1.6)
       near = 0.25
     }
-  } else if (kind.shy && a.tame <= 0 && d < (car ? kind.shy * 0.7 : kind.shy)) {
+  } else if (kind.shy && a.tame <= 0 && d < (car ? Math.min(4.5, kind.shy * 0.7) : kind.shy)) {
+    // They know cars, and only step out of the way of one.
     a.mode = 'flee'
     a.timer = 1.6
     a.jump = 0.35
@@ -883,12 +913,53 @@ export function stepSafari(safari: Safari, dt: number) {
   }
   line.length = kept
   callOver(safari, dt)
-  let hunted = false
+  // Whoever comes in over the bridge has some time to look round first.
+  const outside = visitor.x > safariGateX
+  safari.truce = outside ? pacing.arrival : safari.truce - dt
+  safari.raceIn = outside ? pacing.settle : safari.raceIn - dt
+  safari.showIn = outside ? pacing.show : safari.showIn - dt
+  const { car } = visitor
+  const scars = car ? car.scars : 0
+  const grip = car ? car.grip : 1
+  const whirl = car ? car.whirl : 0
+  const frost = car ? car.frost : 0
+  const pushX = car ? car.pushX : 0
+  const pushZ = car ? car.pushZ : 0
+  let hunters = 0
+  let racers = 0
   for (let i = 0; i < animals.length; i++) {
     think(safari, animals[i], dt)
-    if (animals[i].mode === 'hunt' || (animals[i].mode === 'ride' && animals[i].kind.fierce)) hunted = true
+    if (animals[i].mode === 'hunt' || (animals[i].mode === 'ride' && animals[i].kind.fierce)) hunters++
+    if (animals[i].race > 0) racers++
   }
-  visitor.hunted = hunted
+  if (car) {
+    safari.toll += Math.max(0, car.scars - scars)
+    // All for show: whatever the predator did, the car is as it was. A wash still counts.
+    if (safari.mock) {
+      car.scars = Math.min(car.scars, scars)
+      car.grip = grip
+      car.whirl = whirl
+      car.frost = frost
+      car.pushX = pushX
+      car.pushZ = pushZ
+    }
+  }
+  if (!hunters) {
+    if (safari.hunters && safari.mock) {
+      // One show in each quiet while, and a moment to breathe after it.
+      safari.truce = Math.max(safari.truce, pacing.breath)
+      safari.showIn = Infinity
+    } else if (safari.hunters) {
+      safari.truce = Math.max(safari.truce, pacing.peace + chance(safari) * pacing.more)
+      safari.showIn = pacing.show
+    }
+    safari.toll = 0
+    safari.mock = false
+  }
+  if (!racers && safari.racers) safari.raceIn = pacing.raceRest
+  safari.hunters = hunters
+  safari.racers = racers
+  visitor.hunted = hunters > 0
   for (let i = 0; i < food.length; i++) {
     const f = food[i]
     if (!f.on) continue

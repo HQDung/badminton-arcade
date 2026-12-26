@@ -185,6 +185,14 @@ export type FishingRun = {
   armorAt?: number
   armorX?: number
   armorY?: number
+  armorBreakAt?: number
+  armorBreakX?: number
+  armorBreakY?: number
+  gullUTurnUsed?: boolean
+  gullUTurnAt?: number
+  gullUTurnX?: number
+  gullUTurnY?: number
+  gullScooped?: boolean
   beatSlip?: number
   clawLostAt?: number
   lastOutcome?: 'perfect' | 'good' | 'short' | 'late' | 'claw' | 'clawZero' | 'slip' | 'armor' | 'early' | 'lateTap' | 'decoy' | 'rehookTimeout' | 'rehook' | null
@@ -475,6 +483,10 @@ export function castFishing(run: FishingRun) {
   if (run.stage && run.assistActive) run.assistCommitted = true
   run.phase = 'cast'
   resetLine(run)
+  run.gullUTurnUsed = false
+  run.gullUTurnAt = undefined
+  run.gullScooped = false
+  run.armorBreakAt = undefined
   run.recalled = false
   run.missReason = null
   run.missTargetDir = 0
@@ -633,7 +645,8 @@ export function adventureRodId(run: FishingRun) {
 function effectiveCastSpeed(run: FishingRun) {
   const v = run.voyage
   const fast = v?.tool === 'sinker' && (run.phase === 'cast' ? v.powered : v.charges > 0)
-  return castSpeed * (fast ? 1.3 : 1) * (adventureRodId(run) === 3 ? 1.18 : 1)
+  const rid = adventureRodId(run)
+  return castSpeed * (fast ? 1.3 : 1) * (rid === 3 ? 1.18 : rid === 6 ? 0.92 : 1)
 }
 
 function castStride(run: FishingRun) {
@@ -1033,7 +1046,11 @@ function finishCatch(run: FishingRun, fish: Fish) {
     run.feedback = run.event
     run.feedbackAt = run.motion
     run.awarded = run.event === 'chest' ? 200 : 0
-    run.score += run.awarded
+    if (run.gullScooped) {
+    run.awarded = Math.round(run.awarded * 0.8)
+    run.gullScooped = false
+  }
+  run.score += run.awarded
     if (run.awarded) run.dockReaction = 'cheer'
     if (run.event === 'clock') run.limit += 5000
     if (run.event === 'crab') {
@@ -1125,6 +1142,10 @@ function finishCatch(run: FishingRun, fish: Fish) {
     run.rareCaught = true
     fish.rare = false
     run.awarded += 150
+  }
+  if (run.gullScooped) {
+    run.awarded = Math.round(run.awarded * 0.8)
+    run.gullScooped = false
   }
   run.score += run.awarded
   const afterCount = run.stage ? pondCount(run) : 0
@@ -1659,6 +1680,23 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
   }
   if (run.phase === 'cast') {
     if (armorHit) {
+      if (adventureRodId(run) === 6) {
+        // Pirate Cannon shatters 1 armor layer with a 60 ms visual hold and reels in cleanly.
+        run.magnet = false
+        run.distance += (out - run.distance) * first
+        run.armorBreakAt = run.motion
+        run.armorBreakX = rodX + sin * run.distance
+        run.armorBreakY = rodY + cos * run.distance
+        run.biteStopMs = 60
+        run.biteEffectMs = 0
+        run.biteFlash = true
+        run.caught = armorHit
+        run.hookedAt = run.motion
+        run.puffed = puffedAt(armorHit, run.castElapsed)
+        if (isGiant(armorHit.kind)) startFight(run, armorHit)
+        else run.phase = 'reel'
+        return
+      }
       run.magnet = false
       if (voyage) {
         voyage.powered = false
@@ -1771,9 +1809,36 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       run.phase = 'reel'
     } else {
       run.distance = out
-      if (!casting || (!pinLocked && rodY + out * cos >= deepest) || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
+      if (!casting || (!pinLocked && rodY + out * cos >= deepest) || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) {
+        if (adventureRodId(run) === 7 && !run.gullUTurnUsed && !run.recalled && !pinLocked) {
+          run.gullUTurnUsed = true
+          run.gullUTurnAt = run.motion
+          run.gullUTurnX = Math.max(26, Math.min(614, rodX + sin * run.distance))
+          run.gullUTurnY = rodY + cos * run.distance
+        }
+        run.phase = 'reel'
+      }
     }
   } else if (run.phase === 'reel') {
+    if (!run.caught && adventureRodId(run) === 7 && run.gullUTurnUsed && !run.gullScooped && !run.recalled && !voyage?.pinDeflected) {
+      const gx = Math.max(26, Math.min(614, rodX + sin * run.distance))
+      const gy = rodY + cos * run.distance
+      for (let i = 0; i < run.fish.length; i++) {
+        const fish = run.fish[i]
+        if (fish.readyAt > run.motion || fish.power || fish.tool || isDebris(fish.kind) || fish.kind === 'shield' || isGiant(fish.kind) || !fishAvailable(run, fish, i)) continue
+        const fy = fish.y
+        if (Math.hypot(gx - fish.x, (gy - fy) * run.waterScale) <= fishingRadius(fish, run.motion) + 18) {
+          run.caught = fish
+          run.gullScooped = true
+          run.hookedAt = run.motion
+          run.biteStopMs = 50
+          run.biteEffectMs = 0
+          run.biteFlash = true
+          run.puffed = puffedAt(fish, run.motion)
+          break
+        }
+      }
+    }
     const caught = run.caught
     const rodReel = adventureRodId(run) === 3 ? 1.18 : 1
     let pull = voyage?.pinDeflected ? 1.85 : (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
