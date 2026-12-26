@@ -33,8 +33,10 @@ describe('the circus save', () => {
     expect(nightsOpen(readCircus(first))).toBe(2)
     expect(writeCircus(readCircus(first))).toBe(first)
     const all = { stars: { juggling: 1, plates: 1, chairs: 1, rope: 1, spinning: 1, hats: 1 } } as CircusSave
-    expect(nightsOpen(all)).toBe(2)
+    expect(nightsOpen(all)).toBe(3)
     // One stands before the first rack that still has something to do.
-    expect([{ stars: {} }, readCircus(first), all].map(nextNight)).toEqual([0, 1, 0])
+    expect([{ stars: {} }, readCircus(first), all].map(nextNight)).toEqual([0, 1, 2])
+    const three = { stars: { ...all.stars, trapeze: 1, silks: 2, seesaw: 3 } } as CircusSave
+    expect([nightsOpen(three), nextNight(three)]).toEqual([3, 0])
   })
 })

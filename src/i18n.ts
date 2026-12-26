@@ -250,7 +250,7 @@ const en = {
   circus: {
     name: 'Circus',
     enter: 'Go in',
-    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats' },
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw' },
     how: {
       juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
       plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
@@ -258,6 +258,9 @@ const en = {
       rope: 'Walking the rope. Drag left and right, or use the arrow keys, to tip the pole against the lean. Let go to level it.',
       spinning: 'Plates on sticks. A lamp falls on the plate that wobbles: tap it before its ring closes. Or go to it with the arrow keys and spin it with the space bar.',
       hats: 'The magic hats. Follow the hat with the flower and tap it, or choose with the arrow keys and lift it with the space bar.',
+      trapeze: 'The flying trapeze. Hold anywhere, or hold the space bar, to swing higher. Let go when the way to the other bar shines gold.',
+      silks: 'Dancing on silks. Draw the artist along the way of light before it goes out behind them, or steer with the arrow keys.',
+      seesaw: 'The seesaw. In the air, swipe the way the bright arrow points, or press that arrow key.',
     },
     closed: 'Opens once the act before it is passed',
     before: 'The rack before',

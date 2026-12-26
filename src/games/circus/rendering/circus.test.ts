@@ -10,7 +10,10 @@ import { readAppearance } from '../../../characterAppearance'
 import type { Chairs } from '../gameplay/chairs'
 import { hangingX, overTower } from '../gameplay/chairs'
 import { hatX, type Hats } from '../gameplay/hats'
+import { calling, ways, type Seesaw } from '../gameplay/seesaw'
+import { onWay, type Silks } from '../gameplay/silks'
 import type { Spinning } from '../gameplay/spinning'
+import { ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
 import type { ActId, CircusSave } from '../save/circusSave'
 import { mountCircus, type CircusOptions, type CircusView, type Seen } from './circus'
 import type { Sound } from './sound'
@@ -248,4 +251,84 @@ it('lifts the very hat that is touched, upright and lying', async () => {
     expect(act.chosen).toBe(hat)
     view.dispose()
   }
+}, 60_000)
+
+const thirdNight: CircusSave = { stars: { ...firstNight.stars, rope: 1, spinning: 1, hats: 1, trapeze: 1, silks: 1 } }
+
+it('knows which place in the hall lies under a finger, wherever the finger is', () => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const stage = makeStage(noEngine(width, height) as never, false)
+    stage.through('ring', () => {}, () => {}); stage.setWidth(5.4)
+    for (let i = 0; i < 200; i++) stage.update(1 / 60)
+    for (const [x, y] of [[0, 0], [0.8, 0.5], [-0.6, -0.7], [0.3, 0.9]]) {
+      const [mx, my] = stage.placeAt(x, y), [sx, sy] = stage.screenAt(mx, my, 0)
+      expect(sx * 2 - 1).toBeCloseTo(x, 2); expect(1 - sy * 2).toBeCloseTo(y, 2)
+    }
+    stage.scene.dispose()
+  }
+}, 60_000)
+
+it('hangs a third rack after the second night, and puts on each of its acts', async () => {
+  const { view, last } = await open(thirdNight)
+  expect(last()).toMatchObject({ night: 2, open: 3 })
+  for (const id of ['trapeze', 'silks', 'seesaw'] as const) {
+    await enter(view, id, last)
+    view.home(); run(view, 4)
+    expect(last()).toMatchObject({ place: 'wings', night: 2 })
+  }
+  view.dispose()
+}, 60_000)
+
+it('presses the hand down to swing, and lifts it only while letting go is a flight', async () => {
+  const { view, last } = await open(thirdNight)
+  await enter(view, 'trapeze', last)
+  const act = view.show!.act as Trapeze, hands = new Set<string>()
+  expect(last().lesson).toBe('hold')
+  view.input({ kind: 'down', x: 0 })
+  for (let i = 0; i < 60 * 5; i++) { view.step(1 / 60); hands.add(`${last().lesson} ${inTheLight(act)}`) }
+  expect([...hands].sort()).toEqual(['hold false', 'release true'])
+  while (!inTheLight(act)) view.step(1 / 60)
+  view.input({ kind: 'up', x: 0 }); run(view, 1)
+  expect(view.show!.bulbs).toBe(1)
+  view.dispose()
+}, 60_000)
+
+it('draws the artist along the light with a finger on the very light, upright and lying', async () => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const { view, last, seen } = await open(thirdNight, { makeEngine: () => noEngine(width, height) })
+    await enter(view, 'silks', last)
+    expect(last().lesson).toBe('follow')
+    // The hand runs along the light, though the page is not told in every frame.
+    const from = seen.length
+    run(view, 1)
+    expect(new Set(seen.slice(from).map((s) => s.spot!.x)).size).toBeGreaterThan(3)
+    expect(seen.length - from).toBeLessThan(16)
+    const act = view.show!.act as Silks, stage = view.scene, camera = stage.activeCamera!, at: [number, number] = [0, 0]
+    const under = (far: number) => {
+      onWay(act, far, at); camera.computeWorldMatrix()
+      const p = Vector3.Project(new Vector3(at[0] * 2.4, 3.9 + at[1] * 2.4, 0), Matrix.Identity(), camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true)), new Viewport(0, 0, 1, 1))
+      return { x: p.x * 2 - 1, y: 1 - p.y * 2 }
+    }
+    view.input({ kind: 'down', ...under(0) })
+    for (let i = 1; i < 90 && !view.show!.bulbs; i++) { view.input({ kind: 'move', ...under(act.gone + 0.05) }); view.step(1 / 60); if (i === 9) expect(last().lesson).toBeNull() }
+    expect(view.show!.bulbs).toBe(1)
+    view.dispose()
+  }
+}, 60_000)
+
+it('shows the way to swipe with the hand, and a swipe that way is the trick', async () => {
+  const { view, last } = await open(thirdNight)
+  await enter(view, 'seesaw', last)
+  const act = view.show!.act as Seesaw, names = ['swipe-right', 'swipe-up', 'swipe-left', 'swipe-down']
+  for (let n = 0; n < 2; n++) {
+    for (let i = 0; i < 600 && calling(act) < 0; i++) view.step(1 / 60)
+    view.step(1 / 60)
+    const way = calling(act)
+    expect(last().lesson).toBe(names[way])
+    view.input({ kind: 'down', x: 0, y: 0 }); view.input({ kind: 'move', x: ways[way][0] * 0.4, y: ways[way][1] * 0.4 }); view.input({ kind: 'up', x: 0, y: 0 })
+    view.step(1 / 60); view.step(1 / 60)
+    expect(act.done).toBe(1)
+    expect(last().lesson).toBeNull()
+  }
+  view.dispose()
 }, 60_000)

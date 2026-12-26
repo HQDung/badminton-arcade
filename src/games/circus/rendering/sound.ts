@@ -55,9 +55,9 @@ export function makeSound(): Sound {
     },
     tumble(act) {
       const at = now()
-      if (act === 'rope') {
+      if (act === 'rope' || act === 'trapeze') {
         // The net takes them, and gives them back.
-        for (const [wait, k] of [[1.3, 1], [1.75, 0.5]]) { core.layer('tone', at + wait, 0.5, 72, 150, 0.34 * k, 0.02); core.layer('noise', at + wait, 0.18, 420, 200, 0.1 * k) }
+        for (const [wait, k] of act === 'rope' ? [[1.3, 1], [1.75, 0.5]] : [[0.62, 1], [1.12, 0.5]]) { core.layer('tone', at + wait, 0.5, 72, 150, 0.34 * k, 0.02); core.layer('noise', at + wait, 0.18, 420, 200, 0.1 * k) }
         return
       }
       if (act === 'spinning') {
@@ -69,6 +69,18 @@ export function makeSound(): Sound {
         // Silk running through a hand, higher and higher.
         core.layer('noise', at + 0.1, 1.7, 900, 2600, 0.07, 0.2)
         core.layer('tone', at + 0.1, 1.7, 240, 720, 0.09, 0.1)
+        return
+      }
+      if (act === 'silks') {
+        // Silk goes round and round, and lets go again.
+        for (const [wait, from, to] of [[0, 700, 1900], [1.5, 1900, 800]]) core.layer('noise', at + wait, 0.7, from, to, 0.09, 0.12)
+        return
+      }
+      if (act === 'seesaw') {
+        // A fat cushion, and its springs.
+        core.layer('noise', at + 0.5, 0.35, 300, 120, 0.22, 0.01)
+        core.layer('tone', at + 0.5, 0.45, 90, 60, 0.3, 0.01)
+        for (const [wait, note] of [[0.62, 240], [0.8, 320]]) core.layer('tone', at + wait, 0.25, note, note * 1.5, 0.06, 0.01)
         return
       }
       if (act !== 'juggling') {

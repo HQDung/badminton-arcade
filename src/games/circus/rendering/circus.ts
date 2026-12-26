@@ -9,15 +9,21 @@ import { createHats, type Hats } from '../gameplay/hats'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
 import { createPlates } from '../gameplay/plates'
 import { createRope } from '../gameplay/rope'
+import { calling, createSeesaw, type Seesaw } from '../gameplay/seesaw'
 import { createShow, inputShow, starsOf, stepShow, type Act, type Input, type Show } from '../gameplay/show'
+import { createSilks } from '../gameplay/silks'
 import { createSpinning } from '../gameplay/spinning'
+import { createTrapeze, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
 import { isOpen, nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
 import { makeChairs } from './acts/chairs'
 import { makeHats } from './acts/hats'
 import { makeJuggling } from './acts/juggling'
 import { makePlates } from './acts/plates'
 import { makeRope } from './acts/rope'
+import { makeSeesaw } from './acts/seesaw'
+import { makeSilks } from './acts/silks'
 import { makeSpinning } from './acts/spinning'
+import { makeTrapeze } from './acts/trapeze'
 import type { ActView, Backstage } from './acts/view'
 import { loadProps } from './models'
 import { makeSound, type Sound } from './sound'
@@ -25,12 +31,13 @@ import { makeStage } from './stage'
 import type { Mood } from './stage.hot'
 import { makeWings, type Spot } from './wings'
 
+const swipes = ['swipe-right', 'swipe-up', 'swipe-left', 'swipe-down'] as const
 /** What the screen shows over the canvas. */
 export type Seen = {
   place: 'wings' | 'ring' | 'between'
   act: ActId | null
   /** Set once the stars are out and one may go on. */ over: boolean
-  /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | null
+  /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap, `hold` presses and stays, `follow` runs along what is to be followed. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | 'hold' | 'release' | 'follow' | typeof swipes[number] | null
   /** Where the hand lies on the screen, 0 to 1 from the left and the top, for a thing that is touched where it is seen. */ spot: { x: number; y: number } | null
   /** Drum beats left before the act goes on after a break. */ count: number
   /** The rack they stand before, from 0, and how many racks are open. */ night: number
@@ -67,8 +74,8 @@ export type CircusView = {
 }
 
 const chance = () => 1 + Math.floor(Math.random() * 1e6)
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()) }
-const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats }
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()) }
+const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw }
 const beatOfCount = 0.5
 const openEngine = (canvas: HTMLCanvasElement): AbstractEngine => new Engine(canvas, true, { adaptToDeviceRatio: false, powerPreference: 'high-performance', doNotHandleContextLost: true })
 
@@ -97,17 +104,20 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (place !== 'ring' || !act || act.show.phase !== 'play' || count) return null
     const { part, bulbs } = act.show
     // The right moment, and the plate that calls, take more than one to learn.
-    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || act.id === 'chairs' || act.id === 'spinning'))) return null
+    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || act.id === 'chairs' || act.id === 'spinning' || act.id === 'trapeze' || act.id === 'seesaw'))) return null
     if (act.id === 'chairs') return overTower(act.show.act as Chairs) ? 'tap' : 'wait'
     if (act.id === 'plates' || act.id === 'rope') return 'drag'
     if (act.id === 'spinning') return act.view.points?.(act.show) ? 'here' : null
     if (act.id === 'hats') return (act.show.act as Hats).stage === 'choose' ? 'pick' : null
+    if (act.id === 'trapeze') { const fly = act.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
+    if (act.id === 'silks') return act.view.points?.(act.show) ? 'follow' : null
+    if (act.id === 'seesaw') return swipes[calling(act.show.act as Seesaw)] ?? null
     const next = nextBall(act.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
   }
   /** Tells the page only what is new. */
   function tell() {
-    const lesson = lessonOf(), there = lesson === 'here' ? act!.view.points!(act!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
+    const lesson = lessonOf(), there = lesson === 'here' || lesson === 'follow' ? act!.view.points!(act!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = act?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1
     if (seen && seen.place === place && seen.act === id && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open) return
     seen = { place, act: id, over, lesson, spot: at && { x, y }, count, night, open }
@@ -228,7 +238,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
         act = { id, view, show: createShow(rules[id]()) }
         stage.setHues(view.hues)
         stage.setTint(view.tint ?? [1, 1, 1])
-        stage.setWidth(view.width)
+        stage.setWidth(view.width, view.lower)
         sound.knock(4)
         room.change(id, view, () => stage.through('ring', () => { room.rest(); begin(); act!.view.draw(act!.show, 0.001) }, () => { place = 'ring'; tell() }))
       }, (error) => {
@@ -254,7 +264,12 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       if (place !== 'ring' || !act || paused || count) return
       if (act.show.phase === 'won') { if (i.kind === 'down') goOn(); return }
       // Things that are touched where they are seen take the finger in the act's own measure.
-      const { half } = act.view
+      const { half, middle } = act.view
+      if (half && middle !== undefined && i.kind !== 'key') {
+        const [x, y] = stage.placeAt(i.x, i.y ?? 0)
+        inputShow(act.show, { kind: i.kind, x: x / half, y: (y - middle) / half })
+        return
+      }
       inputShow(act.show, half && i.kind !== 'key' ? { kind: i.kind, x: stage.metresAt(i.x) / half } : i)
     },
     pause() { paused = true },

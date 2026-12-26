@@ -39,6 +39,23 @@
 .circus-hand[data-how="pick"] { bottom: calc(5vh + env(safe-area-inset-bottom)); }
 .circus-hand-ring { opacity: 0; animation: circus-ring 0.9s ease-in-out infinite; }
 .circus-hand[data-how="drag"] .circus-hand-ring { opacity: 0.8; animation: none; }
+/* Pressed down it stays, with its ring; it lifts the moment letting go is right, and only then. */
+.circus-hand:is([data-how="hold"], [data-how="release"]) { left: 50%; animation: none; transition: transform 0.1s ease-out; transform: rotate(-8deg) scale(0.92); }
+.circus-hand[data-how="hold"] .circus-hand-ring { animation: none; opacity: 0.9; }
+.circus-hand[data-how="release"] { transform: translateY(-44px) rotate(-8deg) scale(1.12); }
+.circus-hand[data-how="release"] .circus-hand-ring { animation: circus-gone 0.4s ease-out both; transform-origin: 35px 22px; }
+/* The fingertip runs along the light. */
+.circus-hand[data-how="follow"] { bottom: auto; margin: 0; translate: -38% -14%; animation: none; transition: left 0.1s linear, top 0.1s linear; transform: rotate(-8deg); }
+.circus-hand[data-how="follow"] .circus-hand-ring { animation: none; opacity: 0.8; }
+/* A stroke, over and over, the way the arrow shows. */
+.circus-hand[data-how^="swipe"] { --x: 0px; --y: 0px; animation: circus-swipe 0.75s ease-out infinite; }
+.circus-hand[data-how="swipe-right"] { --x: 60px; }
+.circus-hand[data-how="swipe-left"] { --x: -60px; }
+.circus-hand[data-how="swipe-up"] { --y: -56px; }
+.circus-hand[data-how="swipe-down"] { --y: 40px; }
+.circus-hand[data-how^="swipe"] .circus-hand-ring { animation: none; opacity: 0.8; }
+@keyframes circus-gone { to { opacity: 0; transform: scale(1.7); } }
+@keyframes circus-swipe { 0% { opacity: 0; transform: translate(calc(var(--x) * -1), calc(var(--y) * -1)) rotate(-8deg); } 20% { opacity: 1; } 75% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(-8deg); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(-8deg); } }
 @keyframes circus-tap { 0%, 100% { transform: translateY(-16px) rotate(-8deg); } 50% { transform: rotate(-8deg) scale(0.92); } }
 @keyframes circus-ring { 0%, 30%, 100% { opacity: 0; } 50%, 70% { opacity: 0.8; } }
 @keyframes circus-drag { 0%, 100% { transform: translateX(-90px) rotate(-8deg); } 50% { transform: translateX(90px) rotate(-8deg); } }

@@ -33,16 +33,17 @@ const starOutline = Array.from({ length: 10 }, (_, i): [number, number] => { con
 /** The clothes of an act on a hanger, seen from the front. The hook is at y = 0. */
 function hungClothes(id: ActId): Piece[] {
   const { look, trimmings } = costumes[id], hex = (key: string) => String(look[key as keyof typeof look]), k = 1.18, drop = 0.62
-  const top = hex('topColor'), trim = hex('trimColor'), legs = hex('bottomColor'), short = look.bottom === 'sports-shorts', stripes = look.top === 'striped-tee'
+  const top = hex('topColor'), trim = hex('trimColor'), legs = hex('bottomColor'), short = look.bottom === 'sports-shorts', stripes = look.top === 'striped-tee', bare = look.top === 'tank', tights = look.bottom === 'leggings'
   const { torso = [], cuffs = [] } = trimmings, block = cuts.block
   const clothes: Piece[] = [
     solid(top, block, [[-0.02, 0.38, 0.2], [0.27, 0.4, 0.21], [0.36, 0.3, 0.18]], block.body, [0.01, 0.04]),
     ...(stripes ? [0.06, 0.15, 0.24].map((y) => solid(trim, block, [[y - 0.02, 0.402, 0.212], [y + 0.02, 0.404, 0.213]], block.body, [0.004, 0.004])) : []),
     ...([-1, 1] as const).flatMap((s) => [
       // Empty sleeves hang straight down.
-      solid(top, block, [[stripes ? 0.1 : -0.06, 0.105, 0.11, s * 0.265, 0], [0.24, 0.115, 0.12, s * 0.24, 0], [0.33, 0.09, 0.11, s * 0.19, 0]], block.limb, [0.01, 0.03]),
-      ...(stripes ? [] : movedPieces([...cuffs], s * 0.266, -0.05, 0)),
-      solid(legs, block, [[short ? -0.2 : -0.44, 0.15, 0.13, s * 0.096, 0], [0, 0.18, 0.18, s * 0.09, 0]], block.limb, [0.012, 0.012]),
+      // A shirt without sleeves shows only its shoulder straps.
+      ...(bare ? [solid(top, block, [[0.3, 0.1, 0.17, s * 0.13, 0], [0.42, 0.075, 0.13, s * 0.1, 0]], block.limb, [0.02, 0.02])] : [solid(top, block, [[stripes ? 0.1 : -0.06, 0.105, 0.11, s * 0.265, 0], [0.24, 0.115, 0.12, s * 0.24, 0], [0.33, 0.09, 0.11, s * 0.19, 0]], block.limb, [0.01, 0.03])]),
+      ...(stripes || bare ? [] : movedPieces([...cuffs], s * 0.266, -0.05, 0)),
+      solid(legs, block, [[short ? -0.2 : -0.44, tights ? 0.115 : 0.15, tights ? 0.1 : 0.13, s * 0.096, 0], [0, 0.18, 0.18, s * 0.09, 0]], block.limb, [0.012, 0.012]),
     ]),
     // What is sewn on sits a little nearer: an empty shirt is flatter than a chest.
     ...torso.map(({ hex: color, shape }) => ({ hex: color, shape: { ...shape, positions: shape.positions.map((v, i) => v * [1, 0.82, 0.8][i % 3]) } })),
@@ -62,6 +63,9 @@ const hats: Record<ActId, () => Piece[]> = {
   rope: () => [],
   spinning: () => boxCap(),
   hats: () => [],
+  trapeze: () => [],
+  silks: () => [],
+  seesaw: () => [],
 }
 
 function room(): Piece[] {

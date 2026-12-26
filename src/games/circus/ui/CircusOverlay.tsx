@@ -70,7 +70,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.input({ kind: 'up', x: 0 }); made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: now.current.seen.act === 'trapeze' ? 'cancel' : 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -93,14 +93,17 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     else if (now.current.seen.place === 'wings' || !view.current) now.current.onClose()
   }, [])
 
-  // One hand on the keys: arrows for left and right, the space bar for a tap.
+  // One hand on the keys: arrows for the ways, the space bar for a tap or a hold.
   useEffect(() => {
     const held = new Set<string>()
+    const upDown: Record<string, number> = { ArrowUp: 1, KeyW: 1, ArrowDown: -1, KeyS: -1 }
     const steer = () => {
+      const high = Math.sign([...held].reduce((sum, code) => sum + (upDown[code] ?? 0), 0))
       const way = (held.has('ArrowRight') || held.has('KeyD') ? 1 : 0) - (held.has('ArrowLeft') || held.has('KeyA') ? 1 : 0)
       const act = view.current?.show?.act as { x?: number } | undefined
       // The pole tips halfway while a key is held, and levels when it is let go.
       if (now.current.seen.act === 'rope') view.current?.input({ kind: 'move', x: way * 0.4 })
+      if (now.current.seen.act === 'silks') view.current?.input({ kind: 'key', x: way, y: high })
       if (now.current.seen.act === 'plates') view.current?.input({ kind: 'move', x: way || (act?.x ?? 0) / 2.5 })
     }
     const down = (event: KeyboardEvent) => {
@@ -117,19 +120,24 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
         return
       }
       if (now.current.seen.place !== 'ring') return
-      if (!side && (event.code !== 'Space' || event.target instanceof HTMLButtonElement)) return
+      const { act } = now.current.seen, high = act === 'silks' || act === 'seesaw' ? upDown[event.code] ?? 0 : 0
+      if (!side && !high && (event.code !== 'Space' || event.target instanceof HTMLButtonElement)) return
       event.preventDefault(); event.stopPropagation()
       if (event.repeat) return
       held.add(event.code)
-      const { act } = now.current.seen
-      if (act === 'plates' || act === 'rope') steer()
+      if (act === 'plates' || act === 'rope' || act === 'silks') steer()
+      else if (act === 'seesaw') { if (side || high) view.current?.input({ kind: 'key', x: side, y: high }) }
       else if (act === 'hats' || act === 'spinning') view.current?.input({ kind: 'key', x: side })
       else view.current?.input({ kind: 'down', x: side })
     }
-    const up = (event: KeyboardEvent) => { if (held.delete(event.code)) steer() }
+    const up = (event: KeyboardEvent) => {
+      if (!held.delete(event.code)) return
+      steer()
+      if (now.current.seen.act === 'trapeze' && !held.size) view.current?.input({ kind: 'up', x: 0 })
+    }
     window.addEventListener('keydown', down, true)
     // A key let go elsewhere is never heard of.
-    const forget = () => held.clear()
+    const forget = () => { if (held.size && now.current.seen.act === 'silks') view.current?.input({ kind: 'key', x: 0, y: 0 }); held.clear() }
     window.addEventListener('keyup', up, true)
     window.addEventListener('blur', forget)
     return () => {
@@ -140,6 +148,12 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
   }, [leave])
 
   const across = (event: PointerEvent) => { const box = event.currentTarget.getBoundingClientRect(); return (event.clientX - box.left) / Math.max(1, box.width) * 2 - 1 }
+  /** Where the finger is, and how high for the acts that are led in all four ways. */
+  const at = (event: PointerEvent) => {
+    if (seen.act !== 'silks' && seen.act !== 'seesaw') return { x: across(event) }
+    const box = event.currentTarget.getBoundingClientRect()
+    return { x: across(event), y: 1 - (event.clientY - box.top) / Math.max(1, box.height) * 2 }
+  }
   const press = (event: PointerEvent<HTMLCanvasElement>) => {
     // Juggling takes both thumbs; the other acts follow one finger.
     if (event.button !== 0 || (finger.current !== null && seen.act !== 'juggling')) return
@@ -148,9 +162,9 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     finger.current = event.pointerId
     swiped.current = seen.place === 'wings' ? across(event) : null
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    view.current?.input({ kind: 'down', x: across(event) })
+    view.current?.input({ kind: 'down', ...at(event) })
   }
-  const drag = (event: PointerEvent<HTMLCanvasElement>) => { if (event.pointerId === finger.current || event.pointerType === 'mouse') view.current?.input({ kind: 'move', x: across(event) }) }
+  const drag = (event: PointerEvent<HTMLCanvasElement>) => { if (event.pointerId === finger.current || event.pointerType === 'mouse') view.current?.input({ kind: 'move', ...at(event) }) }
   const lift = (event: PointerEvent) => {
     if (event.pointerId !== finger.current) return
     finger.current = null
@@ -158,7 +172,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const way = swiped.current === null ? 0 : across(event) - swiped.current
     swiped.current = null
     if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
-    view.current?.input({ kind: 'up', x: across(event) })
+    view.current?.input({ kind: event.type === 'pointercancel' && seen.act === 'trapeze' ? 'cancel' : 'up', ...at(event) })
   }
 
   const ring = seen.place === 'ring'

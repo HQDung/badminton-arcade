@@ -152,3 +152,37 @@ it('forgets a held key and levels the pole when the window is left', async () =>
   await key('ArrowRight')
   expect(view.input).toHaveBeenLastCalledWith({ kind: 'move', x: 0.4 })
 })
+
+it('swings and lets go on the trapeze, and never lets go by itself when the touch is taken away', async () => {
+  await show(props()); await see({ place: 'ring', act: 'trapeze' })
+  await key('Space'); await key('Space', 'keyup')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'down', x: 0 }], [{ kind: 'up', x: 0 }]])
+  const canvas = host.querySelector('canvas')!
+  canvas.getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect
+  await act(async () => { for (const type of ['pointerdown', 'pointercancel']) canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: 300 })) })
+  expect(view.input).toHaveBeenLastCalledWith({ kind: 'cancel', x: 0.5 })
+  await act(async () => { window.dispatchEvent(new Event('blur')) })
+  expect(view.input).toHaveBeenLastCalledWith({ kind: 'cancel', x: 0 })
+})
+
+it('draws along the silks and swipes on the seesaw in all four ways, with a finger and with keys', async () => {
+  await show(props()); await see({ place: 'ring', act: 'silks' })
+  const canvas = host.querySelector('canvas')!
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800 }) as DOMRect
+  await act(async () => { canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0, clientX: 300, clientY: 200 })) })
+  expect(view.input.mock.calls).toEqual([[{ kind: 'down', x: 0.5, y: 0.5 }]])
+  view.input.mockClear()
+  await key('ArrowUp'); await key('ArrowRight'); await key('ArrowUp', 'keyup'); await key('ArrowRight', 'keyup')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: 0, y: 1 }], [{ kind: 'key', x: 1, y: 1 }], [{ kind: 'key', x: 1, y: 0 }], [{ kind: 'key', x: 0, y: 0 }]])
+  view.input.mockClear()
+  await see({ place: 'ring', act: 'seesaw' })
+  await key('ArrowDown'); await key('ArrowDown', 'keyup'); await key('KeyA')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: 0, y: -1 }], [{ kind: 'key', x: -1, y: 0 }]])
+})
+
+it('lets go of a held way on the silks when the window is left', async () => {
+  await show(props()); await see({ place: 'ring', act: 'silks' })
+  await key('ArrowUp')
+  await act(async () => { window.dispatchEvent(new Event('blur')) })
+  expect(view.input.mock.calls).toContainEqual([{ kind: 'key', x: 0, y: 0 }])
+})
