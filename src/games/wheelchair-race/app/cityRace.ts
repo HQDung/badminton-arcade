@@ -14,15 +14,17 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
+import { clearRaceFx, emitDriftRelease, emitFinishConfetti, emitKiteWingBurst, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
 import {
   ARENA, SEABED_TOP, approachYaw, countdownSeconds, createRaceClock,
-  driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
+  driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, raceCamBack, rockBlocks, rockObstacles, rollAt, SEA_Y,
   seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta,
 } from '../track/grandPrix'
 import type { TrackSample } from '../track/grandPrix'
 import type { makeGeometry } from '../../../geometry'
 import type { RaceSound } from '../../../audio'
+import { loadGlb } from '../../../loadGlb'
+import binhMinhKiteUrl from '../../../assets/race/binh-minh-kite.glb?url'
 import { loftData } from '../../../roundShapes'
 import type { Appearance } from '../../../characterAppearance'
 import {
@@ -37,18 +39,41 @@ import {
 } from '../rendering/racers/raceModels'
 import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, type RacerLook } from '../rendering/racers/raceRacerArt'
 import {
-  applySteadyHands, BELL_RANGE_M, botDesiredLat, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
-  decideBotItemUse, DRAFT_BOOST_MS, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
-  inTrickZone, isDraftingBehind, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
+  applySteadyHands, BELL_RANGE_M, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
+  closestDraftTarget, decideBotItemUse, DRAFT_BOOST_MS, DRAFT_REQUIRED_SEC, driftBranchCount, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
+  inTrickZone, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
   PEEL_WOBBLE_MS, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, RACER_PROFILES, resetCarveState,
-  resolveChairContact, ROCK_WOBBLE_MS, ROCK_XU_DROP, rollRaceItem, rubberBandFactor, seabedShortcutRange,
-  SHUTTLE_WOBBLE_MS, stepCarve, stepDraft, stepEdgeRule, TAILWIND_BOOST_MS, tailwindStrips,
+  resolveChairContact, stepChairContactMotion, ROCK_WOBBLE_MS, ROCK_XU_DROP, rollRaceItem, rubberBandFactor, seabedShortcutRange,
+  shortcutCueState, SHUTTLE_WOBBLE_MS, startLightStateForCountdown, stepBotDecisionInto, stepCarve, stepDraft, stepEdgeRule, TAILWIND_BOOST_MS, tailwindStrips,
   THERMOS_BOOST_MS, TRICK_BOOST_MS, trickZones, wrappedDist,
-  type CarveLevel, type PaceClass, type RaceItemId,
+  type BotDecision, type BotDecisionContext, type CarveLevel, type PaceClass, type RaceItemId,
 } from '../gameplay/raceRules'
 import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type CupRaceVariant, type RaceMode } from '../modes/raceModes'
 import { inNeonTrial, NEON_TRIAL_BOOST_MS, trialSteer } from '../gameplay/raceNeonTrial'
-import { NEON, neonAccent, neonFx as neonFxForQuality, neonQualityForGovernor, rivalNeon, type NeonQuality } from '../rendering/neon/raceNeon'
+import {
+  canReopenKiteAfterTow,
+  computeKiteSegment,
+  evaluateTakeoffSpeed,
+  isInKiteFlightGap,
+  KITE_COLORS,
+  KITE_CUE_ARROW_COUNT,
+  KITE_FAIL_REASON_SPEED,
+  KITE_MAX_SCREEN_WIDTH_RATIO,
+  KITE_OPEN_RAD,
+  KITE_RESCUE_FALL_SEC,
+  KITE_RESCUE_SPEED_FACTOR,
+  KITE_WIND_BOOST_MS,
+  kiteFlightLift,
+  kiteFlightPitch,
+  kiteLaneOffsetForLap,
+  kiteSpeedCue,
+  resolveMissedTakeoffOutcome,
+  sampleKiteStateInto,
+  type GlideSpeedCue,
+  type KiteSample,
+  type KiteSampleInput,
+} from '../gameplay/raceKite'
+import { DRIFT_TIERS, NEON, neonAccent, neonFx as neonFxForQuality, neonQualityForGovernor, rivalNeon, type NeonQuality } from '../rendering/neon/raceNeon'
 import { createNeonTrackLayer, type NeonTrackLayer } from '../rendering/neon/raceNeonTrackLayer'
 import { pushTrailSample } from '../rendering/fx/raceTrails.hot'
 
@@ -85,6 +110,8 @@ export type RaceStartOptions = {
   trialNeon?: boolean
   trialBloom?: boolean
   trialBounce?: boolean
+  // P0.3 A/B toggle: `false` runs control A (no festival kite / wind lane).
+  kite?: boolean
 }
 
 export type RaceResult = {
@@ -99,6 +126,9 @@ export type RaceResult = {
   tricksLanded?: number
   xuCount?: number
   ghostSamples?: [number, number][]
+  sectorSplits?: number[]
+  failed?: boolean
+  failReason?: string
 }
 
 export type CityRaceHudState = {
@@ -131,6 +161,9 @@ export type CityRaceHudState = {
   callout: string
   speed: number
   elapsedSec: number
+  glideCue: GlideSpeedCue
+  glideSpeedPct: number
+  gliding: boolean
 }
 
 export type UnderwaterHandles = {
@@ -165,7 +198,7 @@ export type CityRaceHost = {
 
 export function createCityRace(host: CityRaceHost) {
   const { scene, geometry, extra, coinMeshes, gpStats, neonTrack, startLightsMesh, startWait, startGo, onSeaSurfaceAlpha, underwater } = host
-  const { paint } = geometry
+  const { paint, box } = geometry
   const {
     uwPlants, uwAnemones, uwFish, uwCrabs, uwJellies,
     uwRay, uwTurtle, uwCausticTex, uwCausticMesh, uwSnellTex, uwSnellMesh, uwGodrayMat, uwGodrays,
@@ -518,6 +551,9 @@ export function createCityRace(host: CityRaceHost) {
   carveRingMesh.material = carveRingMat
   carveRingMesh.isPickable = false
   carveRingMesh.setEnabled(false)
+  // Rim spark branches created lazily in ensureZoneProps() so initial walkway mesh count stays exact.
+  let carveBranchMat: StandardMaterial | null = null
+  const carveSparkBranches: { mesh: Mesh; side: number; tier: number }[] = []
 
   // Translucent ghost chair for Time Trial (uses cloned racing wheelchair silhouette).
   const ghostRoot = new TransformNode('wheelchair ghost', scene)
@@ -596,8 +632,368 @@ export function createCityRace(host: CityRaceHost) {
   let activeEquippedParts: ChairPartId[] = []
   let playerKiteMesh: Mesh | null = null
   let podiumMesh: Mesh | null = null
+  let podiumMedalsRoot: TransformNode | null = null
+  let podiumMedalRimMat: StandardMaterial | null = null
+  const podiumMedalMats: StandardMaterial[] = []
+  function ensurePodiumMedals(): TransformNode {
+    if (podiumMedalsRoot) return podiumMedalsRoot
+    // Front-facing podium medallions matching 2-1-3 left-to-right (right-handed -Z camera):
+    // 1st (center) Gold, 2nd (+X, screen left) Silver, 3rd (-X, screen right) Bronze.
+    // Built lazily so initial walkway mesh/material counts stay exact and reused across replays.
+    podiumMedalsRoot = new TransformNode('podium medals', scene)
+    podiumMedalsRoot.parent = raceRoot
+    const medalSpecs = [
+      { name: 'podium medal 1', x: ARENA.x, y: ARENA.floorTop + 0.90, z: ARENA.z - 0.785, d: 0.58, rimExtra: 0.14, hex: '#F7C948', glow: 0.38 },
+      { name: 'podium medal 2', x: ARENA.x + 1.48, y: ARENA.floorTop + 0.58, z: ARENA.z - 0.74, d: 0.48, rimExtra: 0.08, hex: '#D6DCE5', glow: 0.28 },
+      { name: 'podium medal 3', x: ARENA.x - 1.48, y: ARENA.floorTop + 0.40, z: ARENA.z - 0.74, d: 0.46, rimExtra: 0.08, hex: '#CD7F32', glow: 0.28 },
+    ]
+    podiumMedalRimMat ??= paint('podium medal rim', '#151B24', 0.1)
+    for (let i = 0; i < medalSpecs.length; i++) {
+      const ms = medalSpecs[i]
+      const rim = CreateCylinder(`${ms.name} rim`, { diameter: ms.d + ms.rimExtra, height: 0.04, tessellation: 20 }, scene)
+      rim.parent = podiumMedalsRoot
+      rim.position.set(ms.x, ms.y, ms.z + 0.015)
+      rim.rotation.x = Math.PI / 2
+      rim.material = podiumMedalRimMat
+      rim.isPickable = false
+      const discMat = podiumMedalMats[i] ?? (podiumMedalMats[i] = paint(`${ms.name} mat`, ms.hex, ms.glow))
+      const disc = CreateCylinder(ms.name, { diameter: ms.d, height: 0.05, tessellation: 20 }, scene)
+      disc.parent = podiumMedalsRoot
+      disc.position.set(ms.x, ms.y, ms.z)
+      disc.rotation.x = Math.PI / 2
+      disc.material = discMat
+      disc.isPickable = false
+    }
+    podiumMedalsRoot.setEnabled(false)
+    return podiumMedalsRoot
+  }
   const stripMeshes: Mesh[] = []
   const obstacleMeshes: Mesh[] = []
+
+  // P0.3-B Diều Én Bình Minh (two swept low-arch swallow wings mounted under the shoulders,
+  // central V-notch, no strings/tail, cream #F4E6C4 fabric, outer half-sun #F79C18 edges,
+  // charcoal #151B24 ribs) + 2 cyan #2BE8E0 wind-gate arrows with dark outline and flag.
+  // Built lazily on the first kite-enabled race so initial walkway mesh count stays exact.
+  const kiteSegment = computeKiteSegment(grandPrixPath)
+  let festivalKiteRoot: TransformNode | null = null
+  let festivalKiteFrame: TransformNode | null = null
+  let kiteWingPivotL: TransformNode | null = null
+  let kiteWingPivotR: TransformNode | null = null
+  let kiteFabricGroupL: TransformNode | null = null
+  let kiteFabricGroupR: TransformNode | null = null
+  let kiteCueRoot: TransformNode | null = null
+  const kiteCueArrows: TransformNode[] = []
+  let kiteWindRing: Mesh | null = null
+  let kiteRingFlareUntil = 0
+  let glideWindRoot: TransformNode | null = null
+  const glideWindStreaks: { mesh: Mesh; x: number; y: number; phase: number; speed: number }[] = []
+  let kiteGlbState: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
+  let kiteFallbackFrame: TransformNode | null = null
+  let kiteCueLapPlaced = -1
+  let kiteOpenAtMs = -1
+  let kiteOpenLap = -1
+  let kiteTowWasActive = false
+  let kiteReopenBlockedLap = -1
+  let kiteResolvedLap = -1
+  let kitePrevWrappedS = 0
+  // Peak takeoff speed-check & multi-colored rival glider canopies (lazy-built).
+  let glideLaunchLap = -1
+  let glideLaunchOk = true
+  let glideFallActive = false
+  let glideFallElapsed = 0
+  let glideFallX = 0
+  let glideFallY = 0
+  let glideFallZ = 0
+  let glideFallYaw = 0
+  const rivalGliders: (TransformNode | null)[] = []
+  const RIVAL_GLIDER_COLORS = ['#F4E6C4', '#2BE8E0', '#FF6B4A', '#A855F7', '#4ADE80', '#FACC15']
+  const kiteSampleInput: KiteSampleInput = {
+    enabled: false,
+    wrappedS: 0,
+    totalM: 0,
+    prevWrappedS: 0,
+    lat: 0,
+    lap: 0,
+    segment: kiteSegment,
+    awardedLap: -1,
+    resolvedLap: -1,
+    kiteTowActive: false,
+    reopenBlocked: false,
+    openElapsedMs: 0,
+    reducedMotion: false,
+    timeSec: 0,
+  }
+  const kiteSampleOut: KiteSample = {
+    phase: 'off',
+    openFactor: 0,
+    fabricFactor: 0,
+    fabricFlutter: 0,
+    laneOffset: 0,
+    inWindLane: false,
+    showCue: false,
+    shouldAward: false,
+    shouldResolve: false,
+  }
+
+  function ensureKiteVisuals() {
+    if (festivalKiteRoot && kiteCueRoot) return
+    festivalKiteRoot = new TransformNode('festival kite root', scene)
+    festivalKiteRoot.parent = racers[0]
+    // Mounted directly behind the upper backrest / under the shoulders (below head/cap)
+    // so both wings hug outside the shoulders and the central V-notch stays clear.
+    festivalKiteRoot.position.set(0, 0.94, -0.38)
+    festivalKiteRoot.setEnabled(false)
+    festivalKiteFrame = new TransformNode('festival kite frame', scene)
+    festivalKiteFrame.parent = festivalKiteRoot
+    kiteFallbackFrame = festivalKiteFrame
+
+    const kiteRibMat = paint('festival kite rib', KITE_COLORS.rib, 0.2)
+    const kiteFabricMat = paint('festival kite fabric', KITE_COLORS.fabric, 0.35)
+    kiteFabricMat.alpha = 0.96
+    kiteFabricMat.backFaceCulling = false
+    const kiteSunMat = paint('festival kite sun', KITE_COLORS.sun, 0.5)
+    kiteSunMat.alpha = 0.96
+    kiteSunMat.backFaceCulling = false
+
+    // Compact shoulder yoke / mount hub (central V-notch gap between left & right wings).
+    const yoke = CreateCylinder('festival kite yoke', { diameter: 0.055, height: 0.32, tessellation: 8 }, scene)
+    yoke.parent = festivalKiteFrame
+    yoke.rotation.z = Math.PI / 2
+    yoke.position.set(0, -0.02, 0.02)
+    yoke.material = kiteRibMat
+    yoke.isPickable = false
+
+    // Left and right hinged wing assemblies anchored outside shoulders.
+    kiteWingPivotL = new TransformNode('festival kite wing L pivot', scene)
+    kiteWingPivotL.parent = festivalKiteFrame
+    kiteWingPivotL.position.set(-0.18, 0, 0)
+    kiteWingPivotR = new TransformNode('festival kite wing R pivot', scene)
+    kiteWingPivotR.parent = festivalKiteFrame
+    kiteWingPivotR.position.set(0.18, 0, 0)
+
+    kiteFabricGroupL = new TransformNode('festival kite fabric L group', scene)
+    kiteFabricGroupL.parent = kiteWingPivotL
+    kiteFabricGroupR = new TransformNode('festival kite fabric R group', scene)
+    kiteFabricGroupR.parent = kiteWingPivotR
+
+    for (const side of [-1, 1] as const) {
+      const pivot = side < 0 ? kiteWingPivotL : kiteWingPivotR
+      const fabGroup = side < 0 ? kiteFabricGroupL : kiteFabricGroupR
+      const tag = side < 0 ? 'L' : 'R'
+      const sweepY = side < 0 ? 0.34 : -0.34
+
+      // Leading edge spar (wingspan ~1.54m total = ~1.6x chair width).
+      const leadSpar = CreateCylinder(`festival kite lead spar ${tag}`, { diameter: 0.032, height: 0.66, tessellation: 6 }, scene)
+      leadSpar.parent = pivot
+      leadSpar.rotation.z = Math.PI / 2
+      leadSpar.rotation.y = sweepY
+      leadSpar.position.set(side * 0.31, 0.02, -0.08)
+      leadSpar.material = kiteRibMat
+      leadSpar.isPickable = false
+
+      // Outer swept-back wingtip rib.
+      const tipRib = CreateCylinder(`festival kite tip rib ${tag}`, { diameter: 0.026, height: 0.36, tessellation: 6 }, scene)
+      tipRib.parent = pivot
+      tipRib.rotation.x = Math.PI / 2
+      tipRib.rotation.y = side * -0.45
+      tipRib.position.set(side * 0.54, 0.0, -0.26)
+      tipRib.material = kiteRibMat
+      tipRib.isPickable = false
+
+      // Subtle mid rib for bamboo/swallow kite structure.
+      const midRib = CreateCylinder(`festival kite mid rib ${tag}`, { diameter: 0.022, height: 0.34, tessellation: 6 }, scene)
+      midRib.parent = pivot
+      midRib.rotation.x = Math.PI / 2
+      midRib.rotation.y = side * -0.25
+      midRib.position.set(side * 0.28, 0.0, -0.18)
+      midRib.material = kiteRibMat
+      midRib.isPickable = false
+
+      // Main cream wing panel (swept low-arch triangle/swallow shape, V-notch inside).
+      const panel = CreateCylinder(`festival kite fabric ${tag}`, { diameterTop: 0.02, diameterBottom: 0.58, height: 0.62, tessellation: 3 }, scene)
+      panel.parent = fabGroup
+      panel.rotation.x = Math.PI / 2
+      panel.rotation.y = side * -0.48
+      panel.scaling.set(0.95, 1.0, 0.06)
+      panel.position.set(side * 0.28, 0.01, -0.15)
+      panel.material = kiteFabricMat
+      panel.isPickable = false
+
+      // Outer half-sun orange accent along the swept wingtip edge.
+      const sunAccent = CreateCylinder(`festival kite sun ${tag}`, { diameterTop: 0.02, diameterBottom: 0.34, height: 0.32, tessellation: 3 }, scene)
+      sunAccent.parent = fabGroup
+      sunAccent.rotation.x = Math.PI / 2
+      sunAccent.rotation.y = side * -0.58
+      sunAccent.scaling.set(1.0, 1.0, 0.075)
+      sunAccent.position.set(side * 0.46, 0.02, -0.22)
+      sunAccent.material = kiteSunMat
+      sunAccent.isPickable = false
+    }
+
+    kiteCueRoot = new TransformNode('kite wind cue root', scene)
+    kiteCueRoot.parent = raceRoot
+    kiteCueRoot.setEnabled(false)
+    const kiteCueMat = paint('kite wind cue', KITE_COLORS.cue, 0.96)
+    kiteCueMat.alpha = 0.95
+    kiteCueMat.backFaceCulling = false
+    const kiteRingMat = paint('kite wind ring', KITE_COLORS.cue, 0.92)
+    kiteRingMat.alpha = 0.9
+
+    for (let i = 0; i < KITE_CUE_ARROW_COUNT; i++) {
+      const group = new TransformNode(`kite arrow group ${i}`, scene)
+      group.parent = kiteCueRoot
+      const arrow = CreateCylinder(`kite arrow ${i}`, { diameterTop: 0, diameterBottom: 1.38, height: 1.82, tessellation: 3 }, scene)
+      arrow.parent = group
+      arrow.rotation.x = Math.PI / 2
+      arrow.scaling.set(1, 1, 0.09)
+      arrow.material = kiteCueMat
+      arrow.isPickable = false
+      kiteCueArrows.push(group)
+    }
+    kiteWindRing = CreateTorus('kite wind ring', { diameter: 2.2, thickness: 0.14, tessellation: 24 }, scene)
+    kiteWindRing.parent = kiteCueRoot
+    kiteWindRing.material = kiteRingMat
+    kiteWindRing.isPickable = false
+  }
+
+  function ensureGlideWindFx() {
+    if (glideWindRoot) return
+    glideWindRoot = new TransformNode('glide wind fx root', scene)
+    glideWindRoot.parent = racers[0]
+    glideWindRoot.setEnabled(false)
+    const streakMatCyan = paint('glide wind cyan', '#2BE8E0', 0.95)
+    streakMatCyan.alpha = 0.65
+    streakMatCyan.backFaceCulling = false
+    const streakMatCream = paint('glide wind cream', '#F4E6C4', 0.88)
+    streakMatCream.alpha = 0.52
+    streakMatCream.backFaceCulling = false
+    const streakCount = 12
+    for (let i = 0; i < streakCount; i++) {
+      const m = CreatePlane(`glide wind streak ${i}`, { width: 0.055, height: 1.9 + (i % 3) * 0.65 }, scene)
+      m.parent = glideWindRoot
+      m.rotation.x = Math.PI / 2
+      m.material = i % 2 === 0 ? streakMatCyan : streakMatCream
+      m.isPickable = false
+      const side = i % 2 === 0 ? 1 : -1
+      const x = side * (1.2 + ((i * 0.73) % 2.8))
+      const y = 0.4 + ((i * 0.57) % 2.4)
+      glideWindStreaks.push({ mesh: m, x, y, phase: i / streakCount, speed: 1.15 + (i % 4) * 0.2 })
+    }
+  }
+
+  function ensureRivalGliders() {
+    if (rivalGliders.length > 0) return
+    for (let i = 0; i < racers.length; i++) {
+      if (i === 0) {
+        rivalGliders.push(null)
+        continue
+      }
+      const root = new TransformNode(`rival glider ${i}`, scene)
+      root.parent = racers[i]
+      root.position.set(0, 1.38, -0.15)
+      const color = RIVAL_GLIDER_COLORS[i % RIVAL_GLIDER_COLORS.length]
+      const canopyMat = paint(`rival glider canopy ${i}`, color, 0.72)
+      canopyMat.backFaceCulling = false
+      const ribMat = paint(`rival glider rib ${i}`, '#151B24', 0.15)
+      for (const side of [-1, 1] as const) {
+        const wing = CreatePlane(`rival glider wing ${i} ${side < 0 ? 'L' : 'R'}`, { width: 1.9, height: 1.15 }, scene)
+        wing.parent = root
+        wing.position.set(side * 0.92, 0.12 - 0.04, 0)
+        wing.rotation.set(Math.PI / 2 - 0.14, 0, side * -0.18)
+        wing.material = canopyMat
+        wing.isPickable = false
+        const riser = CreateCylinder(`rival glider riser ${i} ${side < 0 ? 'L' : 'R'}`, { diameter: 0.04, height: 0.95, tessellation: 6 }, scene)
+        riser.parent = root
+        riser.position.set(side * 0.42, -0.35, 0)
+        riser.rotation.z = side * 0.35
+        riser.material = ribMat
+        riser.isPickable = false
+      }
+      root.setEnabled(false)
+      rivalGliders.push(root)
+    }
+  }
+
+  function loadKiteGlbOnce() {
+    if (kiteGlbState !== 'idle' || !kiteEnabled || !festivalKiteRoot) return
+    kiteGlbState = 'loading'
+    void loadGlb(scene, binhMinhKiteUrl).then((container) => {
+      if (!festivalKiteRoot || festivalKiteRoot.isDisposed()) {
+        container.dispose()
+        return
+      }
+      container.addAllToScene()
+      for (const root of container.rootNodes) root.parent = festivalKiteRoot
+      for (const mesh of container.meshes) {
+        mesh.isPickable = false
+        const mat = mesh.material
+        if (mat && (mat.name === 'fabric' || mat.name === 'sun')) {
+          mat.backFaceCulling = false
+        }
+      }
+      const frame = container.transformNodes.find((n) => n.name === 'festival_kite_frame')
+      const pL = container.transformNodes.find((n) => n.name === 'kite_wing_L_pivot')
+      const pR = container.transformNodes.find((n) => n.name === 'kite_wing_R_pivot')
+      const fL = container.transformNodes.find((n) => n.name === 'kite_fabric_L_group')
+      const fR = container.transformNodes.find((n) => n.name === 'kite_fabric_R_group')
+      if (frame && pL && pR && fL && fR) {
+        // glTF loader sets identity rotationQuaternion on nodes, which would ignore Euler .rotation updates.
+        frame.rotationQuaternion = null
+        pL.rotationQuaternion = null
+        pR.rotationQuaternion = null
+        fL.rotationQuaternion = null
+        fR.rotationQuaternion = null
+        festivalKiteFrame = frame
+        kiteWingPivotL = pL
+        kiteWingPivotR = pR
+        kiteFabricGroupL = fL
+        kiteFabricGroupR = fR
+        // Remove procedural fallback so there are never duplicate wings.
+        if (kiteFallbackFrame && !kiteFallbackFrame.isDisposed()) {
+          kiteFallbackFrame.dispose(false, true)
+        }
+        kiteFallbackFrame = null
+        kiteGlbState = 'loaded'
+      } else {
+        container.dispose()
+        kiteGlbState = 'failed'
+      }
+    }).catch(() => {
+      kiteGlbState = 'failed'
+    })
+  }
+
+  function placeKiteCue(lap: number) {
+    if (kiteCueLapPlaced === lap || !kiteWindRing) return
+    kiteCueLapPlaced = lap
+    const lat = kiteLaneOffsetForLap(kiteSegment, lap)
+    const startS = kiteSegment.openS + 2.2
+    const endS = kiteSegment.awardS
+    for (let i = 0; i < kiteCueArrows.length; i++) {
+      const t = kiteCueArrows.length > 1 ? i / (kiteCueArrows.length - 1) : 0.5
+      const s = startS + (endS - startS) * t
+      const pt = pointAt(s)
+      const roll = rollAt(s)
+      const across = lat * Math.cos(roll)
+      const arrow = kiteCueArrows[i]
+      // Hover both arrows along the actual mid-air soaring arc over the empty gap so the
+      // active wind lane reads unmistakably from launch lip to gate (portrait & landscape).
+      const arcLift = neonTrack ? kiteFlightLift(s, kiteSegment) : 0
+      const arcPitch = neonTrack ? kiteFlightPitch(s, kiteSegment) : 0
+      const lift = arcLift + (i === 0 ? 1.35 : 0.95)
+      arrow.position.set(pt.x + Math.cos(pt.yaw) * across, pt.y + lift + lat * Math.sin(roll), pt.z - Math.sin(pt.yaw) * across)
+      arrow.rotation.set(-(pitchAt(s) + arcPitch) - 0.12, pt.yaw, 0)
+    }
+    const gPt = pointAt(endS)
+    const gRoll = rollAt(endS)
+    const gAcross = lat * Math.cos(gRoll)
+    const gLift = neonTrack ? kiteFlightLift(endS, kiteSegment) : 0
+    const gPitch = neonTrack ? kiteFlightPitch(endS, kiteSegment) : 0
+    // Open mid-air wind gate ring replaces the old pole + solid triangle so it never blocks
+    // the view behind "Final stretch!" or stabs down through the water surface.
+    kiteWindRing.position.set(gPt.x + Math.cos(gPt.yaw) * gAcross, gPt.y + gLift + 0.95 + lat * Math.sin(gRoll), gPt.z - Math.sin(gPt.yaw) * gAcross)
+    kiteWindRing.rotation.set(Math.PI / 2 - (pitchAt(endS) + gPitch), gPt.yaw, 0)
+  }
 
   // Track features & item pools.
   const gpLength = trackLength()
@@ -700,8 +1096,12 @@ export function createCityRace(host: CityRaceHost) {
     podiumMesh = clonePart('podium', 'arena podium')
     podiumMesh.parent = raceRoot
     podiumMesh.position.set(ARENA.x, ARENA.floorTop, ARENA.z)
+    podiumMesh.rotationQuaternion = null
+    podiumMesh.rotation.y = Math.PI
     podiumMesh.scaling.setAll(1.65)
     podiumMesh.setEnabled(false)
+
+    // Podium medallions are created lazily in ensurePodiumMedals() and reused across replays.
 
     playerKiteMesh?.dispose()
     playerKiteMesh = clonePart('kiteTow', 'player kite tow')
@@ -796,6 +1196,8 @@ export function createCityRace(host: CityRaceHost) {
   let raceNeonVariant: CupRaceVariant = 'lanternNight'
   let raceBloomOn = true
   let trialBounceOn = true
+  let kiteEnabled = true
+  let kiteAwardedLap = -1
   const prevDriftActive = new Uint8Array(6)
   const prevDriftLevel = new Int32Array(6)
   const prevRumble = new Uint8Array(6)
@@ -804,8 +1206,12 @@ export function createCityRace(host: CityRaceHost) {
   let podiumEnabled = false
   let ghostSamples: readonly [number, number][] | null = null
   let recordedGhost: [number, number][] = []
+  let sectorSplitsSec: number[] = []
   let nextGhostAt = 0
   let raceSeed = 73129
+  let botBaseSeed = 73129
+  const botDecisionOut: BotDecision = { targetLat: 0, carveSteer: 0, action: 'cruise' }
+  const botDecisionCtx: BotDecisionContext = { activeCount: 6, draftBoosting: false, carveActive: false, turnNow: 0, turnAhead: 0, seed: 73129 }
 
   const drive = RACER_PROFILES.map((p) => ({
     total: 0,
@@ -835,8 +1241,13 @@ export function createCityRace(host: CityRaceHost) {
     carve: createCarveState(),
     finishPlace: 0,
     weight: p.weight,
+    bumpVel: 0,
+    bumpLean: 0,
+    yieldLat: 0,
+    yieldUntil: 0,
   }))
-  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0 }
+  const contactCooldowns = new Map<number, number>()
+  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0, flightLift: 0 }
   let steerInput = 0
   let racing = false
   let finishingStage: 'none' | 'slowmo' | 'podium' = 'none'
@@ -857,12 +1268,422 @@ export function createCityRace(host: CityRaceHost) {
   let lastPlace = 1
   let calloutText = ''
   let calloutUntil = 0
+  // Third start-gate light material: bright cyan strictly during the 1350..1600 ms push-off window.
+  const startPush = paint('gp start push', '#47f6ff', 1.0)
   let startLights = 0
   const setStartLights = (state: number) => {
     if (startLights === state) return
     startLights = state
-    const material = state === 2 ? startGo : startWait
+    const material = state === 2 ? startGo : state === 3 ? startPush : startWait
     for (const mesh of startLightsMesh) mesh.material = material
+  }
+  // Grid Terminal animated start-gate flags (lazy so initial walkway mesh count stays exact).
+  let gridFlagsRoot: TransformNode | null = null
+  const gridFlagPivots: { node: TransformNode; baseYaw: number; phase: number }[] = []
+  function ensureGridFlags() {
+    if (gridFlagsRoot) return
+    gridFlagsRoot = new TransformNode('grid terminal flags', scene)
+    gridFlagsRoot.parent = raceRoot
+    const poleMat = paint('grid flag pole', '#151B24', 0.15)
+    const orangeFlagMat = paint('grid flag orange', '#F79C18', 0.55)
+    orangeFlagMat.backFaceCulling = false
+    const cyanFlagMat = paint('grid flag cyan', '#2BE8E0', 0.55)
+    cyanFlagMat.backFaceCulling = false
+    const gate = pointAt(0)
+    const perpX = Math.cos(gate.yaw)
+    const perpZ = -Math.sin(gate.yaw)
+    const offset = streetHalfWidth + 0.95
+    for (const side of [-1, 1] as const) {
+      const x = gate.x + perpX * (side * offset)
+      const z = gate.z + perpZ * (side * offset)
+      const pole = CreateCylinder(`grid flag pole ${side < 0 ? 'L' : 'R'}`, { diameter: 0.08, height: 3.4, tessellation: 8 }, scene)
+      pole.parent = gridFlagsRoot
+      pole.position.set(x, gate.y + 1.7, z)
+      pole.material = poleMat
+      pole.isPickable = false
+      const pivot = new TransformNode(`grid flag pivot ${side < 0 ? 'L' : 'R'}`, scene)
+      pivot.parent = gridFlagsRoot
+      pivot.position.set(x, gate.y + 3.05, z)
+      const baseYaw = gate.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2)
+      pivot.rotation.y = baseYaw
+      const pennant = CreatePlane(`grid flag pennant ${side < 0 ? 'L' : 'R'}`, { width: 0.95, height: 0.52 }, scene)
+      pennant.parent = pivot
+      pennant.position.set(0.48, 0, 0)
+      pennant.material = side < 0 ? orangeFlagMat : cyanFlagMat
+      pennant.isPickable = false
+      gridFlagPivots.push({ node: pivot, baseYaw, phase: side < 0 ? 0 : 1.4 })
+    }
+  }
+  function animateGridFlags(now: number, goSurge: boolean) {
+    if (!gridFlagsRoot || !gridFlagsRoot.isEnabled()) return
+    if (reducedMotion) {
+      for (let i = 0; i < gridFlagPivots.length; i++) {
+        const f = gridFlagPivots[i]
+        f.node.rotation.y = f.baseYaw
+        f.node.rotation.z = 0
+      }
+      return
+    }
+    const t = now * 0.0042
+    const amp = goSurge ? 0.28 : 0.18
+    for (let i = 0; i < gridFlagPivots.length; i++) {
+      const f = gridFlagPivots[i]
+      f.node.rotation.y = f.baseYaw + Math.sin(t + f.phase) * amp
+      f.node.rotation.z = Math.cos(t * 1.3 + f.phase) * (amp * 0.35)
+    }
+  }
+  // P1.1 Neon Highway (Chợ trên mây s90..150m + draft slipstream streaks) & Helix Core (dragon kite s300..330m + turn cues < s360m).
+  let zonePropsRoot: TransformNode | null = null
+  const draftStreaks: Mesh[] = []
+  let draftStreakMat: StandardMaterial | null = null
+  let playerDraftTarget = -1
+  let playerDraftFlashUntil = 0
+  const dragonSegments: { mesh: Mesh; baseY: number; phase: number }[] = []
+  const cloudSpectators: { mesh: Mesh; baseY: number; phase: number }[] = []
+  const victoryFlagPivots: { node: TransformNode; pole: Mesh; blocksPodium: boolean; baseYaw: number; phase: number }[] = []
+  function setVictoryPodiumClear(clear: boolean) {
+    for (let i = 0; i < victoryFlagPivots.length; i++) {
+      const vf = victoryFlagPivots[i]
+      if (!vf.blocksPodium) continue
+      vf.pole.setEnabled(!clear)
+      vf.node.setEnabled(!clear)
+    }
+  }
+  const shortcutBadges: { mesh: Mesh; hollowMat: StandardMaterial; solidMat: StandardMaterial }[] = []
+  function ensureZoneProps() {
+    ensurePodiumMedals()
+    if (zonePropsRoot) return
+    zonePropsRoot = new TransformNode('p1 zone props root', scene)
+    zonePropsRoot.parent = raceRoot
+    const creamMat = paint('zone cream', '#F4E6C4', 0.22)
+    creamMat.backFaceCulling = false
+    const orangeMat = paint('zone orange', '#F79C18', 0.48)
+    orangeMat.backFaceCulling = false
+    const deckMat = paint('zone bridge deck', '#1E293B', 0.15)
+    const cueMat = paint('helix turn cue', '#FF9F2E', 0.85)
+    cueMat.backFaceCulling = false
+
+    // 1) Neon Highway double-deck bridge outside the -Z curve (12.5m from centerline, s90..150m)
+    // so both the bridge structure and market link sit inside portrait 375×844 view before the curve.
+    for (let s = 92; s <= 148; s += 14) {
+      const p = pointAt(s)
+      const perpX = Math.cos(p.yaw)
+      const perpZ = -Math.sin(p.yaw)
+      const bx = p.x - perpX * 12.5
+      const bz = p.z - perpZ * 12.5
+      for (const lift of [-0.25, 3.6]) {
+        const deck = CreatePlane(`cloud bridge deck ${s} ${lift}`, { width: 15.5, height: 3.4 }, scene)
+        deck.parent = zonePropsRoot
+        deck.position.set(bx, p.y + lift, bz)
+        deck.rotation.set(Math.PI / 2, p.yaw + Math.PI / 2, 0)
+        deck.material = deckMat
+        deck.isPickable = false
+      }
+      const pillar = CreateCylinder(`cloud bridge pillar ${s}`, { diameter: 0.78, height: 9.0, tessellation: 6 }, scene)
+      pillar.parent = zonePropsRoot
+      pillar.position.set(bx, p.y - 0.9, bz)
+      pillar.material = creamMat
+      pillar.isPickable = false
+    }
+
+    // 2) Grounded cream/orange market stalls & spectators at s105 and s135 (>= 5.5m from centerline on -Z side),
+    // each with a solid floor platform, support piers, canopy columns, and a link deck to the double-deck bridge.
+    for (const s of [105, 135]) {
+      const p = pointAt(s)
+      const perpX = Math.cos(p.yaw)
+      const perpZ = -Math.sin(p.yaw)
+      const fwdX = Math.sin(p.yaw)
+      const fwdZ = Math.cos(p.yaw)
+      const cx = p.x - perpX * 6.4
+      const cz = p.z - perpZ * 6.4
+
+      const floor = box(`cloud market floor ${s}`, cx, p.y - 0.22, cz, 2.8, 0.48, 5.2, deckMat)
+      floor.parent = zonePropsRoot
+      floor.rotation.y = p.yaw
+      floor.isPickable = false
+
+      const link = box(`cloud market link ${s}`, p.x - perpX * 9.45, p.y - 0.24, p.z - perpZ * 9.45, 6.4, 0.42, 2.0, deckMat)
+      link.parent = zonePropsRoot
+      link.rotation.y = p.yaw
+      link.isPickable = false
+
+      for (const side of [-1, 1]) {
+        const px = cx + fwdX * side * 1.9
+        const pz = cz + fwdZ * side * 1.9
+        const post = CreateCylinder(`cloud canopy post ${s} ${side}`, { diameter: 0.24, height: 2.55, tessellation: 6 }, scene)
+        post.parent = zonePropsRoot
+        post.position.set(px, p.y + 1.25, pz)
+        post.material = creamMat
+        post.isPickable = false
+        const pier = CreateCylinder(`cloud market pier ${s} ${side}`, { diameter: 0.48, height: 4.8, tessellation: 6 }, scene)
+        pier.parent = zonePropsRoot
+        pier.position.set(px, p.y - 2.6, pz)
+        pier.material = deckMat
+        pier.isPickable = false
+      }
+
+      const canopy = CreateCylinder(`cloud canopy ${s}`, { diameter: 4.8, height: 4.4, arc: 0.5, tessellation: 10 }, scene)
+      canopy.parent = zonePropsRoot
+      canopy.position.set(cx, p.y + 2.4, cz)
+      canopy.rotation.set(Math.PI / 2, p.yaw, 0)
+      canopy.material = s === 105 ? orangeMat : creamMat
+      canopy.isPickable = false
+      const trim = CreateCylinder(`cloud canopy trim ${s}`, { diameter: 4.92, height: 0.45, arc: 0.5, tessellation: 10 }, scene)
+      trim.parent = zonePropsRoot
+      trim.position.set(cx, p.y + 2.45, cz)
+      trim.rotation.set(Math.PI / 2, p.yaw, 0)
+      trim.material = s === 105 ? creamMat : orangeMat
+      trim.isPickable = false
+      for (let i = -1; i <= 1; i++) {
+        const sp = pointAt(s + i * 1.4)
+        const sx = sp.x - Math.cos(sp.yaw) * 6.0
+        const sz = sp.z + Math.sin(sp.yaw) * 6.0
+        const spec = CreateCylinder(`cloud spectator ${s} ${i}`, { diameterTop: 0.34, diameterBottom: 0.46, height: 1.05, tessellation: 6 }, scene)
+        spec.parent = zonePropsRoot
+        spec.position.set(sx, p.y + 0.54, sz)
+        spec.material = i === 0 ? orangeMat : creamMat
+        spec.isPickable = false
+        cloudSpectators.push({ mesh: spec, baseY: p.y + 0.54, phase: s * 0.1 + i * 1.1 })
+      }
+    }
+
+    // 3) Helix Core S-shaped dragon kite placed along the real right-handed chase-cam sightline
+    // so the full S silhouette stays visible in open sky across portrait (375×844) & landscape (829×390).
+    const segCount = 10
+    for (let i = 0; i < segCount; i++) {
+      const t = i / (segCount - 1)
+      const scale = i === 0 ? 1.35 : 1 - t * 0.6
+      const seg = CreateSphere(`helix dragon seg ${i}`, { diameter: 1.65 * scale, segments: 6 }, scene)
+      seg.parent = zonePropsRoot
+      seg.scaling.set(1.0, 0.72, 1.35)
+      seg.material = i % 2 === 0 ? orangeMat : creamMat
+      seg.isPickable = false
+      dragonSegments.push({ mesh: seg, baseY: 0, phase: i * 0.65 })
+    }
+    placeDragonAlong(292, 0)
+
+    // 4) Helix turn cues 12..16m ahead via turnDelta on outer edge, strictly ending before s360 (never in loop).
+    for (let s = 232; s <= 344; s += 16) {
+      const p = pointAt(s)
+      const dYaw = turnDelta(p.yaw, pointAt(s + 14).yaw)
+      if (Math.abs(dYaw) < 0.45) continue
+      const side = dYaw > 0 ? 1 : -1
+      const perpX = Math.cos(p.yaw)
+      const perpZ = -Math.sin(p.yaw)
+      const chev = CreateCylinder(`helix turn cue ${s}`, { diameterTop: 0, diameterBottom: 0.92, height: 1.2, tessellation: 3 }, scene)
+      chev.parent = zonePropsRoot
+      chev.position.set(p.x + perpX * (side * (streetHalfWidth + 0.65)), p.y + 0.95, p.z + perpZ * (side * (streetHalfWidth + 0.65)))
+      chev.rotation.set(Math.PI / 2 - pitchAt(s), p.yaw, 0)
+      chev.scaling.set(1, 1, 0.16)
+      chev.material = cueMat
+      chev.isPickable = false
+    }
+
+    // 4b) Abyss shortcut lead-in cues at 16m and 6m before gpShortcut.startS (double chevron + hollow/solid boost badge).
+    const scHollowMat = paint('shortcut boost hollow', '#7cf2ff', 0.55)
+    scHollowMat.alpha = 0.35
+    scHollowMat.wireframe = true
+    const scSolidMat = paint('shortcut boost solid', '#2BE8E0', 1.0)
+    scSolidMat.alpha = 0.95
+    for (const lead of [16, 6]) {
+      const sCue = gpShortcut.startS - lead
+      const p = pointAt(sCue)
+      const perpX = Math.cos(p.yaw)
+      const perpZ = -Math.sin(p.yaw)
+      const latCue = gpShortcut.minLat + 0.35
+      for (const off of [-0.38, 0.38]) {
+        const chev = CreateCylinder(`shortcut chev ${lead} ${off}`, { diameterTop: 0, diameterBottom: 0.72, height: 0.9, tessellation: 3 }, scene)
+        chev.parent = zonePropsRoot
+        chev.position.set(p.x + perpX * (latCue + off), p.y + 0.75, p.z + perpZ * (latCue + off))
+        chev.rotation.set(Math.PI / 2 - pitchAt(sCue), p.yaw, 0)
+        chev.scaling.set(1, 1, 0.16)
+        chev.material = cueMat
+        chev.isPickable = false
+      }
+      const badge = CreateTorus(`shortcut boost badge ${lead}`, { diameter: 0.7, thickness: 0.12, tessellation: 14 }, scene)
+      badge.parent = zonePropsRoot
+      badge.position.set(p.x + perpX * latCue, p.y + 1.55, p.z + perpZ * latCue)
+      badge.rotation.y = p.yaw
+      badge.material = scHollowMat
+      badge.isPickable = false
+      shortcutBadges.push({ mesh: badge, hollowMat: scHollowMat, solidMat: scSolidMat })
+    }
+
+    // 4c) Victory Gate sequential waving pennant flags (s730..finish).
+    const vOrange = paint('victory flag orange', '#F79C18', 0.55)
+    vOrange.backFaceCulling = false
+    const vCyan = paint('victory flag cyan', '#2BE8E0', 0.55)
+    vCyan.backFaceCulling = false
+    for (let i = 0; i < 6; i++) {
+      const sV = 730 + i * 7.5
+      if (sV >= gpLength - 1) continue
+      const p = pointAt(sV)
+      const side = i % 2 === 0 ? -1 : 1
+      const perpX = Math.cos(p.yaw)
+      const perpZ = -Math.sin(p.yaw)
+      const x = p.x + perpX * (side * (streetHalfWidth + 0.95))
+      const z = p.z + perpZ * (side * (streetHalfWidth + 0.95))
+      const pole = CreateCylinder(`victory flag pole ${i}`, { diameter: 0.08, height: 3.2, tessellation: 6 }, scene)
+      pole.parent = zonePropsRoot
+      pole.position.set(x, p.y + 1.6, z)
+      pole.material = deckMat
+      pole.isPickable = false
+      const pivot = new TransformNode(`victory flag pivot ${i}`, scene)
+      pivot.parent = zonePropsRoot
+      pivot.position.set(x, p.y + 2.85, z)
+      const baseYaw = p.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2)
+      pivot.rotation.y = baseYaw
+      const pennant = CreatePlane(`victory flag pennant ${i}`, { width: 0.9, height: 0.5 }, scene)
+      pennant.parent = pivot
+      pennant.position.set(0.45, 0, 0)
+      pennant.material = i % 2 === 0 ? vOrange : vCyan
+      pennant.isPickable = false
+      const blocksPodium = Math.abs(x - ARENA.x) < 3.2 && z < ARENA.z + 0.5 && z > ARENA.z - 15
+      victoryFlagPivots.push({ node: pivot, pole, blocksPodium, baseYaw, phase: i * 0.75 })
+    }
+
+    // 4d) Rim spark branches right by each rear wheel (blue/orange/pink = 1/2/3 branches matching DRIFT_TIERS).
+    carveBranchMat = paint('carve rim spark mat', DRIFT_TIERS[0], 0.95)
+    carveBranchMat.backFaceCulling = false
+    for (const side of [-1, 1] as const) {
+      for (let tier = 0; tier < 3; tier++) {
+        const spark = CreateCylinder(`carve rim spark ${side < 0 ? 'L' : 'R'} ${tier + 1}`, { diameterTop: 0.005, diameterBottom: 0.045, height: 0.34, tessellation: 4 }, scene)
+        spark.parent = racers[0]
+        spark.position.set(side * (0.46 + tier * 0.055), 0.22 + tier * 0.085, -0.26 - tier * 0.1)
+        spark.rotation.set(-Math.PI / 2 - 0.18 - tier * 0.18, 0, side * (0.28 + tier * 0.22))
+        spark.material = carveBranchMat
+        spark.isPickable = false
+        spark.setEnabled(false)
+        carveSparkBranches.push({ mesh: spark, side, tier })
+      }
+    }
+
+    // 5) Two low ice-blue draft slipstream streaks from the closest valid rival to the player's wheels.
+    draftStreakMat = paint('draft slipstream streak', '#7cf2ff', 0.95)
+    draftStreakMat.alpha = 0.0
+    draftStreakMat.backFaceCulling = false
+    for (let i = 0; i < 2; i++) {
+      const streak = CreateCylinder(`draft slipstream ${i}`, { diameter: 0.07, height: 1.0, tessellation: 4 }, scene)
+      streak.parent = zonePropsRoot
+      streak.material = draftStreakMat
+      streak.isPickable = false
+      streak.setEnabled(false)
+      draftStreaks.push(streak)
+    }
+  }
+  const dragonPt: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+  let dragonFrameNow = 0
+  // Pure 3D world-space dragon kite gliding along an ascending helix arc ahead of the racer.
+  // Never anchored to camPos/NDC so parallax, segment spacing, and apparent size stay physically consistent.
+  function placeDragonAlong(sRef: number, rippleT: number) {
+    pointAt(sRef, grandPrixPath, dragonPt)
+    const soarT = Math.max(0, (sRef - 300) / 30)
+    // Glide sweeps gently across the sky with real parallax as the helical curve turns underneath.
+    const glideYaw = dragonPt.yaw - 0.14 - 0.10 * Math.sin((sRef - 260) * 0.045)
+    const gx = Math.sin(glideYaw)
+    const gz = Math.cos(glideYaw)
+    // Right-handed screen-right axis orthogonal to flight direction: forward × up = (-gz, 0, gx).
+    const drx = -gz
+    const drz = gx
+    // Distance stays >= 28m and climbs smoothly away after s=300 so the kite never balloons or piles up.
+    const distAhead = 28 + Math.max(0, 278 - sRef) * 0.35 + soarT * soarT * 30
+    // Narrow portrait screens have a much narrower horizontal frustum while chase-cam lookahead
+    // lags on the spiral; shift the whole world-space trajectory smoothly left without anchoring to camPos.
+    const eng = scene.getEngine()
+    const aspect = eng.getRenderWidth() / Math.max(1, eng.getRenderHeight())
+    const narrowBlend = Math.max(0, Math.min(1, (0.85 - aspect) / 0.45))
+    const narrowShift = narrowBlend * 7.2
+    const latOff = -4.2 + (sRef - 260) * 0.12 - Math.max(0, sRef - 290) * 0.08 - narrowShift
+    const cx = dragonPt.x + gx * distAhead + drx * latOff
+    const cz = dragonPt.z + gz * distAhead + drz * latOff
+    const cy = dragonPt.y + 6.9 + (sRef - 260) * 0.02 + soarT * 10.5
+    const segCount = Math.max(1, dragonSegments.length - 1)
+    for (let i = 0; i < dragonSegments.length; i++) {
+      const d = dragonSegments[i]
+      const t = i / segCount
+      const along = (0.5 - t) * 5.4
+      const waveDepth = Math.sin(t * Math.PI * 2) * 0.72
+      const waveY = Math.sin(t * Math.PI * 2) * 0.88 + (0.5 - t) * 0.38
+      const ripple = reducedMotion ? 0 : Math.sin(rippleT + d.phase) * 0.28
+      d.baseY = cy + waveY
+      d.mesh.position.set(
+        cx + drx * along + gx * waveDepth,
+        d.baseY + ripple,
+        cz + drz * along + gz * waveDepth,
+      )
+    }
+  }
+  function alignDragonToCamera(now: number) {
+    if (!racing || !zonePropsRoot || !zonePropsRoot.isEnabled() || dragonSegments.length === 0) return
+    const wrapped0 = ((drive[0].total % gpLength) + gpLength) % gpLength
+    const inWindow = wrapped0 >= 240 && wrapped0 <= 336
+    if (!inWindow) {
+      for (let i = 0; i < dragonSegments.length; i++) dragonSegments[i].mesh.setEnabled(false)
+      return
+    }
+    const rippleT = reducedMotion ? 0 : now * 0.0032
+    placeDragonAlong(wrapped0, rippleT)
+    for (let i = 0; i < dragonSegments.length; i++) dragonSegments[i].mesh.setEnabled(true)
+  }
+  const dragonRenderObs = scene.onBeforeRenderObservable.add(() => {
+    alignDragonToCamera(dragonFrameNow)
+  })
+  function updateZoneEffects(now: number) {
+    dragonFrameNow = now
+    if (!zonePropsRoot || !zonePropsRoot.isEnabled()) return
+    const wrapped0 = ((drive[0].total % gpLength) + gpLength) % gpLength
+    // Dragon tail ripple & cloud spectator cheer (static when reducedMotion).
+    if (!reducedMotion) {
+      const t = now * 0.0032
+      for (let i = 0; i < cloudSpectators.length; i++) {
+        const sp = cloudSpectators[i]
+        sp.mesh.position.y = sp.baseY + Math.abs(Math.sin(t * 1.4 + sp.phase)) * 0.18
+      }
+      for (let i = 0; i < victoryFlagPivots.length; i++) {
+        const vf = victoryFlagPivots[i]
+        vf.node.rotation.y = vf.baseYaw + Math.sin(t * 1.5 - vf.phase) * 0.22
+      }
+    }
+    // Shortcut boost badges: hollow when lacking boost/kiteActive, solid when ready.
+    const hasBoostOrKite = now < drive[0].boostUntil || now < drive[0].kiteUntil
+    const scState = shortcutCueState(wrapped0, hasBoostOrKite, gpShortcut)
+    for (let i = 0; i < shortcutBadges.length; i++) {
+      const b = shortcutBadges[i]
+      b.mesh.material = scState.filled ? b.solidMat : b.hollowMat
+    }
+    // Draft slipstream lines strictly between closest valid rival and player wheels.
+    if (!draftStreakMat) return
+    const p0 = racers[0].position
+    const showDraft = racing && playerDraftTarget >= 0 && now >= drive[0].kiteUntil
+    if (!showDraft) {
+      for (let i = 0; i < draftStreaks.length; i++) draftStreaks[i].setEnabled(false)
+      return
+    }
+    const target = racers[playerDraftTarget].position
+    const dx = target.x - p0.x
+    const dy = target.y - p0.y
+    const dz = target.z - p0.z
+    const dist = Math.hypot(dx, dy, dz)
+    if (dist < 0.5) {
+      for (let i = 0; i < draftStreaks.length; i++) draftStreaks[i].setEnabled(false)
+      return
+    }
+    const flash = !reducedMotion && now < playerDraftFlashUntil ? 1.0 : 0.0
+    const intensity = Math.min(1, drive[0].draftTimer / DRAFT_REQUIRED_SEC)
+    draftStreakMat.alpha = flash > 0 ? 0.92 : Math.max(0.18, 0.22 + intensity * 0.58)
+    draftStreakMat.emissiveColor.set(0.49 + flash * 0.51, 0.95, 1.0)
+    const yaw = Math.atan2(dx, dz)
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz))
+    const perpX = Math.cos(yaw)
+    const perpZ = -Math.sin(yaw)
+    for (let i = 0; i < draftStreaks.length; i++) {
+      const side = i === 0 ? -0.34 : 0.34
+      const streak = draftStreaks[i]
+      streak.setEnabled(true)
+      streak.position.set((p0.x + target.x) * 0.5 + perpX * side, (p0.y + target.y) * 0.5 + 0.14, (p0.z + target.z) * 0.5 + perpZ * side)
+      streak.scaling.set(1 + flash * 0.5, dist, 1 + flash * 0.5)
+      streak.rotation.set(Math.PI / 2 - pitch, yaw, 0)
+    }
   }
   let crossedOrder: number[] = []
   let coinListener: ((n: number) => void) | undefined
@@ -903,6 +1724,9 @@ export function createCityRace(host: CityRaceHost) {
     callout: '',
     speed: 0,
     elapsedSec: 0,
+    glideCue: 'none',
+    glideSpeedPct: 0,
+    gliding: false,
   }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
@@ -1057,13 +1881,21 @@ export function createCityRace(host: CityRaceHost) {
     raceFxPool.setEnabled(false)
   }
 
-  function triggerSplash(x: number, z: number) {
-    for (const drop of splashes) {
-      drop.maxLife = 0.45 + Math.random() * 0.25
+  let lastSplashTotal = -99
+  function triggerSplash(x: number, z: number, yaw = 0) {
+    const perpX = Math.cos(yaw)
+    const perpZ = -Math.sin(yaw)
+    for (let i = 0; i < splashes.length; i++) {
+      const drop = splashes[i]
+      // Split splash strictly to left/right sides of the wheel axle, keeping central 40% clear.
+      const side = i % 2 === 0 ? 1 : -1
+      const lat = side * (0.48 + (i % 4) * 0.14)
+      const spreadV = side * (1.2 + (i % 3) * 0.55)
+      drop.maxLife = 0.45 + (i % 3) * 0.08
       drop.life = drop.maxLife
-      drop.vel.set((Math.random() - 0.5) * 3.4, 1.8 + Math.random() * 2.6, (Math.random() - 0.5) * 3.4)
-      drop.mesh.position.set(x + (Math.random() - 0.5) * 0.7, SEA_Y + 0.1, z + (Math.random() - 0.5) * 0.7)
-      drop.mesh.scaling.setAll(0.7 + Math.random() * 0.7)
+      drop.vel.set(perpX * spreadV, 1.8 + (i % 3) * 0.7, perpZ * spreadV)
+      drop.mesh.position.set(x + perpX * lat, SEA_Y + 0.1, z + perpZ * lat)
+      drop.mesh.scaling.setAll(0.75 + (i % 3) * 0.22)
       drop.mesh.setEnabled(true)
     }
   }
@@ -1072,11 +1904,36 @@ export function createCityRace(host: CityRaceHost) {
     const d = drive[index]
     const sample = pointAt(d.total, grandPrixPath, poseSample)
     const lat = d.lat
-    const roll = rollAt(d.total)
+    const wrappedRacer = ((d.total % gpLength) + gpLength) % gpLength
+    const inGap = racing && kiteEnabled && neonTrack && d.total >= 0 && isInKiteFlightGap(wrappedRacer, kiteSegment)
+    const playerFalling = index === 0 && glideFallActive
+    const flightLift = inGap && !playerFalling && (index !== 0 || glideLaunchOk)
+      ? kiteFlightLift(wrappedRacer, kiteSegment)
+      : 0
+    const flightPitch = flightLift > 0 ? kiteFlightPitch(wrappedRacer, kiteSegment) : 0
+    // Level out while soaring through the empty sky gap instead of rolling with the removed deck.
+    const landBlend = (wrappedRacer >= kiteSegment.gapEndS && wrappedRacer < kiteSegment.gapEndS + 6)
+      ? Math.max(0, Math.min(1, (wrappedRacer - kiteSegment.gapEndS) / 6))
+      : 1
+    const roll = (inGap && flightLift > 0) ? 0 : rollAt(d.total) * landBlend
     const across = lat * Math.cos(roll) - 0.09 * Math.sin(roll)
-    const x = sample.x + Math.cos(sample.yaw) * across
-    const z = sample.z - Math.sin(sample.yaw) * across
-    racers[index].position.set(x, sample.y + lat * Math.sin(roll) + 0.09 * Math.cos(roll), z)
+    const x = playerFalling ? glideFallX : sample.x + Math.cos(sample.yaw) * across
+    const z = playerFalling ? glideFallZ : sample.z - Math.sin(sample.yaw) * across
+    const fallDrop = playerFalling ? -7.5 * (glideFallElapsed / KITE_RESCUE_FALL_SEC) ** 2 : 0
+    const poseY = playerFalling
+      ? glideFallY + fallDrop
+      : sample.y + flightLift + lat * Math.sin(roll) + 0.09 * Math.cos(roll)
+    racers[index].position.set(x, poseY, z)
+    if (index > 0 && inGap && flightLift > 0) {
+      ensureRivalGliders()
+      const rg = rivalGliders[index]
+      if (rg) {
+        rg.setEnabled(true)
+        rg.rotation.z = reducedMotion ? 0 : Math.sin(now / 650 + index * 1.1) * 0.08
+      }
+    } else if (index > 0 && rivalGliders[index]) {
+      rivalGliders[index]!.setEnabled(false)
+    }
 
     const rig = rigs[index]
     const boosting = now < d.boostUntil || now < d.kiteUntil
@@ -1093,11 +1950,13 @@ export function createCityRace(host: CityRaceHost) {
       d.trickLeftSec,
       d.pushOffLeftSec,
       d.finishPlace,
+      racing && (flyoverUntil > 0 || countdownUntil > 0),
+      hudState.pushOffOpen,
     )
 
     const yaw = d.yawTrack + (index === 0 ? d.visYaw : 0) + racerRigPose.yawOffset
     Quaternion.RotationAxisToRef(Vector3.Up(), yaw, poseYawQuat)
-    const pitch = pitchAt(d.total) + racerRigPose.pitchOffset
+    const pitch = pitchAt(d.total) + flightPitch + racerRigPose.pitchOffset
     Quaternion.RotationAxisToRef(Vector3.Right(), -pitch, posePitchQuat)
     const rotation = racers[index].rotationQuaternion ?? (racers[index].rotationQuaternion = Quaternion.Identity())
     poseYawQuat.multiplyToRef(posePitchQuat, rotation)
@@ -1118,11 +1977,19 @@ export function createCityRace(host: CityRaceHost) {
     if (neonLayer && neonLayerVisible && racing) {
       const rx = Math.cos(yaw)
       const rz = -Math.sin(yaw)
-      const off = 0.38
-      const contactY = racers[index].position.y + 0.045
-      const tilt = off * Math.sin(roll)
-      pushTrailSample(index * 2, x + rx * off, contactY + tilt, z + rz * off, rx, rz, now)
-      pushTrailSample(index * 2 + 1, x - rx * off, contactY - tilt, z - rz * off, rx, rz, now)
+      if (flightLift < 0.25) {
+        const off = 0.38
+        const contactY = racers[index].position.y + 0.045
+        const tilt = off * Math.sin(roll)
+        pushTrailSample(index * 2, x + rx * off, contactY + tilt, z + rz * off, rx, rz, now)
+        pushTrailSample(index * 2 + 1, x - rx * off, contactY - tilt, z - rz * off, rx, rz, now)
+      } else {
+        // Wingtip wind ribbons reusing the existing zero-alloc trail pipeline (0 extra meshes).
+        const tipOff = index === 0 ? 1.55 : 1.72
+        const tipY = racers[index].position.y + (index === 0 ? 1.02 : 1.46)
+        pushTrailSample(index * 2, x + rx * tipOff, tipY, z + rz * tipOff, rx, rz, now)
+        pushTrailSample(index * 2 + 1, x - rx * tipOff, tipY, z - rz * tipOff, rx, rz, now)
+      }
     }
 
     if (index === 0) {
@@ -1133,18 +2000,121 @@ export function createCityRace(host: CityRaceHost) {
       playerPose.z = z
       playerPose.yaw = yaw
       playerPose.dist = d.total
-      playerPose.carveLean = reducedMotion ? 0 : (d.carve.active ? d.carve.sign * 0.07 : 0)
+      playerPose.carveLean = reducedMotion ? 0 : (d.carve.active ? d.carve.sign * 0.07 : 0) + d.bumpLean
+      playerPose.flightLift = flightLift
       raceFxOrigin.x = x
       raceFxOrigin.y = racers[0].position.y
       raceFxOrigin.z = z
       raceFxOrigin.yaw = yaw
       raceFxOrigin.roll = roll
       raceFxOrigin.pitch = pitch
-      if (racing && d.total > 0 && wasUnder !== (playerPose.y < SEA_Y)) {
-        triggerSplash(x, z)
+      if (racing && d.total > 0 && wasUnder !== (playerPose.y < SEA_Y) && Math.abs(d.total - lastSplashTotal) >= 6) {
+        lastSplashTotal = d.total
+        triggerSplash(x, z, yaw)
         raceAudioListener?.('splash')
       }
       if (playerKiteMesh) playerKiteMesh.setEnabled(now < d.kiteUntil)
+      // P0.3-B Diều Én Bình Minh (separate frame & fabric wings; hides immediately on tow-kite item).
+      const lapNow = Math.floor(Math.max(0, d.total) / gpLength)
+      const wrappedPlayer = ((d.total % gpLength) + gpLength) % gpLength
+      const kiteTowActive = now < d.kiteUntil
+      if (kiteTowWasActive && !kiteTowActive && !canReopenKiteAfterTow(wrappedPlayer, kiteSegment)) {
+        kiteReopenBlockedLap = lapNow
+      }
+      kiteTowWasActive = kiteTowActive
+
+      const inKiteWindow = racing && kiteEnabled && !kiteTowActive && kiteReopenBlockedLap !== lapNow &&
+        wrappedPlayer >= kiteSegment.openS && wrappedPlayer < kiteSegment.foldEndS
+      if (inKiteWindow) {
+        if (kiteOpenLap !== lapNow || kiteOpenAtMs < 0) {
+          kiteOpenLap = lapNow
+          kiteOpenAtMs = now
+        }
+      } else if (wrappedPlayer < kiteSegment.openS || kiteTowActive) {
+        kiteOpenAtMs = -1
+        kiteOpenLap = -1
+      }
+
+      const started = d.total >= 0
+      const kiteWrappedS = started ? wrappedPlayer : 0
+      kiteSampleInput.enabled = racing && kiteEnabled && started && glideLaunchOk && !glideFallActive
+      kiteSampleInput.wrappedS = kiteWrappedS
+      kiteSampleInput.totalM = d.total
+      kiteSampleInput.prevWrappedS = kitePrevWrappedS
+      kiteSampleInput.lat = d.lat
+      kiteSampleInput.lap = lapNow
+      kiteSampleInput.awardedLap = kiteAwardedLap
+      kiteSampleInput.resolvedLap = kiteResolvedLap
+      kiteSampleInput.kiteTowActive = kiteTowActive
+      kiteSampleInput.reopenBlocked = kiteReopenBlockedLap === lapNow
+      kiteSampleInput.openElapsedMs = kiteOpenAtMs >= 0 ? Math.max(0, now - kiteOpenAtMs) : 0
+      kiteSampleInput.reducedMotion = reducedMotion
+      kiteSampleInput.timeSec = now / 1000
+      const kiteState = sampleKiteStateInto(kiteSampleOut, kiteSampleInput)
+      kitePrevWrappedS = kiteWrappedS
+      if (kiteState.openFactor > 0.01) {
+        ensureKiteVisuals()
+        loadKiteGlbOnce()
+        if (festivalKiteRoot && festivalKiteFrame && kiteWingPivotL && kiteWingPivotR && kiteFabricGroupL && kiteFabricGroupR) {
+          festivalKiteRoot.setEnabled(true)
+          // Right-handed glTF/Babylon: left +sweep, right -sweep folds both wings DOWN hugging the back.
+          const sweep = (1 - kiteState.openFactor) * KITE_OPEN_RAD
+          const bank = reducedMotion ? 0 : d.visYaw * 0.35
+          const aspect = scene.getEngine().getRenderWidth() / Math.max(1, scene.getEngine().getRenderHeight())
+          const maxSpanScale = aspect < 0.85 ? Math.min(1, KITE_MAX_SCREEN_WIDTH_RATIO / 0.56) : 1
+          festivalKiteFrame.rotation.z = bank
+          // Negative X rotation in RHS tilts the leading edge (+Z) up and the wing surface
+          // normal (+Y) back toward the rear chase camera (-Z) so cream fabric & orange suns read clearly.
+          festivalKiteFrame.rotation.x = maxSpanScale < 1 ? -0.34 : -0.26
+          kiteWingPivotL.rotation.z = sweep + bank * 0.3 + kiteState.fabricFlutter * 0.4
+          kiteWingPivotR.rotation.z = -sweep + bank * 0.3 - kiteState.fabricFlutter * 0.4
+          const fabScale = Math.max(0.01, kiteState.fabricFactor)
+          kiteFabricGroupL.scaling.set(fabScale, 1, 0.35 + 0.65 * fabScale)
+          kiteFabricGroupR.scaling.set(fabScale, 1, 0.35 + 0.65 * fabScale)
+          kiteFabricGroupL.rotation.x = kiteState.fabricFlutter * 0.6
+          kiteFabricGroupR.rotation.x = -kiteState.fabricFlutter * 0.6
+          festivalKiteRoot.scaling.setAll(maxSpanScale)
+        }
+      } else {
+        festivalKiteRoot?.setEnabled(false)
+      }
+      if (kiteState.showCue) {
+        ensureKiteVisuals()
+        placeKiteCue(lapNow)
+        kiteCueRoot?.setEnabled(true)
+        if (kiteWindRing) {
+          const flaring = now < kiteRingFlareUntil
+          const pulse = reducedMotion ? 1 : 1 + 0.09 * Math.sin(now / 115)
+          const ringScale = flaring ? 1.32 : pulse
+          kiteWindRing.scaling.setAll(ringScale)
+        }
+      } else {
+        kiteCueRoot?.setEnabled(false)
+      }
+      if (racing && inGap && !playerFalling && glideLaunchOk && !reducedMotion) {
+        ensureGlideWindFx()
+        if (glideWindRoot) {
+          glideWindRoot.setEnabled(true)
+          const tSec = now / 1000
+          for (let w = 0; w < glideWindStreaks.length; w++) {
+            const st = glideWindStreaks[w]
+            const prog = (tSec * st.speed + st.phase) % 1
+            st.mesh.position.set(st.x, st.y, 8.5 - prog * 17.5)
+          }
+        }
+      } else {
+        glideWindRoot?.setEnabled(false)
+      }
+      if (racing && kiteState.shouldResolve) {
+        kiteResolvedLap = lapNow
+      }
+      if (racing && kiteState.shouldAward) {
+        kiteAwardedLap = lapNow
+        kiteRingFlareUntil = now + 480
+        d.boostUntil = extendBoostUntil(d.boostUntil, now, KITE_WIND_BOOST_MS)
+        if (!raceFxSuppressed) emitKiteWingBurst()
+        raceAudioListener?.('boost', 2)
+      }
     }
   }
 
@@ -1249,8 +2219,10 @@ export function createCityRace(host: CityRaceHost) {
     countdownUntil = now + 3000
     lastFrameAt = now
     hudState.flyover = false
+    hudState.pushOffOpen = false
     hudState.countdown = countdownSeconds(3000)
     lastCountdownSent = hudState.countdown
+    setStartLights(1)
     raceAudioListener?.('countdown')
   }
 
@@ -1404,14 +2376,19 @@ export function createCityRace(host: CityRaceHost) {
       const draftingBoost = now < d.draftBoostUntil
       const wobbling = now < d.wobbleUntil
 
-      // Drafting check.
-      const behindRival = activeCount > 1 && isDraftingBehind(d.total, d.lat, drive.slice(0, activeCount), index)
+      // Drafting check (zero-alloc closest valid rival tracking for player slipstream lines).
+      const draftTarget = activeCount > 1 ? closestDraftTarget(d.total, d.lat, drive, index, activeCount) : -1
+      const behindRival = draftTarget >= 0
+      if (index === 0) playerDraftTarget = draftTarget
       const draftStep = stepDraft(d.draftTimer, behindRival, dt)
       d.draftTimer = draftStep.nextTimer
       d.drafting = behindRival && d.draftTimer > 0.25
       if (draftStep.triggered) {
         d.draftBoostUntil = Math.max(d.draftBoostUntil, now + DRAFT_BOOST_MS)
-        if (index === 0) raceAudioListener?.('boost', 1)
+        if (index === 0) {
+          playerDraftFlashUntil = now + 280
+          raceAudioListener?.('boost', 1)
+        }
       }
 
       // Rock hit (ignored while kite tow is active).
@@ -1514,6 +2491,7 @@ export function createCityRace(host: CityRaceHost) {
           if (carveRes.boostMs > 0) {
             d.boostUntil = extendBoostUntil(d.boostUntil, now, carveRes.boostMs)
             if (carveRes.releasedLevel === 3) pinkCarvesCount++
+            if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(carveRes.releasedLevel)
             raceAudioListener?.('boost', carveRes.releasedLevel)
           }
         } else {
@@ -1534,12 +2512,32 @@ export function createCityRace(host: CityRaceHost) {
         })
       } else {
         const elapsed = now - raceStartAt
-        const wanted = botDesiredLat(profile, wrappedNow, d.lat, gpLength, gpRocks, drive.slice(0, activeCount), index, elapsed, baseLanternRows)
-        const latSteer = Math.max(-1, Math.min(1, (wanted - d.lat) * 2.2))
-        d.lat += (wanted - d.lat) * Math.min(1, dt * 3.2)
+        const yawHere = pointAt(d.total, grandPrixPath, driveSampleA).yaw
+        botDecisionCtx.activeCount = activeCount
+        botDecisionCtx.draftBoosting = draftingBoost
+        botDecisionCtx.carveActive = d.carve.active
+        botDecisionCtx.turnNow = turnDelta(yawHere, pointAt(d.total + 5, grandPrixPath, driveSampleB).yaw)
+        botDecisionCtx.turnAhead = turnDelta(yawHere, pointAt(d.total + 11, grandPrixPath, driveSampleB).yaw)
+        botDecisionCtx.seed = botBaseSeed
+        stepBotDecisionInto(
+          botDecisionOut,
+          profile,
+          wrappedNow,
+          d.lat,
+          gpLength,
+          gpRocks,
+          drive,
+          index,
+          elapsed,
+          baseLanternRows,
+          botDecisionCtx,
+        )
+        const yieldOffset = now < d.yieldUntil ? d.yieldLat : 0
+        const wanted = Math.max(-streetHalfWidth + 0.35, Math.min(streetHalfWidth - 0.35, botDecisionOut.targetLat + yieldOffset))
+        d.lat = Math.max(-streetHalfWidth + 0.35, Math.min(streetHalfWidth - 0.35, d.lat + (wanted - d.lat) * Math.min(1, dt * 3.2)))
 
         const carveRes = stepCarve(d.carve, {
-          steer: latSteer,
+          steer: botDecisionOut.carveSteer,
           speed: d.speed,
           dt,
           onEdge: Math.abs(d.lat) > streetHalfWidth - 0.3,
@@ -1592,6 +2590,54 @@ export function createCityRace(host: CityRaceHost) {
       }
 
       if (index === 0) {
+        // Peak takeoff speed check & missed-launch fall / rescue / Time Trial hard-fail.
+        const prevWrap = ((Math.max(0, d.total - d.speed * shortcutBonus * dt) % gpLength) + gpLength) % gpLength
+        const currWrap = ((d.total % gpLength) + gpLength) % gpLength
+        const lapCheck = Math.floor(Math.max(0, d.total) / gpLength)
+        if (glideFallActive) {
+          glideFallElapsed += dt
+          d.speed = 0
+          if (glideFallElapsed >= KITE_RESCUE_FALL_SEC) {
+            glideFallActive = false
+            glideFallElapsed = 0
+            const outcome = resolveMissedTakeoffOutcome(raceMode)
+            if (outcome === 'hard_fail') {
+              finishRace(now, KITE_FAIL_REASON_SPEED)
+              return
+            }
+            // Quick / Cup rescue: place cleanly onto landing deck with time loss.
+            d.total = lapCheck * gpLength + kiteSegment.gapEndS + 1.0
+            const minTakeoff = evaluateTakeoffSpeed(0, paceClass).minSpeed
+            d.speed = minTakeoff * KITE_RESCUE_SPEED_FACTOR
+            d.lat = 0
+            d.wobbleUntil = Math.max(d.wobbleUntil, now + 900)
+            glideLaunchOk = true
+            showCallout('rescue', now, 1600)
+          }
+        } else if (
+          kiteEnabled &&
+          neonTrack &&
+          d.total > 0 &&
+          glideLaunchLap !== lapCheck &&
+          prevWrap < kiteSegment.gapStartS &&
+          currWrap >= kiteSegment.gapStartS
+        ) {
+          glideLaunchLap = lapCheck
+          const check = evaluateTakeoffSpeed(d.speed, paceClass)
+          if (check.sufficient || kiteActive) {
+            glideLaunchOk = true
+            if (!raceFxSuppressed) emitKiteWingBurst()
+          } else {
+            glideLaunchOk = false
+            glideFallActive = true
+            glideFallElapsed = 0
+            const fp = pointAt(kiteSegment.gapStartS, grandPrixPath, driveSampleA)
+            glideFallX = fp.x + Math.cos(fp.yaw) * d.lat
+            glideFallY = fp.y + 0.09
+            glideFallZ = fp.z - Math.sin(fp.yaw) * d.lat
+            glideFallYaw = fp.yaw
+          }
+        }
         const lapNow = Math.floor(Math.max(0, d.total) / gpLength)
         if (lapNow > playerLap) {
           lapTimes.push((now - lapStartAt) / 1000)
@@ -1618,9 +2664,19 @@ export function createCityRace(host: CityRaceHost) {
       }
     }
 
-    // Lateral chair-to-chair bumps (never stops either racer).
-    if (activeCount > 1 && resolveChairContact(drive.slice(0, activeCount)) && neonLayer && neonLayerVisible) {
-      neonLayer.collision(0, wrappedNow(drive[0].total), drive[0].lat, now)
+    // Lateral chair-to-chair bumps: damped impulse + pair cooldown (no jitter or hard stop).
+    if (activeCount > 1) {
+      const hitNow = resolveChairContact(drive.slice(0, activeCount), streetHalfWidth, {
+        dt,
+        nowMs: now,
+        pairCooldowns: contactCooldowns,
+      })
+      for (let i = 0; i < activeCount; i++) {
+        stepChairContactMotion(drive[i], dt, streetHalfWidth)
+      }
+      if (hitNow && neonLayer && neonLayerVisible) {
+        neonLayer.collision(0, wrappedNow(drive[0].total), drive[0].lat, now)
+      }
     }
 
     for (let index = 0; index < activeCount; index++) {
@@ -1669,15 +2725,30 @@ export function createCityRace(host: CityRaceHost) {
       ghostRoot.setEnabled(false)
     }
 
-    // Carve ring around player shadow.
-    if (drive[0].carve.level > 0) {
-      const lvl = drive[0].carve.level
-      if (lvl === 1) carveRingMat.emissiveColor.set(0.25, 0.72, 1.0)
-      else if (lvl === 2) carveRingMat.emissiveColor.set(1.0, 0.56, 0.12)
-      else carveRingMat.emissiveColor.set(1.0, 0.24, 0.72)
+    // Carve ring + 1/2/3 rim spark branches matching DRIFT_TIERS (blue / orange / pink).
+    const branches = driftBranchCount(drive[0].carve.level)
+    if (branches > 0) {
+      if (branches === 1) {
+        carveRingMat.emissiveColor.set(0.259, 0.722, 1.0)
+        carveBranchMat?.emissiveColor.set(0.259, 0.722, 1.0)
+      } else if (branches === 2) {
+        carveRingMat.emissiveColor.set(1.0, 0.447, 0.0)
+        carveBranchMat?.emissiveColor.set(1.0, 0.447, 0.0)
+      } else {
+        carveRingMat.emissiveColor.set(1.0, 0.361, 0.812)
+        carveBranchMat?.emissiveColor.set(1.0, 0.361, 0.812)
+      }
       carveRingMesh.setEnabled(true)
+      const pulse = reducedMotion ? 1 : 0.85 + Math.sin(now * 0.025) * 0.22
+      for (let i = 0; i < carveSparkBranches.length; i++) {
+        const b = carveSparkBranches[i]
+        const on = b.tier < branches
+        b.mesh.setEnabled(on)
+        if (on) b.mesh.scaling.set(1, pulse * (0.9 + b.tier * 0.18), 1)
+      }
     } else {
       carveRingMesh.setEnabled(false)
+      for (let i = 0; i < carveSparkBranches.length; i++) carveSparkBranches[i].mesh.setEnabled(false)
     }
 
     // HUD & audio updates.
@@ -1692,6 +2763,9 @@ export function createCityRace(host: CityRaceHost) {
     lastPlace = placeNow
     hudState.place = placeNow
     hudState.total = activeCount
+    if (sectorSplitsSec.length < 3 && raceDistance > 0 && drive[0].total >= raceDistance * ((sectorSplitsSec.length + 1) / 3)) {
+      sectorSplitsSec.push(Math.round(((now - raceStartAt) / 1000) * 10) / 10)
+    }
     hudState.sector = sectorAt(drive[0].total)
     for (let i = 0; i < racers.length; i++) {
       hudState.progress[i] = i < activeCount ? Math.max(0, Math.min(1, drive[i].total / raceDistance)) : 0
@@ -1725,6 +2799,13 @@ export function createCityRace(host: CityRaceHost) {
     hudState.callout = now < calloutUntil ? calloutText : ''
     hudState.speed = drive[0].speed
     hudState.elapsedSec = Math.max(0, (now - raceStartAt) / 1000)
+    const pWrapHud = ((drive[0].total % gpLength) + gpLength) % gpLength
+    const speedCheckHud = evaluateTakeoffSpeed(drive[0].speed, paceClass)
+    hudState.glideCue = racing && kiteEnabled && neonTrack && drive[0].total >= 0 && !glideFallActive
+      ? kiteSpeedCue(pWrapHud, drive[0].speed, paceClass, kiteSegment)
+      : 'none'
+    hudState.glideSpeedPct = Math.min(100, Math.round(speedCheckHud.ratio * 100))
+    hudState.gliding = racing && kiteEnabled && neonTrack && !glideFallActive && glideLaunchOk && isInKiteFlightGap(pWrapHud, kiteSegment)
 
     raceRollListener?.(drive[0].speed, true, finalStretchTriggered)
 
@@ -1821,6 +2902,7 @@ export function createCityRace(host: CityRaceHost) {
     return true
   }
   scene.onDisposeObservable.addOnce(() => {
+    scene.onBeforeRenderObservable.remove(dragonRenderObs)
     neonLayer?.dispose()
     neonLayer = undefined
   })
@@ -1836,6 +2918,28 @@ export function createCityRace(host: CityRaceHost) {
     trialAuto = opts.trialNeon === true
     trialBoostArmed = true
     trialBounceOn = opts.trialBounce !== false
+    kiteEnabled = opts.kite !== false
+    contactCooldowns.clear()
+    kiteAwardedLap = -1
+    kiteResolvedLap = -1
+    kitePrevWrappedS = 0
+    glideLaunchLap = -1
+    glideLaunchOk = true
+    glideFallActive = false
+    glideFallElapsed = 0
+    for (const rg of rivalGliders) rg?.setEnabled(false)
+    glideWindRoot?.setEnabled(false)
+    kiteRingFlareUntil = 0
+    hudState.glideCue = 'none'
+    hudState.glideSpeedPct = 0
+    hudState.gliding = false
+    kiteCueLapPlaced = -1
+    kiteOpenAtMs = -1
+    kiteOpenLap = -1
+    kiteTowWasActive = false
+    kiteReopenBlockedLap = -1
+    festivalKiteRoot?.setEnabled(false)
+    kiteCueRoot?.setEnabled(false)
     raceBloomOn = opts.trialBloom !== false && raceBloomOn
     // Recolour every chair for this race: player defaults to Electric Cyan or
     // the luminous version of their picked outfit, rivals keep their own hue.
@@ -1865,8 +2969,10 @@ export function createCityRace(host: CityRaceHost) {
     podiumEnabled = opts.podium === true && !reducedMotion && raceMode !== 'timeTrial'
     ghostSamples = opts.ghostSamples ?? null
     recordedGhost = []
+    sectorSplitsSec = []
     nextGhostAt = 0
     raceSeed = opts.seed ?? 73129
+    botBaseSeed = raceSeed
 
     // Apply player's equipped chair parts and Character Studio appearance.
     applyEquippedParts(opts.equippedParts ?? activeEquippedParts)
@@ -1912,13 +3018,23 @@ export function createCityRace(host: CityRaceHost) {
       d.botItemWaitUntil = 0
       resetCarveState(d.carve)
       d.finishPlace = 0
+      d.bumpVel = 0
+      d.bumpLean = 0
+      d.yieldLat = 0
+      d.yieldUntil = 0
     })
 
     for (const slot of allLanternSlots) slot.respawnAt = 0
     for (const sh of shuttlePool) { sh.active = false; sh.mesh?.setEnabled(false) }
     for (const p of peelPool) { p.active = false; p.mesh?.setEnabled(false) }
     podiumMesh?.setEnabled(false)
+    podiumMedalsRoot?.setEnabled(false)
+    setVictoryPodiumClear(false)
     carveRingMesh.setEnabled(false)
+    for (let i = 0; i < carveSparkBranches.length; i++) carveSparkBranches[i].mesh.setEnabled(false)
+    playerDraftTarget = -1
+    playerDraftFlashUntil = 0
+    for (let i = 0; i < draftStreaks.length; i++) draftStreaks[i].setEnabled(false)
     ghostRoot.setEnabled(false)
     playerKiteMesh?.setEnabled(false)
 
@@ -1954,6 +3070,7 @@ export function createCityRace(host: CityRaceHost) {
     finishingStage = 'none'
     stageUntil = 0
     lastCountdownSent = 0
+    lastSplashTotal = -99
     pushOffAttempted = false
     queuedPushOff = 'none'
     finalStretchTriggered = false
@@ -1996,8 +3113,12 @@ export function createCityRace(host: CityRaceHost) {
     hudState.rock = false
     hudState.speed = 0
     podiumMesh?.setEnabled(false)
+    podiumMedalsRoot?.setEnabled(false)
+    setVictoryPodiumClear(false)
     ghostRoot.setEnabled(false)
     playerKiteMesh?.setEnabled(false)
+    festivalKiteRoot?.setEnabled(false)
+    kiteCueRoot?.setEnabled(false)
     raceRollListener?.(0, false, false)
     const result = pendingResult
     pendingResult = null
@@ -2009,10 +3130,16 @@ export function createCityRace(host: CityRaceHost) {
 
   function arrangePodium(order: readonly number[]) {
     podiumMesh?.setEnabled(true)
+    ensurePodiumMedals().setEnabled(true)
+    setVictoryPodiumClear(true)
+    // Hide the neon track rail only during podium so no cyan curb cuts across the 1st-place block.
+    neonLayer?.setVisible(false)
+    // Right-handed scene viewed from -Z looking +Z: +X is screen LEFT, -X is screen RIGHT.
+    // Keep data order [1st, 2nd, 3rd] while placing chairs & rotated podium 2–1–3 left to right.
     const spots = [
       { x: ARENA.x, y: ARENA.floorTop + 1.48, z: ARENA.z },
-      { x: ARENA.x - 1.48, y: ARENA.floorTop + 1.02, z: ARENA.z },
-      { x: ARENA.x + 1.48, y: ARENA.floorTop + 0.72, z: ARENA.z },
+      { x: ARENA.x + 1.48, y: ARENA.floorTop + 1.02, z: ARENA.z },
+      { x: ARENA.x - 1.48, y: ARENA.floorTop + 0.72, z: ARENA.z },
     ]
     for (let pos = 0; pos < 3 && pos < order.length; pos++) {
       const idx = order[pos]
@@ -2031,7 +3158,7 @@ export function createCityRace(host: CityRaceHost) {
     }
   }
 
-  function finishRace(now: number) {
+  function finishRace(now: number, failReason?: string) {
     if (neonLayer && neonLayerVisible) neonLayer.triggerFinish(now)
     hudState.countdown = 0
     hudState.boost = false
@@ -2041,7 +3168,7 @@ export function createCityRace(host: CityRaceHost) {
     raceRollListener?.(0, false, false)
 
     const seam = pointAt(gpLength + 2.2)
-    if (!raceFxSuppressed) emitFinishConfetti(seam.x, seam.y + 1.5, seam.z, seam.yaw)
+    if (!raceFxSuppressed && !failReason) emitFinishConfetti(seam.x, seam.y + 1.5, seam.z, seam.yaw)
     setStartLights(0)
     const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
     const activeIndices = Array.from({ length: activeCount }, (_, i) => i)
@@ -2052,8 +3179,12 @@ export function createCityRace(host: CityRaceHost) {
     const bestLap = Math.round((lapTimes.length ? Math.min(...lapTimes) : finishLap) * 10) / 10
     const place = order.indexOf(0) + 1
 
+    const totalSec = Math.round(((now - raceStartAt) / 1000) * 10) / 10
+    const finalSplits = sectorSplitsSec.length >= 2
+      ? [sectorSplitsSec[0], sectorSplitsSec[1], totalSec]
+      : undefined
     const result: RaceResult = {
-      seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10,
+      seconds: totalSec,
       place,
       total: activeCount,
       bestLap,
@@ -2062,12 +3193,14 @@ export function createCityRace(host: CityRaceHost) {
       pinkCarves: pinkCarvesCount,
       tricksLanded: tricksLandedCount,
       xuCount: drive[0].xuCount,
-      ghostSamples: raceMode === 'timeTrial' ? recordedGhost : undefined,
+      ghostSamples: raceMode === 'timeTrial' && !failReason ? recordedGhost : undefined,
+      sectorSplits: !failReason ? finalSplits : undefined,
+      ...(failReason ? { failed: true, failReason } : {}),
     }
-    raceAudioListener?.('finish', place)
+    if (!failReason) raceAudioListener?.('finish', place)
     pendingResult = result
 
-    if (podiumEnabled) {
+    if (podiumEnabled && !failReason) {
       finishingStage = 'slowmo'
       stageUntil = now + 600
       return
@@ -2103,8 +3236,12 @@ export function createCityRace(host: CityRaceHost) {
     clearRaceFx()
     if (raceFxPool.isEnabled()) raceFxPool.setEnabled(false)
     podiumMesh?.setEnabled(false)
+    podiumMedalsRoot?.setEnabled(false)
+    setVictoryPodiumClear(false)
     ghostRoot.setEnabled(false)
     playerKiteMesh?.setEnabled(false)
+    festivalKiteRoot?.setEnabled(false)
+    kiteCueRoot?.setEnabled(false)
     for (const sh of shuttlePool) { sh.active = false; sh.mesh?.setEnabled(false) }
     for (const p of peelPool) { p.active = false; p.mesh?.setEnabled(false) }
     for (let i = 0; i < racers.length; i++) racers[i].setEnabled(true)
@@ -2221,13 +3358,19 @@ export function createCityRace(host: CityRaceHost) {
     }
     const fishBudget = uwQuality === 0 ? uwFish.length : uwQuality === 1 ? 16 : uwQuality === 2 ? 8 : 0
     uwFish.forEach((fish, i) => {
-      const enabled = i < fishBudget && Math.hypot(fish.cx - playerPose.x, fish.cz - playerPose.z) < 45
+      const inSchool = i < 6
+      const enabled = i < fishBudget && (inSchool || Math.hypot(fish.cx - playerPose.x, fish.cz - playerPose.z) < 45)
       fish.node.setEnabled(enabled)
       if (!enabled) return
-      const angle = t * fish.speed + fish.phase
-      let fx = fish.cx + Math.cos(angle) * fish.r
-      const fy = fish.cy + Math.sin(t * 1.7 + fish.bobPhase) * 0.35
-      let fz = fish.cz + Math.sin(angle) * fish.r
+      const schoolS = inSchool ? 578 + i * 7 : 0
+      const basePt = inSchool ? pointAt(schoolS, grandPrixPath, driveSampleA) : null
+      const cx = basePt ? basePt.x - Math.cos(basePt.yaw) * 6.2 : fish.cx
+      const cz = basePt ? basePt.z + Math.sin(basePt.yaw) * 6.2 : fish.cz
+      const cy = basePt ? basePt.y + 1.2 + (i % 3) * 0.45 : fish.cy
+      const angle = (reducedMotion ? 0 : t * fish.speed) + fish.phase + (inSchool ? i * 1.05 : 0)
+      let fx = cx + Math.cos(angle) * (inSchool ? 2.2 : fish.r)
+      const fy = cy + (reducedMotion ? 0 : Math.sin(t * 1.7 + fish.bobPhase + i * 0.8) * 0.32)
+      let fz = cz + Math.sin(angle) * (inSchool ? 2.2 : fish.r)
       const dx = fx - playerPose.x
       const dz = fz - playerPose.z
       const dist = Math.hypot(dx, dz)
@@ -2373,6 +3516,8 @@ export function createCityRace(host: CityRaceHost) {
     if (flyoverUntil > 0) {
       if (now < flyoverUntil) {
         hudState.flyover = true
+        animateGridFlags(now, false)
+        for (let i = 0; i < racers.length; i++) if (racers[i].isEnabled()) poseDrive(i, now)
         lastFrameAt = now
         return
       }
@@ -2386,6 +3531,9 @@ export function createCityRace(host: CityRaceHost) {
         const sec = countdownSeconds(rem)
         hudState.countdown = sec
         hudState.pushOffOpen = isPushOffWindowOpen(rem)
+        setStartLights(startLightStateForCountdown(rem, true))
+        animateGridFlags(now, false)
+        for (let i = 0; i < racers.length; i++) if (racers[i].isEnabled()) poseDrive(i, now)
         neonLayer?.setCountdown(sec, false)
         neonLayer?.update(now)
         neonLayer?.writeTrails(now)
@@ -2417,6 +3565,8 @@ export function createCityRace(host: CityRaceHost) {
     }
 
     setStartLights(2)
+    animateGridFlags(now, now - raceStartAt < 1800)
+    updateZoneEffects(now)
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
     lastFrameAt = now
     stepDrive(dt)
@@ -2489,6 +3639,10 @@ export function createCityRace(host: CityRaceHost) {
       lastCountdownSent = hudState.countdown
       raceAudioListener?.('countdown')
     }
+    ensureGridFlags()
+    gridFlagsRoot?.setEnabled(true)
+    animateGridFlags(now, false)
+    ensureZoneProps()
     setStartLights(1)
     clearRaceFx()
     raceFxPool.setEnabled(false)

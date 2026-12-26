@@ -4,10 +4,10 @@ import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from '../../../geometry'
 import { makeCity } from '../../../city'
 import type { Piece } from '../../../peopleShapes'
-import { ARENA, pointAt, rollAt, trackLength } from '../track/grandPrix'
+import { ARENA, pointAt, raceCamBack, raceCamHeight, raceFov, rollAt, trackLength } from '../track/grandPrix'
 import { trackSigns } from '../track/raceNeonTrack'
 import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
-import { pushPose, samplePush } from '../rendering/racers/raceView.hot'
+import { aimRaceView, computePodiumCameraDistance, pushPose, raceView, racerRigPose, samplePush, sampleRacerRig } from '../rendering/racers/raceView.hot'
 
 it('pushes and recovers with fixed arm lengths, resting when stopped or reduced', () => {
   samplePush(0, 0, false, false)
@@ -174,6 +174,164 @@ it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon C
     }
     const countdownMesh = scene.getMeshByName('neon track countdown')
     expect(countdownMesh?.rotation.y).toBeCloseTo(pointAt(0).yaw + Math.PI, 5)
+    // Countdown board bottom edge must clear the start gantry beam (5.02), pink trim (5.095), and chequered board (4.84).
+    const gantryTrimTopY = pointAt(0).y + 5.06 + 0.035
+    const countdownBottomY = (countdownMesh?.position.y ?? 0) - 1.25 / 2
+    expect(countdownBottomY).toBeGreaterThan(gantryTrimTopY)
+
+    // Podium medallions are lazy-initialized so initial walkway mesh/material counts stay exact.
+    expect(scene.meshes.filter((m) => m.name.startsWith('podium medal'))).toHaveLength(0)
+    expect(scene.materials.filter((m) => m.name.startsWith('podium medal'))).toHaveLength(0)
+
+    // P1.1 Grid Terminal: hands poised on rims, skippable 3s flyover preserves full 3s countdown, lights sync to push-off.
+    sampleRacerRig(0, 0, false, false, 0, false, 0, 0, 0, 0, 0, true, false)
+    const readyShoulder = racerRigPose.leftShoulder
+    sampleRacerRig(0, 0, false, false, 0, false, 0, 0, 0, 0, 0, true, true)
+    expect(racerRigPose.leftShoulder).toBeGreaterThan(readyShoulder)
+    sampleRacerRig(0, 0, false, true, 0, false, 0, 0, 0, 0, 0, true, true)
+    expect(racerRigPose.leftShoulder).toBeCloseTo(readyShoulder, 5)
+
+    vi.useFakeTimers()
+    city.startRace({ flyover: true })
+    expect(city.raceHud().flyover).toBe(true)
+    expect(city.raceHud().countdown).toBe(0)
+    expect(scene.getMeshByName('grid flag pennant L')).toBeTruthy()
+    vi.advanceTimersByTime(1000)
+    city.skipFlyover()
+    expect(city.raceHud().flyover).toBe(false)
+    expect(city.raceHud().countdown).toBe(3)
+    expect(city.raceHud().pushOffOpen).toBe(false)
+    // Advance 1500ms into countdown (1500ms remaining -> inside 1350..1600ms push-off window).
+    vi.advanceTimersByTime(1500)
+    city.stepRaceFrame()
+    expect(city.raceHud().pushOffOpen).toBe(true)
+    const lightLamp = scene.getMeshByName('gp start lamp')
+    expect(lightLamp?.material?.name).toBe('gp start push')
+    // Advance past window (1200ms remaining -> back to amber wait).
+    vi.advanceTimersByTime(300)
+    city.stepRaceFrame()
+    expect(city.raceHud().pushOffOpen).toBe(false)
+    expect(lightLamp?.material?.name).toBe('gp start amber')
+    // Advance to GO (0ms remaining -> green go).
+    vi.advanceTimersByTime(1300)
+    city.stepRaceFrame()
+    expect(city.raceHud().countdown).toBe(0)
+    expect(lightLamp?.material?.name).toBe('gp start green')
+    city.quitRace()
+
+    // P1.3 Retry skips flyover yet preserves the full 3s countdown, reusing podium medals with no duplication.
+    city.startRace({ flyover: false })
+    expect(city.raceHud().flyover).toBe(false)
+    expect(city.raceHud().countdown).toBe(3)
+    expect(scene.meshes.filter((m) => m.name.startsWith('podium medal'))).toHaveLength(6)
+    expect(scene.materials.filter((m) => m.name.startsWith('podium medal'))).toHaveLength(4)
+    city.quitRace()
+
+    // Podium camera framing keeps 3 chairs + raised hands inside 8% horizontal margin & >=16px vertical clearance.
+    const fov = 0.8
+    const portrait = { ...computePodiumCameraDistance(375 / 844, fov, 844) }
+    const landscape = { ...computePodiumCameraDistance(829 / 390, fov, 390) }
+    expect(portrait.distance).toBeGreaterThan(landscape.distance)
+    const halfW = 2.08
+    const halfH = 1.68
+    expect(halfW / (portrait.distance * Math.tan(fov * 0.5) * (375 / 844))).toBeLessThanOrEqual(0.84 + 1e-4)
+    expect(halfW / (landscape.distance * Math.tan(fov * 0.5) * (829 / 390))).toBeLessThanOrEqual(0.84 + 1e-4)
+    expect(halfH / (landscape.distance * Math.tan(fov * 0.5))).toBeLessThanOrEqual(1 - (32 / 390) + 1e-4)
+
+    // P1.1 QA fixes: grounded market stalls/links at s105 & s135 + dragon kite inside both portrait & landscape chase views.
+    for (const s of [105, 135]) {
+      expect(scene.getMeshByName(`cloud market floor ${s}`)).toBeTruthy()
+      expect(scene.getMeshByName(`cloud market link ${s}`)).toBeTruthy()
+      expect(scene.getMeshByName(`cloud canopy post ${s} -1`)).toBeTruthy()
+      expect(scene.getMeshByName(`cloud canopy post ${s} 1`)).toBeTruthy()
+      expect(scene.getMeshByName(`cloud market pier ${s} -1`)).toBeTruthy()
+      expect(scene.getMeshByName(`cloud market pier ${s} 1`)).toBeTruthy()
+    }
+    const camAt = (playerS: number) => {
+      const p = pointAt(playerS)
+      aimRaceView(playerS, p.yaw, false)
+      const viewYaw = raceView.yaw
+      const fx = Math.sin(viewYaw), fz = Math.cos(viewYaw)
+      const pos = { x: p.x - fx * raceCamBack, y: p.y + raceCamHeight, z: p.z - fz * raceCamBack }
+      const look = { x: p.x + fx * 10, y: p.y + 1.1 + raceView.lift, z: p.z + fz * 10 }
+      return { pos, look, fov: raceFov(0.8) }
+    }
+    const projectNdc = (cam: ReturnType<typeof camAt>, aspect: number, pt: { x: number; y: number; z: number }) => {
+      const fx = cam.look.x - cam.pos.x, fy = cam.look.y - cam.pos.y, fz = cam.look.z - cam.pos.z
+      const fL = Math.hypot(fx, fy, fz)
+      const f = { x: fx / fL, y: fy / fL, z: fz / fL }
+      // Right-handed camera basis matching scene.useRightHandedSystem = true: right = forward × up, up = right × forward.
+      const rx = -f.z, rz = f.x
+      const rL = Math.hypot(rx, rz)
+      const r = { x: rx / rL, y: 0, z: rz / rL }
+      const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x }
+      const dx = pt.x - cam.pos.x, dy = pt.y - cam.pos.y, dz = pt.z - cam.pos.z
+      const z = dx * f.x + dy * f.y + dz * f.z
+      const x = dx * r.x + dy * r.y + dz * r.z
+      const y = dx * u.x + dy * u.y + dz * u.z
+      const tanHalf = Math.tan(cam.fov / 2)
+      return { z, x: x / (z * tanHalf * aspect), y: y / (z * tanHalf) }
+    }
+    const camDragon = camAt(292)
+    for (let i = 0; i < 10; i++) {
+      const seg = scene.getMeshByName(`helix dragon seg ${i}`)
+      expect(seg).toBeTruthy()
+      const pt = { x: seg!.position.x, y: seg!.position.y, z: seg!.position.z }
+      const port = projectNdc(camDragon, 375 / 844, pt)
+      const land = projectNdc(camDragon, 829 / 390, pt)
+      expect(port.z).toBeGreaterThan(1)
+      expect(Math.abs(port.x)).toBeLessThanOrEqual(0.85)
+      expect(port.y).toBeGreaterThan(0.25)
+      expect(port.y).toBeLessThanOrEqual(0.85)
+      expect(land.x).toBeGreaterThan(-0.45) // clear of landscape left minimap
+      expect(land.x).toBeLessThanOrEqual(0.85)
+      expect(land.y).toBeGreaterThan(0.25)
+      expect(land.y).toBeLessThanOrEqual(0.85)
+    }
+    // Podium blocks face the -Z camera (looking +Z in right-handed space), yielding 2-1-3 left-to-right.
+    const podium = scene.getMeshByName('arena podium')
+    expect(podium).toBeTruthy()
+    expect(podium!.rotationQuaternion).toBeNull()
+    expect(podium!.rotation.y).toBeCloseTo(Math.PI, 4)
+    const podiumCam = (frame: { distance: number; camY: number; targetY: number }) => ({
+      pos: { x: ARENA.x, y: ARENA.floorTop + frame.camY, z: ARENA.z - frame.distance },
+      look: { x: ARENA.x, y: ARENA.floorTop + frame.targetY, z: ARENA.z },
+      fov,
+    })
+    const spots213 = [
+      { x: ARENA.x, y: ARENA.floorTop + 1.48, z: ARENA.z }, // 1st: center
+      { x: ARENA.x + 1.48, y: ARENA.floorTop + 1.02, z: ARENA.z }, // 2nd: +X (screen left)
+      { x: ARENA.x - 1.48, y: ARENA.floorTop + 0.72, z: ARENA.z }, // 3rd: -X (screen right)
+    ]
+    for (const [aspect, frame] of [[375 / 844, portrait], [829 / 390, landscape]] as const) {
+      const cam = podiumCam(frame)
+      // Right-handed screen-right axis: forward × up = (0,0,1) × (0,1,0) = (-1,0,0).
+      const tanHalf = Math.tan(cam.fov / 2)
+      const [p1, p2, p3] = spots213.map((pt) => {
+        const dx = pt.x - cam.pos.x
+        const dz = pt.z - cam.pos.z
+        return { x: -dx / (dz * tanHalf * aspect) }
+      })
+      expect(p2.x).toBeLessThan(p1.x)
+      expect(p1.x).toBeLessThan(p3.x)
+    }
+    // Victory flag 3 (s=752.5, cyan) sits in the podium camera sightline and is cleared during podium.
+    const flag3Pole = scene.getMeshByName('victory flag pole 3')
+    expect(flag3Pole).toBeTruthy()
+    expect(Math.abs(flag3Pole!.position.x - ARENA.x)).toBeLessThan(3.2)
+    expect(flag3Pole!.position.z).toBeLessThan(ARENA.z + 0.5)
+    expect(flag3Pole!.position.z).toBeGreaterThan(ARENA.z - 15)
+    expect(flag3Pole!.isEnabled()).toBe(true)
+    // Medallion discs match 1st Gold (center), 2nd Silver (+X left), 3rd Bronze (-X right).
+    const m1 = scene.getMeshByName('podium medal 1')
+    const m2 = scene.getMeshByName('podium medal 2')
+    const m3 = scene.getMeshByName('podium medal 3')
+    expect(m1 && m2 && m3).toBeTruthy()
+    expect(m2!.position.x).toBeGreaterThan(m1!.position.x)
+    expect(m1!.position.x).toBeGreaterThan(m3!.position.x)
+    // Landscape podium camera leaves comfortable top headroom for "Arena Podium" title & raised hands.
+    expect(landscape.distance).toBeGreaterThanOrEqual(6.2)
+    expect(landscape.targetY).toBeGreaterThanOrEqual(1.9)
   } finally {
     engine.dispose()
     vi.unstubAllGlobals()

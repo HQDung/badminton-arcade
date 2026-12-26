@@ -637,15 +637,36 @@ export function approachYaw(current: number, target: number, dt: number, rate = 
 // until the player steers around it. Offsets alternate sides (with the odd
 // centred rock) so every lap demands a few overtakes. Positions are lap
 // fractions so they stay spread out if the loop is ever edited. None sits
-// just past the splashdown: the view is still settling there.
+// just past the splashdown (the view is still settling there) or across the
+// kite glide corridor heading into the water (both wind lanes and center stay clear).
 export const rockFreeAfterSplash = 20
+export const rockFreeBeforeSplash = 24
 export type RockObstacle = { s: number; lat: number }
 
 export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): RockObstacle[] {
   const length = trackLength(points)
   const lats = [-1.2, 1.25, -1.25, 0, 1.2, -1.2, 1.25, 0, -1.25, 1.2, -1.25]
+  const clearBeforeSplash = points === grandPrixPath
+  let peakS = -1
+  if (clearBeforeSplash) {
+    let peakY = -Infinity
+    for (let s = 0; s <= length; s += 1) {
+      const y = pointAt(s, points).y
+      if (y > peakY) {
+        peakY = y
+        peakS = s
+      }
+    }
+  }
   return lats.map((lat, i) => ({ s: length * (0.07 + 0.08 * i), lat }))
-    .filter(({ s }) => !(pointAt(s, points).y < SEA_Y && pointAt(s - rockFreeAfterSplash, points).y >= SEA_Y))
+    .filter(({ s }) => {
+      const y = pointAt(s, points).y
+      if (y < SEA_Y && pointAt(s - rockFreeAfterSplash, points).y >= SEA_Y) return false
+      if (clearBeforeSplash && y >= SEA_Y && pointAt(s + rockFreeBeforeSplash, points).y < SEA_Y) return false
+      // Keep the peak glider run-up, airborne gap, and touchdown deck 100% obstacle-free.
+      if (peakS >= 0 && s >= peakS - 35 && s <= peakS + 102) return false
+      return true
+    })
 }
 
 // Is a racer at wrapped lap distance `wrappedS` and lateral offset `lat`
@@ -671,11 +692,11 @@ export function raceReward(place: number, coins: number): number {
   return racePrize(place) + Math.max(0, Math.floor(coins))
 }
 
-export type RaceOutcome = { seconds: number; place: number; total?: number; coins?: number; aborted?: boolean }
+export type RaceOutcome = { seconds: number; place: number; total?: number; coins?: number; aborted?: boolean; failed?: boolean; failReason?: string }
 
 // Placement payout awarded at race finish (pickups are paid live via the coin listener).
 export function racePlacementPayout(result: RaceOutcome): number {
-  if (result.aborted || result.seconds <= 0) return 0
+  if (result.aborted || result.failed || result.seconds <= 0) return 0
   return racePrize(result.place)
 }
 
@@ -683,12 +704,12 @@ export function racePlacementPayout(result: RaceOutcome): number {
 // answers with place 1 and 0 seconds, but neither pays a placement prize nor
 // records a 0-second best lap.
 export function racePrizeFor(result: RaceOutcome): number {
-  if (result.aborted || result.seconds <= 0) return 0
+  if (result.aborted || result.failed || result.seconds <= 0) return 0
   return raceReward(result.place, result.coins ?? 0)
 }
 
 export function raceRecorded(result: RaceOutcome): boolean {
-  return !result.aborted && result.seconds > 0
+  return !result.aborted && !result.failed && result.seconds > 0
 }
 
 // Countdown before the Grand Prix starts: whole seconds left (3, 2, 1),

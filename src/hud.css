@@ -1033,6 +1033,8 @@
 .arcade .sheet.result-sheet .sheet-top,
 .arcade .sheet.race-result-sheet .sheet-top { position: absolute; right: 0; z-index: 1; padding: 0 16px; }
 .arcade .sheet:is(.result-sheet, .race-result-sheet) .sheet-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.arcade .sheet.race-result-sheet--failed .sheet-top { position: relative; right: auto; padding: 14px 20px 0; }
+.arcade .sheet.race-result-sheet--failed .sheet-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; color: #fff; font: 800 22px/1.2 var(--w-font); }
 .arcade .sheet:is(.result-sheet, .race-result-sheet) .sheet-scroll { display: flex; padding-bottom: 24px; text-align: center; }
 .arcade .sheet.result-sheet .result-body { flex: 1 0 auto; display: flex; width: 100%; margin: 0; padding: 0; flex-direction: column; gap: 32px; }
 .arcade .sheet .result-summary { display: grid; justify-items: center; align-content: center; gap: 8px; flex: 1; }
@@ -1315,8 +1317,12 @@
   .arcade .gta-race-pos strong { font-size: 56px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .arcade .sheet-frame { width: min(100%, 640px); }
+  .arcade .sheet-frame { width: min(100%, 640px); max-height: calc(100dvh - 16px); }
   .arcade .sheet .sheet-scroll { padding-top: 16px; }
+  .arcade .sheet.race-result-sheet .sheet-scroll { padding: 12px 20px 10px; gap: 6px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+  .arcade .sheet.race-result-sheet .race-result-place { flex: 0 0 auto; gap: 4px; }
+  .arcade .sheet.race-result-sheet .race-result-place svg { width: 64px; height: 64px; }
+  .arcade .sheet.race-result-sheet .sheet-foot { padding: 8px 20px 12px; }
   .arcade .sheet.result-sheet .result-body { display: flex; flex-direction: row; align-items: center; gap: 24px; }
   .arcade .sheet .solo-result-details { flex: 1; }
   .arcade .sheet-foot { grid-auto-flow: column; grid-auto-columns: 1fr; }

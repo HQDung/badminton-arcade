@@ -52,24 +52,30 @@ import {
   RACE_HINT_KEY,
   buyChairPart,
   createCupStandings,
+  bestTimeForConfig,
   dailyChallengeFor,
   formatRaceClock,
+  ghostForConfig,
   isRaceExtraKey,
   loadRaceBestTime,
+  loadRaceBestTimes,
   loadRaceDailyState,
-  loadRaceGhost,
+  loadRaceGhosts,
   loadRaceParts,
   loadRacePrefs,
   loadRaceProgress,
+  raceConfigKey,
   loadRaceEntrySheet,
   loadRaceHud,
+  kiteEnabledFromQuery,
   neonModeFromQuery,
   nextRaceHintSeen,
   parseRaceHintSeen,
   raceStickControls,
   saveRaceBestTime,
+  saveRaceBestTimes,
   saveRaceDailyState,
-  saveRaceGhost,
+  saveRaceGhosts,
   saveRaceParts,
   saveRacePrefs,
   saveRaceProgress,
@@ -243,6 +249,7 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 // be captured hands-free.
 const neonQuery = new URLSearchParams(location.search)
 const neonMode = neonModeFromQuery(neonQuery.get('neon'))
+const kiteMode = kiteEnabledFromQuery(neonQuery.get('kite'))
 const neonTrial = neonMode === 'trial'
 // `&cup=0|1|2` picks the Festival Cup race the trial autopilot boots into.
 const neonTrialCup = trialCupIndexFromQuery(neonQuery.get('cup'))
@@ -424,7 +431,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [raceMode, setRaceMode] = useState<RaceMode>('quick')
   const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => loadRacePrefs(readSetting))
   const [raceProgress, setRaceProgress] = useState(() => loadRaceProgress(readSetting))
-  const [raceGhost, setRaceGhost] = useState(() => loadRaceGhost(readSetting))
+  const [raceGhosts, setRaceGhosts] = useState(() => loadRaceGhosts(readSetting))
+  const [raceBests, setRaceBests] = useState(() => loadRaceBestTimes(readSetting))
   const [raceDailyState, setRaceDailyState] = useState(() => loadRaceDailyState(readSetting, localDay()))
   const [raceParts, setRaceParts] = useState(() => loadRaceParts(readSetting))
   const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
@@ -1175,7 +1183,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceEntryOpen(true)
   }
 
-  function startGrandPrix(overrideMode?: RaceMode, overrideCup?: CupStandings) {
+  function startGrandPrix(overrideMode?: RaceMode, overrideCup?: CupStandings, opts?: { skipIntro?: boolean }) {
     if (raceRunning) return
     const activeMode = overrideMode ?? raceMode
     const activeCup = activeMode === 'cup'
@@ -1183,6 +1191,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       : null
     if (activeMode === 'cup' && activeCup) setCupStandings(activeCup)
     const cupConfig = activeCup ? FESTIVAL_CUP_RACES[activeCup.raceIndex] : null
+    const startConfigKey = raceConfigKey({
+      mode: activeMode,
+      variant: cupConfig?.variant ?? 'lanternNight',
+      laps: cupConfig ? cupConfig.laps : 1,
+      paceClass: racePrefs.paceClass,
+      classicEdge: racePrefs.classicEdge,
+      steadyHands: racePrefs.steadyHands,
+    })
+    const matchingGhost = ghostForConfig(raceGhosts, startConfigKey)
 
     controller.current?.unlockAudio()
     setStingerQueue(clearResultStingers)
@@ -1209,9 +1226,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       extraLanterns: cupConfig?.extraLanterns,
       classicEdge: racePrefs.classicEdge,
       steadyHands: racePrefs.steadyHands,
-      flyover: !reduced,
+      flyover: !reduced && !opts?.skipIntro,
       podium: !reduced && activeMode !== 'timeTrial',
-      ghostSamples: activeMode === 'timeTrial' && racePrefs.showGhost ? (raceGhost?.samples ?? null) : null,
+      ghostSamples: activeMode === 'timeTrial' && racePrefs.showGhost ? (matchingGhost?.samples ?? null) : null,
       equippedParts: raceParts.equipped,
       playerColors,
       playerAppearance: appearance,
@@ -1219,6 +1236,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       neon: neonMode !== 'off',
       neonVariant: cupConfig?.variant ?? 'lanternNight',
       trialNeon: neonTrial,
+      kite: kiteMode,
       trialBloom: neonTrialBloom,
       trialBounce: neonTrialBounce,
     }).then((result) => {
@@ -1237,16 +1255,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
       setRaceResult(result)
       const today = localDay()
+      const isTimeTrial = activeMode === 'timeTrial'
+      const currentBestMap = loadRaceBestTimes(readSetting)
+      const currentBest = isTimeTrial
+        ? bestTimeForConfig(currentBestMap, startConfigKey)
+        : loadRaceBestTime(readSetting)
       const settlement = settleRaceOutcome({
         result,
         activeMode,
         activeCup,
         paceClass: racePrefs.paceClass,
         progress: raceProgress,
-        ghost: raceGhost,
+        ghost: matchingGhost,
         today,
         currentDailyState: loadRaceDailyState(readSetting, today),
-        currentBest: loadRaceBestTime(readSetting),
+        currentBest,
+        configKey: startConfigKey,
       })
       if (settlement.prize > 0) earnXu(settlement.prize)
       const pushRaceFinish = (rewardXu: number) => {
@@ -1275,9 +1299,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         saveRaceDailyState(saveSetting, settlement.nextDaily)
       }
 
-      if (settlement.nextGhost) {
-        setRaceGhost(settlement.nextGhost)
-        saveRaceGhost(saveSetting, settlement.nextGhost)
+      if (settlement.nextGhost && settlement.nextGhost.configKey) {
+        const nextMap = { ...raceGhosts, [settlement.nextGhost.configKey]: settlement.nextGhost }
+        if (saveRaceGhosts(saveSetting, nextMap)) {
+          setRaceGhosts(nextMap)
+        }
       }
 
       let cupChampion: string | null = null
@@ -1293,7 +1319,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
 
       if (settlement.newBest && settlement.nextBest) {
-        saveRaceBestTime(saveSetting, settlement.nextBest)
+        if (isTimeTrial) {
+          const nextBestMap = { ...currentBestMap, [startConfigKey]: settlement.nextBest }
+          if (saveRaceBestTimes(saveSetting, nextBestMap)) {
+            setRaceBests(nextBestMap)
+          }
+        } else {
+          saveRaceBestTime(saveSetting, settlement.nextBest)
+        }
       }
       setRaceRecord({ ...settlement.record, cupChampion, unlockedPace })
       pushRaceFinish(settlement.prize + settlement.dailyReward)
@@ -2669,7 +2702,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               {(Hud) => <Hud
                 text={text}
                 hud={raceHud}
-                hint={!desktop && raceHintSeen < 2 && !raceHintTouched}
+                hint={(!raceHintTouched && raceHintSeen < 2) || Boolean(raceHud?.item && !raceHud.itemSpinning) || Boolean(raceHud?.glideCue && raceHud.glideCue !== 'none')}
+                desktop={desktop}
                 xu={wallet.xu}
                 delta={coinDelta}
                 playerColor={playerRaceColor}
@@ -2683,15 +2717,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {chrome.overlay === 'raceEntry' && (
           <LazyChunk load={loadRaceEntrySheet} text={text} onDismiss={() => setRaceEntryOpen(false)}>
-            {(RaceEntry) => <RaceEntry
+            {(RaceEntry) => {
+              const entryConfigKey = raceConfigKey({
+                mode: raceMode,
+                variant: (raceMode === 'cup' && cupStandings ? FESTIVAL_CUP_RACES[cupStandings.raceIndex]?.variant : null) ?? 'lanternNight',
+                laps: (raceMode === 'cup' && cupStandings ? FESTIVAL_CUP_RACES[cupStandings.raceIndex]?.laps : null) ?? 1,
+                paceClass: racePrefs.paceClass,
+                classicEdge: racePrefs.classicEdge,
+                steadyHands: racePrefs.steadyHands,
+              })
+              return <RaceEntry
               open
               text={text}
               xu={wallet.xu}
               mode={raceMode}
               prefs={racePrefs}
               progress={raceProgress}
-              best={loadRaceBestTime(readSetting)}
-              ghostSeconds={raceGhost?.seconds ?? null}
+              best={raceMode === 'timeTrial' ? bestTimeForConfig(raceBests, entryConfigKey) : loadRaceBestTime(readSetting)}
+              ghostSeconds={ghostForConfig(raceGhosts, entryConfigKey)?.seconds ?? null}
               cupStandings={cupStandings}
               daily={dailyChallenge}
               dailyState={raceDailyState}
@@ -2701,7 +2744,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               onBuyOrEquipPart={handleBuyOrEquipPart}
               onStart={() => startGrandPrix()}
               onClose={() => setRaceEntryOpen(false)}
-            />}
+            />
+            }}
           </LazyChunk>
         )}
         {chrome.overlay === 'nursing' && (
@@ -2714,10 +2758,29 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
           </Sheet>
         )}
-        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && (
+        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && raceResult.failed && (
+          <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.glideFailTitle} closeLabel={text.race.thanks} placement="center" className="race-result-sheet race-result-sheet--failed"
+            footer={<>
+              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true }) }}>
+                {text.race.quickRetry}
+              </button>
+              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
+                {text.race.thanks}
+              </button>
+            </>}>
+            <p className="race-result-desc" role="alert">{text.race.glideFailDesc}</p>
+            <dl className="race-result-stats">
+              <div>
+                <dt>{text.race.time}</dt>
+                <dd>{formatRaceClock(raceResult.seconds)}</dd>
+              </div>
+            </dl>
+          </Sheet>
+        )}
+        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && !raceResult.failed && (
           <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet"
             footer={<>
-              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix() }}>
+              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true }) }}>
                 {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
               </button>
               <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
@@ -2763,6 +2826,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               <p className="race-result-best" role="status">
                 {text.race.cupStandingsTitle}: {text.race.cupProgress(Math.min(3, cupStandings.raceIndex), cupStandings.scores[0])}
               </p>
+            )}
+            {raceRecord?.splitComparisons && raceRecord.splitComparisons.length > 0 && (
+              <dl className="race-result-stats" aria-label={text.race.time}>
+                {raceRecord.splitComparisons.map((split) => (
+                  <div key={split.sector}>
+                    <dt>{text.race.splitLabel(split.sector)}</dt>
+                    <dd>
+                      {formatRaceClock(split.seconds)}
+                      {split.deltaSec !== null
+                        ? ` (${split.deltaSec > 0 ? '+' : ''}${split.deltaSec.toFixed(1)}s)`
+                        : ''}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             )}
             {raceRecord?.best && (
               <p className="race-result-best" role="status">

@@ -19,6 +19,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
+import { computeKiteSegment, isInKiteFlightGap, kiteFlightLift } from './games/wheelchair-race/gameplay/raceKite'
 import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
@@ -935,10 +936,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       Quaternion.RotationAxis(Vector3.Up(), yaw)
         .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
         .multiply(Quaternion.RotationAxis(alongDeck, roll))
+    const kiteGap = neonTrack ? computeKiteSegment() : null
     const cuts = trackCuts(length)
     let index = 0
     for (let s = 0; index < cuts.length - 1; index++) {
       const step = cuts[index + 1] - s
+      // Leave a real open-air gap under the Diều Én flight arc in Neon Circuit (legacy walkway stays exact).
+      if (kiteGap && isInKiteFlightGap(s + step * 0.5, kiteGap)) {
+        s += step
+        continue
+      }
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
@@ -1165,13 +1172,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     template.material = coinMat
     template.isPickable = false
+    const kiteSeg = computeKiteSegment()
     for (let i = 0; i < coinCount; i++) {
       const s = (length * i) / coinCount
       const p = pointAt(s)
-      const orientation = deckQuat(p.yaw, pitchAt(s), rollAt(s))
+      const inGap = neonTrack && isInKiteFlightGap(s, kiteSeg)
+      const orientation = deckQuat(p.yaw, pitchAt(s), inGap ? 0 : rollAt(s))
+      const airLift = inGap ? kiteFlightLift(s, kiteSeg) + 0.15 : 0
       const lift = new Vector3(0, coinHeight, 0).applyRotationQuaternion(orientation)
       const coin = i === 0 ? template : template.clone('gp coin')
-      coin.position.set(p.x + lift.x, p.y + lift.y, p.z + lift.z)
+      coin.position.set(p.x + lift.x, p.y + lift.y + airLift, p.z + lift.z)
       coin.rotationQuaternion = orientation.multiply(coinTilt)
       coinMeshes.push(coin)
       gpStats.coins.push(s)
