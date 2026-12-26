@@ -1,0 +1,15 @@
+# "bell" of the zombie door. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-door-forma.mjs from src/doorShapes.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+bell_c99a3f_0 = sphere(1, segs=12) | scale(0.25,0.25,0.225) | move(0,0,0.215) | move(0,0,0)
+bell_c99a3f = bell_c99a3f_0
+  | mat("bell #c99a3f", color=(0.788,0.604,0.247), metallic=0, roughness=0.9)
+bell_7a5a2a_0 = box(0.09,0.09,0.11) | bevel(all, 0.018) | move(0,0,0.01) | move(0.002,0.005,0.007)
+bell_7a5a2a_1 = tube([(0,0,0.023), (0,0,0.307)], r=0.02, segs=10) | move(0.008,0.007,0.007)
+bell_7a5a2a = bell_7a5a2a_0 | add(bell_7a5a2a_1)
+  | mat("bell #7a5a2a", color=(0.478,0.353,0.165), metallic=0, roughness=0.9)
+bell_b49a72_0 = tube([(0.01,0,-0.426), (0,0,0.006)], r=0.02, segs=10) | move(0.005,0.001,0.006)
+bell_b49a72_1 = box(0.06,0.052,0.09) | move(0.01,0,-0.45) | move(0.002,0.004,0.006)
+bell_b49a72 = bell_b49a72_0 | add(bell_b49a72_1)
+  | mat("bell #b49a72", color=(0.706,0.604,0.447), metallic=0, roughness=0.9)
+model = bell_c99a3f | add(bell_7a5a2a) | add(bell_b49a72)

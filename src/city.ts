@@ -23,7 +23,7 @@ import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
-import { makeDoorPier } from './doorPier'
+import { gateDeckParts } from './farGate'
 import { makeParkGarden } from './parkGarden'
 import { onParkPath } from './parkLayout'
 import { deckColors, makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
@@ -44,7 +44,7 @@ import * as street from './cityShapes'
 import { awning, pile, railing } from './clubShapes'
 import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
 import { move } from './itemShapes'
-import { flagstone, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
+import { flagstone, forTheWorld, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
 import { sheetData } from './sceneryShapes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
@@ -587,7 +587,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
       put(railing(spanW, railMetal), spanX, 0.05, z)
     }
-    makeDoorPier(block, put, railMetal)
     for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
       for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
         put(pile(deckColors.post, 1.15, 0.15), x, 0.05, z)
@@ -599,6 +598,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     put([items.spun(teal, [[0, 0.98], [0.075, 0.98], [0.05, 1.1], [0.045, 1.95], [0.1, 2.02], [0.13, 2.05], [0, 2.05]]), items.spun(teal, [[0.17, 2.3], [0.15, 2.36], [0.05, 2.44], [0.02, 2.5], [0, 2.5], [0, 2.3]])], x, 0, z)
     shine([items.spun(lit, [[0, 2.04], [0.1, 2.05], [0.135, 2.16], [0.13, 2.27], [0, 2.31]])], x, 0, z)
   }
+
+  // The planks, ropes and lamps of the old gate's bridge.
+  forTheWorld(() => gateDeckParts(put))
 
   // --- Shops along the street ---
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {

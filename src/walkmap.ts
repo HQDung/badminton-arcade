@@ -13,13 +13,15 @@ import {
 } from './wharfLayout'
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
-import { gateArea, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
+import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
+import { insideHouse, onOtherSide, house as otherHouse, otherGround, otherRoute, otherStep, settleOver, toTheGate } from './otherSide'
+export { playerRadius }
+import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 
 const around = (x: number, z: number, hx: number, hz: number): Rect => ({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz })
 
-export const playerRadius = 0.3
 export const walkSpeed = 2.85
 export const cameraMargin = 0.25
 export const gateZ = 7.04
@@ -643,6 +645,7 @@ export const dockSurfaceY = 0.062
 export const gangwaySlope = (shipDeckY - dockSurfaceY) / (gangwayEndX - gangwayStartX)
 
 export function walkSurfaceY(x: number, z: number) {
+  if (onOtherSide(x)) return otherGround(x, z)
   if (x < safariGateX) return groundY(x, z)
   if (x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1) return shipDeckY
   if (x >= shipGangway.x0 && x <= shipGangway.x1 && z >= shipGangway.z0 && z <= shipGangway.z1) {
@@ -779,21 +782,9 @@ function toRegion(point: Point, list: Rect[]) {
   point.z = bestZ
 }
 
-function pushOut(point: Point, rect: Rect) {
-  const x0 = rect.x0 - playerRadius
-  const x1 = rect.x1 + playerRadius
-  const z0 = rect.z0 - playerRadius
-  const z1 = rect.z1 + playerRadius
-  if (point.x <= x0 || point.x >= x1 || point.z <= z0 || point.z >= z1) return
-  const out = [[point.x - x0, 0], [x1 - point.x, 1], [point.z - z0, 2], [z1 - point.z, 3]].sort((a, b) => a[0] - b[0])[0][1]
-  if (out === 0) point.x = x0
-  else if (out === 1) point.x = x1
-  else if (out === 2) point.z = z0
-  else point.z = z1
-}
-
 // Keeps a position inside the walkable area and out of every obstacle; sliding along edges falls out of the projection.
 export function constrain(point: Point, open: boolean) {
+  if (open && onOtherSide(point.x)) return settleOver(point)
   const key = open ? 'open' : 'closed'
   for (let pass = 0; pass < 3; pass++) {
     toRegion(point, regions[key])
@@ -807,6 +798,7 @@ export function constrain(point: Point, open: boolean) {
 // One step from where the walker stands. The safari's hills, water and trunks
 // decide there, since rectangles cannot describe them.
 export function walkStep(from: Point, x: number, z: number, open: boolean): Point {
+  if (open && onOtherSide(from.x)) return otherStep(x, z)
   if (!open || !onSafari(from.x, from.z)) return constrain({ x, z }, open)
   const next = { x: from.x, z: from.z }
   // Off the landing's east side is the city again.
@@ -1101,79 +1093,16 @@ function clearLeg(a: Point, b: Point, obstacles: readonly Rect[]): boolean {
 }
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
-// Legs are tried from the most promising on, and only looked at once they are the best left:
-// checking them all took long enough to halt the game at the start of a walk.
 function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
   const { obstacles, nodes, sees } = cornersIn(rect)
-  if (clearLeg(from, to, obstacles)) return [to]
-  const count = nodes.length
-  const start = count
-  const goal = count + 1
-  const at = (i: number) => i === start ? from : i === goal ? to : nodes[i]
-  const clear = (a: number, b: number) => {
-    if (a >= count || b >= count) return clearLeg(at(a), at(b), obstacles)
-    const known = sees[a * count + b]
-    if (known) return known > 0
-    const open = clearLeg(nodes[a], nodes[b], obstacles)
-    sees[a * count + b] = open ? 1 : -1
-    return open
-  }
-  const previous = new Int32Array(count + 2)
-  const settled = new Uint8Array(count + 2)
-  // A binary heap of legs: least length so far plus the straight line left comes first.
-  const heap: { rank: number; length: number; from: number; to: number }[] = []
-  const push = (leg: typeof heap[number]) => {
-    let i = heap.length
-    while (i > 0) {
-      const up = (i - 1) >> 1
-      if (heap[up].rank <= leg.rank) break
-      heap[i] = heap[up]
-      i = up
-    }
-    heap[i] = leg
-  }
-  const pop = () => {
-    const top = heap[0]
-    const last = heap.pop()!
-    if (heap.length) {
-      let i = 0
-      for (;;) {
-        let child = i * 2 + 1
-        if (child >= heap.length) break
-        if (child + 1 < heap.length && heap[child + 1].rank < heap[child].rank) child++
-        if (heap[child].rank >= last.rank) break
-        heap[i] = heap[child]
-        i = child
-      }
-      heap[i] = last
-    }
-    return top
-  }
-  let current = start
-  let length = 0
-  while (current !== goal) {
-    settled[current] = 1
-    const a = at(current)
-    for (let i = 0; i < count + 2; i++) {
-      if (settled[i]) continue
-      const node = at(i)
-      const far = length + Math.hypot(node.x - a.x, node.z - a.z)
-      push({ rank: far + Math.hypot(to.x - node.x, to.z - node.z), length: far, from: current, to: i })
-    }
-    let leg = heap.length ? pop() : undefined
-    while (leg && (settled[leg.to] || !clear(leg.from, leg.to))) leg = heap.length ? pop() : undefined
-    if (!leg) return []
-    previous[leg.to] = leg.from
-    current = leg.to
-    length = leg.length
-  }
-  const path = [to]
-  for (let index = previous[goal]; index !== start; index = previous[index]) path.unshift(nodes[index])
-  return path
+  return shortestWay(from, to, nodes, sees, (a, b) => clearLeg(a, b, obstacles))
 }
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  // From one world to the other the way leads to the gate, and through it.
+  if (onOtherSide(from.x)) return onOtherSide(to.x) ? otherRoute(from, to) : toTheGate(from)
+  if (onOtherSide(to.x)) return [...route(from, gateArrival, open), { x: farGate.x, z: farGate.z - 0.3 }]
   const path = routeWalkable(
     constrain({ x: from.x, z: from.z }, true),
     constrain({ x: to.x, z: to.z }, true),
@@ -1326,26 +1255,6 @@ export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedF
   return { distance, heading }
 }
 
-function segmentHits(from: Point, delta: Point, rect: Rect, margin: number) {
-  let enter = 0
-  let exit = 1
-  for (let axis = 0; axis < 2; axis++) {
-    const origin = axis ? from.z : from.x
-    const step = axis ? delta.z : delta.x
-    const lo = (axis ? rect.z0 : rect.x0) - margin
-    const hi = (axis ? rect.z1 : rect.x1) + margin
-    if (Math.abs(step) < 1e-9) {
-      if (origin < lo || origin > hi) return undefined
-    } else {
-      const a = (lo - origin) / step
-      const b = (hi - origin) / step
-      enter = Math.max(enter, Math.min(a, b))
-      exit = Math.min(exit, Math.max(a, b))
-    }
-  }
-  return enter < exit ? enter : undefined
-}
-
 // The player radius leaves a gap outside the camera margin at shared posts.
 // Largest fraction of the segment that keeps the camera clear of obstacles.
 export function clipCamera(from: Point, delta: Point, open: boolean, sealed = false, extra: readonly Rect[] = []) {
@@ -1374,6 +1283,7 @@ export const insideFoyer = (x: number, z: number) =>
 // Highest camera height at a spot: under the canopy the camera must not climb over its roof.
 export function cameraCeiling(x: number, z: number, open: boolean) {
   if (!open) return Infinity
+  if (onOtherSide(x)) return insideHouse(x, z) ? otherHouse.ceiling - 0.35 : Infinity
   const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
   if (under(shelter)) return 2.55
   if (under(roof)) return roofHeight - 0.4
@@ -1389,6 +1299,7 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
 // closer and stays under the ceiling (`cameraCeiling`), so the room keeps its
 // roof. Every building in `cityEnterables` counts by itself.
 export function inRoofedRoom(x: number, z: number) {
+  if (onOtherSide(x)) return insideHouse(x, z)
   const within = (rect: Rect) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1
   for (const { interior, doorway } of cityEnterables) if (within(interior) || within(doorway)) return true
   return false

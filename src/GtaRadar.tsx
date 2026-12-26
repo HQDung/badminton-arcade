@@ -4,6 +4,8 @@ import { questTargetStop } from './cityMap'
 import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
+import { emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
+import type { Rect } from './walkmap'
 import {
   cityStopPoint,
   resolveCityGpsRoute,
@@ -58,6 +60,14 @@ const radarWorld = shore.map((piece) => radarPolygon(piece, 'fill="#8fe6df" stro
   + radarFish(-30.5, 18, '#ffb27a', 0) + radarFish(-50, -18, '#ffb27a', 1) + radarFish(-60, 86, '#ffe08a', 2)
 
 const radarWorldMarkup = { __html: radarWorld }
+
+// The other side of the old gate: the garden, the street, the house and its walls.
+const plate = (r: Rect, fill: string) => `<rect x="${r.x0.toFixed(1)}" y="${r.z0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.z1 - r.z0).toFixed(1)}" rx=".4" fill="${fill}"/>`
+const overLine = (way: readonly Point[]) => `<polyline points="${way.map(({ x, z }) => `${x},${z}`).join(' ')}" fill="none" stroke="#7d8784" stroke-width="2.4" stroke-linejoin="round"/>`
+const overWorldMarkup = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + ways.map(overLine).join('')
+  + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
+  + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
+  + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') }
 
 export function GtaCityRadar({
   getPose,
@@ -117,8 +127,9 @@ export function GtaCityRadar({
   const cx = w / 2
   const cy = h / 2
   const scale = expanded ? EXPANDED_SCALE : COMPACT_SCALE
-  const targetStop = questTargetStop(quest)
-  const routeGoal = gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
+  const over = onOtherSide(pose.x)
+  const targetStop = over ? null : questTargetStop(quest)
+  const routeGoal = over ? null : gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
   const isTripRoute = gpsTarget !== null
 
   const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
@@ -194,9 +205,9 @@ export function GtaCityRadar({
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <rect x="0" y="0" width={w} height={h} fill="#3ba3bd" />
+            <rect x="0" y="0" width={w} height={h} fill={over ? "#2b4c48" : "#3ba3bd"} />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
-              <g dangerouslySetInnerHTML={radarWorldMarkup} />
+              <g key={over ? 'over' : 'city'} dangerouslySetInnerHTML={over ? overWorldMarkup : radarWorldMarkup} />
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline
@@ -217,6 +228,7 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
+              {over && <circle cx={otherGate.x} cy={otherGate.z} r={3.1 / scale} fill={placeInk.gate} stroke="#fff" strokeWidth={1.1 / scale} />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />
               ))}

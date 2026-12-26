@@ -3,6 +3,7 @@
 // assets/door are made from these, and these stand in when a file is missing.
 // Every group sits at its own joint: a fruit at its middle, a limb at its shoulder.
 import type { ParkPlantId } from './friends'
+import { bell, gateIron, gateStones, gateVines } from './gateShapes'
 import { bar, move, pebble, plate, spun } from './itemShapes'
 import { cuts, solid, tile } from './blockShapes'
 import { armPieces, headHeight, headPieces, legPieces, movedPieces, shade, shoulder, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
@@ -152,9 +153,10 @@ export const doorShapes = {
   sen: { plant: stems.sen(), eyes: face(0.27, 0, 0) },
   zombie: zombieOf('#7a6a8f', '#4a4a58'), 'zombie-toc': zombieOf('#8f4f56', '#3f4a42'),
   sling: { frame: sling() }, door: { frame: doorFrame(), leaf: doorLeaf() },
+  gate: { stone: gateStones(), iron: gateIron(), vines: gateVines() }, bell: { bell: bell() },
 } satisfies Record<string, Record<string, Piece[]>> as Record<DoorModelName, Record<string, readonly Piece[]>>
 
-export const doorModelNames = ['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen', 'zombie', 'zombie-toc', 'sling', 'door'] as const
+export const doorModelNames = ['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen', 'zombie', 'zombie-toc', 'sling', 'door', 'gate', 'bell'] as const
 export type DoorModelName = typeof doorModelNames[number]
 export const doorGroups = Object.fromEntries(doorModelNames.map((name) => [name, Object.keys(doorShapes[name])])) as unknown as Record<DoorModelName, readonly string[]>
 

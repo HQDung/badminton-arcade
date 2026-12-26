@@ -2373,14 +2373,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
   }
 
-  function openDoor() {
-    if (!canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
-    dismissCoach()
-    if (trip) cancelTravel()
-    setDoorAgain(undefined)
-    enterDoor()
-  }
-
   function enterDoor() {
     controller.current?.unlockAudio()
     controller.current?.setDoorOpen(true)
@@ -2557,12 +2549,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
-  const doorPill = doorSpot === 'gate' && !trip
   if (chrome.pill && !stopHasOwnPill) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
-    } else if (doorPill) {
-      pill = pillButton('door', text.door.step, undefined, openDoor, text.door.title, 'door')
     } else if (shelfPill) {
       pill = pillButton('friends', text.friends.title, undefined, () => setFriendsOpen(true), undefined, 'friends')
     } else if (parkSpot) {

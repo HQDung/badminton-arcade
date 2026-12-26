@@ -1,4 +1,4 @@
-import { nearbyGate, type GateSpot } from './gateLayout'
+import { gateArrival, nearbyGate, type GateSpot } from './gateLayout'
 import { flatWorld } from './flatTone'
 import { aimRaceView, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
@@ -53,6 +53,9 @@ import type { EntryModule } from './entryModuleModels'
 import { tripRoute } from './streetTrip'
 import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
 import type { SafariStage } from './safariStage'
+import { otherAir } from './games/zombie-door/rendering/otherAir'
+import type { OtherStage } from './games/zombie-door/rendering/otherStage'
+import { crossing, onOtherSide } from './otherSide'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
 import { onFoot } from './safariSim.hot'
@@ -299,6 +302,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let islandAsked = false
   let reachWide = 1
   let turnedAt = -Infinity
+  // The other side of the old gate, built while the visitor crosses its bridge.
+  let over: OtherStage | undefined
+  let overAsked = false
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -448,8 +454,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
-    built.cityDoor.setPots(doorPots)
-    built.cityDoor.setLit(doorLit)
+    built.gateThings.setPots(doorPots)
+    built.gate.setLit(doorLit)
     built.folk.show(bittenIds)
     if (friendsNow) built.park.setFriends(friendsNow)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
@@ -1069,20 +1075,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return true
   }
 
+  // Milliseconds of the next frames for something built on the way there: a share of what a
+  // frame takes on this device, so slow ones get there in time too, and more when it is urgent.
+  const slices = (urgent: () => boolean) => async () => {
+    const asked = performance.now()
+    await new Promise((resolve) => { window.setTimeout(resolve, 12) })
+    if (disposed || scene.isDisposed) return null
+    return clamp((performance.now() - asked) * (urgent() ? 1.5 : 0.5), 6, 60)
+  }
   // Gets the island ready long before anyone can run there: as soon as the city
   // stands, a few milliseconds in each frame, then its shaders and its models.
   function askIsland() {
     if (islandAsked || !walkway || disposed || scene.isDisposed) return
     islandAsked = true
     const { oceanMat } = walkway
-    // A share of what a frame takes on this device, so slow ones get there in time too,
-    // and more of it once the visitor is on the way.
-    const pause = async () => {
-      const asked = performance.now()
-      await new Promise((resolve) => { window.setTimeout(resolve, 12) })
-      if (disposed || scene.isDisposed) return null
-      return clamp((performance.now() - asked) * (player.position.x < -40 ? 1.5 : 0.5), 6, 60)
-    }
+    const pause = slices(() => player.position.x < -40)
     void import('./safariStage').then(async ({ raiseSafariStage }) => {
       const stage = await raiseSafariStage([scene, paint, oceanMat, architectureChanged], pause)
       if (!stage) return
@@ -1107,7 +1114,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // car or a tumble has taken them.
   function stepIsland(riding: boolean, now: number) {
     const { x } = player.position
-    if (!open || !walkway) return
+    if (!open || !walkway || air.on) return
     if (x < -70) askIsland()
     if (!island) return
     const { safari } = island
@@ -1144,6 +1151,61 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     playerShadow.setEnabled(!visitor.car && !visitor.inAir)
     const share = clamp((-70 - player.position.x) / 60, 0, 1)
     walkway.followSky(camera.position.x, camera.position.z, share * share * (3 - 2 * share), island.on > 0.995)
+  }
+  const air = otherAir(scene, camera, lighting)
+  function askOver() {
+    if (overAsked || !walkway || disposed || scene.isDisposed) return
+    overAsked = true
+    void import('./games/zombie-door/rendering/otherStage').then(async ({ raiseOtherStage }) => {
+      const stage = await raiseOtherStage(scene, geometry, slices(() => true))
+      if (!stage) return
+      await stage.warm()
+      over = stage
+      dirty = true
+    }).catch((error) => {
+      window.setTimeout(() => { overAsked = false }, 5000)
+      reportArchitectureError(error)
+    })
+  }
+  /** After every step on foot: through the arch into the other world, or back. The gate holds until that world stands. */
+  function crossOver(x: number, z: number) {
+    const { position } = player, out = crossing({ x, z }, position)
+    if (!out) return
+    if (out.side === 'other' && !over) {
+      position.x = x
+      position.z = z
+      return
+    }
+    position.x = out.x
+    position.z = out.z
+    walk.waypoints.length = 0
+    marker.setEnabled(false)
+    snap = true
+    keepSide()
+  }
+  /** Shows the world the player stands in and hides the other, however they got there. */
+  function keepSide() {
+    const there = onOtherSide(player.position.x)
+    if (there === air.on) return
+    air.set(there)
+    over?.setEnabled(there)
+    walkway?.followSky(camera.position.x, camera.position.z, 0, there)
+    gloomApplied = -1
+    dirty = true
+  }
+  function stepOver(now: number) {
+    const { x, z } = player.position
+    keepSide()
+    if (z < -2 && x > -62 && x < -30 || air.on) askOver()
+    if (!air.on) {
+      if (!walkway || Math.abs(x - gateArrival.x) > 40 || z > 25) return
+      walkway.gate.shimmer(now / 1000, camera.position.z)
+      if (z < 6 && !lite && !reduceShipMotion) dirty = true
+      return
+    }
+    // Asked for by name, before it was built.
+    over?.setEnabled(true)
+    if (over?.step(lite || reduceShipMotion ? 0 : frameDt, now / 1000, camera.position, x, z)) dirty = true
   }
   let islandLit = false
   const islandSky = new Color3(0.85, 0.93, 1)
@@ -1197,6 +1259,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (filming) frame(now)
     else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
+      const { x: fromX, z: fromZ } = player.position
       if (direct) {
         endTrip()
         fishingRoute = false
@@ -1223,6 +1286,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
+      crossOver(fromX, fromZ)
       player.position.y = walkSurfaceY(player.position.x, player.position.z)
       walkUpdatedAt = now
       distance += traveled
@@ -1275,8 +1339,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     stepIsland(riding, now)
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
+    if (open) stepOver(now)
     applyIslandLight()
-    if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
+    if (air.on) air.light()
+    else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Whatever stands between the camera and the walker turns see-through.
     if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
@@ -1386,6 +1452,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return
     }
     skipIntro()
+    // A trip picked over there starts back at the gate.
+    if (onOtherSide(player.position.x) && !onOtherSide(target.x)) {
+      const facing = player.rotation.y
+      placePlayer(gateArrival)
+      player.rotation.y = heading = facing
+      keepSide()
+    }
+    if (target === gateArrival) askOver()
     // On foot along the streets, just as the map shows it.
     move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
     if (!walk.waypoints.length) return finish(false)
@@ -1461,6 +1535,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // If the plot is under its dusk right now, tint the new fog, not the old.
     walkway?.rebaseCemeteryFog()
     island?.rebase()
+    air.rebase()
     architecture.setFloodlightGlow(nightLevel)
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
@@ -1678,7 +1753,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       friendsNow = save
       walkway?.park.setFriends(save)
       doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
-      walkway?.cityDoor.setPots(doorPots)
+      walkway?.gateThings.setPots(doorPots)
       dirty = true
     },
     /** Who is a zombie now, after a lost level. */
@@ -1710,7 +1785,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     actPark() { walkway?.park.act() },
     setDoorLit(on: boolean) {
       doorLit = on
-      walkway?.cityDoor.setLit(on)
+      walkway?.gate.setLit(on)
       dirty = true
     },
     safari: () => island?.safari,

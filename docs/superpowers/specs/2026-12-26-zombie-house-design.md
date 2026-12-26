@@ -38,7 +38,9 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 - Nhà một tầng kiểu nhà phố ven biển: hiên trước, phòng khách, phòng trong có giường, cửa sau. Vào được bên trong; mái giữ nguyên và camera theo luật phòng có mái như mọi nhà khác trong game.
 - Khi người chơi đứng trước nhà nhìn ra phố, camera nằm ngay trên nhà: cả nhà, gồm mái, tường, cửa sổ và chuông, mờ đi cùng lúc.
 - Tường rào thấp bao sân, có ba lối vào: giữa, trái, phải.
-- Trong nhà có **[Đề xuất]**: giường (chỗ tỉnh lại), bàn bản đồ (chọn level đã qua để chơi lại), kệ Sổ bạn. Chuông treo ở hiên.
+- Trong nhà có **[Đề xuất]**: giường (chỗ tỉnh lại), bàn bản đồ, kệ Sổ bạn. Chuông treo ở hiên.
+- **[Chủ, 2026-12-26]** Bước xuyên qua cổng là vào thẳng level hiện tại (level cao nhất đang mở), không hỏi gì. Bản đồ level chỉ hiện khi bấm nút của nó.
+- **[Chủ, 2026-12-26]** Khung cổng để rỗng, trời và biển phía sau vẫn thấy rõ; chỉ có bóng căn nhà bên kia hiện lên rất nhạt, nhoè và lay động như ảo ảnh. Không có người trong đó. Nhìn từ sau thì rỗng hẳn.
 - Vùng sáng đèn quanh nhà ấm và rõ; ra xa thì tối và nhiều sương.
 
 ## 5. Vòng chơi

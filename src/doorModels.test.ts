@@ -31,7 +31,7 @@ describe('the models beyond the door', () => {
     for (const file of [`${name}.glb`, `soft/${name}.glb`]) {
       expect(glb(join(assets, file)).materials.map((m: { name: string }) => m.name).sort(), file).toEqual(surfaces)
     }
-    expect(triangles(glb(join(assets, `soft/${name}.glb`)))).toBeLessThan(name.startsWith('zombie') ? 20_000 : 7_000)
+    expect(triangles(glb(join(assets, `soft/${name}.glb`)))).toBeLessThan(name.startsWith('zombie') ? 20_000 : name === 'gate' ? 14_000 : 7_000)
   })
 
   it('gives every part of every model from its file, back at its own origin', async () => {
@@ -42,7 +42,7 @@ describe('the models beyond the door', () => {
     for (const name of doorModelNames) for (const group of doorGroups[name]) {
       const shape = models[name][group], xs = shape.positions.filter((_, i) => i % 3 === 0)
       expect(shape.colors.length / 4, `${name} ${group}`).toBe(shape.positions.length / 3)
-      expect(xs.every((x) => Math.abs(x) < 3), `${name} ${group}`).toBe(true)
+      expect(xs.every((x) => Math.abs(x) < (name === 'gate' ? 6 : 3)), `${name} ${group}`).toBe(true)
     }
     expect(vi.mocked(LoadAssetContainerAsync)).toHaveBeenCalledTimes(doorModelNames.length)
   })
