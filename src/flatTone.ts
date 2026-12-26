@@ -71,6 +71,7 @@ class FlatTone extends MaterialPluginBase {
         { name: 'toneTime', size: 1, type: 'float' },
       ],
       vertex: 'uniform float toneTime;',
+      fragment: 'uniform vec3 toneLight;\nuniform vec3 toneSun;',
     }
   }
 

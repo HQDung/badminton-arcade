@@ -288,7 +288,7 @@ export const vi: Copy = {
     optionsAria: (category: string) => `Tùy chọn ${category.toLowerCase()}`, previewAria: 'Xem trước nhân vật',
     previewInstructions: 'Nhân vật 3D. Kéo để xoay hoặc dùng phím mũi tên.',
     loading: 'Đang tải bản xem trước…', unavailable: 'Không thể xem trước 3D', original: 'Nhân vật câu lạc bộ', custom: 'Ngoại hình tùy chỉnh',
-    front: 'Trước', back: 'Sau', zoomOut: 'Thu nhỏ', zoomIn: 'Phóng to', gender: 'Giới tính', genderNames: { male: 'Nam', female: 'Nữ' },
+    front: 'Trước', back: 'Sau', zoomOut: 'Thu nhỏ', zoomIn: 'Phóng to', gender: 'Giới tính', genderNames: { male: 'Nam', female: 'Nữ' }, build: 'Vóc dáng', buildNames: { classic: 'Gốc', tall: 'Cao to' },
     eyes: 'Mắt', eyeColor: 'Màu mắt', mouth: 'Miệng', eyebrows: 'Lông mày', details: 'Chi tiết',
     freckles: 'Tàn nhang', moustache: 'Ria mép', beard: 'Râu', skinTone: 'Tông da', style: 'Kiểu',
     hairColor: 'Màu tóc', primaryColor: 'Màu chính', accentColor: 'Màu nhấn', color: 'Màu sắc',

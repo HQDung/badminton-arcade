@@ -6,7 +6,11 @@ import { nextRod, rodUnlockStage, rods, rodCells, rodPassiveInfo, rodRequirement
 
 export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: string, fallback: string }) {
   return <i aria-hidden="true" className="gear-icon"
-    style={atlas ? { backgroundImage: 'url(' + atlas + ')', backgroundPosition: (i % 4 * 100 / 3) + '% ' + Math.floor(i / 4) * 100 / 7 + '%' } : {}}>
+    style={atlas ? {
+      backgroundImage: 'url(' + atlas + ')',
+      backgroundPosition: (i % 4 * 100 / 3) + '% ' + Math.floor(i / 4) * 100 / 9 + '%',
+      ...(i === 26 ? { transform: 'translateX(11.7%)' } : {}),
+    } : {}}>
     {!atlas && fallback}
   </i>
 }
@@ -51,7 +55,7 @@ export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, 
     </header>
     <div className="rod-display">
       {image ? <canvas width="600" height="416" ref={canvas} aria-label={rods[skin]}/> :
-        <span aria-hidden="true" style={{ fontSize: 64 }}>{['🎣', '🏗️', '🖐️', '🐸', '🛸', '🕹️'][skin]}</span>}
+        <span aria-hidden="true" style={{ fontSize: 64 }}>{['🎣', '🏗️', '🖐️', '🐸', '🛸', '🕹️', '💣', '🕊️'][skin]}</span>}
       <strong>{rods[skin]}</strong>
       <span className="rod-passive-role">{activeInfo.role}</span>
       <small className="rod-passive-summary">{activeInfo.summary}</small>

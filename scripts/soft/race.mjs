@@ -2,6 +2,7 @@
 // Cells, sizes and colour names are those of src/assets/race/forma/*.forma: four cells a row, 4 m apart; +z is the front.
 import { readFileSync } from 'node:fs'
 import { eggData, loftData, placed, ringData, turnedData } from '../../src/roundShapes.ts'
+import { band, block, cuts, solid, tuft } from '../../src/blockShapes.ts'
 import { pack } from './pack.mjs'
 
 const { PI, sin, cos, max, min, hypot, abs } = Math
@@ -177,6 +178,8 @@ function loopData(n, at, thick, sides = 6) {
   return shape
 }
 
+// What the people wear is square like them (docs/LOOK.md, People); the chair stays a real chair.
+const worn = (pieces) => pieces.flat(9).map(({ hex, shape }) => ({ name: hex, shape })), edge = cuts.block
 const racers = {
   // A low sport chair: bent tubes, a dipped seat, a curved back, side guards, two castors in front and a roller behind.
   chairFrame: () => [
@@ -203,12 +206,16 @@ const racers = {
     hoop('team', 0.282, 0.0145, [0.057, 0, 0], 32, [0, 0, PI / 2], 7), ...many(5, (i) => { const a = i * PI * 0.4; return limb('alloy', [[0.01, cos(a) * 0.27, sin(a) * 0.27, 0.007], [0.055, cos(a) * 0.28, sin(a) * 0.28, 0.007]], { sides: 5, smooth: 0 }) }),
     turned('team', [[0, 0.036], [0.042, 0.036], [0.045, 0.048], [0.036, 0.062], [0, 0.07]], undefined, 16, [0, 0, -PI / 2]),
   ],
-  // A cycling cap: six stitched panels, a band and a peak that curves down.
-  elderCap: () => [
-    skin('team', (u, v) => { const a = -u * PI * 2, b = clamp(v) * PI / 2, r = 0.186 * cos(b) ** 0.8 * (1 - 0.02 * abs(cos(a * 3)) ** 14 * sin(b * 2)); return [sin(a) * r, 0.035 + 0.15 * sin(b), cos(a) * r - 0.012 * sin(b)] }, 36, 9),
-    turned('cream', [[0.17, 0.005], [0.188, 0.005], [0.193, 0.016], [0.192, 0.042], [0.184, 0.05]], undefined, 30), egg('cream', 0, 0.187, -0.012, 0.036, 0.02, 0.036, undefined, 10),
-    skin('team', (u, v) => { const s = (u - 0.5) * 2, a = s * 0.86, t = clamp(v), r = 0.176 + 0.125 * t * Math.sqrt(max(0, 1 - abs(s) ** 3.2)); return [sin(a) * r, 0.022 + 0.03 * t * (1 - s * s) - 0.045 * t * t - s * s * 0.012 * t, cos(a) * r] }, 16, 5, 0.018),
-  ],
+  // A cycling cap: a square crown with two seams, a band, a button and a peak that dips.
+  elderCap: () => {
+    const crown = [[0.0, 0.378, 0.35, 0, -0.006], [0.07, 0.374, 0.346, 0, -0.008], [0.165, 0.3, 0.276, 0, -0.018]]
+    return worn([
+      solid('team', edge, crown, 0.034, [0.004, 0.03]), band('cream', edge, crown, 0.004, 0.044, 0.005, 0.034),
+      ...both((s) => [tuft('cream', edge, [[s * 0.062, 0.05, 0.167, 0.012, 0.008], [s * 0.06, 0.1, 0.152, 0.012, 0.008], [s * 0.054, 0.146, 0.118, 0.012, 0.008]])]),
+      block('cream', edge, [0, 0.17, -0.018], [0.05, 0.022, 0.05], 0.008),
+      tuft('team', edge, [[0, 0.022, 0.15, 0.31, 0.026], [0, 0.016, 0.23, 0.31, 0.026], [0, -0.004, 0.292, 0.28, 0.022]]),
+    ])
+  },
   // A cone of palm leaves over bamboo hoops, sewn rim, a ribbon at the back.
   elderNonLa: () => [
     skin('bamboo', (u, v) => { const a = -u * PI * 2, t = clamp(v), r = 0.352 * (1 - t) + 0.004; return [sin(a) * r, -0.01 + 0.255 * t ** 0.94, cos(a) * r] }, 36, 8, 0.012),
@@ -216,32 +223,40 @@ const racers = {
     hoop('cream', 0.352, 0.0105, [0, -0.008, 0], 36, undefined, 6), egg('cream', 0, 0.246, 0, 0.034, 0.03, 0.034, undefined, 10),
     ...both((s) => [egg('coral', s * 0.045, 0.092, -0.245, 0.075, 0.045, 0.024, [0.8, 0, s * 0.35], 10), limb('coral', [[0, 0.09, -0.248, 0.012, 0.007], [s * 0.03, 0.045, -0.3, 0.016, 0.007], [s * 0.045, 0.005, -0.345, 0.018, 0.006]], { sides: 7 })]), egg('coral', 0, 0.093, -0.25, 0.034, 0.034, 0.028, undefined, 9),
   ],
-  // Hair wound into a bun, with a long pin through it.
-  elderBun: () => [
-    egg('silver', 0, 0.055, -0.165, 0.2, 0.17, 0.18, undefined, 18), ...many(6, (i) => limb('silver', many(11, (j) => { const t = j / 10, a = i * PI / 3 + t * 3, y = -0.075 + 0.175 * t, r = 0.098 * Math.sqrt(max(0.02, 1 - ((y - 0.012) / 0.095) ** 2)); return [[cos(a) * r, 0.055 + y * 0.9, -0.165 + sin(a) * r * 0.92, 0.004 + 0.018 * sin(PI * t) ** 0.6]] }), { sides: 7 })),
-    limb('gold', [[-0.15, 0.03, -0.17, 0.007], [0, 0.077, -0.17, 0.009], [0.15, 0.125, -0.17, 0.011]], { sides: 8 }), egg('coral', 0.165, 0.13, -0.17, 0.05, 0.05, 0.05, undefined, 12), ...many(5, (i) => { const a = i * PI * 0.4; return egg('gold', 0.147, 0.125 + cos(a) * 0.026, -0.17 + sin(a) * 0.026, 0.018, 0.032, 0.032, undefined, 8) }),
-  ],
-  elderBeret: () => [
-    skin('team', (u, v) => { const a = -u * PI * 2, t = clamp(v), p = [[0.165, 0], [0.185, 0.025], [0.222, 0.05], [0.228, 0.08], [0.195, 0.115], [0.12, 0.138], [0.03, 0.143], [0.002, 0.143]], q = min(6, Math.floor(t * 7)), f = t * 7 - q, m = (k) => { const w = [p[max(0, q - 1)], p[q], p[q + 1], p[min(7, q + 2)]].map((e) => e[k]); return 0.5 * (2 * w[1] + (w[2] - w[0]) * f + (2 * w[0] - 5 * w[1] + 4 * w[2] - w[3]) * f * f + (3 * w[1] - w[0] - 3 * w[2] + w[3]) * f ** 3) }, r = m(0) * (1 + 0.05 * sin(a + 0.6) + 0.02 * sin(a * 3) * sin(t * PI)); return [sin(a) * r, m(1) - 0.16 * sin(a) * r * t, cos(a) * r] }, 32, 14),
-    hoop('ink', 0.168, 0.013, [0, 0.006, 0], 28, undefined, 6), limb('ink', [[0.004, 0.135, 0, 0.012], [0.01, 0.158, 0, 0.009], [0.02, 0.176, 0, 0.011]], { sides: 7 }),
-  ],
-  // A folded headband knotted behind, its tails flying.
-  elderBandana: () => [
-    ...[0.016, 0.037, 0.058].map((y, i) => hoop('team', 0.181 + (i === 1 ? 0.004 : 0), 0.0155, [0, y, 0], 30, [0, 0, (i - 1) * 0.03], 7)), egg('cream', 0, 0.036, -0.2, 0.075, 0.07, 0.055, undefined, 12), limb('cream', [[0, 0.074, -0.2, 0.016], [0.004, 0.036, -0.232, 0.02], [0, -0.002, -0.2, 0.016]], { sides: 8 }),
-    ...both((s) => skin('team', (u, v) => { const t = clamp(v), w = 0.03 + 0.028 * t; return [s * (0.015 + 0.1 * t) + (u - 0.5) * 2 * w * 0.75, 0.036 - 0.075 * t + 0.014 * sin(t * 6 + s) + (u - 0.5) * s * w * 0.9, -0.21 - 0.16 * t] }, 3, 9, 0.013)),
-  ],
-  // A knitted scarf wound twice, two fringed ends blowing back.
-  elderScarf: () => {
-    const end = (name, s) => {
-      const at = (u, v) => { const t = v; return [s * (0.03 + 0.07 * t) + (u - 0.5) * 0.085, 0.025 - 0.12 * t + 0.018 * sin(t * 6 + s), -0.17 - 0.2 * t] }
-      return [skin(name, at, 4, 10, 0.028), ...many(5, (i) => limb(name, [[...at(0.08 + i * 0.21, 0.98), 0.0085], [...at(0.05 + i * 0.225, 1.2), 0.006]], { sides: 5, smooth: 0 }))]
-    }
-    return [
-      skin('cream', (u, v) => { const a = u * PI * 2, b = v * PI * 2, k = 0.034 * (1 + 0.1 * cos(b * 3 + a * 6)); return [sin(a) * (0.17 - cos(b) * k), 0.017 + sin(b) * k * 0.9 + 0.006 * sin(a * 2), cos(a) * (0.17 - cos(b) * k)] }, 30, 9),
-      skin('cream', (u, v) => { const a = u * PI * 2, b = v * PI * 2, k = 0.028 * (1 + 0.1 * cos(b * 3 - a * 6)); return [sin(a) * (0.162 - cos(b) * k), 0.056 + sin(b) * k * 0.85 - 0.006 * sin(a * 2 + 1), cos(a) * (0.162 - cos(b) * k)] }, 30, 9),
-      egg('cream', 0, 0.03, -0.185, 0.085, 0.085, 0.065, undefined, 12), ...end('team', -1), ...end('cream', 1),
-    ]
+  // Hair folded into a square bun, two folds showing, with a long pin and a lotus through it.
+  elderBun: () => worn([
+    block('silver', edge, [0, 0.05, -0.205], [0.2, 0.16, 0.13], 0.03), block('silver', edge, [0, 0.052, -0.13], [0.15, 0.11, 0.06], 0.02),
+    // Two folds wound over each other, a step proud of the bun.
+    ...[[0.098, 0.05], [0.036, 0.046], [-0.012, 0.03]].map(([y, h], i) => block('silver', edge, [0, y, -0.206], [0.212 - i * 0.004, h, 0.142], 0.012)),
+    tuft('gold', edge, [[-0.165, 0.03, -0.2, 0.018, 0.018], [0, 0.077, -0.2, 0.02, 0.02], [0.15, 0.12, -0.2, 0.022, 0.022]]),
+    ...many(5, (i) => { const a = i * PI * 0.4; return [block('coral', edge, [0.15, 0.122 + cos(a) * 0.03, -0.2 + sin(a) * 0.03], [0.022, 0.036, 0.036], 0.01, [a, 0, 0])] }), block('gold', edge, [0.166, 0.122, -0.2], [0.02, 0.028, 0.028], 0.008),
+  ]),
+  // A flat beret pulled over one ear, its band and stalk.
+  elderBeret: () => {
+    const crown = [[0.0, 0.36, 0.336, 0, -0.008], [0.055, 0.45, 0.42, 0.012, -0.01], [0.105, 0.45, 0.42, 0.016, -0.012], [0.15, 0.36, 0.33, 0.02, -0.012]]
+    return worn([
+      solid('team', edge, crown, 0.045, [0.004, 0.028]), solid('ink', edge, [[-0.02, 0.37, 0.346, 0, -0.008], [0.014, 0.37, 0.346, 0, -0.008]], 0.034, [0.005, 0.005]),
+      tuft('ink', edge, [[0.02, 0.14, -0.012, 0.026, 0.026], [0.026, 0.166, -0.012, 0.02, 0.02], [0.036, 0.188, -0.012, 0.022, 0.022]]),
+    ]).map(({ name, shape }) => on(name, shape, [0, 0, 0], [0, 0, -0.07]))
   },
+  // A folded headband round the brow, knotted behind, its tails flying.
+  elderBandana: () => worn([
+    solid('team', edge, [[-0.05, 0.366, 0.352, 0, 0.002], [0.024, 0.362, 0.346, 0, 0]], 0.03, [0.008, 0.008]),
+    solid('cream', edge, [[-0.021, 0.371, 0.357, 0, 0.002], [-0.005, 0.37, 0.356, 0, 0.001]], 0.031, [0.003, 0.003]),
+    block('cream', edge, [0, -0.012, -0.19], [0.074, 0.066, 0.05], 0.012),
+    ...both((s) => [tuft('team', edge, [[s * 0.02, -0.014, -0.2, 0.05, 0.016], [s * 0.06, -0.03, -0.27, 0.062, 0.016], [s * 0.1, -0.026, -0.33, 0.066, 0.016], [s * 0.13, -0.05, -0.39, 0.05, 0.012]])]),
+  ]),
+  // A knitted scarf wound twice, two fringed ends blowing back.
+  elderScarf: () => worn([
+    solid('cream', edge, [[-0.022, 0.33, 0.29, 0, 0], [0.026, 0.336, 0.296, 0, 0]], 0.04, [0.012, 0.012]),
+    solid('cream', edge, [[0.018, 0.3, 0.262, 0.004, 0], [0.066, 0.306, 0.268, 0.004, 0]], 0.036, [0.012, 0.012]),
+    solid('team', edge, [[-0.004, 0.342, 0.302, 0, 0], [0.01, 0.342, 0.302, 0, 0]], 0.04, [0.003, 0.003]),
+    block('cream', edge, [0, 0.022, -0.16], [0.09, 0.09, 0.05], 0.014),
+    ...[['team', -1], ['cream', 1]].map(([name, s]) => [
+      tuft(name, edge, [[s * 0.03, 0.02, -0.17, 0.09, 0.03], [s * 0.056, -0.03, -0.25, 0.092, 0.03], [s * 0.078, -0.052, -0.33, 0.092, 0.03], [s * 0.1, -0.098, -0.39, 0.088, 0.028]]),
+      ...many(4, (i) => [tuft(name, edge, [[s * 0.1 + (i - 1.5) * 0.022, -0.09, -0.384, 0.014, 0.014], [s * 0.106 + (i - 1.5) * 0.023, -0.124, -0.42, 0.012, 0.012]])]),
+    ]),
+  ]),
 }
 
 const wanted = process.argv.slice(2)
