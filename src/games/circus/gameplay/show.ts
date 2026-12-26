@@ -2,8 +2,9 @@
 // An act knows nothing of it; it only tells what has just happened.
 export type Part = 'learn' | 'rush' | 'breath'
 export type Told = 'good' | 'near' | 'miss' | 'bulb' | 'won'
-/** `x` runs from -1 at the left edge of the screen to 1 at the right. A key is an arrow, -1 or 1, or the space bar, 0. */
-export type Input = { kind: 'down' | 'up' | 'move' | 'key'; x: number }
+/** `x` runs from -1 at the left edge of the screen to 1 at the right, `y` from the bottom to the top. A key is an arrow,
+ *  -1 or 1 along `x` or `y`, or the space bar, 0. `cancel` is a touch the phone took away, which is not letting go. */
+export type Input = { kind: 'down' | 'up' | 'move' | 'key' | 'cancel'; x: number; y?: number }
 export type Act = {
   /** `ease` widens every margin; `bulbs` are lit already, so the act goes on from there. */
   begin(part: Part, ease: number, bulbs: number): void

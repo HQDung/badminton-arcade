@@ -46,7 +46,7 @@ export function createRope(seed = 1): Rope {
       next = part === 'learn' ? 6 : 3
     },
     input({ kind, x }: Input) {
-      if (kind === 'up') wanted = 0
+      if (kind === 'up' || kind === 'cancel') wanted = 0
       else if (kind !== 'key') wanted = Math.max(-1, Math.min(1, x * reach))
     },
     step(seconds, tell) {
