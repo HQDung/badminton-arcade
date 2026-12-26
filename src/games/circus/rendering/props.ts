@@ -3,7 +3,7 @@
 import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
-import { placed, ringData, type Ring } from '../../../roundShapes'
+import { eggData, placed, ringData, type Ring } from '../../../roundShapes'
 import { armchairSeat, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
@@ -281,6 +281,49 @@ const hoop = (): Piece[] => [
   ...count(12, (i) => { const a = i / 12 * tau, wide = 0.11; return [bar('#cbb3d6', Array.from({ length: 5 }, (_, k): Ring => { const b = a + (k / 4 - 0.5) * wide * 2; return [Math.cos(b), Math.sin(b), 0, 0.056] }), { sides: 10, ends: 0.05 })] }),
 ]
 
+// --- The fifth night ---
+/** The ball an animal runs on: panels from pole to pole with a star on every other one, its middle at 0. */
+export const runBall = 0.62
+function rollBall(): Piece[] {
+  const hexes = [coral, cream, '#4f7fd0', cream], r = runBall
+  return [
+    ...count(8, (i) => [sheet(hexes[i % 4], (u, v) => { const a = (i + u) / 8 * tau, b = 0.1 + v * (Math.PI - 0.2), k = r * Math.sin(b); return [Math.cos(a) * k, Math.sin(a) * k, Math.cos(b) * r] }, 5, 13, 0.02)]),
+    ...([-1, 1] as const).flatMap((s) => [pebble(gold, 0, 0, s * r * 0.985, 0.2, 0.2, 0.06)]),
+    ring(gold, r * 1.0, 0.022, [0, 0, 0], [Math.PI / 2, 0, 0], 48),
+  ]
+}
+/** A stand with a fire bowl; the flame is a group of its own that rises from 0. */
+const torchStand = (): Piece[] => [
+  lathe('#4a3f5c', [[0, 0.06], [0.2, 0.06], [0.24, 0.03], [0.24, 0], [0, 0]], 0, 0, 0, 28),
+  lathe('#6a5a80', [[0, 0.74], [0.03, 0.74], [0.034, 0.4], [0.05, 0.36], [0.034, 0.32], [0.04, 0.05], [0, 0.05]], 0, 0, 0, 18),
+  lathe(gold, [[0, 0.76], [0.16, 0.78], [0.2, 0.9], [0.23, 0.9], [0.235, 0.88], [0.19, 0.74], [0.06, 0.68], [0, 0.68]], 0, 0, 0, 32),
+  ...count(6, (i) => { const a = i / 6 * tau; return [pebble(coral, Math.sin(a) * 0.215, 0.82, Math.cos(a) * 0.215, 0.062, 0.062, 0.062)] }),
+]
+const tongue = (hex: string, x: number, z: number, high: number, wide: number, lean: number): Piece => bar(hex, Array.from({ length: 9 }, (_, i): Ring => { const t = i / 8, w = wide * Math.max(0, Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.82))) ** 0.8 * (1 - t * 0.55) + 0.004; return [x * (1 - t * 0.6) + lean * Math.sin(t * 3) * 0.06, t * high, z, w, w * 0.8] }), { sides: 14 })
+const flame = (): Piece[] => [tongue('#f2703a', 0, 0, 0.62, 0.17, 1), tongue('#e85c36', -0.11, 0.03, 0.42, 0.1, -1), tongue('#ec6638', 0.11, 0.05, 0.46, 0.1, 1.4), tongue('#ffc04a', 0, 0.11, 0.42, 0.11, 1), tongue('#fff0b8', 0, 0.2, 0.25, 0.066, 1)]
+/** What the animals wear. The fez stands on 0; the rug lies over a back 1.7 m wide, its top at 0; the crest stands on a forehead. */
+const fez = (): Piece[] => [
+  lathe(coral, [[0, 0.16], [0.075, 0.16], [0.085, 0.15], [0.115, 0.012], [0.115, 0], [0, 0]], 0, 0, 0, 24), lathe(gold, [[0, 0.03], [0.119, 0.03], [0.122, 0], [0, 0]], 0, 0, 0, 24),
+  bar(gold, [[0, 0.165, 0, 0.008], [0.06, 0.17, 0.02, 0.008], [0.11, 0.12, 0.03, 0.008], [0.12, 0.06, 0.035, 0.014]], { sides: 8 }), pebble(gold, 0, 0.163, 0, 0.04, 0.03, 0.04),
+]
+const ruff = (): Piece[] => [ring(cream, 0.16, 0.045, [0, 0, 0], [Math.PI / 2, 0, 0], 28), ...count(12, (i) => { const a = i / 12 * tau; return [pebble(i % 2 ? coral : cream, Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0, 0.09, 0.09, 0.07)] })]
+/** Half of a rounded square: from the hem on one side, over the back, to the hem on the other. */
+const over = (u: number, grow: number): [number, number] => { const a = (u - 0.5) * Math.PI * 1.02, c = Math.cos(a), s = Math.sin(a), k = 1 / (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (1 / 3.4); return [s * k * (0.97 + grow), c * k * (0.97 + grow) - 0.95] }
+const rug = (): Piece[] => [
+  sheet(coral, (u, v) => { const [x, y] = over(u, 0.02); return [x, y, (v - 0.5) * 1.5] }, 30, 4, 0.03),
+  ...([-1, 1] as const).map((s) => sheet(gold, (u, v) => { const [x, y] = over(u, 0.035); return [x, y, s * 0.7 + (v - 0.5) * 0.1] }, 30, 1, 0.03)),
+  ...([-1, 1] as const).flatMap((s) => count(8, (i) => { const [x, y] = over(s < 0 ? 0 : 1, 0.03); return [pebble(gold, x, y - 0.03, -0.66 + i * 0.19, 0.07, 0.1, 0.07)] })),
+]
+const crest = (): Piece[] => [
+  { hex: coral, shape: placed(ringData(0.13, 0.05, 24), 0, 0, 0, [Math.PI / 2, 0, 0]) }, pebble('#5fe0d0', 0, 0, 0.03, 0.19, 0.19, 0.08), ...count(9, (i) => { const a = i / 9 * tau; return [pebble(gold, Math.cos(a) * 0.185, Math.sin(a) * 0.185, 0.02, 0.06, 0.06, 0.05)] }),
+  ...count(3, (i) => [bar(['#ffd45c', '#ff7fa8', '#ffd45c'][i], [[(i - 1) * 0.05, 0.16, -0.02, 0.02, 0.012], [(i - 1) * 0.16, 0.4, -0.03, 0.075, 0.016], [(i - 1) * 0.26, 0.62, 0, 0.06, 0.016], [(i - 1) * 0.33, 0.72, 0.04, 0.012, 0.01]], { sides: 12 })]),
+]
+/** A fat pillow with corded edges, lying on 0. */
+const pillow = (): Piece[] => [
+  { hex: cream, shape: placed(eggData(1.5, 0.44, 1), 0, 0.22, 0) }, bar(coral, Array.from({ length: 33 }, (_, i): Ring => { const a = i / 32 * tau; return [Math.cos(a) * 0.75, 0.22, Math.sin(a) * 0.5, 0.028] }), { sides: 8 }),
+  ...count(4, (i) => { const a = (i + 0.5) / 4 * tau; return [pebble(gold, Math.cos(a) * 0.76, 0.22, Math.sin(a) * 0.51, 0.11, 0.11, 0.11)] }),
+]
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -301,6 +344,10 @@ const shapes = {
   cabinet: { frame: cabinet(), door: door() },
   motorbike: { motorbike: motorbike() },
   hoop: { hoop: hoop() },
+  rollball: { ball: rollBall() },
+  torch: { stand: torchStand(), flame: flame() },
+  finery: { fez: fez(), ruff: ruff(), rug: rug(), crest: crest() },
+  pillow: { pillow: pillow() },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes

@@ -1,0 +1,36 @@
+# "torch" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+stand_4a3f5c_0 = box(0.48,0.48,0.06) | move(0,0,0.03) | move(0,0,0)
+stand_4a3f5c = stand_4a3f5c_0
+  | mat("stand #4a3f5c", color=(0.29,0.247,0.361), metallic=0, roughness=0.9)
+stand_6a5a80_0 = box(0.1,0.098,0.69) | bevel(all, 0.02) | move(0,0,0.395) | move(0.002,0.005,0.007)
+stand_6a5a80 = stand_6a5a80_0
+  | mat("stand #6a5a80", color=(0.416,0.353,0.502), metallic=0, roughness=0.9)
+stand_e7b04e_0 = box(0.47,0.47,0.22) | bevel(all, 0.044) | move(0,0,0.79) | move(0.005,0.001,0.006)
+stand_e7b04e = stand_e7b04e_0
+  | mat("stand #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+stand_c8503f_0 = box(0.062,0.054,0.062) | move(0,-0.215,0.82) | move(0.007,0.006,0.005)
+stand_c8503f_1 = box(0.062,0.054,0.062) | move(0.186,-0.108,0.82) | move(0.004,0,0.005)
+stand_c8503f_2 = box(0.062,0.054,0.062) | move(0.186,0.107,0.82) | move(0.001,0.003,0.004)
+stand_c8503f_3 = box(0.062,0.054,0.062) | move(0,0.215,0.82) | move(0.007,0.005,0.004)
+stand_c8503f_4 = box(0.062,0.054,0.062) | move(-0.186,0.108,0.82) | move(0.004,0.008,0.004)
+stand_c8503f_5 = box(0.062,0.054,0.062) | move(-0.186,-0.108,0.82) | move(0.001,0.002,0.004)
+stand_c8503f = stand_c8503f_0 | add(stand_c8503f_1) | add(stand_c8503f_2) | add(stand_c8503f_3) | add(stand_c8503f_4) | add(stand_c8503f_5)
+  | mat("stand #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+flame_f2703a_0 = tube([(3.009,0,-0.009), (3.038,0,0.194), (3.051,0,0.364), (3.021,0,0.573)], r=0.076, segs=8) | move(0.001,0.002,0.004)
+flame_f2703a = flame_f2703a_0
+  | mat("flame #f2703a", color=(0.949,0.439,0.227), metallic=0, roughness=0.9)
+flame_e85c36_0 = tube([(2.884,-0.03,-0.002), (2.873,-0.03,0.135), (2.876,-0.03,0.254), (2.931,-0.03,0.392)], r=0.048, segs=9) | move(0.004,0.007,0.003)
+flame_e85c36 = flame_e85c36_0
+  | mat("flame #e85c36", color=(0.91,0.361,0.212), metallic=0, roughness=0.9)
+flame_ec6638_0 = tube([(3.121,-0.05,0.003), (3.142,-0.05,0.151), (3.146,-0.05,0.28), (3.076,-0.05,0.431)], r=0.05, segs=10) | move(0.006,0.004,0.001)
+flame_ec6638 = flame_ec6638_0
+  | mat("flame #ec6638", color=(0.925,0.4,0.22), metallic=0, roughness=0.9)
+flame_ffc04a_0 = tube([(3.006,-0.11,-0.008), (3.04,-0.11,0.129), (3.049,-0.11,0.247), (3.021,-0.11,0.391)], r=0.05, segs=7) | move(0,0,0)
+flame_ffc04a = flame_ffc04a_0
+  | mat("flame #ffc04a", color=(1,0.753,0.29), metallic=0, roughness=0.9)
+flame_fff0b8_0 = tube([(3.003,-0.2,-0.006), (3.04,-0.2,0.073), (3.049,-0.2,0.143), (3.023,-0.2,0.232)], r=0.032, segs=8) | move(0.002,0.005,0.007)
+flame_fff0b8 = flame_fff0b8_0
+  | mat("flame #fff0b8", color=(1,0.941,0.722), metallic=0, roughness=0.9)
+model = stand_4a3f5c | add(stand_6a5a80) | add(stand_e7b04e) | add(stand_c8503f) | add(flame_f2703a) | add(flame_e85c36) | add(flame_ec6638) | add(flame_ffc04a) | add(flame_fff0b8)
