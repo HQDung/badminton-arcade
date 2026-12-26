@@ -290,7 +290,7 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       rain(drops, can, play)
       if (burst < 2) stepBurst(seeds, love, burst += dt, burstRig.x, 1.9, burstRig.z, loved)
       if (near) {
-        sign.position.set(near.x, (near.id === 'duaHau' ? 2.15 : near.id === 'sen' ? 2.2 : 2.95) + Math.sin(time * 2.4) * 0.05, near.z)
+        sign.position.set(near.x, (near.id === 'duaHau' ? 2.15 : near.id === 'sen' ? 2.2 : near.id === 'chuoi' ? 3.5 : 2.95) + Math.sin(time * 2.4) * 0.05, near.z)
         sign.rotation.y = Math.atan2(x - near.x, z - near.z)
       }
       return true

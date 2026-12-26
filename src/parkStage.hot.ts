@@ -107,6 +107,8 @@ export function fan(kite: TransformNode, rig: PlantRig, time: number, long: numb
   kite.position.x = rig.x - 1.4 + Math.sin(time * 5) * 0.5
   kite.position.y = 9 - low * 6.5
   kite.position.z = rig.z - 0.6
+  // Its face to whoever stands there, not its edge.
+  kite.rotation.y = rig.root.rotation.y
   kite.rotation.z = 0.35 + Math.sin(time * 5) * 0.4
   kite.rotation.x = -0.2 + Math.sin(time * 10) * 0.12
 }
