@@ -198,7 +198,7 @@ export const vi: Copy = {
   circus: {
     name: 'Rạp Xiếc',
     enter: 'Vào rạp',
-    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng', monkey: 'Khỉ nhảy vòng sáng', elephant: 'Voi chữa cháy', lady: 'Người bay lơ lửng', wheel: 'Vòng quay bóng bay', cannon: 'Người đạn đại bác', penguins: 'Chim cánh cụt nhảy bạt' },
+    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng', monkey: 'Khỉ nhảy vòng sáng', elephant: 'Voi chữa cháy', lady: 'Người bay lơ lửng', wheel: 'Vòng quay bóng bay', cannon: 'Người đạn đại bác', penguins: 'Chim cánh cụt nhảy bạt', seals: 'Ban nhạc hải cẩu', lion: 'Sư tử ngủ', strong: 'Lực sĩ' },
     how: {
       juggling: 'Hề tung hứng. Chạm nửa trái hoặc nửa phải khi có món rơi tới tay bên đó, hoặc dùng phím mũi tên trái và phải.',
       plates: 'Hứng đĩa trên xe một bánh. Kéo ngang, hoặc giữ phím mũi tên, để chạy tới dưới từng chiếc đĩa.',
@@ -218,6 +218,9 @@ export const vi: Copy = {
       wheel: 'Vòng quay bóng bay. Chạm hoặc nhấn phím cách khi điểm thấp nhất hóa vàng để ném trúng bóng.',
       cannon: 'Người đạn đại bác. Chạm hoặc nhấn phím cách khi đường sáng đi qua vòng.',
       penguins: 'Chim cánh cụt nhảy bạt. Kéo tay, hoặc dùng phím trái và phải, để đưa tấm bạt tới chỗ chim sắp rơi.',
+      seals: 'Ban nhạc hải cẩu. Nghe giai điệu rồi chạm đúng các chú hải cẩu theo thứ tự đó: phím trái, phím cách, phím phải.',
+      lion: 'Sư tử ngủ. Giữ tay, hoặc giữ phím cách, để rón rén đi. Thả ra khi sư tử cựa mình.',
+      strong: 'Lực sĩ. Chạm hoặc nhấn phím cách thật nhanh, liên tục để nâng tạ.',
     },
     closed: 'Mở khi diễn xong màn trước',
     before: 'Giá đồ trước',

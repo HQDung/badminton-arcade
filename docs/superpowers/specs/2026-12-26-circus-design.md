@@ -120,6 +120,12 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 - **Người đạn đại bác**: nòng súng tự đưa lên xuống, đường sáng cho thấy sẽ bay tới đâu. Chạm khi đường sáng đi qua vòng. Màn cuối bay ba lần. Trượt thì rơi vào đống gối.
 - **Chim cánh cụt nhảy bạt**: kéo tấm bạt tới chỗ chim sắp rơi, mỗi chú nảy ba lần rồi xuống hồ. 1 rồi 2 chú, màn cuối 4 chú. Trượt thì chim trượt bụng trên cát.
 
+### Đêm 7: Bạn lớn
+
+- **Ban nhạc hải cẩu**: ba chú hải cẩu lần lượt tung bóng, mỗi chú một nốt. Chạm lại đúng thứ tự. Giai điệu dài dần từ 1 đến 4 nốt, màn cuối 5 nốt. Sai thì bóng rơi lăn lóc.
+- **Sư tử ngủ**: giữ để rón rén tới cài hoa lên bờm, thả ra khi sư tử cựa mình. Mỗi bóng đèn là một bông hoa, màn cuối là vòng hoa và bốn lần sư tử hé mắt. Bị bắt gặp thì sư tử gầm, mình chạy về.
+- **Lực sĩ**: chạm thật nhanh để nâng tạ, ngừng tay thì tạ tụt xuống. Tạ nhỏ, tạ lớn, tạ có chim cánh cụt ngồi, màn cuối là cả con voi. Hết sức thì tạ rơi rầm và ngồi bệt.
+
 ### Đêm diễn lớn
 
 12 cú nín thở nối liền, mỗi cú khoảng 8 giây, đổi đồ chỉ bằng một vòng xoay. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.

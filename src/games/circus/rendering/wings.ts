@@ -76,6 +76,9 @@ const hats: Record<ActId, () => Piece[]> = {
   wheel: () => [],
   cannon: () => crashHelmet(),
   penguins: () => [],
+  seals: () => [],
+  lion: () => [],
+  strong: () => [],
 }
 
 function room(): Piece[] {

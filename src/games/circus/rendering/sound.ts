@@ -76,6 +76,26 @@ export function makeSound(): Sound {
         for (const [wait, from, to] of [[0, 700, 1900], [1.5, 1900, 800]]) core.layer('noise', at + wait, 0.7, from, to, 0.09, 0.12)
         return
       }
+      if (act === 'seals') {
+        // Three honks out of tune, and the balls hop away.
+        for (const [wait, note] of [[0, 330], [0.16, 280], [0.34, 220]]) core.layer('tone', at + wait, 0.16, note, note * 0.7, 0.12, 0.01)
+        for (let i = 0; i < 4; i++) core.layer('noise', at + 0.75 + i * 0.24, 0.06, 600, 260, 0.14 - i * 0.03, 0.002)
+        return
+      }
+      if (act === 'lion') {
+        // A deep roar, and feet that run.
+        core.layer('noise', at, 0.95, 420, 130, 0.32, 0.08)
+        core.layer('tone', at, 0.9, 150, 72, 0.2, 0.06)
+        for (let i = 0; i < 7; i++) core.layer('noise', at + 0.5 + i * 0.1, 0.04, 900, 400, 0.08, 0.002)
+        return
+      }
+      if (act === 'strong') {
+        // Down with a bang that rings on.
+        core.layer('noise', at + 0.3, 0.3, 300, 90, 0.36, 0.002)
+        core.layer('tone', at + 0.3, 0.7, 196, 186, 0.12, 0.003)
+        core.layer('tone', at + 0.3, 0.5, 523, 512, 0.06, 0.003)
+        return
+      }
       if (act === 'wheel') {
         // It lets go of the wood, and sticks to a forehead.
         core.layer('tone', at, 0.32, 760, 240, 0.09, 0.01)

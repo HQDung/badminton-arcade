@@ -23,7 +23,7 @@ export type CircusOverlayProps = {
 /** Acts that are led up and down as well as across. */
 const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
-const holding: ReadonlySet<string> = new Set(['trapeze', 'lady'])
+const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion'])
 /** Acts that a held arrow key leads. */
 const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins'])
 const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }

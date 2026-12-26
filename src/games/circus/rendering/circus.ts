@@ -13,14 +13,17 @@ import { createHats, type Hats } from '../gameplay/hats'
 import { createHoops, type Hoops } from '../gameplay/hoops'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
 import { createLady, nextRing, type Lady } from '../gameplay/lady'
+import { createLion, walkNow, type Lion } from '../gameplay/lion'
 import { createMonkey, jumpNow, type Monkey } from '../gameplay/monkey'
 import { createPenguins } from '../gameplay/penguins'
 import { createPlates } from '../gameplay/plates'
 import { createRope } from '../gameplay/rope'
+import { createSeals, type Seals } from '../gameplay/seals'
 import { calling, createSeesaw, type Seesaw } from '../gameplay/seesaw'
 import { createShow, inputShow, starsOf, stepShow, type Act, type Input, type Show } from '../gameplay/show'
 import { createSilks } from '../gameplay/silks'
 import { createSpinning } from '../gameplay/spinning'
+import { createStrong, type Strong } from '../gameplay/strong'
 import { createWheel, throwNow, type Wheel } from '../gameplay/wheel'
 import { createTrapeze, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
 import { isOpen, nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
@@ -33,13 +36,16 @@ import { makeHats } from './acts/hats'
 import { makeHoops } from './acts/hoops'
 import { makeJuggling } from './acts/juggling'
 import { makeLady } from './acts/lady'
+import { makeLion } from './acts/lion'
 import { makeMonkey } from './acts/monkey'
 import { makePenguins } from './acts/penguins'
 import { makePlates } from './acts/plates'
 import { makeRope } from './acts/rope'
+import { makeSeals } from './acts/seals'
 import { makeSeesaw } from './acts/seesaw'
 import { makeSilks } from './acts/silks'
 import { makeSpinning } from './acts/spinning'
+import { makeStrong } from './acts/strong'
 import { makeWheel } from './acts/wheel'
 import { makeTrapeze } from './acts/trapeze'
 import type { ActView, Backstage } from './acts/view'
@@ -92,10 +98,10 @@ export type CircusView = {
 }
 
 const chance = () => 1 + Math.floor(Math.random() * 1e6)
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()) }
-const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins }
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong }
+const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins, seals: makeSeals, lion: makeLion, strong: makeStrong }
 /** Shown through the whole first part: the right moment, or the thing that calls, takes more than one to learn. */
-const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins'])
+const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong'])
 const beatOfCount = 0.5
 const openEngine = (canvas: HTMLCanvasElement): AbstractEngine => new Engine(canvas, true, { adaptToDeviceRatio: false, powerPreference: 'high-performance', doNotHandleContextLost: true })
 
@@ -133,6 +139,10 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (act.id === 'hoops') return act.view.points?.(act.show) ? 'here' : null
     if (act.id === 'wheel') return throwNow(act.show.act as Wheel) ? 'tap' : 'wait'
     if (act.id === 'cannon') return fireNow(act.show.act as Cannon) ? 'tap' : 'wait'
+    if (act.id === 'seals') return act.view.points?.(act.show) ? 'here' : null
+    if (act.id === 'lion') { const lion = act.show.act as Lion; return lion.stage !== 'walk' ? null : walkNow(lion) ? 'hold' : 'release' }
+    // The hand hammers: again and again, quickly.
+    if (act.id === 'strong') { const { upAt, clock } = act.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
     if (act.id === 'monkey') return jumpNow(act.show.act as Monkey) ? 'tap' : 'wait'
     if (act.id === 'lady') { const lady = act.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
     if (act.id === 'silks' || act.id === 'chest' || act.id === 'elephant' || act.id === 'penguins') return act.view.points?.(act.show) ? 'follow' : null
@@ -163,11 +173,12 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     applause = Math.max(0, applause - seconds)
     // Every ring has a note of its own, in the song and under the finger.
     if (id === 'hoops') { const { lit, litAt } = show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
+    if (id === 'seals') { const { lit, litAt } = show.act as Seals; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
     if (told !== show.beats) {
       const beat = show.beat
       told = show.beats
       stage.setBulbs(show.bulbs)
-      if ((beat === 'good' && id !== 'hoops') || beat === 'near' || beat === 'bulb' || beat === 'hush') sound.knock(knocks++)
+      if ((beat === 'good' && id !== 'hoops' && id !== 'seals') || beat === 'near' || beat === 'bulb' || beat === 'hush') sound.knock(knocks++)
       if (beat === 'bulb') { applause = 2.2; sound.cheer() }
       if (beat === 'near') { stage.gasp(); sound.gasp() }
       if (beat === 'fall') { stage.gasp(); sound.gasp(); sound.tumble(id); applause = knocks = 0; stuck = show.bulbs }

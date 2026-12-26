@@ -250,7 +250,7 @@ const en = {
   circus: {
     name: 'Circus',
     enter: 'Go in',
-    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light', monkey: 'The monkey and the rings', elephant: 'The fire elephant', lady: 'The floating lady', wheel: 'The balloon wheel', cannon: 'The human cannonball', penguins: 'The jumping penguins' },
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light', monkey: 'The monkey and the rings', elephant: 'The fire elephant', lady: 'The floating lady', wheel: 'The balloon wheel', cannon: 'The human cannonball', penguins: 'The jumping penguins', seals: 'The sea lion band', lion: 'The sleeping lion', strong: 'The strongman' },
     how: {
       juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
       plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
@@ -270,6 +270,9 @@ const en = {
       wheel: 'The balloon wheel. Tap or press the space bar when the lowest place turns to gold to throw the plunger at a balloon.',
       cannon: 'The human cannonball. Tap or press the space bar when the arc of light runs through the ring.',
       penguins: 'The jumping penguins. Drag, or use the left and right arrow keys, to hold the cloth where the next penguin comes down.',
+      seals: 'The sea lion band. Listen to the tune, then tap the same sea lions in the same order: left arrow, space bar, right arrow.',
+      lion: 'The sleeping lion. Hold, or hold the space bar, to go on tiptoe. Let go when the lion stirs.',
+      strong: 'The strongman. Tap, or press the space bar, again and again as fast as you can to lift the weight.',
     },
     closed: 'Opens once the act before it is passed',
     before: 'The rack before',

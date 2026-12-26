@@ -353,6 +353,40 @@ export const costumes: Record<ActId, Costume> = {
       cuffs: [cuff('#3f6fb0', 1)],
     },
   },
+  seals: {
+    look: { top: 'long-sleeve', topColor: '#33303d', trimColor: '#33303d', bottom: 'trousers', bottomColor: '#33303d', shoes: 'sneakers', shoeColor: '#f6f2ea' },
+    trimmings: {
+      torso: [
+        // The white shirt between the lapels, a red sash and a bow.
+        solid('#f6f2ea', block, [[0.03, 0.15, 0.02, 0, -0.145], [0.43, 0.22, 0.02, 0, -0.138]], 0.008, [0.006, 0.006]), belt(coral), ...bow(coral, 0.38, -0.158, 1.15),
+        ...[0.12, 0.22].map((y) => pebble(gold, 0, y, -0.158, 0.034, 0.034, 0.02)),
+      ],
+      cuffs: [cuff('#f6f2ea', 1.02)],
+    },
+  },
+  lion: {
+    look: { top: 'long-sleeve', topColor: '#c23b4a', trimColor: gold, bottom: 'trousers', bottomColor: '#f6ead2', shoes: 'sneakers', shoeColor: '#4a2c1c' },
+    trimmings: {
+      torso: [
+        belt('#4a2c1c'),
+        // Three gold cords across the coat, a button on each end.
+        ...[0.12, 0.23, 0.34].flatMap((y) => [solid(gold, block, [[y - 0.012, 0.24, 0.02, 0, -0.147], [y + 0.012, 0.24, 0.02, 0, -0.147]], 0.008, [0.005, 0.005]), ...([-1, 1] as const).map((s) => pebble(gold, s * 0.125, y, -0.15, 0.05, 0.05, 0.034))]),
+        ...([-1, 1] as const).map((s) => pebble(gold, s * 0.2, 0.45, 0, 0.17, 0.07, 0.24)),
+      ],
+      cuffs: [cuff(gold, 1.04)],
+    },
+  },
+  strong: {
+    look: { top: 'plain-tee', topColor: '#f0b93a', trimColor: '#f0b93a', bottom: 'sports-shorts', bottomColor: '#f0b93a', shoes: 'sneakers', shoeColor: '#4a2c1c' },
+    trimmings: {
+      torso: [
+        // A broad belt with a buckle, and the spots of a leopard.
+        solid('#5b3a2a', block, [[-0.04, 0.42, 0.312], [0.075, 0.414, 0.306]], block.body, [0.012, 0.012]), pebble(gold, 0, 0.018, -0.158, 0.12, 0.1, 0.03),
+        ...([[-0.12, 0.16], [0.08, 0.2], [-0.03, 0.29], [0.13, 0.33], [-0.14, 0.36], [0.02, 0.13]] as const).map(([x, y]) => pebble('#5b3a2a', x, y, -0.146, 0.05, 0.04, 0.02)),
+      ],
+      cuffs: [cuff('#5b3a2a', 1.06, 0.034)],
+    },
+  },
 }
 
 /** Hair that would stand out through a hat is worn flat under it. */
