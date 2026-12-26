@@ -92,7 +92,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
 | `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
-| `src/assets/door/soft/` | cây. quả. zombie. cổng và chuông | 10 | 1.119.384 | `node scripts/soft/door.mjs [tên ...]` |
+| `src/assets/door/soft/` | cây. quả. zombie. cổng và chuông | 10 | 1.288.056 | `node scripts/soft/door.mjs [tên ...]` |
 
 - Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
 - Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/cemeterySpiritParts.ts` và `src/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
@@ -307,6 +307,8 @@ Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - [sen.forma](../src/assets/door/forma/sen.forma) → [spec](../src/assets/door/sen.json) → [sen.glb](../src/assets/door/sen.glb): 139.356 byte, 2.656 tam giác, 11 vật liệu. Sen.
 - [zombie.forma](../src/assets/door/forma/zombie.forma) → [spec](../src/assets/door/zombie.json) → [zombie.glb](../src/assets/door/zombie.glb): 544.456 byte, 10.304 tam giác, 34 vật liệu. Zombie thường.
 - [zombie-toc.forma](../src/assets/door/forma/zombie-toc.forma) → [spec](../src/assets/door/zombie-toc.json) → [zombie-toc.glb](../src/assets/door/zombie-toc.glb): 544.452 byte, 10.304 tam giác, 34 vật liệu. Zombie áo đỏ sẫm.
+- [gate.forma](../src/assets/door/forma/gate.forma) → [spec](../src/assets/door/gate.json) → [gate.glb](../src/assets/door/gate.glb): 488.740 byte, 8.426 tam giác, 12 vật liệu. Cổng đá, dùng cho cả hai bên.
+- [bell.forma](../src/assets/door/forma/bell.forma) → [spec](../src/assets/door/bell.json) → [bell.glb](../src/assets/door/bell.glb): 25.080 byte, 424 tam giác, 3 vật liệu. Chuông gọi đợt.
 
 ## Goku R1
 

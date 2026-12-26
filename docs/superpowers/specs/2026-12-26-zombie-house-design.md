@@ -1,6 +1,6 @@
 # Ngôi nhà giữ cổng: thiết kế
 
-Trạng thái: chủ dự án đã duyệt ngày 26/12/2026, cùng bản mẫu. Bản mẫu đi cùng: `2026-12-26-zombie-house-prototype.html`, nguồn trong `2026-12-26-zombie-house-sample/`.
+Trạng thái: chủ dự án đã duyệt ngày 26/12/2026, cùng bản mẫu. Nguồn bản mẫu ở `2026-12-26-zombie-house-sample/` (thêm đuôi `.txt` để không lẫn vào mã của game). Trang đã đóng gói nặng 13 MB nên không đưa vào Git.
 Tài liệu này thay mục 5, 6 và 7 của `2026-12-26-zombie-door-design.md`. Các mục khác của tài liệu đó (thu phục, Sổ bạn, vùng, khi thua) vẫn dùng, trừ chỗ ghi khác dưới đây.
 
 **[Chủ]** là điều chủ dự án đã nói ngày 26/12/2026. **[Đề xuất]** là điều tôi tự chọn, có thể sửa.
