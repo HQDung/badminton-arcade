@@ -11,7 +11,7 @@ import { SubMesh } from '@babylonjs/core/Meshes/subMesh'
 import type { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
-import { sameCells } from './meshCells'
+import { cutScenery, sameCells } from './meshCells'
 import { blockBounds, boxStride, clusterThings, groupBlocks } from './sceneObjects'
 import { hidesAny, pickFading, placeThings, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
 
@@ -256,6 +256,7 @@ export function adoptThings(scene: Scene, meshes: AbstractMesh[], things = group
     if (!material.pluginManager?.getPlugin('SeeThrough')) new SeeThrough(material, false)
     // Freshly loaded meshes do not know their place in the world yet.
     mesh.computeWorldMatrix(true)
+    if (mesh instanceof Mesh) cutScenery(mesh)
     system.adopted.push({ mesh })
   }
   system.sources.push({ meshes, things })
@@ -324,8 +325,8 @@ function makeGhost(system: System, mesh: AbstractMesh, layout?: Layout): Mesh | 
   // walker's own soft shadow would be lost behind them: see `step`.
   ghost.alwaysSelectAsActiveMesh = true
   ghost.freezeWorldMatrix(mesh.computeWorldMatrix(true).clone())
-  // Only the cells round what fades are drawn a second time.
-  if (mesh instanceof Mesh && !mesh.hasThinInstances) sameCells(mesh, ghost, seeThrough.low, seeThrough.high)
+  // Only the cells that hold something fading are drawn a second time.
+  if (mesh instanceof Mesh && !mesh.hasThinInstances) sameCells(mesh, ghost, touchesHidden)
   return ghost
 }
 

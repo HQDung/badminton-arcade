@@ -42,6 +42,7 @@ import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
 import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { makeFarLooks } from './meshCells'
 import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
@@ -471,7 +472,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         if (disposed) return
         dirty = true
         return warmGhosts(scene)
-      }).catch((error) => {
+      }).then(() => { if (!disposed) return makeFarLooks(scene) }).catch((error) => {
         if (!disposed) console.warn('Club decorations unavailable.', error)
       })
     }
