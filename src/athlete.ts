@@ -590,17 +590,12 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     } else if (cosmetics) {
       for (const mesh of ownLimbs) mesh.isVisible = false
     }
-    const coveredElbow = cosmetics && 'coveredElbow' in cosmetics ? cosmetics.coveredElbow as typeof upper.material : undefined
-    if (!gokuOn && coveredElbow) upper.material = offElbow.material = coveredElbow
   }
 
   function setAppearance(next?: Appearance) {
     if (!blockFox || appearance === next) return
     appearance = next
-    if (!awaiting) {
-      dress(next)
-      refreshAppearance()
-    }
+    if (!awaiting) dress(next)
   }
 
   /** While its own model is on the way nobody stands here: the procedural figure is another character, and must not flash by first. */
@@ -608,10 +603,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (awaiting === on) return
     awaiting = on
     for (const node of standIn) node.setEnabled(!on)
-    if (!on && !tun && appearance) {
-      dress(appearance)
-      refreshAppearance()
-    }
+    if (!on && !tun && appearance) dress(appearance)
   }
 
   function dress(next?: Appearance) {
@@ -625,6 +617,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     tallLook = cosmetics !== undefined && !cosmetics.fitted
     const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
     if (headRotation) head?.rotation.copyFrom(headRotation)
+    refreshAppearance()
   }
 
   function setGoku(active: boolean) {
