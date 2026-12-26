@@ -299,6 +299,7 @@ const en = {
     close: 'Close menu',
     onlineNote: 'Online match continues while this menu is open.',
     characterStudio: 'Character Studio',
+    gokuCharacter: 'Play as Goku',
     customize: 'Customize',
     movement: 'Movement',
     swipe: 'Swipe',
@@ -325,6 +326,14 @@ const en = {
     frightsSoft: 'Gentle',
   },
 
+  goku: {
+    title: 'Goku', label: 'Model review', base: 'Base', gold: 'Super Saiyan',
+    turn: 'Drag to rotate', quarter: '¾ view', side: 'Side', reset: 'Reset view',
+    glb: 'GLB', fallback: 'Fallback · GLB unavailable', approved: 'R1 approved',
+    controlsAria: 'Animation controls', transform: 'Transform', transforming: 'Transforming…', play: 'Play', pause: 'Pause',
+    replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
+  },
+
   studio: {
     title: 'Character Studio', close: 'Close Character Studio',
     categoriesAria: 'Character categories',
@@ -332,7 +341,7 @@ const en = {
     optionsAria: (category: string) => `${category} options`, previewAria: 'Character preview',
     previewInstructions: '3D character. Drag to rotate or use the arrow keys.',
     loading: 'Loading preview…', unavailable: '3D preview unavailable', original: 'Club original', custom: 'Custom look',
-    front: 'Front', back: 'Back', zoomOut: 'Zoom out', zoomIn: 'Zoom in', gender: 'Gender', genderNames: { male: 'Male', female: 'Female' },
+    front: 'Front', back: 'Back', zoomOut: 'Zoom out', zoomIn: 'Zoom in', gender: 'Gender', genderNames: { male: 'Male', female: 'Female' }, build: 'Build', buildNames: { classic: 'Classic', tall: 'Tall & big' },
     eyes: 'Eyes', eyeColor: 'Eye color', mouth: 'Mouth', eyebrows: 'Eyebrows', details: 'Details',
     freckles: 'Freckles', moustache: 'Moustache', beard: 'Beard', skinTone: 'Skin tone', style: 'Style',
     hairColor: 'Hair color', primaryColor: 'Primary color', accentColor: 'Accent color', color: 'Color',
@@ -773,8 +782,7 @@ const en = {
       ride: {
         foot: { name: 'On foot', note: 'Hide in the parked jeeps' },
         jeep: { name: 'Old jeep', note: 'Open sides, good views' },
-        buggy: { name: 'Dune buggy', note: 'Outruns every predator' },
-        truck: { name: 'Zebra truck', note: 'Lasts for ages, rhinos bounce' },
+        buggy: { name: 'Dune buggy', note: 'Lasts well, rhinos bounce off it' },
         volt: { name: 'Volt', note: 'Toughest of all, with a tickle shock' },
       },
       good: {

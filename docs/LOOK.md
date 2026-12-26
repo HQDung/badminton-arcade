@@ -1,10 +1,26 @@
 # The Look: how everything in the game is shaped, coloured and checked
 
-This guide is binding for every feature, by any person or agent. `src/look.test.ts` enforces the parts a
-machine can check. If a new prompt or review brings a new rule or formula, add it here in the same change.
+This guide is binding for every feature, by any person or agent. `src/look.test.ts` and `src/lookRules.test.ts`
+enforce the parts a machine can check, in `npm test` and on every pull request. If a new prompt or review brings
+a new rule or formula, add it here in the same change, with a check when a machine can tell.
 
 **The style in one line:** real, smooth shapes in flat colour with one soft shadow tone, in the game's own
 colours. It is inspired by bruno-simon.com, but never uses that site's pink and purple palette.
+
+## 0. Start here: what are you adding?
+
+| You add | It must be | Read | `npm test` stops you when |
+| --- | --- | --- | --- |
+| A person, or a character inside a game | One joined square body with smooth round edges, every old detail kept | 3, "People" | its model has sharp creases, or is on no list |
+| An animal, a fish | Its real smooth shape, one skin | 3, 4 | the same |
+| Scenery, a building, an item, a vehicle | Its real smooth shape; a box only for what is a box in life | 3 | a file gets more boxes; a model has sharp creases or comes from outside `soft/` |
+| A material or a light | `geometry.paint`, the one light, the item's own colours | 2 | a new lit shader appears |
+| A button, a HUD part, a popup, a screen | No frames, pictures before words, both languages | 8 | a new border, `<dialog>`, typed icon or untranslated word appears |
+| A picture of something in the game | Photographed from the model or drawn with curves | 3, 7 | it is drawn as pixels |
+
+A new model file goes on one of the three lists in `src/lookRules.test.ts` (`characters`, `animals`, `things`). The list
+says which rules it follows. The numbers in both test files count what is left of the old style: lower them when you
+replace something, never raise them to get a change through. A green test is not a finished look: section 7 still applies.
 
 ## 1. What the owner decided
 
@@ -12,7 +28,8 @@ colours. It is inspired by bruno-simon.com, but never uses that site's pink and 
 | --- | --- |
 | Smooth means the real shape | A box with rounded edges is still a box. A duck has a breast, a neck and a bill; a bottle is turned; cloth hangs. |
 | Every item counts | Bottles, bolts, petals and birds far away get the same care as characters. |
-| Natural proportions | No square heads, thin necks, pinched limbs or swollen joints. |
+| Natural proportions | No thin necks, pinched limbs or swollen joints. |
+| People are joined blocks | Every person is square and in one piece (section 3, "People"). Scenery, animals and things keep their smooth shapes. |
 | Original colours | Take each colour from the item's existing palette. Do not re-theme. |
 | Nothing else changes | Keep the HUD, menus, controls, camera, layout, sizes and collision. A remodelled item stands where the old one stood. |
 | Match the approved sample | When a picture was approved, port its shapes, proportions and light exactly, and compare side by side. |
@@ -45,6 +62,7 @@ out  = pow(tone, 1 / 2.2)
 
 | Thing | How to make it | Where |
 | --- | --- | --- |
+| Any person's head, hair, shirt or shoe | `solid`, `block`, `band`, `across`, `tuft`, `tile`; bars and turned forms with a square section from `src/squareShapes.ts` | `src/blockShapes.ts` |
 | People in the city | `personPieces`, `headPieces`, `armPieces`, `legPieces`, `torsoPieces`; seated crowd: `fanPieces` | `src/peopleShapes.ts` |
 | Everyday items | an existing item first, else a new function made of `spun`, `bar`, `pebble`, `plate` | `src/itemShapes.ts` |
 | Trees, boats, birds, roofs, bikes | the same, plus `sheetData` for sails, leaves, wings and tiles | `src/sceneryShapes.ts` |
@@ -55,12 +73,39 @@ out  = pow(tone, 1 / 2.2)
 | Vehicles | body, cabin, glass and lamps from distance fields; wheel arches cut out of the body | `scripts/soft/things.mjs` |
 | The primitives | `turnedData`, `loftData`, `eggData`, `ringData`, `rodData`, `drumData`, `placed` | `src/roundShapes.ts` |
 | Building parts, kerbs, slabs | `geometry.box`, which eases its edges; `geometry.prop` picks a rod or a drum when it fits | `src/geometry.ts` |
-| Animals, characters, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `people.mjs`, `dock.mjs` |
+| Animals, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `dock.mjs` |
+| People as model files | the player, the rivals and the umpire from square fields (`scripts/square-solid.mjs`); the singer, the ninja rider, the pier's cooks and anglers from the same pieces as the city's people | `scripts/build-tun.mjs`, `scripts/soft/people.mjs`, `stars.mjs`, `pier.mjs` |
 | Built things as model files | rackets, ship, stage, stalls | `scripts/soft/kit.mjs` |
 | Fish and fishing gear | the Forma source says which parts, where and what colour; `sea.mjs` (creatures) and `gear.mjs` (tools) give each part its real shape | `scripts/soft/fishing.mjs` |
-| Race items, chairs and hats; spirits and ghosts | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
+| Race items and chairs; what a spirit carries (boat, baskets, desk, lanterns) | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
+| Characters inside the games | the six racers (`raceRacerArt.ts`) and their hats (`race.mjs`), the fishing game's angler and corgi (`shore-art.mjs`), the cemetery's spirits and little ghosts (`spirits.mjs`), the duck visitors (`ducks.mjs`): square and joined, as below | `src/games/wheelchair-race/rendering/racers/`, `scripts/soft/` |
 
-Choose by the shape of the real thing:
+### People: square, but one body
+
+The owner chose this build ("khối liền") for every person in the game: players, rivals, umpire, residents, anglers,
+cook, singer, rider and crowds, and for every character inside a game: the wheelchair racers, the fishing game's angler and corgi,
+the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scenery and things a character holds keep their smooth shapes.
+
+- **Pictures follow the models.** When a character changes, take its menu pictures again (`scripts/model-pictures`).
+- **Flat planes, smooth round edges.** A head is a block about 0.46 wide and 0.5 tall with its hair; its edges are round by about 0.065, a body's by 0.05, a limb's by 0.035. Clearly square, but never a sharp crease, a flat bevel, a facet or a step, and never rounded into a ball.
+- **No pixel shapes on a face.** Eyes, lights, cheeks and teeth are plates with round corners (`tile`, `dab`, `plate`), a smile is one curve, a lock of hair ends in a round tip. A normal is shared across every turn below 53 degrees (`crisp`).
+- **One mass, not stacked cubes.** A shirt runs from hem to neck in one skin, a limb bends through its joint, hair is one mass with a few broad locks laid on it. No gaps, steps or loose cubes.
+- **The face:** upright eyes 0.056 by 0.086 with two lights, a small nose, square cheeks, a smile in one curve. From afar only the eyes stay.
+- **Worn things are square too:** hats, glasses, collars, cuffs and hems follow the block under them. Take the place of the eyes from `eyeSpot`.
+- **Every edge runs on.** No saw teeth, no notch, no step, no scrap that sticks out: where two parts meet they share one width and one corner, or one lies clearly inside the other. Cut people's model files as even blocks (`scripts/soft/even.mjs`), not from a thinned field: thinning leaves wavy edges. Marks hug the face under them.
+- **Hair has one colour.** No lighter or darker streak in the fringe. The crown and the hair below it share one width, and the brows stay free of the fringe.
+- **A chest is one stiff block, each arm with its sleeve its own block that turns whole inside it.** Only the elbow bends. No skin is shared between the chest and an arm bone: it dents the shirt and breaks the shoulder when the arm goes up. The free arm passes beside the chest, never through it (`clearChest`).
+- **A skirt follows the thighs** at its sides (`skirtPull`), so a long step does not come through it, and its hem hangs level when standing.
+- **The dressed-up player stands on the club player's own body** (`src/fittedAppearance.ts`): the same big head, short limbs, joints and bones. "Tall & big" (`src/tunBuild.ts`) is that same body on longer, broader bones, never a second figure. A new garment is one more piece on these bones; look at it standing, walking and in a stroke, from the front and the back, in both builds.
+- **No other figure flashes by.** While the player's model loads, nobody stands there (`awaitModel` in `src/athlete.ts`, used by `loadTun`); the procedural fox steps in only when the model fails or takes over six seconds.
+- **The fishing angler's hats are cut for the square head** (`wearPirateHat` in `pirateHat.ts`). A new hat replaces the whole old one, brim and back included.
+- **Style pictures are photographs of the real pieces** (`scripts/model-pictures/styles.html`), never drawn pixel icons. Retake the sheet when a piece changes.
+- **Legs move whole.** Each leg is its own block that turns at the hip, with its round top hidden inside the hips. Never blend trouser skin between hips and leg: a long step pulls it into a wedge. Check every figure in its widest stroke and step, not only standing.
+- **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
+- **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.
+- A stand-in shown until a model file arrives is square as well.
+
+Choose everything else by the shape of the real thing:
 
 - **Turned** (bottle, pot, lamp, tower, wheel hub): one profile with `spun` / `turnedData`. Never stacked cylinders.
 - **Sculpt, do not melt.** Rounding the boxes of a block model gives lumps, not a fish. Read what each part is (belly, tail, claw) and make that thing: one body with a forked tail, a claw with two fingers, a hook with a barb.
@@ -68,7 +113,7 @@ Choose by the shape of the real thing:
 - **Drawn out** (arm, trunk, handle, rope, frame): a tube through points with changing radius, `bar` / `loftData`. Join tubes inside each other.
 - **Full** (fruit, head, stone, leaf mass): `pebble` / `eggData`; overlap several for a crown.
 - **Thin** (sail, wing, awning, petal, roof tile): `sheetData` with a real curve and a little thickness.
-- **Alive** (animal, person): one continuous skin. Do not leave seams between head, neck and body.
+- **Alive** (animal): one continuous skin. Do not leave seams between head, neck and body.
 - **Worn or printed** (stripe, badge, pocket, zip, window of a car): laid on the body's own surface, never a flat plate beside it.
   In code take the body's rings and lift the detail `0.004` off them; in `scripts/soft` cut it from the body's field with `patch`.
 - **Built** (counter, step, wall): a box with eased edges is right, and its posts, rails and handles are round.
@@ -119,6 +164,13 @@ node scripts/soft/animals.mjs
   (4 below 2 cm, 6 below 4.5 cm, 8 below 9 cm, 10 below 20 cm, 14 below 45 cm). Characters and things held in the hand are built outside it.
 - A big merged scene goes through `cutIntoCells(mesh)` (`src/meshCells.ts`): the camera then skips the cells behind it, and pieces
   under 12 cm past 18 m, under 35 cm past 38 m and under 1 m past 95 m. Lay the pieces one after another, as `geometry.item` and the batches do.
+  Loaded and merged scenery above 3,000 triangles is cut by itself when it goes through `adoptThings` (`cutScenery`), if it stands still,
+  is opaque and is one mesh.
+- Cut scenery and the figures given to `thinAfar` get far looks by themselves (`makeFarLooks`, worked out in a worker after loading): fewer
+  triangles over the same corners, drawn only from where they are less than a pixel off (`farErrors`, `farFrom` in `src/meshCells.hot.ts`).
+  Do not hand-make a rougher copy of a thing for this.
+- Shadows of what stands still are drawn once and kept (`src/stillShadows.ts`). Give people, animals and anything else that bends or walks to
+  `addMover` in `src/walkway.ts`; a still thing that is touched in every frame makes all shadows be drawn anew.
 - Crowds, sea life and other far groups are switched off when the walker is too far to make them out.
 - A wood of hundreds of plants has two forms: the whole plant within 32 m, and `forTheWorld(make, true)` beyond it, a stand-in with
   the same outline and colours and about a third of the triangles (`src/safariStage.ts`).
@@ -147,7 +199,23 @@ such as `scripts/soft/shore-art.mjs`), two tones with the lit side towards the s
 Define each part once and pose it, so that a face or a hand looks the same in every picture.
 A new tail, trunk, wheel or other loose part is checked where the game puts it, not only in its own file.
 
-## 8. Mistakes already made here
+## 8. Screens: HUD, buttons and popups
+
+The owner chose "no frames" for the HUD and for every popup. The code is `src/hud.css`; its first lines draw the layout.
+
+- **No frames.** No card, border, bevel or box shadow behind a picture or a number. White drawings with a soft navy shadow lie straight on the scene. Only a thing to press may have a see-through navy disc.
+- **One popup.** Every popup is `Sheet` (`src/Sheet.tsx`): the whole screen turns soft and plum, and the content lies on it. Never a new `<dialog>` or a floating panel.
+- **One main action.** One coral button at most, the rest are words. Gold is for Xu and streaks. Take colours from the `--w-` and `--m-` variables of `hud.css`.
+- **Even spacing:** steps of 8, 16, 24 and 32, side margin 24, a row 64 tall, anything to press at least 44 by 44. A new arrangement needs its spacing thought through, not only its colours.
+- **Little text.** A picture, a movement or a light says it first. Words for screen readers stay in `aria-label`. Every word is in `src/i18n.ts` and `src/i18n.vi.ts`.
+- **Icons are curves** from `src/icons.tsx` and `src/actionIcons.tsx`, never emoji or font characters.
+- **Adding never takes away.** Keep every control, the joystick, the map, the wallet and mouse look as they are. If a mode seems to need a cleaner screen, ask the owner first. Small round buttons carry no key letters.
+- **No blur over the running game.** `backdrop-filter` only on an open popup: on the HUD it would blur the canvas in every frame.
+- **Show a mock-up first** when a screen changes its arrangement, then build exactly what was approved.
+- **Names:** nothing new is named "Bình Minh". Use a plain name.
+- Not yet in this style: the fishing game's own screens and parts of `src/style.css`. Their counts are in `src/lookRules.test.ts`.
+
+## 9. Mistakes already made here
 
 | Mistake | Do this instead |
 | --- | --- |
@@ -159,6 +227,8 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 | Fell back on a box because the item was small | Small things are seen close up too |
 | A detail hung in the air or cut through a sleeve | Lay it on the body's own surface (section 3) |
 | The whole world was drawn in every frame, 2.4 million triangles | `forTheWorld`, `cutIntoCells`, and count again after adding scenery |
+| A far look lost the stripes of a lifebuoy and the bars of a window: thin things sank into what is behind them | A piece may be off by no more than a share of its thinnest side (`thinShare` in `src/farShape.ts`). Compare far looks with the full ones pixel by pixel, then zoom in on the differences |
+| Shadows cost as many triangles in every frame as the picture | Keep the still ones (`src/stillShadows.ts`) |
 | The safari's plants were drawn while the player stood in town, 5 million triangles | Switch far things off where they are made, and count from every area |
 | Seats and a ray's wings stood on edge | `loftData` rings are `[x, y, z, wide, deep]`: `wide` is along x for a tube that starts up or forward, along z for one that starts sideways (then `deep` is along y) |
 | A single NaN in a fin threw a whole surface out of place | `Math.max(0, ...)` under every fractional power; model scripts refuse numbers that are not finite |
@@ -198,6 +268,13 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - `src/buildingShapes.ts` has the parts: `sash` and `pane` (window), `shutters`, `doorLeaf`, `balcony`, `column`, `cornice`, `downpipe`, `counter`, `tableTop`, `plankBench`, `bookcase`, `noticeBoard`, `till`. Look there before drawing a new one.
 - No wall that can be seen stays blank: every side of a house gets windows, a band and a rain pipe, not only the front.
 - What runs in a curve (stands, kerbs, a pond's rim) is one `bar` along the curve, never a row of straight pieces.
+- One paving in one place. A street, a forecourt and a floor meet edge to edge; never lay a second coloured plate, grid or outline over a
+  street that is already there. The way to the race gate is the city's own street and nothing else.
+- The race area carries no boards, banners or screens (owner, 2026-12-26). The gate is known by its shape and light; the chequered
+  finish gantry stays, because it marks the line.
+- The race stands wear the colours of the track and its gate (owner, 2026-12-26): navy risers and rim, white seats, columns,
+  canopy and lamps, dark steel masts. New things in the race area take from these and the gate's cyan, not the city's sandstone.
+  The round floor is outlined in glowing cyan, as lines laid on it and never as a second plate.
 - A floor's top is level with the feet (y about 0.02). A thicker floor swallows shoes, mats and table legs.
 - `src/stadiumShapes.ts` has the arena's parts: `runData` (a moulding, step or sill from its profile), `archBay`, `standStep`, `aisleStep`, `stonePier`, `pilaster`, `balconyFront`, `courtWall`, `lampBank`. An opening in a wall ends in a round arch with a ring and a keystone, never in stepped blocks.
 - Two walls that meet share one round pier at their corner. A rail that turns gets a post at each turn.

@@ -31,13 +31,15 @@ const boxCalls = (text: string) => {
   return text.match(calls())?.length ?? 0
 }
 
+// People are joined blocks by the owner's choice (docs/LOOK.md, "People"): their worn blocks are the real shape, not boxes left over.
+const people = ['blockShapes.ts', 'squareShapes.ts', 'peopleShapes.ts', 'playerShapes.ts', 'games/wheelchair-race/rendering/racers/raceRacerArt.ts']
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
 const boxes: Record<string, number> = {
   'cemeteryDeepScenery.ts': 15,
   'cemeteryGhostParts.ts': 53,
   'cemeteryScenery.ts': 40,
   'cemeterySpiritParts.ts': 151,
-  'city.ts': 56,
+  'city.ts': 50,
   'cityGround.ts': 36,
   'cityPlan.ts': 5,
   'cityScenery.ts': 20,
@@ -65,6 +67,7 @@ const shapes: [string, readonly Piece[]][] = [
 describe('the look (docs/LOOK.md)', () => {
   it('adds no boxes where a real shape belongs', () => {
     for (const { file, text } of sources) {
+      if (people.includes(file)) continue
       const count = boxCalls(text)
       if (process.env.BOXES) { if (count > 4) process.stderr.write(`${file} ${count}\n`) } else if (count > 4) expect(count, `${file}: use itemShapes, sceneryShapes or peopleShapes instead of more boxes`).toBeLessThanOrEqual(boxes[file] ?? 4)
     }

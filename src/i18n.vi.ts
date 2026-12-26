@@ -246,6 +246,7 @@ export const vi: Copy = {
     close: 'Đóng menu',
     onlineNote: 'Trận trực tuyến vẫn tiếp tục khi menu này đang mở.',
     characterStudio: 'Studio nhân vật',
+    gokuCharacter: 'Chơi Goku',
     customize: 'Tùy chỉnh',
     movement: 'Điều khiển',
     swipe: 'Vuốt',
@@ -272,6 +273,14 @@ export const vi: Copy = {
     frightsSoft: 'Nhẹ',
   },
 
+  goku: {
+    title: 'Goku', label: 'Duyệt mô hình', base: 'Thường', gold: 'Super Saiyan',
+    turn: 'Kéo để xoay', quarter: 'Góc ¾', side: 'Ngang', reset: 'Đặt lại góc',
+    glb: 'GLB', fallback: 'Bản dự phòng · lỗi GLB', approved: 'Đã duyệt R1',
+    controlsAria: 'Điều khiển hoạt cảnh', transform: 'Biến hình', transforming: 'Đang biến hình…', play: 'Phát', pause: 'Tạm dừng',
+    replay: 'Phát lại', resetPose: 'Đặt lại', reduced: 'Giảm chuyển động',
+  },
+
   studio: {
     title: 'Studio nhân vật', close: 'Đóng Studio nhân vật',
     categoriesAria: 'Danh mục nhân vật',
@@ -279,7 +288,7 @@ export const vi: Copy = {
     optionsAria: (category: string) => `Tùy chọn ${category.toLowerCase()}`, previewAria: 'Xem trước nhân vật',
     previewInstructions: 'Nhân vật 3D. Kéo để xoay hoặc dùng phím mũi tên.',
     loading: 'Đang tải bản xem trước…', unavailable: 'Không thể xem trước 3D', original: 'Nhân vật câu lạc bộ', custom: 'Ngoại hình tùy chỉnh',
-    front: 'Trước', back: 'Sau', zoomOut: 'Thu nhỏ', zoomIn: 'Phóng to', gender: 'Giới tính', genderNames: { male: 'Nam', female: 'Nữ' },
+    front: 'Trước', back: 'Sau', zoomOut: 'Thu nhỏ', zoomIn: 'Phóng to', gender: 'Giới tính', genderNames: { male: 'Nam', female: 'Nữ' }, build: 'Vóc dáng', buildNames: { classic: 'Gốc', tall: 'Cao to' },
     eyes: 'Mắt', eyeColor: 'Màu mắt', mouth: 'Miệng', eyebrows: 'Lông mày', details: 'Chi tiết',
     freckles: 'Tàn nhang', moustache: 'Ria mép', beard: 'Râu', skinTone: 'Tông da', style: 'Kiểu',
     hairColor: 'Màu tóc', primaryColor: 'Màu chính', accentColor: 'Màu nhấn', color: 'Màu sắc',
@@ -715,8 +724,7 @@ export const vi: Copy = {
       ride: {
         foot: { name: 'Đi bộ', note: 'Trốn nhờ xe đậu ven đường' },
         jeep: { name: 'Jeep cũ', note: 'Thoáng, dễ ngắm thú' },
-        buggy: { name: 'Xe địa hình', note: 'Chạy nhanh hơn mọi thú dữ' },
-        truck: { name: 'Xe bọc thép', note: 'Thép dày, rất bền, húc không lay' },
+        buggy: { name: 'Xe địa hình', note: 'Bền, bị húc không lay' },
         volt: { name: 'Xe điện Volt', note: 'Bền nhất, lại chích điện cù lét thú' },
       },
       good: {

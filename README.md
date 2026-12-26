@@ -30,6 +30,7 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
 |---|---|---|
 | Ngôn ngữ | TypeScript `^6.0.3` (`strict: true`, target `ES2022`) | Toàn bộ logic gameplay, scene 3D và UI |
 | 3D Engine | `@babylonjs/core` `^9.38.0`, `@babylonjs/loaders` `^9.38.0` | Render WebGL (import tree-shaken theo từng module), tải GLB/glTF |
+| Far looks | `meshoptimizer` `^1.3.0` (MIT) | Giảm tam giác cho cảnh ở xa trong worker, sai số dưới một điểm ảnh |
 | Sunset Catch | Forma 0.4.2, Babylon.js, WebGL2, Canvas 2D, Web Audio | Model trực giao, ánh sáng dưới nước, ghép lớp hình ảnh và âm thanh theo sự kiện |
 | UI Overlay | React `^19.3.1`, React DOM `^19.3.1` | HUD điểm số, hướng dẫn nhịp đánh, tap zones, kết quả, cài đặt |
 | Build & Dev | Vite `^8.4.0` | Dev server, HMR, đóng gói static bundle (`dist/`) |

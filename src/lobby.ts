@@ -42,9 +42,11 @@ import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
 import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { makeFarLooks } from './meshCells'
 import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
+import { tripRoute } from './streetTrip'
 import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
 import type { SafariStage } from './safariStage'
 import { cars as safariCars } from './safariKinds'
@@ -470,7 +472,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         if (disposed) return
         dirty = true
         return warmGhosts(scene)
-      }).catch((error) => {
+      }).then(() => { if (!disposed) return makeFarLooks(scene) }).catch((error) => {
         if (!disposed) console.warn('Club decorations unavailable.', error)
       })
     }
@@ -1299,6 +1301,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (onDeckNow && !reduceShipMotion) dirty = true
     }
     localMoving = walking
+    if (athlete.goku()?.active) {
+      walkPose(distance, walking)
+      dirty = true
+    }
     if (stepClubAvatars(club, frameDt, now)) dirty = true
     if(animate(local,now,walking,null,frameDt))dirty=true
     if(peer&&remote){animate(peer,now,false,remote,frameDt);dirty=true}
@@ -1351,7 +1357,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return
     }
     skipIntro()
-    move(target.x, target.z)
+    // On foot along the streets, just as the map shows it.
+    move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
@@ -1378,6 +1385,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     localLook = encodeAppearance(appearance)
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
+    backMount.setEnabled(athlete.goku()?.active !== true)
     showWalker()
     dirty = true
   }
@@ -1539,6 +1547,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    setGoku(active: boolean) {
+      athlete.setGoku(active)
+      backMount.setEnabled(!active)
+      showWalker()
+      dirty = true
+    },
+    setGokuForm(form: 'base' | 'gold') { athlete.setGokuForm(form) },
+    setGokuReduced(reduced: boolean) { athlete.setGokuReduced(reduced) },
+    startGokuTransform(now: number) { athlete.startGokuTransform(now); dirty = true },
+    goku: () => athlete.goku(),
+    gokuState: () => athlete.gokuState(),
     setConcertShowMode(mode: 'show' | 'idle') {
       concertShowMode = mode
       walkway?.setConcertShowMode(mode)

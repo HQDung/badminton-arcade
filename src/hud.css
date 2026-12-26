@@ -657,10 +657,9 @@
 .arcade .safari-car-left { flex-direction: row; gap: 4px; }
 .arcade .safari-car-left i { width: 12px; height: 12px; border-radius: 50%; background: #1d2b4a99; }
 .arcade .safari-car-left i[data-on="true"] { background: #ffc53d; }
-.arcade .safari-car :is(b, kbd), .arcade .safari-found b { font: 800 19px/1 var(--w-font); }
+.arcade .safari-car b, .arcade .safari-found b { font: 800 19px/1 var(--w-font); }
 .arcade .safari-car button { width: 40px; height: 40px; border-radius: 50%; background: var(--w-disc); color: #fff; }
 .arcade .safari-car button[data-yes] { background: var(--w-coral); color: #fff; }
-.arcade .safari-car kbd { font-size: 11px; opacity: 1; }
 .arcade .safari-found img { width: 48px; height: 48px; }
 .arcade .safari-found[data-rare="true"] { color: var(--w-gold); }
 
@@ -1129,6 +1128,16 @@
 .arcade .sheet .safari-rides label:has(:checked) { outline: none; background: none; opacity: 1; }
 .arcade .sheet .safari-rides label:has(:focus-visible) { outline: 3px solid var(--w-sky); outline-offset: 4px; }
 .arcade .sheet .safari-rides label:has(:checked) img { scale: 1.06; }
+.arcade .sheet .safari-traits { display: flex; gap: 8px; color: #fff; }
+.arcade .sheet .safari-traits i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--m-fill); }
+.arcade .sheet .safari-traits svg { width: 22px; height: 22px; overflow: visible; }
+.arcade .sheet .safari-traits [data-trait="shock"] { color: var(--m-gold); }
+@media (prefers-reduced-motion: no-preference) {
+  .arcade .sheet :checked ~ .safari-traits [data-move] { animation: trait-nudge 1.1s ease-in-out infinite alternate; }
+  .arcade .sheet :checked ~ .safari-traits [data-trait="shock"] [data-move] { animation: trait-flash 0.9s steps(1) infinite; }
+}
+@keyframes trait-nudge { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+@keyframes trait-flash { 0%, 60%, 80% { opacity: 1; } 50%, 70% { opacity: 0.25; } }
 .arcade .sheet.safari-desk em,
 .arcade .sheet .safari-rides label[data-using] em { justify-self: start; padding: 0; background: none; color: #fff; font: 700 18px/1 var(--w-font); }
 .arcade .sheet .safari-rides label[data-using] em { color: var(--w-mint); }

@@ -450,9 +450,6 @@ export const cityProps = {
   flag: around(-73.9, 33.4, 0.16, 0.16),
   fountain: around(-71, festivalZ, 1.55, 1.55),
   noticeBoard: around(-66.6, 33.1, 1.15, 0.22),
-  // Scoreboard and prize board on the forecourt, either side of the main gate.
-  scoreboard: around(-60.4, 39.2, 1.35, 0.12),
-  prizeBoard: around(-49.6, 39.2, 1.3, 0.12),
   // Main gate on the south side of the arena, square-on to the main
   // street: walkers turn 90 degrees north off the street and enter
   // straight through it.
@@ -575,7 +572,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids,
+  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,

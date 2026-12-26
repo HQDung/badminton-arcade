@@ -7,7 +7,7 @@ import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { ActionIcon } from './actionIcons'
-import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
+import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, owedForOldCars, passStorageKey, readMet, readPass, rideBars, rideTraits, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId, type RideTrait } from './safariKinds'
 import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
 import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
@@ -18,7 +18,6 @@ const shopPictures: Record<RideId | GoodId, string> = {
   foot: new URL('./assets/safari/shop/foot.webp', import.meta.url).href,
   jeep: new URL('./assets/safari/shop/jeep.webp', import.meta.url).href,
   buggy: new URL('./assets/safari/shop/buggy.webp', import.meta.url).href,
-  truck: new URL('./assets/safari/shop/truck.webp', import.meta.url).href,
   volt: new URL('./assets/safari/shop/volt.webp', import.meta.url).href,
   fruit: new URL('./assets/safari/shop/fruit.webp', import.meta.url).href,
   fish: new URL('./assets/safari/shop/fish.webp', import.meta.url).href,
@@ -47,6 +46,16 @@ const art = {
   shoes: line(<path d="M3 7v9.5h18c0-3-2.5-3.6-5-4.4-2.6-.9-3.6-3-4.6-5.1-2 1.6-5.4 1.6-8.4 0zM3 19.5h18M12.5 9.5l-1.8 1M14.2 11.4l-1.6 1.2" />),
   bag: line(<path d="M8.5 9C5 11.5 3.8 14.5 3.8 17c0 3 2.7 4 8.2 4s8.2-1 8.2-4c0-2.5-1.2-5.5-4.7-8M7.5 9h9M9 9L7.3 4.3l2.5 1.2L12 3.8l2.2 1.7 2.5-1.2L15 9" />),
   map: line(<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />),
+}
+
+// What a ride can do, moving a little on the one that is picked: grass to hide in, a wide view, a burst of speed
+// while a key is held, a horn that bounces off, a shock.
+const traitArt: Record<RideTrait, ReactNode> = {
+  hide: line(<><path d="M9 12.5V11a3 3 0 0 1 6 0v1.5" /><path d="M10.6 10.6v.1M13.4 10.6v.1" strokeWidth="2.2" /><path data-move d="M3 20c0-3 .5-5 2-7 .6 2 1 3.5 1.5 5C7 16 8 14.5 9.5 13.5c0 2 .5 3.5 1.2 4.5.7-1.5 1.8-3 3.3-4 .2 1.7.5 3 1.2 4.2.8-2 1.8-3.7 3.6-5.2.8 2 1.7 4 2.2 7z" /></>),
+  view: line(<><path d="M2.5 12c2.5-4.5 5.7-6.5 9.5-6.5s7 2 9.5 6.5c-2.5 4.5-5.7 6.5-9.5 6.5S5 16.5 2.5 12z" /><circle data-move cx="12" cy="12" r="3" fill="currentColor" /></>),
+  rush: line(<><path data-move d="M12.5 5l7 7-7 7M5.5 5l7 7-7 7" strokeWidth="2.6" /></>),
+  steady: line(<><path d="M14.5 4l6.5 2.3c0 6.5-2.2 10.5-6.5 13.2C10.2 16.8 8 12.8 8 6.3z" fill="currentColor" /><path data-move d="M2.5 6.5l2.8 1.7M1.8 12.5h3.5M3.5 18.5l2.7-2" strokeWidth="2.2" /></>),
+  shock: line(<><path data-move d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="currentColor" /></>),
 }
 
 const wrenchArt = line(<path d="M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.3 4.8L8 17.5a2 2 0 0 1-3-3l8.3-8z" />)
@@ -130,7 +139,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onPill, keyTaken, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -138,6 +147,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   desktop: boolean
   wallet: Wallet
   onSpend: (xu: number) => void
+  onRefund: (xu: number) => void
   // Told when getting in or out of a car takes the place of the App's action button.
   onPill: (taken: boolean) => void
   // Keys the player has given to walking or the city's own actions.
@@ -165,6 +175,16 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     setPass(next)
     try { localStorage.setItem(passStorageKey, JSON.stringify(next)) } catch { /* the pass lasts this visit only */ }
   }
+
+  // Pays back a car bought twice under two names. The pass is saved first: if that fails, nothing is paid, or it would be paid again each visit.
+  useEffect(() => {
+    try {
+      const owed = owedForOldCars(localStorage.getItem(passStorageKey))
+      if (!owed) return
+      localStorage.setItem(passStorageKey, JSON.stringify(passNow.current))
+      onRefund(owed)
+    } catch { /* tried again next time */ }
+  }, [])
 
   // Hands a newly built island what the visitor already has, once. Never after they
   // have bought something there, or it would take them out of their car again.
@@ -391,7 +411,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       )}
       <div className="safari-notes">
         {view.car && (
-          <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} desktop={desktop} onAnswer={answer} text={text} />
+          <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} onAnswer={answer} text={text} />
         )}
         {found && active && (
           <div key={found} className="safari-found" data-rare={animalKinds[found].rare} role="status">
@@ -407,12 +427,11 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
 }
 
 // One slim bar for everything about cars: the one the visitor is in and how whole it is,
-// another one close by to swap for, and the way to one once it has broken down.
-export function CarBar({ note, offer, offerLeft, desktop, onAnswer, text }: {
+// a better one close by to swap for, and the way to one once it has broken down.
+export function CarBar({ note, offer, offerLeft, onAnswer, text }: {
   note: Note
   offer: CarState['id'] | ''
   offerLeft: number
-  desktop: boolean
   onAnswer: (yes: boolean) => void
   text: Copy
 }) {
@@ -438,12 +457,10 @@ export function CarBar({ note, offer, offerLeft, desktop, onAnswer, text }: {
         <>
           <button type="button" data-yes aria-label={swap} aria-keyshortcuts="Y" onClick={() => onAnswer(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></svg>
-            {desktop && <kbd aria-hidden="true">Y</kbd>}
           </button>
           {picture(offer as CarState['id'], offerLeft)}
           <button type="button" aria-label={copy.stay} aria-keyshortcuts="X" onClick={() => onAnswer(false)}>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            {desktop && <kbd aria-hidden="true">X</kbd>}
           </button>
         </>
       )}
@@ -490,7 +507,7 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
             <em>{inside && id === pass.ride ? <><CheckIcon /> {copy.using}</> : id === 'foot' ? copy.free : pass.cars.includes(id) ? copy.owned : <><CoinIcon /> {cars[id].cost}</>}</em>
             {bar(copy.speed, speedArt, rideBars[id][0])}
             {bar(copy.safety, shieldArt, rideBars[id][1])}
-            <small>{copy.ride[id].note}</small>
+            <span className="safari-traits" role="img" aria-label={copy.ride[id].note} title={copy.ride[id].note}>{rideTraits[id].map((trait) => <i key={trait} data-trait={trait}>{traitArt[trait]}</i>)}</span>
           </label>
         ))}
       </div>

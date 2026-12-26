@@ -43,6 +43,11 @@ export const onSheet = ({ x, z }: Point): { x: number; y: number } => (x >= west
   x: along(across, westEnd) + (westEnd - x) * westScale,
   y: along(down, safariMiddleZ) - (z - safariMiddleZ) * westScale,
 })
+// The other way round, for the city's own part of the sheet.
+export const onGround = ({ x, y }: { x: number; y: number }): Point => {
+  const flip = (knots: readonly Knot[]): Knot[] => knots.map(([world, sheet]): Knot => [sheet, world]).sort((a, b) => a[0] - b[0])
+  return { x: along(flip(across), x), z: along(flip(down), y) }
+}
 const farCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z1 })
 const nearCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z0 })
 // With a strip of sea below the cemetery.
@@ -126,15 +131,15 @@ export const lanes: readonly Line[] = [
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
-const roads: readonly Line[] = [
-  ...lanes, [498, 302, 498, 326],
+const streets: readonly Line[] = [
   [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
   [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 215, 170, street],
 ]
+const roads: readonly Line[] = [...lanes, [498, 302, 498, 326], ...streets]
 const between = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b))
-const nearestOn = ({ x, y }: Spot): Spot => {
+const nearestOn = ({ x, y }: Spot, lines = roads): Spot => {
   let best = { x, y }, far = Infinity
-  for (const [x0, y0, x1, y1] of roads) {
+  for (const [x0, y0, x1, y1] of lines) {
     const p = { x: between(x, x0, x1), y: between(y, y0, y1) }
     const d = Math.hypot(p.x - x, p.y - y)
     if (d < far) { best = p; far = d }
@@ -154,7 +159,12 @@ export function streetWay(from: Spot, to: Place): Spot[] {
   const goal = wayEnd(to)
   // The fishing wharf is as far south, but across the water from it.
   if (to.id === 'nghia-trang' && from.y > goal.y && from.x > onSheet({ x: cemeteryIsland.x1, z: 0 }).x) return [from]
-  const spots: Spot[] = [nearestOn(from), nearestOn(goal)]
+  return [from, ...alongRoads(nearestOn(from), nearestOn(goal)), goal]
+}
+
+// The shortest way between two points on the roads, with a spot at every turn.
+function alongRoads(from: Spot, to: Spot): Spot[] {
+  const spots: Spot[] = [from, to]
   const add = (x: number, y: number) => { if (!spots.some((s) => s.x === x && s.y === y)) spots.push({ x, y }) }
   for (const a of roads) {
     add(a[0], a[1]); add(a[2], a[3])
@@ -174,7 +184,48 @@ export function streetWay(from: Spot, to: Place): Spot[] {
       if (d < cost[j] && joined(spots[i], spots[j])) { cost[j] = d; back[j] = i }
     }
   }
-  const way: Spot[] = [goal]
+  const way: Spot[] = []
   for (let i = 1; i >= 0; i = back[i]) way.unshift(spots[i])
-  return [from, ...way]
+  return way
+}
+
+// Where one turns off the street for a point at a place, in the world: straight
+// out from it, but at the race gate, the nursing-home door and the cemetery bridge.
+function turnOff({ id, mark }: Place, point: Point): Point {
+  if (id === 'race') return { x: -55, z: 29.5 }
+  if (id === 'nursing') return onGround({ x: 433, y: 302 })
+  if (id === 'nghia-trang') return cityArrival(id)
+  const lane = lanes.find(([x, y]) => x === mark.x && y === mark.y + 13)
+  const y = lane ? lane[3] : street
+  const line = id === 'fish' ? streets.find(([x0, , x1, y1]) => x0 === x1 && x0 === mark.x && y1 === y)! : streets.find(([, y0, , y1]) => y0 === y && y1 === y)!
+  const { x } = onSheet(point)
+  return onGround({ x: between(x, line[0], line[2]), y })
+}
+
+const placeIds = [...places.map(({ id }) => id), ...places.flatMap(({ inside = [] }) => inside)]
+const placeAt = ({ x, z }: Point) => {
+  const id = placeIds.find((id) => { const p = placePoint(id); return Math.hypot(p.x - x, p.z - z) < 0.01 })
+  return id && (places.find((place) => place.id === id) ?? placeOfStop(id as CityStop))
+}
+
+// The street corners a walk to a place on the map goes by, in the world: the same
+// streets its way is drawn along. None for a point that is on no map, or for a few steps.
+export function streetCorners(from: Point, to: Point): Point[] {
+  const goal = placeAt(to)
+  if (!goal || Math.hypot(from.x - to.x, from.z - to.z) < 14 || (goal.id === 'court' && from.x > -18 && from.z < 20)) return []
+  const here = onSheet(from)
+  const near = onGround(nearestOn(here, streets))
+  const start = from.x >= westEnd && Math.hypot(near.x - from.x, near.z - from.z) < 4 ? near : turnOff(nearestPlace(from), from)
+  const end = turnOff(goal, to)
+  // The turns of the very way the map draws, from crossing to crossing.
+  const turns = streetWay(here, goal).slice(1, -1).filter(({ x, y }) => (
+    streets.some((s) => s[0] === s[2] && s[0] === x && between(y, s[1], s[3]) === y) && streets.some((s) => s[1] === s[3] && s[1] === y && between(x, s[0], s[2]) === x)
+  )).map(onGround)
+  // No running past a door and back.
+  const way = [start, ...turns, end]
+  for (let i = 1; i < way.length - 1;) {
+    const [a, b, c] = way.slice(i - 1, i + 2)
+    if (Math.abs(a.x - b.x) + Math.abs(b.x - c.x) < 1.5 || Math.abs(a.z - b.z) + Math.abs(b.z - c.z) < 1.5) { way.splice(i, 1); i = Math.max(1, i - 1) } else i++
+  }
+  return way
 }

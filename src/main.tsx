@@ -1,14 +1,23 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { fishingStore, webStorage } from './games/sunset-catch'
+import { copyFor, loadCopy, localeStorageKey, readLocale } from './i18n'
 import './style.css'
 import './hud.css'
 
 const root = createRoot(document.getElementById('root')!)
 
-// Wheelchair Race — Neon Circuit, Phase 0 concept review stage. It is a
-// separate screen so approving or rejecting the concept never touches the game.
-if (new URLSearchParams(location.search).get('neon') === 'concept') {
+// Studio links may be opened through a host redirect that drops the query.
+const query = new URLSearchParams(location.search)
+if (query.get('preview') === 'goku' || location.hash === '#preview=goku') {
+  let locale = readLocale(null)
+  try { locale = readLocale(localStorage.getItem(localeStorageKey)) } catch { /* Private storage */ }
+  root.render(<p role="status">{copyFor.en.studio.loading}</p>)
+  void Promise.all([import('./GokuPreview'), loadCopy(locale)]).then(([{ GokuPreview }, text]) => {
+    document.documentElement.lang = locale
+    root.render(<GokuPreview text={text} />)
+  }).catch(() => root.render(<p role="alert">{copyFor[locale].studio.unavailable}</p>))
+} else if (query.get('neon') === 'concept') {
   void import('./games/wheelchair-race').then(({ loadNeonConcept }) => loadNeonConcept()).then(({ NeonConcept }) => root.render(<NeonConcept />)).catch(() => {
     root.render(<p>3D preview unavailable</p>)
   })

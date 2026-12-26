@@ -271,7 +271,7 @@ export function strike(safari: Safari, a: Animal, car: CarState | null, dx: numb
       if (d < (car ? 2.9 : 1.7)) {
         rest(a, 7)
         if (!car) return caught
-        car.whirl = car.id === 'truck' ? 0 : a.index % 2 ? 3 : -3
+        car.whirl = car.id === 'buggy' ? 0 : a.index % 2 ? 3 : -3
         return crash
       }
       if (t < charge && dash(a, 14 * dt)) {

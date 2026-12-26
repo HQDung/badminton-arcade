@@ -164,7 +164,5 @@
   .studio-camera { bottom: 6px; }
 }
 .character-studio .studio-style { display: grid; place-items: center; align-content: center; gap: 4px; padding: 4px 3px; }
-.studio-thumbnail { display: block; width: 14px; height: 10px; color: var(--studio-dim); }
-.studio-thumbnail i { display: block; width: 2px; height: 2px; }
-.studio-style[aria-pressed="true"] .studio-thumbnail { color: var(--studio-accent); }
+.studio-thumbnail { display: block; width: 48px; height: 48px; background-repeat: no-repeat; }
 .studio-note { color: var(--studio-dim); font-size: .78rem; line-height: 1.4; margin: 0 0 12px; }

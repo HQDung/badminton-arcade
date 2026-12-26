@@ -1,6 +1,7 @@
 // Draws the pictures of the fishing pier: the shore, the angler in each pose, the corgi, the
 // fish for when no 3D is there, and the crab. Run: node scripts/soft/shore-art.mjs
-// Everything is curves in two tones, lit from the right where the sun is. No outlines, no steps.
+// Scenery is curves in two tones; the angler and the corgi are square, joined masses with worn corners
+// (docs/LOOK.md, People). All lit from the right where the sun is. No outlines, no steps.
 // The palm (264, 93), the reel (264, 99) and the boards (y 120) are where the game expects them.
 import { writeFileSync, mkdirSync } from 'node:fs'
 const out = new URL('../../src/assets/fishing/flat/', import.meta.url)
@@ -13,63 +14,73 @@ const group = (inside, more) => `<g ${more}>${inside}</g>`
 const clip = (id, shape, inside) => `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${inside}</g>`
 const save = (name, w, h, box, body) => writeFileSync(new URL(name, out), `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${body}</svg>\n`)
 
+/** A flat plane through its corners, each rounded a good deal more than `r`, so that no corner is sharp. */
+const plane = (fill, points, r = 1.3, more = '') => {
+  const n = points.length, at = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(r * 1.7, l * 0.45) / l; return `${+(a[0] + (b[0] - a[0]) * k).toFixed(2)} ${+(a[1] + (b[1] - a[1]) * k).toFixed(2)}` }
+  return p(fill, points.map((q, i) => `${i ? 'L' : 'M'}${at(q, points[(i + n - 1) % n])} Q${q[0]} ${q[1]} ${at(q, points[(i + 1) % n])}`).join('') + 'Z', more)
+}
+const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+const slab = (fill, x, y, w, h, r) => plane(fill, box(x, y, w, h), r)
+
 const ink = '#30243f', teal = '#40d1b1', tealDark = '#167078', skin = '#ffbd86', skinLit = '#ffdf98', skinDark = '#e89c68'
 const hair = '#63364b', straw = '#ffe288', strawDark = '#e9a94b', orange = '#ff9261', cream = '#fff4c9'
 
 // --- The angler ---------------------------------------------------------------------------
-const leg = (x) => p('#463653', `M${x} 104 h12 l-.6 12 q-5.4 1.6 -10.8 0z`) + p('#5a4869', `M${x + 7} 104 h5 l-.6 12 q-2.2 .8 -4 .9z`)
-  + p(cream, `M${x - .4} 120 q-.6 -5.4 4.6 -5.6 q4.2 0 5.4 2.2 q4.4 .4 4.6 3.4z`) + p('#d9b98c', `M${x - .4} 120 q-.1 -1 .1 -1.8 h13.8 q.7 .8 .7 1.8z`)
-const legs = leg(223) + leg(238.5)
-const torso = 'M226 87.5 Q237 84.5 248 87.5 Q252.6 90 252.8 97 L252.4 106.5 Q238 110 222.6 106.5 L222.2 97 Q222.4 90 226 87.5Z'
-const body = (id) => clip(`torso-${id}`, `<path d="${torso}"/>`, p(tealDark, torso) + p(teal, 'M233 84 H256 V110 H231 Q236 97 233 84Z') + p('#8bf3cb', 'M247 84 H256 V104 Q250 100 247 84Z')
-  + p(orange, 'M218 103.6 Q238 107.4 256 103.6 V112 H218Z') + p('#ffb27f', 'M240 105.4 Q249 105 256 103.6 V106 Q248 107.6 240 107.6Z'))
-  // A small bag on the back, on its strap.
-  + line('#b96739', 1.6, 'M229 87 Q236 95 246 104') + p('#c98a4b', 'M218.6 94 q0 -2.6 2.8 -2.6 h4.6 q2.6 0 2.6 2.6 v6.6 q0 2.6 -2.6 2.6 h-4.6 q-2.8 0 -2.8 -2.6z') + p(straw, 'M218.6 94 q0 -2.6 2.8 -2.6 h4.6 q2.6 0 2.6 2.6 v1.8 q-5 2.4 -10 0z')
-const head = p(hair, 'M218 73 Q217 61 234 60.5 Q249 60 250 71 L246 84 Q240 91.6 229 90 Q218 88 218 73Z')
-  + p(skin, 'M231 68 Q241 63.6 251 67.6 Q254.6 71 254.4 77.6 Q254 90 242.6 90.2 Q231.4 90 230.8 78Z')
-  + p('#ffda9d', 'M243 67 Q249 66 251 67.6 Q254.6 71 254.4 77.6 Q254 87 246.6 89.4 Q249.6 78 243 67Z')
-  // Nose, ear, and the lock of hair before it.
-  + oval(skin, 254.2, 79.8, 2, 1.6) + oval('#ffda9d', 254.2, 79.2, 1.7, 1.3) + oval(skin, 231.6, 79, 3.1, 3.9) + oval(skinDark, 232, 79.2, 1.5, 2.2)
-  + p(hair, 'M229 67 Q237 64 240 66.6 Q238.6 73 233.6 76 Q229.6 74.6 229 67Z') + oval('#f57968', 241.4, 83.4, 2.9, 1.7, ' opacity=".75"')
-const hat = p(strawDark, 'M221.4 66 Q221.6 53.4 236.6 52.6 Q251.8 53 252.4 66Z') + p(straw, 'M238 52.6 Q251.8 53 252.4 66 H243 Q244.6 57.6 238 52.6Z')
-  + p(orange, 'M206.6 67.6 Q236 61.6 267 67.2 Q264 72.6 236.6 72.8 Q209.6 72.6 206.6 67.6Z') + p(straw, 'M206.4 67 Q222 62.4 236.6 62.6 Q252 62.4 267.2 66.8 Q252 70.4 236.6 70.4 Q221 70.4 206.4 67Z')
-  + p('#fff3bd', 'M238 62.6 Q252 62.4 267.2 66.8 Q257 69.3 247 70 Q250 65.6 238 62.6Z')
-  + p(tealDark, 'M221 66.4 Q236.8 69.8 252.6 66.4 L252 60.6 Q236.8 63.8 221.6 60.6Z') + p(teal, 'M241.4 67.9 Q247.6 67.5 252.6 66.4 L252 60.6 Q247 61.7 241.6 62.1Z')
+// Its sizes are those of the first voxel angler: a wide flat brim, a block of a head, a short body.
+const leg = (x) => slab('#463653', x, 104, 14, 13, 0.8) + slab('#5a4869', x + 9, 104, 5, 12.4, 0.8)
+  + slab(cream, x - 1, 113.8, 16.4, 6.2, 1.6) + slab('#d9b98c', x - 1, 118.2, 16.4, 1.8, 0.8)
+const legs = leg(222) + leg(237.8)
+const torso = [[223, 87], [251, 87], [252.6, 107.6], [221.4, 107.6]]
+const body = (id) => clip(`torso-${id}`, plane('#000', torso, 2), slab(tealDark, 216, 84, 40, 26, 0) + plane(teal, [[231.4, 84], [256, 84], [256, 110], [230.6, 110]], 0) + plane('#8bf3cb', [[249, 84], [256, 84], [256, 110], [250, 110]], 0)
+  + slab('#c96a45', 216, 103.8, 15, 6, 0) + slab(orange, 230.8, 103.8, 26, 6, 0) + slab('#8bf3cb', 230.9, 102.6, 26, 1.2, 0))
+const head = plane(hair, [[215.6, 64], [254, 64], [254, 76], [236, 76], [236, 90], [217.4, 90], [215.6, 86]], 2)
+  + plane('#7a4660', [[215.6, 64], [231, 64], [231, 90], [217.4, 90], [215.6, 86]], 2) + slab(hair, 224, 64, 9, 26, 0.6)
+  // The face: a front plane and the lit side of it, the nose, the ear and two locks of hair over the brow.
+  + plane(skin, [[232, 70], [254.4, 70], [254.4, 88], [252.4, 90.4], [232, 90.4]], 1.6) + plane('#ffda9d', [[239.6, 70], [254.4, 70], [254.4, 88], [252.4, 90.4], [238.8, 90.4]], 1.6)
+  + slab('#ffcf90', 253.4, 78.6, 2.8, 3.8, 1) + slab(skin, 229, 76.6, 5.4, 7.6, 1.4) + slab(skinDark, 230.6, 78.4, 2.4, 4, 0.8)
+  + plane(hair, [[230, 68], [254.6, 68], [254.6, 71.4], [246.6, 72.8], [241, 71.6], [236.6, 75.6], [230, 75.6]], 0.8)
+  + slab('#f57968', 239.4, 83, 5.8, 3, 1.1)
+const hat = plane(tealDark, [[213.6, 57.4], [226, 56.6], [252.6, 56.6], [253, 66], [213, 66]], 1.4) + plane(strawDark, [[225.4, 52.6], [251.6, 52.6], [252.6, 64], [224.4, 64]], 1.8)
+  + plane(straw, [[225.4, 52.6], [251.6, 52.6], [251.8, 55.2], [225.2, 55.2]], 1.2) + plane('#f4bf62', [[244, 55.2], [251.8, 55.2], [252.4, 61], [244.4, 61]], 0)
+  + plane(tealDark, [[224.6, 60], [252.4, 60], [252.6, 65], [224.4, 65]], 0) + plane(teal, [[231, 60], [252.4, 60], [252.6, 65], [231, 65]], 0)
+  + slab(orange, 208, 64, 57.6, 6.6, 1.5) + slab(straw, 207.6, 62.8, 58.4, 5, 1.5) + slab('#fff3bd', 244, 63.2, 21.4, 3, 1)
 
-// Faces. The eye is one dark oval with a glint, as on everyone else in the game.
-const eye = (rx = 1.7, ry = 2.5) => oval(ink, 248.4, 77.2, rx, ry) + oval('#fff8cd', 249, 76.2, .7, .8)
-const brow = (d = 'M245 72.6 Q248 71.2 251 72.6') => line(hair, 1.3, d)
-const teeth = p(ink, 'M243.6 83 Q248 81.6 252.6 83 Q253 87 248 87.2 Q243.4 87 243.6 83Z') + p('#ffffff', 'M244.8 83.7 Q248 82.7 251.4 83.7 L251.2 85.6 Q248 86.2 245 85.6Z')
-const sweat = p('#91f6e6', 'M260 73.4 Q263 77.4 260.2 79 Q257.2 78.4 260 73.4Z')
+// Faces. The eye is one dark block with a glint, as on everyone else in the game.
+const eye = (w = 3.4, h = 5) => slab(ink, 248.6 - w / 2, 77.4 - h / 2, w, h, 1) + slab('#fff8cd', 248.8, 77.4 - h / 2 + 0.7, 1.5, 1.6, 0.5) + slab('#fff8cd', 247.6, 78.4, 0.8, 0.8, 0.3)
+const brow = (d = 'M245.4 73.4 H251.4') => line(hair, 1.5, d)
+const teeth = slab(ink, 243.4, 82.8, 9.2, 4.6, 1) + slab('#ffffff', 244.4, 83.6, 7.2, 2.4, 0.5)
+const sweat = plane('#91f6e6', [[260, 72.8], [262.4, 76.6], [261.6, 79], [258.4, 79], [257.6, 76.6]], 0.7)
 const faces = {
-  calm: eye() + brow() + line(ink, 1.2, 'M247.6 85.6 Q250 86.6 252 85.2'),
-  blink: line(ink, 1.4, 'M246.4 77.6 Q248.4 79 250.4 77.6') + brow() + line(ink, 1.2, 'M247.6 85.6 Q250 86.6 252 85.2'),
-  bite: eye(2.2, 3) + brow('M245 70.8 Q248 69 251.4 70.8') + oval(ink, 250, 85.6, 1.7, 2.1),
-  heavy: eye(1.8, 1.7) + line(hair, 1.6, 'M244 71.8 L249 74.2 M253 72.2 L251.4 74') + sweat + teeth,
-  pull: line(ink, 1.5, 'M246.2 76.6 Q248.6 75.4 251 76.8') + oval(ink, 248.6, 77.6, 1.2, 1.3) + line(hair, 1.4, 'M244.6 73 L250.4 74.2') + sweat + teeth,
-  sad: eye(1.6, 2.1) + line(hair, 1.3, 'M245 73.6 Q247.6 71.6 250.8 71.6') + line(ink, 1.3, 'M246.6 86.4 Q249 83.6 251.8 85.8'),
-  squint: line(ink, 1.5, 'M246 77 H250.6') + brow() + line(ink, 1.3, 'M247.8 85.6 L252.2 85.4'),
-  happy: line(ink, 1.6, 'M245.6 78.2 Q248.4 74 251 78.2') + brow('M245 71.6 Q248 70 251 71.6') + p(ink, 'M245.4 82.6 Q249 84 252.4 82.4 Q252 87.4 248.8 87.4 Q245.8 87.2 245.4 82.6Z') + p(orange, 'M246.8 85.8 Q249 84.8 251.2 85.6 Q250.4 87.4 248.8 87.4 Q247.4 87.4 246.8 85.8Z'),
+  calm: eye() + brow() + line(ink, 1.3, 'M248 86.2 H251.4 L252.4 85.2'),
+  blink: line(ink, 1.5, 'M246.4 78 H250.8') + brow() + line(ink, 1.3, 'M248 86.2 H251.4 L252.4 85.2'),
+  bite: eye(4.2, 5.8) + brow('M245 71.8 H251.8') + slab(ink, 248.6, 83.8, 3.4, 4, 1),
+  heavy: eye(3.4, 3.4) + line(hair, 1.7, 'M244.4 72.4 L249.6 74.6 M253.4 72.8 L252 74.4') + sweat + teeth,
+  pull: line(ink, 1.6, 'M246.2 76.4 H251') + slab(ink, 247.2, 76.6, 2.8, 2.8, 0.7) + line(hair, 1.5, 'M244.8 73 L250.8 74.4') + sweat + teeth,
+  sad: eye(3.2, 4.4) + line(hair, 1.4, 'M245 74 L250.8 72.2') + line(ink, 1.4, 'M247 87 L248.4 85.4 H251 L252 86.6'),
+  squint: line(ink, 1.7, 'M246 77.4 H251') + brow() + line(ink, 1.4, 'M248 86.2 H252.4'),
+  happy: line(ink, 1.7, 'M245.8 79 L248.6 75.6 L251.4 79') + brow('M245.2 72 H251.6') + plane(ink, [[245.2, 82.8], [252.6, 82.8], [251.8, 87.8], [246, 87.8]], 1.2) + slab(orange, 246.8, 85.6, 4.4, 2, 0.7),
 }
-// An arm is a tapered sleeve and a bare forearm; the hand closes round the grip.
-const hand = (x, y, lit = skinLit) => oval(skin, x, y, 3.9, 3.5) + oval(lit, x + .7, y - .9, 2.7, 2.1) + line(skinDark, .8, `M${x - 1.2} ${y + 1.4} q1.6 1 3.2 .2`)
-const arm = (d, sleeve, far = false) => line(far ? skinDark : skin, 6.2, d) + (far ? '' : line(skinLit, 2, d, ' transform="translate(0 -1.5)"')) + line(far ? '#115a62' : tealDark, 8.2, sleeve) + (far ? '' : line(teal, 4.4, sleeve, ' transform="translate(.4 -1.5)"'))
-const lifted = group(line(skin, 5.4, 'M221 93 Q213 90 207.4 82.6') + line(skinLit, 1.8, 'M219 91 Q213 88 208.4 82') + line(tealDark, 7.6, 'M225 93.4 Q221.4 93.2 218 91.4') + oval(skin, 206.8, 82.2, 3.7, 3.1) + oval(skinLit, 206.4, 81.2, 2.7, 1.7), 'id="arm-lift"')
+// An arm is one square bar in three planes with its sleeve; the fist closes round the grip.
+const rod = (fill, width, d, more = '') => `<path fill="none" stroke="${fill}" stroke-width="${width}" stroke-linecap="butt" stroke-linejoin="round" d="${d}"${more}/>`
+const hand = (x, y, lit = skinLit) => slab(skin, x - 4.2, y - 4, 8.4, 7.8, 1.7) + slab(lit, x - 3.4, y - 4, 7.4, 3.4, 1.3) + line(skinDark, 0.8, `M${x - 1.4} ${y + 1.6} h4`)
+const arm = (d, sleeve, far = false) => rod(far ? skinDark : skin, 7.4, d) + (far ? '' : rod(skinLit, 2.6, d, ' transform="translate(0 -2.2)"'))
+  + rod(far ? '#115a62' : tealDark, 9.6, sleeve) + (far ? '' : rod(teal, 6, sleeve, ' transform="translate(0 -1.8)"') + rod('#8bf3cb', 1.2, sleeve, ' transform="translate(0 -4)"'))
+const lifted = group(rod(skin, 6.4, 'M221 93 L213.4 90.4 L206.8 82.4') + rod(skinLit, 2.2, 'M220 91 L214 89 L208 81.6') + rod(tealDark, 9, 'M227 93.6 L216.4 91') + rod(teal, 3, 'M227 91.4 L217 88.8') + slab(skin, 202.8, 79, 8, 6.4, 1.6) + slab(skinLit, 202.8, 79, 8, 2.8, 1.3), 'id="arm-lift"')
 const heldFish = group(p('#3ba893', 'M194 74 Q187 68.6 188.4 78 Q188 84 194.6 78.6Z') + p('#82e5cf', 'M192.4 76.4 Q199 69 209.6 71 Q216 73 216.8 76.4 Q214 81.6 206.4 82 Q197.6 82 192.4 76.4Z') + p('#d6fff0', 'M195 78 Q205 80.6 216 77.6 Q213.4 81.6 206.4 82 Q199 82 195 78Z') + oval(ink, 211.4, 75.6, 1.3, 1.5), 'id="held-fish"')
 
 const poses = {
-  1: { face: 'calm', arm: ['M224 92.4 Q240 92.4 264 93', 'M225 92 Q231 91.6 238 92.4'] },
-  2: { face: 'heavy', knees: .85, lean: 'translate(-4 2) rotate(-14 238 110)', far: ['M228 92 L257 92.4', 'M228 91.6 L237 92'], arm: ['M224 92.4 Q242 92 264 93', 'M225 92.2 L238 92.2'] },
-  3: { face: 'pull', knees: .9, lean: 'rotate(-12 238 109)', far: ['M226 90 Q240 91 256 92.4', 'M226 90 L236 91'], arm: ['M223 90.6 Q240 92 264 93', 'M224 91 L237 91.8'] },
-  4: { face: 'sad', arm: ['M224 92 Q240 97 249 98.4 Q257 97 264 93', 'M225 92.4 Q231 93.6 237 95.8'] },
-  5: { face: 'squint', lean: 'matrix(1 0 -0.14 1 12.74 0)', arm: ['M224 92.4 Q240 92.4 264 93', 'M225 92 Q231 91.6 238 92.4'] },
+  1: { face: 'calm', arm: ['M224 93 L244 93 L264 93.4', 'M222.4 92.6 L238 92.8'] },
+  2: { face: 'heavy', knees: .85, lean: 'translate(-4 2) rotate(-14 238 110)', far: ['M228 92 L257 92.4', 'M228 91.6 L237 92'], arm: ['M224 93 L244 92.6 L264 93.4', 'M222.4 93 L238 92.8'] },
+  3: { face: 'pull', knees: .9, lean: 'rotate(-12 238 109)', far: ['M226 90 L256 92.4', 'M226 90 L236 91'], arm: ['M223 91 L243 92.4 L264 93.4', 'M221.6 90.8 L237 92'] },
+  4: { face: 'sad', arm: ['M224 92.6 L246 99 L264 93.4', 'M222.6 92.2 L237.6 96.6'] },
+  5: { face: 'squint', lean: 'matrix(1 0 -0.14 1 12.74 0)', arm: ['M224 93 L244 93 L264 93.4', 'M222.4 92.6 L238 92.8'] },
   6: { face: 'happy', lift: true, front: true },
 }
 const figure = (id, { face, knees = 1, lean = '', lift = false, fish = false }) =>
   group(legs, knees === 1 ? '' : `transform="translate(237 120) scale(1 ${knees}) translate(-237 -120)"`)
   + group(body(id) + (lift ? lifted : '') + head + group(faces[face], `id="face-${face}"`) + hat + (fish ? heldFish : ''), lean ? `transform="${lean}"` : '')
 const reel = bar('#8a5a3c', 262.6, 94, 2.8, 4) + oval('#ffb346', 264, 99, 4.6) + oval('#1d535d', 264, 99, 3.3) + line(cream, 1.2, 'M264 99 L266.4 96.8') + oval(cream, 266.6, 96.6, 1.2)
-const front = line(skin, 6.2, 'M246 98.6 Q254 98 264 93.4') + line(skinLit, 2, 'M247 97 Q254 96.4 263 92') + line(tealDark, 8.4, 'M242 97 Q245.6 98.8 248.6 98.6') + line(teal, 4.6, 'M242.4 95.6 Q245.6 97.2 248.8 97') + hand(264, 93.4)
+const front = rod(skin, 7.4, 'M245 98.6 L254 98.4 L264 94') + rod(skinLit, 2.6, 'M245 96.4 L254 96.2 L263 92') + rod(tealDark, 9.6, 'M240.6 98 L250 98.6') + rod(teal, 6, 'M240.6 96.2 L250 96.8') + hand(264, 93.4)
 const angler = (name, inside) => save(`angler-${name}.svg`, 1280, 272, '0 0 640 136', inside)
 for (const [id, pose] of Object.entries(poses)) {
   angler(`${id}-0`, figure(id, { ...pose, fish: id === '6' }))
@@ -132,23 +143,30 @@ save('shore.svg', 1280, 2448, '0 0 640 1224',
   + row(6, line('#2b2342', 3.2, 'M265 89 Q272 90 272 98') + bar('#2b2342', 263.6, 95.6, 20, 17, 6) + bar('#ffb346', 265.4, 97.2, 16.4, 13.8, 5) + oval('#1d535d', 273.6, 104, 5.4) + oval('#74ffd2', 273.6, 104, 3.2) + oval('#e6fff6', 274.6, 102.9, 1.2) + oval('#fff7ba', 281, 98, 2.2))
   + row(7, crane) + row(8, boom))
 
-// --- The corgi: sitting low on short legs, big ears up, white chest, red collar --------------
-const fur = '#f0b862', furLit = '#ffd48a', furDark = '#d4954a', white = '#fff4de'
-const paw = (x) => bar(furDark, x, 100, 17, 20, 7) + bar(white, x - 1, 111, 20, 11, 5.4) + line('#dcc7a4', 1.2, `M${x + 6} 117 v4 M${x + 12} 117 v4`)
+// --- The corgi: a long low block on short legs, big ears up, white blaze and chest, red collar -----
+const fur = '#f0b862', furLit = '#ffd48a', furDark = '#d4954a', white = '#fff4de', whiteDark = '#e4d3b2'
+const foot = (x, w = 22) => slab(fur, x, 92, w, 24, 2) + slab(furDark, x, 92, 5, 24, 2) + slab(white, x - 1, 109, w + 2, 13, 3) + slab(whiteDark, x - 1, 109, 5.4, 13, 2.4) + line('#dcc7a4', 1.2, `M${x + 10} 117 v4.4 M${x + 16} 117 v4.4`)
+const ear = (x, s) => plane(furDark, [[x - 9, 36], [x - 7 - s, 11], [x - 1 - s * 2, 5], [x + 5 - s * 2, 5], [x + 9, 15], [x + 10, 36]], 2.4) + plane(fur, [[x - 4, 36], [x - 3 - s, 12], [x + 4 - s * 2, 5.4], [x + 9, 15], [x + 10, 36]], 2.4)
+  + plane('#f2929f', [[x - 3, 34], [x - 2 - s, 17], [x + 1.6 - s * 1.4, 13], [x + 5.4, 19], [x + 6, 34]], 1.6)
 save('corgi.svg', 296, 248, '0 0 148 124',
-  // Tail stump, body, legs.
-  oval(furDark, 15, 74, 8, 7) + oval(white, 11.4, 73, 4, 4.4) + paw(24) + paw(76)
-  + p(furDark, 'M14 84 Q14 60 40 58 Q70 56 92 62 Q108 70 106 92 Q100 110 74 110 H34 Q15 108 14 84Z') + p(fur, 'M18 80 Q22 60 44 58.6 Q72 56 92 62 Q108 70 106 92 Q100 104 74 104 H40 Q20 102 18 80Z') + p(furLit, 'M30 64 Q50 56 74 58 Q90 59 96 65 Q70 62 50 66 Q36 68 26 74 Q26 68 30 64Z')
-  + p(white, 'M40 104 Q60 98 84 102 Q80 111 66 111 H48 Q40 110 40 104Z') + oval(furDark, 32, 94, 13, 13) + oval(fur, 33.6, 92, 12, 12) + paw(34) + paw(90)
-  // Ears, head, blaze, muzzle.
-  + p(furDark, 'M66 40 Q60 12 72 3 Q84 10 90 32Z') + p('#f39aa0', 'M71 34 Q68 16 73.6 10 Q81 16 84 31Z') + p(furDark, 'M106 32 Q110 10 122 3 Q133 12 128 40Z') + p(fur, 'M112 32 Q115 13 122.6 5 Q133 12 128 40Z') + p('#f39aa0', 'M113 31 Q116 16 121.6 10.4 Q127 17 124 34Z')
-  + p(white, 'M76 74 Q98 88 118 74 Q120 96 98 106 Q78 98 76 74Z')
-  + p(furDark, 'M60 50 Q60 26 97 25 Q134 26 134 50 Q134 78 97 82 Q60 78 60 50Z') + p(fur, 'M64 48 Q66 26.4 97 25 Q134 26 134 50 Q133 76 104 80 Q66 76 64 48Z') + p(furLit, 'M106 26 Q134 28 134 50 Q133 70 114 78 Q128 52 106 26Z')
-  + p(white, 'M93 25 Q97 24 103 25 Q104 40 108 47 Q128 50 126 64 Q122 82 98 82.6 Q74 82 71 65 Q70 51 88 47 Q92 40 93 25Z')
-  + oval('#30243f', 81, 50, 4.6, 5.4) + oval('#30243f', 116, 50, 4.6, 5.4) + oval('#fff', 82.8, 48, 1.7) + oval('#fff', 117.8, 48, 1.7) + line(furDark, 2, 'M76 41 Q80 38.6 85 40 M112 40 Q117 38.6 121 41')
-  + p('#30243f', 'M91 57 Q99 53.6 107 57 Q106 64 99 65.6 Q92 64 91 57Z') + oval('#7a6a8c', 101.4, 58, 2.4, 1.2) + line('#30243f', 1.7, 'M99 65 V69 Q92 74.6 86 69.6 M99 69 Q106 74.6 112 69.6') + p('#ff7899', 'M94 71.6 Q99 73.6 104.4 71.6 Q105 80.6 99.4 81 Q93.6 80.6 94 71.6Z') + line('#d95a7c', 1, 'M99.2 73.4 V77.6')
-  + oval('#f39a8a', 75, 62, 4.6, 3, ' opacity=".6"') + oval('#f39a8a', 122, 62, 4.6, 3, ' opacity=".6"')
-  + line('#cf4a42', 5, 'M70 80 Q97 94 125 79') + line('#ef6d5c', 1.8, 'M71 79 Q97 92.4 124 78') + oval('#ffca59', 98, 91.6, 4) + oval('#fff0b0', 99.2, 90.4, 1.5))
+  // Tail, the far feet, then the body with its lit back and the darker rump.
+  slab(white, 1.6, 64, 10, 11, 3) + slab(whiteDark, 1.6, 70.6, 10, 4.4, 2)
+  + foot(38, 18) + foot(84, 18) + plane(fur, [[8, 62], [16, 55.4], [84, 53], [96, 60], [96, 101], [12, 101], [8, 97]], 4) + plane(furLit, [[17, 55.4], [84, 53], [84, 58.4], [13, 61]], 2.4)
+  + plane(furDark, [[8, 64], [27, 63], [27, 101], [12, 101], [8, 97]], 4) + plane(white, [[33, 95], [74, 93.6], [74, 101.6], [33, 101.6]], 2.4)
+  + foot(14) + foot(62)
+  // Chest under the collar.
+  + plane(fur, [[60, 76], [116, 76], [112, 101], [64, 101]], 3) + plane(white, [[67, 78], [115, 78], [111, 99], [104, 105.6], [77, 105.6], [68, 97]], 4) + plane(whiteDark, [[67, 78], [76, 78], [78, 105], [68, 97]], 2)
+  // Ears, then the head: a block with a lit front and top, the white blaze and muzzle.
+  + ear(73, 0) + ear(118, 0)
+  + plane(furDark, [[56, 34], [62, 29], [130, 29], [135, 34], [135, 72], [130, 77], [61, 77], [56, 72]], 4.4) + plane(fur, [[65, 32], [130, 31], [135, 35], [135, 72], [130, 77], [65, 77]], 4) + plane(furLit, [[62, 29], [130, 29], [135, 35], [57, 35]], 3.4)
+  + plane(white, [[93, 29.4], [107, 29.4], [109, 54], [125, 56], [127, 61], [127, 73], [122, 78.6], [79, 78.6], [74, 73], [74, 61], [76, 56], [91, 54]], 3) + plane(whiteDark, [[75, 72], [126, 72], [122, 78.6], [79, 78.6]], 2.6)
+  // Eyes with their glints, brows, cheeks, nose, mouth and tongue.
+  + [82, 118].map((x) => slab(ink, x - 5, 42.4, 10, 13, 3) + slab('#ffffff', x - 0.2, 44.4, 4, 4.4, 1.4) + slab('#ffffff', x - 3.4, 50.4, 2.2, 2.2, 0.8) + slab(furDark, x - 5, 36.6, 10, 2.8, 1.2)).join('')
+  + slab('#f6b3a4', 70, 58, 9, 5.4, 2) + slab('#f6b3a4', 121.6, 58, 9, 5.4, 2)
+  + plane(ink, [[91, 53], [109, 53], [109, 59], [105, 63], [95, 63], [91, 59]], 2) + slab('#6d6180', 101, 54.6, 5, 2.4, 1)
+  + line(ink, 1.9, 'M100 63 V67.6 M87 66 L90.6 69.2 H109.4 L113 66') + plane('#ff7d92', [[95.4, 70], [104.6, 70], [104.6, 77], [102, 79.6], [98, 79.6], [95.4, 77]], 1.8) + line('#d9566f', 1.2, 'M100 71 v4.6')
+  // The collar and its tag.
+  + plane('#c9423f', [[60, 78.4], [131, 78.4], [129, 85], [62, 85]], 2) + plane('#ef6a5c', [[66, 78.4], [131, 78.4], [130.4, 81], [66, 81]], 1.2) + slab('#ffc83d', 95.4, 84, 9.2, 9.2, 2.4) + slab('#fff0b0', 100.4, 85.4, 2.8, 2.8, 0.9))
 
 // --- The water: daylight above, dusk below, the pier's posts mirrored in it --------------------
 save('sea.svg', 1280, 768, '0 0 640 384', `<defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#2ec6b4"/><stop offset=".35" stop-color="#137f99"/><stop offset=".8" stop-color="#19446e"/><stop offset="1" stop-color="#242751"/></linearGradient>`

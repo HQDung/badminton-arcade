@@ -12,9 +12,13 @@ export type TunSkin = {
   /** Every node the joints hang from, parents first. */
   chain: TransformNode[]
   shoes: TransformNode[]
+  /** How long each half of a leg is: longer on the tall body. */
+  leg: number
 }
 
-const thighLength = 0.163
+/** The length the leg bones were drawn with. */
+export const drawnLeg = 0.163
+
 const longestLeg = 1.22
 const down = new Vector3(0, -1, 0)
 const inverse = Matrix.Identity()
@@ -46,6 +50,7 @@ export function poseTunSkin(skin: TunSkin) {
   for (let i = 0; i < skin.chain.length; i++) skin.chain[i].computeWorldMatrix(true)
   skin.root.computeWorldMatrix(true).invertToRef(inverse)
   const bones = skin.bones
+  const thighLength = skin.leg
   for (let i = 0; i < 6; i++) place(skin.joints[i], bones[i].position, bones[i].rotationQuaternion!)
   // The hips turn a little with the chest, so the waist never creases.
   Quaternion.SlerpToRef(still, bones[1].rotationQuaternion!, 0.35, bones[0].rotationQuaternion!)
@@ -67,7 +72,7 @@ export function poseTunSkin(skin: TunSkin) {
     ahead.normalize()
     // A long lunge stretches the leg a little before it lifts the shoe.
     const stretch = Math.max(1, length / (thighLength * 2))
-    bones[first].scaling.y = bones[first + 1].scaling.y = stretch
+    bones[first].scaling.y = bones[first + 1].scaling.y = stretch * thighLength / drawnLeg
     const bend = Math.sqrt(Math.max(0, thighLength * thighLength - length * length / 4))
     hip.addToRef(ankle, knee).scaleInPlace(0.5)
     knee.x += ahead.x * bend

@@ -122,42 +122,44 @@ function buggy() {
   ]
 }
 
-function truck() {
-  const shell = (hex) => 'body ' + hex, white = shell('#f4f1e8'), dark = shell('#2b2624'), glass = shell('#23323a'), stripe = shell('#2a2523'), iron = shell('#5a534d'), light = shell('#fff3c4')
+/** The volt: a white armoured truck with zebra stripes and a bolt on its flanks, yellow trim, and the shock coil on its roof. */
+function volt() {
+  const shell = (hex) => 'body ' + hex, white = shell('#f4f1e8'), dark = shell('#2b2624'), glass = shell('#23323a'), stripe = shell('#2a2523'), iron = shell('#5a534d'), yellow = shell('#ffe25e'), copper = shell('#c98a4a')
   const holes = arches(0.66, [1.4, [0.7, 1.15]], [-1.4, [0.7, 1.15]])
   const hull = blend(0.12, rbox([0, 1.5, -0.35], [1.06, 0.76, 1.84], 0.2), rbox([0, 1.25, 1.6], [0.98, 0.5, 0.52], 0.22)), body = without(0.06, hull, holes)
   const cabin = (x, y, z) => { const k = 1 - 0.11 * Math.max(0, Math.min(1, (y - 2.25) / 0.95)); return rbox([0, 2.62, -0.45], [1.0, 0.55, 1.52], 0.24)(x / k, y, (z + 0.45) / k - 0.45) * 0.88 }
   const panes = (x, y, z) => { const side = Math.max(Math.abs(y - 2.72) - 0.25, Math.min(...[-1.42, -0.72, -0.02, 0.62].map((c) => Math.abs(z - c) - 0.29))), front = Math.max(Math.abs(y - 2.72) - 0.27, Math.abs(x) - 0.74, Math.min(1.5, 0.75 - z)), back = Math.max(Math.abs(y - 2.72) - 0.22, Math.abs(x) - 0.6, z + 1.65); return Math.min(Math.max(side, Math.min(0.78 - Math.abs(x), 1)), front, back) }
+  // The bolt on the door, corners [z, y]. The two stripes that would run under it are left out.
+  const corners = [[0.03, 2.12], [0.5, 2.12], [0.24, 1.64], [0.5, 1.64], [-0.2, 0.86], [0, 1.42], [-0.26, 1.42]]
+  const bolt = (x, y, z) => {
+    let d = 9, inside = false
+    corners.forEach(([az, ay], i) => {
+      const [bz, by] = corners[(i + 1) % corners.length], uz = bz - az, uy = by - ay, t = Math.max(0, Math.min(1, ((z - az) * uz + (y - ay) * uy) / (uz * uz + uy * uy)))
+      d = Math.min(d, Math.hypot(z - az - uz * t, y - ay - uy * t))
+      if ((ay > y) !== (by > y) && z < az + uz * (y - ay) / uy) inside = !inside
+    })
+    return Math.max((inside ? -d : d) - 0.02, 0.4 - Math.abs(x))
+  }
   // Zebra stripes that lean and taper down the flanks.
-  const zebra = (x, y, z) => { const d = Math.min(...Array.from({ length: 6 }, (_, i) => Math.abs(z + 1.95 - i * 0.58 - 0.09 * Math.sin(y * 3.4 + i * 1.3)) - 0.13 * Math.max(0.1, Math.min(1, (y - 0.72) / 0.65)))); return Math.max(d, 0.4 - Math.abs(x), y - 2.2) }
+  const zebra = (x, y, z) => Math.max(Math.min(...[0, 1, 2, 5].map((i) => Math.abs(z + 1.95 - i * 0.58 - 0.09 * Math.sin(y * 3.4 + i * 1.3)) - 0.13 * Math.max(0.1, Math.min(1, (y - 0.72) / 0.65)))), 0.4 - Math.abs(x), y - 2.2)
   const all = [[-1.14, 0.6, -2.3], [1.14, 2.4, 2.2]], top = [[-1.06, 2.05, -2.05], [1.06, 3.25, 1.15]]
   const wing = (z) => mirror(cut(0.03, (x, y, q) => Math.hypot(Math.max(Math.abs(x - 1.1) - 0.13, 0), Math.hypot(y - 0.53, q - z) - 0.76) - 0.05, (_x, y) => 0.74 - y))
-  const rack = blend(0.02, mirror(bars(0.035, [[0.78, 3.3, -1.75], [0.78, 3.3, 0.8]], ...[-1.6, -0.45, 0.65].map((z) => [[0.78, 3.12, z], [0.78, 3.3, z]]))), ...[-1.75, -1.1, -0.45, 0.2, 0.8].map((z) => bars(0.03, [[-0.78, 3.3, z], [0.78, 3.3, z]])))
   const bull = blend(0.03, mirror(bars(0.055, [[0.62, 0.72, 2.2], [0.62, 1.62, 2.26], [0.5, 1.72, 2.26], [0, 1.74, 2.28]], [[0.62, 1.3, 2.24], [0, 1.3, 2.3]], [[0.62, 1.0, 2.22], [1.0, 1.0, 2.14], [1.02, 1.42, 2.1], [0.62, 1.5, 2.24]]))), bumper = (z) => rbox([0, 0.76, z], [1.04, 0.13, 0.12], 0.08)
   const spare = (x, y, z) => Math.hypot(Math.max(Math.abs(Math.hypot(x, y - 1.62) - 0.34) - 0.06, 0), Math.max(Math.abs(z + 2.3) - 0.05, 0)) - 0.075
+  const roof = 3.12, mid = -0.45, coil = [[0.14, 0.4], [0.25, 0.35], [0.36, 0.3], [0.47, 0.25], [0.57, 0.2]]
   return [
-    part(white, body, ...all, 0.07, 0.006), part(stripe, patch(body, zebra), ...all, 0.06), part(white, cabin, ...top, 0.065, 0.006), part(glass, patch(cabin, panes), ...top, 0.055), ...[1.4, -1.4].map((z) => part(dark, wing(z), [-1.32, 0.66, z - 0.92], [1.32, 1.4, z + 0.92], 0.055)),
-    part(dark, mirror(rbox([1.02, 0.68, 0], [0.11, 0.055, 0.68], 0.05)), [-1.16, 0.58, -0.72], [1.16, 0.78, 0.72], 0.045), part(dark, bumper(2.12), [-1.08, 0.6, 1.96], [1.08, 0.92, 2.28], 0.05), part(dark, bumper(-2.2), [-1.08, 0.6, -2.36], [1.08, 0.92, -2.04], 0.05), part(dark, rack, [-0.86, 3.05, -1.85], [0.86, 3.37, 0.9], 0.036), part(dark, spare, [-0.52, 1.1, -2.46], [0.52, 2.14, -2.14], 0.05), part(iron, ell([0, 1.62, -2.33], [0.2, 0.2, 0.07]), [-0.23, 1.39, -2.42], [0.23, 1.85, -2.24], 0.04),
+    part(white, body, ...all, 0.055, 0.004), part(stripe, patch(body, zebra), ...all, 0.036), part(yellow, patch(body, bolt), ...all, 0.03), part(white, cabin, ...top, 0.065, 0.006), part(glass, patch(cabin, panes), ...top, 0.055),
+    ...[1.4, -1.4].map((z) => part(yellow, wing(z), [-1.32, 0.66, z - 0.92], [1.32, 1.4, z + 0.92], 0.055)), part(yellow, mirror(caps([1.1, 0.8, -0.6], [1.1, 0.8, 0.6], 0.035, 0.035)), [-1.17, 0.73, -0.68], [1.17, 0.87, 0.68], 0.028),
+    part(dark, mirror(rbox([1.02, 0.68, 0], [0.11, 0.055, 0.68], 0.05)), [-1.16, 0.58, -0.72], [1.16, 0.78, 0.72], 0.045), part(dark, bumper(2.12), [-1.08, 0.6, 1.96], [1.08, 0.92, 2.28], 0.05), part(dark, bumper(-2.2), [-1.08, 0.6, -2.36], [1.08, 0.92, -2.04], 0.05),
+    part(dark, spare, [-0.52, 1.1, -2.46], [0.52, 2.14, -2.14], 0.05), part(iron, ell([0, 1.62, -2.33], [0.2, 0.2, 0.07]), [-0.23, 1.39, -2.42], [0.23, 1.85, -2.24], 0.04),
     part(iron, bull, [-1.1, 0.64, 2.0], [1.1, 1.82, 2.38], 0.046), part(iron, (x, y, z) => Math.min(...[-3, -2, -1, 0, 1, 2, 3].map((i) => rbox([i * 0.13, 1.34, 2.11], [0.035, 0.16, 0.035], 0.03)(x, y, z))), [-0.46, 1.14, 2.05], [0.46, 1.54, 2.17], 0.03),
-    ...[-0.72, 0.72].flatMap((x) => { const [g, ring] = lamp(x, 1.36, 2.09, 0.16); return [part(light, g, [x - 0.19, 1.17, 1.98], [x + 0.19, 1.55, 2.2], 0.032), part(iron, ring, [x - 0.21, 1.15, 2.03], [x + 0.21, 1.57, 2.15], 0.024)] }), ...[-0.45, 0, 0.45].map((x) => part(light, ell([x, 3.42, 0.78], [0.12, 0.11, 0.09]), [x - 0.14, 3.29, 0.67], [x + 0.14, 3.55, 0.89], 0.03)),
-  ]
-}
-function volt() {
-  const shell = (hex) => 'body ' + hex, teal = shell('#3fa7a0'), pale = shell('#dff3ef'), glass = shell('#23323a'), yellow = shell('#f6d36b'), copper = shell('#c98a4a'), bulb = shell('#ffe25e')
-  const holes = arches(0.62, [1.25, [0.56, 0.9]], [-1.25, [0.56, 0.9]])
-  // A round-nosed electric car: full flanks, a drop-shaped cabin and a lip at the tail.
-  const flank = blend(0.2, rbox([0, 0.94, 0], [0.95, 0.32, 1.96], 0.26), ell([0, 1.12, 1.0], [0.84, 0.36, 0.98]), ell([0, 1.16, -1.15], [0.84, 0.3, 0.78])), body = without(0.05, flank, holes)
-  const cabin = (x, y, z) => { const t = Math.max(0, Math.min(1, (y - 1.3) / 0.9)), k = 1 - 0.2 * t * t; return blend(0.1, rbox([0, 1.66, -0.45], [0.8, 0.52, 1.0], 0.36), ell([0, 1.5, -0.35], [0.8, 0.62, 1.42]))(x / k, y, z) * 0.85 }
-  const panes = (x, y, z) => { const h = Math.max(1.36 - y, y - 2.02 + Math.abs(x) * 0.05); return Math.min(Math.max(h, Math.abs(z + 0.42 + (y - 1.4) * 0.12) - 0.47 + Math.max(0, y - 1.7) * 0.25, 0.5 - Math.abs(x)), Math.max(h, Math.abs(x) - 0.6, 0.22 - z), Math.max(h, Math.abs(x) - 0.52, z + 1.2)) }
-  const all = [[-1.02, 0.55, -2.05], [1.02, 1.65, 2.08]], top = [[-0.86, 1.15, -1.85], [0.86, 2.3, 1.15]]
-  const wing = (z) => mirror(cut(0.03, (x, y, q) => Math.hypot(Math.max(Math.abs(x - 0.96) - 0.1, 0), Math.hypot(y - 0.415, q - z) - 0.57) - 0.04, (_x, y) => 0.58 - y))
-  return [
-    part(teal, body, ...all, 0.06, 0.005), part(glass, mirror(bars(0.013, [[0.93, 0.8, 0.45], [0.958, 1.05, 0.46], [0.86, 1.3, 0.48]], [[0.93, 0.8, -0.5], [0.958, 1.05, -0.5], [0.86, 1.3, -0.5]])), [-1, 0.74, -0.56], [1, 1.36, 0.54], 0.018), part(teal, cabin, ...top, 0.06, 0.005), part(glass, patch(cabin, panes), ...top, 0.05), ...[1.25, -1.25].map((z) => part(pale, wing(z), [-1.12, 0.52, z - 0.72], [1.12, 1.08, z + 0.72], 0.045)),
-    part(pale, mirror(rbox([0.95, 0.66, 0], [0.07, 0.07, 0.6], 0.06)), [-1.06, 0.56, -0.66], [1.06, 0.76, 0.66], 0.04), ...[1.98, -1.98].map((z) => part(pale, rbox([0, 0.72, z], [0.86, 0.1, 0.07], 0.065), [-0.9, 0.58, z - 0.1], [0.9, 0.86, z + 0.1], 0.045)),
-    part(pale, mirror(ell([0.6, 1.14, 1.88], [0.2, 0.12, 0.13])), [-0.84, 0.98, 1.7], [0.84, 1.3, 2.05], 0.034), part(yellow, mirror(ell([0.6, 1.1, -1.9], [0.18, 0.08, 0.1])), [-0.82, 1.0, -2.04], [0.82, 1.2, -1.74], 0.034), part(yellow, caps([-0.32, 0.94, 1.98], [0.32, 0.94, 1.98], 0.034, 0.034), [-0.4, 0.88, 1.9], [0.4, 1.0, 2.04], 0.03),
-    part(yellow, mirror(caps([0.955, 0.98, -0.6], [0.955, 0.98, 0.6], 0.028, 0.028)), [-1, 0.92, -0.66], [1, 1.04, 0.66], 0.03), part(teal, mirror(blend(0.03, ell([0.98, 1.46, 0.42], [0.09, 0.075, 0.11]), caps([0.8, 1.4, 0.38], [0.95, 1.44, 0.4], 0.025, 0.025))), [-1.1, 1.34, 0.28], [1.1, 1.56, 0.56], 0.034),
-    // The shock coil: copper windings round a post, and the bulb on top.
-    part(glass, caps([0, 2.15, -0.45], [0, 2.62, -0.45], 0.14, 0.09), [-0.18, 2.05, -0.65], [0.18, 2.74, -0.25], 0.035), ...[[2.26, 0.3], [2.35, 0.265], [2.44, 0.23], [2.53, 0.19], [2.61, 0.15]].map(([y, r]) => part(copper, (x, y1, z) => Math.hypot(Math.hypot(x, z + 0.45) - r, y1 - y) - 0.042, [-r - 0.06, y - 0.06, -0.51 - r], [r + 0.06, y + 0.06, -0.39 + r], 0.028)), part(bulb, ell([0, 2.86, -0.45], [0.18, 0.19, 0.18]), [-0.22, 2.64, -0.68], [0.22, 3.08, -0.22], 0.036),
+    ...[-0.72, 0.72].flatMap((x) => { const [g, ring] = lamp(x, 1.36, 2.14, 0.16); return [part(yellow, g, [x - 0.19, 1.17, 2.03], [x + 0.19, 1.55, 2.25], 0.028), part(iron, ring, [x - 0.21, 1.15, 2.08], [x + 0.21, 1.57, 2.2], 0.022)] }),
+    // Three lamps on the front edge of the roof.
+    ...[-0.45, 0, 0.45].map((x) => part(yellow, ell([x, 3.18, 0.68], [0.12, 0.11, 0.09]), [x - 0.14, 3.05, 0.57], [x + 0.14, 3.31, 0.79], 0.03)),
+    // The shock coil: copper windings round a post on a dark foot, and the bulb on top.
+    part(dark, rbox([0, roof + 0.02, mid], [0.56, 0.08, 0.56], 0.07), [-0.62, roof - 0.1, mid - 0.62], [0.62, roof + 0.14, mid + 0.62], 0.045), part(glass, caps([0, roof, mid], [0, roof + 0.62, mid], 0.17, 0.11), [-0.22, roof - 0.1, mid - 0.22], [0.22, roof + 0.78, mid + 0.22], 0.035),
+    ...coil.map(([y, r]) => part(copper, (x, h, z) => Math.hypot(Math.hypot(x, z - mid) - r, h - roof - y) - 0.05, [-r - 0.07, roof + y - 0.07, mid - 0.07 - r], [r + 0.07, roof + y + 0.07, mid + 0.07 + r], 0.03)),
+    part(yellow, ell([0, roof + 0.9, mid], [0.25, 0.26, 0.25]), [-0.29, roof + 0.6, mid - 0.29], [0.29, roof + 1.2, mid + 0.29], 0.04),
   ]
 }
 /** What the booth sells: an apple, a fish, a gas horn, the zebra decoy and running shoes, each group 12 m further along x. */
@@ -219,9 +221,8 @@ const models = {
   'club/sunset-sailboat': [sailboat, 6500, { 'wood dark': paint(0.2, 0.1, 0.05), 'wood warm': paint(0.42, 0.21, 0.09), 'wood light': paint(0.62, 0.36, 0.16), 'sail cream': paint(0.94, 0.89, 0.78), 'sail shadow': paint(0.68, 0.74, 0.84), 'accent coral': paint(0.76, 0.22, 0.14) }],
   'safari/jeep': [jeep, 9000, colours('#e0a23c', '#f6efdc', '#2b2624', '#6b4a33', '#ffe9bf', '#2f5d3a', '#3a332d')],
   'safari/buggy': [buggy, 9000, colours('#d8492f', '#2b2624', '#f6d36b', '#5a534d', '#ffe9bf', '#3a332d', '#b9b2a6', '#fff3c4')],
-  'safari/truck': [truck, 9000, colours('#f4f1e8', '#2b2624', '#23323a', '#2a2523', '#5a534d', '#fff3c4')],
   'safari/goods': [goods, 9000, colours(...new Set(goods().map(({ material }) => material)))],
-  'safari/volt': [volt, 9000, colours('#3fa7a0', '#dff3ef', '#23323a', '#f6d36b', '#c98a4a', '#ffe25e')],
+  'safari/volt': [volt, 13000, colours('#f4f1e8', '#2b2624', '#23323a', '#2a2523', '#5a534d', '#ffe25e', '#c98a4a')],
 }
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(models)) {
   const [parts, budget, materials] = models[name], list = parts(), made = meshes(list, budget)

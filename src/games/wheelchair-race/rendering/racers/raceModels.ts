@@ -206,8 +206,8 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
     m.position.set(x, y, z)
     target.push({ mesh: m, hex })
   }
-  const addCyl = (target: BakedPart[], diam: number, h: number, x: number, y: number, z: number, hex: string, tess = 12) => {
-    const m = CreateCylinder(`rfb_${key}_${target.length}`, { diameter: diam, height: h, tessellation: tess }, scene)
+  const addCyl = (target: BakedPart[], diam: number, h: number, x: number, y: number, z: number, hex: string, tess = 12, top = diam) => {
+    const m = CreateCylinder(`rfb_${key}_${target.length}`, { diameterBottom: diam, diameterTop: top, height: h, tessellation: tess }, scene)
     m.position.set(x, y, z)
     target.push({ mesh: m, hex })
   }
@@ -253,20 +253,20 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
       energyParts[energyParts.length - 1].mesh.rotation.z = Math.PI / 2
       break
     case 'elderCap':
-      addCyl(baseParts, 0.36, 0.04, 0, 0.02, 0, '#f4e6c4', 12)
-      addCyl(teamParts, 0.34, 0.14, 0, 0.09, 0, '#ffffff', 12)
+      addBox(baseParts, 0.38, 0.04, 0.35, 0, 0.02, 0, '#f4e6c4')
+      addBox(teamParts, 0.35, 0.13, 0.32, 0, 0.09, 0, '#ffffff')
       addBox(teamParts, 0.24, 0.03, 0.14, 0, 0.02, 0.20, '#ffffff')
       break
     case 'elderNonLa':
-      addCyl(baseParts, 0.68, 0.22, 0, 0.10, 0, '#c89a4e', 14)
+      addCyl(baseParts, 0.7, 0.25, 0, 0.115, 0, '#c89a4e', 28, 0.02)
       break
     case 'elderBun':
-      addCyl(baseParts, 0.20, 0.18, 0, 0.06, -0.17, '#c7cbd4', 10)
+      addBox(baseParts, 0.2, 0.16, 0.14, 0, 0.05, -0.2, '#c7cbd4')
       addBox(baseParts, 0.28, 0.024, 0.024, 0, 0.07, -0.18, '#f5a623')
       break
     case 'elderBeret':
       addBox(baseParts, 0.03, 0.04, 0.03, 0, 0.14, 0, '#232430')
-      addCyl(teamParts, 0.38, 0.12, 0, 0.07, 0, '#ffffff', 12)
+      addBox(teamParts, 0.42, 0.12, 0.39, 0, 0.07, 0, '#ffffff')
       break
     case 'elderBandana':
       addBox(baseParts, 0.08, 0.08, 0.08, 0, 0.035, -0.19, '#f4e6c4')
