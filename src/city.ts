@@ -1899,6 +1899,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       mesh.position.set(x, y, z)
       return mesh
     }
+    // The bowl is outlined in the gate's own light: a bright line along the edge of its floor and a fine one inside it.
+    // Lines only, no plate; the race ribbon covers them where it runs through.
+    const outline = (inset: number, wide: number) => sheetData((u, v) => {
+      const th = u * Math.PI * 2, off = inset + v * wide
+      return [ellipseX(th, floorRX - off), 0.05, ellipseZ(th, floorRZ - off)]
+    }, 160, 1, 0.02)
+    tronPush(tronCyan, geometry.surface('arena outline', [outline(0.12, 0.3), outline(0.72, 0.09)], tronCyan))
+
     const gateHalf = 2.6
 
     // Angular white portal frame on each post, with cyan edge lights.
