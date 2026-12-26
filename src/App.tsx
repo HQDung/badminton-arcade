@@ -40,6 +40,7 @@ import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
+import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
   advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, newQuest,
@@ -135,6 +136,7 @@ const initialPvpState: PvpState = {
 
 const movementKey = 'badminton-arcade.movement'
 const bestScoreKey = 'badminton-arcade.best-score'
+const gokuCharacterKey = 'badminton-arcade.goku-character'
 const bestStreakKey = 'badminton-arcade.best-streak'
 const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
@@ -323,6 +325,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const studioOpenRef = useRef(studioOpen)
   studioOpenRef.current = studioOpen
   const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
+  const [gokuCharacter, setGokuCharacter] = useState(() => readSetting(gokuCharacterKey) === '1')
+  const gokuCharacterRef = useRef(gokuCharacter)
+  gokuCharacterRef.current = gokuCharacter
+  const [gokuForm, setGokuForm] = useState<'base' | 'gold' | 'transforming'>('base')
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
   const [gameMenuOpen, setGameMenuOpen] = useState(false)
@@ -595,6 +601,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
         },
         onEntered: () => setPhase('playing'),
+        onGokuForm: setGokuForm,
         onPaused: () => {
           courtGesture.current = null
           joystickPointer.current = null
@@ -639,6 +646,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       await game.ready
       if (mounted) {
         game.setAppearance(appearance)
+        game.setGoku(gokuCharacterRef.current)
         if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
@@ -670,6 +678,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current = null
     }
   }, [])
+
+  useEffect(() => {
+    controller.current?.setGoku(gokuCharacter)
+    if (!gokuCharacter) setGokuForm('base')
+  }, [gokuCharacter])
 
   useEffect(() => {
     const media = matchMedia(motionQuery)
@@ -2163,6 +2176,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setReduced(value)
   }
 
+  function toggleGoku() {
+    const next = !gokuCharacter
+    saveSetting(gokuCharacterKey, next ? '1' : '0')
+    setGokuForm('base')
+    setGokuCharacter(next)
+  }
+
   function cancelTravel() {
     if (!trip) return
     setTrip(null)
@@ -2516,6 +2536,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           />
         )}
         <div className="hud-tools gta-hud-tr">
+          {gokuCharacter && gokuForm !== 'gold' && !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing') && (
+            <button type="button" className="goku-transform-btn" disabled={gokuForm === 'transforming'}
+              onClick={() => {
+                controller.current?.transformGoku()
+                setGokuForm('transforming')
+              }}>
+              {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
+            </button>
+          )}
           {walking && chrome.wallet && !raceRunning && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
@@ -2947,6 +2976,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 localeName: localeNames[locale],
                 onLocale: toggleLocale,
                 onStudio: openStudio,
+                goku: gokuCharacter,
+                onGoku: toggleGoku,
                 onMusic: clubMounted && walking ? openMusicFromMenu : undefined,
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,

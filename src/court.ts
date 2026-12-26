@@ -60,6 +60,7 @@ type Callbacks = {
   onCityStop?: (stop: import('./walkmap').CityStop | null) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
+  onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
 }
 
 export type GameController = {
@@ -73,6 +74,8 @@ export type GameController = {
   returnToHall: (spot?: 'inside' | 'outside') => void
   setGripColor: (hex?: string) => void
   setAppearance: (appearance: Appearance) => void
+  setGoku: (active: boolean) => void
+  transformGoku: () => void
   setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
@@ -334,6 +337,25 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   let fishingOpen = false
   let studioOpen = false
+  let gokuActive = false
+  let reportedGokuForm: 'base' | 'gold' | 'transforming' = 'base'
+  function currentGokuForm(): 'base' | 'gold' | 'transforming' {
+    if (!gokuActive) return 'base'
+    return inLobby ? lobby.gokuState() : athlete.gokuState()
+  }
+  function notifyGokuForm(force = false) {
+    const form = currentGokuForm()
+    if (!force && form === reportedGokuForm) return
+    reportedGokuForm = form
+    callbacks.onGokuForm?.(form)
+  }
+  function copyGokuForm(fromLobby: boolean) {
+    const form = (fromLobby ? lobby.gokuState() : athlete.gokuState()) === 'gold' ? 'gold' : 'base'
+    athlete.setGokuForm(form)
+    lobby.setGokuForm(form)
+    reportedGokuForm = form
+    callbacks.onGokuForm?.(form)
+  }
   engine.runRenderLoop(() => {
     if (document.hidden || fishingOpen || studioOpen) return
     // The game menu freezes the clock and simulation, but keeps drawing the
@@ -352,6 +374,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
+      if (gokuActive) notifyGokuForm()
       return
     }
     badminton.step(delta)
@@ -378,6 +401,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       scene.render()
       governor.frame(delta)
     }
+    if (gokuActive) notifyGokuForm()
   })
 
   return {
@@ -396,6 +420,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
+      if (gokuActive) copyGokuForm(false)
       lobby.warm()
       inLobby = true
       concertAudio.setActive(true)
@@ -406,6 +431,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
+      if (gokuActive) copyGokuForm(true)
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
@@ -413,6 +439,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       badminton.start(opponent, enter, teachMovement, quickPlaySeed, frameCourt)
     },
     startPvp(view) {
+      if (gokuActive) copyGokuForm(true)
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
@@ -431,6 +458,30 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setAppearance(appearance) {
       badminton.setAppearance(appearance)
       lobby.setAppearance(appearance)
+      needsRender = true
+    },
+    setGoku(active) {
+      if (gokuActive === active) return
+      gokuActive = active
+      athlete.setGoku(active)
+      lobby.setGoku(active)
+      athlete.setGokuReduced(reducedMotion)
+      lobby.setGokuReduced(reducedMotion)
+      athlete.setGokuForm('base')
+      lobby.setGokuForm('base')
+      reportedGokuForm = 'base'
+      callbacks.onGokuForm?.('base')
+      needsRender = true
+    },
+    transformGoku() {
+      if (!gokuActive || currentGokuForm() !== 'base') return
+      const now = performance.now()
+      athlete.setGokuForm('base')
+      lobby.setGokuForm('base')
+      if (inLobby) lobby.startGokuTransform(now)
+      else athlete.startGokuTransform(now)
+      reportedGokuForm = 'transforming'
+      callbacks.onGokuForm?.('transforming')
       needsRender = true
     },
     setStudioOpen(open) {
@@ -498,6 +549,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.setShipMotion(value)
       lobby.setLite(value || quality >= 2)
       badminton.setReducedMotion(value)
+      lobby.setGokuReduced(value)
+      athlete.setGokuReduced(value)
       needsRender = true
     },
     setMuted(value) {

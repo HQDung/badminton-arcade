@@ -69,6 +69,8 @@ export type MenuSheetProps = {
     localeName: string
     onLocale: () => void
     onStudio: () => void
+    goku: boolean
+    onGoku: () => void
     /** The club music sheet, only while walking in town. */
     onMusic?: () => void
     onResetCamera: () => void
@@ -218,6 +220,7 @@ function SettingsPane({ s, text }: { s: NonNullable<MenuSheetProps['settings']>;
   // A row with `pressed` is a switch; the others show their value, or just open.
   const rows: { key: string; icon: MenuIconKind; label: string; value?: string; onClick: () => void; pressed?: boolean; disabled?: boolean; aria?: string; note?: string }[] = [
     { key: 'studio', icon: 'shirt', label: text.settings.characterStudio, onClick: s.onStudio },
+    { key: 'goku', icon: 'spark', label: text.settings.gokuCharacter, onClick: s.onGoku, pressed: s.goku },
     ...(s.onMusic ? [{ key: 'music', icon: 'music' as const, label: text.music.action, onClick: s.onMusic }] : []),
     { key: 'sound', icon: 'sound', label: text.settings.sound, onClick: s.onAudio, pressed: !s.muted },
     { key: 'effects', icon: 'spark', label: text.settings.effects, onClick: s.onMotion, pressed: !s.reduced, disabled: s.systemReduced, note: s.systemReduced ? text.settings.reduced : undefined },
