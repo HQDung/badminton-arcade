@@ -26,7 +26,7 @@ import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './games
 import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
 import type { Side } from './games/badminton/gameplay/game'
-import { circusStorageKey, loadCircus, readCircus, writeCircus, type CircusSave } from './games/circus'
+import { circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -2151,6 +2151,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setMovement(next)
   }
 
+  useQuietCity(circusOpen && fishingOpen, muted, (value) => controller.current?.setMuted(value))
   function toggleAudio() {
     const value = !muted
     settings.current.mute = value
