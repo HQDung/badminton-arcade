@@ -9,7 +9,7 @@ import { movedPieces, shade, type Piece } from '../../../peopleShapes'
 import { forTheWorld, ringData, type Ring } from '../../../roundShapes'
 import { cutData } from '../../../squareShapes'
 import { actIds, type ActId, type CircusSave } from '../save/circusSave'
-import { bowlerHat, costumes, type ActView, type Backstage } from './acts/view'
+import { bowlerHat, boxCap, costumes, type ActView, type Backstage } from './acts/view'
 import { makePerformer } from './performer'
 import { drawWings, type WingsState } from './wings.hot'
 
@@ -54,6 +54,9 @@ const hats: Record<ActId, () => Piece[]> = {
   juggling: () => bowlerHat(),
   plates: () => [...costumes.plates.trimmings.head ?? []],
   chairs: () => [],
+  rope: () => [],
+  spinning: () => boxCap(),
+  hats: () => [],
 }
 
 function room(): Piece[] {

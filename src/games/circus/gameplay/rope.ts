@@ -25,6 +25,8 @@ export type Rope = Act & {
 
 export const secondsPerBulb = 5, holdFor = 4, hushFor = 2.4
 const wayInBulbs = 9
+/** The finger need not go to the edge of the screen. */
+const reach = 1.6
 export const grows = 0.9, grip = 3.2
 const seenAhead = 1.25, windTime = 1.3, bumpTime = 0.24
 const wide = 0.5, narrow = 0.24
@@ -45,7 +47,7 @@ export function createRope(seed = 1): Rope {
     },
     input({ kind, x }: Input) {
       if (kind === 'up') wanted = 0
-      else if (kind !== 'key') wanted = Math.max(-1, Math.min(1, x))
+      else if (kind !== 'key') wanted = Math.max(-1, Math.min(1, x * reach))
     },
     step(seconds, tell) {
       act.clock += seconds

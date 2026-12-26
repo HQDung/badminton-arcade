@@ -1,4 +1,4 @@
-// What every act on the stage has in common, and the clothes of the first night.
+// What every act on the stage has in common, and the clothes of every act.
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -13,7 +13,7 @@ import type { Show } from '../../gameplay/show'
 import type { ActId } from '../../save/circusSave'
 import type { ColoredShape, Props } from '../models'
 import { makePerformer, type Performer, type Trimmings } from '../performer'
-import { teal } from '../props'
+import { rainbow, teal } from '../props'
 import { capTop } from './sizes'
 import type { Stage } from '../stage'
 
@@ -21,7 +21,9 @@ export type ActView = {
   who: Performer
   root: TransformNode
   hues: readonly string[]
+  /** The colour of the house, as red, green and blue; without it the house is warm. */ tint?: readonly [number, number, number]
   /** Metres it needs from side to side: a narrow act is seen from nearer by. */ width: number
+  /** Metres from the middle to where the rules count 1, for an act whose things are touched where they are seen. */ half?: number
   /** Places everything from the rules' own numbers. */ draw(show: Show, seconds: number): void
   dispose(): void
 }
@@ -78,6 +80,12 @@ const flatCap = (): Piece[] => [
   solid(coral, block, [[0.13, 0.36, 0.2, 0, -0.27], [0.152, 0.36, 0.2, 0, -0.262]], 0.08, [0.008, 0.008]),
 ]
 
+/** A round box of a cap, worn a little to the back. */
+export const boxCap = (): Piece[] => [
+  solid('#4f7fd0', block, [[0.17, 0.4, 0.38, 0, 0.03], [0.3, 0.41, 0.39, 0, 0.035]], 0.07, [0.012, 0.03]),
+  solid(gold, block, [[0.166, 0.412, 0.392, 0, 0.03], [0.2, 0.412, 0.392, 0, 0.031]], 0.072, [0.006, 0.006]),
+  pebble(coral, 0, 0.318, 0.035, 0.07, 0.05, 0.07),
+]
 type Costume = { look: Partial<Record<keyof Appearance, unknown>>; trimmings: Trimmings; /** Covers the crown of the head. */ hat?: boolean }
 export const costumes: Record<ActId, Costume> = {
   juggling: {
@@ -120,6 +128,48 @@ export const costumes: Record<ActId, Costume> = {
         ]),
       ],
       cuffs: [cuff(gold, 1)],
+    },
+  },
+  rope: {
+    look: { top: 'long-sleeve', topColor: '#eef0f4', trimColor: gold, bottom: 'trousers', bottomColor: '#eef0f4', shoes: 'sneakers', shoeColor: gold },
+    trimmings: {
+      torso: [
+        // A wide sash with its two ends, and a scatter of stars over the chest.
+        solid(teal, block, [[-0.05, 0.416, 0.308], [0.07, 0.41, 0.302]], block.body, [0.012, 0.012]),
+        ...([0, 1] as const).map((k) => solid(k ? teal : '#258079', block, [[-0.3 + k * 0.05, 0.075, 0.016, 0.13 + k * 0.055, -0.17], [-0.02, 0.05, 0.018, 0.13 + k * 0.02, -0.165]], 0.008, [0.01, 0.006])),
+        ...([[-0.1, 0.33, 0.052], [0.05, 0.25, 0.036], [0.12, 0.36, 0.03], [-0.04, 0.16, 0.03]] as const).flatMap(([x, y, r]) => front({ hex: gold, shape: cutData(star(r), 0.02, 0.006) }, x, y, -0.146)),
+        ...([-1, 1] as const).map((s) => solid(gold, block, [[0.41, 0.12, 0.2, s * 0.165, 0], [0.44, 0.11, 0.19, s * 0.16, 0]], 0.04, [0.008, 0.012])),
+      ],
+      cuffs: [cuff(gold, 1.02), cuff(teal, 1.05, 0.012)],
+    },
+  },
+  spinning: {
+    look: { top: 'plain-tee', topColor: '#4f7fd0', trimColor: gold, bottom: 'trousers', bottomColor: cream, shoes: 'sneakers', shoeColor: coral },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt(coral),
+        // Seven buttons in the colours of the seven plates, down the overlap of the jacket.
+        ...Object.values(rainbow).map((hex, i) => pebble(hex, 0.12 - i * 0.034, 0.39 - i * 0.05, -0.148, 0.044, 0.044, 0.026)),
+        solid(gold, block, [[0.425, 0.27, 0.25], [0.462, 0.26, 0.24]], 0.08, [0.01, 0.012]),
+      ],
+      head: boxCap(),
+      cuffs: [cuff(gold, 1)],
+    },
+  },
+  hats: {
+    look: { top: 'long-sleeve', topColor: '#2c2440', trimColor: gold, bottom: 'trousers', bottomColor: '#2c2440', shoes: 'sneakers', shoeColor: '#46356b' },
+    trimmings: {
+      torso: [
+        solid(cream, block, [[0.04, 0.13, 0.02, 0, -0.142], [0.36, 0.18, 0.02, 0, -0.138], [0.42, 0.14, 0.02, 0, -0.122]], 0.008, [0.006, 0.006]),
+        ...bow(gold, 0.4, -0.15, 1.05),
+        ...[0.11, 0.22].map((y) => pebble(coral, 0, y, -0.154, 0.03, 0.03, 0.02)),
+        // The cape, lined with coral, its collar standing up behind the neck.
+        solid('#6b4fa0', block, [[-0.52, 0.62, 0.03, 0, 0.27], [-0.1, 0.55, 0.03, 0, 0.215], [0.36, 0.44, 0.034, 0, 0.165], [0.44, 0.36, 0.034, 0, 0.14]], 0.014, [0.014, 0.01]),
+        solid(coral, block, [[-0.5, 0.59, 0.012, 0, 0.25], [-0.1, 0.52, 0.012, 0, 0.196], [0.36, 0.41, 0.012, 0, 0.147]], 0.005, [0.006, 0.006]),
+        ...([-1, 1] as const).map((s) => solid('#6b4fa0', block, [[0.4, 0.05, 0.16, s * 0.185, 0.05], [0.47, 0.04, 0.15, s * 0.195, 0.06]], 0.014, [0.01, 0.01])),
+      ],
+      cuffs: [cuff(cream, 1)],
     },
   },
 }

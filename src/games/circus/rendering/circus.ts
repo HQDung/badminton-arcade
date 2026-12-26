@@ -4,13 +4,19 @@ import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine'
 import type { Appearance } from '../../../characterAppearance'
 import { flatWorld } from '../../../flatTone'
 import { createChairs } from '../gameplay/chairs'
+import { createHats, type Hats } from '../gameplay/hats'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
 import { createPlates } from '../gameplay/plates'
+import { createRope } from '../gameplay/rope'
 import { createShow, inputShow, starsOf, stepShow, type Act, type Input, type Show } from '../gameplay/show'
+import { createSpinning } from '../gameplay/spinning'
 import type { ActId, CircusSave, Stars } from '../save/circusSave'
 import { makeChairs } from './acts/chairs'
+import { makeHats } from './acts/hats'
 import { makeJuggling } from './acts/juggling'
 import { makePlates } from './acts/plates'
+import { makeRope } from './acts/rope'
+import { makeSpinning } from './acts/spinning'
 import type { ActView, Backstage } from './acts/view'
 import { loadProps } from './models'
 import { makeSound, type Sound } from './sound'
@@ -23,7 +29,7 @@ export type Seen = {
   place: 'wings' | 'ring' | 'between'
   act: ActId | null
   /** Set once the stars are out and one may go on. */ over: boolean
-  /** The first thing to do, shown by a hand until it has been done. */ lesson: 'left' | 'right' | 'drag' | 'tap' | null
+  /** The first thing to do, shown by a hand until it has been done. */ lesson: 'left' | 'right' | 'drag' | 'tap' | 'swipe' | 'pick' | null
   /** Drum beats left before the act goes on after a break. */ count: number
 }
 export type CircusOptions = {
@@ -54,8 +60,9 @@ export type CircusView = {
   dispose(): void
 }
 
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(1 + Math.floor(Math.random() * 1e6)), chairs: createChairs }
-const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs }
+const chance = () => 1 + Math.floor(Math.random() * 1e6)
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()) }
+const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats }
 const beatOfCount = 0.5
 const openEngine = (canvas: HTMLCanvasElement): AbstractEngine => new Engine(canvas, true, { adaptToDeviceRatio: false, powerPreference: 'high-performance', doNotHandleContextLost: true })
 
@@ -82,7 +89,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   function lessonOf(): Seen['lesson'] {
     if (place !== 'ring' || !act || act.show.phase !== 'play' || act.show.part !== 'learn' || act.show.bulbs > 0 || count) return null
     if (act.id === 'chairs') return 'tap'
-    if (act.id === 'plates') return 'drag'
+    if (act.id === 'plates' || act.id === 'rope') return 'drag'
+    if (act.id === 'spinning') return 'swipe'
+    if (act.id === 'hats') return (act.show.act as Hats).stage === 'choose' ? 'pick' : null
     const next = nextBall(act.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
   }
@@ -179,6 +188,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
         act?.view.dispose()
         act = { id, view, show: createShow(rules[id]()) }
         stage.setHues(view.hues)
+        stage.setTint(view.tint ?? [1, 1, 1])
         stage.setWidth(view.width)
         sound.knock(4)
         room.change(id, view, () => stage.through('ring', () => { room.rest(); begin(); act!.view.draw(act!.show, 0.001) }, () => { place = 'ring'; tell() }))
@@ -201,7 +211,10 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     },
     input(i) {
       if (i.kind === 'down') sound.unlock()
-      if (place === 'ring' && act && !paused && !count) inputShow(act.show, i)
+      if (place !== 'ring' || !act || paused || count) return
+      // Things that are touched where they are seen take the finger in the act's own measure.
+      const { half } = act.view
+      inputShow(act.show, half && i.kind !== 'key' ? { kind: i.kind, x: stage.metresAt(i.x) / half } : i)
     },
     pause() { paused = true },
     resume() {

@@ -198,11 +198,14 @@ export const vi: Copy = {
   circus: {
     name: 'Rạp Xiếc',
     enter: 'Vào rạp',
-    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế' },
+    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật' },
     how: {
       juggling: 'Hề tung hứng. Chạm nửa trái hoặc nửa phải khi có món rơi tới tay bên đó, hoặc dùng phím mũi tên trái và phải.',
       plates: 'Hứng đĩa trên xe một bánh. Kéo ngang, hoặc giữ phím mũi tên, để chạy tới dưới từng chiếc đĩa.',
       chairs: 'Xếp ghế. Chạm hoặc nhấn phím cách để thả ghế khi nó ở ngay trên tháp.',
+      rope: 'Đi dây. Kéo ngang, hoặc dùng phím mũi tên, để nghiêng sào về phía ngược lại khi người bị nghiêng. Buông ra thì sào về thẳng.',
+      spinning: 'Quay đĩa trên que. Vuốt ngang chiếc đĩa đang lắc và mờ đèn. Cuối màn, vuốt một đường liền qua cả bảy chiếc. Trò này cần ngón tay hoặc chuột.',
+      hats: 'Mũ ảo thuật. Theo dõi chiếc mũ có bông hoa rồi chạm vào nó, hoặc chọn bằng phím mũi tên và nhấc bằng phím cách.',
     },
     stars: (count) => `${count} trên 3 sao`,
     leave: 'Rời rạp xiếc',

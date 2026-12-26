@@ -25,11 +25,14 @@
 .circus-hand[data-how="left"] { left: 24%; }
 .circus-hand[data-how="right"] { left: 76%; }
 .circus-hand[data-how="drag"] { animation: circus-drag 2.6s ease-in-out infinite; }
+.circus-hand[data-how="swipe"] { animation: circus-swipe 1.4s ease-in-out infinite; }
+.circus-hand[data-how="pick"] { bottom: calc(5vh + env(safe-area-inset-bottom)); }
 .circus-hand-ring { opacity: 0; animation: circus-ring 0.9s ease-in-out infinite; }
-.circus-hand[data-how="drag"] .circus-hand-ring { opacity: 0.8; animation: none; }
+.circus-hand:is([data-how="drag"], [data-how="swipe"]) .circus-hand-ring { opacity: 0.8; animation: none; }
 @keyframes circus-tap { 0%, 100% { transform: translateY(-16px) rotate(-8deg); } 50% { transform: rotate(-8deg) scale(0.92); } }
 @keyframes circus-ring { 0%, 30%, 100% { opacity: 0; } 50%, 70% { opacity: 0.8; } }
 @keyframes circus-drag { 0%, 100% { transform: translateX(-90px) rotate(-8deg); } 50% { transform: translateX(90px) rotate(-8deg); } }
+@keyframes circus-swipe { 0%, 15% { transform: translateX(-48px) rotate(-8deg); } 60%, 75% { transform: translateX(48px) rotate(-8deg); } 85% { transform: translate(48px, -14px) rotate(-8deg); opacity: 0; } 86% { transform: translate(-48px, -14px) rotate(-8deg); opacity: 0; } }
 @keyframes circus-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .circus-hand, .circus-hand-ring, .circus-end { animation: none; } .circus-hand-ring { opacity: 0.8; } }
 /* On a wide screen the end stands beside the tower of chairs. */

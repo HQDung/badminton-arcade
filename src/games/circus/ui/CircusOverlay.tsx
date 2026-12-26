@@ -95,6 +95,8 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const steer = () => {
       const way = (held.has('ArrowRight') || held.has('KeyD') ? 1 : 0) - (held.has('ArrowLeft') || held.has('KeyA') ? 1 : 0)
       const act = view.current?.show?.act as { x?: number } | undefined
+      // The pole tips halfway while a key is held, and levels when it is let go.
+      if (now.current.seen.act === 'rope') view.current?.input({ kind: 'move', x: way * 0.4 })
       if (now.current.seen.act === 'plates') view.current?.input({ kind: 'move', x: way || (act?.x ?? 0) / 2.5 })
     }
     const down = (event: KeyboardEvent) => {
@@ -110,8 +112,11 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       event.preventDefault(); event.stopPropagation()
       if (event.repeat) return
       held.add(event.code)
-      if (now.current.seen.act === 'plates') steer()
-      else view.current?.input({ kind: 'down', x: side })
+      const { act } = now.current.seen
+      if (act === 'plates' || act === 'rope') steer()
+      else if (act === 'hats') view.current?.input({ kind: 'key', x: side })
+      // Its strokes need a finger or a mouse.
+      else if (act !== 'spinning') view.current?.input({ kind: 'down', x: side })
     }
     const up = (event: KeyboardEvent) => { if (held.delete(event.code)) steer() }
     window.addEventListener('keydown', down, true)
@@ -131,7 +136,11 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     view.current?.input({ kind: 'down', x: across(event) })
   }
   const drag = (event: PointerEvent<HTMLCanvasElement>) => { if (event.pointerId === finger.current || event.pointerType === 'mouse') view.current?.input({ kind: 'move', x: across(event) }) }
-  const lift = (event: PointerEvent) => { if (event.pointerId === finger.current) finger.current = null }
+  const lift = (event: PointerEvent) => {
+    if (event.pointerId !== finger.current) return
+    finger.current = null
+    view.current?.input({ kind: 'up', x: across(event) })
+  }
 
   const ring = seen.place === 'ring'
   return (

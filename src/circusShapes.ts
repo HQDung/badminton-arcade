@@ -10,6 +10,11 @@ export const coral = '#c8503f', cream = '#f6ead2', velvet = '#8f2f3a', gold = '#
 export const tentDark = '#33182a'
 export const tau = Math.PI * 2
 export const count = (n: number, make: (i: number) => Piece[]): Piece[] => Array.from({ length: n }, (_, i) => make(i)).flat()
+/** A turned body whose outline may be written from the top or from the bottom: its skin always faces out. */
+export const lathe = (hex: string, profile: readonly (readonly [number, number])[], x = 0, y = 0, z = 0, sides?: number): Piece => {
+  const turn = profile.reduce((sum, [r, h], i) => { const [r2, h2] = profile[(i + 1) % profile.length]; return sum + r * h2 - r2 * h }, 0)
+  return spun(hex, turn < 0 ? [...profile].reverse() : profile, x, y, z, sides)
+}
 export const sheet = (hex: string, at: Parameters<typeof sheetData>[0], across: number, along: number, thick = 0.03): Piece => ({ hex, shape: sheetData(at, across, along, thick) })
 
 /** A point on a circle; 0 faces +z, a quarter turn is +x. */

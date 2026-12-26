@@ -55,6 +55,22 @@ export function makeSound(): Sound {
     },
     tumble(act) {
       const at = now()
+      if (act === 'rope') {
+        // The net takes them, and gives them back.
+        for (const [wait, k] of [[1.3, 1], [1.75, 0.5]]) { core.layer('tone', at + wait, 0.5, 72, 150, 0.34 * k, 0.02); core.layer('noise', at + wait, 0.18, 420, 200, 0.1 * k) }
+        return
+      }
+      if (act === 'spinning') {
+        // One ring of china on a toe.
+        for (const [wait, note] of [[0.62, 1480], [0.66, 2210]]) core.layer('tone', at + wait, 0.5, note, note * 0.97, 0.07, 0.002)
+        return
+      }
+      if (act === 'hats') {
+        // Silk running through a hand, higher and higher.
+        core.layer('noise', at + 0.1, 1.7, 900, 2600, 0.07, 0.2)
+        core.layer('tone', at + 0.1, 1.7, 240, 720, 0.09, 0.1)
+        return
+      }
       if (act !== 'juggling') {
         // China on the sand, or wood on wood.
         for (let i = 0; i < 9; i++) { const wait = 0.35 + i * 0.09 + (i % 3) * 0.03, note = act === 'plates' ? 1500 + (i * 397) % 1300 : 300 - i * 14; core.layer('tone', at + wait, 0.14, note, note * 0.8, 0.09 - i * 0.006, 0.002); core.layer('noise', at + wait, 0.06, note * 1.4, note, 0.07 - i * 0.005, 0.002) }

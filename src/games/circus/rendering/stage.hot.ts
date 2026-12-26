@@ -20,7 +20,8 @@ export type StageState = {
   stars: { mesh: Mesh; paint: StandardMaterial; age: number }[]
   paper: Paper
   scraps: Mesh
-  /** The light of the house, red, green and blue. */ house: Float32Array
+  /** The light of the house, red, green and blue, and the colour the act gives it. */ house: Float32Array
+  tint: Float32Array
   level: number
   gaspLeft: number
   back: number
@@ -151,6 +152,7 @@ function stepRing(s: StageState, seconds: number) {
   s.house[0] = s.level * (1 + tint * Math.sin(hue))
   s.house[1] = s.level * (1 - tint * 0.6 + tint * 0.5 * Math.sin(hue + 2.1))
   s.house[2] = s.level * (1 + tint * Math.sin(hue + 4.2))
+  for (let i = 0; i < 3; i++) s.house[i] *= s.tint[i]
   for (let i = 0; i < s.crowds.length; i++) {
     const { crowd, meshes } = s.crowds[i]
     writeCrowd(crowd, mind)

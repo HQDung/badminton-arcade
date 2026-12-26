@@ -250,11 +250,14 @@ const en = {
   circus: {
     name: 'Circus',
     enter: 'Go in',
-    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs' },
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats' },
     how: {
       juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
       plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
       chairs: 'Tower of chairs. Tap or press the space bar to drop the chair when it hangs over the tower.',
+      rope: 'Walking the rope. Drag left and right, or use the arrow keys, to tip the pole against the lean. Let go to level it.',
+      spinning: 'Plates on sticks. Swipe across a plate when it wobbles and its light goes dim. At the end draw one line through all seven. This act needs a finger or a mouse.',
+      hats: 'The magic hats. Follow the hat with the flower and tap it, or choose with the arrow keys and lift it with the space bar.',
     },
     stars: (count: number) => `${count} of 3 stars`,
     leave: 'Leave the circus',

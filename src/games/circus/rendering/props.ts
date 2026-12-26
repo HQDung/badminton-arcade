@@ -1,6 +1,6 @@
 // The things of the acts in their real shapes, grouped by the parts that move
 // apart or are picked one by one. Each group lies round its own joint; an act faces +z.
-import { coral, count, cream, gold, sheet, tau } from '../../../circusShapes'
+import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { placed, ringData, type Ring } from '../../../roundShapes'
@@ -105,15 +105,15 @@ function pole(): Piece[] {
 /** A balloon with its knot and a string that curls. */
 const balloon = (): Piece[] => [
   // Full above, drawn in towards the knot.
-  spun(pink, [...Array.from({ length: 20 }, (_, i): [number, number] => { const a = i / 20 * Math.PI, y = Math.cos(a); return [0.206 * Math.sin(a) * (y < 0 ? 1 + 0.34 * y : 1), y > 0 ? 0.02 + 0.22 * y : 0.02 + 0.282 * y] }), [0, -0.262]], 0, 0, 0, 28),
-  spun(shade(pink, 0.8), [[0, -0.252], [0.018, -0.256], [0.036, -0.29], [0.03, -0.296], [0, -0.28]]),
+  lathe(pink, [...Array.from({ length: 20 }, (_, i): [number, number] => { const a = i / 20 * Math.PI, y = Math.cos(a); return [0.206 * Math.sin(a) * (y < 0 ? 1 + 0.34 * y : 1), y > 0 ? 0.02 + 0.22 * y : 0.02 + 0.282 * y] }), [0, -0.262]], 0, 0, 0, 28),
+  lathe(shade(pink, 0.8), [[0, -0.252], [0.018, -0.256], [0.036, -0.29], [0.03, -0.296], [0, -0.28]]),
   // Light on the rubber.
   sheet('#f6b3c6', (u, v) => { const a = 0.35 + (u - 0.5) * 0.34 * (0.12 + 0.88 * Math.sin(v * Math.PI)), y = 0.06 + v * 0.12, r = 0.207 * Math.sqrt(1 - Math.max(0, (y - 0.03) / 0.215) ** 2) + 0.002; return [Math.sin(a) * r, y, Math.cos(a) * r] }, 6, 8, 0.004),
   bar('#f2e4c4', Array.from({ length: 12 }, (_, i): Ring => { const t = i / 11; return [Math.sin(t * 9) * 0.03 * t, -0.29 - t * 0.55, Math.cos(t * 9) * 0.03 * t - 0.03 * t, 0.005] }), { sides: 5 }),
 ]
 /** A turned stick in its foot, thin at the top where the plate dances. */
 const stick = (): Piece[] => [
-  spun('#8a5a44', [[0, 0], [0.13, 0], [0.135, 0.02], [0.12, 0.045], [0.06, 0.06], [0.045, 0.1], [0, 0.1]]),
+  lathe('#8a5a44', [[0, 0], [0.13, 0], [0.135, 0.02], [0.12, 0.045], [0.06, 0.06], [0.045, 0.1], [0, 0.1]]),
   bar('#e4bd85', [[0, 0.06, 0, 0.026], [0, stickHeight * 0.5, 0, 0.019], [0, stickHeight - 0.02, 0, 0.011]], { sides: 10, ends: 0.2 }),
   ...([0.34, 0.42, 0.5] as const).map((y, i) => ring(i % 2 ? gold : coral, 0.024, 0.008, [0, y, 0], [0, 0, 0], 14)),
   pebble(gold, 0, stickHeight - 0.01, 0, 0.034, 0.03, 0.034),
@@ -122,14 +122,14 @@ const stick = (): Piece[] => [
 function spinner(hex: string): Piece[] {
   const r = spinnerRadius, rise = (d: number) => 0.012 + 0.075 * (d / r) ** 2.4
   return [
-    spun('#fff6e4', [[0, 0.012], [r * 0.4, 0.02], [r * 0.7, rise(r * 0.7)], [r * 0.94, rise(r * 0.94)], [r, rise(r) + 0.002], [r * 1.005, rise(r) - 0.008], [r * 0.94, rise(r * 0.94) - 0.018], [r * 0.7, rise(r * 0.7) - 0.018], [r * 0.4, 0], [0, -0.004]], 0, 0, 0, 36),
+    lathe('#fff6e4', [[0, 0.012], [r * 0.4, 0.02], [r * 0.7, rise(r * 0.7)], [r * 0.94, rise(r * 0.94)], [r, rise(r) + 0.002], [r * 1.005, rise(r) - 0.008], [r * 0.94, rise(r * 0.94) - 0.018], [r * 0.7, rise(r * 0.7) - 0.018], [r * 0.4, 0], [0, -0.004]], 0, 0, 0, 36),
     ring('#fff6e4', r * 0.28, 0.012, [0, -0.012, 0], [0, 0, 0], 24),
     ...count(6, (i) => [sheet(i % 2 ? hex : shade(hex, 1.22), (u, v) => {
       const d = r * (0.2 + v * 0.7), a = i / 6 * tau + v * 0.75 + (u - 0.5) * (0.35 + 0.5 * Math.sin(v * Math.PI * 0.8))
       return [Math.cos(a) * d, rise(d) + 0.01, Math.sin(a) * d]
     }, 6, 8, 0.006)]),
     ring(hex, r - 0.004, 0.011, [0, rise(r) - 0.003, 0], [0, 0, 0], 36),
-    spun(hex, [[0, 0.034], [0.03, 0.03], [0.045, 0.018], [0.045, 0.01], [0, 0.01]], 0, 0, 0, 18),
+    lathe(hex, [[0, 0.034], [0.03, 0.03], [0.045, 0.018], [0.045, 0.01], [0, 0.01]], 0, 0, 0, 18),
   ]
 }
 /** The seven colours in the order of a rainbow. */
@@ -139,10 +139,10 @@ export const rainbow = { coral: '#d8503f', orange: '#ee8a3a', gold: '#f0bd3c', g
 function tophat(): Piece[] {
   const felt = '#46356b', h = hatHeight, r = 0.215, edge = ringData(hatBrim, 0.0115, 40, 7)
   return [
-    spun(felt, [[0, h], [r * 0.96, h], [r * 1.05, h - 0.012], [r * 1.07, h - 0.035], [r * 0.99, h * 0.6], [r * 0.97, h * 0.3], [r * 1.02, 0.03], [r * 0.98, 0.012], [0.19, 0.012], [0.19, h - 0.03], [0, h - 0.03]], 0, 0, 0, 36),
+    lathe(felt, [[0, h], [r * 0.96, h], [r * 1.05, h - 0.012], [r * 1.07, h - 0.035], [r * 0.99, h * 0.6], [r * 0.97, h * 0.3], [r * 1.02, 0.03], [r * 0.98, 0.012], [0.19, 0.012], [0.19, h - 0.03], [0, h - 0.03]], 0, 0, 0, 36),
     sheet(shade(felt, 1.12), (u, v) => { const a = u * tau, d = r * 0.98 + v * (hatBrim - r * 0.98), up = 0.05 * v * v * Math.cos(a) ** 2; return [Math.cos(a) * d, 0.014 + up, Math.sin(a) * d * 0.94] }, 40, 5, 0.016),
     { hex: gold, shape: { ...edge, positions: edge.positions.flatMap((_, i, p) => i % 3 ? [] : [p[i], p[i + 1] + 0.014 + 0.05 * (p[i] / hatBrim) ** 2, p[i + 2] * 0.94]) } },
-    spun(coral, [[r * 0.94, 0.035], [r * 1.03, 0.035], [r * 1.0, 0.14], [r * 0.94, 0.14]], 0, 0, 0, 36),
+    lathe(coral, [[r * 0.94, 0.035], [r * 1.03, 0.035], [r * 1.0, 0.14], [r * 0.94, 0.14]], 0, 0, 0, 36),
     ...([-1, 1] as const).map((s) => pebble(coral, s * 0.05, 0.088, r * 1.03, 0.085, 0.07, 0.036, [0, 0, s * 0.18])),
     pebble(gold, 0, 0.088, r * 1.07, 0.036, 0.042, 0.03),
   ]
@@ -159,7 +159,7 @@ function rose(): Piece[] {
   return [
     ...petals(5, 0.105, 0.115, 2.1, 0.045, '#e4506a', 0), ...petals(4, 0.075, 0.14, 2.2, 0.014, '#ee6f84', 0.6), ...petals(3, 0.042, 0.155, 2.6, 0, '#f58ea0', 0.2),
     pebble('#d63f5b', 0, 0.12, 0, 0.05, 0.08, 0.05),
-    spun('#58873c', [[0, 0.03], [0.04, 0.03], [0.05, 0.015], [0.02, -0.02], [0, -0.02]]),
+    lathe('#58873c', [[0, 0.03], [0.04, 0.03], [0.05, 0.015], [0.02, -0.02], [0, -0.02]]),
     bar('#58873c', [[0, 0, 0, 0.012], [0.01, -0.14, 0, 0.01], [0, -0.26, 0, 0.009]], { sides: 7 }),
     ...([-1, 1] as const).map((s) => sheet('#6f9c4b', (u, v) => [s * (0.008 + v * 0.13), -0.12 - s * 0.03 + v * 0.05 - 0.05 * v * v, (u - 0.5) * 0.075 * Math.sin(Math.PI * (0.06 + v * 0.9))], 4, 6, 0.006)),
   ]
