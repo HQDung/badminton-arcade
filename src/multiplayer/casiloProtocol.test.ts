@@ -4,6 +4,7 @@ import {
 } from '../casiloXiDach'
 import { applyHoldem, freshHoldemDeck, holdemView, newHoldemMatch } from '../casiloHoldem'
 import { applyTienLen, freshTienLenDeck, newTienLenMatch, tienLenView, type TienLenCard } from '../casiloTienLen'
+import { BOWLING_ROLLS_PER_MATCH, applyBowling, bowlingRolls, bowlingView, newBowlingMatch, type BowlingState } from '../casiloBowling'
 import {
   CASILO_GAME, CASILO_MAX_MESSAGE_BYTES, CASILO_PROTOCOL_VERSION, isValidCasiloCode, normalizeCasiloCode,
   parseCasiloClientMessage, parseCasiloServerMessage, type CasiloSeatInfo, type CasiloServerMessage,
@@ -322,6 +323,131 @@ describe('Casilô session protocol — Tiến lên game and views', () => {
     expect(set({ reveal: { player: [], dealer: [] } })).toBe(true)
     expect(set({ reveal: { player: 'none', dealer: [] } })).toBe(false)
     expect(set({ winner: 'boss' })).toBe(false)
+    expect(set({ matchEndReason: 'timeout' })).toBe(false)
+    expect(set({ matchEndReason: 'forfeit' })).toBe(true)
+  })
+})
+
+describe('Casilô session protocol — Bowling game and views', () => {
+  const stream = (value: number): number[] => Array.from({ length: BOWLING_ROLLS_PER_MATCH }, () => value)
+  const bowlingViewFixture = () => {
+    const state = newBowlingMatch(bowlingRolls(4242))
+    return bowlingView(state, 'player')
+  }
+  const seats = [
+    { seat: 0, role: 'player', connected: true, rematch: false },
+    { seat: 1, role: 'dealer', connected: true, rematch: false },
+  ]
+  const roundTrip = (message: unknown) => parseCasiloServerMessage(JSON.stringify(message))
+
+  it('parses bowling create, join and the roll command with its three deliveries', () => {
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_create', game: 'bowling' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_create', game: 'bowling' },
+    })
+    expect(parseCasiloClientMessage(JSON.stringify({ v: 1, type: 'casilo_join', game: 'bowling', code: 'c4df' }))).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_join', game: 'bowling', code: 'C4DF' },
+    })
+    const command = (action: object) => parseCasiloClientMessage(JSON.stringify({
+      v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action,
+    }))
+    for (const delivery of ['straight', 'hook', 'power']) {
+      expect(command({ type: 'roll', delivery })).toEqual({
+        ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'roll', delivery } },
+      })
+    }
+    expect(command({ type: 'nextHand' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'nextHand' } } })
+    // A roll must name one of the three deliveries and carry nothing else.
+    expect(command({ type: 'roll' }).ok).toBe(false)
+    expect(command({ type: 'roll', delivery: 'spin' }).ok).toBe(false)
+    expect(command({ type: 'roll', delivery: '' }).ok).toBe(false)
+    expect(command({ type: 'roll', delivery: 1 }).ok).toBe(false)
+    // A roll carrying extra fields is reduced to the delivery alone (unknown fields are dropped, never forwarded).
+    expect(command({ type: 'roll', delivery: 'hook', pins: 10 })).toEqual({
+      ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'roll', delivery: 'hook' } },
+    })
+    // The other games' vocabularies still parse to their own shapes.
+    expect(command({ type: 'hit' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'hit' } } })
+    expect(command({ type: 'pass' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'pass' } } })
+    expect(command({ type: 'fold' })).toEqual({ ok: true, value: { v: 1, type: 'casilo_action', matchId: 'm1', seq: 3, action: { type: 'fold' } } })
+  })
+
+  it('accepts bowling joined and view frames only with a bowling view under the bowling game', () => {
+    const view = bowlingViewFixture()
+    const joined = {
+      v: 1, type: 'casilo_joined', game: 'bowling', code: 'ABCD', seat: 0, role: 'player', reconnectToken: 'tok-1234',
+      matchId: 'm1', serverSeq: 2, players: seats, view,
+    }
+    expect(roundTrip(joined)).toEqual({ ok: true, value: joined })
+    const shown = { v: 1, type: 'casilo_view', game: 'bowling', matchId: 'm1', serverSeq: 3, view, players: seats }
+    expect(roundTrip(shown)).toEqual({ ok: true, value: shown })
+    // A bowling view under another game (or another game's view under bowling) is rejected.
+    expect(roundTrip({ ...shown, game: 'xi-dach' }).ok).toBe(false)
+    expect(roundTrip({ ...shown, game: 'holdem' }).ok).toBe(false)
+    expect(roundTrip({ ...shown, game: 'tien-len' }).ok).toBe(false)
+    const holdem = newHoldemMatch(freshHoldemDeck())
+    expect(roundTrip({ ...shown, view: holdemView(holdem, 'player') }).ok).toBe(false)
+    const tienLen = newTienLenMatch(freshTienLenDeck())
+    expect(roundTrip({ ...shown, view: tienLenView(tienLen, 'player') }).ok).toBe(false)
+    // A view after a roll and a settled game-over view both round-trip.
+    const rolled = applyBowling(newBowlingMatch(stream(50)), 'player', { type: 'roll', delivery: 'straight' })
+    if (!rolled.ok) throw new Error(rolled.code)
+    expect(roundTrip({ ...shown, view: bowlingView(rolled.state, 'dealer') }).ok).toBe(true)
+    let over: BowlingState = newBowlingMatch(stream(60))
+    let guard = 0
+    while (over.phase === 'playing' && guard < 60) {
+      guard += 1
+      const applied = applyBowling(over, over.turn, { type: 'roll', delivery: 'straight' })
+      if (!applied.ok) throw new Error(applied.code)
+      over = applied.state
+    }
+    expect(over.phase).toBe('gameOver')
+    const settledView = bowlingView(over, 'dealer')
+    expect(settledView.current).toBeNull()
+    expect(settledView.result).not.toBeNull()
+    expect(roundTrip({ ...shown, view: settledView }).ok).toBe(true)
+    // A scheduled server frame may carry a game-over view with no result yet? Never: the reducer always sets one.
+  })
+
+  it('rejects malformed bowling views', () => {
+    const view = bowlingViewFixture()
+    const shown = { v: 1, type: 'casilo_view', game: 'bowling', matchId: 'm1', serverSeq: 3, view, players: seats }
+    const bad = (patch: Record<string, unknown>) => roundTrip({ ...shown, ...patch }).ok
+    const set = (patch: Record<string, unknown>) => bad({ view: { ...view, ...patch } })
+    expect(bad({})).toBe(true)
+    expect(set({ you: 'spectator' })).toBe(false)
+    expect(set({ phase: 'rolling' })).toBe(false)
+    expect(set({ turn: 'banker' })).toBe(false)
+    expect(set({ handNumber: 0 })).toBe(false)
+    expect(set({ chips: { player: 100 } })).toBe(false)
+    expect(set({ stake: -1 })).toBe(false)
+    expect(set({ frames: { player: view.frames.player.slice(0, 9), dealer: view.frames.dealer } })).toBe(false)
+    expect(set({ frames: { player: view.frames.player, dealer: 'none' } })).toBe(false)
+    const oneFrame = view.frames.player[0]!
+    expect(set({ frames: { player: [{ ...oneFrame, symbols: ['X', 'X', 'X', 'X'] }, ...view.frames.player.slice(1)], dealer: view.frames.dealer } })).toBe(false)
+    expect(set({ frames: { player: [{ ...oneFrame, symbols: ['Z'] }, ...view.frames.player.slice(1)], dealer: view.frames.dealer } })).toBe(false)
+    expect(set({ frames: { player: [{ ...oneFrame, rolls: [11] }, ...view.frames.player.slice(1)], dealer: view.frames.dealer } })).toBe(false)
+    expect(set({ frames: { player: [{ ...oneFrame, rolls: [1, 2, 3, 4] }, ...view.frames.player.slice(1)], dealer: view.frames.dealer } })).toBe(false)
+    expect(set({ frames: { player: [{ ...oneFrame, total: 301 }, ...view.frames.player.slice(1)], dealer: view.frames.dealer } })).toBe(false)
+    expect(set({ totals: { player: -1, dealer: null } })).toBe(false)
+    expect(set({ totals: { player: 301, dealer: 0 } })).toBe(false)
+    expect(set({ totals: { player: 120, dealer: null } })).toBe(true)
+    expect(set({ current: { seat: 'player', frame: 0, roll: 1, standing: 10, rolls: [] } })).toBe(false)
+    expect(set({ current: { seat: 'player', frame: 1, roll: 4, standing: 10, rolls: [] } })).toBe(false)
+    expect(set({ current: { seat: 'player', frame: 1, roll: 1, standing: 11, rolls: [] } })).toBe(false)
+    expect(set({ current: { seat: 'player', frame: 1, roll: 1, standing: 10, rolls: [1, 2, 3] } })).toBe(false)
+    expect(set({ current: { seat: 'boss', frame: 1, roll: 1, standing: 10, rolls: [] } })).toBe(false)
+    expect(set({ current: null })).toBe(true)
+    expect(set({ legal: ['pass'] })).toBe(false)
+    expect(set({ legal: ['roll', 'nextHand'] })).toBe(true) // both kinds are legal list entries
+    expect(set({ legal: ['roll'] })).toBe(true)
+    expect(set({ lastRoll: { seat: 'player', frame: 1, roll: 1, delivery: 'spin', pins: 5, strike: false, spare: false, standingAfter: 5 } })).toBe(false)
+    expect(set({ lastRoll: { seat: 'player', frame: 1, roll: 1, delivery: 'hook', pins: 10, strike: true, spare: false, standingAfter: 0 } })).toBe(true)
+    expect(set({ lastRoll: { seat: 'player', frame: 1, roll: 1, delivery: 'hook', pins: 11, strike: false, spare: false, standingAfter: 0 } })).toBe(false)
+    expect(set({ result: { gameNumber: 1, winner: 'draw', stake: 0, playerTotal: 100, dealerTotal: 100 } })).toBe(false)
+    expect(set({ result: { gameNumber: 1, winner: null, stake: 0, playerTotal: 100, dealerTotal: 100 } })).toBe(true)
+    expect(set({ result: { gameNumber: 1, winner: 'player', stake: 25, playerTotal: 300, dealerTotal: 0 } })).toBe(true)
+    expect(set({ result: { gameNumber: 1, winner: 'player', stake: 25, playerTotal: 301, dealerTotal: 0 } })).toBe(false)
+    expect(set({ winner: 'nobody' })).toBe(false)
     expect(set({ matchEndReason: 'timeout' })).toBe(false)
     expect(set({ matchEndReason: 'forfeit' })).toBe(true)
   })

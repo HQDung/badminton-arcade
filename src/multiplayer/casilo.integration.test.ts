@@ -16,6 +16,7 @@ import {
   freshTienLenDeck, sortTienLen, shuffledTienLenDeck, tienLenBotChoice,
   type TienLenCard, type TienLenView,
 } from '../casiloTienLen'
+import { BOWLING_ROLLS_PER_MATCH, type BowlingView } from '../casiloBowling'
 
 const SUITS: Record<string, number> = { S: 0, H: 1, D: 2, C: 3 }
 const card = (code: string): XiDachCard => {
@@ -70,6 +71,8 @@ class RawSeat {
   holdemViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: HoldemView })[] }
   tienLenViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: TienLenView })[] }
   tienLenJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as TienLenView | null })) }
+  bowlingViews() { return this.messages.filter((m): m is ViewMessage => m.type === 'casilo_view') as (ViewMessage & { view: BowlingView })[] }
+  bowlingJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as BowlingView | null })) }
   joined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as XiDachView | null })) }
   holdemJoined() { return this.messages.filter((m): m is JoinedMessage => m.type === 'casilo_joined').map((m) => ({ ...m, view: m.view as HoldemView | null })) }
   errors() { return this.messages.filter((m): m is ErrorMessage => m.type === 'casilo_error') }
@@ -805,5 +808,220 @@ describe('Casilô Tiến lên 1v1 over real sockets', () => {
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'pass' } })
     await vi.waitFor(() => expect(host.tienLenViews().at(-1)!.view).toMatchObject({ turn: 'player', trick: null, legal: ['play'] }))
     expect(guest.tienLenViews().at(-1)!.view).toMatchObject({ turn: 'player', trick: null, legal: [] })
+  })
+})
+
+describe('Casilô Bowling 1v1 over real sockets', () => {
+  /** Roll values per game: the player's pairs draw 60 (7 + spare 3 → 170), the dealer's draw 40 (8 + spare 2 → 180). */
+  const dealerBeatsStream = (): number[] => Array.from({ length: BOWLING_ROLLS_PER_MATCH }, (_, i) => {
+    const playerSlot = i < 36 ? i % 4 === 0 || i % 4 === 1 : i <= 38
+    return playerSlot ? 60 : 40
+  })
+
+  const startBowlingServer = async () => {
+    const server = await createPvpServer({
+      port: 0, host: '127.0.0.1',
+      casilo: {
+        reconnectGraceMs: 400, turnTimeoutMs: 20000, roomIdleMs: 60000, roomTtlMs: 120000,
+        // The scripted test bowls a whole match back-to-back; a human table stays far below the default limit.
+        maxMessagesPerSecond: 500,
+        createDeck: decks(fixture('AS KH', '10S 9H')),
+        createBowlingRolls: (() => dealerBeatsStream()) as never,
+      },
+    })
+    servers.push(server)
+    return server
+  }
+
+  it('seats two browser clients, keeps the roll stream private, bowls a whole match to the chip verdict and rematches fresh', async () => {
+    const server = await startBowlingServer()
+    const viewed: { label: string; seat: Omit<CasiloSeatView, 'view'> & { view: BowlingView } }[] = []
+    const failures: { label: string; failure: CasiloFailure }[] = []
+    const statuses: { label: string; status: CasiloStatus }[] = []
+    const conns: CasiloConnection[] = []
+    let finishedGames = 0
+    let pushes = 0
+
+    const drive = (conn: CasiloConnection, view: BowlingView) => {
+      if (view.phase === 'gameOver') {
+        // One auto-driver asks for the next game, so the seats never race two nextHand frames.
+        if (view.you === 'player') conn.act({ type: 'nextHand' })
+        return
+      }
+      if (view.phase !== 'playing' || view.turn !== view.you) return
+      conn.act({ type: 'roll', delivery: 'straight' })
+    }
+    const connect = (label: string, request: Parameters<typeof connectCasilo>[0]) => {
+      const views: (Omit<CasiloSeatView, 'view'> & { view: BowlingView })[] = []
+      const own = { current: undefined as CasiloConnection | undefined }
+      own.current = connectCasilo(request, {
+        view: (seat) => {
+          const cast = seat as Omit<CasiloSeatView, 'view'> & { view: BowlingView }
+          views.push(cast)
+          viewed.push({ label, seat: cast })
+          if (cast.view.phase === 'gameOver' && cast.view.you === 'player') {
+            finishedGames += 1
+            if (cast.view.result?.winner === null) pushes += 1
+          }
+          if (own.current) drive(own.current, cast.view)
+        },
+        status: (status) => { statuses.push({ label, status }) },
+        error: (failure) => { failures.push({ label, failure }) },
+        closed: (failure) => { failures.push({ label, failure }) },
+      }, server.url)
+      cleanups.push(() => own.current?.leave())
+      conns.push(own.current)
+      return { conn: own.current, views }
+    }
+
+    const host = connect('host', { type: 'create', game: 'bowling' })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
+    const guest = connect('guest', { type: 'join', game: 'bowling', code: waiting.code })
+
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    // The first view each seat gets is game 1: ten empty frames, 100/100 chips, stake 25, the player to bowl.
+    expect(host.views[0]!.view).toMatchObject({
+      you: 'player', phase: 'playing', turn: 'player', handNumber: 1,
+      chips: { player: 100, dealer: 100 }, stake: 25, legal: ['roll'],
+    })
+    expect(guest.views[0]!.view).toMatchObject({
+      you: 'dealer', phase: 'playing', turn: 'player', handNumber: 1,
+      chips: { player: 100, dealer: 100 }, stake: 25, legal: [],
+    })
+    expect(guest.views[0]!.view.frames.player).toHaveLength(10)
+    expect(guest.views[0]!.view.frames.dealer).toHaveLength(10)
+
+    // The whole match runs to the server's chip verdict.
+    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 15000 })
+    const finalHost = host.views.at(-1)!.view
+    const finalGuest = guest.views.at(-1)!.view
+    expect(finalHost).toMatchObject({ phase: 'matchOver', winner: 'dealer', matchEndReason: 'chips', chips: { player: 0, dealer: 200 } })
+    expect(finalGuest).toMatchObject({ phase: 'matchOver', winner: 'dealer', chips: { player: 0, dealer: 200 } })
+    expect(finalHost.handNumber).toBeGreaterThan(1)
+    expect(finalHost.legal).toEqual([])
+    expect(finalHost.current).toBeNull()
+    expect(finalHost.totals).toEqual({ player: 170, dealer: 180 })
+    // Game 1's frames: the player's 7 + spare 3 every frame (10 + 7 = 17), 170 in all; the dealer's 8 + spare 2 → 180.
+    expect(finalHost.frames.player[0]!.symbols).toEqual(['7', '/'])
+    expect(finalHost.frames.player[0]!.cumulative).toBe(17)
+    expect(finalHost.frames.player[9]!.cumulative).toBe(170)
+    expect(finalHost.frames.dealer[0]!.symbols).toEqual(['8', '/'])
+    expect(finalHost.frames.dealer[9]!.cumulative).toBe(180)
+    expect(finishedGames).toBeGreaterThanOrEqual(1)
+    expect(pushes).toBe(0)
+
+    // Every view a seat got was its own: seat 0 always 'player', seat 1 always 'dealer'.
+    for (const { label, seat } of viewed) {
+      expect(seat.view.you, label).toBe(label === 'host' ? 'player' : 'dealer')
+    }
+    // Privacy: no view ever carried the secret roll stream.
+    const live = viewed.filter(({ seat }) => seat.view.phase === 'playing')
+    expect(live.length).toBeGreaterThan(10)
+    for (const { label, seat } of live) {
+      const text = JSON.stringify(seat.view)
+      expect(text, `${label} h${seat.view.handNumber}`).not.toContain('nextRollIndex')
+      expect(Object.keys(seat.view)).not.toContain('rolls')
+      expect(text).not.toContain('"rolls":[6')
+      expect(text).not.toContain('"rolls":[4')
+    }
+    // Chip conservation across every frame both seats saw.
+    for (const { seat } of viewed) expect(seat.view.chips.player + seat.view.chips.dealer, `${seat.code} ${seat.view.handNumber}`).toBe(200)
+
+    // Rematch: both seats ask; the new match starts game 1 with fresh 100/100 stacks.
+    const finishedMatch = host.views.at(-1)!.matchId
+    host.conn.rematch()
+    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
+    guest.conn.rematch()
+    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 3000 })
+    const nextHost = host.views.find((s) => s.matchId !== finishedMatch)!
+    const nextGuest = guest.views.find((s) => s.matchId !== finishedMatch)!
+    expect(nextHost.matchId).toBe(nextGuest.matchId)
+    expect(nextHost.view).toMatchObject({
+      you: 'player', phase: 'playing', handNumber: 1, turn: 'player', chips: { player: 100, dealer: 100 }, stake: 25,
+      totals: { player: null, dealer: null }, result: null, winner: null,
+    })
+    expect(nextGuest.view).toMatchObject({ you: 'dealer', phase: 'playing', turn: 'player', chips: { player: 100, dealer: 100 } })
+    expect(nextHost.view.frames.player.every((f) => f.rolls.length === 0)).toBe(true)
+    expect(failures).toEqual([])
+    void conns
+  })
+
+  it('refuses out-of-turn, bad-delivery, stale, foreign-vocabulary and outsider bowling commands over the wire', async () => {
+    const server = await startBowlingServer()
+    const url = wsEndpoint(server)
+    const host = new RawSeat(url)
+    const guest = new RawSeat(url)
+    const outsider = new RawSeat(url)
+    cleanups.push(() => { for (const seat of [host, guest, outsider]) seat.ws.terminate() })
+    await Promise.all([host.open(), guest.open(), outsider.open()])
+    host.send({ v: 1, type: 'casilo_create', game: 'bowling' })
+    await vi.waitFor(() => expect(host.bowlingJoined()).toHaveLength(1))
+    expect(host.bowlingJoined()[0]).toMatchObject({ game: 'bowling', seat: 0, role: 'player' })
+    const code = host.bowlingJoined()[0]!.code
+
+    // Another game's join on a bowling code is refused as the wrong game.
+    const wrongGame = new RawSeat(url)
+    cleanups.push(() => wrongGame.ws.terminate())
+    await wrongGame.open()
+    wrongGame.send({ v: 1, type: 'casilo_join', game: 'holdem', code })
+    await vi.waitFor(() => expect(wrongGame.errors()).toHaveLength(1))
+    expect(wrongGame.lastError()).toBe('wrong_game')
+
+    guest.send({ v: 1, type: 'casilo_join', game: 'bowling', code })
+    await vi.waitFor(() => expect(host.bowlingViews().length > 0 && guest.bowlingViews().length > 0).toBe(true))
+    const matchId = host.bowlingViews().at(-1)!.matchId
+    expect(host.bowlingViews().at(-1)!.view).toMatchObject({ you: 'player', phase: 'playing', turn: 'player', legal: ['roll'] })
+    expect(guest.bowlingViews().at(-1)!.view).toMatchObject({ you: 'dealer', phase: 'playing', turn: 'player', legal: [] })
+
+    outsider.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'straight' } })
+    await vi.waitFor(() => expect(outsider.errors()).toHaveLength(1))
+    expect(outsider.lastError()).toBe('not_in_room')
+
+    // The dealer is not first; an unknown delivery is not a frame; foreign vocabularies and a premature next game are refused.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'straight' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'spin' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll' } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'stand' } }) // Xì dách word
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'pass' } }) // Tiến lên word
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'nextHand' } }) // not between games
+    await vi.waitFor(() => {
+      expect(host.errors()).toHaveLength(5)
+      expect(guest.errors()).toHaveLength(1)
+    })
+    expect(host.errors().map((e) => e.code)).toEqual(['invalid_message', 'invalid_message', 'illegal_action', 'illegal_action', 'illegal_action'])
+    expect(guest.lastError()).toBe('wrong_turn')
+    // A rematch during play is a phase error.
+    host.send({ v: 1, type: 'casilo_rematch', matchId, seq: 2 })
+    await vi.waitFor(() => expect(host.lastError()).toBe('wrong_phase'))
+    // Nothing the refused commands did reached the table: still game 1, round 1, 10 pins up.
+    expect(host.bowlingViews().at(-1)!.view).toMatchObject({ phase: 'playing', handNumber: 1, turn: 'player' })
+    expect(host.bowlingViews().at(-1)!.view.current).toMatchObject({ seat: 'player', frame: 1, roll: 1, standing: 10 })
+
+    // A legal roll reaches the guest with its public result; replaying the same frame is a stale sequence.
+    const guestBefore = guest.bowlingViews().length
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'straight' } })
+    await vi.waitFor(() => expect(guest.bowlingViews()).toHaveLength(guestBefore + 1))
+    expect(guest.bowlingViews().at(-1)!.view).toMatchObject({
+      turn: 'player', current: { seat: 'player', frame: 1, roll: 2, standing: 3, rolls: [7] },
+      lastRoll: { seat: 'player', frame: 1, roll: 1, delivery: 'straight', pins: 7, strike: false, spare: false, standingAfter: 3 },
+    })
+    expect(guest.bowlingViews().at(-1)!.view.frames.player[0]!.rolls).toEqual([7])
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'straight' } })
+    await vi.waitFor(() => expect(host.lastError()).toBe('stale_sequence'))
+    // The second roll converts the spare and hands the frame to the dealer.
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'roll', delivery: 'straight' } })
+    await vi.waitFor(() => expect(guest.bowlingViews().at(-1)!.view.turn).toBe('dealer'))
+    expect(guest.bowlingViews().at(-1)!.view).toMatchObject({
+      turn: 'dealer', legal: ['roll'],
+      lastRoll: { seat: 'player', frame: 1, roll: 2, pins: 3, spare: true },
+      frames: { player: [{ symbols: ['7', '/'] }, ...guest.bowlingViews().at(-1)!.view.frames.player.slice(1)] },
+    })
+    // The guest bowls its own frame; the player's seat is then waiting on game 1, frame 2.
+    guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'roll', delivery: 'straight' } })
+    await vi.waitFor(() => expect(host.bowlingViews().at(-1)!.view.lastRoll?.seat).toBe('dealer'))
+    expect(host.bowlingViews().at(-1)!.view.lastRoll).toMatchObject({ pins: 8, frame: 1, roll: 1, delivery: 'straight', spare: false })
+    expect(host.bowlingViews().at(-1)!.view.current).toMatchObject({ seat: 'dealer', frame: 1, roll: 2, standing: 2 })
   })
 })

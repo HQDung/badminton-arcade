@@ -14,12 +14,17 @@ import {
   type TienLenActionKind, type TienLenCard, type TienLenCommand, type TienLenKind, type TienLenMatchEndReason,
   type TienLenPhase, type TienLenRole, type TienLenView,
 } from '../casiloTienLen.ts'
+import {
+  BOWLING_FRAMES, isBowlingDelivery,
+  type BowlingActionKind, type BowlingCommand, type BowlingDelivery, type BowlingFrameCard, type BowlingLastRoll,
+  type BowlingPhase, type BowlingSeat, type BowlingView,
+} from '../casiloBowling.ts'
 
 export const CASILO_PROTOCOL_VERSION = 1 as const
 /** Default game kept for callers that only know Xì dách. */
 export const CASILO_GAME = 'xi-dach' as const
-export type CasiloGame = 'xi-dach' | 'holdem' | 'tien-len'
-export const CASILO_GAMES: readonly CasiloGame[] = ['xi-dach', 'holdem', 'tien-len']
+export type CasiloGame = 'xi-dach' | 'holdem' | 'tien-len' | 'bowling'
+export const CASILO_GAMES: readonly CasiloGame[] = ['xi-dach', 'holdem', 'tien-len', 'bowling']
 export const CASILO_MAX_MESSAGE_BYTES = 2048
 export const CASILO_MAX_MATCH_ID = 64
 export const CASILO_MAX_TOKEN = 64
@@ -33,7 +38,7 @@ export type CasiloErrorCode =
 export const casiloErrorText: Record<CasiloErrorCode, string> = {
   invalid_message: 'That message is not a valid Casilô command.',
   wrong_version: 'This Casilô room speaks another protocol version.',
-  unsupported_game: 'Only Xì dách, Hold’em and Tiến lên tables exist at Casilô right now.',
+  unsupported_game: 'Only Xì dách, Hold’em, Tiến lên and Bowling tables exist at Casilô right now.',
   invalid_code: 'Enter a 4-character room code (no I, O, 0 or 1).',
   wrong_game: 'That room code belongs to a different game.',
   room_not_found: 'Room not found. Check the code or create a room.',
@@ -60,12 +65,12 @@ export type CasiloSeatInfo = {
 }
 
 /** One seat's redacted table view; the message's `game` says which shape it is. */
-export type CasiloView = XiDachView | HoldemView | TienLenView
+export type CasiloView = XiDachView | HoldemView | TienLenView | BowlingView
 
 export type CasiloClientMessage =
   | { v: 1; type: 'casilo_create'; game: CasiloGame }
   | { v: 1; type: 'casilo_join'; game: CasiloGame; code: string; reconnectToken?: string }
-  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand | TienLenCommand }
+  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand }
   | { v: 1; type: 'casilo_rematch'; matchId: string; seq: number }
   | { v: 1; type: 'casilo_leave' }
 
@@ -120,7 +125,7 @@ const isReason = (value: unknown): value is NonNullable<XiDachView['result']>['r
   value === 'playerBust' || value === 'dealerBust' || value === 'hand' || value === 'total' || value === 'tie'
 const isActionKind = (value: unknown): value is XiDachActionKind =>
   value === 'bet' || value === 'hit' || value === 'stand' || value === 'nextHand'
-const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem' || value === 'tien-len'
+const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem' || value === 'tien-len' || value === 'bowling'
 
 export function isCasiloCard(value: unknown): value is XiDachCard {
   if (!isRecord(value)) return false
@@ -183,7 +188,7 @@ function isCounter(value: unknown): value is number {
   return isIntIn(value, 0, 2_147_483_647)
 }
 
-function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCommand | null {
+function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | null {
   if (!isRecord(value)) return null
   switch (value.type) {
     case 'hit': return { type: 'hit' }
@@ -214,6 +219,9 @@ function parseCommand(value: unknown): XiDachCommand | HoldemCommand | TienLenCo
       return { type: 'play', cards }
     }
     case 'pass': return { type: 'pass' }
+    case 'roll':
+      // Bowling: a roll names one of the three deliveries, nothing else.
+      return isBowlingDelivery(value.delivery) ? { type: 'roll', delivery: value.delivery } : null
     default: return null
   }
 }
@@ -320,11 +328,70 @@ export function isTienLenView(value: unknown): value is TienLenView {
   return true
 }
 
+// ── Bowling view validation ──────────────────────────────────────────────────
+
+const isBowlingSeat = (value: unknown): value is BowlingSeat => value === 'player' || value === 'dealer'
+const isBowlingPhase = (value: unknown): value is BowlingPhase =>
+  value === 'playing' || value === 'gameOver' || value === 'matchOver'
+const isBowlingAction = (value: unknown): value is BowlingActionKind => value === 'roll' || value === 'nextHand'
+const isBowlingSymbols = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length <= 3
+  && value.every((symbol) => typeof symbol === 'string' && (symbol === 'X' || symbol === '/' || symbol === '-' || /^([1-9])$/.test(symbol)))
+const isBowlingFrame = (value: unknown): value is BowlingFrameCard => {
+  if (!isRecord(value)) return false
+  if (!Array.isArray(value.rolls) || value.rolls.length > 3) return false
+  if (!value.rolls.every((pins) => isIntIn(pins, 0, 10))) return false
+  if (!isBowlingSymbols(value.symbols)) return false
+  if (!(value.total === null || isIntIn(value.total, 0, 300))) return false
+  if (!(value.cumulative === null || isIntIn(value.cumulative, 0, 300))) return false
+  return true
+}
+const isBowlingCards = (value: unknown): value is BowlingFrameCard[] =>
+  Array.isArray(value) && value.length === BOWLING_FRAMES && value.every(isBowlingFrame)
+const isBowlingCurrent = (value: unknown): boolean => {
+  if (!isRecord(value)) return false
+  if (!isBowlingSeat(value.seat) || !isIntIn(value.frame, 1, BOWLING_FRAMES) || !isIntIn(value.roll, 1, 3)) return false
+  if (!isIntIn(value.standing, 0, 10)) return false
+  return Array.isArray(value.rolls) && value.rolls.length <= 2 && value.rolls.every((pins) => isIntIn(pins, 0, 10))
+}
+const isBowlingLastRoll = (value: unknown): value is BowlingLastRoll => {
+  if (!isRecord(value)) return false
+  if (!isBowlingSeat(value.seat) || !isIntIn(value.frame, 1, BOWLING_FRAMES) || !isIntIn(value.roll, 1, 3)) return false
+  if (!isBowlingDelivery(value.delivery) || !isIntIn(value.pins, 0, 10)) return false
+  return typeof value.strike === 'boolean' && typeof value.spare === 'boolean' && isIntIn(value.standingAfter, 0, 10)
+}
+
+export function isBowlingView(value: unknown): value is BowlingView {
+  if (!isRecord(value)) return false
+  if (!isBowlingSeat(value.you) || !isBowlingPhase(value.phase) || !isBowlingSeat(value.turn)) return false
+  if (!isIntIn(value.handNumber, 1, 1_000_000)) return false
+  if (!isRecord(value.chips) || !isIntIn(value.chips.player, 0, 1_000_000) || !isIntIn(value.chips.dealer, 0, 1_000_000)) return false
+  if (!isIntIn(value.stake, 0, 1_000_000)) return false
+  if (!isRecord(value.frames) || !isBowlingCards(value.frames.player) || !isBowlingCards(value.frames.dealer)) return false
+  if (!isRecord(value.totals)) return false
+  if (!(value.totals.player === null || isIntIn(value.totals.player, 0, 300))) return false
+  if (!(value.totals.dealer === null || isIntIn(value.totals.dealer, 0, 300))) return false
+  if (!(value.current === null || isBowlingCurrent(value.current))) return false
+  if (!Array.isArray(value.legal) || !value.legal.every(isBowlingAction)) return false
+  if (!(value.lastRoll === null || isBowlingLastRoll(value.lastRoll))) return false
+  if (value.result !== null) {
+    if (!isRecord(value.result)) return false
+    if (!isIntIn(value.result.gameNumber, 1, 1_000_000)) return false
+    if (!(value.result.winner === null || isBowlingSeat(value.result.winner))) return false
+    if (!isIntIn(value.result.stake, 0, 1_000_000)) return false
+    if (!isIntIn(value.result.playerTotal, 0, 300) || !isIntIn(value.result.dealerTotal, 0, 300)) return false
+  }
+  if (!(value.winner === null || isBowlingSeat(value.winner))) return false
+  if (!(value.matchEndReason === null || value.matchEndReason === 'chips' || value.matchEndReason === 'forfeit')) return false
+  return true
+}
+
 /** True when `view` is a valid redacted view for `game`. */
 export function isCasiloViewForGame(game: CasiloGame, view: unknown): view is CasiloView {
   if (game === 'xi-dach') return isXiDachView(view)
   if (game === 'holdem') return isHoldemView(view)
-  return isTienLenView(view)
+  if (game === 'tien-len') return isTienLenView(view)
+  return isBowlingView(view)
 }
 
 export function parseCasiloClientMessage(raw: string): CasiloParseResult<CasiloClientMessage> {

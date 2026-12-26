@@ -229,6 +229,7 @@ const loadCasiloOverlay = () => import('./CasiloOverlay').then((module) => ({ de
 const loadXiDachTable = () => import('./XiDachTable').then((module) => ({ default: module.XiDachTable }))
 const loadHoldemTable = () => import('./HoldemTable').then((module) => ({ default: module.HoldemTable }))
 const loadTienLenTable = () => import('./TienLenTable').then((module) => ({ default: module.TienLenTable }))
+const loadBowlingTable = () => import('./BowlingTable').then((module) => ({ default: module.BowlingTable }))
 const loadGtaWheel = () => import('./GtaWheelOverlay').then((module) => ({ default: module.GtaWheel }))
 const loadRaceHud = () => import('./RaceHud').then((module) => ({ default: module.RaceHud }))
 const loadRaceEntrySheet = () => import('./RaceEntrySheet').then((module) => ({ default: module.RaceEntrySheet }))
@@ -289,7 +290,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const casiloOpenRef = useRef(casiloOpen)
   casiloOpenRef.current = casiloOpen
   // Which playable Casilô table is open above the floor directory, if any.
-  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | null>(null)
+  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | null>(null)
   const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
@@ -2294,11 +2295,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setCasiloOpen(false)
     requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
   }
-  // A playable table (Xì dách, Hold'em or Tiến lên) opens above Casilô's floor
-  // directory; the directory stays open behind it, so the world controls keep
-  // belonging to the overlay stack.
+  // A playable table (Xì dách, Hold'em, Tiến lên or Bowling) opens above
+  // Casilô's floor directory; the directory stays open behind it, so the world
+  // controls keep belonging to the overlay stack.
   function openCasiloGame(game: CasiloGameId) {
-    if (game === 'xi-dach' || game === 'holdem' || game === 'tien-len') setCasiloGame(game)
+    if (game === 'xi-dach' || game === 'holdem' || game === 'tien-len' || game === 'bowling') setCasiloGame(game)
   }
   function closeCasiloGame() {
     setCasiloGame(null)
@@ -3080,6 +3081,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     {casiloOpen && casiloGame === 'tien-len' && (
       <LazyChunk load={loadTienLenTable} text={text} onDismiss={closeCasiloGame}>
         {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} />}
+      </LazyChunk>
+    )}
+    {casiloOpen && casiloGame === 'bowling' && (
+      <LazyChunk load={loadBowlingTable} text={text} onDismiss={closeCasiloGame}>
+        {(Bowling) => <Bowling text={text} onClose={closeCasiloGame} />}
       </LazyChunk>
     )}
     {arcade && (

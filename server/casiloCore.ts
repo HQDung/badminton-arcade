@@ -1,6 +1,6 @@
-// Authoritative Casilô room engine. Runs the shared Xì dách, Hold'em and
-// Tiến lên reducers on the server: it owns shuffling, the full deck, both hands
-// and the legal transitions. Sockets only ever receive their own seat's redacted
+// Authoritative Casilô room engine. Runs the shared Xì dách, Hold'em, Tiến lên
+// and ten-pin bowling reducers on the server: it owns shuffling, the full deck,
+// both hands, the secret bowling roll stream and the legal transitions. Sockets only ever receive their own seat's redacted
 // view, and every command is checked for sender, room, game, phase, turn,
 // legal action, amount and per-seat sequence before it can change anything.
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../src/multiplayer/protocol.ts'
@@ -23,6 +23,10 @@ import {
   tienLenTurn, tienLenView, type TienLenAction, type TienLenCard, type TienLenCommand,
   type TienLenState,
 } from '../src/casiloTienLen.ts'
+import {
+  applyBowling, bowlingBotChoice, bowlingRolls, bowlingTurn, bowlingView, newBowlingMatch,
+  randomBowlingSeed, type BowlingAction, type BowlingCommand, type BowlingState,
+} from '../src/casiloBowling.ts'
 import type { PvpSocket } from './roomCore.ts'
 
 export type CasiloRoomEngineOptions = {
@@ -44,6 +48,8 @@ export type CasiloRoomEngineOptions = {
   createHoldemDeck?: () => HoldemCard[]
   /** Server-owned Tiến lên shuffle; injectable so tests can replay exact deals. */
   createTienLenDeck?: () => TienLenCard[]
+  /** Server-owned bowling roll stream; injectable so tests can replay exact rolls. */
+  createBowlingRolls?: () => number[]
   newMatchId?: () => string
   newToken?: () => string
 }
@@ -53,8 +59,9 @@ type Table =
   | { game: 'xi-dach'; state: XiDachState }
   | { game: 'holdem'; state: HoldemState }
   | { game: 'tien-len'; state: TienLenState }
-type WireCommand = XiDachCommand | HoldemCommand | TienLenCommand
-type WireAction = XiDachAction | HoldemAction | TienLenAction
+  | { game: 'bowling'; state: BowlingState }
+type WireCommand = XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand
+type WireAction = XiDachAction | HoldemAction | TienLenAction | BowlingAction
 
 type Seat = {
   seat: 0 | 1
@@ -105,12 +112,14 @@ const tableOver = (table: Table | null): boolean => table !== null && table.stat
 const tableTurn = (table: Table): CasiloRole | null => {
   if (table.game === 'xi-dach') return xiDachTurn(table.state)
   if (table.game === 'holdem') return holdemTurn(table.state)
-  return tienLenTurn(table.state)
+  if (table.game === 'tien-len') return tienLenTurn(table.state)
+  return bowlingTurn(table.state)
 }
 const tableView = (table: Table, role: CasiloRole): CasiloView => {
   if (table.game === 'xi-dach') return xiDachView(table.state, role)
   if (table.game === 'holdem') return holdemView(table.state, role)
-  return tienLenView(table.state, role)
+  if (table.game === 'tien-len') return tienLenView(table.state, role)
+  return bowlingView(table.state, role)
 }
 
 /** Which game a wire command belongs to; nextHand exists in every vocabulary. */
@@ -120,6 +129,7 @@ function commandGame(command: WireCommand): CasiloGame | 'both' {
     case 'fold': case 'check': case 'call': case 'allIn': case 'raise': return 'holdem'
     case 'bet': return 'stake' in command ? 'xi-dach' : 'holdem'
     case 'play': case 'pass': return 'tien-len'
+    case 'roll': return 'bowling'
     case 'nextHand': return 'both'
   }
 }
@@ -139,6 +149,7 @@ export class CasiloRoomEngine {
   private readonly createDeck: () => XiDachCard[]
   private readonly createHoldemDeck: () => HoldemCard[]
   private readonly createTienLenDeck: () => TienLenCard[]
+  private readonly createBowlingRolls: () => number[]
   private readonly newMatchId: () => string
   private readonly newToken: () => string
   private readonly startedAt: number
@@ -155,6 +166,7 @@ export class CasiloRoomEngine {
     this.createDeck = options.createDeck ?? (() => shuffledXiDachDeck(randomXiDachSeed()))
     this.createHoldemDeck = options.createHoldemDeck ?? (() => shuffledHoldemDeck(randomHoldemSeed()))
     this.createTienLenDeck = options.createTienLenDeck ?? (() => shuffledTienLenDeck(randomTienLenSeed()))
+    this.createBowlingRolls = options.createBowlingRolls ?? (() => bowlingRolls(randomBowlingSeed()))
     this.newMatchId = options.newMatchId ?? defaultToken
     this.newToken = options.newToken ?? defaultToken
     this.startedAt = this.now()
@@ -284,6 +296,14 @@ export class CasiloRoomEngine {
 
   /** Default legal action when a seat lets its turn time run out. */
   private autoAction(table: Table): WireAction | null {
+    if (table.game === 'bowling') {
+      const role = tableTurn(table)
+      if (!role) return null
+      // The legal bot reads only the seat's redacted view; between games it starts the next one.
+      const choice = bowlingBotChoice(bowlingView(table.state, role))
+      if (!choice) return null
+      return choice.type === 'nextHand' ? { type: 'nextHand', rolls: this.createBowlingRolls() } : choice
+    }
     if (table.game === 'tien-len') {
       const role = tableTurn(table)
       if (!role) return null
@@ -333,9 +353,15 @@ export class CasiloRoomEngine {
       room.table = { game: 'holdem', state: result.state }
       return { ok: true }
     }
-    const result = applyTienLen(table.state, role, action as TienLenAction)
+    if (table.game === 'tien-len') {
+      const result = applyTienLen(table.state, role, action as TienLenAction)
+      if (!result.ok) return { ok: false, code: result.code }
+      room.table = { game: 'tien-len', state: result.state }
+      return { ok: true }
+    }
+    const result = applyBowling(table.state, role, action as BowlingAction)
     if (!result.ok) return { ok: false, code: result.code }
-    room.table = { game: 'tien-len', state: result.state }
+    room.table = { game: 'bowling', state: result.state }
     return { ok: true }
   }
 
@@ -392,11 +418,16 @@ export class CasiloRoomEngine {
       first.role = 'player'
       second.role = 'dealer'
       room.table = { game: 'holdem', state: newHoldemMatch(this.createHoldemDeck(), 'player') }
-    } else {
+    } else if (room.game === 'tien-len') {
       // Tiến lên seats are symmetric too; the 3♠ holder opens, then winners lead.
       first.role = 'player'
       second.role = 'dealer'
       room.table = { game: 'tien-len', state: newTienLenMatch(this.createTienLenDeck()) }
+    } else {
+      // Bowling seats are symmetric; the player bowls first in every frame, stacks carry game to game.
+      first.role = 'player'
+      second.role = 'dealer'
+      room.table = { game: 'bowling', state: newBowlingMatch(this.createBowlingRolls()) }
     }
     this.scheduleTurn(room)
     this.broadcastViews(room)
@@ -421,8 +452,10 @@ export class CasiloRoomEngine {
       room.table = { game: 'xi-dach', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
     } else if (room.table.game === 'holdem') {
       room.table = { game: 'holdem', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
-    } else {
+    } else if (room.table.game === 'tien-len') {
       room.table = { game: 'tien-len', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
+    } else {
+      room.table = { game: 'bowling', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
     }
     this.clearTurnTimer(room)
     this.scheduleIdle(room)
@@ -584,6 +617,16 @@ export class CasiloRoomEngine {
     return this.applyAndStore(room, seat.role, command)
   }
 
+  private handleBowlingAction(room: Room, seat: Seat, command: BowlingCommand): { ok: true } | { ok: false; code: CasiloErrorCode } {
+    const table = room.table
+    if (!table || table.game !== 'bowling') return { ok: false, code: 'wrong_phase' }
+    if (command.type === 'nextHand') {
+      if (table.state.phase !== 'gameOver') return { ok: false, code: 'illegal_action' }
+      return this.applyAndStore(room, seat.role, { type: 'nextHand', rolls: this.createBowlingRolls() })
+    }
+    return this.applyAndStore(room, seat.role, command)
+  }
+
   private handleAction(socket: PvpSocket, matchId: string, seq: number, command: WireCommand): void {
     const membership = this.memberships.get(socket)
     if (!membership) return this.sendError(socket, 'not_in_room')
@@ -600,7 +643,9 @@ export class CasiloRoomEngine {
       ? this.handleXiDachAction(room, seat, command as XiDachCommand)
       : room.game === 'holdem'
         ? this.handleHoldemAction(room, seat, command as HoldemCommand)
-        : this.handleTienLenAction(room, seat, command as TienLenCommand)
+        : room.game === 'tien-len'
+          ? this.handleTienLenAction(room, seat, command as TienLenCommand)
+          : this.handleBowlingAction(room, seat, command as BowlingCommand)
     if (!result.ok) return this.sendError(socket, result.code)
     seat.lastSeq = seq
     this.afterStateChange(room)

@@ -362,3 +362,101 @@
 .tl-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
 .tl-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
 .tl-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }
+
+/* Bowling board: opponent scorecard above, pin rack in the middle, own
+   scorecard and the three delivery buttons below. Every button is >= 44 px. */
+.bw-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #2a5a4d;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at top, var(--xd-felt), var(--xd-felt-deep));
+}
+.bw-seat { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 11px; background: #0c2420cc; }
+.bw-seat-head { display: flex; align-items: baseline; gap: 8px; font-size: .86rem; flex-wrap: wrap; }
+.bw-seat-head strong { margin-right: auto; }
+.bw-total { color: var(--xd-gold); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bw-chips { color: var(--xd-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bw-card {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) 1.3fr;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bw-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 3px 1px;
+  border-radius: 5px;
+  border: 1px solid #2a5a4d;
+  background: #0a1f1b88;
+  line-height: 1.15;
+}
+.bw-frame[data-active] { border-color: var(--xd-gold); background: #1b3a2f; }
+.bw-frame-no { font-size: .52rem; color: var(--xd-dim); }
+.bw-frame-rolls { font-size: .56rem; color: var(--xd-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bw-frame-score { font-size: .64rem; font-weight: 800; color: var(--xd-gold); font-variant-numeric: tabular-nums; }
+.bw-middle { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
+.bw-info { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: .8rem; color: var(--xd-dim); font-variant-numeric: tabular-nums; }
+.bw-stake { color: var(--xd-gold); font-weight: 800; }
+.bw-lane {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0c2420cc;
+  border: 1px solid #2a5a4d;
+}
+.bw-rack { display: flex; flex-direction: column; gap: 3px; align-items: center; flex: none; }
+.bw-rack-row { display: flex; gap: 4px; }
+.bw-pin {
+  width: 11px;
+  height: 14px;
+  border-radius: 50% 50% 42% 42%;
+  background: #0a1f1b;
+  border: 1px solid #2f5a4c;
+}
+.bw-pin[data-up] { background: #f8f3e6; border-color: #c9bfa8; box-shadow: 0 1px 0 #b8ad96; }
+.bw-lane-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bw-frame-line { margin: 0; font-size: .8rem; color: var(--xd-text); font-weight: 700; }
+.bw-last-roll { margin: 0; font-size: .78rem; color: var(--xd-dim); }
+.bw-status { margin: 0; font-size: .95rem; font-weight: 700; color: var(--xd-text); }
+.bw-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #08201c;
+  border: 1px solid #2a5a4d;
+}
+.bw-result strong { color: var(--xd-gold); }
+.bw-result span { font-size: .82rem; color: var(--xd-dim); }
+.bw-actions { display: flex; flex-direction: column; gap: 8px; }
+.bw-deliveries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bw-delivery-label { grid-column: 1 / -1; margin: 0; font-size: .82rem; color: var(--xd-dim); }
+.casilo-table-dialog .bw-delivery {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 66px;
+  padding: .35rem .2rem;
+  gap: 1px;
+}
+.bw-delivery-name { font-weight: 800; }
+.bw-delivery-stats { font-size: .62rem; font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: center; }
+.bw-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.bw-footer button { flex: 1 1 auto; }
+.bw-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
+.bw-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
+.bw-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }

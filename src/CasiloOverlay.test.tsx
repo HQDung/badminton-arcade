@@ -9,12 +9,12 @@ const render = (text = copyFor.en, initialView?: 'exterior' | 'lobby' | 'floor-1
   renderToString(<CasiloOverlay text={text} initialView={initialView} onClose={() => {}} />)
     .replace(/&#x27;/g, "'").replace(/&amp;/g, '&')
 
-const playableGames = ['xi-dach', 'holdem', 'tien-len'] as const
+const playableGames = ['xi-dach', 'holdem', 'tien-len', 'bowling'] as const
 const soonGames = casiloGameIds.filter((id) => !(playableGames as readonly string[]).includes(id))
 
 describe('Casilô floor-directory UI', () => {
   for (const [locale, text] of [['en', copyFor.en], ['vi', viCopy]] as const) {
-    it(`lists every floor, Xì dách, Hold’em and Tiến lên playable and the other eight game rooms as coming soon (${locale})`, () => {
+    it(`lists every floor, Xì dách, Hold’em, Tiến lên and Bowling playable and the other seven game rooms as coming soon (${locale})`, () => {
       const html = render(text)
       const copy = text.casilo
       expect(html).toContain('class="casilo-viewer"')
@@ -49,7 +49,7 @@ describe('Casilô floor-directory UI', () => {
     expect(html).toContain(copyFor.en.casilo.floorNames['floor-3'])
   })
 
-  it('opens only Xì dách, Hold’em and Tiến lên from their rows and keeps the other eight game rows view-only', () => {
+  it('opens only Xì dách, Hold’em, Tiến lên and Bowling from their rows and keeps the other seven game rows view-only', () => {
     const html = render(copyFor.en, 'floor-1')
     const copy = copyFor.en.casilo
     // One play action per playable row, each naming its own game.
