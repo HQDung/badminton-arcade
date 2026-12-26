@@ -3960,7 +3960,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arcade .safari-car button::before { content: ''; position: absolute; inset: -8px -3px; }
 .arcade .safari-car button[data-yes] { background: #ffdc79; color: #2a1c08; }
 .arcade .safari-car button:active { transform: scale(0.94); }
-.safari-car kbd { position: absolute; left: 3px; bottom: 2px; font: 700 8px/1 var(--w-font); opacity: 0.7; }
 @keyframes safari-car-in { from { opacity: 0; translate: -14px 0; } }
 .arcade[data-reduced="true"] .safari-car { animation: none; }
 .safari-car b { display: flex; align-items: center; gap: 4px; padding-right: 5px; font: 800 12px/1 var(--w-font); color: #ffdc79; }

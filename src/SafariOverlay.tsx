@@ -391,7 +391,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       )}
       <div className="safari-notes">
         {view.car && (
-          <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} desktop={desktop} onAnswer={answer} text={text} />
+          <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} onAnswer={answer} text={text} />
         )}
         {found && active && (
           <div key={found} className="safari-found" data-rare={animalKinds[found].rare} role="status">
@@ -407,12 +407,11 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
 }
 
 // One slim bar for everything about cars: the one the visitor is in and how whole it is,
-// another one close by to swap for, and the way to one once it has broken down.
-export function CarBar({ note, offer, offerLeft, desktop, onAnswer, text }: {
+// a better one close by to swap for, and the way to one once it has broken down.
+export function CarBar({ note, offer, offerLeft, onAnswer, text }: {
   note: Note
   offer: CarState['id'] | ''
   offerLeft: number
-  desktop: boolean
   onAnswer: (yes: boolean) => void
   text: Copy
 }) {
@@ -438,12 +437,10 @@ export function CarBar({ note, offer, offerLeft, desktop, onAnswer, text }: {
         <>
           <button type="button" data-yes aria-label={swap} aria-keyshortcuts="Y" onClick={() => onAnswer(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></svg>
-            {desktop && <kbd aria-hidden="true">Y</kbd>}
           </button>
           {picture(offer as CarState['id'], offerLeft)}
           <button type="button" aria-label={copy.stay} aria-keyshortcuts="X" onClick={() => onAnswer(false)}>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            {desktop && <kbd aria-hidden="true">X</kbd>}
           </button>
         </>
       )}
