@@ -284,3 +284,15 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - Light is no wall: keep beams and glows out of `adoptThings`, or they are drawn solid.
 - A road that bends is cut finer in the bend (`trackCuts`), and every skin laid on it uses the same cuts.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.
+
+### The circus
+
+The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/2026-12-26-circus-sample/`). New acts keep to it.
+
+- **Held breath, then the burst.** While something can still go wrong the hall is dim, the crowd sits still and one lamp follows the performer. When it works, every lamp, voice and arm goes up at once. Never let the crowd cheer all the time.
+- **No animals.** What they would do is done by people, or by things such as the rubber chicken.
+- **No numbers during an act.** Ten bulbs on the arch show how far one is; a hand shows what to do, beside the performer and never over them.
+- One set of colours in and out of the tent (`src/circusShapes.ts`): coral, cream, velvet, gold, sand and plum. Shaded gold hems and seams, never outlines.
+- Costumes are sewn onto the player's own body (`src/games/circus/rendering/performer.ts`): the same face and skin, with the hair lying flat under a hat.
+- A doorway never shows an empty inside: hang cloth in it with the dark behind (`tentDark`).
+- The walker stops in front of an awning or porch (a solid in `circusLayout.ts`). Under it they would stand within the building's outline, and all of it would turn see-through. Lay the carpet as a thing of its own for the same reason.

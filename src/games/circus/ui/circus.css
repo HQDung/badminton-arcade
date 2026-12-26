@@ -20,6 +20,8 @@
 .circus-count i { width: 24px; height: 24px; border-radius: 50%; background: #ffd45c; opacity: 0.25; transition: opacity 0.12s, transform 0.12s; }
 .circus-count i[data-on] { opacity: 1; transform: scale(1.25); }
 .circus-hand { position: absolute; left: 50%; bottom: calc(9vh + env(safe-area-inset-bottom)); width: 92px; margin-left: -34px; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(42, 16, 38, 0.53)); animation: circus-tap 0.9s ease-in-out infinite; }
+/* Beside the performer, never over them. */
+.circus-hand[data-how="tap"] { left: 74%; }
 .circus-hand[data-how="left"] { left: 24%; }
 .circus-hand[data-how="right"] { left: 76%; }
 .circus-hand[data-how="drag"] { animation: circus-drag 2.6s ease-in-out infinite; }
@@ -30,4 +32,6 @@
 @keyframes circus-drag { 0%, 100% { transform: translateX(-90px) rotate(-8deg); } 50% { transform: translateX(90px) rotate(-8deg); } }
 @keyframes circus-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .circus-hand, .circus-hand-ring, .circus-end { animation: none; } .circus-hand-ring { opacity: 0.8; } }
+/* On a wide screen the end stands beside the tower of chairs. */
+@media (orientation: landscape) { .circus-end { left: 60%; right: 8%; bottom: 14vh; } }
 @media (orientation: landscape) and (max-height: 520px) { .circus-end { bottom: calc(8px + env(safe-area-inset-bottom)); left: auto; right: calc(24px + env(safe-area-inset-right)); } .circus-hand { width: 64px; bottom: 16px; } }

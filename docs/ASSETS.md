@@ -302,6 +302,24 @@ Bản xem riêng, không thuộc danh sách CC0. Dựng hình mới theo ảnh G
 - `node scripts/export-goku.mjs` dùng Forma 0.4.2, ghép hình theo từng khớp, xuất `src/assets/goku/goku.glb` và kiểm tra bằng Babylon NullEngine. Các bước `predev`, `pretest`, `prebuild` tái tạo tệp này trước khi dùng. Không cần Forma phía trình duyệt.
 - R1 trong bản xem riêng: 851.744 byte, 7.336 tam giác, 19 khớp cứng, màu đỉnh, không texture hay clip. SHA-256 và ảnh đối chiếu trong [biên bản duyệt](plans/3d-models.md#goku-review-record).
 
+## Rạp xiếc
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/circus/forma/<tên>.forma`, spec ở `src/assets/circus/<tên>.json`. Game nạp bản mịn trong `src/assets/circus/soft/`.
+
+| Đạo cụ | Tên | GLB Forma (byte) | GLB mịn (byte) |
+| --- | --- | ---: | ---: |
+| Bóng tung hứng | `ball` | 139.600 | 76.044 |
+| Ghế gỗ uốn | `chair` | 245.640 | 114.264 |
+| Gà cao su | `chicken` | 83.572 | 35.932 |
+| Đĩa sứ | `plate` | 193.324 | 106.004 |
+| Giày hề | `shoe` | 40.024 | 25.544 |
+| Xe một bánh | `unicycle` | 97.116 | 57.080 |
+
+- `node scripts/make-circus-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ hình trong `src/games/circus/rendering/props.ts`; bản mịn làm bằng `scripts/soft/circus.mjs`. Kiểm tra chung vẫn dùng `scripts/verify-forma-models.mjs`.
+- Thiếu hoặc lỗi model nào thì hình cùng dáng dựng bằng code trong `props.ts` ở lại thay chỗ.
+- Lều, khán đài, khán giả và trang phục dựng bằng code, không có tệp model. Âm thanh tổng hợp lúc chạy, không có tệp âm thanh.
+- Ảnh trên bản đồ thành phố `src/assets/map/rap-xiec.webp` (192 × 192, 7.898 byte) chụp từ `scripts/map-items`.
+
 ### Font giao diện: Baloo 2
 
 - Nguồn: gói npm [`@fontsource-variable/baloo-2`](https://www.npmjs.com/package/@fontsource-variable/baloo-2) 5.3.1, tác giả gốc Ek Type.
