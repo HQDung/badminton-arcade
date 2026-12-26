@@ -1,0 +1,101 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.7703481316566467,
+      0.003000000026077032,
+      -0.27494847774505615
+    ],
+    "max": [
+      0.7649999856948853,
+      1.0024138689041138,
+      0.2612316906452179
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2248,
+  "materials": [
+    {
+      "name": "motorbike #33303d",
+      "color": [
+        0.2,
+        0.188,
+        0.239
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "motorbike #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "motorbike #d9cdbb",
+      "color": [
+        0.851,
+        0.804,
+        0.733
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "motorbike #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "motorbike #5a5566",
+      "color": [
+        0.353,
+        0.333,
+        0.4
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "motorbike #fff1c8",
+      "color": [
+        1,
+        0.945,
+        0.784
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

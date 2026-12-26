@@ -4,7 +4,7 @@ import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusSha
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { placed, ringData, type Ring } from '../../../roundShapes'
-import { armchairSeat, boardHalf, boardHeight, crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
+import { armchairSeat, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
 const steel = '#c9ced6', rubber = '#3a3142'
@@ -235,6 +235,52 @@ function armchair(): Piece[] {
   ]
 }
 
+// --- The fourth night ---
+/** The cabinet one escapes from: a round-edged floor and roof on four turned posts, with a scalloped crown. */
+function cabinet(): Piece[] {
+  const w = cabinetHalf, d = cabinetDeep, wood = '#8f2f3a', slab = (y: number, grow: number, hex: string, thick = 0.09) => bar(hex, [[-w - grow, y, 0, d + grow, thick], [w + grow, y, 0, d + grow, thick]], { sides: 28, square: 6, ends: 0.06 })
+  return [
+    slab(0.11, 0.12, wood, 0.11), slab(cabinetFloor, 0.02, '#c98d58', 0.035), slab(cabinetTop, 0.12, wood, 0.1), slab(cabinetTop + 0.12, 0.02, gold, 0.035),
+    ...([-1, 1] as const).flatMap((s) => ([-1, 1] as const).map((f) => lathe(gold, [[0, cabinetTop - 0.08], [0.06, cabinetTop - 0.08], [0.07, cabinetTop - 0.2], [0.042, cabinetTop - 0.3], [0.05, 2.1], [0.042, 0.55], [0.07, 0.42], [0.06, 0.24], [0, 0.24]], s * w, 0, f * d, 16))),
+    // The crown: a round arch with a star.
+    bar(wood, Array.from({ length: 13 }, (_, i): Ring => { const a = i / 12 * Math.PI; return [-Math.cos(a) * 0.85, cabinetTop + 0.14 + Math.sin(a) * 0.36, d * 0.6, 0.07] }), { sides: 12 }),
+    ...count(11, (i) => { const a = (i + 0.5) / 11 * Math.PI; return [pebble('#ffe2a0', -Math.cos(a) * 0.85, cabinetTop + 0.14 + Math.sin(a) * 0.36, d * 0.6 + 0.07, 0.07, 0.07, 0.06)] }),
+    // A dark cloth behind, in folds.
+    sheet('#3a1f38', (u, v) => [(u - 0.5) * 2 * (w - 0.04), cabinetFloor + 0.03 + v * (cabinetTop - cabinetFloor - 0.12), -d + 0.05 + 0.035 * Math.sin(u * tau * 8)], 64, 1, 0.02),
+  ]
+}
+/** One of its doors, hinged at x = 0 and reaching along +x: a frame with a handle, and light lying on the glass. */
+function door(): Piece[] {
+  const w = cabinetHalf - 0.03, y0 = cabinetFloor + 0.08, y1 = cabinetTop - 0.14, rail = (a: Ring, b: Ring) => bar(gold, [a, b], { sides: 10, ends: 0.3 })
+  return [
+    rail([0.05, y0, 0, 0.04], [0.05, y1, 0, 0.04]), rail([w - 0.045, y0, 0, 0.04], [w - 0.045, y1, 0, 0.04]), rail([0.05, y0, 0, 0.04], [w - 0.045, y0, 0, 0.04]), rail([0.05, y1, 0, 0.04], [w - 0.045, y1, 0, 0.04]),
+    ...([[0.25, 3.1, 0.3], [0.42, 2.96, 0.34]] as const).map(([x, y, long]) => bar('#cfe3ea', [[x, y, 0, 0.011], [x + long, y + long, 0, 0.011]], { sides: 8 })),
+    ring(coral, 0.075, 0.018, [w - 0.1, 0.72, 0.05], [Math.PI / 2, 0, 0], 20),
+  ]
+}
+/** A small round motorbike that rides along +x, on y = 0. */
+function motorbike(): Piece[] {
+  const r = bikeWheel, base = 0.46, dark = '#33303d', wheel = (x: number) => [ring(dark, r - 0.055, 0.055, [x, r, 0], [Math.PI / 2, 0, 0], 22), ring(gold, r - 0.115, 0.014, [x, r, 0], [Math.PI / 2, 0, 0], 16), pebble(gold, x, r, 0, 0.13, 0.13, 0.15), ...count(3, (i) => { const a = i / 3 * Math.PI; return [bar('#d9cdbb', [[x - Math.cos(a) * (r - 0.1), r - Math.sin(a) * (r - 0.1), 0, 0.011], [x + Math.cos(a) * (r - 0.1), r + Math.sin(a) * (r - 0.1), 0, 0.011]], { sides: 5 })] })]
+  return [
+    ...wheel(-base), ...wheel(base),
+    // Tank, belly and tail in one sweep.
+    bar(coral, [[-0.62, 0.66, 0, 0.05, 0.05], [-0.4, 0.62, 0, 0.09, 0.1], [-0.08, 0.6, 0, 0.12, 0.11], [0.18, 0.72, 0, 0.15, 0.13], [0.34, 0.74, 0, 0.07, 0.07]], { sides: 18 }),
+    bar('#5a5566', [[-0.12, 0.34, 0, 0.13, 0.1], [0.16, 0.36, 0, 0.14, 0.1]], { sides: 16, ends: 0.3 }),
+    bar(dark, [[-0.42, 0.71, 0, 0.045, 0.09], [-0.16, 0.7, 0, 0.055, 0.11], [0, 0.72, 0, 0.04, 0.08]], { sides: 16 }),
+    ...([-0.09, 0.09] as const).flatMap((z) => [bar(gold, [[0.3, 0.86, z, 0.02], [base, r, z, 0.02]], { sides: 8 }), bar('#d9cdbb', [[-0.1, 0.4, z, 0.018], [-base, r, z, 0.018]], { sides: 8 })]),
+    bar('#d9cdbb', [[0, 0.26, 0.13, 0.03], [-0.36, 0.24, 0.14, 0.034], [-0.66, 0.34, 0.14, 0.042]], { sides: 12 }),
+    bar(dark, [[0.2, 0.97, -0.26, 0.022], [0.29, 0.93, -0.1, 0.02], [0.29, 0.93, 0.1, 0.02], [0.2, 0.97, 0.26, 0.022]], { sides: 8 }),
+    pebble('#fff1c8', 0.42, 0.8, 0, 0.1, 0.19, 0.19), ring(gold, 0.09, 0.016, [0.41, 0.8, 0], [0, 0, Math.PI / 2], 20),
+    sheet(coral, (u, v) => { const a = 0.5 + v * 1.9; return [base + Math.cos(a) * (r + 0.05), r + Math.sin(a) * (r + 0.05), (u - 0.5) * 0.15] }, 3, 14, 0.02),
+    sheet(coral, (u, v) => { const a = 0.8 + v * 1.9; return [-base + Math.cos(a) * (r + 0.05), r + Math.sin(a) * (r + 0.05), (u - 0.5) * 0.15] }, 3, 14, 0.02),
+  ]
+}
+/** A hoop of 1 m that faces us, wound with tape. The act paints its light over it. */
+const hoop = (): Piece[] => [
+  ring('#fff3dc', 1, 0.05, [0, 0, 0], [Math.PI / 2, 0, 0], 56),
+  ...count(12, (i) => { const a = i / 12 * tau, wide = 0.11; return [bar('#cbb3d6', Array.from({ length: 5 }, (_, k): Ring => { const b = a + (k / 4 - 0.5) * wide * 2; return [Math.cos(b), Math.sin(b), 0, 0.056] }), { sides: 10, ends: 0.05 })] }),
+]
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -252,6 +298,9 @@ const shapes = {
   trapeze: { trapeze: trapeze() },
   seesaw: { board: board(), stand: stand() },
   armchair: { armchair: armchair() },
+  cabinet: { frame: cabinet(), door: door() },
+  motorbike: { motorbike: motorbike() },
+  hoop: { hoop: hoop() },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes

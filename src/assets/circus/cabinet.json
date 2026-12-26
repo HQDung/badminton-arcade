@@ -1,0 +1,121 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.5264999866485596,
+      0,
+      -1.125
+    ],
+    "max": [
+      4.366000175476074,
+      4.565661907196045,
+      0.7400000095367432
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1774,
+  "materials": [
+    {
+      "name": "frame #8f2f3a",
+      "color": [
+        0.561,
+        0.184,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #c98d58",
+      "color": [
+        0.788,
+        0.553,
+        0.345
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #ffe2a0",
+      "color": [
+        1,
+        0.886,
+        0.627
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #3a1f38",
+      "color": [
+        0.227,
+        0.122,
+        0.22
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "door #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "door #cfe3ea",
+      "color": [
+        0.812,
+        0.89,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "door #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}
