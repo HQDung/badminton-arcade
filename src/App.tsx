@@ -26,7 +26,7 @@ import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './games
 import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
 import type { Side } from './games/badminton/gameplay/game'
-import { circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
+import { actIds, circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -3117,7 +3117,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {studioOpen && (
       <LazyChunk load={loadCharacterStudio} text={text} onDismiss={closeStudio}>
-        {(Studio) => <Studio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+        {(Studio) => <Studio saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.stars[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
       </LazyChunk>
     )}
     {arcade && (

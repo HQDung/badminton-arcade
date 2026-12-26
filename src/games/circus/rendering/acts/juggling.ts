@@ -2,7 +2,8 @@ import type { Juggling } from '../../gameplay/juggling'
 import type { Show } from '../../gameplay/show'
 import { tub, tubPieces } from '../kit'
 import { drawJuggling, type JugglingScene } from './juggling.hot'
-import { actRoot, bowlerHat, dressed, layShape, type ActView, type Backstage } from './view'
+import { bowlerHat } from './costumes'
+import { actRoot, dressed, layShape, type ActView, type Backstage } from './view'
 
 export async function makeJuggling(back: Backstage): Promise<ActView> {
   const { stage, props, white } = back, who = await dressed(back, 'juggling'), root = actRoot(stage)

@@ -380,7 +380,7 @@ const en = {
   studio: {
     title: 'Character Studio', close: 'Close Character Studio',
     categoriesAria: 'Character categories',
-    categories: { Face: 'Face', Skin: 'Skin', Hair: 'Hair', Top: 'Top', Bottom: 'Bottom', Shoes: 'Shoes', Dresses: 'Dresses', Accessories: 'Accessories' },
+    categories: { Face: 'Face', Skin: 'Skin', Hair: 'Hair', Top: 'Top', Bottom: 'Bottom', Shoes: 'Shoes', Dresses: 'Dresses', Accessories: 'Accessories', Circus: 'Circus' },
     optionsAria: (category: string) => `${category} options`, previewAria: 'Character preview',
     previewInstructions: '3D character. Drag to rotate or use the arrow keys.',
     loading: 'Loading preview…', unavailable: '3D preview unavailable', original: 'Club original', custom: 'Custom look',
@@ -390,6 +390,7 @@ const en = {
     hairColor: 'Hair color', primaryColor: 'Primary color', accentColor: 'Accent color', color: 'Color',
     dressColor: 'Dress color', dressNote: 'A dress temporarily covers your top and bottom selections.',
     eyewear: 'Eyewear', headwear: 'Headwear', hairAccessories: 'Hair accessories', carry: 'Carry', backpack: 'Backpack',
+    costume: 'Costume', noCostume: 'None',
     randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
   },
 

@@ -326,7 +326,7 @@ export const vi: Copy = {
   studio: {
     title: 'Studio nhân vật', close: 'Đóng Studio nhân vật',
     categoriesAria: 'Danh mục nhân vật',
-    categories: { Face: 'Khuôn mặt', Skin: 'Da', Hair: 'Tóc', Top: 'Áo', Bottom: 'Quần', Shoes: 'Giày', Dresses: 'Váy', Accessories: 'Phụ kiện' },
+    categories: { Face: 'Khuôn mặt', Skin: 'Da', Hair: 'Tóc', Top: 'Áo', Bottom: 'Quần', Shoes: 'Giày', Dresses: 'Váy', Accessories: 'Phụ kiện', Circus: 'Rạp xiếc' },
     optionsAria: (category: string) => `Tùy chọn ${category.toLowerCase()}`, previewAria: 'Xem trước nhân vật',
     previewInstructions: 'Nhân vật 3D. Kéo để xoay hoặc dùng phím mũi tên.',
     loading: 'Đang tải bản xem trước…', unavailable: 'Không thể xem trước 3D', original: 'Nhân vật câu lạc bộ', custom: 'Ngoại hình tùy chỉnh',
@@ -336,6 +336,7 @@ export const vi: Copy = {
     hairColor: 'Màu tóc', primaryColor: 'Màu chính', accentColor: 'Màu nhấn', color: 'Màu sắc',
     dressColor: 'Màu váy', dressNote: 'Váy sẽ tạm che áo và quần đã chọn.',
     eyewear: 'Kính', headwear: 'Đồ đội đầu', hairAccessories: 'Phụ kiện tóc', carry: 'Mang theo', backpack: 'Ba lô',
+    costume: 'Bộ đồ diễn', noCostume: 'Không mặc',
     randomize: 'Ngẫu nhiên', reset: 'Đặt lại', cancel: 'Hủy', save: 'Lưu ngoại hình',
   },
 
