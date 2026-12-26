@@ -265,6 +265,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
   // Whole people carry their colours in their corners and share this one.
   const residents = residentMat('#ffffff')
+  // Residents the zombies can bite (cityFolk.ts lists them).
+  const kept: Record<string, TransformNode> = {}
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
@@ -416,8 +418,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       put(street.cottage(5, 4.5, plaster[index % plaster.length]), cx, 0, cz)
       put(street.mailbox(), cx - 2.6, 0, cz - 2.6)
     }
-    person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
-    person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
+    kept['co-lan'] = person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
+    kept['chu-bay'] = person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
   }
 
   // Cemetery state, animated by animateCemetery near the return: the banks of
@@ -898,7 +900,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // Chị bán chè pushes her cart along the street; Bin runs about on the kite field.
   {
-    const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
+    const che = kept.che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
     const cart = geometry.figure('che cart', street.cheCart(), residents)
     cart.parent = che
     extra.push(cart)
@@ -2145,5 +2147,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || haunting || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
+  return { kept, ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

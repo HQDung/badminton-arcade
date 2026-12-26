@@ -10,6 +10,7 @@ import { MenuIcon, type MenuIconKind } from './menuIcons'
 import { ActionIcon, questAction } from './actionIcons'
 import { placeItem } from './cityPlaceArt'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
+import { friends } from './friends'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
@@ -47,6 +48,8 @@ export type MenuSheetProps = {
     onBoard: () => void
     stamps: StampBook
     onStamps: () => void
+    /** The book of friends, once the door has been held. */
+    friends?: { have: number; onOpen: () => void }
   }
   arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void; onClub?: () => void; onCourtPvp?: () => void }
   settings?: {
@@ -143,7 +146,7 @@ export function MenuSheet(p: MenuSheetProps) {
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
             onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
-            stamps={p.city.stamps} onStamps={p.city.onStamps} />
+            stamps={p.city.stamps} onStamps={p.city.onStamps} friends={p.city.friends} />
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
           <LazyChunk load={loadArcadeHome} fallback={<p>{text.arcade.loading}</p>} text={text}>
@@ -156,7 +159,7 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps }: {
+function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps, friends: book }: {
   text: Copy
   quest: QuestState
   player: () => Point
@@ -168,6 +171,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
   onBoard: () => void
   stamps: StampBook
   onStamps: () => void
+  friends?: { have: number; onOpen: () => void }
 }) {
   // Distances are measured once each time the pane mounts (i.e. when the tab opens).
   const [playerPos] = useState(() => player())
@@ -211,6 +215,13 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
           {stamps.collected.length}/{total}
         </span>
       </button>
+      {book && (
+        <button type="button" className="city-stamps-entry" data-friends-entry onClick={book.onOpen}>
+          <span className="city-stamps-icon" aria-hidden="true"><ActionIcon kind="friends" /></span>
+          <span className="city-stamps-label"><strong>{text.friends.title}</strong></span>
+          <span className="city-stamps-tally" aria-label={text.friends.count(book.have, friends.length)}>{book.have}/{friends.length}</span>
+        </button>
+      )}
     </div>
   )
 }

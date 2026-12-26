@@ -26,5 +26,7 @@ export const doorPictures = {
   hero: at(new URL('../../../assets/door/ui/hero.webp', import.meta.url)),
   zombie: at(new URL('../../../assets/door/ui/zombie.webp', import.meta.url)),
   tough: at(new URL('../../../assets/door/ui/zombie-toc.webp', import.meta.url)),
+  bitten: at(new URL('../../../assets/door/ui/bitten.webp', import.meta.url)),
+  cured: at(new URL('../../../assets/door/ui/cured.webp', import.meta.url)),
   door: at(new URL('../../../assets/door/ui/door.webp', import.meta.url)),
 }

@@ -95,7 +95,7 @@ export const zombieJoints = {
 } as const
 
 /** Somebody from the other side: a square person with a weed on the head. */
-function zombie(shirt: string, pants: string): Record<string, Piece[]> {
+export function zombieOf(shirt: string, pants: string): Record<string, Piece[]> {
   const look: PersonLook = { shirt, pants, skin: '#93b487', hair: '#4a4a3e', style: 'thin', shoes: '#4a4148' }
   const legs = legPieces(look), half = legs.length / 2, cut = cuts.block
   const leg = (pieces: Piece[]) => movedPieces(pieces, 0, -0.8, 0)
@@ -150,7 +150,7 @@ const plantModel = (id: Fruit) => ({ plant: stems[id](), fruit: fruits[id].body(
 export const doorShapes = {
   duaHau: plantModel('duaHau'), ot: plantModel('ot'), sauRieng: plantModel('sauRieng'), chuoi: plantModel('chuoi'), chomChom: plantModel('chomChom'),
   sen: { plant: stems.sen(), eyes: face(0.27, 0, 0) },
-  zombie: zombie('#7a6a8f', '#4a4a58'), 'zombie-toc': zombie('#8f4f56', '#3f4a42'),
+  zombie: zombieOf('#7a6a8f', '#4a4a58'), 'zombie-toc': zombieOf('#8f4f56', '#3f4a42'),
   sling: { frame: sling() }, door: { frame: doorFrame(), leaf: doorLeaf() },
 } satisfies Record<string, Record<string, Piece[]>> as Record<DoorModelName, Record<string, readonly Piece[]>>
 

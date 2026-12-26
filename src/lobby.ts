@@ -35,6 +35,8 @@ import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSp
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './cemetery'
 import { heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
+import type { FolkEvents } from './folkStage'
+import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
@@ -63,7 +65,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: DoorSpot | null) => void) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: DoorSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents) {
   flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
@@ -270,6 +272,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atNursingHome = false
   let atCityStop: CityStop | undefined
   let atDoor: DoorSpot | null = null, doorPots: ParkPlantId[] = [], doorLit = false
+  let bittenIds: readonly string[] = [], friendsNow: FriendsSave | null = null
   let atWheelchairRace = false
   let raceActive = false
   // While a Neon Circuit race runs, its variant owns sky, fog and ambient;
@@ -434,7 +437,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const warmed = new Promise<void>((resolve) => { warm = resolve })
   const walkwayReady = warmed.then(() => import('./walkway')).then(async ({ buildWalkway }) => {
     if (disposed) return
-    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged, neonModeFromQuery(query.get('neon')) !== 'off')
+    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged, neonModeFromQuery(query.get('neon')) !== 'off', folkEvents, parkEvents)
     built.setLite(lite)
     built.setEffects(effects)
     built.setUnderwaterQuality(raceQuality)
@@ -445,6 +448,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walkway = built
     built.cityDoor.setPots(doorPots)
     built.cityDoor.setLit(doorLit)
+    built.folk.show(bittenIds)
+    if (friendsNow) built.park.setFriends(friendsNow)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
     await waitForScene(scene)
     if (disposed) return
@@ -556,6 +561,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.position.set(followX, followY, followZ)
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
+    }
+    // The flood after a lost level is a film: the player only watches.
+    const film = walkway?.folk.movie
+    if (film?.on) {
+      const [ex, ey, ez] = film.eye, lx = film.look[0] - ex, ly = film.look[1] - ey, lz = film.look[2] - ez
+      camera.position.set(ex, ey, ez)
+      camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
     }
     // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
@@ -733,8 +745,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
+  /** A tap on somebody bitten throws a fruit at them; on the plant at hand it does what its button would. */
+  function throwAt(x: number, y: number) {
+    const folk = walkway?.folk
+    if (!folk || folk.movie.on) return false
+    const viewMatrix = camera.getViewMatrix(), projection = camera.getProjectionMatrix()
+    const far = Vector3.Unproject(vector(x, y, 1), 1, 1, identity, viewMatrix, projection)
+    const ray = far.subtractInPlace(camera.position), id = folk.at(camera.position, ray)
+    return (id !== null && folk.throwFruit(id)) || walkway!.park.touch(camera.position, ray)
+  }
+
   function tap(x: number, y: number) {
     skipIntro()
+    if (throwAt(x, y)) return
     // Poking a ghost takes nothing from the controls: the click still walks there.
     walkway?.cemetery.tap(x, y)
     const viewMatrix = camera.getViewMatrix()
@@ -1165,7 +1188,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     const direct = keyboard || stick
     const riding = rideAlong()
-    if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
+    const filming = walkway?.folk.movie.on === true
+    if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
+    if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z)) dirty = true
+    if (player.isEnabled(false) === filming) player.setEnabled(!filming)
+    if (filming) frame(now)
+    else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
       if (direct) {
         endTrip()
@@ -1248,7 +1276,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     applyIslandLight()
     if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Whatever stands between the camera and the walker turns see-through.
-    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive, frameDt)) dirty = true
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1511,6 +1539,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   if (import.meta.env.DEV) {
     (globalThis as unknown as { __lobbyCam?: unknown }).__lobbyCam = {
       scene,
+      folk: () => walkway?.folk,
+      park: () => walkway?.park,
       go(x: number, z: number, yaw: number, zoomTo = zoom, pitch = look) {
         introSkipped = true
         followTrip = false
@@ -1643,10 +1673,39 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     cemetery: () => walkway?.cemetery,
     setFriends(save: FriendsSave) {
+      friendsNow = save
+      walkway?.park.setFriends(save)
       doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
       walkway?.cityDoor.setPots(doorPots)
       dirty = true
     },
+    /** Who is a zombie now, after a lost level. */
+    setBitten(ids: readonly string[]) {
+      bittenIds = ids
+      if (!walkway?.folk.movie.on) walkway?.folk.show(ids)
+      dirty = true
+    },
+    /** The flood: `done` runs when the film is over. */
+    playFlood(ids: readonly string[], done: () => void) {
+      bittenIds = ids
+      if (!walkway) return done()
+      const back = () => {
+        dirty = snap = true
+        done()
+      }
+      walkway.folk.play(ids, back)
+      dirty = true
+    },
+    skipFlood() {
+      walkway?.folk.skip()
+      // Back behind the player at once, who may well stand still.
+      snap = true
+      dirty = true
+      frame()
+    },
+    throwFruit() { return walkway?.folk.throwFruit() ?? false },
+    throwAt,
+    actPark() { walkway?.park.act() },
     setDoorLit(on: boolean) {
       doorLit = on
       walkway?.cityDoor.setLit(on)

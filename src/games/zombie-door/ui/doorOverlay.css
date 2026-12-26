@@ -123,6 +123,22 @@ html:has(.door-overlay) { overflow: hidden; }
 .door-xu span { display: flex; align-items: center; gap: 12px; color: #ffd45c; font: 800 56px/1 var(--w-font); }
 .door-xu .ui-icon { width: 52px; height: 52px; }
 
+/* After a lost level: the film, then how to help. */
+.door-overlay.door-film { background: none; }
+.door-overlay .door-skip { position: absolute; right: 16px; bottom: calc(var(--safe-bottom) + 20px); min-width: 96px; min-height: 48px; padding: 0 20px; font: 800 20px/1 var(--w-font); filter: var(--w-lift); }
+.door-guide { align-items: center; justify-content: flex-end; gap: 12px; }
+.door-guide p { max-width: 22ch; margin: 0 0 16px; font: 800 24px/1.3 var(--w-font); text-align: center; text-wrap: balance; }
+.door-cure { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 0; }
+.door-cure img { width: 36%; max-width: 160px; max-height: 100%; object-fit: contain; }
+.door-cure svg { width: 40px; flex: none; }
+.door-cure .door-thrown { position: absolute; left: 14%; top: 50%; width: 56px; animation: door-thrown 1.6s ease-in infinite; }
+@keyframes door-thrown {
+  0% { transform: translate(-60px, 150px) scale(1.5) rotate(-200deg); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translate(0, -40px) scale(1) rotate(0); opacity: 1; }
+  62%, 100% { transform: translate(0, -40px) scale(0.3); opacity: 0; }
+}
+
 @media (max-height: 700px) {
   .door-plum { padding-top: calc(var(--safe-top) + 64px); padding-bottom: calc(var(--safe-bottom) + 16px); }
   .door-slots { margin-top: 0; }

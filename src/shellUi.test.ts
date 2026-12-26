@@ -7,7 +7,7 @@ describe('shell overlay rules', () => {
   it('never lets two overlays own the screen at once', () => {
     const flags = [
       'racePaused', 'raceResult', 'onboard', 'menu', 'wheel', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
-      'nursing', 'friends', 'door', 'fishing', 'shop', 'board',
+      'nursing', 'friends', 'raid', 'door', 'fishing', 'shop', 'board',
     ] as const
     const combos: ShellState[] = []
     for (let a = 0; a < flags.length; a++) {

@@ -59,6 +59,8 @@ type Callbacks = {
   onGateApproach: (near: boolean) => void
   onCityStop?: (stop: import('./walkmap').CityStop | null) => void
   onDoorSpot?: (spot: import('./walkmap').DoorSpot | null) => void
+  onFolk?: import('./folkStage').FolkEvents
+  onPark?: import('./walkway').ParkEvents
   onEntered: () => void
   onPaused: (paused: boolean) => void
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
@@ -90,6 +92,12 @@ export type GameController = {
   setDoorOpen: (open: boolean) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
+  setBitten: (ids: readonly string[]) => void
+  playFlood: (ids: readonly string[], done: () => void) => void
+  skipFlood: () => void
+  throwFruit: () => boolean
+  throwAt: (x: number, y: number) => boolean
+  actPark: () => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
   nightSound?: (event: GhostSound) => void
   nightAmbience?: (level: number) => void
@@ -254,7 +262,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
-    callbacks.onFishingSpot, callbacks.onDoorSpot)
+    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
@@ -427,6 +435,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     setFriends: lobby.setFriends,
     setDoorLit: lobby.setDoorLit,
+    setBitten: lobby.setBitten,
+    playFlood: lobby.playFlood,
+    skipFlood: lobby.skipFlood,
+    throwFruit: lobby.throwFruit,
+    throwAt: lobby.throwAt,
+    actPark: lobby.actPark,
     fishingSound: audio.fishing,
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,

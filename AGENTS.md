@@ -78,6 +78,14 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
 - The two round buttons for changing cars carry no key letters; the Y and X keys still work.
 
+### The Door (`docs/superpowers/specs/2026-12-26-zombie-door-design.md`)
+- **Where things are:** the fight is in `src/games/zombie-door/` (rules in `gameplay/`), hearts in `src/friends.ts`, words of all 77 friends in `src/friendCopy.*.ts`, the plants of the park in `src/parkStage.ts`, the book in `src/FriendBook.tsx`, the door's pier in `src/doorPierLayout.ts`.
+- **Hearts:** one heart is enough to take a friend through the door; the second and third only make its one skill stronger. No two friends share a skill. Hearts, the book and the plants' buttons stay hidden until level 1 has been won.
+- **Friends stand anywhere** in the field, never in rows or cells.
+- **Every finished game in the city counts** (`tellPlayed()` in `src/plays.ts`): call it once when a new game ends, not when it is left. Holding the door does not count.
+- **Losing is watched, not played:** zombies come into the city and bite a few people and animals, random areas, victims and number each time, always at least one person (`src/bitten.ts`), never the whole map. A thrown fruit cures one; that never helps to pass the level. Whoever is left stays bitten until that level or a later one is won.
+- **New people or animals of the city** go into `src/cityFolk.ts` so they can be bitten too. Whoever gives a quest or sells something is never bitten.
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.

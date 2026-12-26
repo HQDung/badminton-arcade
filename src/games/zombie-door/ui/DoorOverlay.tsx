@@ -24,6 +24,10 @@ export type DoorOverlayProps = {
   door: DoorSave
   /** A level was held: the new stars, what it pays, and which level. */
   onDoor: (next: DoorSave, xu: number, level: number) => void
+  /** A level was lost. The city takes over from here. */
+  onLost: (level: number) => void
+  /** Goes straight back into this level. */
+  again?: number
   onBook: () => void
   onPark: () => void
   onClose: () => void
@@ -57,12 +61,12 @@ const seen = (b: Battle): Hud => ({
 })
 const same = (a: Hud, b: Battle) => a.light === b.light && a.lamps === b.lamps && a.come === Math.round((1 - b.toCome / b.total) * 100) && a.sling.every((id, i) => id === b.sling[i])
 
-export default function DoorOverlay({ text, locale, reduced, friends, door, onDoor, onBook, onPark, onClose, onSound, mount = mountBattle }: DoorOverlayProps) {
+export default function DoorOverlay({ text, locale, reduced, friends, door, onDoor, onLost, again, onBook, onPark, onClose, onSound, mount = mountBattle }: DoorOverlayProps) {
   const copy = text.door, names = locale === 'vi' ? friendCopyVi : friendCopyEn
   const owned = parkPlantIds.filter((id) => heartsOf(friends, plantFriend(id)))
   const newcomer = !door.stars.length && !owned.length
-  const [screen, setScreen] = useState<Screen>(newcomer ? 'fight' : 'map')
-  const [level, setLevel] = useState(1)
+  const [screen, setScreen] = useState<Screen>(newcomer || (again && !owned.length) ? 'fight' : again ? 'team' : 'map')
+  const [level, setLevel] = useState(again ?? 1)
   const [picked, setPicked] = useState<ParkPlantId[]>(() => owned.slice(0, teamSize))
   const [told, setTold] = useState<ParkPlantId | null>(null)
   const [seed, setSeed] = useState<ParkPlantId | null>(null)
@@ -74,14 +78,14 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
   // Shown once, until the first fruit has flown.
   const [taught, setTaught] = useState(!newcomer)
   // Every fight is a new one, even on the same level.
-  const [round, setRound] = useState(newcomer ? 1 : 0)
+  const [round, setRound] = useState(screen === 'fight' ? 1 : 0)
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<BattleView | null>(null)
   const battle = useRef<Battle | null>(null)
   const pull = useRef<{ id: number; x: number; y: number; room: number } | null>(null)
   const placing = useRef<number | null>(null)
-  const now = useRef({ door, onDoor, onSound })
-  now.current = { door, onDoor, onSound }
+  const now = useRef({ door, onDoor, onLost, onSound })
+  now.current = { door, onDoor, onLost, onSound }
 
   const team = teamFor(friends, picked)
   const needsScene = screen !== 'map'
@@ -136,14 +140,18 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
       frame = requestAnimationFrame(step)
     }
     const finish = (b: Battle) => {
-      const { door: held, onDoor: tell, onSound: play } = now.current, got = starsOf(b), first = !held.stars.length
+      const { door: held, onDoor: tell, onLost: lose, onSound: play } = now.current, got = starsOf(b), first = !held.stars.length
       const { save, xu } = finishLevel(held, b.level.id, got)
       letGo()
       setSeed(null)
+      play(got ? 'pass' : 'fail')
+      if (!got) {
+        lose(b.level.id)
+        return
+      }
       setEnd({ stars: got, xu, first })
       setScreen('end')
-      play(got ? 'pass' : 'fail')
-      if (got) tell(save, xu, b.level.id)
+      tell(save, xu, b.level.id)
     }
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
@@ -383,12 +391,12 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
       )}
 
       {screen === 'end' && end && (
-        <div className="door-plum door-end" data-screen="end" data-won={end.stars > 0 || undefined}>
+        <div className="door-plum door-end" data-screen="end">
           <div className="door-end-stars" role="img" aria-label={copy.stars(end.stars)}>{[1, 2, 3].map((n) => <Star key={n} on={n <= end.stars} />)}</div>
-          <Picture src={end.stars ? doorPictures.door : doorPictures.zombie} />
+          <Picture src={doorPictures.door} />
           <div className="door-xu">{end.xu > 0 && <span role="img" aria-label={text.city.xuBalance(end.xu)}><CoinIcon /><b aria-hidden="true">{end.xu}</b></span>}</div>
-          <button type="button" className="door-go" data-go autoFocus onClick={!end.stars ? start : end.first ? onPark : toMap}>{!end.stars ? copy.retry : end.first ? copy.park : copy.next}</button>
-          {(!end.stars || end.first) && <button type="button" className="door-word" onClick={toMap}>{copy.map}</button>}
+          <button type="button" className="door-go" data-go autoFocus onClick={end.first ? onPark : toMap}>{end.first ? copy.park : copy.next}</button>
+          {end.first && <button type="button" className="door-word" onClick={toMap}>{copy.map}</button>}
         </div>
       )}
     </div>

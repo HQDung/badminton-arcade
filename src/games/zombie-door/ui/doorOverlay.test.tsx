@@ -12,7 +12,7 @@ import DoorOverlay, { type DoorOverlayProps } from './DoorOverlay'
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let host: HTMLElement, root: Root, battle: Battle | null, frames: FrameRequestCallback[], now: number, view: BattleView
-const spies = () => ({ onDoor: vi.fn(), onBook: vi.fn(), onPark: vi.fn(), onClose: vi.fn(), onSound: vi.fn() })
+const spies = () => ({ onDoor: vi.fn(), onBook: vi.fn(), onPark: vi.fn(), onClose: vi.fn(), onSound: vi.fn(), onLost: vi.fn() })
 let on: ReturnType<typeof spies>
 const having = (...ids: ParkPlantId[]): FriendsSave => ({ ...emptyFriends(), open: true, hearts: Object.fromEntries(ids.map((id) => [plantFriend(id), 1])) })
 
@@ -188,16 +188,23 @@ describe('the screens behind the door', () => {
     expect(on.onPark).toHaveBeenCalledTimes(1)
   })
 
-  it('takes nothing for a loss and lets the same level start over', async () => {
+  it('takes nothing for a loss and tells the city, which shows what follows', async () => {
     await open()
     await run(3)
     battle!.phase = 'lost'
     await run(2)
     expect(on.onDoor).not.toHaveBeenCalled()
     expect(on.onSound).toHaveBeenCalledWith('fail')
-    await click('[data-go]')
+    expect(on.onLost).toHaveBeenCalledTimes(1)
+    expect(on.onLost).toHaveBeenCalledWith(1)
+    expect(get('[data-screen="end"]')).toBeNull()
+  })
+
+  it('starts the lost level over when it is opened again for that', async () => {
+    await open(emptyFriends(), { stars: [3, 2] }, { again: 2 })
+    await run(1)
     expect(battle!.phase).toBe('play')
-    expect(battle!.level.id).toBe(1)
+    expect(battle!.level.id).toBe(2)
   })
 
   it('says so when the scene cannot be drawn, and lets the player out', async () => {
