@@ -1,0 +1,91 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.755750298500061,
+      -0.23948924243450165,
+      -0.06121654435992241
+    ],
+    "max": [
+      1.764740228652954,
+      0.06824800372123718,
+      0.03677942976355553
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 4154,
+  "materials": [
+    {
+      "name": "pole #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pole #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pole #2f9c95",
+      "color": [
+        0.184,
+        0.612,
+        0.584
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pole #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pole #e88a6c",
+      "color": [
+        0.91,
+        0.541,
+        0.424
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

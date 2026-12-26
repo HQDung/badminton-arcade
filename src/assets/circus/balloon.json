@@ -1,0 +1,81 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.20600000023841858,
+      -0.8035613298416138,
+      -0.20600000023841858
+    ],
+    "max": [
+      0.20600000023841858,
+      0.23999999463558197,
+      0.20824100077152252
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 692,
+  "materials": [
+    {
+      "name": "balloon #d9577e",
+      "color": [
+        0.851,
+        0.341,
+        0.494
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "balloon #ae4665",
+      "color": [
+        0.682,
+        0.275,
+        0.396
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "balloon #f6b3c6",
+      "color": [
+        0.965,
+        0.702,
+        0.776
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "balloon #f2e4c4",
+      "color": [
+        0.949,
+        0.894,
+        0.769
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

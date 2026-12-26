@@ -1,10 +1,10 @@
-// The things of the first night in their real shapes, grouped by the parts that move
+// The things of the acts in their real shapes, grouped by the parts that move
 // apart or are picked one by one. Each group lies round its own joint; an act faces +z.
 import { coral, count, cream, gold, sheet, tau } from '../../../circusShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { placed, ringData, type Ring } from '../../../roundShapes'
-import { crankLength, saddleHeight, seatHeight, wheelRadius } from './propSizes'
+import { crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
 const steel = '#c9ced6', rubber = '#3a3142'
@@ -88,6 +88,95 @@ function chair(hex: string, seat: string): Piece[] {
   ]
 }
 
+// --- The second night ---
+/** The long pole of the rope walker: wound with a stripe towards its ends, a cord grip in the middle, and a tassel at each end. */
+function pole(): Piece[] {
+  const at = (x: number, r: number): Ring => [x, 0, 0, r, r]
+  return [
+    bar(cream, [at(-poleHalf, 0.02), at(-0.5, 0.029), at(0.5, 0.029), at(poleHalf, 0.02)], { sides: 12, ends: 0.2 }),
+    ...([-1, 1] as const).flatMap((s) => [
+      ...count(6, (i) => { const x = s * (0.62 + i * 0.18); return [bar(i % 2 ? teal : coral, [at(x, 0.0325 - i * 0.0012), at(x + s * 0.09, 0.0318 - i * 0.0012)], { sides: 10, ends: 0.2, smooth: 1 })] }),
+      pebble(gold, s * poleHalf, 0, 0, 0.1, 0.1, 0.1, undefined, 14),
+      ...count(7, (i) => { const a = i / 7 * tau, r = 0.045; return [bar(i % 2 ? coral : '#e88a6c', [[s * poleHalf, -0.03, 0, 0.012], [s * poleHalf + Math.cos(a) * r, -0.12, Math.sin(a) * r, 0.014], [s * poleHalf + Math.cos(a) * r * 0.8, -0.24, Math.sin(a) * r * 0.8, 0.006]], { sides: 5, smooth: 1 })] }),
+    ]),
+    ...count(7, (i) => [ring(gold, 0.03, 0.01, [(i - 3) * 0.044, 0, 0], [0, 0, Math.PI / 2], 10)]),
+  ]
+}
+/** A balloon with its knot and a string that curls. */
+const balloon = (): Piece[] => [
+  // Full above, drawn in towards the knot.
+  spun(pink, [...Array.from({ length: 20 }, (_, i): [number, number] => { const a = i / 20 * Math.PI, y = Math.cos(a); return [0.206 * Math.sin(a) * (y < 0 ? 1 + 0.34 * y : 1), y > 0 ? 0.02 + 0.22 * y : 0.02 + 0.282 * y] }), [0, -0.262]], 0, 0, 0, 28),
+  spun(shade(pink, 0.8), [[0, -0.252], [0.018, -0.256], [0.036, -0.29], [0.03, -0.296], [0, -0.28]]),
+  // Light on the rubber.
+  sheet('#f6b3c6', (u, v) => { const a = 0.35 + (u - 0.5) * 0.34 * (0.12 + 0.88 * Math.sin(v * Math.PI)), y = 0.06 + v * 0.12, r = 0.207 * Math.sqrt(1 - Math.max(0, (y - 0.03) / 0.215) ** 2) + 0.002; return [Math.sin(a) * r, y, Math.cos(a) * r] }, 6, 8, 0.004),
+  bar('#f2e4c4', Array.from({ length: 12 }, (_, i): Ring => { const t = i / 11; return [Math.sin(t * 9) * 0.03 * t, -0.29 - t * 0.55, Math.cos(t * 9) * 0.03 * t - 0.03 * t, 0.005] }), { sides: 5 }),
+]
+/** A turned stick in its foot, thin at the top where the plate dances. */
+const stick = (): Piece[] => [
+  spun('#8a5a44', [[0, 0], [0.13, 0], [0.135, 0.02], [0.12, 0.045], [0.06, 0.06], [0.045, 0.1], [0, 0.1]]),
+  bar('#e4bd85', [[0, 0.06, 0, 0.026], [0, stickHeight * 0.5, 0, 0.019], [0, stickHeight - 0.02, 0, 0.011]], { sides: 10, ends: 0.2 }),
+  ...([0.34, 0.42, 0.5] as const).map((y, i) => ring(i % 2 ? gold : coral, 0.024, 0.008, [0, y, 0], [0, 0, 0], 14)),
+  pebble(gold, 0, stickHeight - 0.01, 0, 0.034, 0.03, 0.034),
+]
+/** A plate that shows how fast it turns: six swept petals of its own colour on cream, and a deep foot for the stick. */
+function spinner(hex: string): Piece[] {
+  const r = spinnerRadius, rise = (d: number) => 0.012 + 0.075 * (d / r) ** 2.4
+  return [
+    spun('#fff6e4', [[0, 0.012], [r * 0.4, 0.02], [r * 0.7, rise(r * 0.7)], [r * 0.94, rise(r * 0.94)], [r, rise(r) + 0.002], [r * 1.005, rise(r) - 0.008], [r * 0.94, rise(r * 0.94) - 0.018], [r * 0.7, rise(r * 0.7) - 0.018], [r * 0.4, 0], [0, -0.004]], 0, 0, 0, 36),
+    ring('#fff6e4', r * 0.28, 0.012, [0, -0.012, 0], [0, 0, 0], 24),
+    ...count(6, (i) => [sheet(i % 2 ? hex : shade(hex, 1.22), (u, v) => {
+      const d = r * (0.2 + v * 0.7), a = i / 6 * tau + v * 0.75 + (u - 0.5) * (0.35 + 0.5 * Math.sin(v * Math.PI * 0.8))
+      return [Math.cos(a) * d, rise(d) + 0.01, Math.sin(a) * d]
+    }, 6, 8, 0.006)]),
+    ring(hex, r - 0.004, 0.011, [0, rise(r) - 0.003, 0], [0, 0, 0], 36),
+    spun(hex, [[0, 0.034], [0.03, 0.03], [0.045, 0.018], [0.045, 0.01], [0, 0.01]], 0, 0, 0, 18),
+  ]
+}
+/** The seven colours in the order of a rainbow. */
+export const rainbow = { coral: '#d8503f', orange: '#ee8a3a', gold: '#f0bd3c', green: '#5fa85a', teal: '#2f9c95', blue: '#4f7fd0', violet: '#9560b8' } as const
+
+/** A top hat standing on its brim: a waisted crown, a brim that curls up at the sides, a wide band with a bow. */
+function tophat(): Piece[] {
+  const felt = '#46356b', h = hatHeight, r = 0.215, edge = ringData(hatBrim, 0.0115, 40, 7)
+  return [
+    spun(felt, [[0, h], [r * 0.96, h], [r * 1.05, h - 0.012], [r * 1.07, h - 0.035], [r * 0.99, h * 0.6], [r * 0.97, h * 0.3], [r * 1.02, 0.03], [r * 0.98, 0.012], [0.19, 0.012], [0.19, h - 0.03], [0, h - 0.03]], 0, 0, 0, 36),
+    sheet(shade(felt, 1.12), (u, v) => { const a = u * tau, d = r * 0.98 + v * (hatBrim - r * 0.98), up = 0.05 * v * v * Math.cos(a) ** 2; return [Math.cos(a) * d, 0.014 + up, Math.sin(a) * d * 0.94] }, 40, 5, 0.016),
+    { hex: gold, shape: { ...edge, positions: edge.positions.flatMap((_, i, p) => i % 3 ? [] : [p[i], p[i + 1] + 0.014 + 0.05 * (p[i] / hatBrim) ** 2, p[i + 2] * 0.94]) } },
+    spun(coral, [[r * 0.94, 0.035], [r * 1.03, 0.035], [r * 1.0, 0.14], [r * 0.94, 0.14]], 0, 0, 0, 36),
+    ...([-1, 1] as const).map((s) => pebble(coral, s * 0.05, 0.088, r * 1.03, 0.085, 0.07, 0.036, [0, 0, s * 0.18])),
+    pebble(gold, 0, 0.088, r * 1.07, 0.036, 0.042, 0.03),
+  ]
+}
+/** A full rose on a short stem: cupped petals in three rounds about a bud. */
+function rose(): Piece[] {
+  const petals = (n: number, r: number, high: number, wide: number, open: number, hex: string, turn: number) => count(n, (i) => {
+    const a = i / n * tau + turn
+    return [sheet(hex, (u, v) => {
+      const side = (u - 0.5) * wide * Math.sin(Math.PI * (0.16 + v * 0.72)), d = r * (0.35 + 0.65 * v) + open * v * v, w = a + side
+      return [Math.sin(w) * d, 0.02 + high * v - open * 0.5 * v ** 4, Math.cos(w) * d]
+    }, 7, 6, 0.01)]
+  })
+  return [
+    ...petals(5, 0.105, 0.115, 2.1, 0.045, '#e4506a', 0), ...petals(4, 0.075, 0.14, 2.2, 0.014, '#ee6f84', 0.6), ...petals(3, 0.042, 0.155, 2.6, 0, '#f58ea0', 0.2),
+    pebble('#d63f5b', 0, 0.12, 0, 0.05, 0.08, 0.05),
+    spun('#58873c', [[0, 0.03], [0.04, 0.03], [0.05, 0.015], [0.02, -0.02], [0, -0.02]]),
+    bar('#58873c', [[0, 0, 0, 0.012], [0.01, -0.14, 0, 0.01], [0, -0.26, 0, 0.009]], { sides: 7 }),
+    ...([-1, 1] as const).map((s) => sheet('#6f9c4b', (u, v) => [s * (0.008 + v * 0.13), -0.12 - s * 0.03 + v * 0.05 - 0.05 * v * v, (u - 0.5) * 0.075 * Math.sin(Math.PI * (0.06 + v * 0.9))], 4, 6, 0.006)),
+  ]
+}
+/** One silk square of the endless scarf, drawn through a knot at each end; it hangs down from y = 0. */
+const scarf = (hex: string): Piece[] => {
+  const l = scarfLength
+  return [
+    ...([-1, 0, 1] as const).map((k) => sheet(k ? hex : shade(hex, 1.16), (u, v) => {
+      const w = Math.sin(v * Math.PI) ** 0.7, fold = Math.sin(u * tau * 1.5 + k) * 0.016 * w
+      return [(u - 0.5) * (0.03 + 0.1 * w) + k * 0.02 * w, -l * v, fold + k * 0.02 * w]
+    }, 10, 8, 0.008)),
+    pebble(shade(hex, 0.86), 0, -0.008, 0, 0.056, 0.05, 0.052),
+    ...([-1, 1] as const).map((s) => bar(hex, [[0, -0.01, 0, 0.014, 0.01], [s * 0.05, 0.022, 0.012, 0.02, 0.008], [s * 0.085, 0.012, 0.02, 0.004, 0.004]], { sides: 7 })),
+  ]
+}
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -95,6 +184,13 @@ const shapes = {
   plate: { coral: plate(coral), teal: plate(teal), gold: plate(gold), pink: plate(pink), blue: plate(blue) },
   unicycle: { frame: frame(), wheel: wheel(), crank: crank() },
   chair: { coral: chair(coral, cream), cream: chair(cream, coral), teal: chair(teal, gold) },
+  pole: { pole: pole() },
+  balloon: { balloon: balloon() },
+  stick: { stick: stick() },
+  spinner: { coral: spinner(rainbow.coral), orange: spinner(rainbow.orange), gold: spinner(rainbow.gold), green: spinner(rainbow.green), teal: spinner(rainbow.teal), blue: spinner(rainbow.blue), violet: spinner(rainbow.violet) },
+  tophat: { tophat: tophat() },
+  rose: { rose: rose() },
+  scarf: { coral: scarf(rainbow.coral), gold: scarf(rainbow.gold), green: scarf(rainbow.green), blue: scarf(rainbow.blue), violet: scarf(rainbow.violet) },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes

@@ -12,7 +12,7 @@ const names = (path: string) => {
   return (doc.materials as { name: string }[]).map(({ name }) => name).sort()
 }
 
-describe('the things of the first night', () => {
+describe('the things of the acts', () => {
   it.each(propNames)('%s is a real shape with whole numbers and little weight', (name) => {
     for (const group of propGroups[name]) {
       const pieces = propShapes[name][group], triangles = pieces.reduce((sum, { shape }) => sum + shape.indices.length / 3, 0)

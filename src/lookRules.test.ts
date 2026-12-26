@@ -27,7 +27,7 @@ const animals = [
   'club/soft/duck.glb', 'club/soft/vietnamese-dog.glb', 'fishing/soft/lagoon.glb.gz', 'fishing/soft/voyage.glb.gz',
 ]
 const things = [
-  ...['ball', 'chair', 'chicken', 'plate', 'shoe', 'unicycle'].map((name) => `circus/soft/${name}.glb`),
+  ...['ball', 'balloon', 'chair', 'chicken', 'plate', 'pole', 'rose', 'scarf', 'shoe', 'spinner', 'stick', 'tophat', 'unicycle'].map((name) => `circus/soft/${name}.glb`),
   ...['bike-rack', 'club-planter', 'juice-stand', 'singles-gate', 'string-counter', 'string-machine', 'sunset-sailboat', 'wooden-court-ship', 'zinnia-sling'].map((name) => `club/soft/${name}.glb`),
   ...['amber-shuttle', 'gear-post', 'shuttle', 'spectator-seat', 'stadium-floodlight', 'zinnia-racket'].map((name) => `court/soft/${name}.glb`),
   ...['buggy', 'goods', 'jeep', 'truck', 'volt'].map((name) => `safari/soft/${name}.glb`),
