@@ -16,6 +16,7 @@ import { busShelter, cheCart, cottage, fountain, parkBench } from '../../src/cit
 import { doorLamps, doorOutline, doorShapes, face, headAt, leafHinge, plantPieces, zombieJoints } from '../../src/doorShapes'
 import { flatWorld } from '../../src/flatTone'
 import { parkPlantIds } from '../../src/friends'
+import { hips, zombieFolk } from '../../src/folkShapes'
 import { makeGeometry } from '../../src/geometry'
 import { bar, move, pebble, spun } from '../../src/itemShapes'
 import { headHeight, movedPieces, personPieces, shade, type Piece } from '../../src/peopleShapes'
@@ -200,6 +201,8 @@ const pictures: [string, () => Promise<string>][] = [
   ['ui/door', () => icon((s) => door(s, 0, 0, 0, 0, 1, true), 384, 0.35, 0.12)],
   ['ui/held', () => icon((s) => s.item(pad('#ffd98a')), 160, 0, 0.91)],
   ['ui/next', () => icon((s) => s.item(pad('#ff8a66')), 160, 0, 0.91)],
+  ['ui/bitten', () => icon((s) => { const { body, one, two } = zombieFolk('#5f8fc4', '#4a4a58'); s.item([...body, ...movedPieces(one, 0, hips.person, 0, [-0.35, 0, 0]), ...movedPieces(two, 0, hips.person, 0, [0.25, 0, 0])]) }, 256, 0.45, 0.12)],
+  ['ui/cured', () => icon((s) => s.item(personPieces({ shirt: '#5f8fc4', pants: '#4a4a58', style: 'bun' })), 256, 0.45, 0.12)],
   ['ui/hero', () => icon((s) => s.item(hero()), 128, 0.1, 0.91)],
 ]
 const show = (src: string, name: string) => {
