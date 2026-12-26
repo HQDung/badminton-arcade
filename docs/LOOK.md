@@ -148,6 +148,13 @@ node scripts/soft/animals.mjs
   (4 below 2 cm, 6 below 4.5 cm, 8 below 9 cm, 10 below 20 cm, 14 below 45 cm). Characters and things held in the hand are built outside it.
 - A big merged scene goes through `cutIntoCells(mesh)` (`src/meshCells.ts`): the camera then skips the cells behind it, and pieces
   under 12 cm past 18 m, under 35 cm past 38 m and under 1 m past 95 m. Lay the pieces one after another, as `geometry.item` and the batches do.
+  Loaded and merged scenery above 3,000 triangles is cut by itself when it goes through `adoptThings` (`cutScenery`), if it stands still,
+  is opaque and is one mesh.
+- Cut scenery and the figures given to `thinAfar` get far looks by themselves (`makeFarLooks`, worked out in a worker after loading): fewer
+  triangles over the same corners, drawn only from where they are less than a pixel off (`farErrors`, `farFrom` in `src/meshCells.hot.ts`).
+  Do not hand-make a rougher copy of a thing for this.
+- Shadows of what stands still are drawn once and kept (`src/stillShadows.ts`). Give people, animals and anything else that bends or walks to
+  `addMover` in `src/walkway.ts`; a still thing that is touched in every frame makes all shadows be drawn anew.
 - Crowds, sea life and other far groups are switched off when the walker is too far to make them out.
 - A wood of hundreds of plants has two forms: the whole plant within 32 m, and `forTheWorld(make, true)` beyond it, a stand-in with
   the same outline and colours and about a third of the triangles (`src/safariStage.ts`).
@@ -188,6 +195,8 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 | Fell back on a box because the item was small | Small things are seen close up too |
 | A detail hung in the air or cut through a sleeve | Lay it on the body's own surface (section 3) |
 | The whole world was drawn in every frame, 2.4 million triangles | `forTheWorld`, `cutIntoCells`, and count again after adding scenery |
+| A far look lost the stripes of a lifebuoy and the bars of a window: thin things sank into what is behind them | A piece may be off by no more than a share of its thinnest side (`thinShare` in `src/farShape.ts`). Compare far looks with the full ones pixel by pixel, then zoom in on the differences |
+| Shadows cost as many triangles in every frame as the picture | Keep the still ones (`src/stillShadows.ts`) |
 | The safari's plants were drawn while the player stood in town, 5 million triangles | Switch far things off where they are made, and count from every area |
 | Seats and a ray's wings stood on edge | `loftData` rings are `[x, y, z, wide, deep]`: `wide` is along x for a tube that starts up or forward, along z for one that starts sideways (then `deep` is along y) |
 | A single NaN in a fin threw a whole surface out of place | `Math.max(0, ...)` under every fractional power; model scripts refuse numbers that are not finite |
