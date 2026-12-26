@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const { doorGroups, doorModelNames, doorShapes } = await import('../src/doorShapes.ts')
-const { modelSpread } = await import('../src/safariParts.ts')
+// Close enough together to keep every corner exact.
 
+const spreads = [3, 4, 5, 12]
 const run = promisify(execFile)
 const repo = fileURLToPath(new URL('..', import.meta.url))
 const folder = join(repo, 'src/assets/door')
@@ -43,7 +44,8 @@ function primitive({ positions, normals }, shift, sides) {
   let flat = 0
   for (let i = 0; i < normals.length; i += 3) if (Math.max(...normals.slice(i, i + 3).map(Math.abs)) > 0.97) flat++
   if (flat > points.length * 0.45) {
-    return `box(${n(size[0])},${n(size[2])},${n(size[1])}) | bevel(all, ${n(Math.min(...size) * 0.2)}) | move${point(middle, shift)}`
+    const edge = Math.min(...size) * 0.2
+    return `box(${n(size[0])},${n(size[2])},${n(size[1])})${edge > 0.012 ? ` | bevel(all, ${n(edge)})` : ''} | move${point(middle, shift)}`
   }
   const way = along(points, middle), at = points.map((p) => p.reduce((sum, v, k) => sum + (v - middle[k]) * way[k], 0))
   const from = Math.min(...at), long = Math.max(...at) - from
@@ -56,6 +58,7 @@ function primitive({ positions, normals }, shift, sides) {
 }
 
 function write(name, turn) {
+  const modelSpread = spreads[(turn - 1) % spreads.length]
   const aside = (i, axis) => ((i * (0.31 + turn * 0.17) * axis * 1.37) % 1) * (0.008 + turn * 0.004)
   const lines = [`# "${name}" of the zombie door. Front is -Y in Forma, Z up, each group at its own joint.`,
     '# Written by scripts/make-door-forma.mjs from src/doorShapes.ts. Material names are',
@@ -92,6 +95,19 @@ async function measure(path) {
   return { min, max, triangles, bytes: bytes.length }
 }
 
+/** A sliver of a face, thinner than the numbers can tell, comes out with no direction: give it one. */
+async function settle(path) {
+  const bytes = await readFile(path), size = bytes.readUInt32LE(12), model = JSON.parse(bytes.subarray(20, 20 + size))
+  for (const { attributes } of model.meshes[0].primitives) {
+    const { bufferView, byteOffset = 0, count } = model.accessors[attributes.NORMAL], from = 28 + size + (model.bufferViews[bufferView].byteOffset ?? 0) + byteOffset
+    for (let i = 0; i < count; i++) {
+      const at = from + i * 12
+      if (Math.hypot(...[0, 4, 8].map((k) => bytes.readFloatLE(at + k))) < 0.5) [0, 1, 0].forEach((v, k) => bytes.writeFloatLE(v, at + k * 4))
+    }
+  }
+  await writeFile(path, bytes)
+}
+
 async function make(name, work) {
   const forma = join(folder, 'forma', `${name}.forma`), raw = join(work, `${name}.raw.glb`), packed = join(folder, `${name}.glb`)
   let materials
@@ -103,10 +119,11 @@ async function make(name, work) {
       await run('npx', ['--yes', 'forma-3d@0.4.2', 'eval', '--strict', '--out', raw, forma], { cwd: repo, maxBuffer: 1e8 })
       break
     } catch (error) {
-      if (turn === 16) throw error
+      if (turn === 24) throw error
     }
   }
   await run('python3', [join(repo, 'scripts/pack-forma-stall.py'), raw, packed])
+  await settle(packed)
   const { min, max, triangles, bytes } = await measure(packed)
   await writeFile(join(folder, `${name}.json`), `${JSON.stringify({
     units: 'm', formaToGlb: ['+X', '+Z', '-Y'], localOrigin: [0, 0, 0], bounds: { min, max }, sceneOrigin: [0, 0, 0], triangles, materials, anchors: { joint: [0, 0, 0] }, surfaceProbes: [],

@@ -297,18 +297,18 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 
 ### Cửa Bên Kia · Cây, quả, zombie, ná và cửa
 
-Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Hình gốc của mọi model nằm ở `src/doorShapes.ts`, chuyển từ bản mẫu đã duyệt; `node scripts/make-door-forma.mjs [tên ...]` ghi file Forma, spec và GLB. Các nhóm cử động đặt cách nhau 12 m theo trục x. Thiếu file nào thì game dùng chính hình trong code đó.
+Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Hình gốc của mọi model nằm ở `src/doorShapes.ts`, chuyển từ bản mẫu đã duyệt; `node scripts/make-door-forma.mjs [tên ...]` ghi file Forma, spec và GLB. Các nhóm cử động đặt cách nhau theo trục x (12 m trong bản game nạp). Thiếu file nào thì game dùng chính hình trong code đó.
 
-- [duaHau.forma](../src/assets/door/forma/duaHau.forma) → [spec](../src/assets/door/duaHau.json) → [duaHau.glb](../src/assets/door/duaHau.glb): 209.168 byte, 3.898 tam giác, 13 vật liệu. Dưa hấu.
-- [ot.forma](../src/assets/door/forma/ot.forma) → [spec](../src/assets/door/ot.json) → [ot.glb](../src/assets/door/ot.glb): 136.384 byte, 2.350 tam giác, 12 vật liệu. Ớt.
-- [sauRieng.forma](../src/assets/door/forma/sauRieng.forma) → [spec](../src/assets/door/sauRieng.json) → [sauRieng.glb](../src/assets/door/sauRieng.glb): 262.536 byte, 5.242 tam giác, 15 vật liệu. Sầu riêng.
-- [chuoi.forma](../src/assets/door/forma/chuoi.forma) → [spec](../src/assets/door/chuoi.json) → [chuoi.glb](../src/assets/door/chuoi.glb): 93.548 byte, 1.676 tam giác, 13 vật liệu. Chuối.
-- [chomChom.forma](../src/assets/door/forma/chomChom.forma) → [spec](../src/assets/door/chomChom.json) → [chomChom.glb](../src/assets/door/chomChom.glb): 344.460 byte, 6.246 tam giác, 14 vật liệu. Chôm chôm.
-- [sen.forma](../src/assets/door/forma/sen.forma) → [spec](../src/assets/door/sen.json) → [sen.glb](../src/assets/door/sen.glb): 140.600 byte, 2.448 tam giác, 11 vật liệu. Sen.
-- [zombie.forma](../src/assets/door/forma/zombie.forma) → [spec](../src/assets/door/zombie.json) → [zombie.glb](../src/assets/door/zombie.glb): 485.448 byte, 8.602 tam giác, 34 vật liệu. Zombie thường.
-- [zombie-toc.forma](../src/assets/door/forma/zombie-toc.forma) → [spec](../src/assets/door/zombie-toc.json) → [zombie-toc.glb](../src/assets/door/zombie-toc.glb): 485.448 byte, 8.602 tam giác, 34 vật liệu. Zombie áo đỏ sẫm.
+- [duaHau.forma](../src/assets/door/forma/duaHau.forma) → [spec](../src/assets/door/duaHau.json) → [duaHau.glb](../src/assets/door/duaHau.glb): 163.312 byte, 2.966 tam giác, 13 vật liệu. Dưa hấu.
+- [ot.forma](../src/assets/door/forma/ot.forma) → [spec](../src/assets/door/ot.json) → [ot.glb](../src/assets/door/ot.glb): 130.428 byte, 2.226 tam giác, 12 vật liệu. Ớt.
+- [sauRieng.forma](../src/assets/door/forma/sauRieng.forma) → [spec](../src/assets/door/sauRieng.json) → [sauRieng.glb](../src/assets/door/sauRieng.glb): 257.588 byte, 5.250 tam giác, 15 vật liệu. Sầu riêng.
+- [chuoi.forma](../src/assets/door/forma/chuoi.forma) → [spec](../src/assets/door/chuoi.json) → [chuoi.glb](../src/assets/door/chuoi.glb): 90.492 byte, 1.634 tam giác, 13 vật liệu. Chuối.
+- [chomChom.forma](../src/assets/door/forma/chomChom.forma) → [spec](../src/assets/door/chomChom.json) → [chomChom.glb](../src/assets/door/chomChom.glb): 346.648 byte, 6.338 tam giác, 14 vật liệu. Chôm chôm.
+- [sen.forma](../src/assets/door/forma/sen.forma) → [spec](../src/assets/door/sen.json) → [sen.glb](../src/assets/door/sen.glb): 142.236 byte, 2.564 tam giác, 11 vật liệu. Sen.
+- [zombie.forma](../src/assets/door/forma/zombie.forma) → [spec](../src/assets/door/zombie.json) → [zombie.glb](../src/assets/door/zombie.glb): 520.644 byte, 9.414 tam giác, 34 vật liệu. Zombie thường.
+- [zombie-toc.forma](../src/assets/door/forma/zombie-toc.forma) → [spec](../src/assets/door/zombie-toc.json) → [zombie-toc.glb](../src/assets/door/zombie-toc.glb): 515.360 byte, 9.518 tam giác, 34 vật liệu. Zombie áo đỏ sẫm.
 - [sling.forma](../src/assets/door/forma/sling.forma) → [spec](../src/assets/door/sling.json) → [sling.glb](../src/assets/door/sling.glb): 97.264 byte, 1.964 tam giác, 3 vật liệu. Ná.
-- [door.forma](../src/assets/door/forma/door.forma) → [spec](../src/assets/door/door.json) → [door.glb](../src/assets/door/door.glb): 53.368 byte, 896 tam giác, 6 vật liệu. Cánh cửa.
+- [door.forma](../src/assets/door/forma/door.forma) → [spec](../src/assets/door/door.json) → [door.glb](../src/assets/door/door.glb): 50.800 byte, 852 tam giác, 6 vật liệu. Cánh cửa.
 
 ## Goku R1
 
