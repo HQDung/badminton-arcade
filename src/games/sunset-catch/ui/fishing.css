@@ -805,7 +805,7 @@ html:has(.fishing) { overflow: hidden; }
 .rod-sheet [aria-pressed=true] { background: #135261; border-color: #ffcf6a; }
 .gear-icon {
   display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none;
-  background-size: 400% 800%; border-radius: 50%; background-color: #061d32;
+  background-size: 400% 1000%; border-radius: 50%; background-color: #061d32;
 }
 .fishing .gear-open { position: absolute; z-index: 4; left: 50%; bottom: max(14%, calc(5% + 60px)); transform: translateX(-50%); white-space: nowrap; }
 .pond-result[data-boss-win=true] {
@@ -837,7 +837,7 @@ html:has(.fishing) { overflow: hidden; }
 .rod-display canvas { width: 100%; height: min(25dvh, 208px); object-fit: contain; }
 .rod-display strong { font-size: 17px; }
 .rod-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.rod-grid button { display: grid; justify-items: center; align-content: start; padding: 3px; font-size: 12px; }
+.rod-grid button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px; font-size: 12px; }
 .rod-grid button:disabled { background: #739bab; border-color: #80aab9; opacity: 1; cursor: default; align-content: center; }
 .rod-grid button:disabled .gear-icon { filter: brightness(0); }
 .rod-grid .gear-icon { border-radius: 0; background-color: transparent; width: min(7dvh, 60px); height: min(7dvh, 60px); }
@@ -1776,7 +1776,8 @@ html:has(.fishing) { overflow: hidden; }
   font-weight: 800;
 }
 .rod-unlock-note { color: #a9e5de; font-size: 12px; text-align: center; }
-.rod-grid button small { color: #163042; font-size: 10px; font-weight: 800; line-height: 1.1; }
+.rod-grid button small { color: #a6e6de; font-size: 10px; font-weight: 700; line-height: 1.15; }
+.rod-grid button:disabled small { color: #163042; font-weight: 800; }
 .map-milestone {
   display: grid;
   gap: 2px;

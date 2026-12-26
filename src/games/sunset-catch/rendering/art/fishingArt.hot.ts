@@ -1,7 +1,7 @@
 import { mark } from './softPen.hot'
 import { startSplash, type Splash } from '../fx/splash'
 import { splashCrossed, updateSplash, drawSplash } from '../fx/splash.hot'
-import { craneShiftX, craneShiftY, catchLift, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
+import { cannonCanvasAngle, cannonShiftX, cannonShiftY, craneShiftX, craneShiftY, catchLift, drawGullActor, drawGullFlightTrail, drawGullSplash, gullOrbitScale, gullOrbitVx, gullOrbitVy, gullOrbitX, gullOrbitY, gullTransitionDurationMs, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
 import { active, current, hasLuredFish, isBellStage, isFlagStage, isFloatLit, isFloatStage, isKeyOrbStage, isKnotStage, isLensStage, isPearlLit, isPearlStage, isPinActive, isPinPeak, isPinStage, isSinkerStage, pinFishLayerY, pinWarnMs } from '../../modes/voyage/voyage.hot'
 import { drawBellRootsForeground, drawCoast, drawFloat } from './voyageArt.hot'
 import type { Lagoon } from '../lagoon/lagoon'
@@ -142,8 +142,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
         : .04 + Math.min(1, age / 260) * (.16 + .045 * Math.sin(age / 95))
     }
   }
-  const rawTipX = rodX + (boom ? craneShiftX(boom) : 0)
-  const rawTipY = mountY + (boom ? craneShiftY(boom) * skyScale : 0)
+  const animatedAngle = reduced ? 0 : (run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) ? run.angle - 0.14 - 0.08 * Math.sin(time * 9) : run.angle
+  const cannonRecoil = skin === 6 && !reduced && run.phase !== 'aim' && run.motion >= run.castAt && run.motion - run.castAt < 340
+    ? (run.motion - run.castAt) / 1000 : 0
+  const cannonRot = skin === 6 ? cannonCanvasAngle(animatedAngle) : 0
+  const rawTipX = rodX + (skin === 6 ? cannonShiftX(cannonRot, cannonRecoil || -1) : boom ? craneShiftX(boom) : 0)
+  const rawTipY = mountY + (skin === 6 ? cannonShiftY(cannonRot, cannonRecoil || -1) : boom ? craneShiftY(boom) : 0) * skyScale
   const tipX = shoreProjectedX(rawTipX, skyScale)
   const tipY = shoreProjectedY(rawTipY, skyScale)
   const seated = rig?.seated && !(run.phase === 'rescue' && run.feedback === 'crab')
@@ -245,10 +249,10 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const craneHere = run.phase !== 'splash' && craneUnlocked(run) && !(run.phase === 'celebrate' && run.feedback === 'whale')
     zoomShore(ctx, skyScale)
     paintShore(ctx, shore, run, skyScale, craneHere, seated || run.phase === 'splash' || craneUnlocked(run),
-      brace, seated ? undefined : rig?.gripX, celebrating, jokeAge, has5aSky || rainSky, art.angler, reduced, actors, lowQuality)
+      brace, seated ? undefined : rig?.gripX, celebrating, jokeAge, has5aSky || rainSky, skin === 6 && art.anglerPirate ? art.anglerPirate : art.angler, reduced, actors, lowQuality, skin === 6)
     ctx.restore()
   }
-  if (art.voxel && !has5aSky && !rainSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX, art.corgi)
+  if (art.voxel && !has5aSky && !rainSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX, art.corgi, false)
   if (shore && art.angler && !seated && run.phase === 'aim' && !reduced && !craneUnlocked(run)) {
     zoomShore(ctx, skyScale)
     drawCatchPoseWater(ctx, run, skyScale, rig?.gripX, actors)
@@ -350,6 +354,25 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   }
   if (run.stage === 98) drawSplitQuotaBadge(ctx, run, surface, unit)
 
+  const breakAge = run.motion - (run.armorBreakAt ?? -Infinity)
+  if (!reduced && breakAge >= 0 && breakAge < 220 && run.armorBreakX !== undefined && run.armorBreakY !== undefined) {
+    const bx = run.armorBreakX
+    const by = projectY(run.armorBreakY, skyScale, waterScale)
+    const bp = breakAge / 220
+    ctx.save()
+    ctx.globalAlpha = 1 - bp
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.5708 + 0.7854
+      ctx.save()
+      ctx.translate(bx + Math.cos(a) * (8 + bp * 32) * unit, by + Math.sin(a) * (8 + bp * 32) * unit)
+      ctx.rotate(a + bp * 2.4)
+      ctx.fillStyle = i % 2 === 0 ? '#c7e2e8' : '#536681'
+      mark(ctx, -5 * unit, -3 * unit, 10 * unit, 6 * unit)
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+
   const armorAge = run.motion - (run.armorAt ?? -Infinity)
   if (armorAge >= 0 && armorAge < 550 && run.armorX !== undefined && run.armorY !== undefined) {
     const ax = run.armorX
@@ -422,7 +445,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.scale(1.6, 1.6)
       paintVisitor(ctx, run, unit, true)
     } else {
-      rodThief(ctx, run, surface, depth * waterScale, reduced, actors, atlas)
+      rodThief(ctx, run, surface, depth * waterScale, reduced, actors, atlas, art.angler)
     }
     ctx.restore()
     return
@@ -553,9 +576,17 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
     return
   }
-  const animatedAngle = reduced ? 0 : celebrating ? run.angle - 0.14 - 0.08 * Math.sin(time * 9) : run.angle
   const cleanFlick = run.stage === 4 && !reduced && (run.releaseGrade === 'good' || run.releaseGrade === 'perfect') && run.releasedAt !== undefined
     ? Math.max(0, 1 - (run.motion - run.releasedAt) / 220) * 18 : 0
+  const binocEyeX = skin === 7 ? shoreProjectedX(rodX - 63, skyScale) : 0
+  const binocEyeY = skin === 7 ? shoreProjectedY(mountY - 12 * skyScale, skyScale) : 0
+  const gullAngle = skin === 7
+    ? run.phase === 'aim'
+      ? Math.max(-0.12, Math.min(0.66, 0.28 - run.angle * 0.42))
+      : reduced
+        ? 0.2
+        : Math.max(-0.12, Math.min(0.66, (Math.atan2(hookY - binocEyeY, hookX - binocEyeX) - 0.55) * 0.65 + 0.25))
+    : undefined
   if (!craneUnlocked(run)) {
     zoomShore(ctx, skyScale)
     const whip = run.phase === 'cast' && !reduced && run.motion - run.castAt < 140 ? -11 * (1 - (run.motion - run.castAt) / 140) : 0
@@ -566,7 +597,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.save()
       ctx.translate(rodX, mountY)
       ctx.scale(1, skyScale)
-      rodBody(ctx, atlas, skin, rodLayout[skin].size, time, animatedAngle, !!run.caught, extension, drop, brace, boom, run.caught ? tensionBend(caughtProfile.weight, load, reduced) : 0)
+      const bodyFlex = skin === 6 ? cannonRecoil : run.caught ? tensionBend(caughtProfile.weight, load, reduced) : 0
+      const bodyPulling = skin === 6 ? (cue === 'bite' || (!!run.caught && run.phase === 'fight' && !run.held)) : !!run.caught
+      rodBody(ctx, atlas, skin, rodLayout[skin].size, time, animatedAngle, bodyPulling, extension, drop, brace, boom, bodyFlex, art.angler, gullAngle)
       ctx.restore()
     } else {
       ctx.beginPath()
@@ -589,6 +622,10 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
 
+  const gullCenterX = skin === 7 ? shoreProjectedX(rodX - 63, skyScale) : 0
+  const gullCenterY = skin === 7 ? shoreProjectedY(mountY - 26 * skyScale, skyScale) : 0
+  const gullRx = 46 * unit
+  const gullRy = 13 * unit
   const emptyReturn = run.phase === 'reel' && !run.caught
   const lineColor = cue === 'release' ? '#ff8c73' : emptyReturn ? '#a9c0d1' : load > .85 ? '#ff725e' : load > .45 ? '#ffc16a' : '#fff0b6'
   ctx.lineCap = 'round'
@@ -597,7 +634,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const y = celebrateY
     if (atlas) {
       rodLine(ctx, atlas, skin, unit, time, tipX, tipY, x, y, 33, false)
-      rodEnd(ctx, atlas, skin, x, y, unit, time, 0, true, run.perfect, 1)
+      if (skin === 7) {
+        drawGullActor(ctx, atlas, x, y, unit, time, gullCenterX - x, -18 * unit, false, true, !!run.caught && isGiant(run.caught.kind), 1, reduced)
+      } else {
+        rodEnd(ctx, atlas, skin, x, y, unit, time, 0, true, run.perfect, 1)
+      }
     } else {
       ctx.beginPath()
       ctx.moveTo(tipX, tipY)
@@ -610,10 +651,113 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const reach = hand ? 28 : 49
     const endX = rodX + sin * reach
     const endY = projectY(rodY + cos * reach, skyScale, waterScale)
+    const guideLength = run.stage === 1 ? 216 : run.stage === 2 ? 192 : run.stage === 3 ? 168 : 120
     if (atlas) {
       if (!beam && skin !== 3) {
-        rodLine(ctx, atlas, skin, unit, time, tipX, tipY, endX, endY, 0, false)
-        rodEnd(ctx, atlas, skin, endX, endY, unit, time, Math.atan2(endX - tipX, endY - tipY), false, false, grip)
+        if (skin === 7 && gullAngle !== undefined) {
+          const lampX = shoreProjectedX(rodX - 63 + Math.cos(gullAngle) * 15, skyScale)
+          const lampY = shoreProjectedY(mountY + (-12 + Math.sin(gullAngle) * 15) * skyScale, skyScale)
+          const surfaceDist = (waterline - rodY) / Math.max(0.2, cos)
+          const entryX = rodX + sin * surfaceDist
+          const entryY = surface
+          const deepDist = Math.max(guideLength + 90, 230)
+          const deepX = rodX + sin * deepDist
+          const deepY = projectY(rodY + cos * deepDist, skyScale, waterScale)
+          const sdx = entryX - lampX
+          const sdy = entryY - lampY
+          const slen = Math.max(1, Math.hypot(sdx, sdy))
+          const snx = -sdy / slen
+          const sny = sdx / slen
+          const wdx = deepX - entryX
+          const wdy = deepY - entryY
+          const wlen = Math.max(1, Math.hypot(wdx, wdy))
+          const wnx = -wdy / wlen
+          const wny = wdx / wlen
+
+          ctx.save()
+          // Sky beam (2 nested conical layers: outer warm cream, inner brighter core)
+          ctx.fillStyle = '#ffe08a'
+          ctx.globalAlpha = 0.16
+          ctx.beginPath()
+          ctx.moveTo(lampX + snx * 2 * pixelUnit, lampY + sny * 2 * pixelUnit)
+          ctx.lineTo(entryX + snx * 18 * pixelUnit, entryY)
+          ctx.lineTo(entryX - snx * 18 * pixelUnit, entryY)
+          ctx.lineTo(lampX - snx * 2 * pixelUnit, lampY - sny * 2 * pixelUnit)
+          ctx.closePath()
+          ctx.fill()
+
+          ctx.fillStyle = '#fff6bf'
+          ctx.globalAlpha = 0.26
+          ctx.beginPath()
+          ctx.moveTo(lampX + snx * 1 * pixelUnit, lampY + sny * 1 * pixelUnit)
+          ctx.lineTo(entryX + snx * 8 * pixelUnit, entryY)
+          ctx.lineTo(entryX - snx * 8 * pixelUnit, entryY)
+          ctx.lineTo(lampX - snx * 1 * pixelUnit, lampY - sny * 1 * pixelUnit)
+          ctx.closePath()
+          ctx.fill()
+
+          // Lamp head warm glow dot
+          ctx.globalAlpha = 0.85
+          ctx.fillStyle = '#fff8cf'
+          ctx.beginPath()
+          ctx.arc(lampX, lampY, 3.5 * pixelUnit, 0, Math.PI * 2)
+          ctx.fill()
+
+          // Underwater beam (2 nested conical layers aligned 100% to cast axis)
+          ctx.fillStyle = '#d8fff5'
+          ctx.globalAlpha = 0.12
+          ctx.beginPath()
+          ctx.moveTo(entryX + wnx * 14 * pixelUnit, entryY)
+          ctx.lineTo(deepX + wnx * 30 * pixelUnit, deepY + wny * 30 * pixelUnit)
+          ctx.lineTo(deepX - wnx * 30 * pixelUnit, deepY - wny * 30 * pixelUnit)
+          ctx.lineTo(entryX - wnx * 14 * pixelUnit, entryY)
+          ctx.closePath()
+          ctx.fill()
+
+          ctx.fillStyle = '#fff4b8'
+          ctx.globalAlpha = 0.2
+          ctx.beginPath()
+          ctx.moveTo(entryX + wnx * 6 * pixelUnit, entryY)
+          ctx.lineTo(deepX + wnx * 13 * pixelUnit, deepY + wny * 13 * pixelUnit)
+          ctx.lineTo(deepX - wnx * 13 * pixelUnit, deepY - wny * 13 * pixelUnit)
+          ctx.lineTo(entryX - wnx * 6 * pixelUnit, entryY)
+          ctx.closePath()
+          ctx.fill()
+
+          // Water surface 2-layer highlight ellipse at plunge point
+          ctx.globalAlpha = 0.55
+          ctx.fillStyle = '#fff8cf'
+          ctx.beginPath()
+          ctx.ellipse(entryX, entryY, 15 * pixelUnit, 3.8 * pixelUnit, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.globalAlpha = 0.85
+          ctx.fillStyle = '#ffffff'
+          ctx.beginPath()
+          ctx.ellipse(entryX, entryY, 7 * pixelUnit, 1.8 * pixelUnit, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.restore()
+
+          // Crisp center aim dots along the exact underwater trajectory
+          const aimMax = Math.max(guideLength, 180)
+          for (let d = surfaceDist + 8; d <= aimMax; d += 12) {
+            const sx = rodX + d * sin
+            const sy = projectY(rodY + d * cos, skyScale, waterScale)
+            ctx.fillStyle = '#3a263e'
+            mark(ctx, sx - 2.2 * pixelUnit, sy - 2.2 * pixelUnit, 4.4 * pixelUnit, 4.4 * pixelUnit)
+            ctx.fillStyle = '#fff9d6'
+            mark(ctx, sx - 1.5 * pixelUnit, sy - 1.5 * pixelUnit, 3 * pixelUnit, 3 * pixelUnit)
+          }
+
+          const ox = gullOrbitX(gullCenterX, time, gullRx, reduced)
+          const oy = gullOrbitY(gullCenterY, time, gullRy, reduced)
+          const ovx = reduced ? 1 : gullOrbitVx(time, gullRx)
+          const ovy = reduced ? 0 : gullOrbitVy(time, gullRy)
+          const oScale = gullOrbitScale(time, reduced)
+          drawGullActor(ctx, atlas, ox, oy, unit, time, ovx, ovy, false, false, false, oScale, reduced)
+        } else if (skin !== 7) {
+          rodLine(ctx, atlas, skin, unit, time, tipX, tipY, endX, endY, 0, false)
+          rodEnd(ctx, atlas, skin, endX, endY, unit, time, Math.atan2(endX - tipX, endY - tipY), false, false, grip)
+        }
       }
     } else {
       ctx.beginPath()
@@ -623,14 +767,15 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.lineTo(endX, endY)
       strokeLine(ctx, lineColor, pixelUnit)
     }
-    const guideLength = run.stage === 1 ? 216 : run.stage === 2 ? 192 : run.stage === 3 ? 168 : 120
-    for (let distance = beam || skin === 3 ? 24 : 60; distance <= guideLength; distance += 12) {
-      const x = rodX + distance * sin
-      const y = projectY(rodY + distance * cos, skyScale, waterScale)
-      ctx.fillStyle = '#493349'
-      mark(ctx, x - 1.5 * pixelUnit, y - 1.5 * pixelUnit, 3 * pixelUnit, 3 * pixelUnit)
-      ctx.fillStyle = lineColor
-      mark(ctx, x - pixelUnit, y - pixelUnit, 2 * pixelUnit, 2 * pixelUnit)
+    if (skin !== 7) {
+      for (let distance = beam || skin === 3 ? 24 : 60; distance <= guideLength; distance += 12) {
+        const x = rodX + distance * sin
+        const y = projectY(rodY + distance * cos, skyScale, waterScale)
+        ctx.fillStyle = '#493349'
+        mark(ctx, x - 1.5 * pixelUnit, y - 1.5 * pixelUnit, 3 * pixelUnit, 3 * pixelUnit)
+        ctx.fillStyle = lineColor
+        mark(ctx, x - pixelUnit, y - pixelUnit, 2 * pixelUnit, 2 * pixelUnit)
+      }
     }
   } else if (run.phase !== 'done') {
     const wpCaught = run.caught ? bossWeakpointKind(run, run.caught) : null
@@ -666,11 +811,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.quadraticCurveTo((entryX + pinX) / 2 + slack + waterSlack, (entryY + pinY) / 2, pinX, pinY)
       strokeLine(ctx, lineColor, pixelUnit)
     }
+    const hitAge = run.motion - run.waterHitAt
     if (submerged) {
       const wakeX = crosses ? entryX : rodX + (pinX - rodX) * (surface - tipY) / (pinY - tipY)
       paintWake(ctx, wakeX, surface, time)
-      const hitAge = run.motion - run.waterHitAt
-      if (!reduced && hitAge >= 0 && hitAge < 420) {
+      if (skin !== 7 && !reduced && hitAge >= 0 && hitAge < 420) {
         const k = hitAge / 420
         ctx.save()
         ctx.globalAlpha = 1 - k
@@ -682,10 +827,51 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
         ctx.restore()
       }
     }
+    if (skin === 7 && run.waterHitAt >= 0 && hitAge >= 0) {
+      const hitWakeX = Math.max(26, Math.min(614, rodX + sin * (waterline - rodY) / Math.max(0.05, cos)))
+      drawGullSplash(ctx, hitWakeX, surface, hitAge, unit, pixelUnit, reduced)
+    }
     if (atlas) {
       const tangent = Math.atan2(pinX - entryX - 2 * slack, pinY - entryY)
-      if (skin !== 3 || extension === 1) {
-        rodEnd(ctx, atlas, skin, pinX, pinY, unit, time, tangent, !!run.caught, !!run.caught && run.perfect, skin === 5 && cue && !reduced ? grip * (.66 + .34 * load) : grip)
+      if (skin === 7) {
+        const gullAge = run.gullUTurnAt !== undefined ? run.motion - run.gullUTurnAt : -1
+        const inUTurn = gullAge >= 0 && gullAge < 260
+        const uOffset = !reduced && inUTurn ? Math.sin(gullAge / 260 * Math.PI) * 18 * unit : 0
+        let drawX = Math.max(26, Math.min(614, pinX + uOffset))
+        let drawY = !reduced && inUTurn ? pinY + Math.sin(gullAge / 260 * Math.PI) * 8 * unit : pinY
+        const castAge = run.motion - run.castAt
+        const transitionMs = gullTransitionDurationMs()
+        const diving = !run.caught && run.phase === 'cast' && !inUTurn
+        const castDirX = sin
+        const castDirY = cos * (drawY > surface ? waterScale : skyScale)
+        let gvx = diving ? castDirX : gullCenterX - drawX
+        let gvy = diving ? castDirY : -Math.max(12 * unit, Math.abs(gvx) * 0.22)
+        if (diving && !reduced && castAge >= 0 && castAge < transitionMs) {
+          const launchTime = run.castAt / 1000
+          const startX = gullOrbitX(gullCenterX, launchTime, gullRx, false)
+          const startY = gullOrbitY(gullCenterY, launchTime, gullRy, false)
+          const k = castAge / transitionMs
+          const ease = 1 - (1 - k) * (1 - k)
+          drawX = startX + (drawX - startX) * ease
+          drawY = startY + (drawY - startY) * ease
+          const dirX = (drawX - startX) + castDirX * 80 * unit * k
+          const dirY = (drawY - startY) + castDirY * 80 * unit * k
+          gvx = dirX * (0.35 + 0.65 * k) + castDirX * 40 * unit * k
+          gvy = dirY * (0.35 + 0.65 * k) + castDirY * 40 * unit * k
+        }
+        if (inUTurn && !reduced) {
+          const uk = gullAge / 260
+          gvx = Math.cos(uk * Math.PI) * 18 * unit
+          gvy = Math.cos(uk * Math.PI) * 8 * unit - 10 * unit * uk
+        }
+        if (diving && !reduced) {
+          drawGullFlightTrail(ctx, drawX, drawY, gvx, gvy, drawY > surface, time, unit, pixelUnit)
+        }
+        const endBoss = !!run.caught && isGiant(run.caught.kind)
+        drawGullActor(ctx, atlas, drawX, drawY, unit, time, gvx, gvy, diving, !!run.caught, endBoss, 1, reduced)
+      } else if (skin !== 3 || extension === 1) {
+        const endGrip = skin === 5 && cue && !reduced ? grip * (.66 + .34 * load) : grip
+        rodEnd(ctx, atlas, skin, pinX, pinY, unit, time, tangent, !!run.caught, !!run.caught && run.perfect, endGrip)
       }
     } else {
       ctx.beginPath()

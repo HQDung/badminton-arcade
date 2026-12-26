@@ -2221,7 +2221,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(stageNumber(121)).toBe(0)
     expect(rewardStages).toHaveLength(30)
     expect(new Set(rewardStages).size).toBe(30)
-    expect(rods).toHaveLength(6)
+    expect(rods).toHaveLength(8)
     expect(rodCells).toHaveLength(rods.length)
     expect(new Set(rodCells).size).toBe(rods.length)
     expect(rodCells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell <= 26)).toBe(true)
