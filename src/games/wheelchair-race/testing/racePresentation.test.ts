@@ -75,9 +75,12 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     expect(normals.some((n, i) => i % 3 === 1 && n > 0.9 && vertices[i] === highest)).toBe(true)
     // The canopy is one piece that follows the curve: its colour is found at every step of its arc.
     const roofAt = new Set<number>()
-    for (const { shape: { positions } } of pieces.filter(({ hex }) => hex === '#9fc6bd')) for (let i = 0; i < positions.length; i += 3) {
+    for (const { shape: { positions } } of pieces.filter(({ hex }) => hex === '#e8f0f3')) for (let i = 0; i < positions.length; i += 3) {
       if (positions[i + 1] < 5) continue
-      const angle = Math.atan2((positions[i + 2] - ARENA.z) / ARENA.foundationRz, (positions[i] - ARENA.x) / ARENA.foundationRx) * 180 / Math.PI
+      const across = (positions[i] - ARENA.x) / ARENA.foundationRx, along = (positions[i + 2] - ARENA.z) / ARENA.foundationRz
+      // The columns are white too, but are not made in place on the arc.
+      if (Math.abs(Math.hypot(across, along) - 1) > 0.2) continue
+      const angle = Math.atan2(along, across) * 180 / Math.PI
       roofAt.add(Math.round(((angle + 360) % 360 - 120) / 7.5))
     }
     for (let i = 0; i <= 16; i++) expect(roofAt.has(i), `canopy at bay ${i}`).toBe(true)

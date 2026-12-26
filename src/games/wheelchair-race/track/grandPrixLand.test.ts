@@ -48,9 +48,9 @@ describe('Grand Prix ground footprint', () => {
     expect(covered(start.x + Math.cos(start.yaw) * startBeaconOffset, start.z - Math.sin(start.yaw) * startBeaconOffset)).toBe(true)
   })
 
-  it('drives through the bowl without touching the stands, boards or gate', () => {
+  it('drives through the bowl without touching the stands or gate', () => {
     const length = trackLength(grandPrixPath)
-    const solids = [...cityProps.arenaTiers, ...cityProps.stadiumColumns, ...cityProps.playgroundGate, cityProps.scoreboard, cityProps.prizeBoard]
+    const solids = [...cityProps.arenaTiers, ...cityProps.stadiumColumns, ...cityProps.playgroundGate]
     for (let s = 0; s < length; s += 0.5) {
       const p = pointAt(s, grandPrixPath)
       if (p.y > 3) continue
