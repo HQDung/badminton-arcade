@@ -20,7 +20,7 @@ import { move, pebble, spun, bar } from '../../../../src/itemShapes'
 import { armPieces, fanPieces, headHeight, headPieces, legPieces, movedPieces, personPieces, torsoPieces, type HairStyle, type Piece } from '../../../../src/peopleShapes'
 import { forTheWorld } from '../../../../src/roundShapes'
 import { flower, roundTree, sheetData, tuft } from '../../../../src/sceneryShapes'
-import { distanceFor } from './frame'
+import { actHeight, distanceFor } from './frame'
 import * as kit from './kit'
 import { writeCrowd, writePaper, type Crowd, type Mind, type Paper } from './stage.hot'
 
@@ -36,6 +36,7 @@ export type Stage = {
   setBulbs(lit: number): void
   follow(x: number, y: number): void
   keepLit(meshes: readonly AbstractMesh[]): void
+  /** A round glow facing us, dark until `strength` is above 0. */ halo(hex: string): { place(x: number, y: number, z: number, size: number, strength: number): void }
   /** The camera steps back by this share, 0 for the usual place. */ stepBack(share: number): void
   /** Moves everything on without drawing it. */ update(seconds: number): void
   render(seconds: number): void
@@ -298,8 +299,10 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
       camera.setTarget(new Vector3(0, 4.2 - walk * 2.4, 0))
     } else {
       const far = distanceFor(aspect, fov) * (1 + back)
-      camera.position.set(0, 3.9, far)
-      camera.setTarget(new Vector3(0, 4.05 + back * 2, 0))
+      // An upright phone sees much more above and below than the act needs; what is left over goes to the lights.
+      const over = Math.max(0, 2 * far * Math.tan(fov / 2) - actHeight) * 0.1
+      camera.position.set(0, 3.9 + over * 0.5, far)
+      camera.setTarget(new Vector3(0, 4.05 + over + back * 6, 0))
     }
   }
   function showOnly(which: 'tent' | 'ring') {
@@ -321,6 +324,11 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     setBulbs(lit) { bulbs.forEach((bulb, i) => { bulb.want = i < lit ? 1 : 0 }) },
     follow(x, y) { wanted.set(x, y, 0) },
     keepLit(meshes) { for (const mesh of meshes) mesh.renderingGroupId = 1 },
+    halo(hex) {
+      const glow = shine('hands ' + hex, hex, 0), disc = glowMesh('hands', [discLine], glow, 24)
+      disc.parent = inside; disc.rotation.x = Math.PI / 2; disc.renderingGroupId = 1
+      return { place(x, y, z, size, strength) { disc.setEnabled(strength > 0.01); disc.position.set(x, y, z); disc.scaling.setAll(size); glow.alpha = strength } }
+    },
     stepBack(share) { backWanted = share },
     update,
     render(seconds) { update(seconds); scene.render() },

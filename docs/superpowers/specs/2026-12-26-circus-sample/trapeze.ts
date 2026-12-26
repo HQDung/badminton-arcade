@@ -21,6 +21,8 @@ export const flightTime = 0.7
 export const somersaultTime = 1.3
 export const fallTime = 2.4
 export const longestStep = 0.05
+/** The widest swing in radians: the bars come near each other and never cross. */
+const widest = 0.72
 const enoughSwing = 0.8
 const beatWidth = 0.32
 const learnBulbs = 3
@@ -39,7 +41,7 @@ export function periodOf(t: Trapeze): number {
 
 /** The angle of the ropes in radians; more than 0 leans towards the other bar. */
 export function angleOf(t: Trapeze): number {
-  return (0.25 + 0.75 * t.swing) * 0.95 * Math.cos(2 * Math.PI * t.at / periodOf(t))
+  return (0.25 + 0.75 * t.swing) * widest * Math.cos(2 * Math.PI * t.at / periodOf(t))
 }
 
 /** How wide the beat is in seconds. It grows quietly for someone who has fallen three times in one part. */

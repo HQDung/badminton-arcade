@@ -67,5 +67,5 @@ it('can be finished by a hand that is a tenth of a second late', () => {
 it('counts stars and swings towards the other bar at the beat', () => {
   expect([0, 1, 2, 3, 9].map(starsOf)).toEqual([3, 2, 2, 1, 1])
   const t = createTrapeze(); press(t); run(t, 2.6)
-  expect(angleOf(t)).toBeGreaterThan(0.9)
+  expect(angleOf(t)).toBeCloseTo(0.72)
 })

@@ -81,7 +81,7 @@ export function tentBulbs(): [number, number, number][] {
 
 // --- The ring and the hall ---
 export const ringRadius = 4.5
-export const hall = { radius: 12, wall: 6.6, top: 13 } as const
+export const hall = { radius: 12, wall: 6.6, top: 19 } as const
 /** The rows of the stand: the way to its seats and the height of its floor. */
 export const rows = Array.from({ length: 8 }, (_, i) => ({ r: 5.7 + i * 0.76, y: 0.34 + i * 0.6 }))
 const standEnd = 1.95, underTheRows = 4
@@ -123,7 +123,7 @@ export function standPieces(): Piece[] {
 }
 /** The two front benches. */
 export function frontBenches(): Piece[] {
-  return ([[6.2, 0.3], [7.1, 0.4]] as const).flatMap(([r, y]) => [
+  return ([[6.2, 0.3], [7.1, 0.4], [8, 0.5]] as const).flatMap(([r, y]) => [
     bar(velvet, Array.from({ length: 16 }, (_, k): Ring => { const [x, z] = round((k / 15 - 0.5) * 1.3, r); return [x, y - 0.04, z, 0.2, 0.06] }), { sides: 10, square: 3, smooth: 1 }),
     ...count(5, (k) => { const [x, z] = round((k / 4 - 0.5) * 1.2, r); return [spun('#7d4f3d', [[0, 0], [0.09, 0], [0.05, 0.05], [0.05, y - 0.06], [0, y - 0.06]], x, 0, z)] }),
   ])
@@ -139,7 +139,7 @@ export function seats(): { x: number; y: number; z: number; yaw: number; near: b
     }
   })
   // Two rows with their backs to us, so that we sit among them.
-  for (const [r, y, n] of [[6.2, 0.3, 13], [7.1, 0.4, 14]] as const) for (let k = 0; k < n; k++) {
+  for (const [r, y, n] of [[6.2, 0.3, 13], [7.1, 0.4, 14], [8, 0.5, 15]] as const) for (let k = 0; k < n; k++) {
     const [x, z] = round((k - (n - 1) / 2) * 0.56 / r + (r > 7 ? 0.04 : 0), r)
     all.push({ x, y: y + 0.03, z, yaw: Math.atan2(-x, -z), near: true })
   }
@@ -182,10 +182,10 @@ export const lampCan = (): Piece[] => [
 ]
 
 // --- The trapeze ---
-export const rig = { x: 1.6, y: 6, rope: 2.2 } as const
+export const rig = { x: 2.4, y: 6, rope: 2.2 } as const
 /** The beam the bars hang from, held by wires from the crown. */
 export function rigPieces(): Piece[] {
-  const long = rig.x + 1.1
+  const long = rig.x + 0.6
   return [
     ...([-0.13, 0.13] as const).map((z) => bar('#d9cdbb', [[-long, rig.y + 0.12, z, 0.035], [long, rig.y + 0.12, z, 0.035]], { sides: 8 })),
     bar('#d9cdbb', [[-long, rig.y + 0.36, 0, 0.035], [long, rig.y + 0.36, 0, 0.035]], { sides: 8 }),
