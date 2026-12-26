@@ -1,0 +1,121 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.5110000371932983,
+      -0.03150000050663948,
+      -0.4437918961048126
+    ],
+    "max": [
+      3.444000005722046,
+      0.48100000619888306,
+      0.4297918975353241
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2374,
+  "materials": [
+    {
+      "name": "board #c98d58",
+      "color": [
+        0.788,
+        0.553,
+        0.345
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #b57647",
+      "color": [
+        0.71,
+        0.463,
+        0.278
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #2f9c95",
+      "color": [
+        0.184,
+        0.612,
+        0.584
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stand #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stand #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stand #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

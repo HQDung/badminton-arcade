@@ -25,6 +25,9 @@ export const propUrls: Record<PropName, string> = {
   tophat: new URL('../../../assets/circus/soft/tophat.glb', import.meta.url).href,
   rose: new URL('../../../assets/circus/soft/rose.glb', import.meta.url).href,
   scarf: new URL('../../../assets/circus/soft/scarf.glb', import.meta.url).href,
+  trapeze: new URL('../../../assets/circus/soft/trapeze.glb', import.meta.url).href,
+  seesaw: new URL('../../../assets/circus/soft/seesaw.glb', import.meta.url).href,
+  armchair: new URL('../../../assets/circus/soft/armchair.glb', import.meta.url).href,
 }
 const patience = 8000
 

@@ -4,7 +4,7 @@ import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusSha
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { placed, ringData, type Ring } from '../../../roundShapes'
-import { crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, wheelRadius } from './propSizes'
+import { armchairSeat, boardHalf, boardHeight, crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
 const steel = '#c9ced6', rubber = '#3a3142'
@@ -177,6 +177,64 @@ const scarf = (hex: string): Piece[] => {
   ]
 }
 
+// --- The third night ---
+/** A trapeze round the point it hangs from: two laid ropes with a splice at each end, and a bar bound with tape where the hands go. */
+function trapeze(): Piece[] {
+  const half = 0.36, y = -trapezeRope
+  return [
+    ...([-1, 1] as const).flatMap((s) => [
+      ...count(2, (k) => [bar(k ? '#f2e4c4' : '#dcc79c', Array.from({ length: 33 }, (_, i): Ring => { const t = i / 32, a = t * tau * 9 + k * Math.PI; return [Math.cos(a) * 0.009, -0.04 + (y + 0.06) * t, s * half + Math.sin(a) * 0.009, 0.0125] }), { sides: 6, smooth: 1 })]),
+      bar(coral, [[0, y + 0.2, s * half, 0.024], [0, y + 0.03, s * half, 0.026]], { sides: 12, ends: 0.4 }),
+      ring(gold, 0.034, 0.011, [0, -0.02, s * half], [Math.PI / 2, 0, 0], 16),
+      pebble(gold, 0, y, s * (half + 0.105), 0.075, 0.075, 0.06),
+    ]),
+    bar('#d8b27a', [[0, y, -half - 0.09, 0.026], [0, y, half + 0.09, 0.026]], { sides: 14, ends: 0.3 }),
+    ...count(9, (i) => [ring(i % 2 ? cream : coral, 0.026, 0.0095, [0, y, (i - 4) * 0.062], [Math.PI / 2, 0, 0], 14)]),
+  ]
+}
+/** The board of the seesaw round its axle: a long plank that bends a little, a padded round end for each jumper, and gold straps. */
+function board(): Piece[] {
+  const long = boardHalf + 0.26, wide = 0.27, bend = (x: number) => -0.035 * (x / long) ** 2
+  const rim = (x: number) => wide * Math.min(1, Math.sqrt(Math.max(0, 1 - Math.max(0, (Math.abs(x) - (long - wide)) / wide) ** 2)) + 0.001)
+  return [
+    ...count(3, (k) => [sheet(['#c98d58', '#b57647', '#c98d58'][k], (u, v) => { const x = long * Math.sin((u - 0.5) * Math.PI); return [x, bend(x) + 0.03, ((k + v) / 3 - 0.5) * 2 * rim(x)] }, 48, 2, 0.05)]),
+    ...([-1, 1] as const).flatMap((s) => [
+      // The pad: leather, a little domed, with a gold rim.
+      lathe(s < 0 ? coral : teal, [[0, 0.052], [0.12, 0.05], [0.2, 0.036], [0.222, 0.012], [0.21, 0], [0, 0]], s * boardHalf, bend(boardHalf) + 0.036, 0, 32),
+      ring(gold, 0.222, 0.011, [s * boardHalf, bend(boardHalf) + 0.046, 0], [0, 0, 0], 32),
+      sheet(gold, (u, v) => { const x = s * (0.62 + (v - 0.5) * 0.07); return [x, bend(x) + 0.04, (u - 0.5) * 2 * (wide + 0.006)] }, 6, 1, 0.012),
+    ]),
+    bar(gold, [[0, 0, -wide - 0.06, 0.036], [0, 0, wide + 0.06, 0.036]], { sides: 18, ends: 0.3 }),
+  ]
+}
+/** Its stand: two arched frames on a round foot, with a boss for the axle. */
+const stand = (): Piece[] => [
+  lathe(coral, [[0, 0.05], [0.4, 0.05], [0.43, 0.035], [0.44, 0.012], [0.43, 0], [0, 0]], 0, 0, 0, 40),
+  ring(gold, 0.425, 0.012, [0, 0.045, 0], [0, 0, 0], 40),
+  ...([-1, 1] as const).flatMap((s) => [
+    bar(cream, [[-0.3, 0.04, s * 0.2, 0.034], [-0.2, boardHeight * 0.6, s * 0.25, 0.03], [0, boardHeight - 0.01, s * 0.3, 0.034], [0.2, boardHeight * 0.6, s * 0.25, 0.03], [0.3, 0.04, s * 0.2, 0.034]], { sides: 12, smooth: 5 }),
+    pebble(gold, 0, boardHeight, s * 0.33, 0.12, 0.12, 0.05, undefined, 20),
+  ]),
+]
+/** A deep armchair that looks along +z: a buttoned back, rolled arms, a fat cushion and turned feet. */
+function armchair(): Piece[] {
+  const plush = '#b8446a', deep = shade(plush, 0.8), h = armchairSeat
+  return [
+    // The body under the cushion, and its skirt with a cord.
+    bar(deep, [[0, 0.13, 0.02, 0.44, 0.37], [0, h - 0.13, 0.02, 0.45, 0.38]], { sides: 24, square: 5, ends: 0.12 }),
+    bar(plush, [[0, h - 0.13, 0.05, 0.36, 0.35], [0, h - 0.05, 0.06, 0.375, 0.365], [0, h + 0.01, 0.05, 0.34, 0.33]], { sides: 24, square: 4, ends: 0.35 }),
+    // The back leans a little and is round at the top.
+    sheet(plush, (u, v) => { const a = (u - 0.5) * 2, high = 0.8 * (1 - 0.2 * a * a * v), puff = 0.045 * Math.cos(a * Math.PI * 1.5) * Math.sin(v * Math.PI); return [a * (0.4 + 0.05 * v), h - 0.12 + v * high, -0.26 - v * 0.13 + puff + 0.05 * a * a] }, 18, 10, 0.12),
+    ...([-0.2, 0, 0.2] as const).flatMap((x, i) => [0.24, 0.46].map((y) => pebble(gold, x, h + y, -0.2 - y * 0.16 + (i === 1 ? 0.03 : 0.012), 0.035, 0.035, 0.024))),
+    ...([-1, 1] as const).flatMap((s) => [
+      bar(plush, [[s * 0.44, h + 0.13, -0.3, 0.085], [s * 0.45, h + 0.14, 0, 0.09], [s * 0.45, h + 0.13, 0.3, 0.1]], { sides: 20, ends: 0.25 }),
+      bar(deep, [[s * 0.445, 0.16, 0.02, 0.07, 0.35], [s * 0.445, h + 0.1, 0.02, 0.07, 0.34]], { sides: 20, square: 4, ends: 0.1 }),
+    ]),
+    ...([-1, 1] as const).map((s): Piece => ({ hex: gold, shape: placed(ringData(0.07, 0.01, 22), s * 0.45, h + 0.13, 0.365, [Math.PI / 2, 0, 0]) })),
+    ...([-1, 1] as const).flatMap((s) => ([-0.26, 0.3] as const).map((z) => lathe(gold, [[0, 0.14], [0.045, 0.14], [0.05, 0.11], [0.03, 0.08], [0.042, 0.05], [0.03, 0.01], [0.026, 0], [0, 0]], s * 0.36, 0, z, 12))),
+  ]
+}
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -191,6 +249,9 @@ const shapes = {
   tophat: { tophat: tophat() },
   rose: { rose: rose() },
   scarf: { coral: scarf(rainbow.coral), gold: scarf(rainbow.gold), green: scarf(rainbow.green), blue: scarf(rainbow.blue), violet: scarf(rainbow.violet) },
+  trapeze: { trapeze: trapeze() },
+  seesaw: { board: board(), stand: stand() },
+  armchair: { armchair: armchair() },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes

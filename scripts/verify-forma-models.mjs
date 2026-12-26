@@ -18,7 +18,7 @@ const reference = process.argv[3]
 const previousModels = ['court/umpire-chair', 'club/juice-stand']
 const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/gear']
 models.push('skyline/harbor')
-for (const name of ['ball', 'shoe', 'chicken', 'plate', 'unicycle', 'chair', 'pole', 'balloon', 'stick', 'spinner', 'tophat', 'rose', 'scarf']) models.push('circus/' + name)
+for (const name of ['ball', 'shoe', 'chicken', 'plate', 'unicycle', 'chair', 'pole', 'balloon', 'stick', 'spinner', 'tophat', 'rose', 'scarf', 'trapeze', 'seesaw', 'armchair']) models.push('circus/' + name)
 models.push('race/kart-items')
 models.push('race/kart-racers')
 models.push('concert/singer')
