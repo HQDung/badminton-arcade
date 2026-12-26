@@ -86,24 +86,11 @@ export const flagstones = (x0: number, x1: number, z0: number, z1: number, hexes
 }
 /** The worn paving it stands on, at its real size. */
 export const gateFeet = (): P[] => flagstones(-3.1, 3.1, -1.5, 2.6, ['#6f6a66', '#7d766f', '#625f60'], 0.86)
-/** What shows in the arch, with the picture's own corners: a breath of the house, gone at the rim and
- * all but gone above the roof, so that the sea and the sky behind stay in sight. */
-export function archMist(most: number): Shape & { colors: number[] } {
-  const { half, spring } = gateSize, top = spring + 0.12 + half, heart = 2.1
-  const edge: Spot[] = [[-half, 0.02], [0, 0.02], [half, 0.02], ...range(25).map((i): Spot => { const a = i / 24 * Math.PI; return [Math.cos(a) * half, spring + 0.12 + Math.sin(a) * half] })]
-  const rings = [[0.02, 1], [0.45, 0.96], [0.7, 0.74], [0.88, 0.34], [1, 0]] as const
-  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [], n = edge.length
-  rings.forEach(([far, thick], k) => edge.forEach(([ex, ey], i) => {
-    const x = ex * far, y = heart + (ey - heart) * far
-    positions.push(x, y, 0)
-    normals.push(0, 0, 1)
-    uvs.push((x + half) / (2 * half), y / top)
-    colors.push(1, 1, 1, thick * most * (1 - 0.8 * Math.max(0, Math.min(1, (y - 1.9) / 0.9))))
-    if (!k) return
-    const a = (k - 1) * n + i, b = (k - 1) * n + (i + 1) % n
-    indices.push(a, b, a + n, b, b + n, a + n)
-  }))
-  return { positions, normals, uvs, colors, indices }
+/** The opening of the arch as one flat face, a little into the stone all round. */
+export function archFace(): Shape {
+  const { half, spring } = gateSize, wide = half + 0.06
+  const edge: Spot[] = [[-wide, 0], [wide, 0], ...range(25).map((i): Spot => { const a = i / 24 * Math.PI; return [Math.cos(a) * wide, spring + 0.12 + Math.sin(a) * wide] })]
+  return { positions: edge.flatMap(([x, y]) => [x, y, 0]), normals: edge.flatMap(() => [0, 0, 1]), uvs: edge.flatMap(() => [0, 0]), indices: range(edge.length - 2).flatMap((i) => [0, i + 1, i + 2]) }
 }
 
 const deckWoods = ['#8a6f5c', '#7f6654', '#94775f', '#77604f']

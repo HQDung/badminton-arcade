@@ -1,9 +1,14 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
-import { bedSide, insideHouse, otherSolids, ways } from '../../../otherSide'
-import { downFor, foeKinds, fullPower, news, reachOf, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
+import { areas, bedSide, insideHouse, otherSolids, ways } from '../../../otherSide'
+import { downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
 
 const sight = 1.25
 const biteFrom = 0.95
+// A lamp is seen from farther off, and lit again by standing close.
+const lampSight = 3.6
+const lampReach = 1.7
+const lampClear = 3
+const relightFor = 1.2
 const biteLands = 0.5
 const biteEvery = 1.5
 const elbow = 0.7
@@ -112,10 +117,20 @@ function send(g: Guard, dt: number) {
     foe.leg = 1
     foe.x = ways[foe.way][0].x + foe.side
     foe.z = ways[foe.way][0].z
+    // The last place taken on its way is theirs, and that is where it rises.
+    const past = passes[foe.way]
+    for (let k = 0; k < past.length; k++) {
+      if (g.areas[past[k].area].hold > 0) continue
+      const { lamp } = areas[past[k].area], turn = ways[foe.way][past[k].leg], x = turn.x - lamp.x, z = turn.z - lamp.z, d = Math.sqrt(x * x + z * z) || 1
+      foe.leg = past[k].leg
+      foe.x = lamp.x + x / d * 1.1
+      foe.z = lamp.z + z / d * 1.1
+    }
     foe.yaw = Math.PI
     foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.hurt = 9
-    foe.far = foe.best = togo[foe.way][0]
+    foe.far = togo[foe.way][foe.leg - 1]
+    foe.best = Infinity
     g.sent++
     g.wait += g.level.gap
     return
@@ -184,7 +199,7 @@ function stepPosts(g: Guard, dt: number) {
     const post = g.posts[i]
     if (!post.on) continue
     post.act += dt
-    if (post.asleep) continue
+    if (dozes(g, post)) continue
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
@@ -287,6 +302,30 @@ function swat(g: Guard) {
   }
 }
 
+function biteLamp(g: Guard, area: number) {
+  const place = g.areas[area]
+  place.hurt = 0
+  place.warm = 0
+  g.news |= --place.hold > 0 ? news.bite : news.taken
+}
+
+/** Lamps that went out are lit again by whoever stands by them for a moment, with nobody about. */
+function stepAreas(g: Guard, dt: number) {
+  const { me } = g
+  for (let i = 0; i < g.areas.length; i++) {
+    const place = g.areas[i], { lamp } = areas[i]
+    place.hurt += dt
+    if (place.hold > 0) continue
+    let clear = !me.down && away(me.x, me.z, lamp.x, lamp.z) < lampReach
+    for (let k = 0; clear && k < g.foes.length; k++) if (g.foes[k].on && away(g.foes[k].x, g.foes[k].z, lamp.x, lamp.z) < lampClear) clear = false
+    place.warm = clear ? place.warm + dt : 0
+    if (place.warm < relightFor) continue
+    place.warm = 0
+    place.hold = lampHold
+    g.news |= news.relit
+  }
+}
+
 function biteMe(g: Guard, foe: Foe) {
   const { me } = g
   if (me.safe > 0) return
@@ -361,13 +400,28 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
   }
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
-    if (!post.on || post.asleep) continue
+    if (!post.on || dozes(g, post)) continue
     const d = away(foe.x, foe.z, post.x, post.z)
     if (d >= near || walled(foe.x, foe.z, post.x, post.z, 0.05)) continue
     near = d
     prey = i
     x = post.x
     z = post.z
+  }
+  if (prey === -2) {
+    near = lampSight
+    const past = passes[foe.way]
+    for (let k = 0; k < past.length; k++) {
+      const { area } = past[k], { lamp } = areas[area]
+      if (g.areas[area].hold <= 0) continue
+      const d = away(foe.x, foe.z, lamp.x, lamp.z)
+      // Up to its foot: the lamp itself is in nobody's way.
+      if (d >= near || d > 0.5 && walled(foe.x, foe.z, lamp.x + (foe.x - lamp.x) / d * 0.5, lamp.z + (foe.z - lamp.z) / d * 0.5, 0.05)) continue
+      near = d
+      prey = 100 + area
+      x = lamp.x
+      z = lamp.z
+    }
   }
   if (prey === -2) {
     // Its place beside the way, but in the middle of doors and of the arch.
@@ -394,6 +448,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     foe.stuck = 0
     if (was < biteLands && foe.bite >= biteLands) {
       if (prey === -1) biteMe(g, foe)
+      else if (prey >= 100) biteLamp(g, prey - 100)
       else {
         const post = g.posts[prey]
         post.hits++
@@ -467,6 +522,9 @@ function gather(g: Guard, all: boolean) {
   }
 }
 
+/** Asleep with its own bites, or in a place that has been taken. */
+export const dozes = (g: Guard, post: Post) => post.asleep || post.area >= 0 && g.areas[post.area].hold <= 0
+
 export function stepGuard(g: Guard, dt: number): void {
   // A page that was away comes back where it was, not a minute later.
   if (dt > 0.1) dt = 0.1
@@ -480,6 +538,7 @@ export function stepGuard(g: Guard, dt: number): void {
   stepShots(g, dt)
   burn(g, dt)
   stepFoes(g, dt)
+  stepAreas(g, dt)
   gather(g, false)
   if (g.lamps <= 0) {
     g.lamps = 0
@@ -490,6 +549,7 @@ export function stepGuard(g: Guard, dt: number): void {
   if (g.sent < g.level.waves[g.wave].size) return
   for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on) return
   gather(g, true)
+  for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold > 0) g.light += heldLight
   tidy(g)
   g.wave++
   g.phase = g.wave < g.level.waves.length ? 'calm' : 'won'

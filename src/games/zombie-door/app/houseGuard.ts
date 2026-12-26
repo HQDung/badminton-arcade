@@ -11,6 +11,8 @@ export type GuardView = {
   act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
   carrying: ParkPlantId | null; room: boolean
+  /** The places that have been taken, by their order in `areas` of otherSide.ts. */
+  dark: readonly number[]
   placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
 }
 export type Walker = { x: number; z: number; yaw: number }
@@ -29,9 +31,10 @@ export function makeHouseGuard(on: HouseEvents) {
   let act = 0, room = false, told = -1
   const place = { x: 0, z: 0 }
   const stamp = (g: Guard) => {
-    let posts = 0
+    let posts = 0, dark = 0
+    for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold <= 0) dark |= 1 << i
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) posts++
-    return act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (['calm', 'wave', 'won', 'lost'].indexOf(g.phase) + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * ((g.carrying ? 1 + g.mates.findIndex(({ id }) => id === g.carrying) : 0) + 8 * (posts + 13 * g.light))))))))
+    return act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (['calm', 'wave', 'won', 'lost'].indexOf(g.phase) + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * ((g.carrying ? 1 + g.mates.findIndex(({ id }) => id === g.carrying) : 0) + 8 * (posts + 13 * (dark + 64 * g.light)))))))))
   }
   function tell(force = false) {
     const g = guard
@@ -43,7 +46,7 @@ export function makeHouseGuard(on: HouseEvents) {
     told = now
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      carrying: g.carrying, room, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
+      dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
   function hear(g: Guard) {

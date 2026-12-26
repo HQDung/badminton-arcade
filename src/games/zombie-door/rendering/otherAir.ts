@@ -23,6 +23,11 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
     scene.clearColor.set(fog.r, fog.g, fog.b, 1)
     scene.fogDensity = thick
   }
+  const clear = () => {
+    scene.fogColor.copyFrom(kept.fog)
+    scene.clearColor.copyFrom(kept.clear)
+    scene.fogDensity = kept.thick
+  }
   return {
     get on() { return on },
     set(value: boolean) {
@@ -35,10 +40,16 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
         camera.maxZ = seen
         return lay()
       }
-      scene.fogColor.copyFrom(kept.fog)
-      scene.clearColor.copyFrom(kept.clear)
-      scene.fogDensity = kept.thick
+      clear()
       camera.maxZ = kept.far
+    },
+    /** For one picture of the world beyond the gate: its air, then `turn(on)` for the one shown. */
+    turn(there: boolean) {
+      if (there === on) return on ? lay() : clear()
+      if (!there) return clear()
+      hold()
+      kept.thick = scene.fogDensity
+      lay()
     },
     /** Day turned to night in the city meanwhile. */
     rebase() {

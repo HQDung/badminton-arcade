@@ -105,3 +105,22 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 ## 13. Để người làm tự chọn
 
 Kiểu mái, đồ đạc trong nhà, dáng dây leo, số giọt sáng, tốc độ zombie, miễn giữ các con số ở trên và `docs/LOOK.md`.
+
+## 14. Đổi theo yêu cầu mới của chủ dự án (2026-12-26)
+
+Phần này thay cho mục 3, 4, 5 và 9 ở những chỗ khác nhau.
+
+- **[Chủ]** Lòng vòm trong suốt hẳn, không còn lớp sương mờ. Khi bước qua, phần ngoài vòm vẫn là thế giới này, cảnh bên kia chỉ hiện ra bên trong lòng vòm. Chỉ khi góc nhìn cũng đi qua vòm thì cả màn hình mới là thế giới bên kia. Chiều về cũng vậy.
+- **[Chủ]** Nhà đồ sộ hơn, to và cao hơn, dễ di chuyển hơn, có sân vườn rộng; càng rộng càng tốt.
+- **[Chủ]** Zombie tiến vào chiếm nhiều khu, có nhiều nơi phải giữ.
+
+Các con số dưới đây là **[Đề xuất]**:
+
+- Nhà 34 × 20 m, cao khoảng 13 m: khối giữa là sảnh cao, hai cánh mỗi bên hai phòng. Cửa rộng 3 m. Trần sảnh 7,4 m, trần cánh 4,9 m. Chỉ đi lại ở tầng trệt.
+- Khu đất 60 × 62 m có tường bao, cổng vườn phía trước và hai bên. Vườn trước có đài phun nước cạn, hai vườn bên, sân sau dẫn tới cổng đá.
+- Sáu khu có đèn riêng: vườn trước, vườn trái, vườn phải, sảnh, cánh trái, cánh phải. Zombie đi ngang sẽ dập đèn (ba nhát). Đèn tắt là khu bị chiếm: cả khu tối đi, bạn bè ở đó ngủ gật, và zombie đang chờ sẽ chui lên ngay tại khu ấy thay vì đi từ ngoài phố.
+- Đứng cạnh đèn đã tắt 1,2 giây, không có zombie trong 3 m, là thắp lại được. Không có nút riêng.
+- Hết đợt, đèn nào cũng sáng lại. Mỗi khu còn sáng lúc hết đợt cho thêm 10 ánh sáng.
+- Thua vẫn là khi cả ba đèn của cổng đá tắt; sao vẫn tính theo đèn cổng.
+- Có năm đường tới cổng: qua sảnh, qua cánh trái, qua cánh phải, vòng vườn trái, vòng vườn phải. Level 1 dùng ba đường, từ level 2 dùng cả năm.
+- Khu còn sáng hay đã mất thấy ngay trên radar, không cần chữ.

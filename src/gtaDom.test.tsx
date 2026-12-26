@@ -12,6 +12,8 @@ import { newQuest, newStampBook } from './cityGame'
 import { activeStingerFor, type GtaStinger } from './gtaStinger'
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { copyFor } from './i18n'
+import { makeHouseStore, type GuardView } from './games/zombie-door'
+import { otherX } from './otherSide'
 import { shellChrome } from './shellUi'
 
 const text = copyFor.en
@@ -355,6 +357,25 @@ describe('GtaRaceRadar multi-lap mapping', () => {
     expect(twoLapPlayer).toBe(oneLapPlayer)
     expect(twoLapOppPos.cx).toBeTruthy()
     expect(twoLapOppPos).toEqual(oneLapOppPos)
+  })
+})
+
+describe('GtaCityRadar in the other world', () => {
+  it('shows the six places to hold, and turns those that were taken dark at once', async () => {
+    const store = makeHouseStore(), view = (dark: number[]) => ({ dark } as unknown as GuardView)
+    store.set(view([]))
+    root = createRoot(container)
+    const at = (x: number) => <GtaCityRadar getPose={() => ({ x, z: -5, yaw: 0, cameraYaw: 0 })} house={store} quest={newQuest('2026-12-20')} stamps={newStampBook()} onOpenMap={() => {}} text={text} />
+    await act(async () => root!.render(at(otherX)))
+    const lit = () => [...container.querySelectorAll('[data-place]')].map((el) => el.getAttribute('data-lit'))
+    expect(lit()).toEqual(Array(6).fill('true'))
+    await act(async () => store.set(view([1, 4])))
+    expect(lit()).toEqual(['true', null, 'true', 'true', null, 'true'])
+    // In the city there is nothing of it.
+    await act(async () => root!.unmount())
+    root = createRoot(container)
+    await act(async () => root!.render(at(0)))
+    expect(lit()).toEqual([])
   })
 })
 

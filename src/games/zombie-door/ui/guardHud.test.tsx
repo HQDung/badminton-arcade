@@ -13,7 +13,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [],
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {

@@ -4,7 +4,8 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { ParkPlantId } from '../../../friends'
 import { otherGround } from '../../../otherSide'
-import { armsLength, canStand, foeKinds, reachOf, swingHits, type Foe, type Guard, type Post } from '../gameplay/guard'
+import { armsLength, canStand, foeKinds, reachOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
+import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
 export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer }
@@ -130,10 +131,11 @@ function drawPlant(layers: PlantLayers, id: ParkPlantId, x: number, y: number, z
   put(layers.eyes, hx, hy, hz, yaw, pitch, roll, head.size * size)
 }
 
-function drawPost(art: GuardArt, post: Post, i: number, dt: number) {
+function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
+  const post = g.posts[i]
   const y = otherGround(post.x, post.z), t = art.time * 2.4 + i, a = post.act
   put(art.shade, post.x, y + 0.02, post.z, 0, 0, 0, 0.72)
-  if (post.asleep) {
+  if (dozes(g, post)) {
     drawPlant(art.plants[post.id], post.id, post.x, y, post.z, post.yaw + Math.PI, 0, 0.42, friendSize, -0.04)
     // Now and then a little dream floats up.
     if (!art.reduced && Math.floor(t * 0.5) !== Math.floor((t - dt * 2.4) * 0.5)) scatter(art.dreams, post.x, y + 1.1, post.z, 1, 0.12, 0.6, 1.5)
@@ -186,6 +188,13 @@ function drawCarried(art: GuardArt, g: Guard) {
   put(mark, x, y + 0.05, z, 0, 0, 0, reachOf(id, hearts))
 }
 
+/** Whether the lights of a place are on: they blink when its lamp is bitten, and flicker while somebody lights it again. */
+export function placeBurns(g: Guard, area: number, calm: boolean): boolean {
+  const { hold, warm, hurt } = g.areas[area]
+  if (hold > 0) return calm || hurt > 0.14
+  return !calm && warm > 0 && Math.sin(warm * warm * 40) > 0.2
+}
+
 export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
   for (let i = 0; i < art.all.length; i++) art.all[i].n = 0
   art.time += dt
@@ -193,7 +202,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
   if (g) {
     drawZombies(art, g)
     drawShots(art, g)
-    for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g.posts[i], i, dt)
+    for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g, i, dt)
     drawFires(art, g)
     drawCarried(art, g)
     for (let i = 0; i < g.drops.length; i++) {

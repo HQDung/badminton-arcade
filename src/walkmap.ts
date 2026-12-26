@@ -14,7 +14,7 @@ import {
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
 import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
-import { insideHouse, onOtherSide, house as otherHouse, otherGround, otherRoute, otherStep, settleOver, toTheGate } from './otherSide'
+import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherStep, settleOver, toTheGate } from './otherSide'
 export { playerRadius }
 import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -1283,7 +1283,7 @@ export const insideFoyer = (x: number, z: number) =>
 // Highest camera height at a spot: under the canopy the camera must not climb over its roof.
 export function cameraCeiling(x: number, z: number, open: boolean) {
   if (!open) return Infinity
-  if (onOtherSide(x)) return insideHouse(x, z) ? otherHouse.ceiling - 0.35 : Infinity
+  if (onOtherSide(x)) return insideHouse(x, z) ? houseCeiling(x) - 0.35 : Infinity
   const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
   if (under(shelter)) return 2.55
   if (under(roof)) return roofHeight - 0.4

@@ -56,6 +56,8 @@ import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
 import { bedSide, crossing, onOtherSide } from './otherSide'
+import { makePortal } from './gatePortal'
+import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
@@ -344,8 +346,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   /** Over there the racket is in the hand, unless the hands carry somebody. */
   function holdRacket(goku = athlete.goku()?.active === true) {
-    const carries = !!house.guard?.carrying, inHand = air.on && !carries && !goku
-    athlete.carry(air.on && carries)
+    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !goku
+    athlete.carry(overThere && carries)
     if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
     backMount.setEnabled(!inHand && !goku)
     if (!inHand || racketAsked) return
@@ -364,7 +366,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   /** One frame of the fight, before the walker moves. */
   function stepHouse() {
-    if (!open || !air.on || !over) return
+    if (!open || !overThere || !over) return
     guardSpot.x = player.position.x
     guardSpot.z = player.position.z
     guardSpot.yaw = player.rotation.y
@@ -1194,7 +1196,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // car or a tumble has taken them.
   function stepIsland(riding: boolean, now: number) {
     const { x } = player.position
-    if (!open || !walkway || air.on) return
+    if (!open || !walkway || overThere) return
     if (x < -70) askIsland()
     if (!island) return
     const { safari } = island
@@ -1233,6 +1235,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walkway.followSky(camera.position.x, camera.position.z, share * share * (3 - 2 * share), island.on > 0.995)
   }
   const air = otherAir(scene, camera, lighting)
+  let overThere = false
+  let gateNear = false
+  const portal = makePortal(scene, geometry, camera, player, (world) => {
+    air.turn(world === 1)
+    if (world) return air.light()
+    gloomApplied = -1
+    applyCemeteryGloom(0)
+  })
   function askOver() {
     if (overAsked || !walkway || disposed || scene.isDisposed) return
     overAsked = true
@@ -1261,15 +1271,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     position.z = out.z
     walk.waypoints.length = 0
     marker.setEnabled(false)
-    snap = true
+    // The eye comes through after the walker, so nothing about it jumps.
+    portal.state.crossed = true
     keepSide()
   }
-  /** Shows the world the player stands in and hides the other, however they got there. */
+  /** Which world the walker stands in, however they got there. */
   function keepSide() {
     const there = onOtherSide(player.position.x)
-    if (there === air.on) return
-    air.set(there)
-    over?.setEnabled(there)
+    if (there === overThere) return
+    overThere = there
     if (there) {
       layLevel(houseLevel)
       house.enter()
@@ -1280,23 +1290,30 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       haunted.rotation.x = 0
     }
     holdRacket()
-    walkway?.followSky(camera.position.x, camera.position.z, 0, there)
+    walkway?.followSky(camera.position.x, camera.position.z, 0, false)
+    dirty = true
+  }
+  /** After the camera has taken its place: which world is round the arch, and which shows in it. */
+  function stepGate() {
+    const near = nearGate(player.position)
+    if (near && !gateNear) portal.ready(!lite)
+    gateNear = near
+    if (!over) portal.state.crossed = false
+    stepPortal(portal.state, camera.position, player.position, frameDt)
+    const { shown, wash, lag } = portal.state
+    if (!over) portal.state.open = 0
+    over?.setEnabled(overThere || near)
+    if (wash || lag) dirty = true
+    if (air.on === (shown === 1)) return
+    air.set(shown === 1)
     gloomApplied = -1
     dirty = true
   }
   function stepOver(now: number) {
     const { x, z } = player.position
     keepSide()
-    if (z < -2 && x > -62 && x < -30 || air.on) askOver()
-    if (!air.on) {
-      if (!walkway || Math.abs(x - gateArrival.x) > 40 || z > 25) return
-      walkway.gate.shimmer(now / 1000, camera.position.z)
-      if (z < 6 && !lite && !reduceShipMotion) dirty = true
-      return
-    }
-    // Asked for by name, before it was built.
-    over?.setEnabled(true)
-    if (!over) return
+    if (z < -2 && x > -62 && x < -30 || overThere) askOver()
+    if (!over || !overThere) return
     over.show(house.guard)
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
@@ -1439,12 +1456,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     stepIsland(riding, now)
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
-    if (open) stepOver(now)
+    if (open) {
+      stepOver(now)
+      stepGate()
+    }
     applyIslandLight()
     if (air.on) air.light()
     else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Whatever stands between the camera and the walker turns see-through.
-    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming, frameDt)) dirty = true
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1506,7 +1526,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
     dirty = false
-    scene.render()
+    portal.fit()
+    drawPortal(portal)
     requestVisibleArchitecture()
     return true
   }

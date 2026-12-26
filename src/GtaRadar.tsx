@@ -1,10 +1,10 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
 import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
 import { questTargetStop } from './cityMap'
 import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
-import { emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
+import { areas, emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
 import type { Rect } from './walkmap'
 import {
   cityStopPoint,
@@ -21,6 +21,7 @@ import {
 } from './gtaMap'
 import type { Copy } from './i18n'
 import { RACER_PROFILES } from './games/wheelchair-race'
+import type { HouseStore } from './games/zombie-door'
 import type { Point } from './walkmap'
 
 // A round dial; the race track is drawn a little smaller so its corners stay inside.
@@ -69,6 +70,20 @@ const overWorldMarkup = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: 
   + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') }
 
+/** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
+function PlacesToHold({ store, size }: { store: HouseStore; size: number }) {
+  const dark = useSyncExternalStore(store.subscribe, store.get)?.dark
+  return <>{areas.map(({ id, lamp, land: [r] }, i) => {
+    const lit = !dark?.includes(i)
+    return (
+      <g key={id} data-place={id} data-lit={lit || undefined}>
+        <rect x={r.x0} y={r.z0} width={r.x1 - r.x0} height={r.z1 - r.z0} fill={lit ? '#ffd58a' : '#1c1230'} fillOpacity={lit ? 0.14 : 0.72} />
+        <circle cx={lamp.x} cy={lamp.z} r={size} fill={lit ? '#ffd58a' : '#e2573f'} stroke="#fff" strokeWidth={size * 0.35} />
+      </g>
+    )
+  })}</>
+}
+
 export function GtaCityRadar({
   getPose,
   quest,
@@ -80,6 +95,7 @@ export function GtaCityRadar({
   onOpenMap,
   haunted = false,
   getBlip,
+  house: fight,
   text,
 }: {
   getPose: () => RadarPose
@@ -94,6 +110,8 @@ export function GtaCityRadar({
   haunted?: boolean
   /** Something close by, in metres from the visitor; drawn as a red dot. */
   getBlip?: () => Point | null
+  /** How the fight over there stands, for its places on the radar. */
+  house?: HouseStore
   text: Copy
 }) {
   const [blip, setBlip] = useState<Point | null>(null)
@@ -228,6 +246,7 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
+              {over && fight && <PlacesToHold store={fight} size={2.1 / scale} />}
               {over && <circle cx={otherGate.x} cy={otherGate.z} r={3.1 / scale} fill={placeInk.gate} stroke="#fff" strokeWidth={1.1 / scale} />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />

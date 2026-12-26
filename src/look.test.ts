@@ -9,6 +9,7 @@ import * as gate from './gateShapes'
 import { copyFor } from './i18n'
 import * as items from './itemShapes'
 import * as over from './otherShapes'
+import { walls } from './otherSide'
 import { fanPieces, personPieces, type Piece } from './peopleShapes'
 import * as wild from './safariShapes'
 import * as scenes from './sceneryShapes'
@@ -65,7 +66,7 @@ const shapes: [string, readonly Piece[]][] = [
   ['roof', scenes.hipRoof(5, 4, 1.3, '#b85c48')], ['bicycle', scenes.bicycle('#57a895')], ['orange', scenes.orangeHalf()], ['spool', scenes.spool(0.3, 0.2, '#e5bd61')],
   ['bench', club.slatBench(1.6, 0.5, '#e7b277')], ['railing', club.railing(5, '#403b42')], ['racket', club.racketOnEnd('#28424b')], ['table', club.longTable(3)], ['rod', club.waitingRod()], ['juice cup', club.juiceCup()], ['clog', club.clog('#f98974')],
   ...door.doorModelNames.map((name): [string, readonly Piece[]] => [`door ${name}`, Object.values(door.doorShapes[name]).flat()]), ['flower pot', door.pot()], ['heart', door.heart('#ff6b4a')], ['gate deck', [...gate.plankDeck(3, 6), ...gate.ropeRail(6), ...gate.oldLamp(), ...gate.gateFeet()]], ['book shelf', gate.bookShelf()],
-  ['dead tree', over.deadTree(1)], ['garden wall', over.gardenWall(6)], ['bed', over.bed()], ['level table', over.mapTable()], ['porch roof', over.porchRoof()], ['bulb', over.bulb()], ['weed', over.tuft(1)],
+  ['dead tree', over.deadTree(1)], ['garden wall', over.gardenWall(6)], ['house wall', over.wall(walls[0])], ['house wall across', over.wall(walls.find(({ along }) => along === 'z')!)], ['open ground', over.ground('#4d5a4c', -20, 20, -30, 10)], ['bed', over.bed()], ['level table', over.mapTable()], ['porch frame', over.porchFrame(14, 4)], ['chimney', over.chimney(4)], ['chandelier', over.chandelier(1.2, 2)], ['place lamp', [...over.placeLamp(), ...over.placeFlame()]], ['long table', over.longTable(4.8, 1.5)], ['wardrobe', over.wardrobe(2, 2.6, 0.8)], ['wild hedge', over.wildHedge(4)], ['flower bed', over.flowerBed(4)], ['bulb', over.bulb()], ['weed', over.tuft(1)],
   ...Object.entries(wild.floraPieces).map(([name, make]): [string, readonly Piece[]] => [`safari ${name}`, make()]), ['lookout', wild.lookout()], ['safari gate', wild.safariGate()], ['ticket booth', wild.ticketBooth()], ['wheel', wild.wheelPieces(0.46)],
 ]
 

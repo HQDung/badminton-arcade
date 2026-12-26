@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { bellAt, houseShelf, levelTable, otherX } from '../../../otherSide'
+import { bedSide, bellAt, houseShelf, levelTable, otherX } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
 import { makeHouseGuard, type GuardView } from './houseGuard'
@@ -43,7 +43,7 @@ it('puts a friend down in front, and tells who stands where', () => {
   expect(last().carrying).toBe('duaHau')
   expect(kept).toHaveBeenLastCalledWith([])
   // No room in front: it stays in hand.
-  stand(otherX + 8, -26.9)
+  stand(otherX + 8, -35.4, Math.PI)
   house.act()
   expect([last().carrying, last().room]).toEqual(['duaHau', false])
 })
@@ -55,6 +55,18 @@ it('rings, and in a wave the button swings wherever one stands', () => {
   stand(bellAt.x, bellAt.z)
   expect([last().phase, last().act]).toEqual(['wave', 'swing'])
   expect(happened.mock.calls.flat().reduce((a: number, b: number) => a | b, 0) & 1).toBe(1)
+})
+
+it('says which places have been taken, for the radar', () => {
+  const { house, stand, last } = setUp()
+  stand(otherX, -5)
+  expect(last().dark).toEqual([])
+  house.guard!.areas[1].hold = house.guard!.areas[4].hold = 0
+  stand(otherX, -5)
+  expect(last().dark).toEqual([1, 4])
+  house.guard!.areas[1].hold = 3
+  stand(otherX, -5)
+  expect(last().dark).toEqual([4])
 })
 
 it('is quiet while nothing changes, and says nothing in the city', () => {
@@ -105,5 +117,5 @@ it('moves the one who walks only when bitten or carried to bed', () => {
   house.guard!.me.down = 0.01
   expect(house.down()).toBe(true)
   house.step(1 / 60, me)
-  expect(me).toEqual({ x: otherX - 3.4, z: -11, yaw: 0 })
+  expect(me).toEqual({ ...bedSide, yaw: 0 })
 })

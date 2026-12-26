@@ -69,6 +69,7 @@ out  = pow(tone, 1 / 2.2)
 | The player's clothes and hair | body parts, and details laid on the body's own surface | `src/playerShapes.ts` |
 | Streets, shops, parks | fences, benches, planters, cottages, bicycles | `src/cityShapes.ts` |
 | Plaza, wharf, village | carts, railings, lanterns, piles, village houses | `src/clubShapes.ts` |
+| The old gate, the house over there | weathered stones, roots, lamps; walls with real openings, chandeliers, hedges, long tables | `src/gateShapes.ts`, `src/otherShapes.ts` |
 | Safari | 23 plants and rocks, gate, booth, lookout, rails, wheels | `src/safariShapes.ts` |
 | Vehicles | body, cabin, glass and lamps from distance fields; wheel arches cut out of the body | `scripts/soft/things.mjs` |
 | The primitives | `turnedData`, `loftData`, `eggData`, `ringData`, `rodData`, `drumData`, `placed` | `src/roundShapes.ts` |

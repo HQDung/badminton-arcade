@@ -321,6 +321,7 @@ function makeGhost(system: System, mesh: AbstractMesh, layout?: Layout): Mesh | 
   ghost.sideOrientation = (mesh instanceof InstancedMesh ? mesh.sourceMesh : mesh as Mesh).sideOrientation
   ghost.isPickable = false
   ghost.receiveShadows = mesh.receiveShadows
+  ghost.layerMask = mesh.layerMask
   // Blended meshes are drawn far to near by their centre. Ghosts go last, or the
   // walker's own soft shadow would be lost behind them: see `step`.
   ghost.alwaysSelectAsActiveMesh = true

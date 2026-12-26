@@ -16,7 +16,7 @@ vi.mock('../../../doorModels', async (load) => {
 
 import type { ParkPlantId } from '../../../friends'
 import { makeGeometry } from '../../../geometry'
-import { house, otherX } from '../../../otherSide'
+import { areas, otherX } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
 import { createGuard, pick, putDown, ring, type Guard } from '../gameplay/guard'
@@ -51,7 +51,8 @@ it('stays few in number, all of it over there', () => {
   // What a fight needs waits switched off.
   expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(28)
   stage.setEnabled(false)
-  expect(own().length).toBeLessThan(90)
+  // Each of the six places has lights and pools of its own, so that it can go dark.
+  expect(own().length).toBeLessThan(100)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
@@ -70,12 +71,11 @@ it('lets the walls in the way turn see-through, and keeps the ceiling over whoev
     for (let i = 0; i < 40; i++) effect.step(eye, { x, y: 0.05, z }, true, 0.05)
     return Array.from({ length: seeThrough.count }, (_, i) => ({ low: seeThrough.spans[i * 4], z0: seeThrough.sides[i * 4 + 1], z1: seeThrough.sides[i * 4 + 3], fade: seeThrough.fade[i] })).filter(({ fade }) => fade > 0.5)
   }
-  // In the front room, looking to the street: the wall between the rooms may go, the ceiling may not.
-  expect(hidden(new Vector3(otherX, 2.8, -12.4), otherX, -16.5).some(({ low }) => low > 3)).toBe(false)
-  // On the porch, looking to the street: the camera floats in the house, which gives way.
-  const gone = hidden(new Vector3(otherX, 3.9, -17.5), otherX, -23)
-  expect(gone.some(({ low }) => low > 3)).toBe(true)
-  expect(gone.some(({ low, z0, z1 }) => low < 1 && z0 < house.outer.z0 + 0.3 && z1 > house.outer.z0 - 0.3)).toBe(true)
+  // In the hall, looking to the street: nothing over one's head goes.
+  expect(hidden(new Vector3(otherX, 3.4, -21), otherX, -27).some(({ low }) => low > 3)).toBe(false)
+  // In the garden on the left, seen from inside the house: that wall gives way.
+  const gone = hidden(new Vector3(otherX - 15.5, 3.6, -26), otherX - 21, -26)
+  expect(gone.some(({ low, z0, z1 }) => low < 1 && z0 < -24 && z1 > -28)).toBe(true)
   stage.setEnabled(false)
 })
 
@@ -146,8 +146,8 @@ it('a carried friend is shown faint in front, with a ring that says whether it m
   expect(layer('guard held duaHau plant').visibility).toBeLessThan(1)
   expect([drawn('guard held duaHau plant'), drawn('guard duaHau plant'), drawn('guard free'), drawn('guard taken')]).toEqual([1, 0, 2, 0])
   expect(at('guard held duaHau plant', 0)[1]).toBeLessThan(-26)
-  // Facing the wall of the garden, there is no room.
-  Object.assign(g.me, { x: otherX + 8, z: -26.9 })
+  // Facing the wall of the house, there is no room.
+  Object.assign(g.me, { x: otherX + 8, z: -35.4, yaw: Math.PI })
   draw(g)
   expect([drawn('guard free'), drawn('guard taken')]).toEqual([0, 2])
 })
@@ -173,4 +173,27 @@ it('the gate over there loses its lamps with the fight', () => {
   g.lamps = 1
   draw(g)
   expect(glow()).toBeLessThan(all)
+})
+
+it('a place that is taken goes dark, and its friends sleep until it is won back', () => {
+  const g = createGuard({ ...levels[2], light: 9999 }, everyone, 3), lights = (area: number) => scene.meshes.filter((m) => m.name === `other lights ${area}` || m.name === `other pools ${area}`).map((m) => m.isEnabled(false))
+  Object.assign(g.me, { x: otherX, z: -5 })
+  pick(g, 'duaHau')
+  putDown(g, areas[3].lamp.x + 2.4, areas[3].lamp.z, 0)
+  draw(g)
+  expect([lights(3), lights(1)]).toEqual([[true, true], [true, true]])
+  const turn = () => Array.from(layer('guard duaHau plant')._thinInstanceDataStorage.matrixData!.slice(0, 11))
+  const awake = turn()
+  g.areas[3].hold = 0
+  draw(g)
+  expect([lights(3), lights(1)]).toEqual([[false, false], [true, true]])
+  expect(turn()).not.toEqual(awake)
+  g.areas[3].hold = 3
+  draw(g)
+  expect(lights(3)).toEqual([true, true])
+  // Back in the calm of the house without a fight, all of them burn.
+  g.areas[3].hold = 0
+  draw(g)
+  draw(null)
+  expect(lights(3)).toEqual([true, true])
 })

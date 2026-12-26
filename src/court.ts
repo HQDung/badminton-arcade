@@ -282,6 +282,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         if (flags & (news.bite | news.knocked)) audio.race('rock')
         if (flags & news.drop) audio.race('coin')
         if (flags & news.lamp) audio.stinger('fail')
+        if (flags & news.taken) audio.stinger('dark')
+        if (flags & news.relit) audio.stinger('lit')
         if (flags & news.waveDone) audio.stinger('stamp')
         if (flags & news.placed) audio.fishing('ratchet')
         callbacks.onHouse!.happened(flags)

@@ -1,12 +1,11 @@
 // The old gate, on this side and on the other, and what stands beside it in the city.
 // The deck and its rails are part of the city's own batch (gateDeckParts).
-import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { doorShapes, plantPieces, pot } from './doorShapes'
 import { parkPlantIds, type ParkPlantId } from './friends'
 import { farGate, gateBlocks, gateBridge, gateDeck, gatePots, gateShelf } from './gateLayout'
-import { archMist, bookShelf, gateFeet, gateLamp, gateScale, oldLamp, oldLampLight, plankDeck, ropeRail, shoot } from './gateShapes'
+import { bookShelf, gateFeet, gateLamp, gateScale, oldLamp, oldLampLight, plankDeck, ropeRail, shoot } from './gateShapes'
 import type { makeGeometry } from './geometry'
 import { move } from './itemShapes'
 import type { Piece } from './peopleShapes'
@@ -16,10 +15,6 @@ import type { Point } from './walkmap'
 
 const ground = 0.062
 const potSize = 0.55
-const views = {
-  city: new URL('./assets/door/ui/through-city.webp', import.meta.url).href,
-  other: new URL('./assets/door/ui/through-other.webp', import.meta.url).href,
-}
 type Geometry = ReturnType<typeof makeGeometry>
 const still = (scene: Scene, meshes: Mesh[], things: readonly (readonly number[])[]) => {
   adoptThings(scene, meshes, Float32Array.from(things.flat()))
@@ -35,12 +30,10 @@ export type Gate = {
   setLit(on: boolean): void
   /** How many of the three still burn while the gate is being guarded. */
   setLamps(lit: 0 | 1 | 2 | 3): void
-  /** Lets what shows in the arch waver, and hides it from behind. Runs every frame. */
-  shimmer(seconds: number, cameraZ: number): void
   meshes: Mesh[]
 }
-/** `front` is +1 when it faces +z; `view` is what wavers in the arch, like a mirage. */
-export function makeGate(scene: Scene, geometry: Geometry, at: Point, front: 1 | -1, view: 'city' | 'other'): Gate {
+/** `front` is +1 when it faces +z. The arch is empty: what shows in it is up to gatePortal.ts. */
+export function makeGate(scene: Scene, geometry: Geometry, at: Point, front: 1 | -1): Gate {
   const white = geometry.paint('gate stone', '#ffffff'), turn = front > 0 ? 0 : Math.PI
   const raise = (name: string, make: () => readonly Piece[], size = gateScale, y = ground - 0.03) =>
     geometry.item(name, forTheWorld(() => move([...make()], 0, 0, 0, turn, size)), at.x, y, at.z, white)
@@ -59,38 +52,11 @@ export function makeGate(scene: Scene, geometry: Geometry, at: Point, front: 1 |
   // The arch with its pillars, each stub of wall, and each leaf fade on their own.
   const boxes = gateBlocks(at, front).map(({ x0, x1, z0, z1 }, i) => [x0, 0, z0, x1, i % 3 === 1 ? 2.4 : 4.4, z1])
   still(scene, meshes, [[at.x - 3.4, 0, at.z - 0.78, at.x + 3.4, 7.2, at.z + 0.78], ...boxes.filter((_, i) => i % 3)])
-  // Two thin veils of one blurred picture that never quite lie on one another. They are light,
-  // not a wall, so they stay out of the see-through effect.
-  const veils = [0.34, 0.2].map((most, i) => {
-    const paint = geometry.paint(`mirage ${i}`, '#000000'), picture = new Texture(views[view], scene), shape = archMist(most)
-    picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE
-    paint.disableLighting = true
-    paint.fogEnabled = false
-    paint.backFaceCulling = false
-    paint.emissiveTexture = picture
-    const mesh = geometry.shaped(`mirage ${i}`, at.x, ground, at.z - front * (0.1 - i * 0.12), shape, paint)
-    mesh.setVerticesData('color', shape.colors)
-    mesh.hasVertexAlpha = true
-    mesh.isPickable = false
-    mesh.rotation.y = turn
-    mesh.scaling.setAll(gateScale)
-    mesh.freezeWorldMatrix()
-    return { mesh, picture }
-  })
   const show = (lit: number) => lamps.forEach((lamp, i) => { lamp.material = i >= 3 - lit ? bright : dark })
   return {
     setLit: (on) => show(on ? 3 : 0),
     setLamps: show,
-    shimmer(seconds, cameraZ) {
-      const seen = (cameraZ - at.z) * front > 0
-      for (let i = 0; i < 2; i++) {
-        const { mesh, picture } = veils[i], t = seconds * (i ? 0.53 : 0.37) + i * 2.1
-        if (mesh.isEnabled(false) !== seen) mesh.setEnabled(seen)
-        picture.uOffset = Math.sin(t) * (i ? 0.028 : 0.01)
-        picture.vOffset = Math.sin(t * 1.31 + 1) * (i ? 0.018 : 0.007)
-      }
-    },
-    meshes: [...meshes, ...veils.map(({ mesh }) => mesh)],
+    meshes,
   }
 }
 

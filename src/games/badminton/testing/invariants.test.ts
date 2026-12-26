@@ -20,6 +20,7 @@ import { advanceWalkRoute, cameraCeiling, cityEnterables, clipCamera, coastalLoo
   pierRails, shipDeck, shipDeckY, shipEntry, shipMooring, sideAisles, singlesGate, solids, startInside, startOutside, wallZ,
   walkSurfaceY } from '../../../walkmap'
 import type { Point, Rect } from '../../../walkmap'
+import { gateDeck, gateWalls } from '../../../gateLayout'
 import { makeGovernor } from '../../../perf'
 import { capacity, stepParticles } from '../../../voxelParticles.hot'
 import type { HotParticle } from '../../../voxelParticles.hot'
@@ -696,13 +697,17 @@ describe('implicit invariants — lobby, walkway and court geometry (src/walkmap
     // Building wall frames and pier rails stand between a room or deck and the
     // drop, so their centre sits on the edge rather than on floor; call them out
     // by name instead of loosening the check for every solid.
-    const edgeRails = new Set<Rect>([...cityEnterables.flatMap(({ walls }) => walls), ...pierRails])
+    const edgeRails = new Set<Rect>([...cityEnterables.flatMap(({ walls }) => walls), ...pierRails, ...gateWalls])
     for (const rect of solids.open) {
       if (edgeRails.has(rect)) continue
       const centre = { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }
       // A solid stands on floor: its centre must be walkable, not merely touch
       // a floor rect from the wall side, so a misplaced prop fails loudly.
       expect(inWalkable(centre, true), `solid ${rect.x0},${rect.z0}..${rect.x1},${rect.z1}`).toBe(true)
+    }
+    // The old gate stands on its own deck, whose far part nobody walks on.
+    for (const rect of gateWalls) for (const [x, z] of [[rect.x0, rect.z0], [rect.x1, rect.z1]]) {
+      expect(x >= gateDeck.x0 - 0.1 && x <= gateDeck.x1 + 0.1 && z >= gateDeck.z0 && z <= gateDeck.z1, `gate wall ${x},${z}`).toBe(true)
     }
     for (const id of courtyardStopIds) {
       const stop = courtyardStops[id]

@@ -34,6 +34,7 @@ import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
 import { makeGate, makeGateDeck } from './farGate'
 import { farGate } from './gateLayout'
+import { cityOnly } from './otherSide'
 import { makeFolkStage, type FolkEvents } from './folkStage'
 import type { ParkPlantId } from './friends'
 import { makeParkStage, type ParkAct, type ParkSpot } from './parkStage'
@@ -561,6 +562,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   sunMesh.material = sunGlowMat
   sunMesh.isPickable = false
   sunMesh.freezeWorldMatrix()
+  sunMesh.layerMask = cityOnly
 
   // Only a few mountains remain: two distant horizon silhouettes that
   // never cross a moving sightline, plus one low cone at the spiral's
@@ -611,7 +613,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     fillers,
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
   const concert = makeConcertStage(scene, geometry)
-  const gate = makeGate(scene, geometry, farGate, 1, 'other'), gateThings = makeGateDeck(scene, geometry)
+  const gate = makeGate(scene, geometry, farGate, 1), gateThings = makeGateDeck(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
 
   // Foyer furniture.
@@ -767,6 +769,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Seamless spherical sunset sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
   const skyDome = makeStadiumSky(scene, geometry)
+  skyDome.mesh.layerMask = skyDome.stars.layerMask = cityOnly
 
   let enabled = false
   let currentNight = 0

@@ -17,7 +17,7 @@ function raise() {
   scene.useRightHandedSystem = true
   scene.activeCamera = new FreeCamera('eye', new Vector3(farGate.x, 4, farGate.z + 8), scene)
   const effect = makeSeeThrough(scene), geometry = makeGeometry(scene)
-  return { scene, effect, gate: makeGate(scene, geometry, farGate, 1, 'other'), deck: makeGateDeck(scene, geometry) }
+  return { scene, effect, gate: makeGate(scene, geometry, farGate, 1), deck: makeGateDeck(scene, geometry) }
 }
 
 it('towers over a person, and lets two walk through side by side', () => {
@@ -35,26 +35,14 @@ it('looks old, not like a toy: grey stone and dark iron only', () => {
   }
 })
 
-it('shows the other side through the arch like a mirage: thin, clear at its rim, and from the front only', () => {
-  const { scene, gate } = raise(), veils = scene.meshes.filter((m) => m.name.startsWith('mirage'))
-  expect(veils).toHaveLength(2)
-  for (const veil of veils) {
-    const at = veil.getVerticesData('position')!, clear = veil.getVerticesData('color')!
-    for (let i = 0; i < at.length / 3; i++) {
-      expect(clear[i * 4 + 3]).toBeLessThan(0.4)
-      if (at[i * 3 + 1] > 2.9) expect(clear[i * 4 + 3]).toBeLessThan(0.1)
-      if (Math.abs(at[i * 3]) > 1.54) expect(clear[i * 4 + 3]).toBe(0)
-    }
-  }
-  gate.shimmer(0, farGate.z + 5)
-  expect(veils.every((m) => m.isEnabled())).toBe(true)
-  gate.shimmer(1, farGate.z - 5)
-  expect(veils.some((m) => m.isEnabled())).toBe(false)
+it('is quite clear: nothing at all hangs in the arch', () => {
+  const { scene } = raise()
+  for (const mesh of scene.meshes) expect(mesh.name).not.toMatch(/mirage|mist|veil/)
 })
 
 it('leaves the way open: no solid thing between its pillars', () => {
   const { gate } = raise(), hit = new Ray(new Vector3(farGate.x, 2.2, farGate.z + 6), new Vector3(0, 0, -1), 12)
-  for (const mesh of gate.meshes.filter((m) => !m.name.startsWith('mirage'))) expect(hit.intersectsMesh(mesh).hit, mesh.name).toBe(false)
+  for (const mesh of gate.meshes) expect(hit.intersectsMesh(mesh).hit, mesh.name).toBe(false)
 })
 
 it('shows a pot for everyone who came along, without piling up meshes', () => {

@@ -1,3 +1,4 @@
+import { otherX } from './otherSide'
 import { describe, expect, it } from 'vitest'
 import {
   CITY_STOP_LIST,
@@ -195,6 +196,10 @@ describe('grand prix track radar projection', () => {
 })
 
 describe('districtForState', () => {
+  it('names nothing on the other side of the old gate', () => {
+    expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: otherX, z: -5 } })).toBeNull()
+  })
+
   it('resolves all seven districts from player location and stop flags', () => {
     expect(districtForState({ stop: null, inHall: false, onDeck: true, pos: { x: 32, z: 30 } })).toBe('ship')
     expect(districtForState({ stop: null, inHall: true, onDeck: false, pos: { x: 0, z: 10 } })).toBe('club')

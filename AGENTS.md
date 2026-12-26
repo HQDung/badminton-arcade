@@ -81,11 +81,17 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
 - The two round buttons for changing cars carry no key letters; the Y and X keys still work.
 
-### The Door (`docs/superpowers/specs/2026-12-26-zombie-door-design.md`)
-- **Where things are:** the fight is in `src/games/zombie-door/` (rules in `gameplay/`), hearts in `src/friends.ts`, words of all 77 friends in `src/friendCopy.*.ts`, the plants of the park in `src/parkStage.ts`, the book in `src/FriendBook.tsx`, the door's pier in `src/doorPierLayout.ts`.
-- **Hearts:** one heart is enough to take a friend through the door; the second and third only make its one skill stronger. No two friends share a skill. Hearts, the book and the plants' buttons stay hidden until level 1 has been won.
-- **Friends stand anywhere** in the field, never in rows or cells.
-- **Every finished game in the city counts** (`tellPlayed()` in `src/plays.ts`): call it once when a new game ends, not when it is left. Holding the door does not count.
+### The Old Gate and the House (`docs/superpowers/specs/2026-12-26-zombie-house-design.md`)
+- **Where things are:** the gate and its bridge in the city are `src/gateLayout.ts` and `src/farGate.ts`; the other world is laid out in `src/otherSide.ts` (every wall, door, piece of furniture, way and place comes from there) and built in `src/games/zombie-door/rendering/otherStage.ts`; the rules of the fight are in `src/games/zombie-door/gameplay/`. Hearts are in `src/friends.ts`, words of all 77 friends in `src/friendCopy.*.ts`, the plants of the park in `src/parkStage.ts`, the book in `src/FriendBook.tsx`.
+- **The arch is quite clear.** From afar one sees the sea through it. The other world shows only inside the arch, and only to whoever steps up to it; round the arch it stays this world until the eye has gone through as well (`src/gatePortal.hot.ts`). No haze, no picture, no figure in it.
+- **The other side is walked like the city:** same view, same steering, same HUD. The player sets friends up and they fight by themselves; the player may fight too, or leave the house. Nothing comes until the bell is rung.
+- **Stepping through goes straight to the current level**, in the calm before it. The map of levels opens only by its button or the table.
+- **The house is the base, and the bigger the better.** Rooms are wide and tall, doors 3 m. New rooms, hedges or furniture go into `otherSide.ts` and must leave a metre on both sides of the middle of every way (`src/otherSide.test.ts` walks them all).
+- **Six places to hold** (`areas`): a lamp each. Zombies passing by bite it out, the place goes dark, friends there doze and the rest of the wave rises there. Standing by it for a moment with no zombie near lights it again, no button. The level is lost only with the three lamps of the gate.
+- **What belongs to one world only carries its layer** (`cityOnly`, `otherOnly` in `otherSide.ts`), so that neither shows up in the other's half of the arch.
+- **Hearts:** one heart is enough to take a friend through; the second and third only make its one skill stronger. No two friends share a skill. Hearts, the book and the plants' buttons stay hidden until level 1 has been won.
+- **Friends stand anywhere**, in the house or the garden, never in rows or cells.
+- **Every finished game in the city counts** (`tellPlayed()` in `src/plays.ts`): call it once when a new game ends, not when it is left. Guarding the house does not count.
 - **Losing is watched, not played:** zombies come into the city and bite a few people and animals, random areas, victims and number each time, always at least one person (`src/bitten.ts`), never the whole map. A thrown fruit cures one; that never helps to pass the level. Whoever is left stays bitten until that same level is won; another level lost or won changes nothing for them.
 - **New people or animals of the city** go into `src/cityFolk.ts` so they can be bitten too. Whoever gives a quest or sells something is never bitten.
 

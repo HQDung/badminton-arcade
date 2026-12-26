@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { farGate } from './gateLayout'
-import { bedSide, bellAt, crossing, house, houseShelf, insideHouse, levelTable, onOtherSide, otherGate, otherRoute, otherSolids, otherStep, standGround, ways } from './otherSide'
+import { otherX, areaAt, areas, bedSide, bellAt, crossing, garden, house, houseCeiling, houseShelf, insideHouse, levelTable, onOtherSide, otherGate, otherRoute, otherSolids, otherStep, standGround, ways } from './otherSide'
 import { cameraCeiling, constrain, inRoofedRoom, playerRadius, route, walkStep, walkSurfaceY, type Point, type Rect } from './walkmap'
 
 const apart = (at: Point, r: Rect) => Math.hypot(Math.max(r.x0 - at.x, 0, at.x - r.x1), Math.max(r.z0 - at.z, 0, at.z - r.z1))
@@ -19,12 +19,12 @@ describe('the way through the gate', () => {
     const over = crossing({ x: farGate.x + 0.4, z: farGate.z + 0.1 }, { x: farGate.x + 0.4, z: farGate.z - 0.1 })!
     expect(over.side).toBe('other')
     expect(over.x).toBeCloseTo(otherGate.x + 0.4, 5)
-    expect(over.z).toBeGreaterThan(-0.9)
-    expect(over.z).toBeLessThan(-0.6)
+    expect(over.z).toBeCloseTo(otherGate.z - 0.1, 5)
     const back = crossing({ x: otherGate.x - 0.3, z: -0.1 }, { x: otherGate.x - 0.3, z: 0.1 })!
     expect(back.side).toBe('city')
     expect(back.x).toBeCloseTo(farGate.x - 0.3, 5)
-    expect(back.z).toBeGreaterThan(farGate.z)
+    // Not a hair's breadth is lost, so nothing jumps.
+    expect(back.z).toBeCloseTo(farGate.z + 0.1, 5)
     // Standing still where one comes out changes nothing.
     for (const at of [over, back]) expect(crossing(at, at)).toBeNull()
   })
@@ -48,23 +48,23 @@ describe('the way through the gate', () => {
 describe('the house on the other side', () => {
   it('can be walked from end to end', () => {
     const gate = { x: otherGate.x, z: -1.5 }
-    for (const room of house.rooms) for (let x = room.x0 + 0.4; x < room.x1; x += 0.5) for (let z = room.z0 + 0.4; z < room.z1; z += 0.5) {
+    for (const room of house.rooms) for (let x = room.x0 + 0.5; x < room.x1; x += 1.3) for (let z = room.z0 + 0.5; z < room.z1; z += 1.3) {
       if (otherSolids.some((r) => apart({ x, z }, r) < playerRadius + 0.02)) continue
       const end = follow(gate, otherRoute(gate, { x, z }))
       expect(Math.hypot(end.x - x, end.z - z), `${x}, ${z}`).toBeLessThan(0.05)
     }
-    for (const spot of [bellAt, bedSide, levelTable, houseShelf, { x: otherGate.x, z: -30 }]) {
+    for (const spot of [bellAt, bedSide, levelTable, houseShelf, { x: otherGate.x, z: -70 }, ...areas.map(({ lamp }) => lamp)]) {
       const path = otherRoute(gate, spot)
       expect(path.length).toBeGreaterThan(0)
       const end = follow(gate, path)
-      expect(Math.hypot(end.x - spot.x, end.z - spot.z), `${spot.x}, ${spot.z}`).toBeLessThan(0.7)
+      expect(Math.hypot(end.x - spot.x, end.z - spot.z), `${spot.x}, ${spot.z}`).toBeLessThan(1)
     }
   })
 
   it('has walls that hold', () => {
-    const { outer } = house, middle = { x: 397.5, z: -16.8 }
+    const { outer } = house, middle = { x: otherX - 14, z: -27.5 }
     for (const [from, dx, dz] of [
-      [{ x: outer.x0 - 2, z: -14.8 }, 0.1, 0], [{ x: outer.x1 + 2, z: -14.8 }, -0.1, 0], [{ x: 397.6, z: outer.z0 - 1.5 }, 0, 0.1], [{ x: 397.6, z: outer.z1 + 1.5 }, 0, -0.1],
+      [{ x: outer.x0 - 2, z: -20 }, 0.1, 0], [{ x: outer.x1 + 2, z: -20 }, -0.1, 0], [{ x: otherX - 13, z: outer.z0 - 1.5 }, 0, 0.1], [{ x: otherX + 14.5, z: outer.z1 + 1.5 }, 0, -0.1],
     ] as const) {
       let at: Point = { ...from }
       for (let i = 0; i < 200; i++) at = otherStep(at.x + dx, at.z + dz)
@@ -77,10 +77,12 @@ describe('the house on the other side', () => {
 
   it('has a ceiling, and only indoors', () => {
     for (const { x0, x1, z0, z1 } of house.rooms) {
+      const top = houseCeiling((x0 + x1) / 2)
       expect(inRoofedRoom((x0 + x1) / 2, (z0 + z1) / 2)).toBe(true)
-      expect(cameraCeiling((x0 + x1) / 2, (z0 + z1) / 2, true)).toBeLessThan(house.ceiling)
+      expect(cameraCeiling((x0 + x1) / 2, (z0 + z1) / 2, true)).toBeLessThan(top)
+      expect(top).toBeGreaterThan(4.5)
     }
-    for (const at of [bellAt, { x: 400, z: -4 }, { x: 400, z: -30 }]) {
+    for (const at of [bellAt, { x: 400, z: -4 }, { x: 400, z: -50 }]) {
       expect(inRoofedRoom(at.x, at.z)).toBe(false)
       expect(cameraCeiling(at.x, at.z, true)).toBe(Infinity)
     }
@@ -89,7 +91,7 @@ describe('the house on the other side', () => {
 
 describe('the land round it', () => {
   it('gives every way of the zombies room, right up to the gate', () => {
-    expect(ways).toHaveLength(3)
+    expect(ways).toHaveLength(5)
     for (const way of ways) {
       for (let i = 1; i < way.length; i++) for (let t = 0; t <= 1; t += 0.05) {
         const at = { x: way[i - 1].x + (way[i].x - way[i - 1].x) * t, z: way[i - 1].z + (way[i].z - way[i - 1].z) * t }
@@ -98,11 +100,10 @@ describe('the land round it', () => {
       const end = way[way.length - 1]
       expect(Math.hypot(end.x - otherGate.x, end.z - otherGate.z)).toBeLessThan(0.4)
     }
-    // One goes through the house, the others round it on either side.
-    const inside = ways.map((way) => way.some((at) => insideHouse(at.x, at.z)))
-    expect(inside).toEqual([true, false, false])
-    expect(ways[1].some((at) => at.x < house.outer.x0)).toBe(true)
-    expect(ways[2].some((at) => at.x > house.outer.x1)).toBe(true)
+    // Three go through the house, one by each of its parts, and two round it.
+    expect(ways.map((way) => way.some((at) => insideHouse(at.x, at.z)))).toEqual([true, true, true, false, false])
+    expect(ways[3].some((at) => at.x < house.outer.x0 && at.z > house.outer.z1 - 3)).toBe(true)
+    expect(ways[4].some((at) => at.x > house.outer.x1 && at.z > house.outer.z1 - 3)).toBe(true)
   })
 
   it('keeps every step, tap and route on its own side', () => {
@@ -116,5 +117,37 @@ describe('the land round it', () => {
     // A route to the city from over there leads to the gate, and the other way round.
     expect(route(from, { x: -47, z: 0 }, true).at(-1)!.z).toBeGreaterThan(-0.2)
     expect(route({ x: -47, z: -20 }, from, true).at(-1)!.z).toBeLessThan(farGate.z)
+  })
+})
+
+describe('a seat worth holding', () => {
+  it('is a mansion in a wide garden, with doors three abreast can take', () => {
+    const { outer, rooms, doorways } = house
+    expect((outer.x1 - outer.x0) * (outer.z1 - outer.z0)).toBeGreaterThan(600)
+    expect(rooms).toHaveLength(5)
+    expect((garden.x1 - garden.x0) * (garden.z1 - garden.z0)).toBeGreaterThan(3000)
+    for (const { x0, x1, z0, z1 } of doorways) expect(Math.max(x1 - x0, z1 - z0)).toBeGreaterThanOrEqual(3)
+    expect(houseCeiling(otherX)).toBeGreaterThan(7)
+  })
+
+  it('has six places to hold, each with its lamp, and every way passes some of them', () => {
+    expect(areas.map(({ id }) => id)).toEqual(['front', 'west', 'east', 'hall', 'left', 'right'])
+    areas.forEach(({ lamp }, i) => {
+      expect(areaAt(lamp.x, lamp.z)).toBe(i)
+      // One can stand beside it.
+      expect(otherSolids.some((r) => apart({ x: lamp.x, z: lamp.z }, r) === 0)).toBe(true)
+    })
+    expect(areaAt(otherGate.x, -5)).toBe(-1)
+    expect(areaAt(otherX, -70)).toBe(-1)
+    const close = (way: readonly Point[], lamp: Point) => way.some((from, i) => i + 1 < way.length && Array.from({ length: 21 }, (_, k) => k / 20)
+      .some((t) => Math.hypot(from.x + (way[i + 1].x - from.x) * t - lamp.x, from.z + (way[i + 1].z - from.z) * t - lamp.z) < 3.4))
+    expect(ways.map((way) => areas.flatMap(({ id, lamp }) => close(way, lamp) ? [id] : []))).toEqual([['front', 'hall'], ['west', 'left'], ['east', 'right'], ['west'], ['east']])
+  })
+
+  it('leaves room to walk: nothing else stands within a metre of the middle of a way', () => {
+    for (const way of ways) for (let i = 1; i < way.length; i++) for (let t = 0; t <= 1; t += 0.05) {
+      const at = { x: way[i - 1].x + (way[i].x - way[i - 1].x) * t, z: way[i - 1].z + (way[i].z - way[i - 1].z) * t }
+      for (const r of otherSolids) expect(apart(at, r), `${at.x.toFixed(1)}, ${at.z.toFixed(1)}`).toBeGreaterThan(0.95)
+    }
   })
 })

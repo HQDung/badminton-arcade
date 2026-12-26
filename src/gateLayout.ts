@@ -35,8 +35,10 @@ export const gateBlocks = (at: Point, front: 1 | -1): Rect[] => [-1, 1].flatMap(
   return [span(1.8, 3.4, -0.78, 0.78), span(3.3, 6.9, -0.42, 0.42), span(2.09, 2.41, 0.7, 2.3)]
 })
 const around = (at: Point, hx: number, hz: number): Rect => ({ x0: at.x - hx, x1: at.x + hx, z0: at.z - hz, z1: at.z + hz })
+/** Pillars, wall and leaves of the gate in the city: they close the part of the deck one walks on. */
+export const gateWalls: readonly Rect[] = gateBlocks(farGate, 1)
 export const gateSolids: readonly Rect[] = [
-  ...gateBlocks(farGate, 1), around(gateShelf, 0.58, 0.2), ...gatePots.map((at) => around(at, 0.28, 0.28)),
+  ...gateWalls, around(gateShelf, 0.58, 0.2), ...gatePots.map((at) => around(at, 0.28, 0.28)),
 ]
 export type GateSpot = 'gate' | 'shelf'
 /** Runs every frame. */

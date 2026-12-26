@@ -1124,7 +1124,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const check = () => {
       const pos = controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }
       const next = districtForState({ stop: cityStop, inHall, onDeck, pos })
-      setDistrict((prev) => (prev === next ? prev : next))
+      if (next) setDistrict(next)
     }
     check()
     const id = window.setInterval(check, 600)
@@ -2691,6 +2691,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             onToggleExpand={toggleRadarExpand}
             haunted={haunted}
             getBlip={getBlip}
+            house={houseStore}
             onOpenMap={() => openMenu('city')}
             text={text}
           />
@@ -2813,7 +2814,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
-          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
+          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
