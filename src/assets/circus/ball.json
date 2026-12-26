@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.11615562438964844,
+      -0.14499999582767487,
+      -0.1385273039340973
+    ],
+    "max": [
+      6.127155780792236,
+      0.1550000011920929,
+      0.134218230843544
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2490,
+  "materials": [
+    {
+      "name": "coral #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "coral #fff3dc",
+      "color": [
+        1,
+        0.953,
+        0.863
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "coral #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teal #2f9c95",
+      "color": [
+        0.184,
+        0.612,
+        0.584
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teal #fff3dc",
+      "color": [
+        1,
+        0.953,
+        0.863
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teal #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pink #d9577e",
+      "color": [
+        0.851,
+        0.341,
+        0.494
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pink #fff3dc",
+      "color": [
+        1,
+        0.953,
+        0.863
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pink #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

@@ -1,0 +1,151 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.11999999731779099,
+      -1.0609999895095825,
+      -0.7570000290870667
+    ],
+    "max": [
+      9.34947681427002,
+      0.7253870368003845,
+      0.7480000257492065
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 3840,
+  "materials": [
+    {
+      "name": "fez #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fez #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "ruff #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "ruff #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rug #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rug #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crest #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crest #5fe0d0",
+      "color": [
+        0.373,
+        0.878,
+        0.816
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crest #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crest #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crest #ff7fa8",
+      "color": [
+        1,
+        0.498,
+        0.659
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

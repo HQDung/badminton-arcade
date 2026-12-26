@@ -1,0 +1,81 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.3659999966621399,
+      0.008999999612569809,
+      -0.3434999883174896
+    ],
+    "max": [
+      0.37599998712539673,
+      0.5,
+      0.339249849319458
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 888,
+  "materials": [
+    {
+      "name": "tophat #46356b",
+      "color": [
+        0.275,
+        0.208,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "tophat #4e3b78",
+      "color": [
+        0.306,
+        0.231,
+        0.471
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "tophat #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "tophat #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

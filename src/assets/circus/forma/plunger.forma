@@ -1,0 +1,10 @@
+# "plunger" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+plunger_d8503f_0 = sphere(1, segs=12) | scale(0.136,0.136,0.09) | move(0,0,-0.09) | move(0,0,0)
+plunger_d8503f = plunger_d8503f_0
+  | mat("plunger #d8503f", color=(0.847,0.314,0.247), metallic=0, roughness=0.9)
+plunger_dba765_0 = tube([(0,0,-0.538), (0,0,-0.3), (0,0,-0.163)], r=0.03, segs=9) | move(0.002,0.005,0.007)
+plunger_dba765 = plunger_dba765_0
+  | mat("plunger #dba765", color=(0.859,0.655,0.396), metallic=0, roughness=0.9)
+model = plunger_d8503f | add(plunger_dba765)

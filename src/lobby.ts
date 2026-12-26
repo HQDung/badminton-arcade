@@ -29,6 +29,7 @@ import { cutData, loftData, placed, ringData, roundedRect, slabData, turnedData 
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
+import { circusDoor, insideCircus } from './circusLayout'
 import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
@@ -63,7 +64,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onCircus?: () => void) {
   flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
@@ -269,6 +270,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atJuiceCounter = false
   let atNursingHome = false
   let atCityStop: CityStop | undefined
+  let inCircus = false
   let atWheelchairRace = false
   let raceActive = false
   // While a Neon Circuit race runs, its variant owns sky, fog and ambient;
@@ -662,6 +664,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       atCityStop = nearCity
       onCityStop?.(nearCity ?? null)
     }
+    const nowInCircus = !inside && insideCircus(player.position)
+    if (nowInCircus !== inCircus) {
+      inCircus = nowInCircus
+      if (inCircus) onCircus?.()
+    }
     const nearGate = inside && nearSinglesGate(player.position)
     if (nearGate !== atSinglesGate) {
       atSinglesGate = nearGate
@@ -680,6 +687,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     placePlayer(spot)
     walkPose(0, false)
     detectLocation()
+    frame()
+  }
+
+  // The show is over: out through the velvet and a few steps down the carpet, facing the street. The view stays as it was.
+  function leaveCircus() {
+    stopWalking()
+    const from = cameraHeading
+    placePlayer(circusDoor)
+    cameraHeading = from
+    walkPose(0, false)
+    detectLocation()
+    // Nobody moves now, so the camera would stay where it was, inside the tent.
     frame()
   }
 
@@ -1546,7 +1565,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     island?.setStill(value)
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, leaveCircus, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
     setGoku(active: boolean) {
       athlete.setGoku(active)
       backMount.setEnabled(!active)

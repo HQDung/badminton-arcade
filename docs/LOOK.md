@@ -284,3 +284,37 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - Light is no wall: keep beams and glows out of `adoptThings`, or they are drawn solid.
 - A road that bends is cut finer in the bend (`trackCuts`), and every skin laid on it uses the same cuts.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.
+
+### The circus
+
+The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/2026-12-26-circus-sample/`). New acts keep to it.
+
+- **Dark hall, lit performer** (owner, 2026-12-26: a bright background is hard to look at). The cloth, the crowd and the sand lie in a cool plum dark; the follow lamp, the coloured beams and the bulbs draw in it, and whoever acts is the brightest thing to see. The levels are `levelOf` and `night` in `stage.hot.ts`; only the burst lifts the house, and never to daylight.
+- **One rule to the very end.** The tenth bulb is won by the same move as the other nine. A last trick that wants a new move without showing it reads as a game that does not end. When the last bulb is lit the act is over by itself.
+- **The thing that needs you is the brightest thing.** On the sticks a lamp falls on the plate that calls, a gold ring closes round it and turns coral when it is late, and the hand taps on that very plate. Never dim what asks for help. One tap, one bulb.
+- **Show the right moment, on the thing itself.** Light falls from the hanging chair to where it would land and flares gold while a tap is right; the hand comes down only then. The hand comes back for whoever has just fallen.
+- **Every tap gets an answer.** After an act a tap brings out the stars, and the next one goes on.
+- **Held breath, then the burst.** While something can still go wrong the hall is dim, the crowd sits still and one lamp follows the performer. When it works, every lamp, voice and arm goes up at once. Never let the crowd cheer all the time.
+- **Animals are partners.** From the fifth night on they play along (owner, 2026-12-26). They keep their real shapes from the safari (`rendering/acts/animal.ts`), wear a hat, a ruff or a rug, and only do what is fun for them: no whip, no cage, no fire near them that they do not put out themselves. A ring they jump through is made of light.
+- **No numbers during an act.** Ten bulbs on the arch show how far one is; a hand shows what to do, beside the performer and never over them.
+- One set of colours in and out of the tent (`src/circusShapes.ts`): coral, cream, velvet, gold, sand and plum. Shaded gold hems and seams, never outlines.
+- Costumes are sewn onto the player's own body (`src/games/circus/rendering/performer.ts`): the same face and skin, with the hair lying flat under a hat.
+- A doorway never shows an empty inside: hang cloth in it with the dark behind (`tentDark`).
+- **A place one plays in is walked into.** The tent has an open door: going in between the curtains starts the game (`insideCircus` in `src/circusLayout.ts`, `onCircus` in `src/App.tsx`), and leaving puts the walker back on the carpet outside. The round button stays for whoever would rather press it.
+- The tent, its porch and its carpet are separate things for the see-through effect (`tentThings`), and the game begins before the tent in front of the walker could fade. Anything wider than 13 m brings its own outline this way, because `groupBlocks` does not join parts into something that wide.
+- **A big top is big**: about 26 m across and 14 m to the flags, twice as high as any house. It stands on two poles with the cloth sinking a little between them; make it longer, not only higher, when it has to grow.
+- Every act has its own light: a colour for the house (`tint`) and for the lamps (`hues`). Blue for the rope, a rainbow for the plates, violet for the hats. Cool teal for the trapeze, rose for the silks, amber for the seesaw.
+- **Light draws the way.** A flight is an arc of light with its arrowhead at the other bar, and it flares gold while letting go is right. On the silks a gold path ends in a star, turns pink behind the artist and goes out with an ember at its end. On the seesaw one big arrow stays beside whoever flies. Light that changes its shape is a `stage.light` made with `living`.
+- **The hand does the very move**: it presses and stays (`hold`), lifts (`release`), runs along the path (`follow`) or strokes the way of the arrow (`swipe-*`). It lies low in the middle, or on the thing itself.
+- An act led in all four ways gives its measure as `half` and `middle`, so that a finger counts the same metres up and across on every screen (`placeAt` in `stage.ts`). An act that stands on the sand and flies high is seen `lower`.
+- A tilt must be seen from the front, so the rope runs from the back of the ring to the front, a little aslant. Whoever falls is always caught: by a hand on the rope, a net or a foot.
+- What the hands do must not hide the face. Whoever works behind a table or a row of sticks stands on a step or beside them.
+- A turned body goes through `lathe` in `src/circusShapes.ts`. `spun` with its outline written from the bottom turns its skin inwards, and what lies under it shows through.
+- **Nothing stands before a face.** A door, a bar or a rim never crosses the face of whoever performs: the cabinet has one wide door for that reason.
+- **Costumes are earned in the circus and worn in the city** (`src/cityCostume.ts`): the same clothes as in the ring, chosen in the character studio, over one's own face and hair. Choosing any other piece of clothing takes the costume off. The studio shows only costumes that were earned.
+- **The grand show reuses, it adds no rule** (`src/games/circus/gameplay/gala.ts`): ten held breaths from all the nights, never the same move twice running, one bulb each. The next act is made while the tent cheers, and the velvet hides the change.
+- **A load never hides the face.** What is lifted comes up behind the performer and goes over the head at the very end; what is thrown up in front passes beside or above the face.
+- **Gold never lies.** What turns to gold means "now": a tap in that very moment works, and so does one that comes a tenth of a second later. The rule that lights it is tested both ways (`throwNow`, `fireNow`, `jumpNow`).
+- What is dangerous glows red before it comes, right where it will be; what one should touch or follow glows gold. No act mixes the two up.
+- Whoever sits on something keeps their seat: a view sets the place of its artist in every frame, since the dressing room borrows them in between.
+- The dressing room has one rack for each night, in one row. **Nothing is shown ahead** (owner, 2026-12-26): acts open one after the other (`isOpen` in `circusSave.ts`), a costume that is not open yet is a black shape without a name, and a rack that is not open yet is not there at all.

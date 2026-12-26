@@ -58,11 +58,15 @@ export const grounds: Record<string, () => void> = {
     for (const [x, z, s] of [[-1.3, -.35, 1], [1.3, -.75, .8]]) { block([.72 * s, 1.05 * s, .24], '#a9b5b0', [x, .5 * s, z], [0, 0, x > 0 ? -.06 : .06], .16); block([.4 * s, .1, .05], '#7f8d88', [x, .68 * s, z + .13], undefined, .02) }
     for (const [x, z] of [[-1.15, 1], [1.05, 1.15]]) { ball([.34, .1, .3], '#6fb08d', [x, .05, z]); ball([.2, .16, .2], '#ffb7c8', [x, .13, z]) }
   },
+  'rap-xiec'() {
+    base('#e0b274'); strip(0, 1.1, .8, 1.3, '#b5423c')
+    for (const s of [-1, 1]) { ball([.42, .4, .42], s > 0 ? '#2f9c95' : '#e8503a', [s * 1.15, .18, 1.05]); turned([[0, .17], [.216, .17], [.216, .23], [0, .23]], cream, [s * 1.15, 0, 1.05]) }
+  },
   'tuan-tour'() { base('#4a3a56'); turned([[0, .02], [1.5, .02], [1.5, .04], [0, .05]], '#3d3052'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
 }
 // How large the thing itself is, [widest, tallest], and how high it floats.
 export const stands: Record<string, readonly [number, number, number?]> = {
   court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
   race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
-  'tuan-tour': [2.9, 3, .1],
+  'tuan-tour': [2.9, 3, .1], 'rap-xiec': [3, 3.1],
 }

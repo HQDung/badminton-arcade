@@ -1,0 +1,16 @@
+# "pillow" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+pillow_f6ead2_0 = tube([(-0.564,0.016,0.22), (-0.17,0.034,0.236), (0.126,-0.025,0.208), (0.564,-0.016,0.22)], r=0.238, segs=8) | move(0,0,0)
+pillow_f6ead2 = pillow_f6ead2_0
+  | mat("pillow #f6ead2", color=(0.965,0.918,0.824), metallic=0, roughness=0.9)
+pillow_c8503f_0 = tube([(-0.624,0,0.22), (-0.216,0,0.22), (0.18,0,0.22), (0.656,0,0.22)], r=0.255, segs=9) | move(0.002,0.005,0.007)
+pillow_c8503f = pillow_c8503f_0
+  | mat("pillow #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+pillow_e7b04e_0 = box(0.11,0.11,0.11) | bevel(all, 0.022) | move(0.537,-0.361,0.22) | move(0.005,0.001,0.006)
+pillow_e7b04e_1 = box(0.11,0.11,0.11) | bevel(all, 0.022) | move(-0.537,-0.361,0.22) | move(0.002,0.004,0.006)
+pillow_e7b04e_2 = box(0.11,0.11,0.11) | bevel(all, 0.022) | move(-0.537,0.361,0.22) | move(0.007,0.006,0.005)
+pillow_e7b04e_3 = box(0.11,0.11,0.11) | bevel(all, 0.022) | move(0.537,0.361,0.22) | move(0.004,0.001,0.005)
+pillow_e7b04e = pillow_e7b04e_0 | add(pillow_e7b04e_1) | add(pillow_e7b04e_2) | add(pillow_e7b04e_3)
+  | mat("pillow #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+model = pillow_f6ead2 | add(pillow_c8503f) | add(pillow_e7b04e)

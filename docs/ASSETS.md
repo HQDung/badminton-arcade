@@ -302,6 +302,50 @@ Bản xem riêng, không thuộc danh sách CC0. Dựng hình mới theo ảnh G
 - `node scripts/export-goku.mjs` dùng Forma 0.4.2, ghép hình theo từng khớp, xuất `src/assets/goku/goku.glb` và kiểm tra bằng Babylon NullEngine. Các bước `predev`, `pretest`, `prebuild` tái tạo tệp này trước khi dùng. Không cần Forma phía trình duyệt.
 - R1 trong bản xem riêng: 851.744 byte, 7.336 tam giác, 19 khớp cứng, màu đỉnh, không texture hay clip. SHA-256 và ảnh đối chiếu trong [biên bản duyệt](plans/3d-models.md#goku-review-record).
 
+## Rạp xiếc
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/circus/forma/<tên>.forma`, spec ở `src/assets/circus/<tên>.json`. Game nạp bản mịn trong `src/assets/circus/soft/`.
+
+| Đạo cụ | Tên | GLB Forma (byte) | GLB mịn (byte) |
+| --- | --- | ---: | ---: |
+| Bóng tung hứng | `ball` | 139.600 | 76.044 |
+| Ghế gỗ uốn | `chair` | 245.640 | 114.264 |
+| Gà cao su | `chicken` | 83.572 | 35.932 |
+| Đĩa sứ | `plate` | 193.324 | 106.004 |
+| Giày hề | `shoe` | 40.024 | 25.544 |
+| Xe một bánh | `unicycle` | 97.116 | 57.080 |
+| Bóng bay | `balloon` | 39.252 | 27.340 |
+| Đĩa quay cầu vồng (bảy màu) | `spinner` | 517.964 | 320.040 |
+| Hoa hồng | `rose` | 180.844 | 49.616 |
+| Khăn lụa (năm màu) | `scarf` | 186.472 | 117.116 |
+| Mũ chóp cao | `tophat` | 47.720 | 51.424 |
+| Que quay đĩa | `stick` | 66.816 | 15.052 |
+| Sào giữ thăng bằng | `pole` | 222.872 | 63.516 |
+| Đu bay | `trapeze` | 353.420 | 61.304 |
+| Bập bênh (ván và chân đế) | `seesaw` | 135.948 | 99.300 |
+| Ghế bành | `armchair` | 109.024 | 66.524 |
+| Tủ thoát thân | `cabinet` | 104.888 | 85.052 |
+| Mô tô | `motorbike` | 127.724 | 65.980 |
+| Vòng lắc | `hoop` | 114.544 | 60.008 |
+| Bóng cho khỉ | `rollball` | 101.912 | 54.884 |
+| Đuốc và ngọn lửa | `torch` | 41.952 | 69.572 |
+| Mũ, cổ xếp, thảm và lông vũ của thú | `finery` | 220.320 | 85.704 |
+| Gối | `pillow` | 29.844 | 30.752 |
+| Vòng quay bóng bay | `dartwheel` | 157.452 | 46.840 |
+| Nút hút | `plunger` | 20.652 | 12.884 |
+| Đại bác và bệ | `cannon` | 158.556 | 104.356 |
+| Bạt nhảy và hồ nước | `jumpcloth` | 213.200 | 85.764 |
+| Trống và bóng của hải cẩu | `seaband` | 235.872 | 120.792 |
+| Vòng hoa và hoa cài bờm | `crown` | 145.164 | 44.024 |
+| Tạ và bàn nâng voi | `barbell` | 267.440 | 125.196 |
+
+Khỉ, voi, chim cánh cụt, hải cẩu và sư tử trong rạp là mô hình có sẵn của safari (`src/assets/safari/soft/khi.glb`, `voi.glb`, `canhcut.glb`, `haicau.glb`, `sutu.glb`), chỉ tải khi mở màn của chúng.
+
+- `node scripts/make-circus-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ hình trong `src/games/circus/rendering/props.ts`; bản mịn làm bằng `scripts/soft/circus.mjs`. Kiểm tra chung vẫn dùng `scripts/verify-forma-models.mjs`.
+- Thiếu hoặc lỗi model nào thì hình cùng dáng dựng bằng code trong `props.ts` ở lại thay chỗ.
+- Lều, khán đài, khán giả và trang phục dựng bằng code, không có tệp model. Âm thanh tổng hợp lúc chạy, không có tệp âm thanh.
+- Ảnh trên bản đồ thành phố `src/assets/map/rap-xiec.webp` (192 × 192, 7.898 byte) chụp từ `scripts/map-items`.
+
 ### Font giao diện: Baloo 2
 
 - Nguồn: gói npm [`@fontsource-variable/baloo-2`](https://www.npmjs.com/package/@fontsource-variable/baloo-2) 5.3.1, tác giả gốc Ek Type.

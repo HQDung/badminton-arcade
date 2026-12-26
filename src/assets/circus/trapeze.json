@@ -1,0 +1,101 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.12115495651960373,
+      -2.2335000038146973,
+      -0.4909999966621399
+    ],
+    "max": [
+      0.12792105972766876,
+      0.029999999329447746,
+      0.4860000014305115
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 6714,
+  "materials": [
+    {
+      "name": "trapeze #dcc79c",
+      "color": [
+        0.863,
+        0.78,
+        0.612
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "trapeze #f2e4c4",
+      "color": [
+        0.949,
+        0.894,
+        0.769
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "trapeze #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "trapeze #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "trapeze #d8b27a",
+      "color": [
+        0.847,
+        0.698,
+        0.478
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "trapeze #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

@@ -1,0 +1,45 @@
+# "unicycle" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+frame_e7b04e_0 = tube([(-0.068,0,-0.009), (-0.069,0,0.144), (-0.068,0,0.3), (-0.013,0,0.412)], r=0.022, segs=8) | move(0,0,0)
+frame_e7b04e_1 = tube([(0.068,0,-0.009), (0.069,0,0.144), (0.068,0,0.3), (0.013,0,0.412)], r=0.022, segs=9) | move(0.005,0.003,0.008)
+frame_e7b04e = frame_e7b04e_0 | add(frame_e7b04e_1)
+  | mat("frame #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+frame_c9ced6_0 = box(0.04,0.04,0.094) | move(0,0,0.455) | move(0.002,0.005,0.007)
+frame_c9ced6 = frame_c9ced6_0
+  | mat("frame #c9ced6", color=(0.788,0.808,0.839), metallic=0, roughness=0.9)
+frame_c8503f_0 = tube([(0,0.141,0.57), (0,0.03,0.532), (0,-0.046,0.534), (0,-0.153,0.571)], r=0.03, segs=10) | move(0.005,0.001,0.006)
+frame_c8503f = frame_c8503f_0
+  | mat("frame #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+wheel_3a3142_0 = sphere(1, segs=11) | scale(0.029,0.34,0.34) | move(3,0,0) | move(0.007,0.006,0.005)
+wheel_3a3142 = wheel_3a3142_0
+  | mat("wheel #3a3142", color=(0.227,0.192,0.259), metallic=0, roughness=0.9)
+wheel_c8503f_0 = sphere(1, segs=12) | scale(0.03,0.289,0.289) | move(3,0,0) | move(0.001,0.002,0.004)
+wheel_c8503f = wheel_c8503f_0
+  | mat("wheel #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+wheel_c9ced6_0 = tube([(3,0,0.027), (3,0,0.277)], r=0.02, segs=9) | move(0.004,0.007,0.003)
+wheel_c9ced6_1 = tube([(3,-0.014,0.023), (3,-0.138,0.24)], r=0.02, segs=10) | move(0.001,0.002,0.002)
+wheel_c9ced6_2 = tube([(3,-0.023,0.014), (3,-0.24,0.138)], r=0.02, segs=7) | move(0.006,0.004,0.002)
+wheel_c9ced6_3 = tube([(3,-0.027,0), (3,-0.277,0)], r=0.02, segs=8) | move(0.003,0.007,0.002)
+wheel_c9ced6_4 = tube([(3,-0.24,-0.138), (3,-0.023,-0.014)], r=0.02, segs=9) | move(0.001,0.001,0.002)
+wheel_c9ced6_5 = tube([(3,-0.138,-0.24), (3,-0.014,-0.023)], r=0.02, segs=10) | move(0.006,0.004,0.001)
+wheel_c9ced6_6 = tube([(3,0,-0.277), (3,0,-0.027)], r=0.02, segs=7) | move(0.003,0.006,0.001)
+wheel_c9ced6_7 = tube([(3,0.138,-0.24), (3,0.014,-0.023)], r=0.02, segs=8) | move(0,0.001,0.001)
+wheel_c9ced6_8 = tube([(3,0.24,-0.138), (3,0.023,-0.014)], r=0.02, segs=9) | move(0.006,0.003,0.001)
+wheel_c9ced6_9 = tube([(3,0.277,0), (3,0.027,0)], r=0.02, segs=10) | move(0.003,0.006,0.001)
+wheel_c9ced6_10 = tube([(3,0.023,0.014), (3,0.24,0.138)], r=0.02, segs=7) | move(0,0,0)
+wheel_c9ced6_11 = tube([(3,0.014,0.023), (3,0.138,0.24)], r=0.02, segs=8) | move(0.005,0.003,0)
+wheel_c9ced6 = wheel_c9ced6_0 | add(wheel_c9ced6_1) | add(wheel_c9ced6_2) | add(wheel_c9ced6_3) | add(wheel_c9ced6_4) | add(wheel_c9ced6_5) | add(wheel_c9ced6_6) | add(wheel_c9ced6_7) | add(wheel_c9ced6_8) | add(wheel_c9ced6_9) | add(wheel_c9ced6_10) | add(wheel_c9ced6_11)
+  | mat("wheel #c9ced6", color=(0.788,0.808,0.839), metallic=0, roughness=0.9)
+wheel_e7b04e_0 = box(0.12,0.068,0.066) | bevel(all, 0.013) | move(3,0,0) | move(0.006,0.004,0.001)
+wheel_e7b04e = wheel_e7b04e_0
+  | mat("wheel #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+crank_c9ced6_0 = tube([(5.911,0,-0.007), (5.9,0,0.136)], r=0.02, segs=7) | move(0,0,0)
+crank_c9ced6_1 = tube([(6.1,0,-0.136), (6.089,0,0.007)], r=0.02, segs=8) | move(0.005,0.003,0)
+crank_c9ced6 = crank_c9ced6_0 | add(crank_c9ced6_1)
+  | mat("crank #c9ced6", color=(0.788,0.808,0.839), metallic=0, roughness=0.9)
+crank_3a3142_0 = box(0.113,0.044,0.072) | move(5.85,0,0.13) | move(0.002,0.005,0.007)
+crank_3a3142_1 = box(0.113,0.044,0.072) | move(6.15,0,-0.13) | move(0.008,0.007,0.007)
+crank_3a3142 = crank_3a3142_0 | add(crank_3a3142_1)
+  | mat("crank #3a3142", color=(0.227,0.192,0.259), metallic=0, roughness=0.9)
+model = frame_e7b04e | add(frame_c9ced6) | add(frame_c8503f) | add(wheel_3a3142) | add(wheel_c8503f) | add(wheel_c9ced6) | add(wheel_e7b04e) | add(crank_c9ced6) | add(crank_3a3142)

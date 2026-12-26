@@ -20,7 +20,7 @@ Thành phố có một rạp xiếc. Người chơi bước vào, hóa thân th�
 
 **Không làm**
 - Không chơi online, không bán lượt, không ép chơi mỗi ngày.
-- Không có thú biểu diễn.
+- Từ đêm 5 có thú diễn cùng (chủ dự án đổi ý ngày 26/12/2026): khỉ và voi. Thú luôn vui, tự làm trò của mình, không ai đánh, xích hay bắt nhốt.
 - Không đổi HUD, điều khiển hay camera của thành phố.
 
 **Làm sai nếu**
@@ -102,11 +102,35 @@ Mỗi trò có ba đoạn:
 
 **Múa vòng sáng.** Bốn vòng ở bốn hướng quanh người diễn. Bạn diễn chạm sáng một chuỗi, người chơi chạm lại đúng thứ tự. Từ 3 đến 6 nhịp, mỗi vòng một nốt nhạc. *Cú nín thở:* đèn tắt hẳn, chuỗi 7 nhịp ghép từ các chuỗi vừa làm. *Trượt:* vòng rơi quanh người thành chiếc váy. *Đèn:* chỉ có các vòng phát sáng trong tối.
 
+*Chốt khi dựng (26/12/2026), để mỗi màn chỉ có một luật từ đầu tới cuối:* rương chỉ có luật "đưa ngón tay quanh ổ khóa, dừng ở chỗ sáng nhất"; mô tô chỉ có "chạm để quay đầu khi phía trước đỏ đèn"; vòng sáng chỉ có "chạm lại đúng thứ tự". Bóng thứ mười chỉ dài hoặc đông hơn.
+
+### Đêm 5: Thú và phép lạ
+
+Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có khỉ, voi và ảo thuật.
+
+**Khỉ nhảy vòng lửa sáng.** Khỉ đạp chạy tại chỗ trên quả bóng lớn, các vòng sáng lăn tới. Chạm để khỉ nhảy; vệt sáng dưới chân lóe vàng khi chạm là lọt vòng. Từ một vòng tới hai, ba vòng liền, mỗi vòng một nhịp nhanh hơn. *Cú nín thở:* ba vòng nối đuôi. *Trượt:* khỉ đội vòng quanh cổ như phao, gãi đầu. *Đèn:* cam.
+
+**Voi phun nước.** Voi đứng trên bục, vòi phun theo ngón tay. Kéo để tia nước rơi trúng ngọn đuốc đang cháy; giữ tới khi tắt. Từ một tới ba ngọn cháy cùng lúc, ngọn nào cũng lớn dần. *Cú nín thở:* cả bốn đuốc cùng cháy. *Trượt:* một ngọn cháy quá to, bật thành chùm pháo giấy làm voi giật mình. *Đèn:* xanh nước.
+
+**Người bay.** Ảo thuật gia đưa tay, bạn diễn nằm lơ lửng. Giữ thì bay lên, buông thì hạ xuống; đưa bạn diễn lọt qua từng vòng sáng trôi tới. Vòng nhỏ và lệch dần. *Cú nín thở:* một chuỗi vòng nối thành đường ống. *Trượt:* bạn diễn rơi nhẹ xuống đống gối. *Đèn:* tím.
+
+### Đêm 6: Đại náo
+
+- **Vòng quay bóng bay**: bánh xe tự quay, chạm để ném nút hút lên điểm thấp nhất. Điểm đó hóa vàng khi ném là trúng. 1 rồi 2 bóng, màn cuối 5 bóng. Trượt thì nút hút rơi dính vào trán.
+- **Người đạn đại bác**: nòng súng tự đưa lên xuống, đường sáng cho thấy sẽ bay tới đâu. Chạm khi đường sáng đi qua vòng. Màn cuối bay ba lần. Trượt thì rơi vào đống gối.
+- **Chim cánh cụt nhảy bạt**: kéo tấm bạt tới chỗ chim sắp rơi, mỗi chú nảy ba lần rồi xuống hồ. 1 rồi 2 chú, màn cuối 4 chú. Trượt thì chim trượt bụng trên cát.
+
+### Đêm 7: Bạn lớn
+
+- **Ban nhạc hải cẩu**: ba chú hải cẩu lần lượt tung bóng, mỗi chú một nốt. Chạm lại đúng thứ tự. Giai điệu dài dần từ 1 đến 4 nốt, màn cuối 5 nốt. Sai thì bóng rơi lăn lóc.
+- **Sư tử ngủ**: giữ để rón rén tới cài hoa lên bờm, thả ra khi sư tử cựa mình. Mỗi bóng đèn là một bông hoa, màn cuối là vòng hoa và bốn lần sư tử hé mắt. Bị bắt gặp thì sư tử gầm, mình chạy về.
+- **Lực sĩ**: chạm thật nhanh để nâng tạ, ngừng tay thì tạ tụt xuống. Tạ nhỏ, tạ lớn, tạ có chim cánh cụt ngồi, màn cuối là cả con voi. Hết sức thì tạ rơi rầm và ngồi bệt.
+
 ### Đêm diễn lớn
 
-12 cú nín thở nối liền, mỗi cú khoảng 8 giây, đổi đồ chỉ bằng một vòng xoay. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.
+Mở khi đã qua mọi trò, trên giá đồ cuối cùng với bộ đồ trắng vàng. 10 cú nín thở lấy từ cả bảy đêm nối liền, mỗi cú một bóng đèn (bản đầu ghi 12, đổi thành 10 cho khớp số bóng đèn). Giữa hai cú, cả rạp vỡ òa rồi màn nhung khép lại để đổi đồ. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.
 
-Dùng lại nguyên cú nín thở của 12 trò, không thêm luật mới.
+Dùng lại nguyên cú nín thở của các trò, không thêm luật mới. Voi và lực sĩ luôn ở cuối.
 
 ## 7. Ánh đèn và khán giả
 
