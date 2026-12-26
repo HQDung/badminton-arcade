@@ -76,6 +76,16 @@ it('hides the athlete body while Goku is active and restores it when deselected'
     await vi.waitFor(() => expect(athlete.goku()).toBeTruthy())
     expect(scene.getMeshByName('jersey chest')!.isVisible).toBe(false)
     expect(athlete.gokuState()).toBe('base')
+    athlete.pose(-1000)
+    const proceduralPelvis = scene.getTransformNodeByName('pelvis')!
+    const gokuPelvis = athlete.goku()!.joints.pelvis
+    proceduralPelvis.computeWorldMatrix(true)
+    gokuPelvis.computeWorldMatrix(true)
+    expect(gokuPelvis.getAbsolutePosition().x).toBeCloseTo(proceduralPelvis.getAbsolutePosition().x, 2)
+    expect(gokuPelvis.getAbsolutePosition().z).toBeCloseTo(proceduralPelvis.getAbsolutePosition().z, 2)
+    const boot = athlete.goku()!.joints.bootL
+    boot.computeWorldMatrix(true)
+    expect(boot.getHierarchyBoundingVectors(true).min.y).toBeCloseTo(0, 1)
     athlete.startGokuTransform(performance.now())
     expect(athlete.gokuState()).toBe('transforming')
     athlete.walk(1, true)
