@@ -2846,6 +2846,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
   .arcade .city-atlas-sheet { width: 60%; flex: none; }
+  .arcade .over-atlas .city-atlas-sheet { width: min(60%, calc((100dvh - 96px) * .95)); }
   .arcade .city-atlas-side { display: flex; flex-direction: column; flex: 1; min-width: 0; position: sticky; top: 0; }
   .arcade .city-atlas .city-atlas-card { position: static; grid-template-columns: 1fr auto; border-radius: 0 0 0 18px; }
   .arcade .city-atlas-card > img { display: none; }
@@ -2872,6 +2873,16 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-atlas-art ellipse { fill: #ffd84a; opacity: 0; transition: opacity .18s ease-out; }
 .city-atlas-place[aria-pressed="true"] ellipse { opacity: 1; }
 .city-atlas-name { font: 800 27px/1 var(--font-display); fill: #1d2b36; paint-order: stroke; stroke: #fff; stroke-width: 8px; stroke-linejoin: round; pointer-events: none; }
+/* The map of the other world: bigger items on a smaller ground, dark where zombies have it. */
+.over-atlas .city-atlas-name { font-size: 42px; stroke-width: 12px; }
+.over-atlas .city-atlas-route { stroke-width: 12; stroke-dasharray: 1 22; }
+.over-atlas .city-atlas-route[data-edge] { stroke-width: 21; stroke-dasharray: none; }
+.over-atlas [data-dark] image { filter: brightness(.45) saturate(.5); }
+.arcade .city-map-pin:disabled { opacity: .35; }
+.over-atlas-friends { pointer-events: none; }
+.over-atlas-friend circle { fill: #fffaf0; stroke: #7fc06a; stroke-width: 5; }
+.over-atlas-friend[data-asleep] { opacity: .6; }
+.over-atlas-foe { fill: #e2573f; stroke: #fff; stroke-width: 4; }
 .city-atlas-quest { fill: #ffd23d; stroke: #1d2b36; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
 .city-atlas-me circle { fill: #8b3ff0; stroke: #fff; stroke-width: 5; }

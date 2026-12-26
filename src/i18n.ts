@@ -99,7 +99,7 @@ const en = {
   },
   // Guarding the house in the other world. Read out; hardly any of it is on screen.
   house: {
-    acts: { ring: 'Ring the bell', swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Look at the map', book: 'Book of friends' },
+    acts: { ring: 'Ring the bell', swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends' },
     actions: 'What you can do here',
     drop: 'Put away',
     friends: 'Friends',
@@ -107,6 +107,11 @@ const en = {
     close: 'Close',
     wave: (n: number, of: number) => `Wave ${n} of ${of}`,
     power: (n: number) => `Strength: ${n}`,
+    map: 'Map of the house',
+    places: { gate: 'Gate', bell: 'Bell', front: 'Front garden', west: 'Bedroom garden', east: 'Dining garden', hall: 'Hall', left: 'Bedroom', right: 'Dining room' },
+    taken: (name: string) => `${name}, taken`,
+    city: 'City',
+    home: 'House',
   },
 
   // --- Boot splash ----------------------------------------------------------

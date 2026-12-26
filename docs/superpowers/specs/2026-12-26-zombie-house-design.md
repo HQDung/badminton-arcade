@@ -64,7 +64,7 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 
 - Mỗi bạn có tầm quanh mình và tự đánh zombie gần cổng nhất trong tầm. Người chơi không điều khiển.
 - Mỗi bạn vẫn có skill riêng, không trùng **[Chủ]**, tim 2 và 3 làm skill mạnh hơn. Skill tự nổ khi hồi xong và có zombie trong tầm.
-- Đổi cách tính của 77 skill, không đổi ý nghĩa: "một làn" thành một đường thẳng 8 m trước mặt; "một ô" thành vòng tròn 1,5 m; "ô bên cạnh" thành các bạn trong 2,5 m. Danh sách viết lại nằm trong kế hoạch.
+- Đổi cách tính của 77 skill, không đổi ý nghĩa: "một làn" thành một vòng tròn quanh bạn đó, có số mét rõ ràng **[Chủ]**; "một ô" thành vòng tròn 1,5 m; "ô bên cạnh" thành các bạn trong 2,5 m. Danh sách viết lại nằm trong kế hoạch.
 - Bạn trúng 3 đòn thì ngồi ngủ, không bị thương, và dậy ở đợt sau.
 
 ## 8. Người chơi
@@ -124,3 +124,6 @@ Các con số dưới đây là **[Đề xuất]**:
 - Thua vẫn là khi cả ba đèn của cổng đá tắt; sao vẫn tính theo đèn cổng.
 - Có năm đường tới cổng: qua sảnh, qua cánh trái, qua cánh phải, vòng vườn trái, vòng vườn phải. Level 1 dùng ba đường, từ level 2 dùng cả năm.
 - Khu còn sáng hay đã mất thấy ngay trên radar, không cần chữ.
+- **Vòng tầm đánh [Chủ]:** bạn đặt tự do nên mọi skill tác động theo vòng tròn quanh bạn đó, không theo đường thẳng. Dưa hấu 7 m, chôm chôm 6 m, chuối 5 m, ớt 3 m, sầu riêng 2, 3 hoặc 4 m theo tim; sen chỉ làm ánh sáng. Ớt đốt cả vòng quanh nó; chuối bay một vòng rồi bay ngược lại. Vòng hiện trên đất lúc đang đặt, và lúc đứng cạnh một bạn khi yên **[Số là đề xuất]**.
+- **Bản đồ khu nhà [Chủ]:** mở từ radar hoặc menu, dùng như bản đồ thành phố: chạm một nơi, thấy đường, bấm mũi tên là đi. Thấy khu nào sáng, khu nào đã mất, bạn đứng đâu, zombie ở đâu; lúc yên có ngôi sao ở chuông. Bản đồ thành phố cách một chạm.
+- Bước ra khỏi cổng giữa đợt thì chỉ bỏ đợt đó; level, các đợt đã giữ và bạn bè vẫn còn khi quay lại.

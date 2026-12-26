@@ -1951,6 +1951,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardDo: (): GuardAct | null => house.act(),
     guardPick: (id: ParkPlantId) => house.pick(id),
     guardDrop: () => house.drop(),
+    houseSpots: () => house.spots(),
     setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {

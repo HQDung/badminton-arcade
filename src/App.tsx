@@ -3118,6 +3118,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
                 friends: friends.open ? { have: Object.keys(friends.hearts).length, onOpen: () => { closeMenuSheet(); setFriendsOpen(true) } } : undefined,
+                over: overThere ? {
+                  spots: () => controller.current!.houseSpots(),
+                  // Like a tap on the ground: the buttons of the fight stay, and the stick takes over at any time.
+                  onGo: ({ x, z }) => { closeMenuSheet(); controller.current?.walkToCity(x, z) },
+                  onLevels: () => { closeMenuSheet(); showHousePanel('levels') },
+                  onFriends: () => { closeMenuSheet(); showHousePanel('friends') },
+                } : undefined,
               }}
               arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage, onClub: clubMounted && walking ? openClubFromMenu : undefined,
                 onCourtPvp: () => {

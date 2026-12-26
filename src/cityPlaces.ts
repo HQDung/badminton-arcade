@@ -5,6 +5,7 @@
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
 import { farGate, gateArrival } from './gateLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
+import { sheetWindow, type SheetView } from './sheetWindow'
 import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish' | 'gate'
@@ -54,25 +55,12 @@ const nearCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z0 })
 // With a strip of sea below the cemetery.
 export const sheetWorld = { x: 0, y: farCorner.y, w: farCorner.x, h: Math.max(sheetSize.h + 70, nearCorner.y) - farCorner.y }
 
-// The part of the sheet in the window, always in the window's own proportions.
-export type SheetView = { x: number; y: number; w: number }
-const windowShape = sheetSize.h / sheetSize.w
-export const viewHeight = (view: SheetView) => view.w * windowShape
+// The part of the sheet in the window.
+export const cityWindow = sheetWindow(sheetWorld, sheetSize.h / sheetSize.w)
+export const { fit: fitView, zoom: zoomView, height: viewHeight } = cityWindow
 // The city, with the near shore of the safari at its edge.
 export const cityView: SheetView = { x: 0, y: -61, w: 1180 }
-export const worldView = (): SheetView => fitView({ x: 0, y: 0, w: Infinity })
-const hold = (from: number, size: number, start: number, length: number) => (
-  size >= length ? start + (length - size) / 2 : Math.min(start + length - size, Math.max(start, from))
-)
-export function fitView({ x, y, w }: SheetView): SheetView {
-  const wide = Math.min(Math.max(w, 380), Math.max(sheetWorld.w, sheetWorld.h / windowShape))
-  return { x: hold(x, wide, sheetWorld.x, sheetWorld.w), y: hold(y, wide * windowShape, sheetWorld.y, sheetWorld.h), w: wide }
-}
-// `k` times as much in the window, with the point under (`atX`, `atY`), 0 to 1, staying there.
-export const zoomView = (view: SheetView, k: number, atX = 0.5, atY = 0.5): SheetView => {
-  const { w } = fitView({ ...view, w: view.w * k })
-  return fitView({ x: view.x + (view.w - w) * atX, y: view.y + (view.w - w) * windowShape * atY, w })
-}
+export const worldView = (): SheetView => cityWindow.whole
 const place = (id: PlaceId, x: number, z: number, mark: readonly [x: number, y: number], inside?: readonly CityStop[]): Place => (
   { id, at: { x, z }, ...onSheet({ x, z }), mark: { x: mark[0], y: mark[1] }, inside }
 )

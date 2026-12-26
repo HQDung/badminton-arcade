@@ -63,10 +63,19 @@ export const grounds: Record<string, () => void> = {
     for (const [x, z] of [[-1.15, 1], [1.05, 1.15]]) { ball([.34, .1, .3], '#6fb08d', [x, .05, z]); ball([.2, .16, .2], '#ffb7c8', [x, .13, z]) }
   },
   'tuan-tour'() { base('#4a3a56'); turned([[0, .02], [1.5, .02], [1.5, .04], [0, .05]], '#3d3052'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
+  // The other side of the gate: the same garden at dusk, and the floors of the house.
+  'over-bell'() { base('#c0a58c'); for (let i = 0; i < 5; i++) strip(0, -1.1 + i * .55, 3.2 - Math.abs(i - 2) * .5, .06, '#a08a76') },
+  'over-front'() { base('#6fa06c'); for (const a of [.7, 2.4, 3.9, 5.5]) bush(1.68 * cos(a), 1.68 * sin(a), .6) },
+  'over-west'() { base('#6fa06c') },
+  'over-east'() { base('#6fa06c'); strip(.55, 1.15, 2, .5, '#cbbfa4'); flower(-1.2, .9, '#ff8fa3'); flower(-.75, 1.3, '#ffffff') },
+  'over-hall'() { base('#6fa06c'); strip(0, 1.5, .8, .7, '#cbbfa4'); bush(-1.4, .95, .7); bush(1.4, .95, .7) },
+  'over-left'() { base('#c98a52'); for (const x of [-1.05, 0, 1.05]) strip(x, 0, .05, 3 - Math.abs(x) * .6, '#a86c3a'); block([2.6, .06, 1.5], '#c4604a', [0, .05, .85], undefined, .03) },
+  'over-right'() { base('#e3c79a'); for (const x of [-1.05, 0, 1.05]) strip(x, 0, .05, 3 - Math.abs(x) * .6, '#c9a873') },
 }
 // How large the thing itself is, [widest, tallest], and how high it floats.
 export const stands: Record<string, readonly [number, number, number?]> = {
   court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], gate: [2.9, 3.2, .08], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
   race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
   'tuan-tour': [2.9, 3, .1],
+  'over-bell': [2.7, 2.9, .05], 'over-front': [2.9, 2.6, .04], 'over-west': [2.8, 3.2, .04], 'over-east': [3, 2.7, .05], 'over-hall': [3.3, 2.7, .04], 'over-left': [2.5, 2.4, .06], 'over-right': [3, 2, .06],
 }

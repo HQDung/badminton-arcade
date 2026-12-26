@@ -5,10 +5,12 @@ import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './games/badminton/ui/CourtPane'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { CityAtlas } from './CityAtlas'
+import { gateArrival } from './gateLayout'
+import { OverAtlas, type HouseSpots } from './OverAtlas'
 import { CoinIcon, StampIcon } from './icons'
 import { MenuIcon, type MenuIconKind } from './menuIcons'
 import { ActionIcon, questAction } from './actionIcons'
-import { placeItem } from './cityPlaceArt'
+import { mapPicture, placeItem } from './cityPlaceArt'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import { friends } from './friends'
 import type { CityStop, Point } from './walkmap'
@@ -20,6 +22,8 @@ import type { Copy, Locale } from './i18n'
 // (and CSS) loads when the tab first opens instead of with the entry. LazyChunk
 // keeps a failed download to a retryable notice instead of a blank sheet.
 const loadArcadeHome = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeHome }))
+
+type OverPane = { spots: () => HouseSpots; onGo: (to: Point) => void; onLevels: () => void; onFriends: () => void }
 
 export type MenuTab = 'play' | 'city' | 'arcade' | 'settings'
 
@@ -50,6 +54,8 @@ export type MenuSheetProps = {
     onStamps: () => void
     /** The book of friends, once the door has been held. */
     friends?: { have: number; onOpen: () => void }
+    /** On the other side of the gate the map is the one of the house. */
+    over?: OverPane
   }
   arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void; onClub?: () => void; onCourtPvp?: () => void }
   settings?: {
@@ -146,7 +152,7 @@ export function MenuSheet(p: MenuSheetProps) {
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
             onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
-            stamps={p.city.stamps} onStamps={p.city.onStamps} friends={p.city.friends} />
+            stamps={p.city.stamps} onStamps={p.city.onStamps} friends={p.city.friends} over={p.city.over} />
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
           <LazyChunk load={loadArcadeHome} fallback={<p>{text.arcade.loading}</p>} text={text}>
@@ -159,7 +165,7 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps, friends: book }: {
+function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps, friends: book, over }: {
   text: Copy
   quest: QuestState
   player: () => Point
@@ -172,20 +178,37 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
   stamps: StampBook
   onStamps: () => void
   friends?: { have: number; onOpen: () => void }
+  over?: OverPane
 }) {
   // Distances are measured once each time the pane mounts (i.e. when the tab opens).
-  const [playerPos] = useState(() => player())
+  const [real] = useState(() => player())
+  const [spots] = useState(() => over?.spots())
+  // From over there the city begins at the gate.
+  const playerPos = over ? gateArrival : real
+  const [inCity, setInCity] = useState(!over)
   const map = text.city.map
   const total = stampIds.length
   const complete = stampsComplete(stamps)
   const questTotal = questSteps.length
+  if (over && spots && !inCity) return (
+    <div className="city-map">
+      <OverAtlas player={real} spots={spots} onGo={over.onGo} text={text} />
+      <div className="city-map-pins">
+        <button type="button" className="city-map-pin" data-pin="friends" onClick={over.onFriends}><MenuIcon kind="friends" />{text.house.friends}</button>
+        <button type="button" className="city-map-pin" data-pin="levels" disabled={spots.phase !== 'calm'} onClick={over.onLevels}><MenuIcon kind="towers" />{text.house.levels}</button>
+        <button type="button" className="city-map-pin" data-pin="city" onClick={() => setInCity(true)}><img src={placeItem('khu-dan-cu')} alt="" width="68" height="68" />{text.house.city}</button>
+      </div>
+    </div>
+  )
   return (
     <div className="city-map">
       <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
       <div className="city-map-pins">
-        <button type="button" className="city-map-pin" onClick={onCourt}>
+        {over ? <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>
+          <img src={mapPicture('over-hall')} alt="" width="68" height="68" />{text.house.home}
+        </button> : <button type="button" className="city-map-pin" onClick={onCourt}>
           <img src={placeItem('court')} alt="" width="68" height="68" />{map.pinCourt}
-        </button>
+        </button>}
         <button type="button" className="city-map-pin" onClick={onArcade}>
           <MenuIcon kind="arcade" />{text.menu.tabs.arcade}
         </button>

@@ -371,6 +371,11 @@ describe('GtaCityRadar in the other world', () => {
     expect(lit()).toEqual(Array(6).fill('true'))
     await act(async () => store.set(view([1, 4])))
     expect(lit()).toEqual(['true', null, 'true', 'true', null, 'true'])
+    // In the quiet the bell is what comes next, with the way to it; in a wave nothing pulls one away.
+    expect(container.querySelector('.gta-radar-goal')).toBeNull()
+    await act(async () => store.set({ ...view([]), phase: 'calm' }))
+    expect(container.querySelector('.gta-radar-goal')).not.toBeNull()
+    expect(container.querySelector('.gta-radar-gps polyline')!.getAttribute('points')).toMatch(/^400\.0,-5\.0 .*40\d\.\d,-3\d\.\d$/)
     // In the city there is nothing of it.
     await act(async () => root!.unmount())
     root = createRoot(container)

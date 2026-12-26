@@ -53,7 +53,7 @@ export const vi: Copy = {
     seed: (name: string, cost: number) => `Đặt ${name}, ${cost} ánh sáng`,
   },
   house: {
-    acts: { ring: 'Rung chuông', swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Xem bản đồ', book: 'Sổ bạn' },
+    acts: { ring: 'Rung chuông', swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Chọn level', book: 'Sổ bạn' },
     actions: 'Việc làm được ở đây',
     drop: 'Cất lại',
     friends: 'Bạn bè',
@@ -61,6 +61,11 @@ export const vi: Copy = {
     close: 'Đóng',
     wave: (n: number, of: number) => `Đợt ${n} trên ${of}`,
     power: (n: number) => `Còn ${n} sức`,
+    map: 'Bản đồ khu nhà',
+    places: { gate: 'Cổng', bell: 'Chuông', front: 'Sân trước', west: 'Vườn phòng ngủ', east: 'Vườn phòng ăn', hall: 'Sảnh', left: 'Phòng ngủ', right: 'Phòng ăn' },
+    taken: (name: string) => `${name}, đã bị chiếm`,
+    city: 'Thành phố',
+    home: 'Khu nhà',
   },
   splash: {
     loadingLabel: 'ĐANG TẢI',

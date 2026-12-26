@@ -139,6 +139,18 @@ it('takes back whoever was bought with the light of a wave that was called off',
   expect(kept.mock.lastCall![0]).toHaveLength(1)
 })
 
+it('tells the map who stands where, who is coming and what was taken', () => {
+  const { house, stand } = setUp(), g = house.guard!
+  stand(otherX, -25)
+  house.pick('ot')
+  house.act()
+  g.areas[2].hold = 0
+  Object.assign(g.foes[3], { on: true, hp: 2, x: otherX, z: -60 })
+  Object.assign(g.foes[4], { on: true, hp: 0, x: otherX, z: -50 })
+  expect(house.spots()).toEqual({ phase: 'calm', dark: [2], friends: [{ id: 'ot', x: otherX, z: -26.35, asleep: false }], foes: [{ x: otherX, z: -60 }] })
+  expect(makeHouseGuard({ view: vi.fn(), kept: vi.fn(), happened: vi.fn() }).spots()).toEqual({ phase: 'calm', dark: [], friends: [], foes: [] })
+})
+
 it('the shelf opens nothing until the book is known', () => {
   const { house, stand, last } = setUp()
   house.setBook(false)

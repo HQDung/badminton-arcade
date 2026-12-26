@@ -4,7 +4,8 @@ import { questTargetStop } from './cityMap'
 import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
-import { areas, emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
+import { overPlaces, overWay } from './overMap'
+import { areas, bellAt, emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
 import type { Rect } from './walkmap'
 import {
   cityStopPoint,
@@ -71,8 +72,7 @@ const overWorldMarkup = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: 
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') }
 
 /** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
-function PlacesToHold({ store, size }: { store: HouseStore; size: number }) {
-  const dark = useSyncExternalStore(store.subscribe, store.get)?.dark
+function PlacesToHold({ dark, size }: { dark: readonly number[] | undefined; size: number }) {
   return <>{areas.map(({ id, lamp, land: [r] }, i) => {
     const lit = !dark?.includes(i)
     return (
@@ -83,6 +83,10 @@ function PlacesToHold({ store, size }: { store: HouseStore; size: number }) {
     )
   })}</>
 }
+
+const hearNothing = () => () => {}
+const nothing = () => null
+const bell = overPlaces.find(({ id }) => id === 'bell')!
 
 export function GtaCityRadar({
   getPose,
@@ -115,6 +119,7 @@ export function GtaCityRadar({
   text: Copy
 }) {
   const [blip, setBlip] = useState<Point | null>(null)
+  const stands = useSyncExternalStore(fight?.subscribe ?? hearNothing, fight?.get ?? nothing)
   useEffect(() => {
     if (!haunted || !getBlip) { setBlip(null); return }
     const id = window.setInterval(() => {
@@ -147,14 +152,15 @@ export function GtaCityRadar({
   const scale = expanded ? EXPANDED_SCALE : COMPACT_SCALE
   const over = onOtherSide(pose.x)
   const targetStop = over ? null : questTargetStop(quest)
-  const routeGoal = over ? null : gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
-  const isTripRoute = gpsTarget !== null
+  // Over there the quiet ends when the bell is rung.
+  const routeGoal = over ? stands?.phase === 'calm' ? bell.to : null : gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
+  const isTripRoute = !over && gpsTarget !== null
 
   const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
   const gpsPath = routeGoal
     ? liveTripWaypoints && liveTripWaypoints.length > 0
       ? [pose, ...liveTripWaypoints]
-      : resolveCityGpsRoute(pose, routeGoal)
+      : over ? overWay(pose, bell) : resolveCityGpsRoute(pose, routeGoal)
     : null
   const gpsPoints = gpsPath
     ? gpsPath.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')
@@ -246,7 +252,8 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
-              {over && fight && <PlacesToHold store={fight} size={2.1 / scale} />}
+              {over && fight && <PlacesToHold dark={stands?.dark} size={2.1 / scale} />}
+              {over && <circle cx={bellAt.x} cy={bellAt.z} r={2.6 / scale} fill="#ffd45c" stroke="#fff" strokeWidth={1.1 / scale} />}
               {over && <circle cx={otherGate.x} cy={otherGate.z} r={3.1 / scale} fill={placeInk.gate} stroke="#fff" strokeWidth={1.1 / scale} />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />

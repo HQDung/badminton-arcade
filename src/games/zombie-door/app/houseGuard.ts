@@ -15,6 +15,8 @@ export type GuardView = {
   dark: readonly number[]
   placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
 }
+/** Where everything is at one moment, for the map. */
+export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: ParkPlantId; x: number; z: number; asleep: boolean }[]; foes: { x: number; z: number }[] }
 export type Walker = { x: number; z: number; yaw: number }
 export type HouseEvents = {
   view(view: GuardView | null): void
@@ -82,6 +84,12 @@ export function makeHouseGuard(on: HouseEvents) {
     setPaused(on: boolean) { paused = on },
     /** Whether the shelf has its book: only once hearts are known. */
     setBook(on: boolean) { book = on },
+    spots: (): HouseSpots => ({
+      phase: guard?.phase ?? 'calm',
+      dark: guard ? guard.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]) : [],
+      friends: guard ? guard.posts.filter((p) => p.on).map(({ id, x, z, asleep }) => ({ id, x, z, asleep })) : [],
+      foes: guard ? guard.foes.filter((f) => f.on && f.hp > 0).map(({ x, z }) => ({ x, z })) : [],
+    }),
     down: () => inside && !!guard && guard.me.down > 0,
     /** One frame. Writes the walker's place back when a bite shoves them or they wake in bed. */
     step(dt: number, walker: Walker) {

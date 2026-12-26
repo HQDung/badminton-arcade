@@ -10,4 +10,6 @@ export const placeInk: Record<PlaceId, string> = {
 }
 
 const pictures = import.meta.glob<string>('./assets/map/*.webp', { eager: true, query: '?url', import: 'default' })
-export const placeItem = (id: PlaceId): string => pictures[`./assets/map/${id}.webp`]
+/** A picture of scripts/map-items by its name. */
+export const mapPicture = (name: string): string => pictures[`./assets/map/${name}.webp`]
+export const placeItem = (id: PlaceId): string => mapPicture(id)
