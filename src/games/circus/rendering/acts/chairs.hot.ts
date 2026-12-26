@@ -2,12 +2,12 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { fallsIn, hangingX, swayOf, type Chairs } from '../../gameplay/chairs'
+import { fallsIn, hangingX, overTower, type Chairs } from '../../gameplay/chairs'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
 import { seatHeight } from '../propSizes'
-import type { Stage } from '../stage'
+import type { Light, Stage } from '../stage'
 
 export type ChairsScene = {
   stage: Stage
@@ -15,6 +15,9 @@ export type ChairsScene = {
   tower: TransformNode
   chairs: Mesh[]
   rope: Mesh
+  /** The light from the chair down to the tower: faint, and bright once a tap is right. */ line: Light
+  hit: Light
+  shone: number
   time: number
   tilt: number
   /** 1 while they hang beside the tower to let a chair by. */ aside: number
@@ -46,10 +49,10 @@ export function drawChairs(s: ChairsScene, show: Show<Chairs>, seconds: number) 
     if (show.phase === 'fall') { s.lostX = act.lost ?? 0; s.lostY = top; s.lostSpeed = 0 }
   }
   const soft = 1 - Math.exp(-seconds * 7), fallen = show.phase === 'fall'
-  const wobble = fallen ? Math.sin(show.at * 9) * 0.1 * Math.exp(-show.at * 1.6) : show.phase === 'won' ? 0 : swayOf(act) * 0.055
+  const wobble = fallen ? Math.sin(show.at * 9) * 0.1 * Math.exp(-show.at * 1.6) : 0
   s.tilt += (act.lean * 0.075 - s.tilt) * soft
   // The higher it stands, the more it sways of itself.
-  const tilt = s.tilt + wobble + (show.phase === 'play' && show.part !== 'breath' ? Math.sin(s.time * 1.7) * 0.0016 * n : 0), cos = Math.cos(tilt), sin = Math.sin(tilt)
+  const tilt = s.tilt + wobble + (show.phase === 'play' ? Math.sin(s.time * 1.7) * 0.0016 * n : 0), cos = Math.cos(tilt), sin = Math.sin(tilt)
   tower.rotation.z = -tilt
   for (let i = 0; i < s.chairs.length; i++) {
     const mesh = s.chairs[i]
@@ -61,7 +64,7 @@ export function drawChairs(s: ChairsScene, show: Show<Chairs>, seconds: number) 
   }
 
   // --- the next chair on its rope ---
-  const waiting = show.part !== 'breath' && show.phase === 'play' && n < s.chairs.length, topX = act.topX * cos + top * sin
+  const waiting = show.phase === 'play' && n < s.chairs.length, topX = act.topX * cos + top * sin
   s.ropeUp = act.dropping || !waiting ? s.ropeUp + seconds * 5 : 0
   if (waiting) {
     const mesh = s.chairs[n], x = hangingX(act) - act.topX + topX, coming = act.dropping ? 1 : ease((act.clock - act.since) / act.comesIn)
@@ -116,11 +119,15 @@ export function drawChairs(s: ChairsScene, show: Show<Chairs>, seconds: number) 
   }
 
   for (let i = 0; i < 2; i++) { stage.sparks[i].place(0, 0, 0, 1, 0); stage.marks[i].place(0, 0, 0, 1, 0) }
-  // The chair shines while it hangs right over the tower.
-  if (waiting && act.ready && !act.dropping) {
-    const off = Math.abs(hangingX(act) - act.topX), near = 1 - Math.min(1, off / 0.42)
-    stage.sparks[0].place(hangingX(act) - act.topX + topX, top + over + 0.45, -0.3, 0.85, near * 0.7)
-  }
+  // Light falls from the chair to where it would land, and flares up while it hangs right over the tower.
+  const aiming = waiting && act.ready && !act.dropping, now = aiming && overTower(act)
+  s.shone += ((now ? 1 : 0) - s.shone) * (1 - Math.exp(-seconds * (now ? 30 : 14)))
+  const from = hangingX(act) - act.topX + topX
+  s.line.mesh.position.set(from, top, -0.25); s.line.mesh.scaling.set(1, over, 1)
+  s.hit.mesh.position.set(from, top, -0.24); s.hit.mesh.scaling.set(1.7, over + 0.5, 1)
+  s.line.glow(aiming ? 0.3 : 0)
+  s.hit.glow(waiting ? s.shone * 0.85 : 0)
+  if (waiting) stage.sparks[0].place(from, top + over + 0.35, -0.3, 1.2, s.shone * 0.9)
   stage.follow(topX, fallen ? s.height + 0.8 : top + 0.8)
   who.root.computeWorldMatrix(true)
   who.settle()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createChairs, fallsIn, hangingX, nearWidth, steadyWidth, stillFrom, stillTime, swayCycle, swayOf } from './chairs'
+import { createChairs, fallsIn, hangingX, nearWidth, overTower, steadyWidth } from './chairs'
 import type { Told } from './show'
 
 /** Drops the chair at this distance from the one below, coming inwards. */
@@ -66,24 +66,37 @@ describe('the tower of chairs', () => {
     expect(act.chairs).toHaveLength(7)
   })
 
-  it('is won by a tap while the tower holds still, and lost by any other', () => {
-    const tap = (at: number, ease = 1) => {
-      const act = createChairs(), told: Told[] = []
+  it('asks for the same thing to the very end: the tenth chair is dropped like the others, and wins', () => {
+    const last = (offset: number, ease = 1) => {
+      const act = createChairs()
       act.begin('breath', ease, 9)
-      while (act.clock < at) act.step(0.005, (t) => told.push(t))
-      act.input({ kind: 'down', x: 0 })
-      act.step(0.005, (t) => told.push(t))
-      return told
+      expect(act.chairs).toHaveLength(10)
+      return place(act, offset)
     }
-    expect(stillTime).toBeCloseTo(0.45)
-    expect(tap(stillFrom + 0.2)).toEqual(['miss'])
-    for (const cycle of [1, 2, 4]) {
-      expect(tap(cycle * swayCycle + stillFrom + 0.02)).toEqual(['won'])
-      expect(tap(cycle * swayCycle + stillFrom + stillTime - 0.02)).toEqual(['won'])
-      expect(tap(cycle * swayCycle + stillFrom - 0.02)).toEqual(['miss'])
-      expect(tap(cycle * swayCycle + stillFrom + stillTime + 0.02)).toEqual(['miss'])
+    expect(last(0)).toEqual(['good', 'won'])
+    expect(last(steadyWidth + 0.05)).toEqual(['near', 'won'])
+    expect(last(nearWidth + 0.04)).toEqual(['miss'])
+    expect(last(nearWidth + 0.04, 1.3)).toEqual(['near', 'won'])
+  })
+
+  it('never lets a tap that came too early count against the player', () => {
+    const act = createChairs(), told: Told[] = []
+    act.begin('breath', 1, 9)
+    for (let i = 0; i < 20; i++) { act.input({ kind: 'down', x: 0 }); act.step(0.05, (t) => told.push(t)) }
+    expect(told).toEqual([])
+    expect(act.dropping).toBeNull()
+  })
+
+  it('says when the chair hangs right over the tower, long enough to be seen and tapped', () => {
+    const act = createChairs()
+    for (const [part, bulbs, least] of [['learn', 0, 0.3], ['rush', 5, 0.19], ['breath', 9, 0.3]] as const) {
+      act.begin(part, 1, bulbs)
+      expect(overTower(act)).toBe(false)
+      while (!act.ready) act.step(0.005, () => {})
+      let time = 0
+      for (const from = act.clock; act.clock < from + act.period / 2; act.step(0.005, () => {})) if (overTower(act)) { time += 0.005; expect(Math.abs(hangingX(act) - act.topX)).toBeLessThanOrEqual(steadyWidth) }
+      expect(time).toBeGreaterThan(least)
     }
-    expect(tap(swayCycle + stillFrom + stillTime + 0.02, 1.3)).toEqual(['won'])
   })
 
   it('cannot be passed by drumming', () => {
@@ -95,17 +108,6 @@ describe('the tower of chairs', () => {
         act.step(0.01, (t) => told.push(t))
       }
       expect(told.at(-1)).toBe('miss')
-    }
-  })
-
-  it('sways without a jump and stops before it holds still', () => {
-    const act = createChairs()
-    act.begin('breath', 1, 9)
-    for (let before = swayOf(act), i = 0; i < 3000; i++) {
-      act.step(0.005, () => {})
-      const now = swayOf(act)
-      expect(Math.abs(now - before)).toBeLessThan(0.08)
-      before = now
     }
   })
 })

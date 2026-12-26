@@ -12,7 +12,7 @@ let host: HTMLDivElement, root: Root, told: CircusOptions
 const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), turn: vi.fn(), again: vi.fn(), home: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
 const text = copyFor.vi, copy = text.circus
 const props = (): CircusOverlayProps => ({ text, look: readAppearance(null), reduced: false, muted: false, save: { stars: {} }, onToggleAudio: vi.fn(), onPassed: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as CircusView } })
-const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, over: false, lesson: null, count: 0, night: 0, open: 1, ...seen }))
+const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, ...seen }))
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const key = (code: string, type = 'keydown', more = {}) => act(async () => { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...more })) })
 async function show(p: CircusOverlayProps) { await act(async () => root.render(<CircusOverlay {...p} />)) }
@@ -25,13 +25,16 @@ beforeEach(() => {
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals() })
 
-it('has a real button on each costume, named with its stars', async () => {
+it('has a real button on each costume, named with its stars, and gives nothing away of what is not open', async () => {
   const p = { ...props(), save: { stars: { juggling: 2 } } as CircusSave }
   await show(p); await see({})
   expect(host.querySelectorAll('.circus-costume')).toHaveLength(3)
   button(`${copy.acts.juggling}, ${copy.stars(2)}`).click()
-  button(copy.acts.chairs).click()
-  expect(view.choose.mock.calls).toEqual([['juggling'], ['chairs']])
+  button(copy.acts.plates).click()
+  expect(button(copy.closed).disabled).toBe(true)
+  button(copy.closed).click()
+  expect(host.innerHTML).not.toContain(copy.acts.chairs)
+  expect(view.choose.mock.calls).toEqual([['juggling'], ['plates']])
 })
 
 it('goes back one step at a time: from the ring to the room, from the room to the street', async () => {
@@ -81,6 +84,14 @@ it('rests when the page is left and counts in when it is back', async () => {
   expect(view.resume).toHaveBeenCalledTimes(1)
 })
 
+it('goes on at a touch when the page never heard that it was back', async () => {
+  await show(props()); await see({ place: 'ring', act: 'chairs' })
+  window.dispatchEvent(new Event('blur'))
+  const canvas = host.querySelector('canvas')!
+  await act(async () => { canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0, clientX: 10 })) })
+  expect(view.resume).toHaveBeenCalledTimes(1)
+})
+
 it('can always be left, even when the picture cannot be drawn', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   const p = { ...props(), mount: () => { throw new Error('no WebGL') } }
@@ -90,16 +101,14 @@ it('can always be left, even when the picture cannot be drawn', async () => {
   expect(p.onClose).toHaveBeenCalledTimes(1)
 })
 
-it('turns from rack to rack with the arrows, the arrow keys or a swipe, and locks what is not open', async () => {
+it('turns from rack to rack with the arrows, the arrow keys or a swipe, once there is more than one to see', async () => {
   await show(props()); await see({ night: 0, open: 1 })
-  expect(button(copy.before)).toBeNull()
+  expect([button(copy.before), button(copy.after)]).toEqual([null, null])
+  await see({ night: 0, open: 2 })
   button(copy.after).click()
   expect(view.turn.mock.calls).toEqual([[1]])
-  view.spots.mockReturnValueOnce((['rope', 'spinning', 'hats'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 })) as never)
-  await see({ night: 1, open: 1 })
+  await see({ night: 1, open: 2 })
   expect(button(copy.after)).toBeNull()
-  const closed = button(`${copy.acts.rope}, ${copy.closed}`)
-  expect(closed.disabled).toBe(true)
   await key('ArrowLeft')
   expect(view.turn).toHaveBeenLastCalledWith(-1)
   const canvas = host.querySelector('canvas')!
@@ -123,6 +132,16 @@ it('levels the pole when a finger or a key lets go, and points at the hats with 
   await see({ place: 'ring', act: 'hats' })
   await key('ArrowLeft'); await key('Space')
   expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: -1 }], [{ kind: 'key', x: 0 }]])
+  view.input.mockClear()
+  await see({ place: 'ring', act: 'spinning' })
+  await key('ArrowRight'); await key('Space')
+  expect(view.input.mock.calls).toEqual([[{ kind: 'key', x: 1 }], [{ kind: 'key', x: 0 }]])
+})
+
+it('lays the hand on the thing it points at', async () => {
+  await show(props()); await see({ place: 'ring', act: 'spinning', lesson: 'here', spot: { x: 0.25, y: 0.5 } })
+  const hand = host.querySelector<SVGElement>('.circus-hand')!
+  expect([hand.dataset.how, hand.style.left, hand.style.top]).toEqual(['here', '25%', '50%'])
 })
 
 it('forgets a held key and levels the pole when the window is left', async () => {

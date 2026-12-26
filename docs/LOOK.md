@@ -289,15 +289,22 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 
 The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/2026-12-26-circus-sample/`). New acts keep to it.
 
+- **Dark hall, lit performer** (owner, 2026-12-26: a bright background is hard to look at). The cloth, the crowd and the sand lie in a cool plum dark; the follow lamp, the coloured beams and the bulbs draw in it, and whoever acts is the brightest thing to see. The levels are `levelOf` and `night` in `stage.hot.ts`; only the burst lifts the house, and never to daylight.
+- **One rule to the very end.** The tenth bulb is won by the same move as the other nine. A last trick that wants a new move without showing it reads as a game that does not end. When the last bulb is lit the act is over by itself.
+- **The thing that needs you is the brightest thing.** On the sticks a lamp falls on the plate that calls, a gold ring closes round it and turns coral when it is late, and the hand taps on that very plate. Never dim what asks for help. One tap, one bulb.
+- **Show the right moment, on the thing itself.** Light falls from the hanging chair to where it would land and flares gold while a tap is right; the hand comes down only then. The hand comes back for whoever has just fallen.
+- **Every tap gets an answer.** After an act a tap brings out the stars, and the next one goes on.
 - **Held breath, then the burst.** While something can still go wrong the hall is dim, the crowd sits still and one lamp follows the performer. When it works, every lamp, voice and arm goes up at once. Never let the crowd cheer all the time.
 - **No animals.** What they would do is done by people, or by things such as the rubber chicken.
 - **No numbers during an act.** Ten bulbs on the arch show how far one is; a hand shows what to do, beside the performer and never over them.
 - One set of colours in and out of the tent (`src/circusShapes.ts`): coral, cream, velvet, gold, sand and plum. Shaded gold hems and seams, never outlines.
 - Costumes are sewn onto the player's own body (`src/games/circus/rendering/performer.ts`): the same face and skin, with the hair lying flat under a hat.
 - A doorway never shows an empty inside: hang cloth in it with the dark behind (`tentDark`).
-- The walker stops in front of an awning or porch (a solid in `circusLayout.ts`). Under it they would stand within the building's outline, and all of it would turn see-through. Lay the carpet as a thing of its own for the same reason.
+- **A place one plays in is walked into.** The tent has an open door: going in between the curtains starts the game (`insideCircus` in `src/circusLayout.ts`, `onCircus` in `src/App.tsx`), and leaving puts the walker back on the carpet outside. The round button stays for whoever would rather press it.
+- The tent, its porch and its carpet are separate things for the see-through effect (`tentThings`), and the game begins before the tent in front of the walker could fade. Anything wider than 13 m brings its own outline this way, because `groupBlocks` does not join parts into something that wide.
+- **A big top is big**: about 26 m across and 14 m to the flags, twice as high as any house. It stands on two poles with the cloth sinking a little between them; make it longer, not only higher, when it has to grow.
 - Every act has its own light: a colour for the house (`tint`) and for the lamps (`hues`). Blue for the rope, a rainbow for the plates, violet for the hats.
 - A tilt must be seen from the front, so the rope runs from the back of the ring to the front, a little aslant. Whoever falls is always caught: by a hand on the rope, a net or a foot.
 - What the hands do must not hide the face. Whoever works behind a table or a row of sticks stands on a step or beside them.
 - A turned body goes through `lathe` in `src/circusShapes.ts`. `spun` with its outline written from the bottom turns its skin inwards, and what lies under it shows through.
-- The dressing room has one rack for each night, in one row. A rack that is not open yet hangs there with its lamps out, without a lock or a word.
+- The dressing room has one rack for each night, in one row. **Nothing is shown ahead** (owner, 2026-12-26): acts open one after the other (`isOpen` in `circusSave.ts`), a costume that is not open yet is a black shape without a name, and a rack that is not open yet is not there at all.

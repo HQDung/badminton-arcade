@@ -3,9 +3,9 @@ import { coral, count, cream, gold, round, lathe, sheet, tau } from '../../../..
 import { bar } from '../../../../itemShapes'
 import type { Piece } from '../../../../peopleShapes'
 import type { Show } from '../../gameplay/show'
-import { slots, type Spinning } from '../../gameplay/spinning'
+import { slots, slotX, type Spinning } from '../../gameplay/spinning'
 import { propGroups, rainbow } from '../props'
-import { benchY, benchZ, drawSpinning, half, type SpinningScene } from './spinning.hot'
+import { benchY, benchZ, drawSpinning, half, plateY, type SpinningScene } from './spinning.hot'
 import { actRoot, dressed, layShape, type ActView, type Backstage } from './view'
 
 /** The long low stage for the sticks and whoever runs behind them: round ends, and a striped cloth with a gold hem. */
@@ -46,10 +46,25 @@ export async function makeSpinning(back: Backstage): Promise<ActView> {
     return mesh
   })
   const glows = Object.values(rainbow).map((hex) => stage.light(hex, disc, joined, root))
+  // A lamp's light on one plate, thin where it comes from; and a ring, soft at both edges.
+  const shaft = [[-0.52, 0, 0], [0, -0.25, 0], [0.52, 0, 0], [-0.44, 0.5, 0], [0, 0.45, 1], [0.44, 0.5, 0], [-0.1, 5, 0], [0, 5, 0], [0.1, 5, 0]] as const, sheer = [0, 3].flatMap((k) => [k, k + 1, k + 3, k + 1, k + 4, k + 3, k + 1, k + 2, k + 4, k + 2, k + 5, k + 4]), sides = 40
+  const ring = [0.5, 0.55, 0.6, 0.66].flatMap((r, k) => Array.from({ length: sides }, (_, i): [number, number, number] => [Math.cos(i / sides * tau) * r, Math.sin(i / sides * tau) * r, k % 3 ? 1 : 0]))
+  const hoop = [0, 1, 2].flatMap((k) => Array.from({ length: sides }, (_, i) => { const a = k * sides + i, b = k * sides + (i + 1) % sides; return [a, b, a + sides, b, b + sides, a + sides] }).flat())
+  const each = (hex: string, points: readonly (readonly [number, number, number])[], triangles: readonly number[]) => Array.from({ length: slots }, () => stage.light(hex, points, triangles, root))
+  const lamps = each('#fff1d0', shaft, sheer), rings = each('#ffd45c', ring, hoop), late = each('#ff6b4a', ring, hoop)
   stage.keepLit([...root.getChildMeshes()])
-  const s: SpinningScene = { stage, who, sticks, plates, glows, time: 0, x: 0, speed: 0, pace: 0, turn: new Float32Array(slots), shown: new Float32Array(slots), was: 'play', caught: 0 }
+  const s: SpinningScene = { stage, who, sticks, plates, glows, lamps, rings, late, flash: new Float32Array(slots), called: new Uint8Array(slots), time: 0, x: 0, speed: 0, pace: 0, turn: new Float32Array(slots), shown: new Float32Array(slots), was: 'play', caught: 0 }
+  const calling: [number, number, number] = [0, plateY - 0.05, benchZ]
   return {
     who, root, width: 6.3, half,
+    /** The hand lies on the plate that calls, and has the least time. */
+    points(show) {
+      let least = 2, slot = -1
+      for (const plate of (show as Show<Spinning>).act.plates) if (plate.asks && plate.left < least) { least = plate.left; slot = plate.slot }
+      if (slot < 0) return null
+      calling[0] = slotX(slot) * half
+      return calling
+    },
     hues: Object.values(rainbow).slice(0, 6),
     draw(show, seconds) { drawSpinning(s, show as Show<Spinning>, seconds) },
     dispose() { who.dispose(); root.dispose() },

@@ -25,18 +25,23 @@
 .circus-count i[data-on] { opacity: 1; transform: scale(1.25); }
 .circus-hand { position: absolute; left: 50%; bottom: calc(9vh + env(safe-area-inset-bottom)); width: 92px; margin-left: -34px; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(42, 16, 38, 0.53)); animation: circus-tap 0.9s ease-in-out infinite; }
 /* Beside the performer, never over them. */
-.circus-hand[data-how="tap"] { left: 74%; }
+.circus-hand:is([data-how="tap"], [data-how="wait"]) { left: 74%; animation: none; transition: transform 0.14s ease-out; transform: translateY(-20px) rotate(-8deg); opacity: 0.75; }
+/* It comes down the moment a tap is right, and only then. */
+.circus-hand[data-how="tap"] { transform: rotate(-8deg) scale(1.12); opacity: 1; }
+.circus-hand[data-how="tap"] .circus-hand-ring { animation: none; opacity: 1; stroke-width: 8; }
+.circus-hand[data-how="wait"] .circus-hand-ring { animation: none; opacity: 0; }
 .circus-hand[data-how="left"] { left: 24%; }
 .circus-hand[data-how="right"] { left: 76%; }
 .circus-hand[data-how="drag"] { animation: circus-drag 2.6s ease-in-out infinite; }
-.circus-hand[data-how="swipe"] { animation: circus-swipe 1.4s ease-in-out infinite; }
+/* The fingertip lies on the very thing to touch. */
+.circus-hand[data-how="here"] { bottom: auto; margin: 0; translate: -38% 14%; }
+.circus-hand[data-how="here"] .circus-hand-ring { display: none; }
 .circus-hand[data-how="pick"] { bottom: calc(5vh + env(safe-area-inset-bottom)); }
 .circus-hand-ring { opacity: 0; animation: circus-ring 0.9s ease-in-out infinite; }
-.circus-hand:is([data-how="drag"], [data-how="swipe"]) .circus-hand-ring { opacity: 0.8; animation: none; }
+.circus-hand[data-how="drag"] .circus-hand-ring { opacity: 0.8; animation: none; }
 @keyframes circus-tap { 0%, 100% { transform: translateY(-16px) rotate(-8deg); } 50% { transform: rotate(-8deg) scale(0.92); } }
 @keyframes circus-ring { 0%, 30%, 100% { opacity: 0; } 50%, 70% { opacity: 0.8; } }
 @keyframes circus-drag { 0%, 100% { transform: translateX(-90px) rotate(-8deg); } 50% { transform: translateX(90px) rotate(-8deg); } }
-@keyframes circus-swipe { 0%, 15% { transform: translateX(-48px) rotate(-8deg); } 60%, 75% { transform: translateX(48px) rotate(-8deg); } 85% { transform: translate(48px, -14px) rotate(-8deg); opacity: 0; } 86% { transform: translate(-48px, -14px) rotate(-8deg); opacity: 0; } }
 @keyframes circus-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .circus-hand, .circus-hand-ring, .circus-end { animation: none; } .circus-hand-ring { opacity: 0.8; } }
 /* On a wide screen the end stands beside the tower of chairs. */

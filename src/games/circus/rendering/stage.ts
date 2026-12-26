@@ -48,6 +48,7 @@ export type Stage = {
   /** Small round lamps that always shine, with their glow. */ lamps(spots: readonly (readonly [number, number, number])[], parent: TransformNode): void
   /** A flat shape of light that faces us: points with the strength of each, joined by triangles. */ light(hex: string, points: readonly (readonly [x: number, y: number, strength: number])[], triangles: readonly number[], parent?: TransformNode): Light
   /** Metres from the middle of the act to what is seen at `x` on the screen, -1 at its left edge and 1 at its right. */ metresAt(x: number): number
+  /** Where a place in the hall is on the screen: 0 to 1 from the left and from the top. */ screenAt(x: number, y: number, z: number): readonly [number, number]
   /** The eye goes along the room behind the ring to this place, or is there at once. */ goTo(x: number, atOnce?: boolean): void
   /** The camera steps back by this share, 0 for the usual place. */ stepBack(share: number): void
   /** The clock the crowd claps by. */ readonly clock: number
@@ -252,6 +253,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     mesh.setEnabled(false)
     return { mesh, glow(strength) { mesh.setEnabled(strength > 0.01); material.alpha = strength } }
   }
+  const seenAt = new Vector3(), onScreen: [number, number] = [0, 0]
   let opened = false
   function showOnly(view: View) {
     s.view = view
@@ -276,6 +278,14 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     },
     light: lightShape,
     metresAt: (x) => x * engine.getAspectRatio(camera) * Math.tan(fov / 2) * camera.position.z,
+    screenAt(x, y, z) {
+      const view = camera.getViewMatrix(true), deep = camera.position.z - z, tall = Math.tan(fov / 2)
+      Vector3.TransformCoordinatesToRef(seenAt.set(x, y, z), view, seenAt)
+      const away = Math.abs(seenAt.z) || deep
+      onScreen[0] = 0.5 + seenAt.x / (away * tall * engine.getAspectRatio(camera)) / 2
+      onScreen[1] = 0.5 - seenAt.y / (away * tall) / 2
+      return onScreen
+    },
     get view() { return s.view },
     get clock() { return s.time },
     through(view, behind, done) {
@@ -286,7 +296,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
       s.passage = opened ? 0.75 : 1.2
       opened = true
     },
-    showStars(earned) { stars.forEach((star, i) => { star.age = earned ? -i * 0.32 : -99; star.mesh.setEnabled(false); star.paint.diffuseColor.copyFrom(i < earned ? starGold : starDim); star.paint.diffuseColor.scaleToRef(i < earned ? 0.45 : 0.1, star.paint.emissiveColor) }) },
+    showStars(earned) { stars.forEach((star, i) => { star.age = earned ? -i * 0.32 : -99; star.mesh.setEnabled(false); star.paint.diffuseColor.copyFrom(i < earned ? starGold : starDim); star.paint.diffuseColor.scaleToRef(i < earned ? 0.9 : 0.1, star.paint.emissiveColor) }) },
     setMood(next) {
       if (next === 'burst' && s.mood !== 'burst') { mind.sinceBurst = 0; throwPaper() }
       s.mood = next

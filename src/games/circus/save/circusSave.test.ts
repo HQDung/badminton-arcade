@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finishAct, nextNight, nightsOpen, readCircus, writeCircus, type CircusSave } from './circusSave'
+import { actIds, finishAct, isOpen, nextNight, nightsOpen, readCircus, writeCircus, type CircusSave } from './circusSave'
 
 describe('the circus save', () => {
   it('reads anything broken as never played', () => {
@@ -16,6 +16,15 @@ describe('the circus save', () => {
     const worse = finishAct(first.save, 'juggling', 1)
     expect(worse).toEqual({ save: { stars: { plates: 1, juggling: 3 } }, xu: 5 })
     expect(readCircus(writeCircus(worse.save))).toEqual(worse.save)
+  })
+
+  it('opens one act after the other, and keeps open what was passed before', () => {
+    const open = (stars: CircusSave['stars']) => actIds.filter((id) => isOpen({ stars }, id))
+    expect(open({})).toEqual(['juggling'])
+    expect(open({ juggling: 1 })).toEqual(['juggling', 'plates'])
+    expect(open({ juggling: 1, plates: 1, chairs: 2 })).toEqual(['juggling', 'plates', 'chairs', 'rope'])
+    // A save from before this rule loses nothing.
+    expect(open({ chairs: 3 })).toEqual(['juggling', 'chairs', 'rope'])
   })
 
   it('opens the second night when all of the first is passed, also for a save from before there was one', () => {

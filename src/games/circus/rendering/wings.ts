@@ -8,7 +8,7 @@ import { bar, pebble, spun } from '../../../itemShapes'
 import { movedPieces, shade, type Piece } from '../../../peopleShapes'
 import { forTheWorld, ringData, type Ring } from '../../../roundShapes'
 import { cutData } from '../../../squareShapes'
-import { nextNight, nights, nightsOpen, type ActId, type CircusSave } from '../save/circusSave'
+import { isOpen, nextNight, nights, nightsOpen, type ActId, type CircusSave } from '../save/circusSave'
 import { bowlerHat, boxCap, costumes, type ActView, type Backstage } from './acts/view'
 import { makePerformer } from './performer'
 import { drawWings, type WingsState } from './wings.hot'
@@ -68,8 +68,6 @@ function room(): Piece[] {
   const boards = ['#a8693f', '#b57647', '#9c6039']
   return [
     ...count(26, (i) => [bar(boards[i % 3], [[-11, -0.2, -2 + i * 0.42, 0.05, 0.2], [11 + span, -0.2, -2 + i * 0.42, 0.05, 0.2]], { sides: 8, square: 5, ends: 0.1, smooth: 1 })]),
-    // A round rug before each rack.
-    ...nights.flatMap((_, night) => movedPieces([spun(plum, [[1.52, 0], [1.52, 0.03], [1.5, 0.04], [0, 0.04]]), spun(gold, [[1.41, 0.03], [1.4, 0.05], [1.32, 0.05], [1.31, 0.03]]), spun(velvet, [[1.2, 0.03], [1.18, 0.052], [0, 0.052]])], night * rackGap, 0, 2.1)),
     // The low stage of the rack.
     sheet('#c98d58', (u, v) => [-9 + u * (18 + span), step, 0.1 - (1 - v) * 1.7], 2, 1, 0.06),
     ...count(Math.round((18 + span) * 2), (i) => [sheet(i % 2 ? cream : coral, (u, v) => [-9 + (i + u) / Math.round((18 + span) * 2) * (18 + span), v * (step - 0.05), 0.08 + Math.sin(u * Math.PI) * 0.02], 5, 1, 0.02)]),
@@ -82,6 +80,8 @@ function room(): Piece[] {
 function rack(): Piece[] {
   const half = apart + 0.62
   return [
+    // A round rug before it.
+    ...movedPieces([spun(plum, [[1.52, 0], [1.52, 0.03], [1.5, 0.04], [0, 0.04]]), spun(gold, [[1.41, 0.03], [1.4, 0.05], [1.32, 0.05], [1.31, 0.03]]), spun(velvet, [[1.2, 0.03], [1.18, 0.052], [0, 0.052]])], 0, 0, 2.1),
     bar(gold, [[-half, railY, -0.5, 0.03], [half, railY, -0.5, 0.03]], { sides: 12 }),
     ...([-1, 1] as const).flatMap((s) => [
       bar(gold, [[s * half, step + 0.12, -0.5, 0.034], [s * half, railY + 0.1, -0.5, 0.03]], { sides: 12 }), pebble(coral, s * half, railY + 0.18, -0.5, 0.17, 0.17, 0.17),
@@ -122,8 +122,8 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
     ...Array.from({ length: 12 }, (_, i): [number, number, number] => { const a = i / 12 * tau; return [2.8 + Math.cos(a) * 0.62, 1.42 + Math.sin(a) * 0.62, 0.7] }),
   ], parent)
   const goldStar = geometry.paint('wings star', '#ffc94a', 0.45), dimStar = geometry.paint('wings star to win', '#5a3050', 0.1)
-  // A rack that is not open yet hangs there with its lamps out.
-  const dark = geometry.paint('costumes in the dark', '#4b4058')
+  // What is still to come is a black shape, without a colour or a name.
+  const dark = geometry.paint('costumes in the dark', '#000000')
   const racks = nights.map((acts, night) => {
     const stand = new TransformNode('rack', scene)
     stand.parent = parent
@@ -148,7 +148,7 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
       })
       return { id, hook, cloth, stars, x: night * rackGap + (i - 1) * apart }
     })
-    return { frame, hung }
+    return { stand, hung }
   }), costumesHung = racks.flatMap(({ hung }) => hung), idOf = costumesHung.map(({ id }) => id)
   const own = await makePerformer(scene, geometry, look)
   own.root.parent = parent
@@ -176,12 +176,12 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
     },
     setStars(save) {
       open = nightsOpen(save)
-      racks.forEach(({ frame, hung }, i) => {
-        const cloth = i < open ? white : dark
-        frame.material = cloth
+      racks.forEach(({ stand, hung }, i) => {
+        // A rack that is not open yet is not there to be seen.
+        stand.setEnabled(i < open)
         for (const { id, cloth: meshes, stars } of hung) {
           const got = save.stars[id] ?? 0
-          for (const mesh of meshes) mesh.material = cloth
+          for (const mesh of meshes) mesh.material = isOpen(save, id) ? white : dark
           stars.forEach((mesh, k) => { mesh.setEnabled(got > 0); mesh.material = k < got ? goldStar : dimStar })
         }
       })

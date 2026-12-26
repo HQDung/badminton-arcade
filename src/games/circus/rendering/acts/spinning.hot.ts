@@ -2,7 +2,7 @@
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Show } from '../../gameplay/show'
-import { slotX, wobbleAt, type Spinning, type SpunPlate } from '../../gameplay/spinning'
+import { slotX, type Spinning, type SpunPlate } from '../../gameplay/spinning'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
 import { stickHeight } from '../propSizes'
@@ -10,12 +10,18 @@ import type { Light, Stage } from '../stage'
 
 /** Metres from the middle to the outermost stick. */
 export const half = 2.5, benchY = 0.62, benchZ = 0.45
+export const plateY = benchY + stickHeight
 export type SpinningScene = {
   stage: Stage
   who: Performer
   sticks: Mesh[]
   plates: Mesh[]
   glows: Light[]
+  /** The lamp on each plate that calls, and the ring that closes round it: gold, then coral. */ lamps: Light[]
+  rings: Light[]
+  late: Light[]
+  /** 1 as a plate is spun up, dying away. */ flash: Float32Array
+  called: Uint8Array
   time: number
   x: number
   speed: number
@@ -53,7 +59,7 @@ export function drawSpinning(s: SpinningScene, show: Show<Spinning>, seconds: nu
   s.time += seconds
   if (show.phase !== s.was) { s.was = show.phase; s.caught = 0 }
   // --- whoever keeps them turning ---
-  const busy = act.touched >= 0 && act.clock - act.touchedAt < 0.55 && !fallen, home = show.part === 'breath' && !busy
+  const busy = act.touched >= 0 && act.clock - act.touchedAt < 0.55 && !fallen, home = show.part === 'breath' && act.touched < 0
   // They stand beside the stick, on the inner side, so that it never cuts through the face.
   const at = fallen ? act.lost ?? 3 : act.touched, wanted = won || home || at < 0 ? beside : slotX(at) * half + (at > 3 ? -beside : beside)
   const before = s.x
@@ -75,8 +81,8 @@ export function drawSpinning(s: SpinningScene, show: Show<Spinning>, seconds: nu
     const there = s.shown[slot]
     stick.setEnabled(there > 0.02)
     mesh.setEnabled(there > 0.02)
-    if (!plate || there <= 0.02) { s.glows[slot].glow(0); continue }
-    const spin = won ? 1 : plate.spin, slow = Math.max(0, 1 - spin / wobbleAt), reel = plate.wild > 0 ? 0.55 : 0
+    if (!plate || there <= 0.02) { s.glows[slot].glow(0); s.lamps[slot].glow(0); s.rings[slot].glow(0); s.late[slot].glow(0); s.called[slot] = 0; continue }
+    const asks = plate.asks && !won, slow = asks ? 0.35 + 0.65 * (1 - plate.left) : 0, spin = 1 - slow * 0.85, reel = plate.wild > 0 ? 0.55 : 0
     const wobble = 0.03 + slow * 0.36 + reel * (0.6 + 0.4 * Math.sin(s.time * 17)), phase = s.time * (7 - slow * 2.4 + reel * 8) + slot
     s.turn[slot] += seconds * (2.2 + spin * 15)
     const bend = (slow * 0.045 + reel * 0.06) * Math.sin(phase), tip = benchY + stickHeight * there
@@ -87,14 +93,26 @@ export function drawSpinning(s: SpinningScene, show: Show<Spinning>, seconds: nu
       // Off the stick, and onto the toe of whoever ran under it.
       const t = Math.min(1, show.at / 0.62), over = ease(t), toeX = s.x - 0.16, toeY = floor + 0.72 + Math.sin(s.time * 5) * 0.02, toeZ = stand + 0.68
       lay(mesh, tipX + (toeX - tipX) * over, tip + (toeY - tip) * t * t + 0.35 * Math.sin(t * Math.PI), benchZ + (toeZ - benchZ) * over + 0.3 * Math.sin(t * Math.PI), t < 1 ? 0.5 : 0.14, s.time * 6, s.turn[slot])
-      s.glows[slot].glow(0)
+      s.glows[slot].glow(0); s.lamps[slot].glow(0); s.rings[slot].glow(0); s.late[slot].glow(0); s.called[slot] = 0
       continue
     }
     lay(mesh, tipX, tip + 0.012, benchZ, wobble, phase, s.turn[slot])
-    // Its light goes with its speed: bright, dimmer, and nearly out when it is about to fall.
-    const bright = won ? 0.75 : show.part === 'breath' && spin > wobbleAt ? 0.75 : 0.62 * ease((spin - 0.12) / 0.5)
+    // Calm plates glow softly. The one that calls stands in a lamp of its own, and flares up once it is helped.
+    if (s.called[slot] && !plate.asks && !fallen) s.flash[slot] = 1
+    s.called[slot] = plate.asks ? 1 : 0
+    s.flash[slot] *= Math.exp(-seconds * 4)
+    const flash = s.flash[slot], bright = won ? 0.75 : asks ? 0.5 : 0.24 + flash * 0.76
+    s.lamps[slot].mesh.position.set(x, tip - 0.35, benchZ - 0.3)
+    s.lamps[slot].glow(asks && !fallen ? 0.6 : 0)
+    const close = asks ? 0.62 + 0.62 * plate.left : 1, hurry = asks && plate.left < 0.4
+    s.rings[slot].mesh.position.set(tipX, tip + 0.05, benchZ + 0.3)
+    s.late[slot].mesh.position.copyFrom(s.rings[slot].mesh.position)
+    s.rings[slot].mesh.scaling.setAll(asks ? close : 0.7 + (1 - flash) * 0.9)
+    s.late[slot].mesh.scaling.setAll(close * (1 + 0.05 * Math.sin(s.time * 22)))
+    s.rings[slot].glow(fallen ? 0 : asks ? hurry ? 0 : 1 : flash)
+    s.late[slot].glow(hurry && !fallen ? 1 : 0)
     s.glows[slot].mesh.position.set(tipX, tip + 0.05, benchZ - 0.22)
-    s.glows[slot].mesh.scaling.setAll(0.72 + (won ? 0.12 * Math.sin(show.at * 5 + slot) : 0))
+    s.glows[slot].mesh.scaling.setAll(0.72 + flash * 0.5 + (won ? 0.12 * Math.sin(show.at * 5 + slot) : 0))
     s.glows[slot].glow(bright * there * (fallen ? 0.4 : 1))
   }
   for (let i = 0; i < 2; i++) { stage.sparks[i].place(0, 0, 0, 1, 0); stage.marks[i].place(0, 0, 0, 1, 0) }

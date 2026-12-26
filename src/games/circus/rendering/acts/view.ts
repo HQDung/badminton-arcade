@@ -24,6 +24,7 @@ export type ActView = {
   /** The colour of the house, as red, green and blue; without it the house is warm. */ tint?: readonly [number, number, number]
   /** Metres it needs from side to side: a narrow act is seen from nearer by. */ width: number
   /** Metres from the middle to where the rules count 1, for an act whose things are touched where they are seen. */ half?: number
+  /** The thing to touch now, in metres, for the hand that shows it. */ points?(show: Show): readonly [number, number, number] | null
   /** Places everything from the rules' own numbers. */ draw(show: Show, seconds: number): void
   dispose(): void
 }

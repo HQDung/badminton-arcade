@@ -36,5 +36,7 @@ export function nightsOpen(save: CircusSave): number {
   while (open < nights.length && passed(save, open - 1)) open++
   return open
 }
+/** One act after the other: each opens once the one before it was passed. What was passed stays open. */
+export const isOpen = (save: CircusSave, id: ActId): boolean => !!save.stars[id] || id === actIds[0] || !!save.stars[actIds[actIds.indexOf(id) - 1]]
 /** The rack to stand before: the first that still has something to do. */
 export const nextNight = (save: CircusSave): number => Math.max(0, nights.findIndex((_, night) => night < nightsOpen(save) && !passed(save, night)))

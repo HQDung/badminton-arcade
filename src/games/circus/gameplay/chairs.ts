@@ -1,6 +1,6 @@
 // Chairs swing on a rope above the tower; a tap lets one drop straight down. A chair
-// that lands off the middle makes the tower lean. For the last one the tower sways, and
-// the handstand is done in the short while it holds still.
+// that lands off the middle makes the tower lean. The tenth is dropped like all the others;
+// once it stands, the handstand is done without another tap.
 import type { Act, Input, Part } from './show'
 
 export type Chairs = Act & {
@@ -25,10 +25,8 @@ export type Chairs = Act & {
 
 export const steadyWidth = 0.2, nearWidth = 0.42, tooFar = 0.7
 export const fallsIn = 0.35
-export const swayCycle = 2.6, stillFrom = 1.9, stillTime = 0.45
-const reach = (period: number) => period * 0.3
-/** The sum of small steps never lands exactly on an edge. */
-const hair = 1e-6
+/** How far a chair swings. The first three and the last one swing gently. */
+const reach = (act: Chairs) => act.period * (act.part === 'rush' ? 0.3 : 0.2)
 
 export function createChairs(): Chairs {
   let ease = 1, taps = 0
@@ -49,10 +47,6 @@ export function createChairs(): Chairs {
       act.clock += seconds
       const tapped = taps > 0
       taps = 0
-      if (act.part === 'breath') {
-        if (tapped) tell(still(act, ease) ? 'won' : 'miss')
-        return
-      }
       if (act.dropping) {
         if (act.clock - act.dropping.at < fallsIn) return
         const { x } = act.dropping, off = x - act.topX, wide = Math.abs(off)
@@ -70,17 +64,18 @@ export function createChairs(): Chairs {
         act.topX = act.chairs[act.chairs.length - 1]
         hang(act.chairs.length - 1)
         tell(wide <= steadyWidth * ease ? 'good' : 'near')
-        tell('bulb')
+        tell(act.part === 'breath' ? 'won' : 'bulb')
         return
       }
       act.ready = act.clock - act.since >= act.comesIn
       if (tapped && act.ready) act.dropping = { x: hangingX(act), at: act.clock }
     },
   }
-  /** Later chairs come sooner and swing faster. */
+  /** Later chairs come sooner and swing faster. The last one keeps the hall waiting. */
   function hang(bulbs: number) {
-    act.period = bulbs < 3 ? 3 : 2.9 - 0.1 * (bulbs - 3)
-    act.comesIn = bulbs < 3 ? 1.6 : 1.4 - 0.08 * (bulbs - 3)
+    const calm = act.part !== 'rush'
+    act.period = calm ? 3 : 2.9 - 0.1 * (bulbs - 3)
+    act.comesIn = act.part === 'breath' ? 2.4 : calm ? 1.6 : 1.4 - 0.08 * (bulbs - 3)
   }
   return act
 }
@@ -89,21 +84,8 @@ export function createChairs(): Chairs {
 export function hangingX(act: Chairs): number {
   if (act.dropping) return act.dropping.x
   const side = act.chairs.length % 2 ? 1 : -1
-  return act.topX + side * reach(act.period) * Math.cos(2 * Math.PI * Math.max(0, act.clock - act.since - act.comesIn) / act.period)
+  return act.topX + side * reach(act) * Math.cos(2 * Math.PI * Math.max(0, act.clock - act.since - act.comesIn) / act.period)
 }
 
-function still(act: Chairs, ease: number): boolean {
-  const at = act.clock % swayCycle
-  return act.clock >= swayCycle && at >= stillFrom - hair && at <= stillFrom + stillTime * ease + hair
-}
-
-/** How the tower sways before the handstand, -1 to 1: it dies down, holds still, and starts again. */
-export function swayOf(act: Chairs): number {
-  if (act.part !== 'breath') return 0
-  const at = act.clock % swayCycle, from = stillFrom + stillTime, first = swayCycle + stillFrom
-  // The first time it sways twice as long, so that the hall can fall silent.
-  if (act.clock < first) return sway(act.clock / first, 8)
-  if (at >= stillFrom && at <= from) return 0
-  return sway((at > from ? at - from : at + swayCycle - from) / (swayCycle - stillTime), 4)
-}
-const sway = (part: number, halves: number) => Math.sin(part * Math.PI * halves) * Math.sin(part * Math.PI) ** 0.7
+/** The chair hangs right over the tower: a tap now sets it down straight. */
+export const overTower = (act: Chairs): boolean => act.ready && !act.dropping && Math.abs(hangingX(act) - act.topX) <= steadyWidth

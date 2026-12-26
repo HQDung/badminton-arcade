@@ -2,12 +2,15 @@
 import { readFileSync } from 'node:fs'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Viewport } from '@babylonjs/core/Maths/math.viewport'
 import { readAppearance } from '../../../characterAppearance'
 import type { Chairs } from '../gameplay/chairs'
-import { hangingX } from '../gameplay/chairs'
+import { hangingX, overTower } from '../gameplay/chairs'
 import { hatX, type Hats } from '../gameplay/hats'
+import type { Spinning } from '../gameplay/spinning'
 import type { ActId, CircusSave } from '../save/circusSave'
 import { mountCircus, type CircusOptions, type CircusView, type Seen } from './circus'
 import type { Sound } from './sound'
@@ -40,8 +43,8 @@ async function enter(view: CircusView, id: ActId, last: () => Seen) {
 /** Drops every chair right over the tower until the act is passed. */
 function pass(view: CircusView) {
   for (let i = 0; i < 60 * 120 && view.show!.phase !== 'won'; i++) {
-    const act = view.show!.act as Chairs, breath = view.show!.part === 'breath'
-    if (breath ? act.clock % 2.6 > 2 && act.clock % 2.6 < 2.3 && act.clock > 2.6 : act.ready && !act.dropping && Math.abs(hangingX(act) - act.topX) < 0.1) view.input({ kind: 'down', x: 0 })
+    const act = view.show!.act as Chairs
+    if (act.ready && !act.dropping && Math.abs(hangingX(act) - act.topX) < 0.1) view.input({ kind: 'down', x: 0 })
     view.step(1 / 60)
   }
   expect(view.show!.phase).toBe('won')
@@ -71,9 +74,9 @@ it('shows a spot for each costume, apart from each other and large enough for a 
 }, 60_000)
 
 it('tells of a passed act once, and only goes on when the stars are out', async () => {
-  const { view, passed, last } = await open()
+  const { view, passed, last } = await open(twoLeft)
   await enter(view, 'chairs', last)
-  expect(last().lesson).toBe('tap')
+  expect(['tap', 'wait']).toContain(last().lesson)
   view.again()
   expect(last().place).toBe('ring')
   pass(view)
@@ -86,6 +89,55 @@ it('tells of a passed act once, and only goes on when the stars are out', async 
   expect(last()).toMatchObject({ place: 'wings', act: null, over: false })
   expect(passed).toHaveLength(1)
   view.dispose()
+}, 60_000)
+
+it('taps with the hand only while the chair hangs over the tower, and shows it again to whoever has fallen', async () => {
+  const { view, last } = await open(twoLeft)
+  await enter(view, 'chairs', last)
+  const act = view.show!.act as Chairs, hands = new Set<string>()
+  for (let i = 0; i < 60 * 4; i++) {
+    view.step(1 / 60)
+    hands.add(`${last().lesson} ${overTower(act)}`)
+  }
+  expect([...hands].sort()).toEqual(['tap true', 'wait false'])
+  while (view.show!.bulbs < 3) { if (overTower(act)) view.input({ kind: 'down', x: 0 }); view.step(1 / 60) }
+  run(view, 0.5)
+  expect(last().lesson).toBeNull()
+  // Dropped at the far end of its swing: down it goes.
+  while (view.show!.phase === 'play') { if (act.ready && Math.abs(hangingX(act) - act.topX) > 0.7) view.input({ kind: 'down', x: 0 }); view.step(1 / 60) }
+  expect(last().lesson).toBeNull()
+  run(view, 3)
+  expect(last().lesson).toBe('wait')
+  view.dispose()
+}, 60_000)
+
+it('answers a tap after the act is passed: first the stars, then back to the costumes', async () => {
+  const { view, last } = await open(twoLeft)
+  await enter(view, 'chairs', last)
+  pass(view)
+  // The last hurried taps of the act itself change nothing.
+  view.input({ kind: 'down', x: 0 }); run(view, 0.5)
+  expect(last().over).toBe(false)
+  run(view, 1); view.input({ kind: 'down', x: 0 }); run(view, 0.1)
+  expect(last().over).toBe(true)
+  view.input({ kind: 'down', x: 0 }); run(view, 0.1)
+  expect(last()).toMatchObject({ place: 'ring', over: true })
+  run(view, 1); view.input({ kind: 'down', x: 0 }); run(view, 4)
+  expect(last()).toMatchObject({ place: 'wings', over: false })
+  view.dispose()
+}, 60_000)
+
+it('keeps the hall dark round the act, and never as bright as the performer', async () => {
+  const { stage: s } = { stage: makeStage(noEngine() as never, false) }
+  s.through('ring', () => {}, () => {})
+  const sun = () => { s.scene.onBeforeRenderingGroupObservable.notifyObservers({ renderingGroupId: 0 } as never); return (s.scene.getLightByName('house sun') as DirectionalLight).diffuse.r / 1.074 }
+  const settle = (mood: 'watch' | 'clap' | 'hush' | 'burst') => { s.setMood(mood); for (let i = 0; i < 240; i++) s.update(1 / 60); return sun() }
+  const [watch, clap, hush, burst] = [settle('watch'), settle('clap'), settle('hush'), settle('burst')]
+  expect(watch).toBeLessThan(0.08); expect(clap).toBeLessThan(0.1)
+  expect(hush).toBeLessThan(watch)
+  // The burst still lifts the whole house, though not into daylight.
+  expect(burst).toBeGreaterThan(watch * 2); expect(burst).toBeLessThan(0.35)
+  s.scene.dispose()
 }, 60_000)
 
 it('stands still in a break and counts three beats before it goes on', async () => {
@@ -117,26 +169,25 @@ it('lets go of everything when it closes, even while an act is still being made'
   expect(sound.dispose).toHaveBeenCalledTimes(1)
 }, 60_000)
 
-const firstNight: CircusSave = { stars: { juggling: 1, plates: 2, chairs: 3 } }
+const firstNight: CircusSave = { stars: { juggling: 1, plates: 2, chairs: 3 } }, twoLeft: CircusSave = { stars: { juggling: 1, plates: 1 } }
 
-it('keeps the second rack dark until every act of the first night is passed', async () => {
-  const { view, last } = await open({ stars: { juggling: 3, plates: 3 } })
+it('shows nothing ahead: black shapes on the rack until the act before is passed, and no second rack until the first is done', async () => {
+  const { view, last } = await open({ stars: { juggling: 3 } })
+  const cloth = (id: string) => (view.scene.meshes.find((mesh) => mesh.name === 'hung ' + id)!.material as StandardMaterial).diffuseColor
+  const rackOf = (id: string) => view.scene.meshes.find((mesh) => mesh.name === 'hung ' + id)!.isEnabled()
   expect(last()).toMatchObject({ night: 0, open: 1 })
-  view.turn(-1)
+  for (const id of ['juggling', 'plates']) expect(cloth(id).r).toBe(1)
+  expect(cloth('chairs').r + cloth('chairs').g + cloth('chairs').b).toBeLessThan(0.3)
+  expect([rackOf('chairs'), rackOf('rope')]).toEqual([true, false])
+  view.turn(1); view.turn(-1)
   expect(last().night).toBe(0)
-  view.turn(1)
-  expect(last().night).toBe(1)
-  expect(view.spots().map(({ id }) => id)).toEqual(['rope', 'spinning', 'hats'])
-  view.choose('rope')
-  run(view, 3)
-  expect(last().place).toBe('wings')
-  view.turn(1)
-  expect(last().night).toBe(1)
+  for (const id of ['chairs', 'rope'] as const) { view.choose(id); run(view, 3); expect(last().place).toBe('wings') }
+  await enter(view, 'plates', last)
   view.dispose()
 }, 60_000)
 
 it('stands before the second rack for a save that has passed the first night, and puts on each of its acts', async () => {
-  const { view, last } = await open(firstNight)
+  const { view, last } = await open({ stars: { ...firstNight.stars, rope: 1, spinning: 1 } })
   expect(last()).toMatchObject({ night: 1, open: 2 })
   const [left, middle, right] = view.spots()
   expect(left.x).toBeLessThan(middle.x)
@@ -165,9 +216,25 @@ it('goes over to the second rack by itself when the first night has just been pa
   view.dispose()
 }, 60_000)
 
+it('puts the hand on the very plate that calls', async () => {
+  const { view, last, seen } = await open({ stars: { ...firstNight.stars, rope: 1 } })
+  await enter(view, 'spinning', last)
+  const act = view.show!.act as Spinning
+  for (let i = 0; i < 600 && !act.plates.some(({ asks }) => asks); i++) view.step(1 / 60)
+  view.step(1 / 60)
+  expect(last().lesson).toBe('here')
+  view.input({ kind: 'down', x: last().spot!.x * 2 - 1 })
+  view.step(1 / 60); view.step(1 / 60)
+  expect(view.show!.bulbs).toBe(1)
+  expect(last()).toMatchObject({ lesson: null, spot: null })
+  // The page is told when the hand moves, not in every frame.
+  expect(seen.length).toBeLessThan(12)
+  view.dispose()
+}, 60_000)
+
 it('lifts the very hat that is touched, upright and lying', async () => {
   for (const [width, height] of [[390, 844], [844, 390]]) {
-    const { view, last } = await open(firstNight, { makeEngine: () => noEngine(width, height) })
+    const { view, last } = await open({ stars: { ...firstNight.stars, rope: 1, spinning: 1 } }, { makeEngine: () => noEngine(width, height) })
     await enter(view, 'hats', last)
     const act = view.show!.act as Hats
     for (let i = 0; i < 600 && act.stage !== 'choose'; i++) view.step(1 / 60)

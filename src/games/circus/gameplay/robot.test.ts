@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createChairs, hangingX, nearWidth, swayOf } from './chairs'
+import { createChairs, hangingX, nearWidth } from './chairs'
 import { createHats, hatX } from './hats'
 import { createJuggling, nextBall } from './juggling'
 import { createPlates } from './plates'
 import { createRope } from './rope'
 import { createShow, inputShow, stepShow, type Act, type Input, type Show } from './show'
-import { createSpinning, reelFrom, slotX, wobbleAt } from './spinning'
+import { createSpinning, slotX } from './spinning'
 
 /** Plays a whole act; whatever the player decides reaches the act a tenth of a second later. */
 function perform<A extends Act>(act: A, decide: (s: Show<A>, send: (x: number, kind?: Input['kind']) => void) => void) {
@@ -51,14 +51,6 @@ describe('a player who is a tenth of a second late', () => {
     let sent = 0, before = 0
     const { s, time } = perform(createChairs(), (show, send) => {
       const { act } = show, x = hangingX(act) - act.topX
-      if (show.part === 'breath') {
-        if (Math.abs(swayOf(act)) < 0.004 && Math.abs(before) < 0.004 && act.clock > 1 && act.clock - sent > 0.5) {
-          sent = act.clock
-          send(0)
-        }
-        before = swayOf(act)
-        return
-      }
       if (sent > act.clock) sent = 0
       // Moving inwards and nearly there.
       if (act.ready && Math.abs(x) < nearWidth * 0.6 && Math.abs(x) < Math.abs(before) && act.clock - sent > 0.5) {
@@ -68,7 +60,7 @@ describe('a player who is a tenth of a second late', () => {
       before = x
     })
     expect([s.phase, s.falls <= 2]).toEqual(['won', true])
-    expect(time).toBeGreaterThan(25)
+    expect(time).toBeGreaterThan(20)
     expect(time).toBeLessThan(90)
   })
 
@@ -83,27 +75,18 @@ describe('a player who is a tenth of a second late', () => {
 
   it('passes the plates on their sticks', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      // A stroke takes a hand a third of a second, there and back to the next one.
+      // Seen, and touched half a second later; a hand needs a moment from one plate to the next.
       let busy = 0, clock = 0
-      const { s, time } = perform(createSpinning(seed), ({ act, part }, send) => {
+      const { s, time } = perform(createSpinning(seed), ({ act }, send) => {
         if (act.clock < clock) busy = 0
         clock = act.clock
-        if (act.clock < busy) return
-        if (part === 'breath') {
-          if (act.clock < reelFrom + 0.3) return
-          send(-1.05, 'down')
-          for (let x = -1; x <= 1.06; x += 0.05) send(x, 'move')
-          busy = 1e9
-          return
-        }
-        const plate = act.plates.reduce((a, b) => b.spin * b.life < a.spin * a.life ? b : a)
-        if (plate.spin > wobbleAt) return
-        const x = slotX(plate.slot)
-        send(x - 0.08, 'down'); send(x + 0.08, 'move'); send(x + 0.08, 'up')
+        const plate = act.plates.filter(({ asks }) => asks).sort((a, b) => a.left - b.left)[0]
+        if (!plate || act.clock < busy || plate.left > 0.85) return
+        send(slotX(plate.slot))
         busy = act.clock + 0.35
       })
       expect([seed, s.phase, s.falls <= 2]).toEqual([seed, 'won', true])
-      expect(time).toBeGreaterThan(30)
+      expect(time).toBeGreaterThan(22)
       expect(time).toBeLessThan(90)
     }
   })

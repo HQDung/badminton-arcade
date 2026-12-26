@@ -4,14 +4,14 @@ import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Appearance } from '../../../characterAppearance'
 import { flatWorld } from '../../../flatTone'
-import { createChairs } from '../gameplay/chairs'
+import { createChairs, overTower, type Chairs } from '../gameplay/chairs'
 import { createHats, type Hats } from '../gameplay/hats'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
 import { createPlates } from '../gameplay/plates'
 import { createRope } from '../gameplay/rope'
 import { createShow, inputShow, starsOf, stepShow, type Act, type Input, type Show } from '../gameplay/show'
 import { createSpinning } from '../gameplay/spinning'
-import { nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
+import { isOpen, nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
 import { makeChairs } from './acts/chairs'
 import { makeHats } from './acts/hats'
 import { makeJuggling } from './acts/juggling'
@@ -30,7 +30,8 @@ export type Seen = {
   place: 'wings' | 'ring' | 'between'
   act: ActId | null
   /** Set once the stars are out and one may go on. */ over: boolean
-  /** The first thing to do, shown by a hand until it has been done. */ lesson: 'left' | 'right' | 'drag' | 'tap' | 'swipe' | 'pick' | null
+  /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | null
+  /** Where the hand lies on the screen, 0 to 1 from the left and the top, for a thing that is touched where it is seen. */ spot: { x: number; y: number } | null
   /** Drum beats left before the act goes on after a break. */ count: number
   /** The rack they stand before, from 0, and how many racks are open. */ night: number
   open: number
@@ -78,7 +79,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let save = options.save, gone = false, paused = false
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; show: Show } | null = null
-  let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0
+  let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0
   let seen: Seen | null = null
 
   const ready = (async () => {
@@ -93,19 +94,23 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   })()
 
   function lessonOf(): Seen['lesson'] {
-    if (place !== 'ring' || !act || act.show.phase !== 'play' || act.show.part !== 'learn' || act.show.bulbs > 0 || count) return null
-    if (act.id === 'chairs') return 'tap'
+    if (place !== 'ring' || !act || act.show.phase !== 'play' || count) return null
+    const { part, bulbs } = act.show
+    // The right moment, and the plate that calls, take more than one to learn.
+    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || act.id === 'chairs' || act.id === 'spinning'))) return null
+    if (act.id === 'chairs') return overTower(act.show.act as Chairs) ? 'tap' : 'wait'
     if (act.id === 'plates' || act.id === 'rope') return 'drag'
-    if (act.id === 'spinning') return 'swipe'
+    if (act.id === 'spinning') return act.view.points?.(act.show) ? 'here' : null
     if (act.id === 'hats') return (act.show.act as Hats).stage === 'choose' ? 'pick' : null
     const next = nextBall(act.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
   }
   /** Tells the page only what is new. */
   function tell() {
-    const lesson = lessonOf(), id = act?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1
-    if (seen && seen.place === place && seen.act === id && seen.over === over && seen.lesson === lesson && seen.count === count && seen.night === night && seen.open === open) return
-    seen = { place, act: id, over, lesson, count, night, open }
+    const lesson = lessonOf(), there = lesson === 'here' ? act!.view.points!(act!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
+    const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = act?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1
+    if (seen && seen.place === place && seen.act === id && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open) return
+    seen = { place, act: id, over, lesson, spot: at && { x, y }, count, night, open }
     options.onSeen(seen)
   }
 
@@ -114,6 +119,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     act.show = createShow(rules[act.id]())
     told = applause = still = belled = knocks = 0
     over = false
+    stuck = -1
     stage.setMood('watch'); sound.mood('watch'); stage.setBulbs(0); stage.showStars(0); stage.stepBack(0)
   }
 
@@ -127,7 +133,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       if (beat === 'good' || beat === 'near' || beat === 'bulb' || beat === 'hush') sound.knock(knocks++)
       if (beat === 'bulb') { applause = 2.2; sound.cheer() }
       if (beat === 'near') { stage.gasp(); sound.gasp() }
-      if (beat === 'fall') { stage.gasp(); sound.gasp(); sound.tumble(id); applause = knocks = 0 }
+      if (beat === 'fall') { stage.gasp(); sound.gasp(); sound.tumble(id); applause = knocks = 0; stuck = show.bulbs }
       if (beat === 'won') {
         still = 0.12
         options.onPassed(id, starsOf(show.falls))
@@ -143,7 +149,20 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     const earned = starsOf(show.falls)
     if (belled === 0 && show.at >= 2.5) stage.showStars(earned)
     if (belled < 3 && show.at >= 2.5 + belled * 0.32) { if (belled < earned) sound.star(belled); belled++ }
-    if (show.at >= 4) over = true
+    if (show.at >= 4) finish()
+  }
+  function finish() {
+    if (over || !act) return
+    const earned = starsOf(act.show.falls)
+    if (belled === 0) { stage.showStars(earned); sound.star(earned - 1) }
+    belled = 3
+    over = true
+    overAt = act.show.at
+  }
+  /** A tap once all is done: it brings the stars out, and the next one leads back to the costumes. Neither takes the hurried last tap of the act. */
+  function goOn() {
+    if (!over && act!.show.at > 1.2) finish()
+    else if (over && act!.show.at > overAt + 0.7) home()
   }
 
   function step(seconds: number) {
@@ -164,6 +183,19 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     tell()
   }
   const between = () => { place = 'between'; tell() }
+  function home() {
+    if (place !== 'ring') return
+    count = 0
+    between()
+    sound.mood('watch')
+    const open = wings!.open
+    stage.through('wings', () => { act?.view.dispose(); act = null; over = false; stage.setMood('watch'); wings?.setStars(save) }, () => {
+      place = 'wings'
+      // A rack that has just lit up is the place to go.
+      if (wings!.open > open) wings!.go(wings!.open - 1)
+      tell()
+    })
+  }
 
   let last = performance.now()
   function frame() {
@@ -186,7 +218,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     get show() { return act?.show ?? null },
     spots() { return wings?.spots(canvas.clientWidth || 1, canvas.clientHeight || 1) ?? [] },
     choose(id) {
-      if (place !== 'wings' || !back || !wings || nights.findIndex((acts) => (acts as readonly ActId[]).includes(id)) >= wings.open) return
+      if (place !== 'wings' || !back || !wings || nights.findIndex((acts) => (acts as readonly ActId[]).includes(id)) >= wings.open || !isOpen(save, id)) return
       sound.unlock()
       between()
       const room = wings
@@ -206,7 +238,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     },
     turn(way) {
       const next = (wings?.night ?? 0) + way
-      if (place !== 'wings' || !wings || !nights[next]) return
+      if (place !== 'wings' || !wings || !nights[next] || next >= wings.open) return
       wings.go(next)
       sound.knock(2)
       tell()
@@ -216,22 +248,11 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       between()
       stage.through('ring', begin, () => { place = 'ring'; tell() })
     },
-    home() {
-      if (place !== 'ring') return
-      count = 0
-      between()
-      sound.mood('watch')
-      const open = wings!.open
-      stage.through('wings', () => { act?.view.dispose(); act = null; over = false; stage.setMood('watch'); wings?.setStars(save) }, () => {
-        place = 'wings'
-        // A rack that has just lit up is the place to go.
-        if (wings!.open > open) wings!.go(wings!.open - 1)
-        tell()
-      })
-    },
+    home,
     input(i) {
       if (i.kind === 'down') sound.unlock()
       if (place !== 'ring' || !act || paused || count) return
+      if (act.show.phase === 'won') { if (i.kind === 'down') goOn(); return }
       // Things that are touched where they are seen take the finger in the act's own measure.
       const { half } = act.view
       inputShow(act.show, half && i.kind !== 'key' ? { kind: i.kind, x: stage.metresAt(i.x) / half } : i)

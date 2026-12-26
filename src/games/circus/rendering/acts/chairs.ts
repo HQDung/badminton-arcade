@@ -25,8 +25,11 @@ export async function makeChairs(back: Backstage): Promise<ActView> {
     bar(gold, [[0, 1.02, -0.2, 0.016], [0.05, 0.96, -0.21, 0.016], [0.04, 0.9, -0.22, 0.016], [-0.02, 0.88, -0.22, 0.014]], { sides: 8 }), pebble(gold, 0, 1.04, -0.2, 0.06, 0.08, 0.06),
   ], 0, 0, 0, white)
   rope.parent = root
+  // A strip of light one metre high, soft at both sides.
+  const strip = [[-0.24, 0, 0], [0, 0, 1], [0.24, 0, 0], [-0.24, 1, 0], [0, 1, 0.8], [0.24, 1, 0]] as const, joined = [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]
+  const line = stage.light('#fff1d0', strip, joined, root), hit = stage.light(gold, strip, joined, root)
   stage.keepLit([...root.getChildMeshes()])
-  const s: ChairsScene = { stage, who, tower, chairs, rope, time: 0, tilt: 0, aside: 0, height: 0, x: 0, was: 'play', lostX: 0, lostY: 0, lostSpeed: 0, ropeUp: 0, flip: 0, crown: who.overHead(0.24) }
+  const s: ChairsScene = { stage, who, tower, chairs, rope, line, hit, shone: 0, time: 0, tilt: 0, aside: 0, height: 0, x: 0, was: 'play', lostX: 0, lostY: 0, lostSpeed: 0, ropeUp: 0, flip: 0, crown: who.overHead(0.24) }
   return {
     who, root, width: 5.6,
     hues: ['#ffe3a0', '#ffd45c', '#fff1d0', '#ffb35c', '#ffe3a0', '#ffd45c'],

@@ -1,115 +1,118 @@
-// Plates on their sticks: each one slows down, wobbles and falls. A stroke across one that
-// wobbles spins it up; one that still turns well does not take it. At the end all seven
-// wobble together and want one unbroken line.
+// Plates on their sticks. One of them slows down and calls: a lamp falls on it and a ring closes
+// round it. A tap on it spins it up again and lights a bulb. At the end all seven call, one after
+// the other, and want the same tap.
 import type { Act, Input, Part } from './show'
 
 export type SpunPlate = {
   slot: number
-  /** 1 at full speed, wobbling under `wobbleAt`, off the stick at 0. */ spin: number
-  /** Seconds from full speed to the fall. */ life: number
-  /** Seconds it still reels after a push it did not need. */ wild: number
+  asks: boolean
+  /** The time it still has while it calls, from 1 to 0, when it falls. */ left: number
+  /** Seconds from the call to the fall. */ time: number
+  /** Seconds it still shakes after a tap it did not need. */ wild: number
 }
 export type Spinning = Act & {
   clock: number
   part: Part
   plates: SpunPlate[]
-  /** The slots the finger has gone through in the one long line of the end. */ stroke: number[]
-  /** The slot that was touched last, and when. */ touched: number
+  /** The slot that was touched last or that the keys went to, and when it was spun. */ touched: number
   touchedAt: number
   lost: number | null
 }
 
-export const slots = 7, wobbleAt = 0.4
+export const slots = 7
 /** Where a stick stands, from -1 to 1. */
 export const slotX = (slot: number) => (slot - 3) / 3
-export const reelFrom = 2.2, reelTime = 3.2
-const enough = 0.6, wildTime = 1.2, least = 0.1, beside = 0.06
+const fingerWide = 0.3, wildTime = 0.6, hush = 1.6, rolling = 0.65
 /** The middle ones first, so that a few of them stand apart. */
 const order = [3, 1, 5, 6, 0, 4, 2]
 const plenty = (part: Part, bulbs: number) => part === 'learn' ? 3 : part === 'breath' ? slots : Math.min(6, 4 + Math.floor((bulbs - 3) / 2))
-const savesPerBulb = 4
+/** Late in the act a second plate calls before the first is helped. */
+const atOnce = (part: Part, bulbs: number) => part === 'breath' ? slots : bulbs < 6 ? 1 : 2
 
 export function createSpinning(seed = 1): Spinning {
-  let ease = 1, bulbs = 0, saves = 0, n = 0, from = 0, last = 0, down = false, spent = false
-  const struck: number[] = []
+  let ease = 1, bulbs = 0, n = 0, next = 0, before = -1, saved = 0
+  const taps: number[] = []
   const chance = () => { const v = Math.sin((seed * 3.77 + ++n) * 127.1) * 43758.5453; return v - Math.floor(v) }
-  const lifeNow = () => (act.part === 'learn' ? 9 : Math.max(6.5, act.plates.length * 1.7)) * (0.86 + chance() * 0.3) * ease
+  const calm = (slot: number): SpunPlate => ({ slot, asks: false, left: 1, time: 1, wild: 0 })
   const act: Spinning = {
-    clock: 0, part: 'learn', plates: [], stroke: [], touched: -1, touchedAt: 0, lost: null,
+    clock: 0, part: 'learn', plates: [], touched: -1, touchedAt: -9, lost: null,
     begin(part: Part, easier, lit) {
-      Object.assign(act, { clock: 0, part, stroke: [], touched: -1, touchedAt: 0, lost: null })
+      Object.assign(act, { clock: 0, part, touched: -1, touchedAt: -9, lost: null })
       ease = easier
       bulbs = lit
-      saves = 0
-      down = spent = false
-      struck.length = 0
-      const many = plenty(part, bulbs)
-      act.plates = order.slice(0, many).map((slot, i) => ({ slot, spin: part === 'breath' ? 1 : 0.6 + 0.4 * i / (many - 1), life: 1, wild: 0 }))
-      for (const plate of act.plates) plate.life = lifeNow()
+      saved = 0
+      before = -1
+      next = part === 'breath' ? hush : 1
+      taps.length = 0
+      act.plates = order.slice(0, plenty(part, bulbs)).map(calm)
     },
     input({ kind, x }: Input) {
-      if (kind === 'down') { down = true; spent = false; from = last = x; act.stroke = [] }
-      if (kind === 'up') { down = false; act.stroke = [] }
-      if (kind !== 'move' || !down) return
-      if (act.part === 'breath') {
-        if (act.clock >= reelFrom) for (const { slot } of act.plates) {
-          const at = slotX(slot)
-          if (at >= Math.min(last, x) - 0.03 && at <= Math.max(last, x) + 0.03 && !act.stroke.includes(slot)) { act.stroke.push(slot); touch(slot) }
-        }
-        last = x
+      if (kind === 'key' && x) {
+        // From plate to plate; the first press starts from the middle.
+        const from = act.touched < 0 ? 3 : act.touched
+        let to = -1
+        for (const { slot } of act.plates) if ((slot - from) * x > 0 && (to < 0 || Math.abs(slot - from) < Math.abs(to - from))) to = slot
+        if (to >= 0) { act.touched = to; act.touchedAt = -9 }
         return
       }
-      // One stroke, one plate: the first it comes across.
-      if (spent || Math.abs(x - from) < least) return
-      const way = Math.sign(x - from)
-      let first = -1, near = Infinity
-      for (const { slot } of act.plates) {
-        const ahead = (slotX(slot) - from) * way
-        if (ahead >= -beside && ahead <= Math.abs(x - from) + beside && ahead < near) { near = ahead; first = slot }
-      }
-      if (first < 0) return
-      spent = true
-      struck.push(first)
+      if (kind === 'key') { taps.push(act.touched < 0 ? 3 : act.touched); return }
+      if (kind !== 'down') return
+      let near = fingerWide, at = -1
+      for (const { slot } of act.plates) if (Math.abs(slotX(slot) - x) < near) { near = Math.abs(slotX(slot) - x); at = slot }
+      if (at >= 0) taps.push(at)
     },
     step(seconds, tell) {
       act.clock += seconds
-      if (act.part === 'breath') {
-        const left = 1 - Math.max(0, act.clock - reelFrom) / (reelTime * ease)
-        for (const plate of act.plates) plate.spin = act.clock < reelFrom ? 1 : act.stroke.includes(plate.slot) ? 0.9 : wobbleAt * Math.max(0, left)
-        if (act.stroke.length === slots) { tell('won'); return }
-        if (left <= 0) fall(act.plates.find(({ slot }) => !act.stroke.includes(slot))!.slot, tell)
-        return
-      }
-      while (struck.length) {
-        const plate = act.plates.find(({ slot }) => slot === struck[0])
-        struck.shift()
+      while (taps.length) {
+        const slot = taps.shift(), plate = act.plates.find((one) => one.slot === slot)
         if (!plate) continue
-        touch(plate.slot)
-        if (plate.wild > 0) { fall(plate.slot, tell); return }
-        if (plate.spin > enough) {
-          if (act.part === 'learn') continue
+        act.touched = plate.slot
+        act.touchedAt = act.clock
+        if (!plate.asks) {
+          // While they learn it, and while nothing calls, a wrong tap is only a tap.
+          if (act.part === 'learn' || !act.plates.some(({ asks }) => asks)) continue
           plate.wild = wildTime
+          for (const one of act.plates) if (one.asks) one.left -= 0.28
           tell('near')
           continue
         }
-        plate.spin = 1
-        plate.life = lifeNow()
+        plate.asks = false
+        plate.left = 1
+        saved++
         tell('good')
-        if (++saves < (act.part === 'learn' ? 1 : savesPerBulb)) continue
-        saves = 0
+        if (act.part === 'breath') { if (saved === slots) { tell('won'); return } continue }
         bulbs++
+        next = Math.max(next, act.clock + (act.part === 'learn' ? 1.3 : bulbs < 6 ? 1.4 : 1))
         tell('bulb')
-        if (act.part === 'rush' && act.plates.length < Math.min(6, plenty('rush', bulbs))) act.plates.push({ slot: order[act.plates.length], spin: 1, life: lifeNow(), wild: 0 })
+        if (act.part === 'rush' && act.plates.length < plenty('rush', bulbs)) act.plates.push(calm(order[act.plates.length]))
       }
+      if (act.clock >= next) call()
       for (const plate of act.plates) {
-        plate.spin -= seconds / plate.life
         plate.wild = Math.max(0, plate.wild - seconds)
-        if (plate.spin <= 0) { fall(plate.slot, tell); return }
+        if (!plate.asks) continue
+        plate.left -= seconds / plate.time
+        if (plate.left <= 0) { act.lost = plate.slot; tell('miss'); return }
       }
     },
   }
-  function touch(slot: number) { act.touched = slot; act.touchedAt = act.clock }
-  function fall(slot: number, tell: (told: 'miss') => void) { act.lost = slot; tell('miss') }
+  function call() {
+    const rest = act.plates.filter(({ asks, slot }) => !asks && slot !== before)
+    let plate: SpunPlate | undefined
+    if (act.part === 'breath') {
+      // From left to right, each of them once.
+      if (before < slots - 1) plate = act.plates.find(({ slot }) => slot === before + 1)
+      next = act.clock + rolling
+    } else {
+      if (act.plates.length - act.plates.filter(({ asks }) => !asks).length >= atOnce(act.part, bulbs)) return
+      plate = rest[Math.floor(chance() * rest.length)]
+      next = act.clock + 1.2
+    }
+    if (!plate) return
+    before = plate.slot
+    plate.asks = true
+    plate.left = 1
+    plate.time = (act.part === 'learn' ? 5 : act.part === 'breath' ? 3 : 3.4 - 0.2 * (bulbs - 3)) * ease
+  }
   act.begin('learn', 1, 0)
   return act
 }

@@ -126,7 +126,9 @@ export function writePaper(paper: Paper, seconds: number) {
 
 const near = (value: number, to: number, seconds: number, speed: number) => value + (to - value) * (1 - Math.exp(-seconds * speed))
 const ease = (v: number) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t) }
-const levelOf = (mood: Mood) => mood === 'watch' ? 0.6 : mood === 'clap' ? 0.72 : mood === 'hush' ? 0.055 : 1
+const levelOf = (mood: Mood) => mood === 'watch' ? 0.04 : mood === 'clap' ? 0.055 : mood === 'hush' ? 0.018 : 0.2
+/** The hall lies in the dark and only the lamps draw in it: whoever acts must be the brightest thing to see. */
+const night = [0.92, 0.8, 1.35]
 const way = new Vector3()
 
 export function stepStage(s: StageState, seconds: number) {
@@ -155,7 +157,8 @@ function stepRing(s: StageState, seconds: number) {
   s.house[0] = s.level * (1 + tint * Math.sin(hue))
   s.house[1] = s.level * (1 - tint * 0.6 + tint * 0.5 * Math.sin(hue + 2.1))
   s.house[2] = s.level * (1 + tint * Math.sin(hue + 4.2))
-  for (let i = 0; i < 3; i++) s.house[i] *= s.tint[i]
+  // The dark is a cool plum, so that the warm light on whoever acts stands out from it.
+  for (let i = 0; i < 3; i++) s.house[i] *= s.tint[i] * night[i]
   for (let i = 0; i < s.crowds.length; i++) {
     const { crowd, meshes } = s.crowds[i]
     writeCrowd(crowd, mind)
@@ -176,8 +179,8 @@ function stepRing(s: StageState, seconds: number) {
   const long = way.length()
   spot.rotation.set(-Math.asin(way.z / long), 0, Math.atan2(way.x, -way.y))
   spotCone.scaling.set(1.45, long * 1.28, 1.45)
-  s.spotLight.alpha = 0.2 + 0.42 * mind.hush
-  s.spotPool.alpha = 0.3 + 0.45 * mind.hush
+  s.spotLight.alpha = 0.34 + 0.24 * mind.hush
+  s.spotPool.alpha = 0.6 + 0.15 * mind.hush
   spotDisc.position.x = aimed.x * 1.2
   for (let i = 0; i < s.bulbs.length; i++) {
     const bulb = s.bulbs[i]
