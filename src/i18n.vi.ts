@@ -1216,7 +1216,7 @@ export const vi: Copy = {
       pinBoard: 'Bảng tin',
       whole: 'Toàn bản đồ', closer: 'Phóng to', further: 'Thu nhỏ',
       metres: (distance: number) => `${distance} m`,
-      places: { court: 'Sân cầu lông', ship: 'Boong tàu', fish: 'Câu cá', gate: 'Cổng Bên Kia' },
+      places: { court: 'Sân cầu lông', ship: 'Boong tàu', fish: 'Câu cá', gate: 'Cổng Zombie' },
       short: { race: 'Đua xe lăn', 'khu-dan-cu': 'Khu dân cư', pho: 'Phở', nursing: 'Dưỡng lão', court: 'Sân cầu', ship: 'Tàu', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Rạp Xiếc', casilo: 'Casilô' },
     },
     awake: 'Tỉnh táo',

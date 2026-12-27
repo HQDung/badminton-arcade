@@ -1279,7 +1279,7 @@ const en = {
       pinBoard: 'Notice board',
       whole: 'Whole map', closer: 'Zoom in', further: 'Zoom out',
       metres: (distance: number) => `${distance} m`,
-      places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing', gate: 'The Other Gate' },
+      places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing', gate: 'Zombie Gate' },
       // Shorter names for under the pictures, where neighbours are close.
       short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Circus', casilo: 'Casilô' } as Partial<Record<string, string>>,
     },
