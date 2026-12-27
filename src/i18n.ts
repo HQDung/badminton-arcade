@@ -120,7 +120,7 @@ const en = {
   },
   // Guarding the house in the other world. Read out; hardly any of it is on screen.
   house: {
-    acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends' },
+    acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends', pour: 'Pour out the broth' },
     actions: 'What you can do here',
     drop: 'Put away',
     start: 'Start',
@@ -138,6 +138,9 @@ const en = {
     reach: (m: string) => `Reaches ${m} metres`,
     rest: (s: string) => `Ready again after ${s} seconds`,
     places: { gate: 'Gate', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
+    street: { gate: 'Gate', left: 'Left alley', right: 'Right alley', hall: 'Side alley' },
+    streetMap: 'Map of the pho street',
+    streetName: 'Pho street',
     taken: (name: string) => `${name}, taken`,
     city: 'City',
     home: 'House',

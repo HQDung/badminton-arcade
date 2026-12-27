@@ -27,12 +27,12 @@ it('shows each zombie by its head, on a plain ground', async () => {
   await act(async () => root.render(<OverAtlas player={{ x: otherX, z: -20 }} spots={fight} onGo={vi.fn()} text={copyFor.vi} />))
   expect(host.querySelectorAll('.over-atlas-foe .over-atlas-head')).toHaveLength(2)
   // Walls, ways and water; the benches, beds, lamps and furniture would only hide who is about.
-  expect(overScenery.match(/<(rect|circle|path|polyline|ellipse)\b/g)!.length).toBeLessThan(120)
+  expect(overScenery[1].match(/<(rect|circle|path|polyline|ellipse)\b/g)!.length).toBeLessThan(120)
 })
 
 it('shows every place and where one is, names only the one picked, and walks there', async () => {
   await show(quiet)
-  expect(host.querySelectorAll('.city-atlas-place')).toHaveLength(overPlaces.length)
+  expect(host.querySelectorAll('.city-atlas-place')).toHaveLength(overPlaces().length)
   expect(host.querySelectorAll('.city-atlas-me')).toHaveLength(1)
   for (const place of host.querySelectorAll('.city-atlas-place')) expect(place.getAttribute('aria-label')).toBeTruthy()
   // Quiet: nothing calls, one is shown the nearest place, the gate one stands by.
@@ -42,7 +42,7 @@ it('shows every place and where one is, names only the one picked, and walks the
   expect(host.querySelectorAll('.city-atlas-name')).toHaveLength(1)
   expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Làn giữa')
   await click('.city-atlas-go')
-  expect(onGo).toHaveBeenCalledWith(overPlaces.find(({ id }) => id === 'hall')!.to, undefined)
+  expect(onGo).toHaveBeenCalledWith(overPlaces().find(({ id }) => id === 'hall')!.to, undefined)
 })
 
 it('shows who stands guard, who is coming and which places were taken', async () => {

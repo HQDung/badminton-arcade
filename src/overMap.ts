@@ -1,7 +1,7 @@
 // The places shown on the map of the other world, and the sheet it is drawn on: the
 // house and its garden from above, 12.8 to the metre, lying the same way round as the
 // city map, so the gate is on top and the street below. No DOM or Babylon.
-import { areas, onOtherSide, otherGate, otherRoute, otherX, settleOver, type Area } from './otherSide'
+import { areas, mapNow, onOtherSide, otherGate, otherRoute, otherX, settleOver, type Area, type MapId } from './otherSide'
 import { sheetWindow } from './sheetWindow'
 import type { Point } from './walkmap'
 
@@ -30,11 +30,15 @@ function beside({ x, z }: Point, area: number): Point {
   }
   return { x, z }
 }
-export const overPlaces: readonly OverPlace[] = [
+const makePlaces = (): readonly OverPlace[] => [
   { id: 'gate', picture: 'gate', mark: onOverSheet({ x: otherX, z: -1 }), to: { x: otherGate.x, z: otherGate.z - 1.7 }, area: -1 },
   // Each lane is shown by its lamp, where it stands.
   ...areas.map(({ id, lamp }, area): OverPlace => ({ id, picture: 'over-lamp', mark: onOverSheet(lamp), to: beside(lamp, area), area })),
 ]
+
+const made: Partial<Record<MapId, readonly OverPlace[]>> = {}
+/** The places of the map that is laid out now. */
+export const overPlaces = () => made[mapNow()] ??= makePlaces()
 
 /** The way there, as it is walked and as it is drawn. */
 export const overWay = (from: Point, { to }: OverPlace): Point[] => [{ x: from.x, z: from.z }, ...otherRoute(from, to)]
@@ -42,7 +46,7 @@ export const wayLong = (way: readonly Point[]) => way.reduce((sum, p, i) => i ? 
 
 /** What the map opens on: the nearest place that was taken, else where one is. */
 export function firstOver(from: Point, dark: readonly number[]): OverPlaceId {
-  const lost = overPlaces.filter(({ area }) => dark.includes(area))
+  const lost = overPlaces().filter(({ area }) => dark.includes(area))
   const near = ({ to }: OverPlace) => onOtherSide(from.x) ? Math.hypot(from.x - to.x, from.z - to.z) : 0
-  return (lost.length ? lost : overPlaces).reduce((a, b) => near(b) < near(a) ? b : a).id
+  return (lost.length ? lost : overPlaces()).reduce((a, b) => near(b) < near(a) ? b : a).id
 }

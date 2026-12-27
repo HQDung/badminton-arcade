@@ -56,12 +56,13 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLan
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { bedSide, crossing, onOtherSide } from './otherSide'
+import { bedSide, crossing, mapNow, onOtherSide, useMap, type MapId } from './otherSide'
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
+import { postsOn, standOn, type Stood } from './games/zombie-door/save/doorSave'
 import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
 import { levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
@@ -313,7 +314,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let over: OtherStage | undefined
   let overAsked = false
   // The level that waits there, who stood where, and how many have been held.
-  let houseLevel = 1, houseKept: readonly Kept[] = [], houseHeld = 0
+  let houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
   // Seconds the view still turns to the street after a wave is started.
   let streetTurn = 0
   let racketAsked = false
@@ -325,8 +326,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       houseEvents?.view(view)
     },
     kept(kept) {
-      houseKept = kept
-      houseEvents?.kept(kept)
+      houseKept = standOn(houseKept, mapNow(), kept)
+      houseEvents?.kept([...houseKept])
     },
     happened(flags) {
       if (flags & news.rung) {
@@ -344,7 +345,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const houseMates = (level: number) => matesFor(friendsNow ?? emptyFriends(), level)
   function layLevel(level: number) {
     houseLevel = level
-    house.start(levels[level - 1] ?? levels[0], houseMates(level), houseKept, Math.floor(Math.random() * 2 ** 31))
+    const next = levels[level - 1] ?? levels[0], moved = house.guard && house.guard.level.map !== next.map
+    house.start(next, houseMates(level), postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
+    // Another map: from its own first place, with the gate behind one.
+    if (moved && overThere) {
+      stopWalking()
+      placePlayer(house.guard!.me)
+    }
+    layMap()
   }
   /** Over there the racket is in the hand, unless the hands carry somebody. */
   function holdRacket(goku = athlete.goku()?.active === true) {
@@ -1285,16 +1293,32 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     gloomApplied = -1
     applyCemeteryGloom(0)
   })
+  const mapOf = (level: number): MapId => (levels[level - 1] ?? levels[0]).map
+  /** Puts the map of the level that waits, or that is being held, beyond the gate. */
+  function layMap() {
+    const map = overThere && house.guard ? house.guard.level.map : mapOf(houseLevel)
+    useMap(map)
+    if (!over?.has(map)) return
+    over.lay(map)
+    air.of(map)
+    dirty = true
+  }
+  /** The next map too, so that whoever holds the last level of one walks straight on. */
+  function askMaps() {
+    if (!over) return
+    for (const map of [mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
+  }
   function askOver() {
     if (overAsked || !walkway || disposed || scene.isDisposed) return
     overAsked = true
     void import('./games/zombie-door/rendering/otherStage').then(async ({ raiseOtherStage }) => {
-      const stage = await raiseOtherStage(scene, geometry, slices(() => true))
+      const stage = await raiseOtherStage(scene, geometry, slices(() => true), mapOf(houseLevel))
       if (!stage) return
       await stage.warm()
       stage.setHeld(houseHeld)
       over = stage
-      dirty = true
+      layMap()
+      askMaps()
     }).catch((error) => {
       window.setTimeout(() => { overAsked = false }, 5000)
       reportArchitectureError(error)
@@ -1304,7 +1328,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function crossOver(x: number, z: number) {
     const { position } = player, out = crossing({ x, z }, position)
     if (!out) return
-    if (out.side === 'other' && !over) {
+    if (out.side === 'other' && !over?.has(mapOf(houseLevel))) {
       position.x = x
       position.z = z
       return
@@ -1964,11 +1988,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     },
     /** Which level waits in the other world, who stood where, and how many are held. */
-    setHouse(level: number, kept: readonly Kept[], held: number) {
+    setHouse(level: number, kept: readonly Stood[], held: number) {
       houseLevel = level
       houseKept = kept
       houseHeld = held
       over?.setHeld(held)
+      askMaps()
+      layMap()
       dirty = true
     },
     /** Lost: back in the city, in front of the gate. */
@@ -1984,9 +2010,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     /** To try a level again: straight to the bed. */
     enterHouse(level: number) {
       askOver()
-      if (!over) return false
-      placePlayer(bedSide)
+      if (!over?.has(mapOf(level))) return false
       houseLevel = level
+      layMap()
+      placePlayer(bedSide)
       keepSide()
       walkPose(0, false)
       detectLocation()
@@ -1995,8 +2022,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     /** Lays this level out now, for the visitor who is over there. */
     startLevel(level: number) {
-      layLevel(level)
-      dirty = true
+      const map = mapOf(level), lay = () => {
+        layLevel(level)
+        dirty = true
+      }
+      if (!over || over.has(map)) return lay()
+      // Asked for before its map stands: all at once now, a moment's wait.
+      void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
     guardDo: (): GuardAct | null => house.act(),
     guardPick: (id: ParkPlantId) => house.pick(id),

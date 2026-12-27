@@ -1,19 +1,23 @@
-// The air on the other side: green dusk and mist, and nothing of the city 400 metres off.
+// The air on the other side: dusk and haze, and nothing of the city 400 metres off.
 import type { Camera } from '@babylonjs/core/Cameras/camera'
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
 import type { Light } from '@babylonjs/core/Lights/light'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
+import type { MapId } from '../../../otherSide'
 
-export const mist = '#476f70'
+/** The dusk of one map: the haze and how thick it is, the light of its sky, and the sky from straight up (1) down to the land. */
+export type Air = { mist: string; thick: number; lamp: readonly [number, number, number]; sky: readonly (readonly [number, string])[] }
+export const airs: Record<MapId, Air> = {
+  1: { mist: '#476f70', thick: 0.021, lamp: [0.895, 0.911, 0.858], sky: [[1, '#0e1628'], [0.8, '#182a3c'], [0.58, '#2b4c58'], [0.4, '#476f70'], [-1, '#476f70']] },
+  2: { mist: '#d08a62', thick: 0.012, lamp: [1, 0.925, 0.84], sky: [[1, '#4a2747'], [0.8, '#74355a'], [0.55, '#a2455a'], [0.3, '#cf7258'], [0.14, '#d08a62'], [-1, '#d08a62']] },
+}
 export const seen = 160
-const thick = 0.021
-const lamp = new Color3(0.895, 0.911, 0.858)
 
 /** Swaps the scene's fog, sight and light; `set(false)` puts back what was there, or what `rebase` found since. */
 export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { sun: Light; ambient: HemisphericLight; rim: Light }) {
-  const fog = Color3.FromHexString(mist), kept = { fog: new Color3(), clear: new Color4(), thick: 0, far: 0 }
-  let on = false
+  const fog = Color3.FromHexString(airs[1].mist), lamp = new Color3(...airs[1].lamp), kept = { fog: new Color3(), clear: new Color4(), thick: 0, far: 0 }
+  let on = false, { thick } = airs[1]
   const hold = () => {
     kept.fog.copyFrom(scene.fogColor)
     kept.clear.copyFrom(scene.clearColor)
@@ -30,6 +34,13 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
   }
   return {
     get on() { return on },
+    /** Which map's air it is. */
+    of(map: MapId) {
+      fog.copyFrom(Color3.FromHexString(airs[map].mist))
+      lamp.copyFromFloats(...airs[map].lamp)
+      thick = airs[map].thick
+      if (on) lay()
+    },
     set(value: boolean) {
       if (value === on) return
       on = value

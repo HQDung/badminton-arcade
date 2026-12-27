@@ -3,8 +3,8 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { ParkPlantId } from '../../../friends'
-import { otherGate, otherGround, ways } from '../../../otherSide'
-import { armsLength, canStand, foeKinds, reachOf, restOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
+import { brothFlood, otherGate, otherGround, ways } from '../../../otherSide'
+import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
@@ -12,14 +12,15 @@ export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer }
 export type ZombieLayers = { body: Layer; head: Layer; weed: Layer; armL: Layer; armR: Layer; legL: Layer; legR: Layer }
 export type Bits = { x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; left: Float32Array; next: number; heavy: number; layer: Layer }
 export type GuardArt = {
+  hat: Layer; bucket: Layer
   all: Layer[]
   // What grows with the friends: how many of them there is room for, and how much of each layer every one takes.
   holds: number; crowd: { layer: Layer; per: number; extra: number }[]
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
-  zombies: { thuong: ZombieLayers; toc: ZombieLayers }
+  zombies: { thuong: ZombieLayers; toc: ZombieLayers; non: ZombieLayers; xo: ZombieLayers }
   // What says where to stand guard, who is coming from where, and who is ready.
   keep: Layer; shield: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
-  drop: Layer; free: Layer; taken: Layer; zone: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
+  drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
   was: Uint8Array; seenX: Float32Array; seenZ: Float32Array; walked: Float32Array; flying: Uint8Array
@@ -98,7 +99,8 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
   part(layers.head, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4 + (still ? 0.3 : 0), tilt, size)
-  if (foe.hp > foeKinds[foe.kind].hp / 2) part(layers.weed, zombieJoints.weed, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt + sway * 0.05, size)
+  if (foe.armor > 0) part(foe.kind === 'xo' ? art.bucket : art.hat, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt, size)
+  else if (foe.hp > foeKinds[foe.kind].hp / 2) part(layers.weed, zombieJoints.weed, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt + sway * 0.05, size)
   part(layers.armL, zombieJoints.armL, x, y, z, yaw, still ? -2.3 : -1.15 + sway * 0.06 - chew, 0, size)
   part(layers.armR, zombieJoints.armR, x, y, z, yaw, still ? -2.4 : -1.45 - sway * 0.06 - chew, 0, size)
   part(layers.legL, zombieJoints.legL, x, y, z, yaw, -0.42 * walk, 0, size)
@@ -222,6 +224,12 @@ function drawReady(art: GuardArt, g: Guard) {
 }
 
 /** The signs: the gate to keep, the ways they come by, and the way back when one gets through. */
+/** The broth over the street: it runs out from the cart at once and dries up at the end. */
+function drawBroth(art: GuardArt, g: Guard) {
+  const { left } = g.broth
+  if (left > 0) put(art.broth, brothFlood.x, 0.1, brothFlood.z, 0, 0, 0, brothFlood.wide * Math.min(1, art.reduced ? 1 : 0.25 + (brothLasts - left) * 1.6, 0.4 + left * 0.6))
+}
+
 function drawSigns(art: GuardArt, g: Guard) {
   if (g.phase !== 'calm' && g.phase !== 'wave') return
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
@@ -261,6 +269,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
     drawShots(art, g)
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g, i, dt)
     drawFires(art, g)
+    drawBroth(art, g)
     drawReady(art, g)
     drawSigns(art, g)
     drawCarried(art, g)

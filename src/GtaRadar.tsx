@@ -5,7 +5,7 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
-import { areas, emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
+import { areas, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, street } from './otherSide'
 import type { Rect } from './walkmap'
 import {
   cityStopPoint,
@@ -66,10 +66,11 @@ const radarWorldMarkup = { __html: radarWorld }
 // The other side of the old gate: the garden, the street, the house and its walls.
 const plate = (r: Rect, fill: string) => `<rect x="${r.x0.toFixed(1)}" y="${r.z0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.z1 - r.z0).toFixed(1)}" rx=".4" fill="${fill}"/>`
 const overLine = (way: readonly Point[]) => `<polyline points="${way.map(({ x, z }) => `${x},${z}`).join(' ')}" fill="none" stroke="#7d8784" stroke-width="2.4" stroke-linejoin="round"/>`
-const overWorldMarkup = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + ways.map(overLine).join('')
+const overWorldMarkup = { 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + layouts[1].ways.map(overLine).join('')
   + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
-  + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') }
+  + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') },
+  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 30.8, x1: otherX + 14, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') } }
 
 /** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
 function PlacesToHold({ dark, size }: { dark: readonly number[] | undefined; size: number }) {
@@ -228,9 +229,9 @@ export function GtaCityRadar({
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <rect x="0" y="0" width={w} height={h} fill={over ? "#2b4c48" : "#3ba3bd"} />
+            <rect x="0" y="0" width={w} height={h} fill={over ? mapNow() === 1 ? "#2b4c48" : "#6a4444" : "#3ba3bd"} />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
-              <g key={over ? 'over' : 'city'} dangerouslySetInnerHTML={over ? overWorldMarkup : radarWorldMarkup} />
+              <g key={over ? `over ${mapNow()}` : 'city'} dangerouslySetInnerHTML={over ? overWorldMarkup[mapNow()] : radarWorldMarkup} />
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline

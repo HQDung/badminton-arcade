@@ -1,6 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
-import { areas, bedSide, insideHouse, otherSolids, ways } from '../../../otherSide'
-import { downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
+import type { ParkPlantId } from '../../../friends'
+import { areas, bedSide, restful, otherSolids, ways } from '../../../otherSide'
+import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, wades, type Foe, type Guard, type Post, type Shot } from './guard'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -87,7 +88,14 @@ function ache(g: Guard, foe: Foe, amount: number) {
 }
 
 // Hurting one of a stuck bunch hurts the whole bunch, once.
-function hurt(g: Guard, foe: Foe, amount: number) {
+export function hurt(g: Guard, foe: Foe, amount: number, by?: ParkPlantId) {
+  if (foe.armor > 0 && (foe.kind === 'xo' || by === 'duaHau')) {
+    // Fire burns a bucket off; anything else only dents it.
+    foe.armor = by === 'ot' ? 0 : Math.max(0, foe.armor - amount)
+    foe.hurt = 0
+    g.news |= news.hit
+    return
+  }
   if (foe.linked <= 0) {
     ache(g, foe, amount)
     return
@@ -112,7 +120,9 @@ function send(g: Guard, dt: number) {
     const foe = g.foes[i]
     if (foe.on) continue
     foe.on = true
-    foe.kind = g.sent >= wave.size - wave.tough ? 'toc' : 'thuong'
+    const last = wave.size - wave.tough, buckets = last - (wave.bucket ?? 0)
+    foe.kind = g.sent >= last ? 'toc' : g.sent >= buckets ? 'xo' : g.sent >= buckets - (wave.hat ?? 0) ? 'non' : 'thuong'
+    foe.armor = armorOf[foe.kind]
     foe.hp = foeKinds[foe.kind].hp
     foe.way = g.order[nth]
     foe.side = g.sides[nth]
@@ -245,7 +255,7 @@ function hopOn(g: Guard, shot: Shot, dt: number) {
       shot.on = false
       return
     }
-    hurt(g, g.foes[next], 1)
+    hurt(g, g.foes[next], 1, shot.id)
     shot.met |= 1 << next
     shot.left--
   }
@@ -270,7 +280,7 @@ function stepShots(g: Guard, dt: number) {
       const hit = nearest(g, shot, 2.5)
       if (hit < 0) break
       shot.met |= 1 << hit
-      if (melon) hurt(g, g.foes[hit], 1)
+      if (melon) hurt(g, g.foes[hit], 1, shot.id)
       else g.foes[hit].linked = 5
     }
   }
@@ -287,6 +297,8 @@ function burn(g: Guard, dt: number) {
     for (let k = 0; k < g.foes.length; k++) {
       const foe = g.foes[k]
       if (!foe.on || away(fire.x, fire.z, foe.x, foe.z) > fire.wide) continue
+      // Fire takes a bucket off.
+      if (foe.kind === 'xo') foe.armor = 0
       if (foe.linked > 0) bunch = Math.max(bunch, heat)
       else foe.hp -= heat
       foe.hurt = Math.min(foe.hurt, 0.12)
@@ -363,7 +375,7 @@ function stepMe(g: Guard, dt: number) {
     return
   }
   if (before < swingHits && me.swing >= swingHits) swat(g)
-  if (me.power < fullPower && insideHouse(me.x, me.z)) {
+  if (me.power < fullPower && restful(me.x, me.z)) {
     me.mend += dt
     if (me.mend < 2.5) return
     me.mend = 0
@@ -464,7 +476,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     return
   }
   foe.bite = 0
-  const step = Math.min(near, foeKinds[foe.kind].speed * dt) / (near || 1)
+  const step = Math.min(near, foeKinds[foe.kind].speed * (wades(g, foe.x, foe.z) ? brothSlows : 1) * dt) / (near || 1)
   foe.x += dx * step
   foe.z += dz * step
   foe.stuck += dt
@@ -481,6 +493,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
 
 function stepFoes(g: Guard, dt: number) {
   const wear = Math.exp(-dt * metre), slide = (1 - wear) / metre
+  g.broth.left = Math.max(0, g.broth.left - dt)
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i]
     if (!foe.on) continue

@@ -55,7 +55,7 @@ export const houseWalls: readonly Rect[] = walls.flatMap((wall) => {
 export const porch: Rect = { x0: X - 7, x1: X + 7, z0: front - 4.4, z1: front }
 export const porchColumns: readonly Point[] = [-6.2, -2.7, 2.7, 6.2].map((dx) => ({ x: X + dx, z: front - 3.7 }))
 export const hallColumns: readonly Point[] = both((s) => [-22.6, -15.4].map((z) => ({ x: X + s * 3.6, z }))).flat()
-export const bedSide: Point = { x: X - 11.6, z: -16.4 }
+export let bedSide: Point = { x: X - 11.6, z: -16.4 }
 export const levelTable: Point = { x: X - 7.6, z: -27.2 }
 export const houseShelf: Point = { x: X - 13.4, z: -28.3 }
 /** The furniture, by what it is. */
@@ -84,19 +84,19 @@ export const deadTrees: readonly Point[] = [-1, 1].flatMap((s) => ([[21.4, -57.4
 // --- The places to hold: the three lanes, each with its lamp at the gate's end ---
 export type Area = { id: 'hall' | 'left' | 'right'; lamp: Point; land: readonly Rect[] }
 const land0 = (x0: number, x1: number, z0: number, z1: number): Rect => ({ x0: X + x0, x1: X + x1, z0, z1 })
-export const areas: readonly Area[] = ([['hall', 0, -5, 5], ['left', 1, -30, -5], ['right', 2, 5, 30]] as const)
+export let areas: readonly Area[] = ([['hall', 0, -5, 5], ['left', 1, -30, -5], ['right', 2, 5, 30]] as const)
   .map(([id, lane, x0, x1]): Area => ({ id, lamp: { x: X + lanes[lane] - 2.4, z: -10.6 }, land: [land0(x0, x1, -62, -6)] }))
 /** Which of them a point lies in, or -1. Runs every frame. */
-export function areaAt(x: number, z: number): number {
-  for (let i = 0; i < areas.length; i++) {
-    const r = areas[i].land[0]
+export function areaAt(x: number, z: number, among = areas): number {
+  for (let i = 0; i < among.length; i++) {
+    const r = among[i].land[0]
     if (x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1) return i
   }
   return -1
 }
 
 /** Where friends may stand guard. */
-export const standGround: Rect = { x0: X - 29.5, x1: X + 29.5, z0: -61.5, z1: -1.6 }
+export let standGround: Rect = { x0: X - 29.5, x1: X + 29.5, z0: -61.5, z1: -1.6 }
 export const street: Rect = { x0: X - 38, x1: X + 38, z0: -73.4, z1: -64.6 }
 export const streetLamps: readonly (Point & { lean: number; yaw: number })[] = ([[-5, -64, 0.16, 0], [14, -64, -0.1, 0], [-20, -74.2, 0.3, 3]] as const).map(([dx, z, lean, yaw]) => ({ x: X + dx, z, lean, yaw }))
 export const emptyHouses: readonly (Point & { yaw: number })[] = ([[-9, -80.5, Math.PI], [9, -80.5, Math.PI], [-23, -80.8, Math.PI], [23, -80.8, Math.PI],
@@ -107,7 +107,7 @@ const emptyHouseBox = ({ x, z, yaw }: Point & { yaw: number }): Rect => {
 }
 const strip = ({ x, z, long, turned }: { x: number; z: number; long: number; turned: boolean }, half: number): Rect => around(x - X, z, turned ? half : long / 2, turned ? long / 2 : half)
 const spot = (half: number) => ({ x, z }: Point) => around(x - X, z, half, half)
-export const otherSolids: readonly Rect[] = [
+export let otherSolids: readonly Rect[] = [
   ...gateBlocks(otherGate, -1), ...houseWalls, ...Object.values(furniture), ...porchColumns.map(spot(0.36)), ...hallColumns.map(spot(0.4)), ...areas.map(({ lamp }) => spot(0.3)(lamp)),
   ...gardenWalls.map((wall) => strip(wall, 0.24)), ...hedges.map((row) => strip(row, 0.4)), ...flowerBeds.map((bed) => strip(bed, 0.55)), spot(2.2)(gardenFountain),
   ...benches.map(({ x, z, yaw }) => Math.abs(Math.sin(yaw)) > 0.5 ? around(x - X, z, 0.35, 0.85) : around(x - X, z, 0.85, 0.35)),
@@ -118,18 +118,86 @@ const through: Rect = { x0: X - 1.45, x1: X + 1.45, z0: -1, z1: 0.5 }
 
 const way = (points: readonly (readonly [number, number])[]): readonly Point[] => points.map(([dx, z]) => ({ x: X + dx, z }))
 /** From the street to the gate: straight up a lane, through its own bay of the house, and in to the arch. */
-export const ways: readonly (readonly Point[])[] = lanes.map((x) => way([
+export let ways: readonly (readonly Point[])[] = lanes.map((x) => way([
   ...[x ? -75 : -77, -69, -58, -45, -30, -22, -14, -7].map((z) => [x, z] as const),
   ...(x ? [[Math.sign(x) * 2, -7] as const] : []), [0, -2.6], [0, -0.2],
 ]))
+
+// --- Map 2, the pho street: two alleys that meet before the gate, and a side alley that comes in below them ---
+export type MapId = 1 | 2
+/** Shut in on every side by shop houses `deep` metres deep: which way each row faces, along what line, and from where to where. */
+export const shopRows: readonly { faces: 'east' | 'west' | 'north' | 'south'; at: number; from: number; to: number; deep: number }[] = [
+  // The two alleys with the block between them, and the street they come from.
+  { faces: 'east', at: -14, from: -80, to: -30, deep: 6 }, { faces: 'west', at: 14, from: -80, to: 0, deep: 6 },
+  { faces: 'west', at: -6, from: -69, to: -45, deep: 6 }, { faces: 'east', at: 6, from: -69, to: -45, deep: 6 }, { faces: 'north', at: -40, from: -6, to: 6, deep: 5 }, { faces: 'south', at: -74, from: -6, to: 6, deep: 5 },
+  { faces: 'north', at: -78, from: -14, to: 14, deep: 6 },
+  // The side alley, shut at its far end, and the square with the gate.
+  { faces: 'north', at: -24, from: -36, to: -14, deep: 6 }, { faces: 'south', at: -10, from: -36, to: -5, deep: 5 }, { faces: 'east', at: -30.6, from: -24, to: -10, deep: 6 },
+  { faces: 'east', at: -5, from: -5, to: 0, deep: 6 }, { faces: 'south', at: 1.8, from: -11, to: 20, deep: 6 },
+]
+const rowBox = ({ faces, at, from, to, deep }: (typeof shopRows)[number]): Rect => faces === 'east' ? land0(at - deep, at, from, to) : faces === 'west' ? land0(at, at + deep, from, to) : faces === 'north' ? land0(from, to, at - deep, at) : land0(from, to, at, at + deep)
+export const shops: readonly Rect[] = shopRows.map(rowBox)
+/** The broth cart: one eats there to get well, and pours the pot out once in a fight. */
+export const cart: Rect = land0(4.5, 6.9, -8.3, -6.9)
+const cartAt: Point = { x: X + 5.7, z: -7.6 }
+export const brothFlood = { x: X, z: -11, wide: 8.5 } as const
+export const byTheCart = (x: number, z: number) => map === 2 && (x - cartAt.x) * (x - cartAt.x) + (z - cartAt.z) * (z - cartAt.z) < 2.6 * 2.6
+export type PhoThing = Point & { kind: 'table' | 'parasol' | 'scooter' | 'bicycle' | 'pot' | 'planter' | 'crates'; yaw: number; half: number }
+/** What stands along the walls, out of everybody's way. */
+export const phoThings: readonly PhoThing[] = ([
+  ['table', 10.6, -9.4, 0.4, 0.55], ['table', 11.4, -14.6, 1.2, 0.55], ['table', 10.4, -19.8, 2, 0.55], ['parasol', 12.7, -12, 0, 0.12], ['parasol', 12.5, -17.4, 1, 0.12], ['table', -11.4, -29.6, 0.7, 0.55], ['parasol', -12.7, -27.6, 0, 0.12],
+  ['scooter', -13.1, -47.4, 0, 0.45], ['scooter', 13.1, -52.6, Math.PI, 0.45], ['scooter', -20.6, -23.2, Math.PI / 2, 0.45], ['bicycle', 13.2, -34.4, 0, 0.4], ['bicycle', -6.7, -63.4, 0, 0.4],
+  ['pot', -13.3, -36.6, 0, 0.35], ['pot', 13.3, -40.4, 0, 0.35], ['pot', -6.7, -54, 0, 0.35], ['pot', 6.7, -67.6, 0, 0.35], ['pot', -4.2, -8.8, 0, 0.35], ['pot', 13.3, -24.6, 0, 0.35],
+  ['planter', 3, -39.3, 0, 0.6], ['planter', -3, -39.3, 0, 0.6], ['crates', 6.9, -48.6, 0.2, 0.45], ['crates', -13.2, -69, 0.1, 0.45], ['crates', -16.6, -10.7, 0.3, 0.45],
+] as const).map(([kind, dx, z, yaw, half]) => ({ kind, x: X + dx, z, yaw, half }))
+/** Strings of silk lanterns from wall to wall. */
+export const lanternStrings: readonly { from: Point; to: Point }[] = [
+  ...[-70, -60, -50].flatMap((z) => [[-14, -6], [6, 14]].map(([a, b]) => ({ from: { x: X + a, z }, to: { x: X + b, z } }))),
+  { from: { x: X - 14, z: -38 }, to: { x: X - 1, z: -40 } }, { from: { x: X + 1, z: -40 }, to: { x: X + 14, z: -38 } },
+  { from: { x: X - 14, z: -30 }, to: { x: X + 14, z: -30 } }, { from: { x: X - 5, z: -9 }, to: { x: X + 14, z: -16 } }, { from: { x: X - 20, z: -24 }, to: { x: X - 20, z: -10 } },
+]
+const junction = [[0, -24], [0, -14], [0, -7], [0, -2.6], [0, -0.2]] as const
+const lampSpots = [[-7.6, -41], [7.6, -41], [-9, -21.6]] as const
+const mapTwo = {
+  solids: [...gateBlocks(otherGate, -1), ...shops, cart, ...lampSpots.map(([dx, z]) => around(dx, z, 0.3, 0.3)), ...phoThings.map(({ x, z, half }) => around(x - X, z, half, half))] as readonly Rect[],
+  ways: [
+    way([[-10, -75], [-10, -60], [-10, -44], [-8, -34], ...junction]),
+    way([[10, -75], [10, -60], [10, -44], [8, -34], ...junction]),
+    way([[-28, -17], [-20, -17], [-12, -16], [-4, -13], [0, -9], [0, -7], [0, -2.6], [0, -0.2]]),
+  ],
+  areas: ([['left', 0, [-14, 0, -74, -24]], ['right', 1, [0, 14, -74, -24]], ['hall', 2, [-30, 14, -24, -6]]] as const)
+    .map(([id, n, [x0, x1, z0, z1]]): Area => ({ id, lamp: { x: X + lampSpots[n][0], z: lampSpots[n][1] }, land: [land0(x0, x1, z0, z1)] })),
+  stand: { x0: X - 29.5, x1: X + 13.6, z0: -61.5, z1: -1.6 } as Rect,
+  bed: { x: X + 9, z: -5 } as Point,
+}
+const mapOne = { solids: otherSolids, ways, areas, stand: standGround, bed: bedSide }
+/** What each map is, whichever of them is laid out now. */
+export const layouts = { 1: mapOne, 2: mapTwo } as const
+let map: MapId = 1
+export const mapNow = () => map
+/** Puts another map beyond the gate: everything that walks, fights or is drawn reads it from here. */
+export function useMap(next: MapId) {
+  if (next === map) return
+  map = next
+  const to = layouts[next]
+  otherSolids = to.solids
+  ways = to.ways
+  areas = to.areas
+  standGround = to.stand
+  bedSide = to.bed
+  // Map 1 is set up before these exist; later changes find them.
+  remap()
+}
 
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(v, high))
 const inside = (x: number, z: number, r: Rect) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1
 const inArch = (x: number) => x >= through.x0 && x <= through.x1
 /** Under the roof of the house, doorways included. */
-export const insideHouse = (x: number, z: number) => inside(x, z, outer)
+export const insideHouse = (x: number, z: number) => map === 1 && inside(x, z, outer)
+/** Where one gets well again: under the roof, or by the broth. */
+export const restful = (x: number, z: number) => insideHouse(x, z) || byTheCart(x, z)
 /** The floors lie a little above the ground. */
-export const otherGround = (x: number, z: number) => inside(x, z, outer) ? 0.055 : inside(x, z, porch) ? 0.125 : 0.035
+export const otherGround = (x: number, z: number) => map !== 1 ? 0.035 : inside(x, z, outer) ? 0.055 : inside(x, z, porch) ? 0.125 : 0.035
 
 /** Puts a point on the ground of this side, out of everything that stands there. */
 export function settleOver(point: Point) {
@@ -144,8 +212,12 @@ export const otherStep = (x: number, z: number): Point => settleOver({ x: Math.m
 
 const padding = playerRadius + 0.035
 const standable = (at: Point) => { const p = settleOver({ x: at.x, z: at.z }); return Math.abs(p.x - at.x) < 1e-6 && Math.abs(p.z - at.z) < 1e-6 }
-const corners: readonly Point[] = otherSolids.flatMap((r) => [r.x0 - padding, r.x1 + padding].flatMap((x) => [r.z0 - padding, r.z1 + padding].map((z) => ({ x, z })))).filter(standable)
-const sees = new Int8Array(corners.length ** 2)
+const cornersNow = (): readonly Point[] => otherSolids.flatMap((r) => [r.x0 - padding, r.x1 + padding].flatMap((x) => [r.z0 - padding, r.z1 + padding].map((z) => ({ x, z })))).filter(standable)
+let corners = cornersNow(), sees = new Int8Array(corners.length ** 2)
+function remap() {
+  corners = cornersNow()
+  sees = new Int8Array(corners.length ** 2)
+}
 function clearLeg(a: Point, b: Point) {
   const delta = { x: b.x - a.x, z: b.z - a.z }
   return otherSolids.every((r) => { const hit = segmentHits(a, delta, r, playerRadius - 0.001); return hit === undefined || hit === 0 })

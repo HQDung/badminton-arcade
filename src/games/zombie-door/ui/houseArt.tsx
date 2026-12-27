@@ -10,6 +10,7 @@ const art: Record<GuardAct | 'friends' | 'close', ReactNode> = {
   lift: <><path d="M24 30V8M14 17L24 7l10 10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
   table: <><path d="M5 42V32h12V24h12v-8h14v26Z" fill="#ffe9a8" stroke="#ffe9a8" strokeWidth="3" strokeLinejoin="round" /><path d="M17 42V32M29 42V24" stroke="#d8a452" strokeWidth="2" /><path d="M14 5l2.700 5.500 6 .900-4.300 4.200 1 6-5.400-2.800-5.400 2.800 1-6L5.300 11.400l6-.900Z" fill="#ff8a5c" /></>,
   book: <><path d="M24 12C18 8 11 7 5 8v29c6-1 13 0 19 4 6-4 13-5 19-4V8c-6-1-13 0-19 4z" fill="#fff" /><path d="M24 12v28" stroke="#ff6b4a" strokeWidth="3" {...round} /><path d="M33 26s-6-4-6-7.500c0-3.500 4.500-4.500 6-1.500 1.500-3 6-2 6 1.500 0 3.500-6 7.500-6 7.500z" fill="#ff6b4a" /></>,
+  pour: <><path d="M10 14l24-8 6 18q-2 9-12 11t-14-6Z" fill="#dfe5ee" /><path d="M10 14q10 4 24-8" fill="none" stroke="#8b96a8" strokeWidth="3" {...round} /><path d="M10 15q-7 6-5 17" fill="none" stroke="#ffc56b" strokeWidth="6" {...round} /><path d="M3 42q10-6 21 0t21-1" fill="none" stroke="#ffc56b" strokeWidth="5" {...round} /></>,
   friends: <><path d="M24 42V22" stroke="#7fc06a" strokeWidth="4" {...round} /><path d="M24 30q-14 1-15-11 14-1 15 11ZM24 25q0-12 14-13 1 13-14 13Z" fill="#7fc06a" /><circle cx="24" cy="11" r="6" fill="#ffd45c" /></>,
   close: <path d="M13 13l22 22M35 13L13 35" stroke="#fff" strokeWidth="5" {...round} />,
 }

@@ -15,6 +15,7 @@ import { ActionIcon, questAction } from './actionIcons'
 import { mapPicture, placeItem } from './cityPlaceArt'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import { friends } from './friends'
+import { mapNow } from './otherSide'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
@@ -220,7 +221,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
       </button>
       <div className="city-map-pins">
         {over ? <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>
-          <img src={mapPicture('over-hall')} alt="" width="68" height="68" />{text.house.home}
+          <img src={mapPicture('over-hall')} alt="" width="68" height="68" />{mapNow() === 1 ? text.house.home : text.house.streetName}
         </button> : <button type="button" className="city-map-pin" onClick={onCourt}>
           <img src={placeItem('court')} alt="" width="68" height="68" />{map.pinCourt}
         </button>}

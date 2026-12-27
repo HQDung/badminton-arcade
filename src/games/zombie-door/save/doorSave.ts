@@ -2,8 +2,11 @@
 import { parkPlantIds } from '../../../friends'
 import { levels } from '../gameplay/levels'
 import type { Kept } from '../gameplay/guard'
+import type { MapId } from '../../../otherSide'
 
-export type DoorSave = { stars: number[]; posts: Kept[] }
+/** Who stands where, and on which map when it is not the first. */
+export type Stood = Kept & { map?: Exclude<MapId, 1> }
+export type DoorSave = { stars: number[]; posts: Stood[] }
 
 export const doorStorageKey = 'badminton-arcade.door'
 const firstWin = [0, 10, 15, 20]
@@ -23,13 +26,17 @@ export function readDoor(raw: string | null | undefined): DoorSave {
     if (held !== 1 && held !== 2 && held !== 3) break
     stars.push(held)
   }
-  const posts: Kept[] = []
-  for (const post of Array.isArray(stood) ? stood as (Partial<Kept> | null)[] : []) {
-    const id = parkPlantIds.find((known) => known === post?.id), { x, z, yaw } = post ?? {}
-    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw! })
+  const posts: Stood[] = []
+  for (const post of Array.isArray(stood) ? stood as (Partial<Stood> | null)[] : []) {
+    const id = parkPlantIds.find((known) => known === post?.id), { x, z, yaw, map } = post ?? {}
+    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...(map === 2 && { map }) })
   }
   return { stars, posts }
 }
+
+export const postsOn = (posts: readonly Stood[], map: MapId): Kept[] => posts.filter((post) => (post.map ?? 1) === map).map(({ id, x, z, yaw }) => ({ id, x, z, yaw }))
+/** Who stands on one map now, and whoever stands on the others as before. */
+export const standOn = (posts: readonly Stood[], map: MapId, kept: readonly Kept[]): Stood[] => [...posts.filter((post) => (post.map ?? 1) !== map), ...kept.map((post) => map === 1 ? post : { ...post, map })]
 
 export const writeDoor = (save: DoorSave): string => JSON.stringify(save)
 

@@ -16,10 +16,10 @@ vi.mock('../../../doorModels', async (load) => {
 
 import type { ParkPlantId } from '../../../friends'
 import { makeGeometry } from '../../../geometry'
-import { areas, house, otherX } from '../../../otherSide'
+import { areas, brothFlood, house, otherX, useMap } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
-import { drop, createGuard, pick, putDown, ring, type Guard } from '../gameplay/guard'
+import { drop, createGuard, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
@@ -57,7 +57,7 @@ it('stays few in number, all of it over there', () => {
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
     mesh.refreshBoundingInfo({})
-    if (mesh.name !== 'other sky') expect(mesh.getBoundingInfo().boundingBox.minimumWorld.x, mesh.name).toBeGreaterThan(otherX - 160)
+    if (!mesh.name.endsWith(' sky')) expect(mesh.getBoundingInfo().boundingBox.minimumWorld.x, mesh.name).toBeGreaterThan(otherX - 160)
   }
 })
 
@@ -219,4 +219,34 @@ it('a place that is taken goes dark, and its friends sleep until it is won back'
   draw(g)
   draw(null)
   expect(lights(0)).toEqual([true, true])
+})
+
+it('raises the pho street beside the house, and shows one of them at a time', async () => {
+  stage.setEnabled(true)
+  const on = (name: string) => own().some((m) => m.name === name && m.isEnabled())
+  expect([stage.has(1), stage.has(2)]).toEqual([true, false])
+  expect(await stage.raise(2, async () => 50)).toBe(true)
+  expect([on('other house'), on('pho street')]).toEqual([true, false])
+  const g = createGuard({ ...levels[3], light: 9999 }, everyone, 3)
+  try {
+    stage.lay(2)
+    expect([on('other house'), on('pho street'), on('pho silk'), on('other lights 0')]).toEqual([false, true, true, false])
+    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(28)
+    ring(g)
+    Object.assign(g.foes[0], { on: true, kind: 'non', armor: 2, hp: 3, x: otherX, z: -20 })
+    Object.assign(g.foes[1], { on: true, kind: 'xo', armor: 5, hp: 3, x: otherX + 2, z: -20 })
+    pour(g)
+    draw(g)
+    expect([drawn('guard hat'), drawn('guard bucket'), drawn('guard broth')]).toEqual([1, 1, 1])
+    expect(at('guard broth', 0)[1]).toBeCloseTo(brothFlood.z)
+    g.areas[2].hold = 0
+    g.areas[2].hurt = 9
+    draw(g)
+    expect([on('pho lights 1'), on('pho lights 2')]).toEqual([true, false])
+  } finally {
+    useMap(1)
+    stage.lay(1)
+  }
+  expect([on('other house'), on('pho street'), on('pho lights 2')]).toEqual([true, false, false])
+  expect(drawn('guard broth')).toBe(0)
 })

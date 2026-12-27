@@ -2,9 +2,9 @@
 import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyVi: Record<FriendId, FriendCopy> = {
-  'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Ném vào con gần nhất trong 7 m rồi vỡ ra.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
-  'plant:ot': { name: 'Ớt', skill: 'Vòng lửa', effect: 'Đốt cháy cả vòng 3 m quanh nó.', levels: ['3 giây', '4 giây', '5 giây'] },
-  'plant:sauRieng': { name: 'Sầu riêng', skill: 'Mùi choáng', effect: 'Zombie quanh nó đứng bịt mũi.', levels: ['vòng 2 m', 'vòng 3 m', 'vòng 4 m'] },
+  'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Vỡ ra, văng vào zombie đứng quanh.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
+  'plant:ot': { name: 'Ớt', skill: 'Vòng lửa', effect: 'Cháy một đường thẳng trước mặt.', levels: ['3 giây', '4 giây', '5 giây'] },
+  'plant:sauRieng': { name: 'Sầu riêng', skill: 'Mùi choáng', effect: 'Zombie quanh nó đứng bịt mũi.', levels: ['ngay quanh đó', 'rộng hơn', 'rộng nhất'] },
   'plant:chuoi': { name: 'Chuối', skill: 'Bay chuyền', effect: 'Ném vào con gần nhất trong 5 m, rồi bay tiếp sang con kế bên.', levels: ['trúng 2 con mỗi lượt', '3 con', '4 con'] },
   'plant:chomChom': { name: 'Chôm chôm', skill: 'Dính chùm', effect: 'Dính zombie trong vòng 6 m thành chùm, đau chung.', levels: ['dính 3 con', '4 con', '5 con'] },
   'plant:sen': { name: 'Sen', skill: 'Nhả sáng', effect: 'Sinh giọt sáng để trồng cây khác.', levels: ['1 giọt', '2 giọt', '3 giọt'] },
@@ -15,7 +15,7 @@ export const friendCopyVi: Record<FriendId, FriendCopy> = {
   'plant:oaihuong': { name: 'Oải hương', skill: 'Thơm dịu', effect: 'Zombie đi ngang mà quên phá cây.', levels: ['2 con đi qua', '4 con', '6 con'] },
   'plant:anhdao': { name: 'Anh đào', skill: 'Gió hoa', effect: 'Cây bên cạnh ra quả nhanh hơn.', levels: ['1 cây bên cạnh', '2 cây', '4 cây'] },
   'plant:xrong': { name: 'Xương rồng', skill: 'Gai đâm', effect: 'Con nào chạm vào thì tự đau.', levels: ['đau nhẹ', 'đau vừa', 'đau mạnh'] },
-  'plant:bui': { name: 'Cỏ lăn', skill: 'Cuốn theo', effect: 'Lăn xoáy ra xa dần quanh gốc, cuốn theo zombie.', levels: ['vòng 3 m', 'vòng 5 m', 'xoáy ra rồi về'] },
+  'plant:bui': { name: 'Cỏ lăn', skill: 'Cuốn theo', effect: 'Lăn ngang trước nhà, cuốn theo zombie.', levels: ['4 m', '8 m', 'đi rồi về'] },
   'plant:lau': { name: 'Cây sậy', skill: 'Tiếng sáo', effect: 'Gọi zombie ở lối khác sang lối của nó.', levels: ['gọi 1 con', '2 con', '3 con'] },
   'plant:duoc': { name: 'Cây đước', skill: 'Rễ khoá', effect: 'Giữ chân con đầu tiên chạm vào.', levels: ['giữ 4 giây', '6 giây', '8 giây'] },
   'plant:rung': { name: 'Cổ thụ', skill: 'Thân chắn', effect: 'Rào cao nhất, chặn được cả con to.', levels: ['đỡ 10 đòn', '15 đòn', '20 đòn'] },
@@ -24,7 +24,7 @@ export const friendCopyVi: Record<FriendId, FriendCopy> = {
   'plant:mo': { name: 'Cây rêu', skill: 'Thả dây', effect: 'Nhấc bổng một con, treo trên cành.', levels: ['treo 1 con', '2 con', '3 con'] },
   'plant:nam': { name: 'Nấm đêm', skill: 'Đèn nấm', effect: 'Chiếu sáng góc tối, lộ zombie đang ẩn.', levels: ['sáng 3 m', '5 m', '8 m'] },
   'plant:thong': { name: 'Thông tuyết', skill: 'Mưa kim', effect: 'Trút lá kim xuống zombie trong vòng 6 m.', levels: ['trúng 2 con', '3 con', '4 con'] },
-  'plant:dua': { name: 'Dừa', skill: 'Quả lăn', effect: 'Quả lăn tới con gần nhất trong 5 m rồi lăn tiếp, hất ngã từng con.', levels: ['ngã 3 con', '5 con', 'mọi con trong 5 m'] },
+  'plant:dua': { name: 'Dừa', skill: 'Quả lăn', effect: 'Quả lăn thẳng 8 m, hất ngã từng con.', levels: ['ngã 3 con', '5 con', 'mọi con trên đường'] },
   'plant:chay': { name: 'Cây than', skill: 'Nổ than', effect: 'Bị phá thì nổ, hất văng mọi con quanh đó.', levels: ['nổ nhỏ', 'nổ vừa', 'nổ lớn'] },
   'animal:voi': { name: 'Voi', skill: 'Vòi rồng', effect: 'Phun nước đẩy lùi cả đám.', levels: ['lùi 2 m', '3 m', '4 m'] },
   'animal:huou': { name: 'Hươu cao cổ', skill: 'Ngó xa', effect: 'Chỉ chỗ mọi ổ đang giấu.', levels: ['lộ 1 ổ', '2 ổ', 'mọi ổ'] },

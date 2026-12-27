@@ -2,11 +2,11 @@
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { ParkPlantId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, pour, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { actAt, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 
-export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book'
+export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour'
 export type GuardView = {
   act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
@@ -29,7 +29,7 @@ export type HouseEvents = {
   /** The `news` flags of guard.ts, whenever there are any. */
   happened(flags: number): void
 }
-export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book']
+export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book', 'pour']
 
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
@@ -62,7 +62,8 @@ export function makeHouseGuard(on: HouseEvents) {
     get guard() { return guard },
     /** Lays a level out, quiet, with the friends where they were. */
     start(level: Level, mates: readonly Mate[], kept: readonly Kept[], seed: number) {
-      const me = guard?.me
+      // On another map one starts from its own first place.
+      const me = guard?.level.map === level.map ? guard.me : undefined
       guard = createGuard(level, mates, seed, kept)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
       tell(true)
@@ -132,6 +133,7 @@ export function makeHouseGuard(on: HouseEvents) {
       if (!g || !inside || paused || g.me.down) return null
       const what = acts[actAt(g, book)]
       if (what === 'swing') swing(g)
+      else if (what === 'pour') pour(g)
       else if (what === 'lift') { if (lift(g, nearestPost(g))) on.kept(keep(g)) }
       else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) on.kept(keep(g))
       hear(g)

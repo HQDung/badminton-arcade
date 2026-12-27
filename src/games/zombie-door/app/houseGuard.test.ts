@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { bedSide, houseShelf, levelTable, otherX } from '../../../otherSide'
+import { bedSide, cart, houseShelf, levelTable, otherX, useMap } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
 import { makeHouseGuard, type GuardView } from './houseGuard'
@@ -193,4 +193,24 @@ it('moves the one who walks only when bitten or carried to bed', () => {
   expect(house.down()).toBe(true)
   house.step(1 / 60, me)
   expect(me).toEqual({ ...bedSide, yaw: 0 })
+})
+
+it('pours the broth from beside the cart, once, and starts on a new map from its own place', () => {
+  const { house, stand, last } = setUp(levels[3]), by = [cart.x0 - 0.7, cart.z0 - 0.5] as const
+  try {
+    stand(...by)
+    expect(last().act).toBe('swing')
+    house.begin()
+    stand(...by)
+    expect(last().act).toBe('pour')
+    expect(house.act()).toBe('pour')
+    stand(...by)
+    expect(last().act).toBe('swing')
+    // The table and the shelf stand in the house only.
+    house.start(levels[4], mates, [], 1)
+    stand(levelTable.x, levelTable.z)
+    expect(last().act).toBe('swing')
+    house.start(levels[0], mates, [], 1)
+    expect([house.guard!.me.x, house.guard!.me.z]).toEqual([otherX, -7])
+  } finally { useMap(1) }
 })

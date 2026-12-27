@@ -9,7 +9,7 @@ import { plantPictures } from './games/zombie-door/ui/doorPictures'
 import type { Copy } from './i18n'
 import { firstOver, onOverSheet, overPlaces, overWay, overWindow, wayLong } from './overMap'
 import { overLight, overScenery } from './overScenery'
-import { areas } from './otherSide'
+import { areas, mapNow } from './otherSide'
 import { SheetZoom, useSheetView } from './sheetView'
 import type { Point } from './walkmap'
 
@@ -31,21 +31,22 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
   // A zombie picked stands in for the place, until a place is tapped again.
   const [hunted, setHunted] = useState<number>()
   const foe = foes.find(({ index }) => index === hunted)
-  const place = overPlaces.find(({ id }) => id === picked)!
+  const names = mapNow() === 1 ? text.house.places : text.house.street, overHere = overPlaces()
+  const place = overHere.find(({ id }) => id === picked)!
   const { box, sheet, steer, zoom, home } = useSheetView(overWindow, overWindow.whole)
   const way = useMemo(() => overWay(player, foe ? { ...place, to: foe } : place), [player, place, foe])
   const path = way.map(onOverSheet).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
   const lights = useMemo(() => areas.map((area, i) => overLight(area, dark.includes(i))).join(''), [dark])
-  const nameOf = (item: typeof place) => dark.includes(item.area) ? text.house.taken(text.house.places[item.id]) : text.house.places[item.id]
+  const nameOf = (item: typeof place) => dark.includes(item.area) ? text.house.taken(names[item.id]) : names[item.id]
   return (
     <div className="city-atlas over-atlas">
       <div className="city-atlas-sheet" ref={sheet} {...steer}>
-        <svg viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: overScenery }} />
-        <svg viewBox={box} role="group" aria-label={text.house.map}>
+        <svg viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: overScenery[mapNow()] }} />
+        <svg viewBox={box} role="group" aria-label={mapNow() === 1 ? text.house.map : text.house.streetMap}>
           <g aria-hidden="true" dangerouslySetInnerHTML={{ __html: lights }} />
           <polyline className="city-atlas-route" data-edge points={path} aria-hidden="true" />
           <polyline className="city-atlas-route" points={path} aria-hidden="true" />
-          {overPlaces.map((item) => (
+          {overHere.map((item) => (
             <g key={item.id} className="city-atlas-place" data-place={item.id} data-dark={dark.includes(item.area) || undefined} role="button" tabIndex={0} aria-label={nameOf(item)}
               aria-pressed={!foe && item.id === picked} transform={`translate(${item.mark.x.toFixed(1)} ${item.mark.y.toFixed(1)})`} onClick={() => { setPicked(item.id); setHunted(undefined) }}
               onKeyDown={(event) => {
@@ -61,7 +62,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
               </g>
             </g>
           ))}
-          <path className="over-atlas-keep" aria-hidden="true" transform={`translate(${(overPlaces[0].mark.x + 56).toFixed(1)} ${(overPlaces[0].mark.y - 6).toFixed(1)}) scale(2.6)`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" />
+          <path className="over-atlas-keep" aria-hidden="true" transform={`translate(${(overHere[0].mark.x + 56).toFixed(1)} ${(overHere[0].mark.y - 6).toFixed(1)}) scale(2.6)`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" />
           <g className="over-atlas-friends" aria-hidden="true">
             {friends.map(({ id, x, z, asleep }, n) => (
               <g key={n} className="over-atlas-friend" data-asleep={asleep || undefined} transform={spot({ x, z })}><circle r="22" /><image href={plantPictures[id]} x="-20" y="-20" width="40" height="40" /></g>
@@ -84,7 +85,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
             <circle r="24" data-halo />
             <circle r="11" />
           </g>
-          {!foe && <text className="city-atlas-name" transform={`translate(${Math.min(850, Math.max(174, place.mark.x)).toFixed(1)} ${(place.mark.y + 96).toFixed(1)})`} textAnchor="middle" aria-hidden="true">{text.house.places[picked]}</text>}
+          {!foe && <text className="city-atlas-name" transform={`translate(${Math.min(850, Math.max(174, place.mark.x)).toFixed(1)} ${(place.mark.y + 96).toFixed(1)})`} textAnchor="middle" aria-hidden="true">{names[picked]}</text>}
         </svg>
         <SheetZoom whole={false} home={home} zoom={zoom} text={text} />
       </div>
@@ -93,7 +94,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
           {foe ? <svg className="over-atlas-face" width="64" height="64" viewBox="-36 -42 72 76" aria-hidden="true">{head}</svg>
             : <img src={mapPicture(place.picture)} width="64" height="64" alt="" />}
           <div className="city-atlas-info" aria-live="polite">
-            <strong>{foe ? text.house.zombie : text.house.places[picked]}</strong>
+            <strong>{foe ? text.house.zombie : names[picked]}</strong>
             <span>{text.city.map.metres(Math.round(wayLong(way)))}</span>
           </div>
           <button type="button" className="city-atlas-go" aria-label={text.gta.waypointCta} onClick={() => foe ? onGo({ x: foe.x, z: foe.z }, foe.index) : onGo(place.to, undefined)}>

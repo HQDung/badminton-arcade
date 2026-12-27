@@ -77,6 +77,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   // A shadow is darkest under the feet and gone at its edge; the circle of a friend is fullest at its rim.
   const shade = each(patch('shade', mostFoes + startPosts, '#0b1818', [0.04, 0.09, 0.09], 20, 0.5, [[0.55, 0.3], [1, 0]]), 1, mostFoes)
   const zone = patch('zone', 1, '#ffe9a8', [1, 0.91, 0.66], 64, 0.06, [[0.6, 0.1], [1, 0.3]])
+  const broth = patch('broth', 1, '#eda24e', [0.93, 0.64, 0.31], 64, 0.5, [[0.8, 0.62], [0.95, 0.5], [1, 0]])
   const ring = (name: string, hex: string, most = 2, seen = 0.85) => {
     const made = glowing(name, [{ hex: '#ffffff', shape: ringData(1, 0.012, 64) }], most, hex)
     made.mesh.visibility = seen
@@ -100,7 +101,10 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   for (const z of [0.04, -0.04]) face([[0, 0.22], [0.13, 0.34], [0.28, 0.24], [0.27, 0.05], [0, -0.3], [-0.27, 0.05], [-0.28, 0.24], [-0.13, 0.34]], z, 1, 0.96, 0.92)
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   return {
-    all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
+    all, plants: friends(false), held: friends(true), zombies: ((thuong) => ({ thuong, toc: zombie('zombie-toc'), non: thuong, xo: thuong }))(zombie('zombie')),
+    // Worn over the weed: a leaf hat of the south, or a tin bucket upside down.
+    hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
+    bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
     keep: ring('keep', '#ff5a47', 1, 0.9),
     shield: layer('shield', shield, 1),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),

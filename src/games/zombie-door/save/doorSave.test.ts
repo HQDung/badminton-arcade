@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentLevel, finishLevel, readDoor, unlocked, writeDoor } from './doorSave'
+import { currentLevel, postsOn, standOn, finishLevel, readDoor, unlocked, writeDoor } from './doorSave'
 
 const none = { stars: [], posts: [] }
 
@@ -23,7 +23,7 @@ describe('what the door remembers', () => {
     expect([1, 2, 3].map((level) => unlocked({ stars: [1], posts: [] }, level))).toEqual([true, true, false])
   })
   it('goes to the highest level that is open', () => {
-    expect([[], [1], [3, 2], [3, 3, 3]].map((stars) => currentLevel({ stars, posts: [] }))).toEqual([1, 2, 3, 3])
+    expect([[], [1], [3, 2], [3, 3, 3]].map((stars) => currentLevel({ stars, posts: [] }))).toEqual([1, 2, 3, 4])
   })
   it('starts over from a damaged save, and reads back its own', () => {
     for (const raw of [undefined, null, '', '{', '[]', '7', '{"stars":5}']) expect(readDoor(raw)).toEqual(none)
@@ -42,5 +42,12 @@ describe('what the door remembers', () => {
     expect(readDoor(raw)).toEqual({ stars: [1], posts: [{ id: 'ot', ...at }, { id: 'ot', ...at }] })
     expect(readDoor(JSON.stringify({ stars: [1], posts: Array(60).fill({ id: 'ot', ...at }) })).posts).toHaveLength(60)
     expect(readDoor('{"stars":[1],"posts":"x"}')).toEqual({ stars: [1], posts: [] })
+  })
+  it('remembers who stands on each map apart', () => {
+    const a = { id: 'sen' as const, x: 401, z: -20, yaw: 0 }, b = { id: 'ot' as const, x: 390, z: -40, yaw: 1 }
+    const posts = standOn(standOn([], 1, [a]), 2, [b])
+    expect([postsOn(posts, 1), postsOn(posts, 2)]).toEqual([[a], [b]])
+    expect(postsOn(standOn(posts, 2, []), 1)).toEqual([a])
+    expect(readDoor(writeDoor({ stars: [1], posts }))).toEqual({ stars: [1], posts })
   })
 })

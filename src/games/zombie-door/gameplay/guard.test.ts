@@ -281,7 +281,7 @@ describe('what each of them does', () => {
 
 describe('a level from its start to its end', () => {
   it('gives more light to set up with at an easy level than at a hard one', () => {
-    expect(levels.map((level) => level.light)).toEqual([600, 500, 450])
+    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([600, 500, 450])
   })
 
   it('is started once: the waves after the first come by themselves, one breath apart', () => {
@@ -345,7 +345,7 @@ describe('a chilli that burns again and again', () => {
 
 describe('light', () => {
   it('comes sooner from the lotus at an easy level than at a hard one', () => {
-    expect(levels.map((level) => level.lotus)).toEqual([4, 5, 6])
+    expect(levels.slice(0, 3).map((level) => level.lotus)).toEqual([4, 5, 6])
     const g = createGuard({ ...levels[2], light: 500 }, [{ id: 'sen', hearts: 1, lent: false }])
     pick(g, 'sen')
     putDown(g, spot.x, spot.z, 0)
@@ -586,7 +586,7 @@ describe('a whole level', () => {
   it.each(levels)('every wave of level $id ends, whoever stands in the doors', (level) => {
     for (let seed = 1; seed <= 20; seed++) {
       const g = createGuard(rich(level), all, seed)
-      const at = [[0, -33], [0, -36], [0, -15], [0, -12], [-11, -24.2], [11, -14.6]]
+      const at = [[0, -33], [0, -36], [0, -15], [0, -12], level.map === 1 ? [-11, -24.2] : [-11, -20], level.map === 1 ? [11, -14.6] : [8, -30]]
       all.forEach(({ id }, i) => { pick(g, id); putDown(g, otherX + at[i][0], at[i][1], 0) })
       expect(keep(g)).toHaveLength(6)
       g.me.x = otherX
