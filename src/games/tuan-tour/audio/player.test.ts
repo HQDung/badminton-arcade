@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createConcertAudio, type ConcertAudioOptions } from './concertAudio'
-import { computeConcertStageGain, concertPlaylist } from './concertPlaylist'
+import { createConcertAudio, type ConcertAudioOptions } from './player'
+import { computeConcertStageGain, concertPlaylist } from './playlist'
 
 type Listener = () => void
 

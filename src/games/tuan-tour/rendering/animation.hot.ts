@@ -5,9 +5,9 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import {
   concertBeat, concertFireworkAlpha, fillAudiencePose, fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
   type AudiencePose, type BeamPose, type ConcertMode, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
-} from './concertMath'
-import { crowdPropPhase } from './concertCrowdProps'
-import type { ConcertBeam, ConcertLed, ConcertSingerRig, ConcertAudiencePart, ConcertFirework } from './concertStage'
+} from './math'
+import { crowdPropPhase } from './crowdProps'
+import type { ConcertBeam, ConcertLed, ConcertSingerRig, ConcertAudiencePart, ConcertFirework } from './stage'
 
 const singerPose: SingerPose = {
   pelvisY: 0, torsoX: 0, torsoY: 0, torsoZ: 0, headX: 0, headY: 0, headZ: 0,

@@ -1,4 +1,4 @@
-import type { Rect } from './walkmap'
+import type { Rect } from '../../walkmap'
 
 // Floating concert platform off the club plaza, facing the bridge. Local +Z is the catwalk; rotated 180°
 // so the catwalk points south toward the crowd.
@@ -22,7 +22,6 @@ export const concertStageScale = {
 }
 export const concertStageDeck = { halfWidth: 5.3, backZ: 4.8, frontZ: 0.3, catwalkHalfWidth: 1.35, catwalkTip: 4.8 }
 export const concertDeckTopY = 0.85
-export const deckTopY = concertDeckTopY
 // The four real spotlights on the LightRigTop truss in stage model local
 // coordinates (lens plane z = -3.918): two inner high fixtures and two outer
 // low ones, keeping the arch shape. `side` mirrors left and right.
@@ -66,7 +65,7 @@ export const concertThings = [
 ]
 // The show keeps animating for a walker anywhere within this reach (sound fades
 // out at 48 m), and always at full show energy inside the show radius.
-export const concertStageMargin = 50
+const concertStageMargin = 50
 export const concertStageReach: Rect = {
   x0: concertStageBounds.x0 - concertStageMargin, x1: concertStageBounds.x1 + concertStageMargin,
   z0: concertStageBounds.z0 - concertStageMargin, z1: concertStageBounds.z1 + concertStageMargin,
@@ -104,4 +103,3 @@ export const concertAudience: readonly ConcertAudienceMember[] = [
     side.map(s => member(concertStageAnchor.x + dx * s, z, wingOffsets.length * row + i, row, s > 0 ? 2 : 1)))),
   ...deckRows.flatMap((z, row) => side.map(s => member(concertStageAnchor.x + deckOffset * s, z, row, row, s > 0 ? 2 : 0))),
 ] as const
-export const concertBpm = 112
