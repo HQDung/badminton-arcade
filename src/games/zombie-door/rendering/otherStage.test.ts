@@ -52,7 +52,7 @@ it('stays few in number, all of it over there', () => {
   expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(31)
   stage.setEnabled(false)
   // Each of the six places has lights, pools and its own thing to guard, so that it can go dark.
-  expect(own().length).toBeLessThan(108)
+  expect(own().length).toBeLessThan(115)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)

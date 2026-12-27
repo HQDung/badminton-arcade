@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
-import { plantFriend, type FriendsSave, type ParkPlantId } from '../../../friends'
+import { friendOf, type FighterId, type FriendsSave, type ParkPlantId } from '../../../friends'
 import { FriendBook } from '../../../FriendBook'
 import type { Copy, Locale } from '../../../i18n'
 import { CoinIcon } from '../../../icons'
@@ -13,7 +13,7 @@ import type { HouseStore } from '../app/houseStore'
 import { fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
-import { plantPictures } from './doorPictures'
+import { friendPictures } from '../../../friendPictures'
 import { Art, Hearts, Light, Stars } from './houseArt'
 import { LevelMap } from './LevelMap'
 import './guardHud.css'
@@ -32,7 +32,7 @@ export type GuardHudProps = {
   won: HouseWon | null
   onDo: () => void
   onStart: () => void
-  onPick: (id: ParkPlantId) => void
+  onPick: (id: FighterId) => void
   onPull: () => void
   onDrop: () => void
   onPanel: (panel: HousePanel) => void
@@ -144,21 +144,21 @@ function Buttons({ view, text, desktop, onDo, onPull, onDrop, onPanel }: { view:
 const Reach = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>
 const Clock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></svg>
 
-function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: ParkPlantId) => void }) {
+function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: FighterId) => void }) {
   const names = locale === 'vi' ? friendCopyVi : friendCopyEn
   const copy = text.house, level = levels.find((l) => l.id === view.level) ?? levels[0], number = (n: number) => n.toLocaleString(locale)
   return (
     <div className="house-tray">
       {view.mates.map(({ id, hearts, lent }) => {
-        const { name, effect } = names[plantFriend(id)]
+        const { name, effect } = names[friendOf(id)]
         return (
           <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
-            <img src={plantPictures[id]} alt="" draggable={false} />
+            <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
             {!lent && <Hearts count={hearts} />}
             <b>{name}</b><small>{effect}</small>
             <span className="house-stats">
-              {id !== 'sen' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
-              <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>
+              {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
+              {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>}
             </span>
             <span className="house-light"><Light />{prices[id]}</span>
           </button>

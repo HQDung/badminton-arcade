@@ -13,6 +13,10 @@ export type Friend = { id: FriendId; kind: FriendKind; home: FriendHome }
 export const parkPlantIds = ['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen'] as const
 export type ParkPlantId = typeof parkPlantIds[number]
 export const plantFriend = (id: ParkPlantId): FriendId => `plant:${id}`
+/** Who stands guard: the six park plants by their own short names, everybody else as the book knows them. */
+export type FighterId = ParkPlantId | FriendId
+export const fighterOf = (id: FriendId): FighterId => parkPlantIds.find((plant) => id === `plant:${plant}`) ?? id
+export const friendOf = (id: FighterId): FriendId => id.includes(':') ? id as FriendId : plantFriend(id as ParkPlantId)
 
 const safariPlants: readonly (readonly [string, HabitatId])[] = [
   ['acacia', 'savan'], ['co', 'savan'], ['baobab', 'savan'], ['hoa', 'hoa'], ['oaihuong', 'hoa'], ['anhdao', 'hoa'],

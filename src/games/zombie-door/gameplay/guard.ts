@@ -2,9 +2,10 @@
 // themselves, the player walks and swings, zombies come only once a level is started.
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
-import type { ParkPlantId } from '../../../friends'
+import type { FighterId } from '../../../friends'
 import { areaAt, areas, brothFlood, inWater, layouts, otherGate, useMap, ways, type MapId } from '../../../otherSide'
 import { prices } from './levels'
+import { circleOf, skillOf } from './skills'
 import type { Point } from '../../../walkmap'
 import { canStand } from './stand.hot'
 
@@ -12,8 +13,8 @@ export { canStand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
 export type Level = { id: number; map: MapId; ways: readonly number[]; light: number; gap: number; lotus: number; waves: readonly { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number }[] }
-export type Mate = { id: ParkPlantId; hearts: 1 | 2 | 3; lent: boolean }
-export type Kept = { id: ParkPlantId; x: number; z: number; yaw: number }
+export type Mate = { id: FighterId; hearts: 1 | 2 | 3; lent: boolean }
+export type Kept = { id: FighterId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
 export type FoeKind = 'thuong' | 'toc' | 'non' | 'xo' | 'nhanh' | 'to' | 'trum'
 
@@ -32,13 +33,22 @@ export const swingRest = 0.42
 export const swingHits = 0.14
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
-/** The circle round each friend, in metres: it sees nobody and touches nobody beyond it. The lotus only makes light. */
-const circles: Record<ParkPlantId, number> = { duaHau: 7, chomChom: 6, chuoi: 5, ot: 3, sauRieng: 1, sen: 1.2 }
 /** Seconds a friend rests between two goes. */
-export const restOf = (id: ParkPlantId, level: Level) => id === 'duaHau' ? 0.8 : id === 'ot' ? 2 : id === 'sauRieng' ? 2.6 : id === 'chuoi' ? 1 : id === 'chomChom' ? 1.2 : level.lotus
-export const reachOf = (id: ParkPlantId, hearts: 1 | 2 | 3) => circles[id] + (id === 'sauRieng' ? hearts : 0)
+export const restOf = (id: FighterId, level: Level) => id === 'sen' ? level.lotus : skillOf(id).rest
+export const reachOf = circleOf
+/** How many bites a friend takes before it nods off: the old tree and the bamboo stand in the way on purpose. */
+export const tiredAt = (post: Post) => post.id === 'plant:rung' ? 5 + post.hearts * 5 : post.id === 'plant:tre' ? 4 : 3
+/** What putting one down takes at a spot: less where a buffalo has ploughed. */
+export function costAt(g: Guard, id: FighterId, x: number, z: number): number {
+  let less = 0
+  for (let i = 0; i < g.posts.length; i++) {
+    const post = g.posts[i]
+    if (post.on && post.id === 'animal:trau' && (post.x - x) * (post.x - x) + (post.z - z) * (post.z - z) <= circleOf(post.id, post.hearts) ** 2) less = Math.max(less, post.hearts * 10)
+  }
+  return Math.max(0, prices[id] - (id === 'animal:trau' ? 0 : less))
+}
 /** What a map does to a fight. On the meadow the wind carries throws further one wave and shorter the next. */
-export const reachNow = (g: Guard, id: ParkPlantId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (g.level.map !== 6 ? 1 : g.wave % 2 ? 0.75 : 1.25)
+export const reachNow = (g: Guard, id: FighterId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (g.level.map !== 6 ? 1 : g.wave % 2 ? 0.75 : 1.25)
 /** In the school yard they come by fours, with a breath between. */
 export const spawnGap = (g: Guard) => g.level.gap * (g.level.map !== 7 ? 1 : g.sent % 4 ? 0.3 : 2.8)
 /** On the floating market the boats move: each wave comes by the next ways along. */
@@ -76,18 +86,25 @@ export type Foe = {
   pushX: number; pushZ: number
   // The least it has had left to go, and seconds since it came any closer.
   best: number; stuck: number
+  // What friends have done to it, in seconds: slowed, walking back, ridden, drawn to a spot, dancing, hanging, iced, stung,
+  // glowing, past caring about friends, held where it stands. Bites that will miss, the traps slipped on, and a mark for a double blow.
+  slow: number; back: number; ridden: number; lure: number; lureX: number; lureZ: number; dance: number; hung: number; ice: number; sting: number
+  glow: number; calm: number; held: number; miss: number; slid: number; mark: boolean
 }
+export type Trap = { on: boolean; kind: 'ice' | 'pit' | 'wall' | 'decoy'; x: number; z: number; wide: number; left: number; hits: number }
 export type Post = {
-  on: boolean; id: ParkPlantId; hearts: 1 | 2 | 3; x: number; z: number; yaw: number
+  on: boolean; id: FighterId; hearts: 1 | 2 | 3; x: number; z: number; yaw: number
   // Which place it stands in, or -1.
   area: number
   hits: number; asleep: boolean
   // Seconds to its next go and since its last, and where that went.
   wait: number; act: number; aimX: number; aimZ: number
+  // The light it took, its goes used in this wave, light it holds, and what other friends lend it.
+  paid: number; used: number; stored: number; safe: number; hidden: number; farther: number; fartherFor: number; copiedAt: number; punch: number; swung: number
 }
 /** A fruit in the air: from its friend to where it lands. The banana goes from one zombie on to the next instead:
  *  `left` more to hit, `met` the ones it has, `back` once it is on its way home. */
-export type Shot = { on: boolean; id: ParkPlantId; hearts: 1 | 2 | 3; x0: number; z0: number; x1: number; z1: number; x: number; z: number; t: number; long: number; back: boolean; left: number; met: number }
+export type Shot = { on: boolean; id: FighterId; hearts: 1 | 2 | 3; x0: number; z0: number; x1: number; z1: number; x: number; z: number; t: number; long: number; back: boolean; left: number; met: number }
 /** A ring of fire round its friend. */
 export type Fire = { on: boolean; x: number; z: number; wide: number; left: number }
 /** The pot of the pho street: whether it still stands full, and seconds its broth still lies in the way. */
@@ -100,13 +117,15 @@ export type Me = {
   down: number; swing: number
   // Seconds safe after a bite, and of rest indoors; metres a second a bite shoves.
   safe: number; mend: number; pushX: number; pushZ: number
+  // Bites a friend takes for them, and seconds they run twice as fast.
+  shield: number; fast: number
 }
 export type Guard = {
   // Seconds until the next wave comes by itself, or 0 while nothing is counting.
   rest: number
   // Seconds since a zombie last got through the gate.
   struck: number
-  level: Level; mates: readonly Mate[]; carrying: ParkPlantId | null; phase: Phase; wave: number; light: number; lamps: number
+  level: Level; mates: readonly Mate[]; carrying: FighterId | null; phase: Phase; wave: number; light: number; lamps: number
   // How many of the wave are out, seconds to the next one, and how many have fallen.
   sent: number; wait: number; fallen: number
   foes: Foe[]; posts: Post[]; shots: Shot[]; fires: Fire[]; drops: Drop[]; broth: Broth; areas: Place[]; me: Me; news: number
@@ -114,6 +133,8 @@ export type Guard = {
   pads: Point[]; lit: boolean[]; nests: number[]
   // The way and the side of each zombie to come, wave after wave.
   order: number[]; sides: number[]
+  // Ice, pits, walls and paper doubles; seconds friends rest twice as fast, and are not seen; seconds the next wave is held back.
+  traps: Trap[]; cheer: number; hidden: number; delay: number
   // What a wave called off goes back to.
   before: { lamps: number; worth: number }
 }
@@ -124,7 +145,9 @@ const newDrop = (): Drop => ({ on: false, x: 0, z: 0, t: 0 })
 
 const newFire = (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })
 const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })
-const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0 })
+const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
+export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, ice: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, slid: 0, mark: false }
+const newTrap = (): Trap => ({ on: false, kind: 'ice', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
 export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept: readonly Kept[] = []): Guard {
   useMap(level.map)
   togo = measure()
@@ -141,14 +164,15 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
   while (order.length < total) for (const left = [...level.ways]; left.length;) order.push(left.splice(Math.floor(random() * left.length), 1)[0])
   const g: Guard = {
     level, mates, carrying: null, phase: 'calm', wave: 0, light: level.light, lamps: lampCount, sent: 0, wait: 0, fallen: 0,
-    foes: many(mostFoes, (): Foe => ({ on: false, kind: 'thuong', x: 0, z: 0, yaw: 0, hp: 0, armor: 0, way: 0, leg: 0, side: 0, far: 0, bite: 0, still: 0, linked: 0, hurt: 9, pushX: 0, pushZ: 0, best: 0, stuck: 0 })),
+    foes: many(mostFoes, (): Foe => ({ on: false, kind: 'thuong', x: 0, z: 0, yaw: 0, hp: 0, armor: 0, way: 0, leg: 0, side: 0, far: 0, bite: 0, still: 0, linked: 0, hurt: 9, pushX: 0, pushZ: 0, best: 0, stuck: 0, ...calmed })),
     posts: many(startPosts, newPost),
     shots: many(24, newShot),
     fires: many(6, newFire),
     drops: many(24, newDrop), broth: { full: level.map === 2, left: 0 },
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
-    me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0 },
+    me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
+    traps: many(12, newTrap), cheer: 0, hidden: 0, delay: 0,
     news: 0, struck: 9, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) {
@@ -160,7 +184,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
   return g
 }
 
-const worth = (g: Guard) => g.posts.reduce((sum, { on, id }) => on ? sum + prices[id] : sum, 0)
+const worth = (g: Guard) => g.posts.reduce((sum, { on, paid }) => on ? sum + paid : sum, 0)
 
 export function ring(g: Guard): boolean {
   if (g.phase !== 'calm' || g.me.down) return false
@@ -175,10 +199,10 @@ export function ring(g: Guard): boolean {
 }
 
 /** Whether this one can be taken in hand now. */
-export const canPick = (g: Guard, id: ParkPlantId): boolean => (g.phase === 'calm' || g.phase === 'wave') && !g.me.down && g.light >= prices[id]
+export const canPick = (g: Guard, id: FighterId): boolean => (g.phase === 'calm' || g.phase === 'wave') && !g.me.down && g.light >= costAt(g, id, g.me.x, g.me.z)
   && g.mates.some((mate) => mate.id === id)
 
-export function pick(g: Guard, id: ParkPlantId): boolean {
+export function pick(g: Guard, id: FighterId): boolean {
   if (!canPick(g, id)) return false
   g.carrying = id
   return true
@@ -195,10 +219,12 @@ function makeRoom(g: Guard) {
 
 export function putDown(g: Guard, x: number, z: number, yaw: number): boolean {
   const id = g.carrying, mate = g.mates.find((m) => m.id === id)
-  if (!id || !mate || g.light < prices[id] || !canStand(g, x, z)) return false
-  Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? g.level.lotus : 0.1, act: 9, aimX: x, aimZ: z })
+  if (!id || !mate || !canStand(g, x, z)) return false
+  const cost = costAt(g, id, x, z)
+  if (g.light < cost) return false
+  Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? g.level.lotus : 0.1, act: 9, aimX: x, aimZ: z, paid: cost, used: 0, stored: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
   makeRoom(g)
-  g.light -= prices[id]
+  g.light -= cost
   g.carrying = null
   g.news |= news.placed
   return true
@@ -209,7 +235,7 @@ export function lift(g: Guard, index: number): boolean {
   const post = g.posts[index]
   if (g.phase !== 'calm' || g.me.down || !post?.on) return false
   post.on = false
-  g.light += prices[post.id]
+  g.light += post.paid
   g.carrying = post.id
   return true
 }
@@ -221,7 +247,7 @@ export function pull(g: Guard, index: number): boolean {
   const post = g.posts[index]
   if ((g.phase !== 'calm' && g.phase !== 'wave') || g.me.down || !post?.on) return false
   post.on = false
-  g.light += prices[post.id]
+  g.light += post.paid
   return true
 }
 
@@ -286,7 +312,9 @@ export const nestAt = (g: Guard, i: number): Point => ({ x: layouts[5].nests[i].
 /** Nothing of a fight left lying about, everybody awake and every lamp burning. */
 export function tidy(g: Guard): void {
   for (const list of [g.foes, g.shots, g.fires, g.drops]) for (const thing of list) thing.on = false
-  for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false })
+  for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false, used: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, punch: 0, copiedAt: -1 })
+  for (const trap of g.traps) trap.on = false
+  g.cheer = g.hidden = g.me.shield = g.me.fast = 0
   g.broth.left = 0
   g.nests.fill(nestHold)
   for (const place of g.areas) Object.assign(place, { hold: lampHold, warm: 0, hurt: 9 })

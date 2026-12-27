@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
+import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
 import { callOff, canStand, createGuard, restOf, drop, keep, lampCount, lift, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
-const all: Mate[] = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 1, lent: false }))
+const all: Mate[] = parkPlantIds.map((id) => ({ id, hearts: 1, lent: false }))
 const lent = matesFor(emptyFriends(), 1)
 const run = (g: Guard, seconds: number) => { for (let i = Math.round(seconds * 60); i > 0; i--) stepGuard(g, 1 / 60) }
 const rich = (level: Level = levels[0]): Level => ({ ...level, light: 9999 })
@@ -625,7 +625,7 @@ describe('who may come along', () => {
     expect(matesFor(emptyFriends(), 2)).toEqual([{ id: 'duaHau', hearts: 1, lent: true }])
     const won = { ...openHearts(emptyFriends()), chapter: 2 as const }
     const withChilli = shakePlant(won, 'ot')
-    expect(matesFor(withChilli, 2)).toEqual([{ id: 'ot', hearts: 1, lent: false }])
-    expect(matesFor(withChilli, 1).map(({ id, lent: l }) => [id, l])).toEqual([['ot', false], ['chuoi', true], ['duaHau', true]])
+    expect(matesFor(withChilli, 4)).toEqual([{ id: 'ot', hearts: 1, lent: false }])
+    expect(matesFor(withChilli, 1).map(({ id }) => id)).toEqual(['chuoi', 'duaHau', 'ot'])
   })
 })

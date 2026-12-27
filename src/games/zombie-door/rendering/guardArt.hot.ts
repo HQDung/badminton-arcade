@@ -2,13 +2,13 @@
 // made beforehand (guardArt.ts). Runs every frame, so nothing here may allocate.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
-import type { ParkPlantId } from '../../../friends'
+import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
 import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
-export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer }
+export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer | null }
 export type ZombieLayers = { body: Layer; head: Layer; weed: Layer; armL: Layer; armR: Layer; legL: Layer; legR: Layer }
 export type Bits = { x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; left: Float32Array; next: number; heavy: number; layer: Layer }
 export type GuardArt = {
@@ -16,7 +16,11 @@ export type GuardArt = {
   all: Layer[]
   // What grows with the friends: how many of them there is room for, and how much of each layer every one takes.
   holds: number; crowd: { layer: Layer; per: number; extra: number }[]
-  plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
+  plants: Partial<Record<FighterId, PlantLayers>>; held: Partial<Record<FighterId, PlantLayers>>
+  /** Asks for the shape of one who has none yet. */
+  need: (id: FighterId) => void
+  // What friends leave on the ground and put on a zombie, and the way the lookout points to.
+  ice: Layer; pit: Layer; wall: Layer; decoy: Layer; frost: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
   keep: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
@@ -94,7 +98,9 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
   const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
-  const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035, yaw = foe.yaw + Math.PI + walk * 0.05
+  const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
+  if (foe.ice > 0) put(art.frost, x, ground, z, 0, 0, 0, size)
+  if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
   // The bite: both arms rise, then come down as it lands.
   const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'nhanh' ? -0.34 : foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
@@ -131,9 +137,11 @@ function drawZombies(art: GuardArt, g: Guard) {
   }
 }
 
-function drawPlant(layers: PlantLayers, id: ParkPlantId, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number, bob: number) {
-  const head = headAt[id]
+function drawPlant(layers: PlantLayers, id: FighterId, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number, bob: number) {
   put(layers.plant, x, y, z, yaw, pitch, roll, size)
+  // Only the park's plants have a head of their own that moves.
+  const head = headAt[id as keyof typeof headAt]
+  if (!head || !layers.eyes) return
   // The head goes where the leaning stem takes it.
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll), up = (head.y + bob) * size, out = head.z * size
   const hx = x + (-cy * sr + sy * sp * cr) * up + sy * cp * out, hy = y + cp * cr * up - sp * out, hz = z + (sy * sr + cy * sp * cr) * up + cy * cp * out
@@ -145,8 +153,9 @@ function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
   const post = g.posts[i]
   const y = otherGround(post.x, post.z), t = art.time * 2.4 + i, a = post.act
   put(art.shade, post.x, y + 0.02, post.z, 0, 0, 0, 0.72)
+  const layers = art.plants[post.id]
   if (dozes(g, post)) {
-    drawPlant(art.plants[post.id], post.id, post.x, y, post.z, post.yaw + Math.PI, 0, 0.42, friendSize, -0.04)
+    if (layers) drawPlant(layers, post.id, post.x, y, post.z, post.yaw + Math.PI, 0, 0.42, friendSize, -0.04)
     // Now and then a little dream floats up.
     if (!art.reduced && Math.floor(t * 0.5) !== Math.floor((t - dt * 2.4) * 0.5)) scatter(art.dreams, post.x, y + 1.1, post.z, 1, 0.12, 0.6, 1.5)
     return
@@ -156,7 +165,7 @@ function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
   if (g.carrying || g.phase === 'calm' && mx * mx + mz * mz < 2.25) put(art.cover, post.x, y + 0.045, post.z, 0, 0, 0, reachOf(post.id, post.hearts))
   // It leans back, then throws itself forward.
   const go = a < 0.36 ? Math.sin(a / 0.36 * Math.PI) : 0, size = friendSize * (1 + go * 0.08)
-  drawPlant(art.plants[post.id], post.id, post.x, y, post.z, post.yaw + Math.PI, go * 0.3, 0, size, art.reduced ? 0 : Math.sin(t) * 0.025)
+  if (layers) drawPlant(layers, post.id, post.x, y, post.z, post.yaw + Math.PI, go * 0.3, 0, size, art.reduced ? 0 : Math.sin(t) * 0.025)
   if (post.id === 'sauRieng' && a < 0.8) {
     // The smell spreads as far as it works.
     const far = reachOf(post.id, post.hearts) * Math.min(1, a / 0.45), thin = a < 0.45 ? 1 : 1 - (a - 0.45) / 0.35
@@ -172,8 +181,34 @@ function drawShots(art: GuardArt, g: Guard) {
     if (!shot.on) continue
     const k = Math.min(1, shot.t / shot.long), layers = art.plants[shot.id], banana = shot.id === 'chuoi', spin = art.reduced ? 0 : art.time * (banana ? 14 : 9)
     const x = shot.x, z = shot.z, y = banana ? 0.95 : 1.1 + Math.sin(k * Math.PI) * 1.5 - k * 0.2, yaw = banana ? spin : 0.4, pitch = banana ? 1.3 : -spin * 0.6
-    if (layers.fruit) put(layers.fruit, x, y, z, yaw, pitch, 0, fruitSize)
-    put(layers.eyes, x, y, z, yaw, pitch, 0, fruitSize)
+    if (layers?.fruit) put(layers.fruit, x, y, z, yaw, pitch, 0, fruitSize)
+    if (layers?.eyes) put(layers.eyes, x, y, z, yaw, pitch, 0, fruitSize)
+  }
+}
+
+const warned = new Int16Array(8)
+/** What lies on the ground, and, while it is quiet, the way most of each coming wave takes if a lookout stands. */
+function drawTraps(art: GuardArt, g: Guard) {
+  for (let i = 0; i < g.traps.length; i++) {
+    const trap = g.traps[i]
+    if (!trap.on) continue
+    const y = otherGround(trap.x, trap.z)
+    if (trap.kind === 'ice') put(art.ice, trap.x, y + 0.05, trap.z, 0, 0, 0, trap.wide)
+    else if (trap.kind === 'pit') put(art.pit, trap.x, y + 0.055, trap.z, 0, 0, 0, trap.wide)
+    else put(trap.kind === 'wall' ? art.wall : art.decoy, trap.x, y, trap.z, 0, 0, 0, trap.kind === 'wall' ? trap.wide / 0.9 : 1)
+  }
+  if (g.phase !== 'calm') return
+  let waves = 0
+  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on && g.posts[i].id === 'animal:cay') waves = Math.max(waves, g.posts[i].hearts)
+  let from = 0
+  for (let i = 0; i < g.wave; i++) from += g.level.waves[i].size
+  for (let w = g.wave; w < g.level.waves.length && w < g.wave + waves; w++) {
+    warned.fill(0)
+    let most = 0
+    for (let n = from; n < from + g.level.waves[w].size; n++) if (++warned[g.order[n]] > warned[most]) most = g.order[n]
+    from += g.level.waves[w].size
+    const at = ways[most][0], later = w - g.wave
+    put(art.warn, at.x, otherGround(at.x, at.z) + 2.4 + later * 1.1, at.z, 0, 0, 0, 1 - later * 0.22)
   }
 }
 
@@ -198,7 +233,8 @@ function drawCarried(art: GuardArt, g: Guard) {
   const { me } = g, x = me.x - Math.sin(me.yaw) * armsLength, z = me.z - Math.cos(me.yaw) * armsLength, y = otherGround(x, z), mark = canStand(g, x, z) ? art.free : art.taken
   let hearts: 1 | 2 | 3 = 1
   for (let i = 0; i < g.mates.length; i++) if (g.mates[i].id === id) hearts = g.mates[i].hearts
-  drawPlant(art.held[id], id, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize, art.reduced ? 0 : Math.sin(art.time * 3) * 0.02)
+  const layers = art.held[id]
+  if (layers) drawPlant(layers, id, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize, art.reduced ? 0 : Math.sin(art.time * 3) * 0.02)
   put(mark, x, y + 0.06, z, 0, 0, 0, 0.62)
   // The whole circle it will look after, exactly as far as it works.
   const wide = reachOf(id, hearts)
@@ -279,6 +315,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
     drawShots(art, g)
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g, i, dt)
     drawFires(art, g)
+  drawTraps(art, g)
     drawBroth(art, g)
     drawLand(art, g)
     drawReady(art, g)

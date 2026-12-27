@@ -38,7 +38,7 @@ import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSp
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
-import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
+import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
 import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
@@ -1423,7 +1423,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const overRun = 2.2
   // Longer strides on the island, and a run when something is after the visitor.
   function pace() {
-    if (onOtherSide(player.position.x)) return overRun
+    if (onOtherSide(player.position.x)) return overRun * house.boost()
     if (!island) return 1
     return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
   }
@@ -2048,7 +2048,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
     guardDo: (): GuardAct | null => house.act(),
-    guardPick: (id: ParkPlantId) => house.pick(id),
+    guardPick: (id: FighterId) => house.pick(id),
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),

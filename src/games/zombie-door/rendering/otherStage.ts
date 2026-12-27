@@ -114,7 +114,10 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         now!.setPlace(i, burns[i] = on)
         moved = true
       }
-      if (guard) holdCrowd(art, guard.posts.length)
+      if (guard) {
+        holdCrowd(art, guard.posts.length)
+        for (let i = 0; i < guard.mates.length; i++) art.need(guard.mates[i].id)
+      }
       writeGuard(art, guard, dt)
       return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },
