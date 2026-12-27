@@ -586,7 +586,8 @@ describe('a whole level', () => {
   it.each(levels)('every wave of level $id ends, whoever stands in the doors', (level) => {
     for (let seed = 1; seed <= 20; seed++) {
       const g = createGuard(rich(level), all, seed)
-      const at = [[0, -33], [0, -36], [0, -15], [0, -12], level.map === 1 ? [-11, -24.2] : [-11, -20], level.map === 1 ? [11, -14.6] : [8, -30]]
+      const later: Record<number, number[][]> = { 3: [[0, -10], [0, -20], [-18, -9], [18, -9], [-24, -40], [24, -40]], 4: [[0, -10], [0, -20], [-11, -24], [11, -24], [0, -40], [0, -50]], 5: [[0, -6], [0, -20], [-14, -18], [14, -18], [-20, -34], [20, -34]] }
+      const at = later[level.map] ?? [[0, -33], [0, -36], [0, -15], [0, -12], level.map === 1 ? [-11, -24.2] : [-11, -20], level.map === 1 ? [11, -14.6] : [8, -30]]
       all.forEach(({ id }, i) => { pick(g, id); putDown(g, otherX + at[i][0], at[i][1], 0) })
       expect(keep(g)).toHaveLength(6)
       g.me.x = otherX

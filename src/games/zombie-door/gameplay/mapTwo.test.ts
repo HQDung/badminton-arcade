@@ -8,8 +8,8 @@ import { levels, matesFor } from './levels'
 afterEach(() => useMap(1))
 
 it('has levels 4 to 8 on the pho street, with hats and buckets among them', () => {
-  expect(levels.map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-  expect(levels.map(({ map }) => map)).toEqual([1, 1, 1, 2, 2, 2, 2, 2])
+  expect(levels.slice(0, 8).map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  expect(levels.slice(0, 8).map(({ map }) => map)).toEqual([1, 1, 1, 2, 2, 2, 2, 2])
   expect(levels[3].waves.some(({ hat }) => hat)).toBe(true)
   expect(levels[7].waves.some(({ bucket }) => bucket)).toBe(true)
 })
@@ -31,7 +31,7 @@ it('takes the whole layout of whichever map a fight is on', () => {
 })
 
 it('walks every zombie of the street in to the gate', () => {
-  for (const level of levels.slice(3)) {
+  for (const level of levels.slice(3, 8)) {
     const g = createGuard(level, matesFor(emptyFriends(), level.id))
     ring(g)
     g.me.x = otherX + 30

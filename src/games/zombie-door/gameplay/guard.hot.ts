@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { ParkPlantId } from '../../../friends'
-import { areas, bedSide, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, wades, type Foe, type Guard, type Post, type Shot } from './guard'
+import { areas, bedSide, inWater, layouts, restful, otherSolids, ways } from '../../../otherSide'
+import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, type Foe, type Guard, type Post, type Shot } from './guard'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -109,8 +109,15 @@ function shove(foe: Foe, fromX: number, fromZ: number, far: number) {
   foe.pushZ += z / d * far * metre
 }
 
+function standingNest(g: Guard) {
+  for (let i = 0; i < g.level.ways.length; i++) if (g.nests[g.level.ways[i]] > 0) return true
+  return false
+}
+
 function send(g: Guard, dt: number) {
   const wave = g.level.waves[g.wave]
+  // With every nest broken nobody else is to come.
+  if (g.nests.length && g.sent < wave.size && !standingNest(g)) g.sent = wave.size
   if (g.sent >= wave.size) return
   g.wait -= dt
   if (g.wait > 0) return
@@ -120,15 +127,28 @@ function send(g: Guard, dt: number) {
     const foe = g.foes[i]
     if (foe.on) continue
     foe.on = true
-    const last = wave.size - wave.tough, buckets = last - (wave.bucket ?? 0)
-    foe.kind = g.sent >= last ? 'toc' : g.sent >= buckets ? 'xo' : g.sent >= buckets - (wave.hat ?? 0) ? 'non' : 'thuong'
+    // From the end of the wave backwards: the chief, the big, the strong, the buckets, the hats, the runners.
+    const chief = wave.size - (wave.boss ?? 0), bigs = chief - (wave.big ?? 0), last = bigs - wave.tough, buckets = last - (wave.bucket ?? 0), hats = buckets - (wave.hat ?? 0)
+    let way = g.order[nth]
+    if (g.nests.length && !(g.nests[way] > 0)) {
+      // A broken nest sends nobody: they rise from one that still stands, or not at all.
+      let other = -1
+      for (let k = 0; k < g.level.ways.length; k++) if (g.nests[g.level.ways[(k + nth) % g.level.ways.length]] > 0) { other = g.level.ways[(k + nth) % g.level.ways.length]; break }
+      if (other < 0) {
+        g.sent = wave.size
+        return
+      }
+      way = other
+    }
+    foe.kind = g.sent >= chief ? 'trum' : g.sent >= bigs ? 'to' : g.sent >= last ? 'toc' : g.sent >= buckets ? 'xo' : g.sent >= hats ? 'non' : g.sent >= hats - (wave.fast ?? 0) ? 'nhanh' : 'thuong'
     foe.armor = armorOf[foe.kind]
     foe.hp = foeKinds[foe.kind].hp
-    foe.way = g.order[nth]
+    foe.way = way
     foe.side = g.sides[nth]
     foe.leg = 1
-    foe.x = ways[foe.way][0].x + foe.side
-    foe.z = ways[foe.way][0].z
+    const from = g.nests.length ? layouts[5].nests[way] : ways[way][0]
+    foe.x = from.x + foe.side + (g.nests.length ? g.wave % 2 ? 4 : -4 : 0)
+    foe.z = from.z
     foe.yaw = Math.PI
     foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.hurt = 9
@@ -146,7 +166,7 @@ function aim(g: Guard, post: Post, within: number) {
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(post.x, post.z, foe.x, foe.z)
-    if (!foe.on || foe.hp <= 0 || d > best) continue
+    if (!foe.on || foe.hp <= 0 || d > best || !seenAt(g, foe.x, foe.z)) continue
     best = d
     found = i
   }
@@ -317,6 +337,18 @@ function swat(g: Guard) {
   }
 }
 
+/** The racket on a nest: enough blows and it is gone for the rest of the wave. */
+function breakNests(g: Guard) {
+  const { me } = g
+  for (let i = 0; i < g.nests.length; i++) {
+    if (g.nests[i] <= 0) continue
+    const x = layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4) - me.x, z = layouts[5].nests[i].z - me.z
+    if (x * x + z * z >= racketFar * racketFar * 2 || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0) continue
+    g.nests[i]--
+    g.news |= news.hit
+  }
+}
+
 function biteLamp(g: Guard, area: number) {
   const place = g.areas[area]
   place.hurt = 0
@@ -374,7 +406,10 @@ function stepMe(g: Guard, dt: number) {
     g.news |= news.woke
     return
   }
-  if (before < swingHits && me.swing >= swingHits) swat(g)
+  if (before < swingHits && me.swing >= swingHits) {
+    swat(g)
+    breakNests(g)
+  }
   if (me.power < fullPower && restful(me.x, me.z)) {
     me.mend += dt
     if (me.mend < 2.5) return
@@ -476,7 +511,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     return
   }
   foe.bite = 0
-  const step = Math.min(near, foeKinds[foe.kind].speed * (wades(g, foe.x, foe.z) ? brothSlows : 1) * dt) / (near || 1)
+  const step = Math.min(near, foeKinds[foe.kind].speed * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : 1) * dt) / (near || 1)
   foe.x += dx * step
   foe.z += dz * step
   foe.stuck += dt

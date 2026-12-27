@@ -3,22 +3,23 @@
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
 import type { ParkPlantId } from '../../../friends'
-import { areaAt, areas, brothFlood, otherGate, useMap, ways, type MapId } from '../../../otherSide'
+import { areaAt, areas, brothFlood, inWater, layouts, otherGate, useMap, ways, type MapId } from '../../../otherSide'
 import { prices } from './levels'
+import type { Point } from '../../../walkmap'
 import { canStand } from './stand.hot'
 
 export { canStand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
-export type Level = { id: number; map: MapId; ways: readonly number[]; light: number; gap: number; lotus: number; waves: readonly { size: number; tough: number; hat?: number; bucket?: number }[] }
+export type Level = { id: number; map: MapId; ways: readonly number[]; light: number; gap: number; lotus: number; waves: readonly { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number }[] }
 export type Mate = { id: ParkPlantId; hearts: 1 | 2 | 3; lent: boolean }
 export type Kept = { id: ParkPlantId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
-export type FoeKind = 'thuong' | 'toc' | 'non' | 'xo'
+export type FoeKind = 'thuong' | 'toc' | 'non' | 'xo' | 'nhanh' | 'to' | 'trum'
 
-export const foeKinds: Record<FoeKind, { hp: number; speed: number }> = { thuong: { hp: 3, speed: 1.6 }, toc: { hp: 6, speed: 1.25 }, non: { hp: 3, speed: 1.6 }, xo: { hp: 3, speed: 1.3 } }
+export const foeKinds: Record<FoeKind, { hp: number; speed: number }> = { thuong: { hp: 3, speed: 1.6 }, toc: { hp: 6, speed: 1.25 }, non: { hp: 3, speed: 1.6 }, xo: { hp: 3, speed: 1.3 }, nhanh: { hp: 2, speed: 2.5 }, to: { hp: 14, speed: 1.05 }, trum: { hp: 45, speed: 0.8 } }
 /** What a hat takes (melons only) and what a bucket takes (every blow) before the zombie feels it. */
-export const armorOf: Record<FoeKind, number> = { thuong: 0, toc: 0, non: 2, xo: 5 }
+export const armorOf: Record<FoeKind, number> = { thuong: 0, toc: 0, non: 2, xo: 5, nhanh: 0, to: 0, trum: 0 }
 export const lampCount = 3
 // There is no limit on friends: the light is what says how many. These are only what is set out to begin with.
 const startPosts = 12
@@ -103,6 +104,8 @@ export type Guard = {
   // How many of the wave are out, seconds to the next one, and how many have fallen.
   sent: number; wait: number; fallen: number
   foes: Foe[]; posts: Post[]; shots: Shot[]; fires: Fire[]; drops: Drop[]; broth: Broth; areas: Place[]; me: Me; news: number
+  // Lily pads afloat, which stone lanterns are lit, and the blows each nest still takes.
+  pads: Point[]; lit: boolean[]; nests: number[]
   // The way and the side of each zombie to come, wave after wave.
   order: number[]; sides: number[]
   // What a wave called off goes back to.
@@ -138,10 +141,15 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     fires: many(6, newFire),
     drops: many(24, newDrop), broth: { full: level.map === 2, left: 0 },
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
+    pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0 },
     news: 0, struck: 9, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
-  for (const { id, x, z, yaw } of kept) if (pick(g, id) && !putDown(g, x, z, Number.isFinite(yaw) ? yaw : 0)) drop(g)
+  for (const { id, x, z, yaw } of kept) {
+    // Whoever was left on the water finds the pad there again.
+    if (inWater(x, z) && !onPad(g, x, z)) g.pads.push({ x, z })
+    if (pick(g, id) && !putDown(g, x, z, Number.isFinite(yaw) ? yaw : 0)) drop(g)
+  }
   g.news = 0
   return g
 }
@@ -219,11 +227,53 @@ export function pour(g: Guard): boolean {
   return true
 }
 
+export const padWide = 1.2, padCost = 10, mostPads = 8
+export const onPad = (g: Guard, x: number, z: number) => g.pads.some((pad) => (x - pad.x) * (x - pad.x) + (z - pad.z) * (z - pad.z) < padWide * padWide)
+/** Where a pad would land now: a step and a half ahead. */
+export const padSpot = (g: Guard): Point => ({ x: g.me.x - Math.sin(g.me.yaw) * 1.6, z: g.me.z - Math.cos(g.me.yaw) * 1.6 })
+/** Floats a lily pad on the water ahead. */
+export function floatPad(g: Guard): boolean {
+  const spot = padSpot(g)
+  if (g.pads.length >= mostPads || g.light < padCost || !inWater(spot.x, spot.z) || g.pads.some((pad) => Math.hypot(pad.x - spot.x, pad.z - spot.z) < padWide)) return false
+  g.pads.push(spot)
+  g.light -= padCost
+  return true
+}
+
+/** How far the light of a stone lantern, a lamp that holds, the gate and one's own go. */
+const stoneLight = 9, lampLight = 7, gateLight = 9, ownLight = 4.5, stoneReach = 2
+const within = (x: number, z: number, at: Point, far: number) => (x - at.x) * (x - at.x) + (z - at.z) * (z - at.z) < far * far
+/** Whether whoever stands there can be seen: always, but in the cemetery's dark. Runs every frame. */
+export function seenAt(g: Guard, x: number, z: number): boolean {
+  if (g.level.map !== 4) return true
+  if (within(x, z, g.me, ownLight) || within(x, z, otherGate, gateLight)) return true
+  const { stones } = layouts[4]
+  for (let i = 0; i < stones.length; i++) if (g.lit[i] && within(x, z, stones[i], stoneLight)) return true
+  for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold > 0 && within(x, z, areas[i].lamp, lampLight)) return true
+  return false
+}
+/** The unlit stone lantern at hand, or -1. Runs every frame. */
+export function stoneNear(g: Guard): number {
+  for (let i = 0; i < g.lit.length; i++) if (!g.lit[i] && within(g.me.x, g.me.z, layouts[4].stones[i], stoneReach)) return i
+  return -1
+}
+export function kindle(g: Guard): boolean {
+  const i = stoneNear(g)
+  if (i < 0) return false
+  g.lit[i] = true
+  return true
+}
+
+export const nestHold = 6
+/** Where the nest of a way lies in this wave: it creeps from one side to the other between waves. */
+export const nestAt = (g: Guard, i: number): Point => ({ x: layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4), z: layouts[5].nests[i].z })
+
 /** Nothing of a fight left lying about, everybody awake and every lamp burning. */
 export function tidy(g: Guard): void {
   for (const list of [g.foes, g.shots, g.fires, g.drops]) for (const thing of list) thing.on = false
   for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false })
   g.broth.left = 0
+  g.nests.fill(nestHold)
   for (const place of g.areas) Object.assign(place, { hold: lampHold, warm: 0, hurt: 9 })
 }
 

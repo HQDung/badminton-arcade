@@ -3,8 +3,8 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { ParkPlantId } from '../../../friends'
-import { brothFlood, otherGate, otherGround, ways } from '../../../otherSide'
-import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
+import { brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
+import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
@@ -12,12 +12,12 @@ export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer }
 export type ZombieLayers = { body: Layer; head: Layer; weed: Layer; armL: Layer; armR: Layer; legL: Layer; legR: Layer }
 export type Bits = { x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; left: Float32Array; next: number; heavy: number; layer: Layer }
 export type GuardArt = {
-  hat: Layer; bucket: Layer
+  hat: Layer; bucket: Layer; pad: Layer; glowStone: Layer; nest: Layer; eyes: Layer
   all: Layer[]
   // What grows with the friends: how many of them there is room for, and how much of each layer every one takes.
   holds: number; crowd: { layer: Layer; per: number; extra: number }[]
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
-  zombies: { thuong: ZombieLayers; toc: ZombieLayers; non: ZombieLayers; xo: ZombieLayers }
+  zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
   keep: Layer; shield: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
@@ -93,10 +93,10 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   const layers = art.zombies[foe.kind], t = art.time + i * 1.7, still = foe.still > 0, biting = foe.bite > 0
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
-  const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop
+  const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
   const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035, yaw = foe.yaw + Math.PI + walk * 0.05
   // The bite: both arms rise, then come down as it lands.
-  const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
+  const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'nhanh' ? -0.34 : foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
   part(layers.head, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4 + (still ? 0.3 : 0), tilt, size)
   if (foe.armor > 0) part(foe.kind === 'xo' ? art.bucket : art.hat, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt, size)
@@ -105,7 +105,7 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   part(layers.armR, zombieJoints.armR, x, y, z, yaw, still ? -2.4 : -1.45 - sway * 0.06 - chew, 0, size)
   part(layers.legL, zombieJoints.legL, x, y, z, yaw, -0.42 * walk, 0, size)
   part(layers.legR, zombieJoints.legR, x, y, z, yaw, 0.42 * walk, 0, size)
-  put(art.shade, x, ground + 0.02, z, 0, 0, 0, 0.62)
+  put(art.shade, x, ground + 0.02, z, 0, 0, 0, 0.57 * size)
   if (still) for (let k = 0; k < 3; k++) put(art.puff, x + Math.sin(t * 2 + k * 2.1) * 0.42, ground + 2.05 + Math.sin(t * 3 + k) * 0.06, z + Math.cos(t * 2 + k * 2.1) * 0.42, 0, 0, 0, 0.8)
   if (foe.linked > 0) put(art.knot, x, ground + 1.05, z, yaw, 0, 0, 1)
 }
@@ -120,7 +120,9 @@ function drawZombies(art: GuardArt, g: Guard) {
       art.seenX[i] = foe.x
       art.seenZ[i] = foe.z
       if (foe.hurt === 0) scatter(art.juice, foe.x, 1.2, foe.z, 4, 1.4, 1.8, 0.5)
-      drawZombie(art, foe, i)
+      // In the dark only the eyes show.
+      if (seenAt(g, foe.x, foe.z)) drawZombie(art, foe, i)
+      else put(art.eyes, foe.x, 1.72, foe.z, foe.yaw + Math.PI, 0, 0, 1)
     } else if (art.was[i]) {
       art.was[i] = 0
       // Whoever is beaten falls apart into leaves; whoever got through just walks out of sight.
@@ -230,6 +232,14 @@ function drawBroth(art: GuardArt, g: Guard) {
   if (left > 0) put(art.broth, brothFlood.x, 0.1, brothFlood.z, 0, 0, 0, brothFlood.wide * Math.min(1, art.reduced ? 1 : 0.25 + (brothLasts - left) * 1.6, 0.4 + left * 0.6))
 }
 
+/** Lily pads afloat, lit stone lanterns and the nests still standing. */
+function drawLand(art: GuardArt, g: Guard) {
+  for (let i = 0; i < g.pads.length; i++) put(art.pad, g.pads[i].x, 0.07, g.pads[i].z, i * 1.7, 0, 0, 2.2)
+  if (g.carrying && inWater(g.me.x, g.me.z)) for (let i = 0; i < g.pads.length; i++) put(art.cover, g.pads[i].x, 0.1, g.pads[i].z, 0, 0, 0, 1.2)
+  for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) put(art.glowStone, layouts[4].stones[i].x, 1.16, layouts[4].stones[i].z, 0, 0, 0, 1)
+  for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4), 0, layouts[5].nests[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
+}
+
 function drawSigns(art: GuardArt, g: Guard) {
   if (g.phase !== 'calm' && g.phase !== 'wave') return
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
@@ -270,6 +280,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g, i, dt)
     drawFires(art, g)
     drawBroth(art, g)
+    drawLand(art, g)
     drawReady(art, g)
     drawSigns(art, g)
     drawCarried(art, g)

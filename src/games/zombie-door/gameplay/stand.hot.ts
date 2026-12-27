@@ -1,5 +1,5 @@
 // Where a friend can be put down. Asked every frame while one is carried, so nothing here may allocate.
-import { otherSolids, standGround } from '../../../otherSide'
+import { inWater, otherSolids, standGround } from '../../../otherSide'
 import type { Guard } from './guard'
 
 /** Metres each friend keeps to itself, and from a wall. */
@@ -17,5 +17,8 @@ export function canStand(g: Guard, x: number, z: number): boolean {
     const r = otherSolids[i]
     if (x > r.x0 - fromWall && x < r.x1 + fromWall && z > r.z0 - fromWall && z < r.z1 + fromWall) return false
   }
-  return true
+  if (!inWater(x, z)) return true
+  // On the water only a lily pad holds anybody up (guard.ts, padWide).
+  for (let i = 0; i < g.pads.length; i++) if ((x - g.pads[i].x) * (x - g.pads[i].x) + (z - g.pads[i].z) * (z - g.pads[i].z) < 1.44) return true
+  return false
 }

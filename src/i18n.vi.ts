@@ -74,7 +74,7 @@ export const vi: Copy = {
     seed: (name: string, cost: number) => `Đặt ${name}, ${cost} ánh sáng`,
   },
   house: {
-    acts: { swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Chọn level', book: 'Sổ bạn', pour: 'Đổ nồi nước lèo' },
+    acts: { swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Chọn level', book: 'Sổ bạn', pour: 'Đổ nồi nước lèo', pad: 'Thả lá sen', kindle: 'Thắp đèn đá' },
     actions: 'Việc làm được ở đây',
     drop: 'Cất lại',
     start: 'Bắt đầu',
@@ -93,8 +93,7 @@ export const vi: Copy = {
     rest: (s: string) => `Hồi sau ${s} giây`,
     places: { gate: 'Cổng', hall: 'Làn giữa', left: 'Làn trái', right: 'Làn phải' },
     street: { gate: 'Cổng', left: 'Hẻm trái', right: 'Hẻm phải', hall: 'Ngõ ngang' },
-    streetMap: 'Bản đồ phố phở',
-    streetName: 'Phố phở',
+    open: { gate: 'Cổng', left: 'Đèn trái', right: 'Đèn phải', hall: 'Đèn giữa' },
     taken: (name: string) => `${name}, đã bị chiếm`,
     city: 'Thành phố',
     home: 'Khu nhà',

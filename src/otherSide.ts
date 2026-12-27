@@ -4,6 +4,7 @@
 // (games/zombie-door/rendering/otherStage.ts). No DOM or Babylon.
 import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
 import { farGate, gateBlocks } from './gateLayout'
+import { laterMaps } from './otherMaps'
 import type { Point, Rect } from './walkmap'
 
 export const otherX = 400
@@ -124,7 +125,7 @@ export let ways: readonly (readonly Point[])[] = lanes.map((x) => way([
 ]))
 
 // --- Map 2, the pho street: two alleys that meet before the gate, and a side alley that comes in below them ---
-export type MapId = 1 | 2
+export type MapId = 1 | 2 | 3 | 4 | 5
 /** Shut in on every side by shop houses `deep` metres deep: which way each row faces, along what line, and from where to where. */
 export const shopRows: readonly { faces: 'east' | 'west' | 'north' | 'south'; at: number; from: number; to: number; deep: number }[] = [
   // The two alleys with the block between them, and the street they come from.
@@ -172,7 +173,7 @@ const mapTwo = {
 }
 const mapOne = { solids: otherSolids, ways, areas, stand: standGround, bed: bedSide }
 /** What each map is, whichever of them is laid out now. */
-export const layouts = { 1: mapOne, 2: mapTwo } as const
+export const layouts = { 1: mapOne, 2: mapTwo, ...laterMaps } as const
 let map: MapId = 1
 export const mapNow = () => map
 /** Puts another map beyond the gate: everything that walks, fights or is drawn reads it from here. */
@@ -194,6 +195,13 @@ const inside = (x: number, z: number, r: Rect) => x >= r.x0 && x <= r.x1 && z >=
 const inArch = (x: number) => x >= through.x0 && x <= through.x1
 /** Under the roof of the house, doorways included. */
 export const insideHouse = (x: number, z: number) => map === 1 && inside(x, z, outer)
+/** Ankle-deep and more: slow going, and nothing stands there without a lily pad. */
+export function inWater(x: number, z: number) {
+  if (map !== 3) return false
+  const water = laterMaps[3].water
+  for (let i = 0; i < water.length; i++) if (inside(x, z, water[i])) return true
+  return false
+}
 /** Where one gets well again: under the roof, or by the broth. */
 export const restful = (x: number, z: number) => insideHouse(x, z) || byTheCart(x, z)
 /** The floors lie a little above the ground. */

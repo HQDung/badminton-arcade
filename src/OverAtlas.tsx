@@ -31,7 +31,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
   // A zombie picked stands in for the place, until a place is tapped again.
   const [hunted, setHunted] = useState<number>()
   const foe = foes.find(({ index }) => index === hunted)
-  const names = mapNow() === 1 ? text.house.places : text.house.street, overHere = overPlaces()
+  const names = mapNow() === 1 ? text.house.places : mapNow() === 2 ? text.house.street : text.house.open, overHere = overPlaces()
   const place = overHere.find(({ id }) => id === picked)!
   const { box, sheet, steer, zoom, home } = useSheetView(overWindow, overWindow.whole)
   const way = useMemo(() => overWay(player, foe ? { ...place, to: foe } : place), [player, place, foe])
@@ -42,7 +42,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
     <div className="city-atlas over-atlas">
       <div className="city-atlas-sheet" ref={sheet} {...steer}>
         <svg viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: overScenery[mapNow()] }} />
-        <svg viewBox={box} role="group" aria-label={mapNow() === 1 ? text.house.map : text.house.streetMap}>
+        <svg viewBox={box} role="group" aria-label={mapNow() === 1 ? text.house.map : text.door.maps[mapNow() - 1]}>
           <g aria-hidden="true" dangerouslySetInnerHTML={{ __html: lights }} />
           <polyline className="city-atlas-route" data-edge points={path} aria-hidden="true" />
           <polyline className="city-atlas-route" points={path} aria-hidden="true" />

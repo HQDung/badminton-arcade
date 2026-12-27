@@ -54,7 +54,15 @@ const pho = `<rect x="-2000" y="-2000" width="5000" height="5000" fill="#7a4f4c"
 const sheet = (ground: string) => `<defs><radialGradient id="over-atlas-dusk" cx=".5" cy=".42" r=".72"><stop offset=".62" stop-color="#1b2f33" stop-opacity="0"/><stop offset="1" stop-color="#1b2f33" stop-opacity=".62"/></radialGradient><radialGradient id="over-atlas-glow"><stop offset="0" stop-color="#ffe3a0" stop-opacity=".75"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient></defs>`
   + ground
   + `<rect width="${overSheet.w}" height="${overSheet.h}" fill="url(#over-atlas-dusk)"/>`
-export const overScenery: Record<MapId, string> = { 1: sheet(outside + lawn + wall + green + fountain + arch + rooms), 2: sheet(pho) }
+// --- The open lands: water, ways and whatever stands in the way. ---
+const land = (map: 3 | 4 | 5, earth: string, path: string) => {
+  const { water, ways, things, stones, nests } = layouts[map]
+  const stands = { tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', post: '#a8443c' } as const
+  return sheet(`<rect x="-2000" y="-2000" width="5000" height="5000" fill="${earth}"/>` + water.map((r) => plate(r, fill('#5fb0c0'), 40)).join('')
+    + ways.map((way) => line(way, path, 30)).join('') + things.map(({ x, z, half, kind }) => at({ x, z }, `<circle r="${n((half + 0.35) * metre)}" fill="${stands[kind]}"/>`)).join('')
+    + stones.map((stone) => at(stone, '<circle r="8" fill="#ffd97a"/>')).join('') + nests.map((nest) => at(nest, '<circle r="28" fill="#6d3f5f"/><circle r="9" fill="#c6e06a"/>')).join('') + arch)
+}
+export const overScenery: Record<MapId, string> = { 1: sheet(outside + lawn + wall + green + fountain + arch + rooms), 2: sheet(pho), 3: land(3, '#6fa05a', '#d6c49c'), 4: land(4, '#454f5c', '#77728a'), 5: land(5, '#c9a05c', '#a87f48') }
 
 /** The light of a place that holds, or the dark over one that was taken. */
 export const overLight = ({ lamp: l, land }: Area, dark: boolean) => dark

@@ -1,6 +1,6 @@
 // What the one button does where the walker stands. Asked every frame.
-import { byTheCart, houseShelf, levelTable, mapNow } from '../../../otherSide'
-import type { Guard } from '../gameplay/guard'
+import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide'
+import { padCost, stoneNear, type Guard } from '../gameplay/guard'
 
 const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
 
@@ -14,6 +14,12 @@ export function nearestPost(g: Guard) {
     found = i
   }
   return found
+}
+
+function padAhead(g: Guard) {
+  const x = g.me.x - Math.sin(g.me.yaw) * 1.6, z = g.me.z - Math.cos(g.me.yaw) * 1.6
+  for (let i = 0; i < g.pads.length; i++) if ((x - g.pads[i].x) * (x - g.pads[i].x) + (z - g.pads[i].z) * (z - g.pads[i].z) < 1.44 * 4) return true
+  return g.pads.length >= 8
 }
 
 /** Zombies of this wave still to fall. */
@@ -40,13 +46,19 @@ export function stamp(g: Guard, act: number, room: boolean) {
   for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold <= 0) dark |= 1 << i
   if (g.carrying) for (let i = 0; i < g.mates.length; i++) if (g.mates[i].id === g.carrying) held = i + 1
   const phase = g.phase === 'calm' ? 0 : g.phase === 'wave' ? 1 : g.phase === 'won' ? 2 : 3
-  return Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
+  let lit = 0
+  for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) lit++
+  return (lit + g.pads.length) * 1e-6 + Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
-/** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour. */
+/** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle. */
 export function actAt(g: Guard, book: boolean) {
   if (g.carrying) return 1
   if (g.phase === 'wave' && g.broth.full && byTheCart(g.me.x, g.me.z)) return 5
+  const playing = g.phase === 'calm' || g.phase === 'wave'
+  if (playing && g.lit.length && stoneNear(g) >= 0) return 7
+  // Facing water with light to spare: a lily pad.
+  if (playing && g.light >= padCost && nearestPost(g) < 0 && inWater(g.me.x - Math.sin(g.me.yaw) * 1.6, g.me.z - Math.cos(g.me.yaw) * 1.6) && !padAhead(g)) return 6
   if (g.phase !== 'calm') return 0
   if (mapNow() !== 1) return nearestPost(g) >= 0 ? 2 : 0
   if (near(g, levelTable.x, levelTable.z, 1.5)) return 3

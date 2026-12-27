@@ -12,6 +12,7 @@ import type { Guard } from '../gameplay/guard'
 import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard } from './guardArt.hot'
 import { housePieces } from './houseStage'
+import { landPieces } from './landStage'
 import { phoPieces } from './phoStage'
 import type { Geometry, Raised } from './stageKit'
 
@@ -35,7 +36,8 @@ export type OtherStage = {
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
-const makers = { 1: housePieces, 2: phoPieces } as const
+const land = (map: 3 | 4 | 5) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
+const makers = { 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5) } as const
 
 export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: Pause, first: MapId = mapNow()): Promise<OtherStage | null> {
   const root = new TransformNode('other side', scene)

@@ -2,11 +2,11 @@
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { ParkPlantId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, pour, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, keep, kindle, lift, news, pick, pour, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { actAt, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 
-export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour'
+export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle'
 export type GuardView = {
   act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
@@ -29,7 +29,7 @@ export type HouseEvents = {
   /** The `news` flags of guard.ts, whenever there are any. */
   happened(flags: number): void
 }
-export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book', 'pour']
+export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book', 'pour', 'pad', 'kindle']
 
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
@@ -134,6 +134,8 @@ export function makeHouseGuard(on: HouseEvents) {
       const what = acts[actAt(g, book)]
       if (what === 'swing') swing(g)
       else if (what === 'pour') pour(g)
+      else if (what === 'pad') floatPad(g)
+      else if (what === 'kindle') kindle(g)
       else if (what === 'lift') { if (lift(g, nearestPost(g))) on.kept(keep(g)) }
       else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) on.kept(keep(g))
       hear(g)

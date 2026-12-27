@@ -11,6 +11,9 @@ export type Air = { mist: string; thick: number; lamp: readonly [number, number,
 export const airs: Record<MapId, Air> = {
   1: { mist: '#476f70', thick: 0.021, lamp: [0.895, 0.911, 0.858], sky: [[1, '#0e1628'], [0.8, '#182a3c'], [0.58, '#2b4c58'], [0.4, '#476f70'], [-1, '#476f70']] },
   2: { mist: '#d08a62', thick: 0.012, lamp: [1, 0.925, 0.84], sky: [[1, '#4a2747'], [0.8, '#74355a'], [0.55, '#a2455a'], [0.3, '#cf7258'], [0.14, '#d08a62'], [-1, '#d08a62']] },
+  3: { mist: '#a9d6da', thick: 0.008, lamp: [1, 0.99, 0.95], sky: [[1, '#3c6f8f'], [0.6, '#5f9fb8'], [0.3, '#8fcbd6'], [0.14, '#a9d6da'], [-1, '#a9d6da']] },
+  4: { mist: '#2b2a55', thick: 0.026, lamp: [0.62, 0.66, 0.86], sky: [[1, '#0e0d22'], [0.6, '#1a1938'], [0.3, '#2b2a55'], [-1, '#2b2a55']] },
+  5: { mist: '#e0a468', thick: 0.008, lamp: [1, 0.93, 0.8], sky: [[1, '#8a3f3a'], [0.7, '#c9653f'], [0.4, '#eaa05a'], [0.16, '#ffd98a'], [0.08, '#e0a468'], [-1, '#e0a468']] },
 }
 export const seen = 160
 

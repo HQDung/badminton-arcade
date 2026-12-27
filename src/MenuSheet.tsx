@@ -221,7 +221,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
       </button>
       <div className="city-map-pins">
         {over ? <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>
-          <img src={mapPicture('over-hall')} alt="" width="68" height="68" />{mapNow() === 1 ? text.house.home : text.house.streetName}
+          <img src={mapPicture('over-hall')} alt="" width="68" height="68" />{mapNow() === 1 ? text.house.home : text.door.maps[mapNow() - 1]}
         </button> : <button type="button" className="city-map-pin" onClick={onCourt}>
           <img src={placeItem('court')} alt="" width="68" height="68" />{map.pinCourt}
         </button>}
