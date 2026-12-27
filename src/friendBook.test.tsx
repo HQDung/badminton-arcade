@@ -78,8 +78,8 @@ it('leads the way only to the park for now', async () => {
   await click('.sheet-back')
   await click('[data-friend="animal:voi"]')
   expect(host.querySelector('[data-way]')).toBeNull()
-  // What cannot be collected yet says so instead.
-  expect(host.textContent).toContain(copyFor.vi.friends.notYet)
+  // Everyone else says what is to be done.
+  expect(host.textContent).toContain(copyFor.vi.friends.gentle[0])
 })
 
 it('carries whatever it is given above the friends, as the tray beyond the gate', async () => {

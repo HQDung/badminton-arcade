@@ -8,6 +8,7 @@ import { chapterEnds, chapterOfFriend, friends, heartsOf, mapFriends, parkPlantI
 import { levels } from './games/zombie-door/gameplay/levels'
 import type { Copy, Locale } from './i18n'
 import { seedStep, type SafariPlantId } from './safariFriends'
+import { animalKinds, type AnimalId } from './safariKinds'
 import { Sheet } from './Sheet'
 
 const chapters = mapFriends.map((_, i) => i + 1)
@@ -42,7 +43,9 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
     const step = plant && plantStep(save, plant), ghost = id.startsWith('ghost:') ? id.slice(6) : ''
     const green = kind === 'plant' && !plant ? id.slice(6) as SafariPlantId : null, seedNow = green && seedStep(save, green)
     const next = seedNow && seedNow !== 'locked' && seedNow !== 'done' ? t.seed[seedNow] : seedNow === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'please' ? t.please[plant!] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
-      : ghost && !hearts ? (text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how : ''
+      : !hearts && chapterOfFriend(picked) > save.chapter && kind !== 'plant' ? opensAt(chapterOfFriend(picked))
+      : hearts === 3 ? '' : ghost ? [!hearts && ((text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how), t.ghost].filter(Boolean).join(' ')
+        : kind === 'animal' ? (animalKinds[id.slice(7) as AnimalId].fierce ? t.fierce : t.gentle)[hearts] : ''
     return (
       <Sheet key="one" open onClose={onClose} onBack={() => setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
         placement="center" className="friend-sheet" footer={plant && step !== 'locked' && <button type="button" className="primary" data-way onClick={() => onGo('park', plant)}>{t.run}</button>}>
@@ -55,7 +58,6 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
             <ol>{words.levels.map((level, i) => <li key={level} data-level={i + 1} data-on={i < hearts || undefined}><Hearts have={i + 1} of={i + 1} /><span>{level}</span></li>)}</ol>
           </> : <strong>{t.homes[home]}</strong>}
           {next && <p className="friend-next">{next}</p>}
-          {!plant && !green && !hearts && <p className="friend-next">{t.notYet}</p>}
         </div>
       </Sheet>
     )

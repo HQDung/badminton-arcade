@@ -39,6 +39,7 @@ import { returnAccent, scoreMultiplier, streakSignTier, streakTierLabel } from '
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { SafariOverlay } from './SafariOverlay'
+import { ghostWatched } from './friendDeeds'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
@@ -2943,7 +2944,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
-          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
+          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} onWatched={(ghost, nth) => updateFriends((save) => ghostWatched(save, ghost, nth))} text={text} />}
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}

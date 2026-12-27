@@ -1,7 +1,7 @@
 // The cemetery's screen layer: a soft edge of night, the ghosts' sounds and one
 // book of ghosts met, a wordless hand button to poke the ghost in sight (for keyboards and screen
 // readers). Nothing else covers the view; the ghosts live in the scene.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ghostIds, type GhostEvent } from '../gameplay/cemeteryGhosts'
 import { spiritIds, type SpiritEvent } from '../gameplay/cemeterySpirits'
 import { GhostBook, type MetId } from './GhostBook'
@@ -16,7 +16,7 @@ function readMet(): MetId[] {
   } catch { return [] }
 }
 
-export function CemeteryOverlay({ controller, inside, active, paused, soft, desktop, text }: {
+export function CemeteryOverlay({ controller, inside, active, paused, soft, desktop, onWatched, text }: {
   controller: { readonly current: GameController | null }
   inside: boolean
   // False while a trip or a sheet owns the action button.
@@ -24,8 +24,12 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
   paused: boolean
   soft: boolean
   desktop: boolean
+  /** A ghost has played a trick to its end. */
+  onWatched?: (ghost: string, nth?: number) => void
   text: Copy
 }) {
+  const watched = useRef(onWatched)
+  watched.current = onWatched
   const [offer, setOffer] = useState(false)
   const [met, setMet] = useState(readMet)
   const [bookOpen, setBookOpen] = useState(false)
@@ -39,6 +43,7 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
     const listener = (event: GhostEvent | SpiritEvent) => {
       if (event.type === 'sound') controller.current?.nightSound?.(event.name)
       else if (event.type === 'ambience') controller.current?.nightAmbience?.(event.level)
+      else if (event.type === 'tricked') watched.current?.(event.id, 'n' in event ? event.n : undefined)
       else setMet((known) => known.includes(event.id) ? known : [...known, event.id])
     }
     const look = () => {

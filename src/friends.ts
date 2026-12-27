@@ -115,6 +115,13 @@ export function plantStep(save: FriendsSave, plant: ParkPlantId): PlantStep {
   return save.plays > (save.watered[id] ?? 0) ? 'please' : 'wait'
 }
 
+/** Heart number `heart`, if it is the next one and the friend's map is open. */
+export function giveHeart(save: FriendsSave, id: FriendId, heart: 1 | 2 | 3): FriendsSave {
+  const hearts = heartsOf(save, id)
+  if (!save.open || heart !== hearts + 1 || (!hearts && chapterOfFriend({ id }) > save.chapter)) return save
+  return give(save, id, heart)
+}
+
 const give = (save: FriendsSave, id: FriendId, hearts: 1 | 2 | 3): FriendsSave =>
   ({ ...save, hearts: { ...save.hearts, [id]: hearts } })
 
