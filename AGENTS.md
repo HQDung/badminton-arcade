@@ -113,6 +113,11 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Plants in the park are their true size** (`src/parkPlantShapes.ts`, as approved). The giant fruit with a face stays on the zombie side (`src/doorShapes.ts`).
 - **The park is lush and twice the old size:** `cityKitePark` plus `parkSouth`. Trees and bushes come from `parkLayout` and keep off beds, the path, benches, people and the kite lawn.
 
+### The Menu (approved mock-up `docs/superpowers/specs/2026-12-27-menu-redesign-prototype.html`)
+- **Four tabs:** Map (the map and today's quest, nothing else), Play, Book (friends, stamps, notice board) and Me. Group what is added under an existing row before adding a row.
+- **Play follows the map.** Every place on the city map is named in `placeKind` (`src/cityPlaces.ts`) as `game` or `walk`; each `game` gets a tile on Play by itself, with its picture from the map and its name in `menu.games`. A new game on the map is never listed by hand, and a place left out of `placeKind` does not build.
+- A game without a place of its own goes under "Small games"; one played with a friend under "With friends".
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.

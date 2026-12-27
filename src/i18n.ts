@@ -337,7 +337,10 @@ const en = {
     back: 'Back',
     enterCourt: 'Enter Court',
     enterShipCourt: 'Enter Ship Court',
-    tabs: { play: 'Play', city: 'Map', arcade: 'Arcade', settings: 'Settings' },
+    tabs: { city: 'Map', play: 'Play', book: 'Book', me: 'Me' },
+    groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls' },
+    games: { court: 'Badminton', race: 'Racing', 'rap-xiec': 'Circus', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour' },
+    onMap: 'On the map', more: 'More',
     tabsAria: 'Menu sections',
   },
 
@@ -1195,9 +1198,6 @@ const en = {
   arcade: {
     aria: 'Bình Minh Arcade',
     title: 'Bình Minh Arcade',
-    actions: 'Gestures',
-    soloHeading: 'Solo',
-    friendsHeading: 'With friends',
     friendHints: { court: 'Badminton', duel: 'Tower duel', city: '2 players · gestures' },
     friend: 'Friend',
     friendInvite: 'Friend · Invite',

@@ -283,7 +283,10 @@ export const vi: Copy = {
     back: 'Quay lại',
     enterCourt: 'Vào sân',
     enterShipCourt: 'Vào sân trên tàu',
-    tabs: { play: 'Chơi', city: 'Bản đồ', arcade: 'Arcade', settings: 'Cài đặt' },
+    tabs: { city: 'Bản đồ', play: 'Chơi', book: 'Sổ', me: 'Tôi' },
+    groups: { court: 'Cầu lông', mini: 'Trò nhỏ', friends: 'Chơi cùng bạn', character: 'Nhân vật', gestures: 'Cử chỉ', audio: 'Âm thanh', display: 'Hiển thị', controls: 'Điều khiển' },
+    games: { court: 'Cầu lông', race: 'Đua xe', 'rap-xiec': 'Xiếc', gate: 'Zombie', safari: 'Safari', 'nghia-trang': 'Nghĩa trang', casilo: 'Casilô', fish: 'Câu cá', 'tuan-tour': 'Tuấn Tour' },
+    onMap: 'Trên bản đồ', more: 'Thêm',
     tabsAria: 'Các mục của menu',
   },
 
@@ -1132,9 +1135,6 @@ export const vi: Copy = {
   arcade: {
     aria: 'Bình Minh Arcade',
     title: 'Bình Minh Arcade',
-    actions: 'Cử chỉ',
-    soloHeading: 'Một mình',
-    friendsHeading: 'Chơi cùng bạn',
     friendHints: { court: 'Cầu lông', duel: 'Đấu xếp tháp', city: '2 người · cử chỉ' },
     friend: 'Bạn',
     friendInvite: 'Bạn · Mời',
