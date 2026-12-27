@@ -1,13 +1,14 @@
-import { resolveWsUrl } from './client'
+import { parkSocketUrl, type ParkCommand, type ParkEvent } from './park/protocol'
 import {
   CLUB_GRACE_MS, parseClubServerMessage, type ClubClientMessage, type ClubPlayerSnapshot, type ClubPose,
   type ClubMusicState, type MusicClip,
 } from './clubProtocol'
 
-type Request = Extract<ClubClientMessage, { type: 'club_create' | 'club_join' }>
-export type ClubStatus = { code: string; count: number; reconnecting: boolean }
+type Request = Extract<ClubClientMessage, { type: 'park_enter' }>
+export type ClubStatus = { count: number; reconnecting: boolean }
 export type ClubFailure = { code?: string; message?: string }
-type Events = {
+export type ParkPresenceEvents = {
+  park?: (event: ParkEvent) => void
   pose: () => ClubPose | undefined
   arrive: (spot: ClubPose) => void
   sync: (players: ClubPlayerSnapshot[]) => void
@@ -17,7 +18,7 @@ type Events = {
   error: (failure: ClubFailure) => void
 }
 
-export function connectClub(request: Request, events: Events, endpoint = resolveWsUrl()) {
+export function connectClub(request: Request, events: ParkPresenceEvents, endpoint = parkSocketUrl('/ws/park')) {
   let socket: WebSocket | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let deadline: ReturnType<typeof setTimeout> | undefined
@@ -55,24 +56,20 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
 
   function open() {
     let ws: WebSocket
-    try {
-      const url = new URL(endpoint)
-      url.pathname = '/ws/club'
-      ws = new WebSocket(url)
-    } catch { fail(); return }
+    try { ws = new WebSocket(endpoint) } catch { fail(); return }
     socket = ws
     let sentAt = 0
     ws.onopen = () => {
       sentAt = Date.now()
       if (socket === ws) ws.send(JSON.stringify(request))
     }
-    ws.onclose = () => {
+    ws.onclose = event => {
       if (socket !== ws) return
       clearInterval(tick)
-      if (!session) return fail()
+      if (!session || event.code === 4001) return fail()
       if (!session.reconnecting) {
         events.tracks?.([])
-        events.ownMusic?.(null)
+        events.sync([])
         session = { ...session, reconnecting: true }
         events.status(session)
         deadline = setTimeout(fail, CLUB_GRACE_MS)
@@ -81,6 +78,13 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
     }
     ws.onmessage = event => {
       if (socket !== ws) return
+      if (request.park && typeof event.data === 'string' && event.data.includes('"park_event"')) {
+        try {
+          const park = JSON.parse(event.data) as ParkEvent
+          if (park.type === 'park_event') events.park?.(park)
+        } catch { /* Ignore invalid events. */ }
+        return
+      }
       const m = parseClubServerMessage(event.data)
       if (!m) return
       if (m.type === 'club_error') return fail({ code: m.code, message: m.message })
@@ -88,8 +92,8 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
         clearTimeout(deadline)
         // Apply the assignment before publishing; reconnects keep the live local pose.
         if (!session) events.arrive(m.players.find(p => p.playerId === m.selfId)!)
-        request = { type: 'club_join', code: m.code, name: request.name, reconnectToken: m.reconnectToken }
-        session = { code: m.code, count: m.players.length, reconnecting: false }
+        request = { ...request, reconnectToken: m.reconnectToken }
+        session = { count: m.players.length, reconnecting: false }
         selfId = m.selfId
         clockOffset = Math.round((sentAt + Date.now()) / 2) - (m.serverNow ?? Date.now())
         players = m.players.filter(p => p.playerId !== selfId).map(p => ({ ...p, music: localTime(p.music) }))
@@ -119,7 +123,11 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
         players[index] = { ...players[index], ...state }
         events.sync(players)
         return
-      } else if (m.type === 'club_player_joined') players.push(m.player)
+      } else if (m.type === 'park_player_name') {
+        players = players.map(player => player.playerId === m.playerId ? { ...player, name: m.name } : player)
+      } else if (m.type === 'club_player_joined') {
+        if (!players.some(player => player.playerId === m.player.playerId)) players.push(m.player)
+      }
       else players = players.filter(p => p.playerId !== m.playerId)
       events.sync(players)
       events.tracks?.(players)
@@ -129,5 +137,14 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
   }
   deadline = setTimeout(fail, 8000)
   open()
-  return Object.assign(leave, { music })
+  function park(message: ParkCommand) {
+    if (message.type === 'park_meet') request = { ...request, park: { ...request.park, meet: message.meet } }
+    if (session && !session.reconnecting && socket?.readyState === 1) socket.send(JSON.stringify(message))
+  }
+  function rename(value: string) {
+    request = { ...request, name: value }
+    if (session && !session.reconnecting && socket?.readyState === 1)
+      socket.send(JSON.stringify({ type: 'park_name', name: value }))
+  }
+  return Object.assign(leave, { music, park, rename })
 }

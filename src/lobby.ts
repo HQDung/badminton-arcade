@@ -14,6 +14,7 @@ import { contactShadow } from './games/badminton/rendering/court/courtFinish'
 import { skyDomeRadius } from './sunsetSky'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import '@babylonjs/core/Culling/ray'
 import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
@@ -1115,6 +1116,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function pickRemotePlayer(x: number, y: number) {
+    if (!club.length) return
+    const viewport = scene.getEngine().getRenderingCanvas()?.getBoundingClientRect()
+    if (!viewport) return
+    const nearby = club.filter(({ root }) =>
+      Math.hypot(root.position.x - player.position.x, root.position.z - player.position.z) <= 5)
+    if (!nearby.length) return
+    const hit = scene.pick(x * viewport.width, y * viewport.height, mesh => mesh.isEnabled() && mesh.isVisible
+      && nearby.some(avatar => mesh.isDescendantOf(avatar.root)))
+    return nearby.find(avatar => hit?.pickedMesh?.isDescendantOf(avatar.root))?.target.playerId
+  }
+
   function syncRemotePlayers(players: ClubPlayerSnapshot[]) {
     for (let i = club.length - 1; i >= 0; i--) {
       const a = club[i]
@@ -1138,7 +1151,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         a.sipStart = -1
         club.push(a)
       }
-      if (!previous || !!a.target.music?.playing !== !!p.music?.playing) {
+      if (!previous || a.target.name !== p.name || !!a.target.music?.playing !== !!p.music?.playing) {
         if (previous) a.removeTag()
         a.removeTag = nameTag(a.root, p.music?.playing ? `♪ ${p.name}` : p.name)
       }
@@ -1842,7 +1855,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
-  return { befriend, social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
+  return { befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     getCameraHeading: (): number => cameraHeading,

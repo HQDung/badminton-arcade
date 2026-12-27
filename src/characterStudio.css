@@ -19,14 +19,14 @@
   box-shadow: 0 22px 80px #070b14ba;
 }
 
-.character-studio[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.character-studio[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .character-studio::backdrop { background: #09101bd9; }
 .character-studio *, .character-studio *::before { box-sizing: border-box; }
-.character-studio button {
+.character-studio button, .arcade .sheet.cloud-pair-page .cloud-device button {
   border-radius: 7px;
-  border: 1px solid var(--studio-line);
-  background: var(--studio-panel);
-  color: var(--studio-text);
+  border: 1px solid var(--studio-line, #718198);
+  background: var(--studio-panel, #1c2b3d);
+  color: var(--studio-text, #f3f3e7);
   padding: .4rem .7rem;
   min-height: 44px;
   font: inherit;
@@ -166,3 +166,64 @@
 .character-studio .studio-style { display: grid; place-items: center; align-content: center; gap: 4px; padding: 4px 3px; }
 .studio-thumbnail { display: block; width: 48px; height: 48px; background-repeat: no-repeat; }
 .studio-note { color: var(--studio-dim); font-size: .78rem; line-height: 1.4; margin: 0 0 12px; }
+
+.studio-profile {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+
+.studio-park-disclosure {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--studio-dim);
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.studio-profile input, .cloud-device input {
+  max-width: min(100%, 14rem);
+  min-height: 36px;
+  font: inherit;
+}
+
+.cloud-device {
+  overflow: auto;
+  min-height: 0;
+  padding: 12px;
+}
+
+.cloud-device > div {
+  margin-block: 10px;
+}
+
+.cloud-device button {
+  min-height: 44px;
+  margin: 4px;
+}
+
+.cloud-secret {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.character-studio .cloud-device {
+  scrollbar-gutter: stable;
+  padding-inline: 16px 20px;
+}
+
+.arcade .sheet.cloud-pair-page .sheet-scroll {
+  mask: none;
+}
+
+.character-studio.character-studio .cloud-device button {
+  background: #4a2a63;
+  color: #fff;
+}
+.character-studio.character-studio .cloud-device button:disabled,
+.arcade .sheet.cloud-pair-page .cloud-device button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}

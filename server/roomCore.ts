@@ -51,6 +51,7 @@ type Room = {
   streak: number
   currentShot: NextShot | null
   shotTimer: ReturnType<typeof setTimeout> | null
+  reservation?: { host: string; guest: string; expires: number }
   nextStarter: PlayerRole
 }
 
@@ -131,6 +132,22 @@ export class PvpRoomEngine {
     this.maxMessagesPerSecond = options.maxMessagesPerSecond ?? 30
     this.now = options.now ?? (() => Date.now())
     this.startedAt = this.now()
+  }
+
+  reserveParkMatch() {
+    for (const [key, room] of this.rooms) {
+      if (room.reservation && room.reservation.expires <= this.now() && !room.players.host && !room.players.guest) this.rooms.delete(key)
+    }
+    const code = generateRoomCode(new Set([...this.rooms.keys(), ...this.pairs.rooms.keys()]))
+    const host = generateToken()
+    const guest = generateToken()
+    const room: Room = {
+      code, venue: 'stadium', state: 'waiting', players: { host: null, guest: null },
+      streak: 0, currentShot: null, shotTimer: null, nextStarter: 'host',
+      reservation: { host, guest, expires: this.now() + 30_000 },
+    }
+    this.rooms.set(code, room)
+    return { code, host, guest }
   }
 
   private shotWindows(streak: number) {
@@ -463,11 +480,19 @@ export class PvpRoomEngine {
           }
         }
 
-        const openRole: PlayerRole | null = !room.players.guest
+        const reservation = room.reservation
+        const reservedRole = reservation && msg.reconnectToken
+          ? (['host', 'guest'] as const).find(role => reservation[role] === msg.reconnectToken)
+          : undefined
+        if (reservation && (!reservedRole || room.players[reservedRole] || reservation.expires <= this.now())) {
+          sendJson(socket, { type: 'error', code: 'room_full', message: 'The park match seat is unavailable.' })
+          return
+        }
+        const openRole: PlayerRole | null = reservedRole ?? (!room.players.guest
           ? 'guest'
           : !room.players.host
             ? 'host'
-            : null
+            : null)
 
         if (!openRole) {
           sendJson(socket, { type: 'error', code: 'room_full', message: `Room ${msg.roomCode} is full.` })

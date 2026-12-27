@@ -483,7 +483,45 @@ const en = {
     replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
   },
 
+  parkOnline: {
+    title: 'Park', play: 'Play badminton', dismiss: 'Dismiss invitation',
+    presence: { offline: 'Offline · Go online', connecting: 'Connecting…', online: 'Online', error: 'Offline · Connection failed' },
+    retry: 'Retry', players: (count: number, max: number) => `${count}/${max} players in the park`,
+    disclosure: 'Going online shares your name, appearance and movement with players in your park.',
+    meet: 'Prefer parks with friends who allow meeting',
+    actions: { wave: 'Wave', friend: 'Send friend request', accept: 'Accept friend request', decline: 'Decline friend request', cancel: 'Withdraw friend request', unfriend: 'Remove friend',
+      block: 'Block', report: 'Report', invite: 'Invite to badminton' },
+    events: { wave: 'Waved', friend: 'Friend request', accept: 'Friend request accepted', decline: 'Friend request declined', cancel: 'Friend request withdrawn', unfriend: 'Friend removed', withdrawn: 'Invitation closed',
+      block: 'Blocked', report: 'Report saved', invite: 'Badminton invitation', declined: 'Invitation declined',
+      expired: 'Invitation expired', busy: 'Player is busy. Try later.', failed: 'Unavailable. Return to the park and try again.' },
+  },
+  arcadeCloud: {
+    reload: 'Reload', storageFull: 'Not enough storage. Free up space and try again.',
+    incoming: 'A newer cloud save is ready.', revoked: 'This device was removed. Progress is saved locally.',
+    applyIncoming: 'Load newer save and reopen the park', localVersion: 'This device', cloudVersion: 'Cloud', items: 'items',
+    restoreConfirm: 'Replace this device’s progress with the profile shown above? A local backup will be kept.',
+    pairedNoKey: 'Pairing does not copy the recovery key. Use the key kept by the profile owner.',
+    backupConfirm: 'Restore this backup into a new local profile? Your current progress will be backed up.',
+    restoreBackup: 'Restore saved device version', restoreCloudBackup: 'Restore saved cloud version',
+    closePair: 'Close device pairing', restoreFailed: 'Could not load the save. Check available storage and reload.',
+    name: 'Player name', guest: 'Park Guest', nameRule: 'Enter a name from 2 to 16 characters.',
+    devices: 'Play on another device', offline: 'Saved on this device. Cloud sync is unavailable.',
+    synced: 'Cloud save up to date.', paused: 'This device is saving locally.', conflict: 'Two versions need a choice.',
+    refresh: 'Check cloud save', pair: 'Show pairing code', qr: 'Scan to open device pairing', pairCode: 'Six-digit pairing code',
+    verify: 'Check that this matches the code on the other device before approving.', approve: 'Approve device',
+    join: 'Request pairing', recovery: 'Recovery key', recover: 'Use recovery key',
+    waiting: 'Waiting for approval. Verification code', expired: 'Pairing expired. Start again.',
+    restoreInfo: 'Load this profile and restart the park. Current progress is kept in a local backup first.',
+    restore: 'Back up and load profile', takeoverInfo: 'Switch online saving to this device. The other device keeps its local progress.',
+    takeover: 'Save online from this device', keepLocal: 'Keep this device’s version', useCloud: 'Load cloud version',
+    device: 'Device', writer: '(saving online)', revoke: 'Remove device', revokeConfirm: 'Remove this device’s access to the profile?',
+    secretInfo: 'Keep this key private. Anyone with it can access this profile.', backup: 'Download local backups', noBackup: 'There are no local backups yet.',
+    failed: 'Could not complete the request. Check the connection or start pairing again.',
+    groups: { profile: 'Character', park: 'Park progress', badminton: 'Badminton', race: 'Racing', circus: 'Circus', cemetery: 'Cemetery', safari: 'Safari', arcade: 'Arcade' },
+  },
+
   studio: {
+    createTitle: 'Create your character',
     title: 'Character Studio', close: 'Close Character Studio',
     categoriesAria: 'Character categories',
     categories: { Face: 'Face', Skin: 'Skin', Hair: 'Hair', Top: 'Top', Bottom: 'Bottom', Shoes: 'Shoes', Dresses: 'Dresses', Accessories: 'Accessories', Circus: 'Circus' },
@@ -1160,7 +1198,7 @@ const en = {
     actions: 'Gestures',
     soloHeading: 'Solo',
     friendsHeading: 'With friends',
-    friendHints: { court: 'Badminton', duel: 'Tower duel', city: '2 players · gestures', club: 'Group · music' },
+    friendHints: { court: 'Badminton', duel: 'Tower duel', city: '2 players · gestures' },
     friend: 'Friend',
     friendInvite: 'Friend · Invite',
     talk: (name: string) => `Talk · ${name}`,
@@ -1494,37 +1532,6 @@ const en = {
   },
 
   // --- Club rooms ----------------------------------------------------------
-  club: {
-    room: 'Club Room',
-    open: 'Club Room',
-    copyAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Copy invite link`,
-    reconnecting: 'Reconnecting…',
-    chip: (code: string) => `Room ${code}`,
-    chipAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Open room`,
-    inviteCopied: 'Invite link copied',
-    copyPrompt: 'Copy this invite link',
-    leave: 'Leave',
-    close: 'Close',
-    join: 'Join',
-    create: 'Create',
-    displayName: 'Display name',
-    nameHint: '2–16 characters',
-    roomCode: 'Room code',
-    codeHint: '4–6 characters',
-    joinRoom: 'Join room',
-    createRoom: 'Create room',
-    connecting: 'Connecting…',
-    connectFailed: 'Cannot connect to the club. Try again.',
-    errors: {
-      INVALID_NAME: 'Enter a display name with 2 to 16 characters.',
-      INVALID_CODE: 'Enter a 4 to 6 character room code (no I, O, 0 or 1).',
-      NAME_TAKEN: 'That name is taken. Try another.',
-      ROOM_FULL: 'This room is full (8/8).',
-      ROOM_NOT_FOUND: 'Room not found. Check the code or create a room.',
-      RATE_LIMITED: 'Too many requests. Try again shortly.',
-    },
-  },
-
   music: {
     action: 'Play music',
     muteOthers: 'Mute others',
@@ -1701,9 +1708,4 @@ export function arcadeStatusText(status: ArcadeStatus, text: Copy = copyFor[defa
   if (status.kind === 'end') return arcadeEndText(status.text, text)
   if (status.kind === 'error') return pvpServerErrorText(status, text)
   return text.arcade[status.kind]
-}
-
-export function clubErrorText(code: string, fallback: string, text: Copy = copyFor[defaultLocale]): string {
-  const copy = text.club.errors as Record<string, string>
-  return Object.hasOwn(copy, code) ? copy[code] : fallback
 }

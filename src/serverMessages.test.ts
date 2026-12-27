@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PvpRoomEngine } from '../server/roomCore'
 import { ClubRoomEngine } from '../server/clubCore'
 import {
-  arcadeEndText, arcadeStatusText, clubErrorText, copyFor, pvpServerErrorText,
+  arcadeEndText, arcadeStatusText, copyFor, pvpServerErrorText,
   type ArcadeStatus, type PvpServerError,
 } from './i18n'
 import { pvpMessageText, type PvpMessage } from './games/badminton/app/courtMenu'
@@ -239,79 +239,14 @@ describe('localized server messages — arcade pairing', () => {
   })
 })
 
-describe('localized server messages — club room server', () => {
-  it('renders every club error from the real engine in both locales, with unknown-code fallback', () => {
-    const engine = new ClubRoomEngine()
-    try {
-      const send = (client: ReturnType<typeof fakeSocket>, data: unknown) =>
-        engine.handleRawMessage(client.sock, JSON.stringify(data))
-      const lastClubError = (client: ReturnType<typeof fakeSocket>) => {
-        const raw = [...client.sent].reverse().find(m => m.type === 'club_error')
-        if (!raw) throw new Error('No club error sent')
-        const parsed = parseClubServerMessage(JSON.stringify(raw))
-        if (!parsed || parsed.type !== 'club_error') throw new Error('Invalid club error')
-        return parsed
-      }
-
-      const host = fakeSocket(), guest = fakeSocket()
-      send(host, { type: 'club_create', name: 'Alex' })
-      const code = host.sent.find(m => m.type === 'club_joined')!.code
-      const errors: Record<string, string> = {}
-
-      send(guest, { type: 'club_join', name: 'Linh', code: '123' })
-      let failure = lastClubError(guest)
-      errors[failure.code] = failure.message
-
-      send(guest, { type: 'club_join', name: ' X ', code })
-      failure = lastClubError(guest)
-      errors[failure.code] = failure.message
-
-      send(guest, { type: 'club_join', name: ' aLeX ', code })
-      failure = lastClubError(guest)
-      errors[failure.code] = failure.message
-
-      send(guest, { type: 'club_join', name: 'Mai', code: 'ZZZZ' })
-      failure = lastClubError(guest)
-      errors[failure.code] = failure.message
-
-      for (let i = 1; i < 8; i++) {
-        const member = fakeSocket()
-        send(member, { type: 'club_join', name: `Guest${i}`, code })
-      }
-      send(guest, { type: 'club_join', name: 'Extra', code })
-      failure = lastClubError(guest)
-      errors[failure.code] = failure.message
-
-      const flood = fakeSocket()
-      for (let i = 0; i < 26; i++) engine.handleRawMessage(flood.sock, '{}')
-      failure = lastClubError(flood)
-      errors[failure.code] = failure.message
-
-      const expected: Record<keyof typeof clubErrors, readonly [string, string]> = {
-        INVALID_NAME: ['Enter a display name with 2 to 16 characters.', 'Nhập tên hiển thị từ 2 đến 16 ký tự.'],
-        INVALID_CODE: ['Enter a 4 to 6 character room code (no I, O, 0 or 1).', 'Nhập mã phòng từ 4 đến 6 ký tự (không dùng I, O, 0 hay 1).'],
-        NAME_TAKEN: ['That name is taken. Try another.', 'Tên này đã có người dùng. Thử tên khác nhé.'],
-        ROOM_FULL: ['This room is full (8/8).', 'Phòng đã đủ người (8/8).'],
-        ROOM_NOT_FOUND: ['Room not found. Check the code or create a room.', 'Không tìm thấy phòng. Kiểm tra mã hoặc tạo phòng mới.'],
-        RATE_LIMITED: ['Too many requests. Try again shortly.', 'Quá nhiều yêu cầu. Thử lại sau ít phút.'],
-      }
-      expect(new Set(Object.keys(errors))).toEqual(new Set(Object.keys(expected)))
-      for (const code of Object.keys(expected) as (keyof typeof clubErrors)[]) {
-        const [en, vi] = expected[code]
-        expect(errors[code]).toBe(clubErrors[code])
-        expect(clubErrorText(code, errors[code], copyFor.en), code).toBe(en)
-        expect(clubErrorText(code, errors[code], copyFor.vi), code).toBe(vi)
-      }
-    } finally {
-      engine.dispose()
-    }
+describe('localized park online UI messages', () => {
+  it('provides localized presence and error copy in both locales', () => {
+    expect(copyFor.en.parkOnline.presence.offline).toBe('Offline · Go online')
+    expect(copyFor.vi.parkOnline.presence.offline).toBe('Offline · Bật Online')
+    expect(copyFor.en.parkOnline.presence.error).toBe('Offline · Connection failed')
+    expect(copyFor.vi.parkOnline.presence.error).toBe('Offline · Lỗi kết nối')
 
     const unknown = parseClubServerMessage(JSON.stringify({ type: 'club_error', code: 'FUTURE', message: 'New server error.' }))
     expect(unknown).toEqual({ type: 'club_error', code: 'FUTURE', message: 'New server error.' })
-    if (!unknown || unknown.type !== 'club_error') throw new Error('Expected unknown club error')
-    expect(clubErrorText(unknown.code, unknown.message, copyFor.en)).toBe('New server error.')
-    expect(clubErrorText(unknown.code, unknown.message, copyFor.vi)).toBe('New server error.')
-    expect(copyFor.en.club.connectFailed).toBe('Cannot connect to the club. Try again.')
-    expect(copyFor.vi.club.connectFailed).toBe('Không kết nối được phòng câu lạc bộ. Thử lại nhé.')
   })
 })

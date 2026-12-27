@@ -81,7 +81,7 @@ export type GameController = {
   previewPvpSwing: (shotId: number, side: Side) => void
   stopPvp: () => void
   unlockAudio: () => void
-  returnToHall: (spot?: 'inside' | 'outside') => void
+  returnToHall: (spot?: 'inside' | 'outside' | 'park') => void
   setGripColor: (hex?: string) => void
   setAppearance: (appearance: Appearance) => void
   setGoku: (active: boolean) => void
@@ -157,7 +157,7 @@ export type GameController = {
   leaveCircus?: () => void
   skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
-  club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
+  club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'pickRemotePlayer' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
     'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
   getCameraHeading: () => number
@@ -495,7 +495,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       inLobby = true
       concertAudio.setActive(true)
       badminton.resetForLobby()
-      lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
+      lobby.reset(spot === 'park' ? lobby.getLocalPlayerPose()
+        : spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
       // Draw the outside spawn before queued model loads can delay the next animation frame.
       if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())

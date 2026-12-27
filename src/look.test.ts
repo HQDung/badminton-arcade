@@ -92,7 +92,7 @@ describe('the look (docs/LOOK.md)', () => {
   })
 
   it('draws the icons of the city, court and menu HUD, never as font characters', () => {
-    const hud = ['App.tsx', 'cityUi.tsx', 'SafariOverlay.tsx', 'MenuSheet.tsx', 'MusicControls.tsx', 'ClubSession.tsx', 'games/badminton/ui/BadmintonHud.tsx', 'games/badminton/ui/BadmintonResult.tsx', 'games/badminton/ui/CourtPane.tsx']
+    const hud = ['App.tsx', 'cityUi.tsx', 'SafariOverlay.tsx', 'MenuSheet.tsx', 'MusicControls.tsx', 'ParkSession.tsx', 'games/badminton/ui/BadmintonHud.tsx', 'games/badminton/ui/BadmintonResult.tsx', 'games/badminton/ui/CourtPane.tsx']
     const typed = hud.flatMap((file) => readFileSync(join(root, file), 'utf8').split('\n').filter((line) => !/^\s*(?:\/\/|\*|\{?\/\*)/.test(line))
       .flatMap((line) => [...line.matchAll(/[\u2039\u203a\u2190-\u21ff\u25a0-\u27bf\u2b00-\u2bff\u{1f300}-\u{1faff}]/gu)].map(([glyph]) => `${file} ${glyph}`)))
     expect(typed, 'draw it in icons.tsx').toEqual([])
