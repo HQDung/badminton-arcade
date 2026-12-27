@@ -11,7 +11,7 @@ import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
 import { pad as cemeteryPad } from '../../cemetery/rendering/cemeteryShapes'
 import { mostFoes, mostPads } from '../gameplay/guard'
-import { loadFighterShape } from './fighterShapes'
+import { loadFighter } from './fighterShapes'
 import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
 
 type Geometry = ReturnType<typeof makeGeometry>
@@ -61,12 +61,19 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   const need = (id: FighterId) => {
     if (!id.includes(':') || asked.has(id)) return
     asked.add(id)
-    void loadFighterShape(scene, id).then((shape) => {
+    void loadFighter(scene, id).then(({ body, limbs }) => {
       if (scene.isDisposed) return
-      const standing = each(layer(id, shape, holds()), 1), carried = layer(`held ${id}`, shape, 1)
-      carried.mesh.visibility = 0.62
-      plants[id] = { plant: standing, fruit: null, eyes: null }
-      heldPlants[id] = { plant: carried, fruit: null, eyes: null }
+      const make = (held: boolean): PlantLayers => {
+        const name = held ? `held ${id}` : id
+        const one = (part: string, shape: ColoredShape) => {
+          const made = held ? layer(`${name} ${part}`, shape, 1) : each(layer(`${name} ${part}`, shape, holds()), 1)
+          if (held) made.mesh.visibility = 0.62
+          return made
+        }
+        return { plant: one('body', body), fruit: null, eyes: null, limbs: limbs.map(({ role, shape, joint }) => ({ role, joint, layer: one(role, shape) })) }
+      }
+      plants[id] = make(false)
+      heldPlants[id] = make(true)
     })
   }
   const zombie = (name: 'zombie' | 'zombie-toc') => Object.fromEntries(Object.entries(models[name]).map(([group, shape]) => [group, layer(`${name} ${group}`, shape, mostFoes)])) as ZombieLayers
@@ -120,10 +127,9 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     // Worn over the weed: a leaf hat of the south, or a tin bucket upside down.
     hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
     bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
-    ice: patch('ice', 12, '#cfeeff', [0.81, 0.93, 1], 32, 0.75, [[0.8, 0.6], [1, 0]]), pit: patch('pit', 12, '#3a2a1c', [0.23, 0.16, 0.11], 24, 0.95, [[0.8, 0.85], [1, 0]]),
+    pit: patch('pit', 12, '#3a2a1c', [0.23, 0.16, 0.11], 24, 0.95, [[0.8, 0.85], [1, 0]]),
     wall: layer('wall', joined([pebble('#8d8778', -0.5, 0.3, 0, 0.7, 0.6, 0.6, undefined, 9), pebble('#a39c8b', 0.05, 0.42, 0.05, 0.75, 0.85, 0.65, undefined, 9), pebble('#7f7a6c', 0.55, 0.27, -0.03, 0.6, 0.55, 0.55, undefined, 9)]), 12),
     decoy: layer('decoy', joined([spun('#f2ead8', [[0, 0], [0.26, 0.04], [0.12, 0.7], [0.1, 0.9], [0, 0.93]], 0, 0, 0), pebble('#f2ead8', 0, 1.12, 0, 0.4, 0.4, 0.4), bar('#c8453d', [[-0.4, 0.72, 0, 0.04], [0.4, 0.72, 0, 0.04]], { sides: 6 })]), 12),
-    frost: glowing('frost', [pebble('#ffffff', 0, 0.85, 0, 1, 1.75, 1, undefined, 8)], mostFoes, '#bfe6ff'),
     spot: glowing('spot', [pebble('#ffffff', 0, 0, 0, 0.16, 0.16, 0.16, undefined, 8)], mostFoes, '#fff08a'),
     warn: glowing('warn', [spun('#ffffff', [[0, -0.5], [0.42, 0.05], [0.15, 0.05], [0.15, 0.55], [0, 0.58]], 0, 0, 0)], 3, '#ffb13d'),
     keep: ring('keep', '#ff5a47', 1, 0.9),
@@ -146,7 +152,6 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(startPosts * 2), holds: startPosts, crowd,
     time: 0, reduced: false, swung: 9, alive: 0,
   }
-  made.frost.mesh.visibility = 0.45
   holds = () => made.holds
   return made
 }

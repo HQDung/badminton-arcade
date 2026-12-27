@@ -87,11 +87,11 @@ export type Foe = {
   // The least it has had left to go, and seconds since it came any closer.
   best: number; stuck: number
   // What friends have done to it, in seconds: slowed, walking back, ridden, drawn to a spot, dancing, hanging, iced, stung,
-  // glowing, past caring about friends, held where it stands. Bites that will miss, the traps slipped on, and a mark for a double blow.
-  slow: number; back: number; ridden: number; lure: number; lureX: number; lureZ: number; dance: number; hung: number; ice: number; sting: number
-  glow: number; calm: number; held: number; miss: number; slid: number; mark: boolean
+  // glowing, past caring about friends, held where it stands. Bites that will miss, and a mark for a double blow.
+  slow: number; back: number; ridden: number; lure: number; lureX: number; lureZ: number; dance: number; hung: number;  sting: number
+  glow: number; calm: number; held: number; miss: number; mark: boolean
 }
-export type Trap = { on: boolean; kind: 'ice' | 'pit' | 'wall' | 'decoy'; x: number; z: number; wide: number; left: number; hits: number }
+export type Trap = { on: boolean; kind: 'pit' | 'wall' | 'decoy'; x: number; z: number; wide: number; left: number; hits: number }
 export type Post = {
   on: boolean; id: FighterId; hearts: 1 | 2 | 3; x: number; z: number; yaw: number
   // Which place it stands in, or -1.
@@ -100,7 +100,9 @@ export type Post = {
   // Seconds to its next go and since its last, and where that went.
   wait: number; act: number; aimX: number; aimZ: number
   // The light it took, its goes used in this wave, light it holds, and what other friends lend it.
-  paid: number; used: number; stored: number; safe: number; hidden: number; farther: number; fartherFor: number; copiedAt: number; punch: number; swung: number
+  paid: number; used: number; stored: number
+  // Its own spot, where it is rushing to (1) or coming back from (2), and whom it has already caught on the way.
+  hx: number; hz: number; tx: number; tz: number; go: number; met: number; safe: number; hidden: number; farther: number; fartherFor: number; copiedAt: number; punch: number; swung: number
 }
 /** A fruit in the air: from its friend to where it lands. The banana goes from one zombie on to the next instead:
  *  `left` more to hit, `met` the ones it has, `back` once it is on its way home. */
@@ -133,8 +135,8 @@ export type Guard = {
   pads: Point[]; lit: boolean[]; nests: number[]
   // The way and the side of each zombie to come, wave after wave.
   order: number[]; sides: number[]
-  // Ice, pits, walls and paper doubles; seconds friends rest twice as fast, and are not seen; seconds the next wave is held back.
-  traps: Trap[]; cheer: number; hidden: number; delay: number
+  // Pits, walls and paper doubles; seconds friends rest twice as fast, and are not seen; .
+  traps: Trap[]; cheer: number; hidden: number
   // What a wave called off goes back to.
   before: { lamps: number; worth: number }
 }
@@ -145,9 +147,9 @@ const newDrop = (): Drop => ({ on: false, x: 0, z: 0, t: 0 })
 
 const newFire = (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })
 const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })
-const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
-export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, ice: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, slid: 0, mark: false }
-const newTrap = (): Trap => ({ on: false, kind: 'ice', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
+const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, hx: 0, hz: 0, tx: 0, tz: 0, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
+export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false }
+const newTrap = (): Trap => ({ on: false, kind: 'pit', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
 export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept: readonly Kept[] = []): Guard {
   useMap(level.map)
   togo = measure()
@@ -172,7 +174,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
-    traps: many(12, newTrap), cheer: 0, hidden: 0, delay: 0,
+    traps: many(12, newTrap), cheer: 0, hidden: 0,
     news: 0, struck: 9, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) {
@@ -222,7 +224,7 @@ export function putDown(g: Guard, x: number, z: number, yaw: number): boolean {
   if (!id || !mate || !canStand(g, x, z)) return false
   const cost = costAt(g, id, x, z)
   if (g.light < cost) return false
-  Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? g.level.lotus : 0.1, act: 9, aimX: x, aimZ: z, paid: cost, used: 0, stored: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
+  Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? g.level.lotus : 0.1, act: 9, aimX: x, aimZ: z, paid: cost, used: 0, stored: 0, hx: x, hz: z, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
   makeRoom(g)
   g.light -= cost
   g.carrying = null
@@ -312,6 +314,7 @@ export const nestAt = (g: Guard, i: number): Point => ({ x: layouts[5].nests[i].
 /** Nothing of a fight left lying about, everybody awake and every lamp burning. */
 export function tidy(g: Guard): void {
   for (const list of [g.foes, g.shots, g.fires, g.drops]) for (const thing of list) thing.on = false
+  for (const post of g.posts) if (post.go) Object.assign(post, { x: post.hx, z: post.hz, go: 0 })
   for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false, used: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, punch: 0, copiedAt: -1 })
   for (const trap of g.traps) trap.on = false
   g.cheer = g.hidden = g.me.shield = g.me.fast = 0
@@ -334,4 +337,4 @@ export function callOff(g: Guard): void {
 }
 
 export const stars = (g: Guard): 0 | 1 | 2 | 3 => g.phase === 'won' ? Math.max(0, Math.min(lampCount, g.lamps)) as 0 | 1 | 2 | 3 : 0
-export const keep = (g: Guard): Kept[] => g.posts.filter(({ on }) => on).map(({ id, x, z, yaw }) => ({ id, x, z, yaw }))
+export const keep = (g: Guard): Kept[] => g.posts.filter(({ on }) => on).map(({ id, hx, hz, yaw }) => ({ id, x: hx, z: hz, yaw }))

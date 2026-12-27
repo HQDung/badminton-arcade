@@ -2,7 +2,7 @@
 // Runs every frame, so nothing here may allocate.
 import { areas, bedSide, ways } from '../../../otherSide'
 import { downFor, fullPower, lampHold, news, reachNow, type Foe, type Guard, type Post, type Trap } from './guard'
-import { dropAt, hurt, shove, dozes } from './guard.hot'
+import { dropAt, hurt, shove, dozes, light as ringOfFire } from './guard.hot'
 
 const far = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
 const alive = (foe: Foe) => foe.on && foe.hp > 0
@@ -80,11 +80,81 @@ function copied(g: Guard, post: Post): Post | null {
   return found
 }
 
+/** Those that run at the zombies: how close about them their blow lands. */
+const rushes: Partial<Record<string, number>> = {
+  'animal:voi': 3, 'animal:vang': 3, 'animal:sutu': 4, 'animal:hama': 3, 'animal:honghac': 2, 'animal:casau': 2.5, 'animal:khi': 2.5, 'animal:ho': 2, 'animal:nai': 2.5,
+  'animal:gautrang': 6, 'animal:denui': 2.5, 'animal:gaunau': 2.5, 'animal:gaudo': 3.5, 'animal:hotrang': 2, 'animal:chuottui': 2.5, 'animal:rongdat': 3.5, 'animal:ruadat': 3,
+  'animal:baotuyet': 2.5, 'ghost:phong': 3, 'ghost:chui': 2.5, 'ghost:non': 3.5, 'ghost:gieng': 3, 'ghost:domdom': 4, 'ghost:ruoc': 3,
+  // These run a whole line, catching whoever is in the way.
+  'animal:tegiac': 1.3, 'animal:gautruc': 1.3, 'animal:canhcut': 1.3, 'ghost:trang': 1.3, 'ghost:do': 2.5,
+}
+const lines: Partial<Record<string, boolean>> = { 'animal:tegiac': true, 'animal:gautruc': true, 'animal:canhcut': true, 'ghost:trang': true, 'ghost:do': true }
+/** Those of them that go for whoever is farthest from the gate, and for the one with most left in it. */
+const farthest: Partial<Record<string, boolean>> = { 'animal:ho': true, 'animal:baotuyet': true, 'ghost:trang': true }
+const heaviest: Partial<Record<string, boolean>> = { 'animal:gaunau': true }
+const rushFast = 12
+
+/** Picks whom to run at and sets off. */
+function setOff(g: Guard, post: Post, wide: number): boolean {
+  let foe: Foe | null = null
+  if (farthest[post.id]) for (let i = 0; i < g.foes.length; i++) { const f = g.foes[i]; if (alive(f) && far(post.x, post.z, f.x, f.z) <= wide && (!foe || f.far > foe.far)) foe = f }
+  else foe = heaviest[post.id] ? biggest(g, post.x, post.z, wide) : near(g, post.x, post.z, wide)
+  taken = 0
+  if (!foe) return false
+  const d = far(post.x, post.z, foe.x, foe.z) || 1
+  // A line runs on past whom it is aimed at; a blow stops a step short.
+  const k = lines[post.id] ? (d + 3) / d : Math.max(0, d - 0.9) / d
+  post.tx = post.x + (foe.x - post.x) * k
+  post.tz = post.z + (foe.z - post.z) * k
+  post.aimX = foe.x
+  post.aimZ = foe.z
+  post.go = 1
+  post.met = 0
+  return true
+}
+
+/** Whom a line has just run into. */
+function runInto(g: Guard, post: Post) {
+  const hearts = post.hearts, id = post.id
+  for (let i = 0; i < g.foes.length; i++) {
+    const f = g.foes[i]
+    if (!alive(f) || post.met & 1 << i || far(post.x, post.z, f.x, f.z) > 1.3) continue
+    post.met |= 1 << i
+    if (id === 'animal:tegiac') { f.armor = 0; hurt(g, f, 1 + hearts) }
+    else if (id === 'ghost:trang') hurt(g, f, hearts)
+    else if (id === 'ghost:do') { f.back = 0.6 + hearts * 0.4; hurt(g, f, 0.5) }
+    else { hurt(g, f, 1); shove(f, post.hx, post.hz, id === 'animal:canhcut' ? 0.5 + hearts * 0.5 : 0.6 + hearts * 0.3) }
+  }
+  if (id === 'animal:tegiac') for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0 && !(post.met & 1 << 20)) { post.met |= 1 << 20; g.nests[i] = Math.max(0, g.nests[i] - hearts) }
+}
+
+/** On the way there or back. */
+function travel(g: Guard, post: Post, dt: number) {
+  const x = post.go === 1 ? post.tx : post.hx, z = post.go === 1 ? post.tz : post.hz, d = far(post.x, post.z, x, z), step = rushFast * dt
+  if (d > step) {
+    post.x += (x - post.x) / d * step
+    post.z += (z - post.z) / d * step
+    post.yaw = Math.atan2(post.x - x, post.z - z)
+    if (post.go === 1 && lines[post.id]) runInto(g, post)
+    return
+  }
+  post.x = x
+  post.z = z
+  if (post.go === 2) { post.go = 0; return }
+  post.go = 3
+  if (lines[post.id]) runInto(g, post)
+  else act(g, post)
+  post.act = 0
+  post.go = 2
+}
+
 /** One go of a friend. Says whether there was anything to do, so that it rests only then. */
 export function act(g: Guard, post: Post): boolean {
-  const hearts = post.hearts, wide = reachNow(g, post.id, hearts), x = post.x, z = post.z
+  const hearts = post.hearts, x = post.x, z = post.z, id = post.id
   taken = 0
-  const id = post.id
+  // On arrival the blow lands round where it stands now.
+  const arrived = post.go === 3, wide = arrived ? rushes[id]! : reachNow(g, id, hearts)
+  if (!arrived && rushes[id]) return setOff(g, post, reachNow(g, id, hearts))
   // Those that look after friends, the player or the fight itself.
   if (id === 'plant:acacia' || id === 'plant:co') {
     let left = id === 'plant:acacia' ? hearts * 2 : hearts === 3 ? 4 : hearts, did = false
@@ -107,28 +177,26 @@ export function act(g: Guard, post: Post): boolean {
     }
     return true
   }
-  if (id === 'plant:anhdao' || id === 'ghost:ruoc') {
-    let left = id === 'ghost:ruoc' ? hearts : hearts === 3 ? 4 : hearts, did = false
+  if (id === 'plant:anhdao') {
+    let left = hearts === 3 ? 4 : hearts, did = false
     for (let i = 0; i < g.posts.length && left > 0; i++) {
       const other = g.posts[i]
-      if (!other.on || other === post || other.id === 'ghost:ruoc' || other.wait <= 0.2 || far(x, z, other.x, other.z) > wide) continue
-      // The blossom wind hurries the next fruit; the lantern march has it now.
-      other.wait = id === 'ghost:ruoc' ? 0 : other.wait * 0.5
+      if (!other.on || other === post || other.wait <= 0.2 || far(x, z, other.x, other.z) > wide) continue
+      other.wait *= 0.5
       left--
       did = true
     }
     return did
   }
   if (id === 'animal:huou') {
-    let did = false
-    for (let i = 0; i < g.posts.length; i++) {
-      const other = g.posts[i]
-      if (!other.on || other === post || far(x, z, other.x, other.z) > wide) continue
-      other.farther = hearts
-      other.fartherFor = 3
-      did = true
-    }
-    return did
+    // Its long neck comes down on the farthest it can reach.
+    let back: Foe | null = null
+    for (let i = 0; i < g.foes.length; i++) { const f = g.foes[i]; if (alive(f) && far(x, z, f.x, f.z) <= wide && (!back || far(x, z, f.x, f.z) > far(x, z, back.x, back.z))) back = f }
+    if (!back) return false
+    hurt(g, back, hearts)
+    post.aimX = back.x
+    post.aimZ = back.z
+    return true
   }
   if (id === 'animal:haicau') {
     if (!near(g, x, z, 12)) return false
@@ -161,55 +229,36 @@ export function act(g: Guard, post: Post): boolean {
     if (post.used >= hearts || g.me.shield > 0 || g.me.down || far(x, z, g.me.x, g.me.z) > wide) return false
     post.used++
     g.me.shield = 1
-    return true
-  }
-  if (id === 'ghost:chui') {
-    if (post.used >= hearts || g.me.down <= 0.3 || g.me.down > downFor) return false
-    post.used++
-    g.me.down = 0.2
-    g.me.x = bedSide.x
-    g.me.z = bedSide.z
+    for (let f = near(g, g.me.x, g.me.z, 2.5); f; f = near(g, g.me.x, g.me.z, 2.5)) shove(f, g.me.x, g.me.z, 2)
     return true
   }
   if (id === 'ghost:den') {
-    if (post.used >= hearts) return false
-    for (let i = 0; i < g.areas.length; i++) {
-      if (g.areas[i].hold > 0 || far(x, z, areas[i].lamp.x, areas[i].lamp.z) > wide) continue
+    let did = false
+    for (let i = 0; i < g.areas.length && post.used < hearts; i++) {
+      if (g.areas[i].hold > 0 || far(x, z, areas[i].lamp.x, areas[i].lamp.z) > 12) continue
       g.areas[i].hold = lampHold
       post.used++
       g.news |= news.relit
-      return true
+      did = true
     }
-    return false
-  }
-  if (id === 'ghost:chuong') {
-    if (g.delay >= 5 + hearts * 5) return false
-    g.delay = 5 + hearts * 5
+    const f = near(g, x, z, 3)
+    if (!f) return did
+    ringOfFire(g, post)
+    post.aimX = f.x
+    post.aimZ = f.z
     return true
   }
   if (id === 'animal:heovoi') {
     for (let n = 0; n < hearts; n++) dropAt(g, x + (n - (hearts - 1) / 2) * 0.7, z + 0.7)
     return true
   }
-  // A lookout and a ploughman are felt elsewhere: where the next wave comes from, and what planting takes.
-  if (id === 'animal:cay' || id === 'animal:trau') return false
-  if (id === 'ghost:do') {
-    if (post.used >= hearts) return false
-    const foe = near(g, x, z, 200)
-    if (!foe) return false
-    // Whoever has nobody in reach is ferried to where they are coming.
-    for (let i = 0; i < g.posts.length; i++) {
-      const other = g.posts[i]
-      if (!other.on || other === post || other.id === 'sen' || far(x, z, other.x, other.z) > wide) continue
-      taken = 0
-      if (near(g, other.x, other.z, reachNow(g, other.id, other.hearts))) continue
-      ahead(foe, 3)
-      other.x = spotX + 1.4
-      other.z = spotZ
-      post.used++
-      return true
-    }
-    return false
+  // A lookout is felt elsewhere: where the next wave comes from.
+  if (id === 'animal:cay') return false
+  // What the buffalo has ploughed takes less to plant on, and is heavy going.
+  if (id === 'animal:trau') {
+    let did = false
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { f.slow = 2; did = true }
+    return did
   }
   if (id === 'ghost:nhai') {
     const other = post.used < hearts ? copied(g, post) : null
@@ -220,19 +269,17 @@ export function act(g: Guard, post: Post): boolean {
     return true
   }
   if (id === 'animal:ruadat') {
-    const foe = near(g, x, z, 14)
-    if (!foe || far(x, z, foe.x, foe.z) < 3) return false
-    const d = far(x, z, foe.x, foe.z), sx = (foe.x - x) / d * 1.2, sz = (foe.z - z) / d * 1.2
-    let left = hearts
+    // It brings whoever stands by it up to the fight on its back; they walk home with it.
+    let left: number = hearts
     for (let i = 0; i < g.posts.length && left > 0; i++) {
       const other = g.posts[i]
-      if (!other.on || other === post || far(x, z, other.x, other.z) > 2.5) continue
-      other.x += sx
-      other.z += sz
+      if (!other.on || other === post || other.go || far(post.hx, post.hz, other.hx, other.hz) > 3) continue
+      other.tx = x + (left % 2 ? 1.2 : -1.2)
+      other.tz = z
+      other.go = 1
       left--
     }
-    post.x += sx
-    post.z += sz
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { hurt(g, f, 1); shove(f, x, z, 1) }
     return true
   }
   // All the rest act on the zombies.
@@ -242,8 +289,6 @@ export function act(g: Guard, post: Post): boolean {
   if (id === 'animal:cuu' || id === 'ghost:em') {
     if (id === 'ghost:em' && post.used++ >= 1) return false
     for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) f.still = id === 'ghost:em' ? (hearts === 3 ? 10 : 3 + hearts * 2) : 1 + hearts * 2
-  } else if (id === 'animal:honghac') {
-    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) f.still = f.dance = 2 + hearts
   } else if (id === 'animal:cong') {
     // They come to gaze, and bite nobody while they do.
     for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { f.lure = 1 + hearts * 2; f.lureX = x; f.lureZ = z }
@@ -254,9 +299,6 @@ export function act(g: Guard, post: Post): boolean {
       ahead(f, 2)
       trap(g, 'decoy', spotX + (n % 2 ? 1 : -1), spotZ, 5, 6, 0)
     }
-  } else if (id === 'animal:canhcut') {
-    ahead(first, 2)
-    trap(g, 'ice', spotX, spotZ, 0.8 + hearts * 0.6, 8, 0)
   } else if (id === 'animal:ruabien') {
     for (let n = 0; n < hearts; n++) {
       const f = near(g, x, z, wide)
@@ -264,20 +306,21 @@ export function act(g: Guard, post: Post): boolean {
       ahead(f, 1.6)
       trap(g, 'pit', spotX, spotZ, 0.7, 20, 1)
     }
-  } else if (id === 'animal:gautruc' || id === 'ghost:thay') {
+  } else if (id === 'ghost:thay') {
     ahead(first, 1.8)
-    trap(g, 'wall', spotX, spotZ, id === 'ghost:thay' ? 0.8 + hearts * 0.5 : 1.4, id === 'ghost:thay' ? 7 : 2 + hearts * 3, 0)
+    trap(g, 'wall', spotX, spotZ, 0.8 + hearts * 0.5, 7, 0)
   } else if (id === 'animal:voi') {
-    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { shove(f, x, z, 1 + hearts); hurt(g, f, 0.5) }
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { shove(f, post.hx, post.hz, 1 + hearts); hurt(g, f, 0.5) }
   } else if (id === 'plant:bui') {
     for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { f.back = hearts === 3 ? 2 : 1; hurt(g, f, 0.5) }
   } else if (id === 'animal:vang') {
-    for (let n = hearts * 2; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.back = 3 }
+    // They turn round and follow the stripes home.
+    for (let n = hearts * 2; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.lure = 2.5; f.lureX = post.hx; f.lureZ = post.hz }
   } else if (id === 'animal:sutu') {
     for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) f.back = 2.5
   } else if (id === 'ghost:dinh') {
-    first.back = 2 + hearts * 2
-    first.ridden = first.back
+    // It waits as a thing lying about, and bursts out at whoever comes close.
+    hurt(g, first, 1 + hearts)
   } else if (id === 'plant:lau') {
     const way = nearestWay(x, z)
     let left: number = hearts
@@ -326,16 +369,6 @@ export function act(g: Guard, post: Post): boolean {
     post.hits = 0
     post.asleep = false
     post.wait = 8
-  } else if (id === 'animal:tegiac') {
-    // Straight through everyone near the line to the first one.
-    const d = far(x, z, first.x, first.z) || 1, dx = (first.x - x) / d, dz = (first.z - z) / d
-    for (let i = 0; i < g.foes.length; i++) {
-      const f = g.foes[i], along = (f.x - x) * dx + (f.z - z) * dz
-      if (!alive(f) || along < 0 || along > wide || Math.abs((f.x - x) * dz - (f.z - z) * dx) > 1.2) continue
-      f.armor = 0
-      hurt(g, f, 1 + hearts)
-    }
-    for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) { g.nests[i] = Math.max(0, g.nests[i] - hearts); break }
   } else if (id === 'animal:nai') {
     for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; shove(f, x, z, 5); hurt(g, f, 1) }
   } else if (id === 'animal:hama') {
@@ -361,21 +394,17 @@ export function act(g: Guard, post: Post): boolean {
     for (let f = near(g, x, z, wide); f && left > 0; f = near(g, x, z, wide)) if (f.armor > 0) { f.armor = 0; left-- }
     if (left === hearts) return false
   } else if (id === 'animal:ho') {
-    let back: Foe | null = null
-    for (let i = 0; i < g.foes.length; i++) { const f = g.foes[i]; if (alive(f) && far(x, z, f.x, f.z) <= wide && (!back || f.far > back.far)) back = f }
-    if (!back) return false
-    if (light(back, hearts)) { back.armor = 0; back.hp = 0 }
-    else hurt(g, back, 4)
+    if (light(first, hearts)) { first.armor = 0; first.hp = 0 }
+    else hurt(g, first, 4)
   } else if (id === 'animal:gautrang') {
-    const f = biggest(g, x, z, wide)!
-    f.still = f.ice = 1 + hearts * 2
-    for (let other = near(g, f.x, f.z, 2.5); other; other = near(g, f.x, f.z, 2.5)) if (other !== f) other.slow = 1 + hearts * 2
+    // Snowballs: whoever is hit goes slow.
+    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; f.slow = 4; hurt(g, f, 1.5) }
   } else if (id === 'animal:gaunau') {
-    const f = biggest(g, x, z, wide)!
-    f.still = 3 + hearts * 2
-    f.sting = 1 + hearts
+    // Over its shoulder and back to where it came from.
+    if (light(first, hearts)) sendBack(first)
+    else hurt(g, first, 3)
   } else if (id === 'animal:denui') {
-    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; f.still = f.hung = 2; hurt(g, f, 2) }
+    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; hurt(g, f, 2); f.hung = 0.6; shove(f, x, z, 2) }
   } else if (id === 'animal:lacda') {
     for (let n = hearts * 2 - 1; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.miss = 2 }
   } else if (id === 'animal:vooc') {
@@ -383,13 +412,16 @@ export function act(g: Guard, post: Post): boolean {
     if (!f) return false
     hurt(g, f, hearts)
   } else if (id === 'animal:gaudo') {
-    for (let n = hearts * 2; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.still = f.dance = 2; dropAt(g, f.x, f.z) }
+    for (let n = hearts * 2; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; hurt(g, f, 0.5); dropAt(g, f.x, f.z) }
   } else if (id === 'animal:hotrang') {
-    for (let n = 2 + hearts, f: Foe | null = first; n > 0 && f; n--) { hurt(g, f, 2); taken |= 1 << g.foes.indexOf(f); f = near(g, f.x, f.z, 3) }
+    // Three pounces and more: it lands on each in turn.
+    for (let n = 2 + hearts, f: Foe | null = first; n > 0 && f; n--) { hurt(g, f, 2); taken |= 1 << g.foes.indexOf(f); post.x = f.x; post.z = f.z; f = near(g, f.x, f.z, 3) }
+  } else if (id === 'animal:honghac') {
+    post.punch = 1 + hearts
   } else if (id === 'animal:chuottui') {
     post.punch = 1 + hearts * 2
   } else if (id === 'animal:rongdat') {
-    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { hurt(g, f, 2); f.still = Math.max(f.still, 1.5) }
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { hurt(g, f, 2); shove(f, x, z, 1.5) }
   } else if (id === 'animal:okapi') {
     g.hidden = 2 + hearts * 2
   } else if (id === 'animal:baotuyet') {
@@ -397,7 +429,8 @@ export function act(g: Guard, post: Post): boolean {
     for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) if (f.kind !== 'trum') { f.armor = 0; f.hp = 0; post.used++; return true }
     return false
   } else if (id === 'ghost:phong') {
-    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; f.mark = true; f.still = Math.max(f.still, 0.6) }
+    // Up tall, then its head comes down along a row of them.
+    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; hurt(g, f, 2); f.mark = true }
   } else if (id === 'ghost:luoi') {
     let did = 0
     for (let f = near(g, x, z, wide); f && did < hearts; f = near(g, x, z, wide)) {
@@ -408,20 +441,20 @@ export function act(g: Guard, post: Post): boolean {
       did++
     }
     return did > 0
+  } else if (id === 'ghost:chui') {
+    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; hurt(g, f, 2); f.hung = 0.6; shove(f, x, z, 1.5) }
   } else if (id === 'ghost:non') {
-    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) {
-      f.still = 1 + hearts
-      hurt(g, f, 1)
-    }
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) hurt(g, f, 1 + hearts)
   } else if (id === 'ghost:gieng') {
-    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) f.slow = 1 + hearts * 2
+    // It springs on them and drags them back down the way.
+    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; f.back = 1.5; hurt(g, f, 1) }
+  } else if (id === 'ghost:chuong') {
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) hurt(g, f, 0.5 + hearts * 0.5)
+  } else if (id === 'ghost:ruoc') {
+    // The procession: every lantern knocks whoever it passes.
+    for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { hurt(g, f, hearts); shove(f, x, z, 1) }
   } else if (id === 'ghost:domdom') {
-    for (let n = 0; n < hearts; n++) { const f = near(g, x, z, wide); if (!f) break; f.glow = 4 }
-  } else if (id === 'ghost:trang') {
-    let back: Foe | null = null
-    for (let i = 0; i < g.foes.length; i++) { const f = g.foes[i]; if (alive(f) && (!back || f.far > back.far)) back = f }
-    if (!back) return false
-    hurt(g, back, hearts)
+    for (let n = hearts + 1; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.glow = 4; f.sting = 3 }
   } else if (id === 'ghost:bong') {
     // It strikes when the player strikes.
     if (g.me.swing > 0.3) return false
@@ -457,11 +490,12 @@ export function linger(g: Guard, dt: number) {
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
     if (!post.on) continue
+    if (post.go) travel(g, post, dt)
     post.safe = Math.max(0, post.safe - dt)
     post.hidden = Math.max(0, post.hidden - dt)
     post.fartherFor = Math.max(0, post.fartherFor - dt)
     if (!post.fartherFor) post.farther = 0
-    if (post.punch <= 0 || dozes(g, post)) continue
+    if (post.punch <= 0 || post.go === 1 || dozes(g, post)) continue
     post.swung -= dt
     if (post.swung > 0) continue
     post.swung = 0.25
@@ -480,8 +514,7 @@ export function linger(g: Guard, dt: number) {
       if (!alive(foe) || far(t.x, t.z, foe.x, foe.z) > t.wide) continue
       if (t.kind === 'wall') foe.held = 0.2
       else if (t.kind === 'decoy') { foe.lure = 0.3; foe.lureX = t.x; foe.lureZ = t.z }
-      else if (t.kind === 'ice') { if (!(foe.slid & 1 << i)) { foe.slid |= 1 << i; foe.still = Math.max(foe.still, 1.5) } }
-      else { hurt(g, foe, 4); foe.still = 2; if (--t.hits <= 0) t.on = false }
+      else { hurt(g, foe, 4); foe.slow = 3; if (--t.hits <= 0) t.on = false }
     }
   }
   for (let k = 0; k < g.foes.length; k++) {
@@ -490,7 +523,6 @@ export function linger(g: Guard, dt: number) {
     if (foe.sting > 0) { foe.sting = Math.max(0, foe.sting - dt); foe.hp -= dt * 0.6 }
     foe.dance = Math.max(0, foe.dance - dt)
     foe.hung = Math.max(0, foe.hung - dt)
-    foe.ice = Math.max(0, foe.ice - dt)
     foe.glow = Math.max(0, foe.glow - dt)
     foe.slow = Math.max(0, foe.slow - dt)
     foe.calm = Math.max(0, foe.calm - dt)

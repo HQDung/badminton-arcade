@@ -203,7 +203,7 @@ function throwFruit(g: Guard, post: Post, foe: Foe) {
   }
 }
 
-function light(g: Guard, post: Post) {
+export function light(g: Guard, post: Post) {
   // A ring still burning round this friend is fed again, not lit a second time over itself.
   let into = 0
   for (let i = 0; i < g.fires.length; i++) if (!g.fires[i].on) into = i
@@ -229,7 +229,7 @@ function stepPosts(g: Guard, dt: number) {
     const post = g.posts[i]
     if (!post.on) continue
     post.act += dt
-    if (dozes(g, post)) continue
+    if (dozes(g, post) || post.go) continue
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
@@ -489,7 +489,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
   }
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
-    if (!post.on || dozes(g, post) || post.hidden > 0 || foe.calm > 0 || g.hidden > 0) continue
+    if (!post.on || dozes(g, post) || post.hidden > 0 || post.go || foe.calm > 0 || g.hidden > 0) continue
     const d = away(foe.x, foe.z, post.x, post.z)
     if (d >= near || walled(foe.x, foe.z, post.x, post.z, 0.05)) continue
     near = d
@@ -666,7 +666,6 @@ export function stepGuard(g: Guard, dt: number): void {
   tidy(g)
   g.wave++
   g.phase = g.wave < g.level.waves.length ? 'calm' : 'won'
-  g.rest = g.phase === 'calm' ? restBetween + g.delay : 0
-  g.delay = 0
+  g.rest = g.phase === 'calm' ? restBetween : 0
   g.news |= news.waveDone
 }

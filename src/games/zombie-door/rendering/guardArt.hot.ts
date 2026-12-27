@@ -4,11 +4,13 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
-import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard } from '../gameplay/guard'
+import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
-export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer | null }
+import type { Role } from './fighterShapes'
+
+export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer | null; limbs?: readonly { role: Role; joint: readonly number[]; layer: Layer }[] }
 export type ZombieLayers = { body: Layer; head: Layer; weed: Layer; armL: Layer; armR: Layer; legL: Layer; legR: Layer }
 export type Bits = { x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; left: Float32Array; next: number; heavy: number; layer: Layer }
 export type GuardArt = {
@@ -20,7 +22,7 @@ export type GuardArt = {
   /** Asks for the shape of one who has none yet. */
   need: (id: FighterId) => void
   // What friends leave on the ground and put on a zombie, and the way the lookout points to.
-  ice: Layer; pit: Layer; wall: Layer; decoy: Layer; frost: Layer; spot: Layer; warn: Layer
+  pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
   keep: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
@@ -99,7 +101,6 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   const walk = still || biting ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
   const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
   const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
-  if (foe.ice > 0) put(art.frost, x, ground, z, 0, 0, 0, size)
   if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
   // The bite: both arms rise, then come down as it lands.
   const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'nhanh' ? -0.34 : foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
@@ -149,6 +150,54 @@ function drawPlant(layers: PlantLayers, id: FighterId, x: number, y: number, z: 
   put(layers.eyes, hx, hy, hz, yaw, pitch, roll, head.size * size)
 }
 
+// How a creature carries itself as it strikes, each after its own manner in the haunted house and on the safari.
+const rolls: Partial<Record<string, boolean>> = { 'animal:gautruc': true }
+const spins: Partial<Record<string, boolean>> = { 'animal:rongdat': true, 'ghost:ruoc': true, 'ghost:em': true, 'ghost:trang': true }
+const leaps: Partial<Record<string, boolean>> = { 'animal:ho': true, 'animal:baotuyet': true, 'animal:hotrang': true, 'animal:chuottui': true, 'animal:cuu': true, 'animal:vooc': true, 'animal:khi': true, 'ghost:gieng': true }
+const swells: Partial<Record<string, boolean>> = { 'ghost:non': true, 'animal:gaudo': true, 'animal:sutu': true, 'ghost:domdom': true }
+const flaps: Partial<Record<string, boolean>> = { 'ghost:giay': true, 'ghost:em': true, 'animal:haicau': true, 'ghost:domdom': true }
+
+/** A friend beyond the park: the whole of it leaps, rolls, spins, swells or dives, and its parts move on their joints. */
+function drawCreature(art: GuardArt, layers: PlantLayers, post: Post, y: number, idle: boolean) {
+  const id = post.id, a = post.act, go = a < 0.6 ? Math.sin(a / 0.6 * Math.PI) : 0, moving = post.go > 0, t = art.time, still = art.reduced
+  const stride = moving && !still ? Math.sin(t * 16) : 0
+  let yaw = post.yaw + Math.PI, pitch = 0, size = friendSize, high = y + (still || moving ? 0 : Math.sin(t * 2.4 + post.x) * 0.025)
+  if (moving) high += Math.abs(stride) * 0.1
+  if (moving && leaps[id]) high += 0.9
+  if (moving && rolls[id] && !still) pitch = t * 14
+  if (moving && id === 'animal:canhcut') pitch = 1.35
+  // It goes to ground on the way, and comes up under them.
+  if (post.go === 1 && id === 'ghost:chui') high -= 1.4
+  if (spins[id] && a < 0.8 && !still) yaw += a / 0.8 * Math.PI * 4
+  if (swells[id]) size *= 1 + go * 0.45
+  if (leaps[id]) high += go * 0.6
+  pitch += go * 0.18
+  // Lying in wait as a thing left about, until somebody comes.
+  const hiding = id === 'ghost:dinh' && idle
+  if (!hiding) put(layers.plant, post.x, high, post.z, yaw, pitch, 0, size)
+  if (!layers.limbs) return
+  for (let i = 0; i < layers.limbs.length; i++) {
+    const limb = layers.limbs[i], role = limb.role
+    if (role === 'disguise') {
+      if (hiding) part(limb.layer, limb.joint, post.x, y, post.z, yaw, 0, 0, size)
+      continue
+    }
+    if (hiding) continue
+    let turn = pitch, up = 0, ahead = 0, grow = size
+    if (role === 'legA') turn += stride * 0.6
+    else if (role === 'legB') turn -= stride * 0.6
+    else if (role === 'arms') turn -= go * 2 + (flaps[id] && !still && a < 1.2 ? Math.sin(t * 14) * 0.7 : 0)
+    else if (role === 'head') {
+      // Up tall, then down on them.
+      if (id === 'ghost:phong') { up = go * 1.1; turn += a < 0.9 ? Math.max(0, Math.sin((a - 0.25) / 0.6 * Math.PI)) * 0.9 : 0 }
+      else turn += go * 0.55
+    } else if (role === 'tongue') ahead = go * 0.9
+    else if (role === 'trunk') turn -= go * 1.3
+    else grow *= 1 + go * 0.5
+    part(limb.layer, limb.joint, post.x + Math.sin(yaw) * ahead, high + up, post.z + Math.cos(yaw) * ahead, yaw, turn, 0, grow)
+  }
+}
+
 function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
   const post = g.posts[i]
   const y = otherGround(post.x, post.z), t = art.time * 2.4 + i, a = post.act
@@ -165,7 +214,8 @@ function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
   if (g.carrying || g.phase === 'calm' && mx * mx + mz * mz < 2.25) put(art.cover, post.x, y + 0.045, post.z, 0, 0, 0, reachOf(post.id, post.hearts))
   // It leans back, then throws itself forward.
   const go = a < 0.36 ? Math.sin(a / 0.36 * Math.PI) : 0, size = friendSize * (1 + go * 0.08)
-  if (layers) drawPlant(layers, post.id, post.x, y, post.z, post.yaw + Math.PI, go * 0.3, 0, size, art.reduced ? 0 : Math.sin(t) * 0.025)
+  if (layers && post.id.includes(':')) drawCreature(art, layers, post, y, a > 1.2 && !post.go)
+  else if (layers) drawPlant(layers, post.id, post.x, y, post.z, post.yaw + Math.PI, go * 0.3, 0, size, art.reduced ? 0 : Math.sin(t) * 0.025)
   if (post.id === 'sauRieng' && a < 0.8) {
     // The smell spreads as far as it works.
     const far = reachOf(post.id, post.hearts) * Math.min(1, a / 0.45), thin = a < 0.45 ? 1 : 1 - (a - 0.45) / 0.35
@@ -193,8 +243,7 @@ function drawTraps(art: GuardArt, g: Guard) {
     const trap = g.traps[i]
     if (!trap.on) continue
     const y = otherGround(trap.x, trap.z)
-    if (trap.kind === 'ice') put(art.ice, trap.x, y + 0.05, trap.z, 0, 0, 0, trap.wide)
-    else if (trap.kind === 'pit') put(art.pit, trap.x, y + 0.055, trap.z, 0, 0, 0, trap.wide)
+    if (trap.kind === 'pit') put(art.pit, trap.x, y + 0.055, trap.z, 0, 0, 0, trap.wide)
     else put(trap.kind === 'wall' ? art.wall : art.decoy, trap.x, y, trap.z, 0, 0, 0, trap.kind === 'wall' ? trap.wide / 0.9 : 1)
   }
   if (g.phase !== 'calm') return
@@ -234,6 +283,7 @@ function drawCarried(art: GuardArt, g: Guard) {
   let hearts: 1 | 2 | 3 = 1
   for (let i = 0; i < g.mates.length; i++) if (g.mates[i].id === id) hearts = g.mates[i].hearts
   const layers = art.held[id]
+  if (layers?.limbs) for (let i = 0; i < layers.limbs.length; i++) if (layers.limbs[i].role !== 'disguise') part(layers.limbs[i].layer, layers.limbs[i].joint, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize)
   if (layers) drawPlant(layers, id, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize, art.reduced ? 0 : Math.sin(art.time * 3) * 0.02)
   put(mark, x, y + 0.06, z, 0, 0, 0, 0.62)
   // The whole circle it will look after, exactly as far as it works.
