@@ -34,11 +34,12 @@ export type GuardHudProps = {
   onPick: (id: ParkPlantId) => void
   onDrop: () => void
   onPanel: (panel: HousePanel) => void
+  onBook: () => void
   onLevel: (level: number) => void
   onPark: () => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, onLevel, onPark }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, onBook, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
   const copy = text.house, close = () => onPanel(null)
@@ -55,7 +56,8 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onDrop={onDrop} onPanel={onPanel} />}
       </>}
       {panel === 'friends' && (
-        <Sheet open onClose={close} className="house-sheet" title={text.house.friends} closeLabel={copy.close} badge={<span className="house-light"><Light />{view.light}</span>}>
+        <Sheet open onClose={close} className="house-sheet" title={text.house.friends} closeLabel={copy.close} badge={<span className="house-light"><Light />{view.light}</span>}
+          footer={<button type="button" data-book aria-haspopup="dialog" onClick={onBook}><Art kind="book" />{text.friends.title}</button>}>
           <Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} />
         </Sheet>
       )}

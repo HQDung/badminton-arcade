@@ -11,7 +11,7 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onBook: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
   act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
@@ -155,4 +155,12 @@ it('has no frames, and nothing too small for a thumb', () => {
   const css = readFileSync('src/games/zombie-door/ui/guardHud.css', 'utf8')
   expect(css.match(/border(-\w+)?:\s*(?!0|50%)[^;]*(solid|dashed)/g)).toBeNull()
   for (const [, size] of css.matchAll(/button(?:\[[^\]]*\])*\s*\{[^}]*?[ ;](?:min-)?height:\s*([1-9]\d*)px/g)) expect(Number(size)).toBeGreaterThanOrEqual(44)
+})
+
+it('leads from the friends at hand to the whole book, to see who is still missing', async () => {
+  await show({ panel: 'friends' })
+  const book = host.ownerDocument.querySelector<HTMLButtonElement>('[data-book]')!
+  expect(book.textContent).toContain(copyFor.vi.friends.title)
+  await act(async () => book.click())
+  expect(on.onBook).toHaveBeenCalledTimes(1)
 })
