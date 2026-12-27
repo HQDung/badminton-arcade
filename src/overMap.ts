@@ -30,7 +30,7 @@ function beside({ x, z }: Point, area: number): Point {
   }
   return { x, z }
 }
-const middles: Record<Area['id'], readonly [dx: number, z: number]> = { front: [0, -52], west: [-23.6, -22], east: [23.6, -22], hall: [0, -22.4], left: [-11.6, -21], right: [11.6, -21] }
+const middles: Record<Area['id'], readonly [dx: number, z: number]> = { hall: [0, -22], left: [-10, -22], right: [10, -22] }
 export const overPlaces: readonly OverPlace[] = [
   { id: 'gate', picture: 'gate', mark: onOverSheet({ x: otherX, z: -1 }), to: { x: otherGate.x, z: otherGate.z - 1.7 }, area: -1 },
   { id: 'bell', picture: 'over-bell', mark: onOverSheet({ x: bellAt.x + 1.6, z: bellAt.z }), to: settleOver({ x: bellAt.x, z: bellAt.z + 1.2 }), area: -1 },

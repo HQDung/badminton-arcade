@@ -170,7 +170,7 @@ it('a carried friend is shown faint in front, with a ring that says whether it m
   expect([drawn('guard held duaHau plant'), drawn('guard duaHau plant'), drawn('guard free'), drawn('guard taken')]).toEqual([1, 0, 2, 0])
   expect(at('guard held duaHau plant', 0)[1]).toBeLessThan(-26)
   // Facing the wall of the house, there is no room.
-  Object.assign(g.me, { x: otherX + 8, z: -35.4, yaw: Math.PI })
+  Object.assign(g.me, { x: otherX + 8, z: -31.4, yaw: Math.PI })
   draw(g)
   expect([drawn('guard free'), drawn('guard taken')]).toEqual([0, 2])
 })
@@ -202,21 +202,21 @@ it('a place that is taken goes dark, and its friends sleep until it is won back'
   const g = createGuard({ ...levels[2], light: 9999 }, everyone, 3), lights = (area: number) => scene.meshes.filter((m) => m.name === `other lights ${area}` || m.name === `other pools ${area}`).map((m) => m.isEnabled(false))
   Object.assign(g.me, { x: otherX, z: -5 })
   pick(g, 'duaHau')
-  putDown(g, areas[3].lamp.x + 2.4, areas[3].lamp.z, 0)
+  putDown(g, areas[0].lamp.x + 2.4, areas[0].lamp.z, 0)
   draw(g)
-  expect([lights(3), lights(1)]).toEqual([[true, true], [true, true]])
+  expect([lights(0), lights(1)]).toEqual([[true, true], [true, true]])
   const turn = () => Array.from(layer('guard duaHau plant')._thinInstanceDataStorage.matrixData!.slice(0, 11))
   const awake = turn()
-  g.areas[3].hold = 0
+  g.areas[0].hold = 0
   draw(g)
-  expect([lights(3), lights(1)]).toEqual([[false, false], [true, true]])
+  expect([lights(0), lights(1)]).toEqual([[false, false], [true, true]])
   expect(turn()).not.toEqual(awake)
-  g.areas[3].hold = 3
+  g.areas[0].hold = 3
   draw(g)
-  expect(lights(3)).toEqual([true, true])
+  expect(lights(0)).toEqual([true, true])
   // Back in the calm of the house without a fight, all of them burn.
-  g.areas[3].hold = 0
+  g.areas[0].hold = 0
   draw(g)
   draw(null)
-  expect(lights(3)).toEqual([true, true])
+  expect(lights(0)).toEqual([true, true])
 })

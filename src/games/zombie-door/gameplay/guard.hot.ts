@@ -119,15 +119,6 @@ function send(g: Guard, dt: number) {
     foe.leg = 1
     foe.x = ways[foe.way][0].x + foe.side
     foe.z = ways[foe.way][0].z
-    // The last place taken on its way is theirs, and that is where it rises.
-    const past = passes[foe.way]
-    for (let k = 0; k < past.length; k++) {
-      if (g.areas[past[k].area].hold > 0) continue
-      const { lamp } = areas[past[k].area], turn = ways[foe.way][past[k].leg], x = turn.x - lamp.x, z = turn.z - lamp.z, d = Math.sqrt(x * x + z * z) || 1
-      foe.leg = past[k].leg
-      foe.x = lamp.x + x / d * 1.1
-      foe.z = lamp.z + z / d * 1.1
-    }
     foe.yaw = Math.PI
     foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.hurt = 9

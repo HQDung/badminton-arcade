@@ -44,7 +44,7 @@ it('puts a friend down in front, and tells who stands where', () => {
   expect(last().carrying).toBe('duaHau')
   expect(kept).toHaveBeenLastCalledWith([])
   // No room in front: it stays in hand.
-  stand(otherX + 8, -35.4, Math.PI)
+  stand(otherX + 8, -31.4, Math.PI)
   house.act()
   expect([last().carrying, last().room]).toEqual(['duaHau', false])
 })
@@ -62,12 +62,12 @@ it('says which places have been taken, for the radar', () => {
   const { house, stand, last } = setUp()
   stand(otherX, -5)
   expect(last().dark).toEqual([])
-  house.guard!.areas[1].hold = house.guard!.areas[4].hold = 0
+  house.guard!.areas[1].hold = house.guard!.areas[2].hold = 0
   stand(otherX, -5)
-  expect(last().dark).toEqual([1, 4])
+  expect(last().dark).toEqual([1, 2])
   house.guard!.areas[1].hold = 3
   stand(otherX, -5)
-  expect(last().dark).toEqual([4])
+  expect(last().dark).toEqual([2])
 })
 
 it('is quiet while nothing changes, and says nothing in the city', () => {

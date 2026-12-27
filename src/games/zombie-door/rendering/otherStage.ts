@@ -15,7 +15,7 @@ import { makeGate, type Gate } from '../../../farGate'
 import { bookShelf, flagstones, oldLamp, oldLampLight, plankDeck, rand, range } from '../../../gateShapes'
 import type { makeGeometry } from '../../../geometry'
 import { bar, move, spun } from '../../../itemShapes'
-import { areaAt, areas, bellAt, benches, deadTrees, emptyHouses, flowerBeds, furniture, gardenFountain, gardenLamps, gardenWalls, hallColumns, hedges, house, houseCeiling, otherGate, otherOnly, otherX, porch, porchColumns, streetLamps, walls } from '../../../otherSide'
+import { areaAt, areas, bellAt, benches, deadTrees, emptyHouses, flowerBeds, furniture, gardenFountain, gardenLamps, gardenWalls, hallColumns, hedges, house, houseCeiling, lanes, otherGate, otherOnly, otherX, porch, porchColumns, streetLamps, walls } from '../../../otherSide'
 import {
   bed, bellHook, boards, bulb, candleFlames, ceiling, chandelier, chimney, deadTree, floorBoards, flowerBed, gardenWall, ground, longTable, mapTable, placeFlame, placeLamp, porchFrame, rug, steps, tuft, wall, wardrobe, wildHedge, windowBars, windowGlass,
 } from '../../../otherShapes'
@@ -97,7 +97,7 @@ function finished(raised: Raised, art: GuardArt): OtherStage {
 }
 
 type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number]
-const { outer, middleZ, hall, wide, wingHigh, hallHigh } = house
+const { outer, hall, wide, wingHigh, hallHigh } = house
 const middle = (outer.z0 + outer.z1) / 2
 
 function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
@@ -133,11 +133,11 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   const slabs = ['#6b7072', '#5f6568', '#767a79', '#565d61'], path = ['#8a8275', '#7b7468', '#958c7d'], worn = ['#7b7468', '#6f6a62', '#8a8275']
   for (const x of range(4)) { put(() => flagstones(-38 + x * 19, -19 + x * 19, -73.4, -64.6, slabs, 1.4, 0.06)); yield }
   for (const [x0, x1, z0, z1, hexes, gaps] of [
-    [-2.4, 2.4, -92, -73.8, slabs, 0.12], [-2.2, 2.2, -64.4, -56, path, 0.04], [-6.6, 6.6, -55.6, -48.4, path, 0.05], [-2.2, 2.2, -48.2, -39, path, 0.04], [-2, 2, -13.6, -1.4, path, 0.04],
-    [-34, -20, -47.4, -44.6, worn, 0.2], [20, 34, -47.4, -44.6, worn, 0.2], [-24.8, -22, -44, -10, worn, 0.22], [22, 24.8, -44, -10, worn, 0.22], [-21.6, -17.4, -30.2, -27.8, worn, 0.12], [17.4, 21.6, -30.2, -27.8, worn, 0.12], [-21.6, -2.4, -9.4, -7, worn, 0.2], [2.4, 21.6, -9.4, -7, worn, 0.2],
+    [-2.4, 2.4, -92, -73.8, slabs, 0.12], [-2.2, 2.2, -64.4, -34.6, path, 0.04], [-12.2, -7.8, -75, -73.6, path, 0.04], [7.8, 12.2, -75, -73.6, path, 0.04], [-12.2, -7.8, -64.4, -30.2, path, 0.05], [7.8, 12.2, -64.4, -30.2, path, 0.05],
+    [-2, 2, -13.6, -1.4, path, 0.04], [-12, -8, -13.6, -6, path, 0.04], [8, 12, -13.6, -6, path, 0.04], [-8, -2.2, -8.4, -6, worn, 0.2], [2.2, 8, -8.4, -6, worn, 0.2], [-14.4, 14.4, -46, -42.4, worn, 0.22],
   ] as const) { put(() => flagstones(x0, x1, z0, z1, hexes, 1.05, gaps)); yield }
   for (const i of range(420)) {
-    const x = (rand(i * 7) - 0.5) * 76, z = -64 * rand(i * 11), paved = Math.abs(x) < wide + 0.6 && z < outer.z1 + 0.6 && z > porch.z0 - 0.4 || Math.abs(x) < 2.4 || Math.abs(Math.abs(x) - 23.4) < 1.6
+    const x = (rand(i * 7) - 0.5) * 76, z = -64 * rand(i * 11), paved = Math.abs(x) < wide + 0.6 && z < outer.z1 + 0.6 && z > porch.z0 - 0.4 || lanes.some((lane) => Math.abs(x - lane) < 2.4)
     if (!paved) put(() => tuft(i), x, 0, z, 0, 1.2)
   }
   finish('other ground')
@@ -168,7 +168,7 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   for (const s of [-1, 1]) {
     // Its inner edge ends in the wall of the hall: any further and the tiles stick out into the room.
     put(() => hipRoof(wide - hall + 0.9, outer.z1 - outer.z0 + 2, 3.6, '#7d4a40'), s * ((wide + hall) / 2 + 0.45), wingHigh + 0.02, middle)
-    put(() => chimney(4.4), s * 13.4, 6.6, -20)
+    put(() => chimney(4.4), s * 12, wingHigh + 1.2, -20)
     hides(s < 0 ? -wide - 1 : hall + 0.3, wingHigh - 0.15, outer.z0 - 1.1, s < 0 ? -hall - 0.3 : wide + 1, 11.6, outer.z1 + 1.1)
     yield
   }
@@ -193,26 +193,22 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   furnish(() => wardrobe(2.1, 2.7, 0.8), furniture.wardrobe, Math.PI / 2, 2.9)
   furnish(mapTable, furniture.table, 0, 1.2, 1.3)
   furnish(() => [...move(bookShelf(), -0.78, 0, 0), ...move(bookShelf(), 0.78, 0, 0)], furniture.shelf, 0, 2)
-  furnish(() => longTable(4.8, 1.5), furniture.dining, 0, 1.2)
+  furnish(() => longTable(4, 1.5), furniture.dining, Math.PI / 2, 1.2)
   furnish(() => wardrobe(2.5, 1.05, 0.9), furniture.counter, -Math.PI / 2, 1.2)
   furnish(() => planter(4.2, 1.1), furniture.plants, Math.PI / 2, 1.2)
   furnish(() => planter(2.7, 0.8), furniture.pots, 0, 1.1)
   yield
   const [diningX, diningZ] = at(furniture.dining)
-  for (const i of range(3)) put(() => cafeChair('#7d5a5a', '#4a3a30'), diningX + (i - 1) * 1.5, 0.05, diningZ - 1.15, Math.PI, 1.15)
-  put(rug, 0, 0.055, -29, 0, 1.5)
-  put(rug, 0, 0.055, -19, 0, 1.5)
-  put(rug, -11, 0.055, -29, 0, 1.6)
-  put(rug, -11.6, 0.055, -18.4, 0, 1.4)
-  put(rug, 11, 0.055, -18.6, 0, 1.4)
+  for (const i of range(3)) put(() => cafeChair('#7d5a5a', '#4a3a30'), diningX + 1.15, 0.05, diningZ + (i - 1) * 1.3, Math.PI / 2, 1.15)
+  for (const lane of lanes) for (const z of [-26, -18]) put(rug, lane, 0.055, z, 0, 1.4)
   for (const { x, z } of hallColumns) {
     put(() => column(0.28, houseCeiling(otherX) - 0.1, '#cdbb97', '#a8987a'), x - otherX, 0.05, z)
     hides(x - otherX - 0.5, 0, z - 0.5, x - otherX + 0.5, 7.4, z + 0.5)
   }
   yield
   // Its lights: candles in the hall, a lamp or two in every room.
-  for (const z of [-29, -19]) { put(() => chandelier(1.25, 1.15), 0, 6.25, z); light(() => candleFlames(1.25), 0, 6.25, z); pool(0, z, 9.5, 0.09) }
-  for (const s of [-1, 1]) for (const [x, z] of [[8.6, -29], [13.6, -29], [8.6, -18.6], [13.6, -18.6]]) {
+  for (const z of [-26, -18]) { put(() => chandelier(1.25, 1.15), 0, 6.25, z); light(() => candleFlames(1.25), 0, 6.25, z); pool(0, z, 9.5, 0.09) }
+  for (const s of [-1, 1]) for (const [x, z] of [[7.4, -26], [12.6, -26], [7.4, -18], [12.6, -18]]) {
     put(() => [bar('#2c2e34', [[0, 0.24, 0, 0.014], [0, houseCeiling(otherX + x) - 3.35, 0, 0.014]], { sides: 5 }), spun('#4a4440', [[0, 0.3], [0.05, 0.3], [0.3, 0.12], [0.31, 0.1], [0, 0.2]], 0, 0, 0, 18)], s * x, 3.4, z)
     light(bulb, s * x, 3.38, z)
     pool(s * x, z, 7, 0.085)
@@ -230,7 +226,7 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   for (const [i, { x, z, long, turned }] of hedges.entries()) { put(() => wildHedge(long, i * 9), x - otherX, 0, z, turned ? Math.PI / 2 : 0); yield }
   for (const [i, { x, z, long, turned }] of flowerBeds.entries()) { put(() => flowerBed(long, i * 9 + 4), x - otherX, 0, z, turned ? Math.PI / 2 : 0); yield }
   put(() => fountain('#8d8a80', '#7a776e', '#9a978c', '#3f5a58').stone, gardenFountain.x - otherX, 0, gardenFountain.z, 0, 1.36)
-  hides(-2.3, 0, gardenFountain.z - 2.3, 2.3, 2.1, gardenFountain.z + 2.3)
+  hides(gardenFountain.x - otherX - 2.3, 0, gardenFountain.z - 2.3, gardenFountain.x - otherX + 2.3, 2.1, gardenFountain.z + 2.3)
   for (const { x, z, yaw } of benches) put(() => parkBench(1.6, '#7a5d42', '#3a3a3e'), x - otherX, 0, z, yaw)
   for (const { x, z, yaw } of gardenLamps) {
     put(oldLamp, x - otherX, 0, z, yaw)
@@ -248,8 +244,8 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
     hides(x - 0.4, 0, lamp.z - 0.4, x + 0.4, 2.9, lamp.z + 0.4)
   }
   // Light falls out of the windows and the doors.
-  for (const [x, z] of [[-11, -35.4], [11, -35.4], [-18.6, -21.4], [18.6, -21.4], [-18.6, -29], [18.6, -29], [-7, -12.6], [7, -12.6], [-14.6, -12.6], [14.6, -12.6], [0, -12.4]]) pool(x, z, 6.4)
-  for (const x of [-4.4, 0, 4.4]) pool(x, -36.4, 6, 0.17)
+  for (const [x, z] of [[-10, -31.4], [10, -31.4], [-16.6, -26], [16.6, -26], [-16.6, -18], [16.6, -18], [-10, -12.6], [10, -12.6], [0, -12.4]]) pool(x, z, 6.4)
+  for (const x of [-4.4, 0, 4.4]) pool(x, -32.4, 6, 0.17)
   pool(0, otherGate.z - 1.4, 7, 0.17)
   yield
   for (const [i, { x, z }] of deadTrees.entries()) {

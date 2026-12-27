@@ -317,7 +317,7 @@ describe('a level from its start to its end', () => {
 
 describe('what the screen needs to know', () => {
   it('when somebody has just got through the gate', () => {
-    const g = createGuard(levels[0], lent)
+    const g = createGuard({ ...levels[0], gap: 999 }, lent)
     hide(g)
     ring(g)
     expect(g.struck).toBeGreaterThan(5)
@@ -366,8 +366,8 @@ describe('light', () => {
     run(g, 0.1)
     g.sent = 14
     run(g, 1)
-    // And ten for each of the six places that held.
-    expect(g.light).toBe(light + 50 + 60)
+    // And ten for each of the three lanes that held.
+    expect(g.light).toBe(light + 50 + 30)
     expect(g.drops.some((d) => d.on)).toBe(false)
   })
 })
@@ -471,7 +471,7 @@ function play(g: Guard, seconds: number) {
 }
 
 describe('the places to hold', () => {
-  const [front, west, , hall, left] = areas
+  const [middle, left] = areas
   /** A wave under way with nobody of it sent yet. */
   function wave(level: Level = levels[2], mates: readonly Mate[] = []) {
     const g = createGuard(rich(level), mates)
@@ -483,16 +483,16 @@ describe('the places to hold', () => {
   const foe = (g: Guard, at: { x: number; z: number }, way: number, leg: number, n = 0) => Object.assign(g.foes[n], { on: true, x: at.x, z: at.z, hp: 99, way, leg, side: 0, best: Infinity, stuck: 0, kind: 'thuong' as const })
 
   it('a zombie on its way puts the lamp of a place out, and then walks on', () => {
-    const g = wave(), z = foe(g, { x: west.lamp.x - 1.6, z: west.lamp.z - 3 }, 3, 6)
+    const g = wave(), z = foe(g, { x: left.lamp.x + 2.4, z: left.lamp.z - 3.4 }, 1, 7)
     run(g, 3)
     expect(g.areas[1].hold).toBeGreaterThan(0)
     expect(g.areas[1].hold).toBeLessThan(3)
     expect(g.news & news.taken).toBe(0)
     run(g, 5)
-    expect(g.areas.map(({ hold }) => hold > 0)).toEqual([true, false, true, true, true, true])
+    expect(g.areas.map(({ hold }) => hold > 0)).toEqual([true, false, true])
     expect(g.news & news.taken).toBe(news.taken)
     run(g, 6)
-    expect(z.z).toBeGreaterThan(west.lamp.z + 3)
+    expect(z.z).toBeGreaterThan(left.lamp.z + 3)
     expect(g.lamps).toBe(lampCount)
   })
 
@@ -500,45 +500,33 @@ describe('the places to hold', () => {
     const g = createGuard(rich(levels[2]), all)
     hide(g)
     pick(g, 'duaHau')
-    expect(putDown(g, hall.lamp.x + 2.4, hall.lamp.z, 0)).toBe(true)
+    expect(putDown(g, middle.lamp.x + 2.4, middle.lamp.z, 0)).toBe(true)
     ring(g)
     g.wait = 999
-    Object.assign(foe(g, { x: hall.lamp.x + 2.4, z: hall.lamp.z + 5 }, 0, 9), { still: 99 })
-    g.areas[3].hold = 0
+    Object.assign(foe(g, { x: middle.lamp.x + 2.4, z: middle.lamp.z + 5 }, 0, 8), { still: 99 })
+    g.areas[0].hold = 0
     run(g, 4)
     expect(g.shots.some((s) => s.on)).toBe(false)
     expect(g.foes[0].hp).toBe(99)
-    g.areas[3].hold = 3
+    g.areas[0].hold = 3
     run(g, 4)
     expect(g.foes[0].hp).toBeLessThan(99)
   })
 
-  it('whoever is still to come rises in the last place taken on their way', () => {
+  it('whoever is still to come sets out from the street, though their lane was taken', () => {
     const g = wave()
-    g.areas[0].hold = 0
-    g.areas[4].hold = 0
-    const from = (way: number) => {
-      for (const f of g.foes) f.on = false
-      g.sent = 0
-      g.order.fill(way)
-      g.wait = 0
-      stepGuard(g, 1 / 60)
-      const { x, z } = g.foes.find((f) => f.on)!
-      return { x, z }
-    }
-    const close = (at: { x: number; z: number }, lamp: { x: number; z: number }) => Math.hypot(at.x - lamp.x, at.z - lamp.z)
-    expect(close(from(0), front.lamp)).toBeLessThan(3)
-    expect(close(from(1), left.lamp)).toBeLessThan(3.6)
-    expect(from(2).z).toBeCloseTo(ways[2][0].z, 0)
-    g.areas[3].hold = 0
-    expect(close(from(0), hall.lamp)).toBeLessThan(3)
+    g.areas[1].hold = 0
+    g.order.fill(1)
+    g.wait = 0
+    stepGuard(g, 1 / 60)
+    expect(g.foes.find((f) => f.on)!.z).toBeCloseTo(ways[1][0].z, 0)
   })
 
   it('standing by a dark lamp for a moment lights it, unless a zombie is about', () => {
     const g = wave()
     g.areas[0].hold = 0
-    Object.assign(g.me, { x: front.lamp.x + 1, z: front.lamp.z })
-    Object.assign(foe(g, { x: front.lamp.x + 1, z: front.lamp.z + 2.6 }, 0, 5), { still: 99 })
+    Object.assign(g.me, { x: middle.lamp.x + 1, z: middle.lamp.z })
+    Object.assign(foe(g, { x: middle.lamp.x + 1, z: middle.lamp.z + 2.6 }, 0, 5), { still: 99 })
     run(g, 2)
     expect(g.areas[0].hold).toBe(0)
     g.foes[0].on = false
@@ -558,13 +546,13 @@ describe('the places to hold', () => {
 
   it('every lamp burns again when the wave is over, and each that held brings ten light', () => {
     const g = wave()
-    g.areas[0].hold = g.areas[2].hold = 0
-    g.areas[5].hold = 1
+    g.areas[0].hold = 0
+    g.areas[2].hold = 1
     g.sent = g.level.waves[0].size
     const { light } = g
     stepGuard(g, 1 / 60)
     expect(g.phase).toBe('calm')
-    expect(g.light).toBe(light + 40)
+    expect(g.light).toBe(light + 20)
     expect(g.areas.every(({ hold }) => hold === 3)).toBe(true)
   })
 
@@ -575,11 +563,11 @@ describe('the places to hold', () => {
     expect(g.areas.every(({ hold }) => hold === 3)).toBe(true)
   })
 
-  it('come by three ways at first, and by all five later', () => {
+  it('come by one lane at first, then by two, then by all three', () => {
     const by = (level: Level) => [...new Set(createGuard(level, [], 5).order)].sort()
-    expect(by(levels[0])).toEqual([0, 3, 4])
-    expect(by(levels[1])).toEqual([0, 1, 2, 3, 4])
-    expect(by(levels[2])).toEqual([0, 1, 2, 3, 4])
+    expect(by(levels[0])).toEqual([0])
+    expect(by(levels[1])).toEqual([0, 1])
+    expect(by(levels[2])).toEqual([0, 1, 2])
   })
 })
 

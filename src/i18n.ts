@@ -115,7 +115,7 @@ const en = {
     seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Reaches ${m} metres`,
     rest: (s: string) => `Ready again after ${s} seconds`,
-    places: { gate: 'Gate', bell: 'Bell', front: 'Front garden', west: 'Bedroom garden', east: 'Dining garden', hall: 'Hall', left: 'Bedroom', right: 'Dining room' },
+    places: { gate: 'Gate', bell: 'Bell', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
     taken: (name: string) => `${name}, taken`,
     city: 'City',
     home: 'House',

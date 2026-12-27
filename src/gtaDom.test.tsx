@@ -361,16 +361,16 @@ describe('GtaRaceRadar multi-lap mapping', () => {
 })
 
 describe('GtaCityRadar in the other world', () => {
-  it('shows the six places to hold, and turns those that were taken dark at once', async () => {
+  it('shows the three lanes to hold, and turns those that were taken dark at once', async () => {
     const store = makeHouseStore(), view = (dark: number[]) => ({ dark } as unknown as GuardView)
     store.set(view([]))
     root = createRoot(container)
     const at = (x: number) => <GtaCityRadar getPose={() => ({ x, z: -5, yaw: 0, cameraYaw: 0 })} house={store} quest={newQuest('2026-12-20')} stamps={newStampBook()} onOpenMap={() => {}} text={text} />
     await act(async () => root!.render(at(otherX)))
     const lit = () => [...container.querySelectorAll('[data-place]')].map((el) => el.getAttribute('data-lit'))
-    expect(lit()).toEqual(Array(6).fill('true'))
-    await act(async () => store.set(view([1, 4])))
-    expect(lit()).toEqual(['true', null, 'true', 'true', null, 'true'])
+    expect(lit()).toEqual(Array(3).fill('true'))
+    await act(async () => store.set(view([1])))
+    expect(lit()).toEqual(['true', null, 'true'])
     // In the quiet the bell is what comes next, with the way to it; in a wave nothing pulls one away.
     expect(container.querySelector('.gta-radar-goal')).toBeNull()
     await act(async () => store.set({ ...view([]), phase: 'calm' }))

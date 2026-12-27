@@ -70,9 +70,9 @@ describe('the house on the other side', () => {
   })
 
   it('has walls that hold', () => {
-    const { outer } = house, middle = { x: otherX - 14, z: -27.5 }
+    const { outer } = house, middle = { x: otherX - 12, z: -22 }
     for (const [from, dx, dz] of [
-      [{ x: outer.x0 - 2, z: -20 }, 0.1, 0], [{ x: outer.x1 + 2, z: -20 }, -0.1, 0], [{ x: otherX - 13, z: outer.z0 - 1.5 }, 0, 0.1], [{ x: otherX + 14.5, z: outer.z1 + 1.5 }, 0, -0.1],
+      [{ x: outer.x0 - 2, z: -20 }, 0.1, 0], [{ x: outer.x1 + 2, z: -20 }, -0.1, 0], [{ x: otherX - 13.5, z: outer.z0 - 1.5 }, 0, 0.1], [{ x: otherX + 13.5, z: outer.z1 + 1.5 }, 0, -0.1],
     ] as const) {
       let at: Point = { ...from }
       for (let i = 0; i < 200; i++) at = otherStep(at.x + dx, at.z + dz)
@@ -99,7 +99,7 @@ describe('the house on the other side', () => {
 
 describe('the land round it', () => {
   it('gives every way of the zombies room, right up to the gate', () => {
-    expect(ways).toHaveLength(5)
+    expect(ways).toHaveLength(3)
     for (const way of ways) {
       for (let i = 1; i < way.length; i++) for (let t = 0; t <= 1; t += 0.05) {
         const at = { x: way[i - 1].x + (way[i].x - way[i - 1].x) * t, z: way[i - 1].z + (way[i].z - way[i - 1].z) * t }
@@ -108,10 +108,10 @@ describe('the land round it', () => {
       const end = way[way.length - 1]
       expect(Math.hypot(end.x - otherGate.x, end.z - otherGate.z)).toBeLessThan(0.4)
     }
-    // Three go through the house, one by each of its parts, and two round it.
-    expect(ways.map((way) => way.some((at) => insideHouse(at.x, at.z)))).toEqual([true, true, true, false, false])
-    expect(ways[3].some((at) => at.x < house.outer.x0 && at.z > house.outer.z1 - 3)).toBe(true)
-    expect(ways[4].some((at) => at.x > house.outer.x1 && at.z > house.outer.z1 - 3)).toBe(true)
+    // Three straight lanes, the middle one first, each by a front and a back door of its own.
+    expect(ways.map((way) => way.filter(({ z }) => z > -70 && z < -8).map(({ x }) => x - otherX))).toEqual([0, -10, 10].map((x) => expect.arrayContaining([x])))
+    for (const way of ways) expect(new Set(way.filter(({ z }) => z > -70 && z < -8).map(({ x }) => x)).size).toBe(1)
+    expect(ways.every((way) => way.some((at) => insideHouse(at.x, at.z)))).toBe(true)
   })
 
   it('keeps every step, tap and route on its own side', () => {
@@ -129,27 +129,28 @@ describe('the land round it', () => {
 })
 
 describe('a seat worth holding', () => {
-  it('is a mansion in a wide garden, with doors three abreast can take', () => {
-    const { outer, rooms, doorways } = house
-    expect((outer.x1 - outer.x0) * (outer.z1 - outer.z0)).toBeGreaterThan(600)
-    expect(rooms).toHaveLength(5)
-    expect((garden.x1 - garden.x0) * (garden.z1 - garden.z0)).toBeGreaterThan(3000)
+  it('is a high house of three bays joined by doors, at the back of a long garden', () => {
+    const { outer, rooms, doorways, hall } = house
+    expect((outer.x1 - outer.x0) * (outer.z1 - outer.z0)).toBeLessThan(500)
+    expect(rooms).toHaveLength(3)
+    // Two doors in each wall between the bays, so that one gets from lane to lane indoors.
+    for (const side of [-1, 1]) expect(doorways.filter(({ x0, x1 }) => Math.abs((x0 + x1) / 2 - otherX - side * hall) < 0.01)).toHaveLength(2)
     for (const { x0, x1, z0, z1 } of doorways) expect(Math.max(x1 - x0, z1 - z0)).toBeGreaterThanOrEqual(3)
-    expect(houseCeiling(otherX)).toBeGreaterThan(7)
+    expect(outer.z0 - garden.z0).toBeGreaterThanOrEqual(30)
+    for (const x of [-10, 0, 10]) expect(houseCeiling(otherX + x)).toBeGreaterThan(6)
   })
 
-  it('has six places to hold, each with its lamp, and every way passes some of them', () => {
-    expect(areas.map(({ id }) => id)).toEqual(['front', 'west', 'east', 'hall', 'left', 'right'])
+  it('has a lane to hold for each way, with its lamp by the gate', () => {
+    expect(areas.map(({ id }) => id)).toEqual(['hall', 'left', 'right'])
     areas.forEach(({ lamp }, i) => {
       expect(areaAt(lamp.x, lamp.z)).toBe(i)
+      expect(lamp.z).toBeGreaterThan(house.outer.z1)
       // One can stand beside it.
       expect(otherSolids.some((r) => apart({ x: lamp.x, z: lamp.z }, r) === 0)).toBe(true)
     })
-    expect(areaAt(otherGate.x, -5)).toBe(-1)
+    expect(areaAt(otherGate.x, -3)).toBe(-1)
     expect(areaAt(otherX, -70)).toBe(-1)
-    const close = (way: readonly Point[], lamp: Point) => way.some((from, i) => i + 1 < way.length && Array.from({ length: 21 }, (_, k) => k / 20)
-      .some((t) => Math.hypot(from.x + (way[i + 1].x - from.x) * t - lamp.x, from.z + (way[i + 1].z - from.z) * t - lamp.z) < 3.4))
-    expect(ways.map((way) => areas.flatMap(({ id, lamp }) => close(way, lamp) ? [id] : []))).toEqual([['front', 'hall'], ['west', 'left'], ['east', 'right'], ['west'], ['east']])
+    ways.forEach((way, i) => expect(way.filter(({ z }) => z > -62 && z < -8).every((at) => areaAt(at.x, at.z) === i)).toBe(true))
   })
 
   it('leaves room to walk: nothing else stands within a metre of the middle of a way', () => {

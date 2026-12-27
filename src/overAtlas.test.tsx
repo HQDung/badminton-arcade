@@ -40,7 +40,7 @@ it('shows every place and where one is, names only the one picked, and walks the
   expect(host.querySelector('.city-atlas-quest')).not.toBeNull()
   await click('[data-place="hall"]')
   expect(host.querySelectorAll('.city-atlas-name')).toHaveLength(1)
-  expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Sảnh')
+  expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Làn giữa')
   await click('.city-atlas-go')
   expect(onGo).toHaveBeenCalledWith(overPlaces.find(({ id }) => id === 'hall')!.to, undefined)
 })
@@ -49,10 +49,10 @@ it('shows who stands guard, who is coming and which places were taken', async ()
   await show(fight)
   expect(host.querySelectorAll('.over-atlas-friend')).toHaveLength(1)
   expect(host.querySelectorAll('.over-atlas-foe')).toHaveLength(2)
-  expect([...host.querySelectorAll('.city-atlas-place[data-dark]')].map((place) => place.getAttribute('data-place'))).toEqual(['west'])
-  expect(host.querySelector('[data-place="west"]')!.getAttribute('aria-label')).toBe('Vườn phòng ngủ, đã bị chiếm')
+  expect([...host.querySelectorAll('.city-atlas-place[data-dark]')].map((place) => place.getAttribute('data-place'))).toEqual(['left'])
+  expect(host.querySelector('[data-place="left"]')!.getAttribute('aria-label')).toBe('Làn trái, đã bị chiếm')
   // It opens on the place to win back, and the bell calls nobody now.
-  expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Vườn phòng ngủ')
+  expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Làn trái')
   expect(host.querySelector('.city-atlas-quest')).toBeNull()
 })
 
@@ -65,7 +65,7 @@ it('lets a zombie be picked, to run after it', async () => {
   expect(onGo).toHaveBeenCalledWith({ x: otherX - 20, z: -46 }, 3)
   // A place is picked again as before.
   await click('[data-place="hall"]')
-  expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Sảnh')
+  expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Làn giữa')
 })
 
 it('is the page of the menu over there, with the city map one tap away', async () => {

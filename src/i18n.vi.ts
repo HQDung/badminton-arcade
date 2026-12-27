@@ -69,7 +69,7 @@ export const vi: Copy = {
     seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Tầm ${m} mét`,
     rest: (s: string) => `Hồi sau ${s} giây`,
-    places: { gate: 'Cổng', bell: 'Chuông', front: 'Sân trước', west: 'Vườn phòng ngủ', east: 'Vườn phòng ăn', hall: 'Sảnh', left: 'Phòng ngủ', right: 'Phòng ăn' },
+    places: { gate: 'Cổng', bell: 'Chuông', hall: 'Làn giữa', left: 'Làn trái', right: 'Làn phải' },
     taken: (name: string) => `${name}, đã bị chiếm`,
     city: 'Thành phố',
     home: 'Khu nhà',
