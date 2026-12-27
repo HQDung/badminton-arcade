@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Copy } from './i18n'
+import { OrbitIcon } from './icons'
 import { revision, type GokuForm } from './gokuModel'
 import { mountGoku, type PreviewStatus } from './gokuStudio'
 import './gokuPreview.css'
@@ -90,7 +91,7 @@ export function GokuPreview({ text }: { text: Copy }) {
           else return
           e.preventDefault()
         }} />
-      <div className="goku-hint">↔ {copy.turn} <b>{Math.round(angle) % 360}°</b></div>
+      <div className="goku-hint"><OrbitIcon kind="left" /> {copy.turn} <b>{Math.round(angle) % 360}°</b></div>
     </section>
     <footer>
       <div className="goku-animation" role="group" aria-label={copy.controlsAria}>
@@ -103,7 +104,7 @@ export function GokuPreview({ text }: { text: Copy }) {
         {angles.map((degrees, i) => <button key={degrees} aria-pressed={angle === degrees} onClick={() => setAngle(degrees)}>{labels[i]}</button>)}
       </div>
       <div className="goku-tools">
-        <button onClick={() => { setAngle(0); setZoom(10) }}>↺ {copy.reset}</button>
+        <button onClick={() => { setAngle(0); setZoom(10) }}><OrbitIcon kind="reset" /> {copy.reset}</button>
         <button aria-pressed={reduced} onClick={toggleReduced}>{copy.reduced}</button>
         <button disabled={zoom === 6} aria-label={ui.zoomOut} onClick={() => changeZoom(-1)}>−</button>
         <output>{zoom * 10}%</output>
