@@ -94,7 +94,7 @@ export const places: readonly Place[] = [
   place('nghia-trang', cityStops['nghia-trang'].x, -21.9, markAt({ x: cityStops['nghia-trang'].x, z: -33 })),
   // The concert stage on Lot 14, named Tuấn Tour on both maps.
   place('tuan-tour', concertStageAnchor.x, concertStageAnchor.z, markAt(concertStageAnchor)),
-  place('rap-xiec', circusTent.x, circusTent.z, [624, 108]),
+  place('rap-xiec', circusTent.x, circusTent.z, [498, 108]),
   // Casilô on its approved mainland parcel opposite the cemetery.
   place('casilo', casiloCentre.x, casiloCentre.z, [624, south]),
 ]

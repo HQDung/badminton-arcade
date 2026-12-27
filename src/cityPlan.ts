@@ -62,14 +62,15 @@ const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
 )
 export const cityBeach: Rect = block('D', 'N1')
-export const concertLot: Rect = block('B', 'N2')
-// The circus tent (circusLayout.ts), beside the concert stage.
-export const circusLot: Rect = block('C', 'N2')
+// Empty since the circus moved to the lot the concert left; it has no number until the owner gives it one.
+export const spareLot: Rect = block('C', 'N2')
+// The circus tent (circusLayout.ts), beside the race track, behind the lake.
+export const circusLot: Rect = block('B', 'N2')
 export const cityLots: readonly CityLot[] = [
   { rect: strip(-67.6, -37.5, 33.2, 76.8), area: 'play' },
   { rect: strip(-52.9, -37.5, 12.6, 25.6), area: 'shop' },
   { rect: block('B', 'S1'), area: 'care' },
-  { rect: concertLot, area: 'play' },
+  { rect: spareLot, area: 'play' },
   { rect: circusLot, area: 'play' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
   { rect: lakeLot, area: 'play' },
