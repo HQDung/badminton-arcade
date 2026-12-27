@@ -32,7 +32,7 @@ export const armsLength = 1.35
 /** The circle round each friend, in metres: it sees nobody and touches nobody beyond it. The lotus only makes light. */
 const circles: Record<ParkPlantId, number> = { duaHau: 7, chomChom: 6, chuoi: 5, ot: 3, sauRieng: 1, sen: 1.2 }
 /** Seconds a friend rests between two goes. */
-export const restOf = (id: ParkPlantId, level: Level) => id === 'duaHau' ? 2.4 : id === 'ot' ? 6 : id === 'sauRieng' ? 5 : id === 'chuoi' ? 3 : id === 'chomChom' ? 4 : level.lotus
+export const restOf = (id: ParkPlantId, level: Level) => id === 'duaHau' ? 0.8 : id === 'ot' ? 2 : id === 'sauRieng' ? 2.6 : id === 'chuoi' ? 1 : id === 'chomChom' ? 1.2 : level.lotus
 export const reachOf = (id: ParkPlantId, hearts: 1 | 2 | 3) => circles[id] + (id === 'sauRieng' ? hearts : 0)
 
 /** What happened since `news` was last cleared, for the sounds, the sparks and the HUD. */

@@ -179,7 +179,10 @@ describe('friends on guard', () => {
 describe('what each of them does', () => {
   it.each([[1, 3], [2, 5], [3, 7]] as const)('melon at %i hearts bursts into %i pieces, one zombie each', (hearts, pieces) => {
     const near = Array.from({ length: 9 }, (_, i) => [3 + i % 3 * 0.8, (i / 3 | 0) * 0.8 - 0.8] as const)
-    const { g, foes } = range('duaHau', hearts, [...near, [7.2, 0]])
+    const { g, foes, post } = range('duaHau', hearts, [...near, [7.2, 0]])
+    // One throw, that is what is counted.
+    while (!g.shots.some((shot) => shot.on)) run(g, 1 / 60)
+    post.wait = 99
     run(g, 1.6)
     expect(lost(foes).reduce((a, b) => a + b, 0)).toBe(pieces)
     expect(Math.max(...lost(foes))).toBe(1)
@@ -328,7 +331,17 @@ describe('what the screen needs to know', () => {
   })
 
   it('how long each friend needs before its next go', () => {
-    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([2.4, 3, 4, 5, 6, 5])
+    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.8, 1, 1.2, 2.6, 2, 5])
+    // The smell stops them for two seconds, so it leaves them a moment to walk on: a wave always ends.
+    expect(restOf('sauRieng', levels[1])).toBeGreaterThan(2)
+  })
+})
+
+describe('a chilli that burns again and again', () => {
+  it('keeps the one ring alight and does not pile up fires', () => {
+    const { g } = range('ot', 3, [[2, 0]])
+    run(g, 7)
+    expect(g.fires.filter((fire) => fire.on)).toHaveLength(1)
   })
 })
 

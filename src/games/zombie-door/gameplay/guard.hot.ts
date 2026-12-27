@@ -165,8 +165,10 @@ function throwFruit(g: Guard, post: Post, foe: Foe) {
 }
 
 function light(g: Guard, post: Post) {
+  // A ring still burning round this friend is fed again, not lit a second time over itself.
   let into = 0
   for (let i = 0; i < g.fires.length; i++) if (!g.fires[i].on) into = i
+  for (let i = 0; i < g.fires.length; i++) if (g.fires[i].on && g.fires[i].x === post.x && g.fires[i].z === post.z) into = i
   const fire = g.fires[into]
   fire.on = true
   fire.x = post.x
