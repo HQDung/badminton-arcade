@@ -66,7 +66,7 @@ describe('the map of the other world', () => {
   it('opens on what comes next: the bell in the quiet, the nearest place that was taken in a wave, else where one is', () => {
     const inHall = { x: otherGate.x, z: -20 }
     expect(firstOver(inHall, 'calm', [])).toBe('bell')
-    expect(firstOver(inHall, 'wave', [0, 4])).toBe('left')
+    expect(firstOver(inHall, 'wave', [1])).toBe('left')
     expect(firstOver(inHall, 'wave', [])).toBe('hall')
     expect(firstOver({ x: otherGate.x, z: -2 }, 'wave', [])).toBe('gate')
   })
