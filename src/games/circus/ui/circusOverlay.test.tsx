@@ -210,3 +210,17 @@ it('lets go of a held way on the silks when the window is left', async () => {
   await act(async () => { window.dispatchEvent(new Event('blur')) })
   expect(view.input.mock.calls).toContainEqual([{ kind: 'key', x: 0, y: 0 }])
 })
+
+it('hangs the velvet until the room behind it is ready, never a dark screen', async () => {
+  let open!: () => void
+  const before = view.ready
+  view.ready = new Promise<void>((done) => { open = done })
+  try {
+    await show(props())
+    const curtain = () => host.querySelector('.circus-curtain')!
+    expect(curtain()).not.toBeNull()
+    expect(curtain().hasAttribute('data-open')).toBe(false)
+    await act(async () => open())
+    expect(curtain().hasAttribute('data-open')).toBe(true)
+  } finally { view.ready = before }
+})
