@@ -55,7 +55,7 @@ function preloadPlazaClosure(): Plugin {
 }
 
 export default defineConfig({
-  server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8787', ws: true } } },
+  server: { proxy: { '/api/arcade/cloud/': 'http://127.0.0.1:8787', '/ws': { target: 'ws://127.0.0.1:8787', ws: true } } },
   plugins: [preloadPlazaClosure()],
   // The robot sweepers are heavy enough to push the pond and personality suites
   // past vitest's 5 s default when files run in parallel, so the whole suite

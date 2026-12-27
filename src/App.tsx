@@ -1,3 +1,4 @@
+import { parkSocketUrl } from './multiplayer/park/protocol'
 import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, type Bite } from './bitten'
 import { cityFolk } from './cityFolk'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -47,6 +48,7 @@ import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
+import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
@@ -278,7 +280,7 @@ const neonTrialBounce = neonQuery.get('bounce') !== '0'
 const loadArcadeRuntime = () => import('./ArcadeRuntime')
 const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
 const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
-const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
+const loadParkSession = () => import('./ParkSession').then((module) => ({ default: module.ParkSession }))
 const loadFishing = loadSunsetCatch
 // The same rule covers the panels a tap opens: menu, stamps, studio, wheel,
 // race sheet and race HUD. None of them can appear on the first frame, so none
@@ -288,6 +290,7 @@ const loadMenuSheet = () => import('./MenuSheet').then((module) => ({ default: m
 const loadFriendBook = () => import('./FriendBook').then((module) => ({ default: module.FriendBook }))
 const loadChapterSheet = () => import('./ChapterSheet').then((module) => ({ default: module.ChapterSheet }))
 const loadStampsSheet = () => import('./StampsSheet').then((module) => ({ default: module.StampsSheet }))
+const loadPairPage = () => import('./cloudSave/PairPage').then(module => ({ default: module.PairPage }))
 const loadCharacterStudio = () => import('./CharacterStudio').then((module) => ({ default: module.CharacterStudio }))
 const loadCasiloOverlay = () => import('./CasiloOverlay').then((module) => ({ default: module.CasiloOverlay }))
 const loadXiDachTable = () => import('./XiDachTable').then((module) => ({ default: module.XiDachTable }))
@@ -349,7 +352,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [fishingReady])
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
-  const [studioOpen, setStudioOpen] = useState(false)
+  const [studio, setStudio] = useState<{ onParkReady?: (name: string) => void } | null>(null)
+  const studioOpen = studio !== null
   const studioOpenRef = useRef(studioOpen)
   studioOpenRef.current = studioOpen
   const [casiloOpen, setCasiloOpen] = useState(false)
@@ -390,7 +394,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean; parkPlayer?: string } | null>(null)
   const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
   const pinchDistance = useRef(0)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
@@ -580,6 +584,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
+  const [pairCode, setPairCode] = useState<string>()
+  const canOpenPair = walking && !inRace && !studioOpen && !casiloOpen
+    && (chrome.overlay === null || chrome.overlay === 'onboard')
+  useEffect(() => {
+    if (!canOpenPair) return
+    function openPairLink() {
+      const code = location.hash.match(/^#arcade-pair=(\d{6})$/)?.[1]
+      if (!code) return
+      history.replaceState(history.state, '', location.pathname + location.search)
+      setPairCode(code)
+    }
+    openPairLink()
+    window.addEventListener('hashchange', openPairLink)
+    return () => window.removeEventListener('hashchange', openPairLink)
+  }, [canOpenPair])
   const showMenu = chrome.overlay === 'menu'
   const chromeRef = useRef(chrome)
   chromeRef.current = chrome
@@ -993,7 +1012,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setHousePanel(null)
     if (studioOpenRef.current) {
       controller.current?.setStudioOpen(false)
-      setStudioOpen(false)
+      setStudio(null)
     }
     if (casiloOpenRef.current) {
       controller.current?.setStudioOpen(false)
@@ -1578,9 +1597,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     } else controller.current?.updatePvp(view)
   }
 
-  function ensurePvpClient(): PvpClient {
+  function ensurePvpClient(url?: string): PvpClient {
     if (pvpClientRef.current) return pvpClientRef.current
-    const client = new PvpClient()
+    const client = new PvpClient({ url })
     client.onMessage((msg) => {
       if (msg.type === 'pong') {
         const metrics = client.getMetrics()
@@ -1724,6 +1743,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return client
   }
 
+  const parkMatch = useRef(false)
+
   function returnToHall() {
     setStingerQueue(clearResultStingers)
     const ship = pvpRef.current.active ? onDeck : soloShipCourt.current
@@ -1738,7 +1759,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
     controller.current?.selectShipCourt(ship)
-    controller.current?.returnToHall('inside')
+    controller.current?.returnToHall(parkMatch.current ? 'park' : 'inside')
+    parkMatch.current = false
     setPhase('walking')
   }
 
@@ -1760,7 +1782,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       pvpClientRef.current = null
       updatePvpState(() => initialPvpState)
       controller.current?.stopPvp()
-      controller.current?.returnToHall('inside')
+      controller.current?.returnToHall(parkMatch.current ? 'park' : 'inside')
+      parkMatch.current = false
     }
   }
 
@@ -1777,6 +1800,33 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       dropWaitingRoom()
       setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
     } else closeCourtMenu(true)
+  }
+
+  async function joinParkMatch(code: string, ticket: string) {
+    if (phase !== 'walking' || inRace || pvpRef.current.active) return false
+    try {
+      pvpClientRef.current?.disconnect()
+      pvpClientRef.current = null
+      const client = ensurePvpClient(parkSocketUrl('/ws'))
+      await client.connect()
+      setCourtMenu(prev => ({ ...prev, step: 'pvp', roomCode: code, pvpStatus: 'joining', pvpMessage: { kind: 'joining', code } }))
+      const joined = await new Promise<boolean>(resolve => {
+        function finish(ok: boolean) {
+          unsubscribe()
+          clearTimeout(timeout)
+          resolve(ok)
+        }
+        const unsubscribe = client.onMessage(message => {
+          if (message.type === 'room_joined' && message.roomCode === code) finish(true)
+          if (message.type === 'error') finish(false)
+        })
+        const timeout = setTimeout(() => finish(false), 8000)
+        if (!client.joinRoom(code, ticket)) finish(false)
+      })
+      if (!joined) closeCourtMenu()
+      else parkMatch.current = true
+      return joined
+    } catch { return false }
   }
 
   async function requestCreateRoom() {
@@ -1970,10 +2020,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (lobbyLook) return
-    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
+    let parkPlayer: string | undefined
+    if (chrome.lobby && document.documentElement.dataset.parkOnline === 'true') {
+      const { x, y } = canvasPoint(event)
+      parkPlayer = controller.current?.club.pickRemotePlayer(x, y)
+    }
+    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false, parkPlayer }
     orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
+    if (event.pointerType === 'mouse' && !parkPlayer) orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
@@ -2014,6 +2069,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
+    if (chrome.lobby && orbit.parkPlayer
+      && orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) <= 6) {
+      window.dispatchEvent(new CustomEvent('arcade-park-pick', { detail: orbit.parkPlayer }))
+      return
+    }
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
@@ -2541,17 +2601,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     earnXu(xu)
   }
 
-  function openStudio() {
+  function openStudio() { openCharacterStudio() }
+
+  function openCharacterStudio(onParkReady?: (name: string) => void) {
     releaseLobbyLook()
     if (trip) cancelTravel()
     setGameMenuOpen(false)
     controller.current?.setStudioOpen(true)
-    setStudioOpen(true)
+    setStudio({ onParkReady })
   }
   function closeStudio() {
     controller.current?.setStudioOpen(false)
-    setStudioOpen(false)
-    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+    setStudio(null)
+    if (!studio?.onParkReady) requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
   }
   function openCasilo() {
     releaseLobbyLook()
@@ -2580,10 +2642,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (back) back.focus({ preventScroll: true })
     })
   }
-  function saveAppearance(next: Appearance) {
+  function saveAppearance(next: Appearance, name: string | null) {
     saveSetting(appearanceKey, JSON.stringify(next))
     controller.current?.setAppearance(next)
     setAppearance(next)
+    if (name) {
+      saveSetting(playerNameKey, name)
+      window.dispatchEvent(new Event(playerNameChanged))
+      studio?.onParkReady?.(name)
+    }
     closeStudio()
   }
 
@@ -2618,31 +2685,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [safariPill, setSafariPill] = useState(false)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
-  // The club session loads on the first walk and then stays mounted, so a
-  // live club room keeps connected through a court match while the loading
-  // screen never fetches its chunk.
-  const [clubMounted, setClubMounted] = useState(false)
-  // The Club Room and the music sheet open from the Menu (Arcade tab and
-  // Settings) instead of their own HUD buttons; each bump opens one.
-  const [clubRequest, setClubRequest] = useState(0)
+  // Keep park presence mounted during matches after the first walk.
+  const [parkMounted, setParkMounted] = useState(false)
   const [musicRequest, setMusicRequest] = useState(0)
-  function openClubFromMenu() {
-    closeMenuSheet()
-    setClubRequest((n) => n + 1)
-  }
   function openMusicFromMenu() {
     closeMenuSheet()
     setMusicRequest((n) => n + 1)
   }
   useEffect(() => {
-    if (walking && !clubMounted) setClubMounted(true)
-  }, [walking, clubMounted])
+    if (walking && !parkMounted) setParkMounted(true)
+  }, [walking, parkMounted])
   const openArcadePage = (page: ArcadePage) => {
     arcade?.open(page)
     setHubOpen(true)
   }
   // One room chip at the top-left at a time: the court room wins while it is
-  // live, then the Arcade room, and otherwise the club chip renders itself.
+  // live, then the Arcade room, and otherwise the park control renders itself.
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
   const arcadeRoom = arcade?.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
@@ -2776,10 +2834,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
-        {clubMounted && (
-          <LazyChunk load={loadClubSession} text={text}>
-            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} openRequest={clubRequest} musicRequest={musicRequest} />}
+        {parkMounted && (
+          <LazyChunk load={loadParkSession} text={text}>
+            {(ParkSession) => <ParkSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+              onSheet={handleClubSheet} parkAvailable={walking && !inRace && !pvp.active && !studioOpen && !casiloOpen}
+              onParkMatch={joinParkMatch} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer} muted={muted} musicRequest={musicRequest} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
@@ -3297,7 +3356,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   onFriends: () => { closeMenuSheet(); showHousePanel('friends') },
                 } : undefined,
               }}
-              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage, onClub: clubMounted && walking ? openClubFromMenu : undefined,
+              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage,
                 onCourtPvp: () => {
                   pickMenuTab('play')
                   setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' }))
@@ -3327,7 +3386,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onStudio: openStudio,
                 goku: gokuCharacter,
                 onGoku: toggleGoku,
-                onMusic: clubMounted && walking ? openMusicFromMenu : undefined,
+                onMusic: parkMounted && walking ? openMusicFromMenu : undefined,
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,
                 onKeys: (value) => { setKeys(value); save('controls.v1', value) },
@@ -3371,9 +3430,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
       </LazyChunk>
     )}
+    {pairCode && canOpenPair && (
+      <LazyChunk load={loadPairPage} text={text} onDismiss={() => setPairCode(undefined)}>
+        {(PairPage) => <PairPage code={pairCode} text={text} onClose={() => setPairCode(undefined)} />}
+      </LazyChunk>
+    )}
     {studioOpen && (
       <LazyChunk load={loadCharacterStudio} text={text} onDismiss={closeStudio}>
-        {(Studio) => <Studio saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.levels[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+        {(Studio) => <Studio creatingForPark={!!studio?.onParkReady} saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.levels[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
       </LazyChunk>
     )}
     {casiloOpen && (

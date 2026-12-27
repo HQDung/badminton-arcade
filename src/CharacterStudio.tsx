@@ -9,6 +9,8 @@ import type { mountCharacterPreview } from './characterPreview'
 import type { ActId } from './games/circus/save/circusSave'
 import type { Copy } from './i18n'
 import { CloseIcon } from './icons'
+import { DevicePanel } from './cloudSave/DevicePanel'
+import { playerNameKey, profileName } from './cloudSave/schema'
 import './characterStudio.css'
 
 const categories = [
@@ -24,15 +26,21 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return <fieldset className="studio-group"><legend>{label}</legend>{children}</fieldset>
 }
 
-export function CharacterStudio({ saved, reduced, costumes = [], onSave, onCancel, text }: {
+export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark = false, onSave, onCancel, text }: {
   saved: Appearance
   reduced: boolean
   /** The costumes earned in the circus. */ costumes?: readonly ActId[]
-  onSave: (appearance: Appearance) => void
+  creatingForPark?: boolean
+  onSave: (appearance: Appearance, name: string | null) => void
   onCancel: () => void
   text: Copy
 }) {
   const [draft, setDraft] = useState(saved)
+  const [devicesOpen, setDevicesOpen] = useState(false)
+  const [name, setName] = useState(() => {
+    try { return profileName(localStorage.getItem(playerNameKey) ?? '') ?? '' }
+    catch { return '' }
+  })
   const [category, setCategory] = useState<Category>('Face')
   const [angle, setAngle] = useState(0)
   const [zoom, setZoom] = useState(previewZoom.initial)
@@ -148,16 +156,27 @@ export function CharacterStudio({ saved, reduced, costumes = [], onSave, onCance
     setZoom(value => Math.min(previewZoom.max, Math.max(previewZoom.min, value + step)))
   }
 
+  const validName = profileName(name)
+  const canSave = !!validName || (!creatingForPark && !name.trim())
+
   return <dialog ref={dialog} className="character-studio" aria-labelledby="studio-title"
     onCancel={event => { event.preventDefault(); onCancel() }}>
     <header className="studio-header">
       <div>
-        <h2 id="studio-title">{text.studio.title}</h2>
+        <h2 id="studio-title">{creatingForPark ? text.studio.createTitle : text.studio.title}</h2>
       </div>
       <button type="button" aria-label={text.studio.close} onClick={onCancel}><CloseIcon /></button>
     </header>
 
-    <div className="studio-body">
+    <div className="studio-profile">
+      <label>{text.arcadeCloud.name} <input value={name} onChange={event => setName(event.target.value)}
+        aria-invalid={!canSave} aria-required={creatingForPark || undefined} autoComplete="nickname" /></label>
+      {!canSave && <span>{text.arcadeCloud.nameRule}</span>}
+      {creatingForPark
+        ? <p className="studio-park-disclosure">{text.parkOnline.disclosure}</p>
+        : <button type="button" aria-expanded={devicesOpen} onClick={() => setDevicesOpen(value => !value)}>{text.arcadeCloud.devices}</button>}
+    </div>
+    {devicesOpen ? <DevicePanel text={text.arcadeCloud} initialCode="" /> : <div className="studio-body">
       <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
         {categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
@@ -233,7 +252,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], onSave, onCance
             onClick={() => setDraft(current => wearCostume(current, id))}>{text.circus.acts[id]}</button>)}
         </div></Group>}
       </section>
-    </div>
+    </div>}
 
     <footer className="studio-footer">
       <div>
@@ -242,7 +261,8 @@ export function CharacterStudio({ saved, reduced, costumes = [], onSave, onCance
       </div>
       <div>
         <button type="button" onClick={onCancel}>{text.studio.cancel}</button>
-        <button type="button" className="studio-save" onClick={() => onSave(draft)}>{text.studio.save}</button>
+        <button type="button" className="studio-save" disabled={!canSave}
+          onClick={() => { if (canSave) onSave(draft, validName) }}>{text.studio.save}</button>
       </div>
     </footer>
   </dialog>
