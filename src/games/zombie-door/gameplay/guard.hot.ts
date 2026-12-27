@@ -547,10 +547,10 @@ export function stepGuard(g: Guard, dt: number): void {
   stepMe(g, dt)
   g.struck += dt
   if (g.phase !== 'wave') {
-    // Whoever is lying down or carrying is waited for.
+    // Whoever is lying down is waited for.
     if (g.phase === 'calm' && g.rest > 0) {
       g.rest = Math.max(0.001, g.rest - dt)
-      if (g.rest <= 0.001 && !g.carrying) ring(g)
+      if (g.rest <= 0.001) ring(g)
     }
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) g.posts[i].act += dt
     return

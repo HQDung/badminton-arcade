@@ -50,7 +50,7 @@ describe('the start of a wave', () => {
     run(g, 2)
     expect([g.phase, g.wave]).toEqual(['calm', 1])
     expect(g.news & news.waveDone).toBeTruthy()
-    run(g, 5)
+    run(g, 2)
     expect(out(g)).toBe(0)
     expect(ring(g)).toBe(true)
   })
@@ -284,7 +284,7 @@ describe('a level from its start to its end', () => {
     expect(levels.map((level) => level.light)).toEqual([600, 500, 450])
   })
 
-  it('is started once: the waves after the first come by themselves after a breather', () => {
+  it('is started once: the waves after the first come by themselves, one breath apart', () => {
     const g = createGuard(levels[0], lent)
     hide(g)
     run(g, 40)
@@ -293,14 +293,12 @@ describe('a level from its start to its end', () => {
     for (const foe of g.foes) foe.hp = 0
     g.sent = levels[0].waves[0].size
     run(g, 0.1)
-    expect([g.phase, g.wave, Math.ceil(g.rest)]).toEqual(['calm', 1, 15])
-    run(g, 14)
-    expect(g.phase).toBe('calm')
-    run(g, 1.2)
+    expect([g.phase, g.wave, Math.ceil(g.rest)]).toEqual(['calm', 1, 5])
+    run(g, 5.2)
     expect([g.phase, g.rest]).toEqual(['wave', 0])
   })
 
-  it('waits for whoever has a friend in hand, and forgets the count when one walks out', () => {
+  it('comes on while one has a friend in hand, who stays in hand, and stops when one walks out', () => {
     const g = createGuard(rich(), lent)
     hide(g)
     ring(g)
@@ -308,8 +306,8 @@ describe('a level from its start to its end', () => {
     g.sent = levels[0].waves[0].size
     run(g, 0.1)
     pick(g, 'chuoi')
-    run(g, 30)
-    expect([g.phase, g.carrying]).toEqual(['calm', 'chuoi'])
+    run(g, 6)
+    expect([g.phase, g.carrying]).toEqual(['wave', 'chuoi'])
     drop(g)
     callOff(g)
     expect(g.rest).toBe(0)

@@ -81,6 +81,7 @@ export const vi: Copy = {
     friends: 'Bạn bè',
     levels: 'Level',
     close: 'Đóng',
+    alarm: 'Zombie tràn vào!',
     wave: (n: number, of: number) => `Đợt ${n} trên ${of}`,
     power: (n: number) => `Còn ${n} sức`,
     map: 'Bản đồ khu nhà',

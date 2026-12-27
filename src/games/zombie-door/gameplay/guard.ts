@@ -22,7 +22,7 @@ export const lampCount = 3
 const startPosts = 12
 export const mostFoes = 14
 /** Seconds to breathe and put more down, before the next wave comes by itself. */
-export const restBetween = 15
+export const restBetween = 5
 export const fullPower = 3
 export const downFor = 4
 export const swingRest = 0.42
@@ -141,7 +141,6 @@ const worth = (g: Guard) => g.posts.reduce((sum, { on, id }) => on ? sum + price
 
 export function ring(g: Guard): boolean {
   if (g.phase !== 'calm' || g.me.down) return false
-  g.carrying = null
   g.phase = 'wave'
   g.rest = 0
   g.sent = 0

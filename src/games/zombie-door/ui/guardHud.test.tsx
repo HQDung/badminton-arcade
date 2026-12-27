@@ -97,15 +97,24 @@ it('the tray shows every friend one has, with its price', async () => {
   expect(on.onPanel).toHaveBeenLastCalledWith(null)
 })
 
-it('one press starts the level, and counts down to the next wave', async () => {
+it('one press starts the level; between its waves nothing asks to be pressed', async () => {
   await show()
   expect(one('[data-start]').textContent).toBe('Bắt đầu')
   await act(async () => one('[data-start]').click())
   expect(on.onStart).toHaveBeenCalledTimes(1)
-  await set({ rest: 12, wave: 1 })
-  expect(one('[data-start]').textContent).toBe('Bắt đầu12')
-  await set({ phase: 'wave', rest: 0 })
+  await set({ rest: 2, wave: 1 })
   expect(one('[data-start]')).toBeNull()
+  expect(one('[data-open="levels"]')).toBeNull()
+  expect(one('.house-count').tagName).not.toBe('BUTTON')
+  expect(one('.house-count').textContent).toBe('2')
+  expect(host.querySelector('.house-alarm')).toBeNull()
+  // The count is over: word that they are coming in.
+  await set({ rest: 0, wave: 1, phase: 'wave' })
+  expect(host.querySelector('.house-count')).toBeNull()
+  expect(one('.house-alarm').textContent).toBe(copyFor.vi.house.alarm)
+  // Whoever walked out in the middle starts again by hand.
+  await set({ rest: 0, wave: 1 })
+  expect(one('[data-start]')).toBeTruthy()
 })
 
 it('the cross puts the friend back', async () => {

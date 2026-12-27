@@ -127,6 +127,7 @@ const en = {
     friends: 'Friends',
     levels: 'Levels',
     close: 'Close',
+    alarm: 'Zombies are coming!',
     wave: (n: number, of: number) => `Wave ${n} of ${of}`,
     power: (n: number) => `Strength: ${n}`,
     map: 'Map of the house',

@@ -47,10 +47,12 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
     <>
       {hud && !panel && <>
         <Standing view={view} text={text} />
-        {view.phase === 'calm' && !view.down && !view.carrying && (
+        {view.rest > 0 && <b key={view.rest} className="house-count" role="timer">{view.rest}</b>}
+        {view.phase === 'wave' && <div key={`wave ${view.wave}`} className="house-alarm" role="status"><ZombieMark />{copy.alarm}</div>}
+        {view.phase === 'calm' && !view.rest && !view.down && !view.carrying && (
           <button type="button" className="house-start" data-start onClick={onStart}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
-            <span>{copy.start}</span>{view.rest > 0 && <b>{view.rest}</b>}
+            <span>{copy.start}</span>
           </button>
         )}
         {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onDrop={onDrop} onPanel={onPanel} />}
@@ -122,7 +124,7 @@ function Buttons({ view, text, desktop, onDo, onDrop, onPanel }: { view: GuardVi
   }, [desktop])
   return (
     <div className="house-acts" role="group" aria-label={copy.actions}>
-      {view.phase === 'calm' && !view.carrying && <button type="button" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
+      {view.phase === 'calm' && !view.rest && !view.carrying && <button type="button" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
       {view.carrying
         ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
         : <button type="button" data-open="friends" aria-haspopup="dialog" aria-label={text.house.friends} onClick={() => onPanel('friends')}><Art kind="friends" /></button>}
