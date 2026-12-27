@@ -24,7 +24,7 @@ import { forTheWorld, placed } from '../../../roundShapes'
 import { hipRoof } from '../../../sceneryShapes'
 import { adoptThings, refreshThings, warmShaders } from '../../../seeThrough'
 import type { Guard } from '../gameplay/guard'
-import { makeGuardArt } from './guardArt'
+import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard, type GuardArt } from './guardArt.hot'
 import { seen } from './otherAir'
 
@@ -89,6 +89,7 @@ function finished(raised: Raised, art: GuardArt): OtherStage {
         raised.setPlace(i, burns[i] = on)
         moved = true
       }
+      if (guard) holdCrowd(art, guard.posts.length)
       writeGuard(art, guard, dt)
       return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },

@@ -15,6 +15,14 @@ import type { Point } from './walkmap'
 
 export type { HouseSpots }
 
+// A zombie's head, square as they are, so that one sees who is coming and not just a dot.
+const head = <g className="over-atlas-head">
+  <rect x="-30" y="-28" width="60" height="58" rx="17" />
+  <path className="over-atlas-hair" d="M-22-26l5-14 8 10 7-15 7 13 10-9 4 15z" />
+  <circle cx="-12" cy="-5" r="11" fill="#fff" /><circle cx="14" cy="-7" r="7" fill="#fff" />
+  <circle cx="-10" cy="-4" r="4" fill="#22303a" /><circle cx="13" cy="-7" r="3" fill="#22303a" />
+  <path d="M-15 17q15-7 30 0M-8 11v8M2 10v8M11 12v7" fill="none" stroke="#3c2a3a" strokeWidth="3.5" strokeLinecap="round" />
+</g>
 const spot = (p: Point) => { const { x, y } = onOverSheet(p); return `translate(${x.toFixed(1)} ${y.toFixed(1)})` }
 
 export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots: HouseSpots; onGo: (to: Point, foe?: number) => void; text: Copy }) {
@@ -68,8 +76,8 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
                 setHunted(index)
               }}>
               {/* Far larger to the finger than to the eye. */}
-              <circle r="44" />
-              <circle r="17" data-dot />
+              <circle r="46" />
+              {head}
             </g>
           ))}
           {phase === 'calm' && <path className="city-atlas-quest" transform={`translate(${bell.mark.x + 42} ${bell.mark.y - 44}) scale(1.7)`} d="M0-15L4.4-5.3 14.3-4.6 6.8 2.1 9 12.1 0 6.8-9 12.1-6.8 2.1-14.3-4.6-4.4-5.3Z" aria-hidden="true" />}
@@ -83,7 +91,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
       </div>
       <div className="city-atlas-side">
         <div className="city-atlas-card">
-          {foe ? <svg width="64" height="64" viewBox="-32 -32 64 64" aria-hidden="true"><circle r="22" className="over-atlas-foe-art" /><path d="M-10-6l7 7M-3-6l-7 7M5-6l7 7M12-6l-7 7M-9 11q9-7 18 0" stroke="#fff" strokeWidth="3.5" fill="none" strokeLinecap="round" /></svg>
+          {foe ? <svg className="over-atlas-face" width="64" height="64" viewBox="-36 -42 72 76" aria-hidden="true">{head}</svg>
             : <img src={mapPicture(place.picture)} width="64" height="64" alt="" />}
           <div className="city-atlas-info" aria-live="polite">
             <strong>{foe ? text.house.zombie : text.house.places[picked]}</strong>

@@ -4,7 +4,7 @@ import type { ParkPlantId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
-import { actAt, leftOf, nearestPost, stamp, struckNow } from './houseGuard.hot'
+import { actAt, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 
 export type GuardAct = 'ring' | 'put' | 'lift' | 'swing' | 'table' | 'book'
 export type GuardView = {
@@ -34,7 +34,7 @@ export const acts: readonly GuardAct[] = ['swing', 'ring', 'put', 'lift', 'table
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1
+  let act = 0, room = false, told = -1, stood = 0
   const place = { x: 0, z: 0 }
   function tell(force = false) {
     const g = guard
@@ -42,8 +42,10 @@ export function makeHouseGuard(on: HouseEvents) {
     act = actAt(g, book)
     room = !!g.carrying && canStand(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength)
     const now = stamp(g, act, room)
-    if (now === told && !force) return
+    const count = standing(g)
+    if (now === told && count === stood && !force) return
     told = now
+    stood = count
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
       left: leftOf(g), struck: struckNow(g), rest: Math.ceil(g.rest),

@@ -13,6 +13,8 @@ export type ZombieLayers = { body: Layer; head: Layer; weed: Layer; armL: Layer;
 export type Bits = { x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; left: Float32Array; next: number; heavy: number; layer: Layer }
 export type GuardArt = {
   all: Layer[]
+  // What grows with the friends: how many of them there is room for, and how much of each layer every one takes.
+  holds: number; crowd: { layer: Layer; per: number; extra: number }[]
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
   zombies: { thuong: ZombieLayers; toc: ZombieLayers }
   // What says where to stand guard, who is coming from where, and who is ready.

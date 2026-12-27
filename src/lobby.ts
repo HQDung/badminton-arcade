@@ -835,7 +835,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   // Somewhere picked on the map of the other world is run to; a zombie picked there is run after.
-  const mapDash = 2.5
+  const mapDash = 3.5
   let dash = 1, hunted = -1, huntedAt = 0
   function chase(now: number) {
     const foe = house.foe(hunted)
@@ -1392,8 +1392,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     Color3.LerpToRef(groundBaseColor, islandGround, day, lighting.ambient.groundColor)
     Color3.LerpToRef(rimBaseColor, islandSun, day, lighting.rim.diffuse)
   }
+  // The other world is wide and there is no time to stroll: there one runs.
+  const overRun = 2.2
   // Longer strides on the island, and a run when something is after the visitor.
   function pace() {
+    if (onOtherSide(player.position.x)) return overRun
     if (!island) return 1
     return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
   }

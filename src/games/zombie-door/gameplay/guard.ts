@@ -18,7 +18,8 @@ export type FoeKind = 'thuong' | 'toc'
 
 export const foeKinds: Record<FoeKind, { hp: number; speed: number }> = { thuong: { hp: 3, speed: 1.6 }, toc: { hp: 6, speed: 1.25 } }
 export const lampCount = 3
-export const mostPosts = 12
+// There is no limit on friends: the light is what says how many. These are only what is set out to begin with.
+const startPosts = 12
 export const mostFoes = 14
 /** Seconds to breathe and put more down, before the next wave comes by itself. */
 export const restBetween = 15
@@ -104,6 +105,11 @@ export type Guard = {
 
 const many = <T>(count: number, make: () => T) => Array.from({ length: count }, make)
 
+const newDrop = (): Drop => ({ on: false, x: 0, z: 0, t: 0 })
+
+const newFire = (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })
+const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })
+const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0 })
 export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept: readonly Kept[] = []): Guard {
   let state = seed >>> 0
   const random = () => {
@@ -118,10 +124,10 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
   const g: Guard = {
     level, mates, carrying: null, phase: 'calm', wave: 0, light: level.light, lamps: lampCount, sent: 0, wait: 0, fallen: 0,
     foes: many(mostFoes, (): Foe => ({ on: false, kind: 'thuong', x: 0, z: 0, yaw: 0, hp: 0, way: 0, leg: 0, side: 0, far: 0, bite: 0, still: 0, linked: 0, hurt: 9, pushX: 0, pushZ: 0, best: 0, stuck: 0 })),
-    posts: many(mostPosts, (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0 })),
-    shots: many(24, (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })),
-    fires: many(6, (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })),
-    drops: many(24, (): Drop => ({ on: false, x: 0, z: 0, t: 0 })),
+    posts: many(startPosts, newPost),
+    shots: many(24, newShot),
+    fires: many(6, newFire),
+    drops: many(24, newDrop),
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0 },
     news: 0, struck: 9, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
@@ -148,7 +154,7 @@ export function ring(g: Guard): boolean {
 
 /** Whether this one can be taken in hand now. */
 export const canPick = (g: Guard, id: ParkPlantId): boolean => (g.phase === 'calm' || g.phase === 'wave') && !g.me.down && g.light >= prices[id]
-  && g.mates.some((mate) => mate.id === id) && g.posts.some((p) => !p.on)
+  && g.mates.some((mate) => mate.id === id)
 
 export function pick(g: Guard, id: ParkPlantId): boolean {
   if (!canPick(g, id)) return false
@@ -156,10 +162,20 @@ export function pick(g: Guard, id: ParkPlantId): boolean {
   return true
 }
 
+/** Keeps a free place for one more friend, and something to throw, burn or drop for everyone who stands. */
+function makeRoom(g: Guard) {
+  if (g.posts.every((p) => p.on)) g.posts.push(newPost())
+  const all = g.posts.length
+  while (g.shots.length < all * 2) g.shots.push(newShot())
+  while (g.fires.length < all) g.fires.push(newFire())
+  while (g.drops.length < all * 3) g.drops.push(newDrop())
+}
+
 export function putDown(g: Guard, x: number, z: number, yaw: number): boolean {
   const id = g.carrying, mate = g.mates.find((m) => m.id === id)
   if (!id || !mate || g.light < prices[id] || !canStand(g, x, z)) return false
   Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? g.level.lotus : 0.1, act: 9, aimX: x, aimZ: z })
+  makeRoom(g)
   g.light -= prices[id]
   g.carrying = null
   g.news |= news.placed

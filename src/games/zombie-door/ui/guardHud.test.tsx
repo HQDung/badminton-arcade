@@ -85,8 +85,10 @@ it('the tray shows every friend one has, with its price', async () => {
   // One's own friends show their hearts; a lent one has none yet.
   expect(melon.querySelectorAll('[data-heart][data-on]')).toHaveLength(2)
   expect(lotus.querySelectorAll('[data-heart]')).toHaveLength(0)
-  // One out there already may have a second.
+  // One out there already may have a second, and a crowd is no hindrance.
   expect(chilli.disabled).toBe(false)
+  await set({ placed: Array(30).fill('ot') })
+  expect(one('[data-pick="ot"]').disabled).toBe(false)
   await set({ light: prices.duaHau - 1 })
   expect(one('[data-pick="duaHau"]').disabled).toBe(true)
   await set({ light: 100 })

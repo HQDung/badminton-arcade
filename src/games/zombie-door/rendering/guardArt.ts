@@ -9,14 +9,21 @@ import type { makeGeometry } from '../../../geometry'
 import { bar, pebble, spun } from '../../../itemShapes'
 import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
-import { mostFoes, mostPosts } from '../gameplay/guard'
+import { mostFoes } from '../gameplay/guard'
 import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
 
 type Geometry = ReturnType<typeof makeGeometry>
-const flying = 24
+// Room for this many friends to begin with; `holdCrowd` makes more.
+const startPosts = 12
 
 export async function makeGuardArt(scene: Scene, geometry: Geometry, root: TransformNode): Promise<GuardArt> {
   const models = await loadDoorModels(scene), all: Layer[] = [], white = geometry.paint('guard friends', '#ffffff')
+  const crowd: GuardArt['crowd'] = []
+  /** A layer that takes `per` instances for every friend, and `extra` besides. */
+  const each = (made: Layer, per: number, extra = 0) => {
+    crowd.push({ layer: made, per, extra })
+    return made
+  }
   function layer(name: string, shape: ColoredShape, most: number, glow?: string): Layer {
     const paint = glow ? geometry.paint(name, glow, 1) : white, mesh = geometry.shaped(`guard ${name}`, 0, 0, 0, { ...shape, uvs: [] }, paint), at = new Float32Array(most * 16)
     if (glow) paint.disableLighting = true
@@ -38,8 +45,10 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     left: new Float32Array(most), next: 0, heavy, layer: layer(name, joined(pieces), most, glow),
   })
   const friend = (id: ParkPlantId, held: boolean): PlantLayers => {
-    const { plant, fruit, eyes } = models[id], name = held ? `held ${id}` : id, more = held ? 1 : mostPosts + flying
-    const made = { plant: layer(`${name} plant`, plant, held ? 1 : mostPosts), fruit: fruit ? layer(`${name} fruit`, fruit, more) : null, eyes: layer(`${name} eyes`, eyes, more) }
+    const { plant, fruit, eyes } = models[id], name = held ? `held ${id}` : id
+    // A friend who throws has its own fruit at home and two on the way.
+    const some = (part: string, shape: ColoredShape, per: number) => held ? layer(`${name} ${part}`, shape, 1) : each(layer(`${name} ${part}`, shape, per * startPosts), per)
+    const made = { plant: some('plant', plant, 1), fruit: fruit ? some('fruit', fruit, 3) : null, eyes: some('eyes', eyes, 3) }
     if (held) for (const part of [made.plant, made.fruit, made.eyes]) if (part) part.mesh.visibility = 0.62
     return made
   }
@@ -66,7 +75,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     return made
   }
   // A shadow is darkest under the feet and gone at its edge; the circle of a friend is fullest at its rim.
-  const shade = patch('shade', mostFoes + mostPosts, '#0b1818', [0.04, 0.09, 0.09], 20, 0.5, [[0.55, 0.3], [1, 0]])
+  const shade = each(patch('shade', mostFoes + startPosts, '#0b1818', [0.04, 0.09, 0.09], 20, 0.5, [[0.55, 0.3], [1, 0]]), 1, mostFoes)
   const zone = patch('zone', 1, '#ffe9a8', [1, 0.91, 0.66], 64, 0.06, [[0.6, 0.1], [1, 0.3]])
   const ring = (name: string, hex: string, most = 2, seen = 0.85) => {
     const made = glowing(name, [{ hex: '#ffffff', shape: ringData(1, 0.012, 64) }], most, hex)
@@ -91,21 +100,34 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   for (const z of [0.04, -0.04]) face([[0, 0.22], [0.13, 0.34], [0.28, 0.24], [0.27, 0.05], [0, -0.3], [-0.27, 0.05], [-0.28, 0.24], [-0.13, 0.34]], z, 1, 0.96, 0.92)
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   return {
-    all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: ring('cover', '#fff4d0', mostPosts, 0.4),
+    all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
     keep: ring('keep', '#ff5a47', 1, 0.9), call: ring('call', '#ffd45c', 1, 0.9),
     shield: layer('shield', shield, 1),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
-    pips: dot('pips', mostPosts * 12, '#ffd45c'), ready: dot('ready', mostPosts * 12, '#8fe07a'), dozing: dot('dozing', mostPosts * 12, '#8b93a3'),
-    drop: glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 24, '#ffd45c'),
+    pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),
+    drop: each(glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 3 * startPosts + 1, '#ffd45c'), 3, 1),
     free: ring('free', '#9fe08a'), taken: ring('taken', '#ff7a5c'),
-    flame: glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], 6 * (ringFlames + innerFlames), '#ff8a3d'),
-    puff: glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + 36, '#c9cf5a'),
+    flame: each(glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], startPosts * (ringFlames + innerFlames), '#ff8a3d'), ringFlames + innerFlames),
+    puff: each(glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + startPosts * 18, '#c9cf5a'), 18, mostFoes * 3),
     knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
     leaves: bits('leaves', [bar('#8fae4a', [[0, 0, -0.13, 0.01, 0.01], [0, 0.03, 0, 0.075, 0.015], [0, 0, 0.13, 0.01, 0.01]], { sides: 6 })], 96, 6),
     juice: bits('juice', [pebble('#ffffff', 0, 0, 0, 0.13, 0.11, 0.13, undefined, 7)], 64, 6, '#ff8f7a'),
     sparks: bits('sparks', [pebble('#ffffff', 0, 0, 0, 0.08, 0.08, 0.08, undefined, 7)], 24, 5, '#fff4d0'),
     dreams: bits('dreams', [pebble('#ffffff', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 9)], 24, -0.1, '#bcd4e6'),
-    was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(flying),
+    was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(startPosts * 2), holds: startPosts, crowd,
     time: 0, reduced: false, swung: 9, alive: 0,
   }
+}
+
+/** Makes room to draw this many friends, with some to spare so that it is seldom done again. */
+export function holdCrowd(art: GuardArt, friends: number) {
+  if (friends <= art.holds) return
+  art.holds = Math.max(friends, art.holds * 2)
+  for (const { layer, per, extra } of art.crowd) {
+    layer.most = art.holds * per + extra
+    layer.at = new Float32Array(layer.most * 16)
+    layer.mesh.thinInstanceSetBuffer('matrix', layer.at, 16, false)
+    layer.mesh.thinInstanceCount = 0
+  }
+  art.flying = new Uint8Array(art.holds * 2)
 }

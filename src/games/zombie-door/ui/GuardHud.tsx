@@ -9,7 +9,7 @@ import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { fullPower, lampCount, mostPosts, reachOf, restOf } from '../gameplay/guard'
+import { fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { plantPictures } from './doorPictures'
@@ -148,7 +148,7 @@ function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; loc
       {view.mates.map(({ id, hearts, lent }) => {
         const { name, effect } = names[plantFriend(id)]
         return (
-          <button key={id} type="button" data-pick={id} disabled={view.light < prices[id] || view.placed.length >= mostPosts} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
+          <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
             <img src={plantPictures[id]} alt="" draggable={false} />
             {!lent && <Hearts count={hearts} />}
             <b>{name}</b><small>{effect}</small>

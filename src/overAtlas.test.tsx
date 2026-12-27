@@ -9,6 +9,7 @@ import { copyFor, loadCopy } from './i18n'
 import { MenuSheet } from './MenuSheet'
 import { OverAtlas, type HouseSpots } from './OverAtlas'
 import { overPlaces } from './overMap'
+import { overScenery } from './overScenery'
 import { bellAt, otherX } from './otherSide'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -21,6 +22,13 @@ const fight: HouseSpots = { phase: 'wave', dark: [1], friends: quiet.friends, fo
 const me = { x: otherX, z: -5 }
 const show = (spots: HouseSpots) => act(async () => root.render(<OverAtlas player={me} spots={spots} onGo={onGo} text={copyFor.vi} />))
 const click = (query: string) => act(async () => { host.querySelector(query)!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+
+it('shows each zombie by its head, on a plain ground', async () => {
+  await act(async () => root.render(<OverAtlas player={{ x: otherX, z: -20 }} spots={fight} onGo={vi.fn()} text={copyFor.vi} />))
+  expect(host.querySelectorAll('.over-atlas-foe .over-atlas-head')).toHaveLength(2)
+  // Walls, ways and water; the benches, beds, lamps and furniture would only hide who is about.
+  expect(overScenery.match(/<(rect|circle|path|polyline|ellipse)\b/g)!.length).toBeLessThan(120)
+})
 
 it('shows every place and where one is, names only the one picked, and walks there', async () => {
   await show(quiet)

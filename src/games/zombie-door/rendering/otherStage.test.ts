@@ -19,7 +19,7 @@ import { makeGeometry } from '../../../geometry'
 import { areas, house, otherX } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
-import { createGuard, pick, putDown, ring, type Guard } from '../gameplay/guard'
+import { drop, createGuard, pick, putDown, ring, type Guard } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
@@ -147,6 +147,18 @@ it('zombies stand where the rules say, and whoever is gone is not drawn', () => 
   expect(drawn('guard zombie body')).toBe(0)
   draw(null)
   expect(drawn('guard sen plant')).toBe(0)
+})
+
+it('draws every friend however many stand there', () => {
+  stage.setEnabled(true)
+  const g = createGuard({ ...levels[0], light: 9999 }, everyone)
+  for (let z = -20, n = 0; n < 40; z -= 1.3) for (let x = otherX - 26; n < 40 && x < otherX + 26; x += 1.3) if (pick(g, 'duaHau') && (putDown(g, x, z, 0) || (drop(g), false))) n++
+  Object.assign(g.me, { x: otherX, z: -29 })
+  pick(g, 'ot')
+  draw(g)
+  expect(drawn('guard duaHau plant')).toBe(40)
+  expect(drawn('guard cover')).toBe(40)
+  drop(g)
 })
 
 it('a carried friend is shown faint in front, with a ring that says whether it may stand there', () => {

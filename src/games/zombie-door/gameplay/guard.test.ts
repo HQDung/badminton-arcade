@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { callOff, canStand, createGuard, restOf, drop, keep, lampCount, lift, mostPosts, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { callOff, canStand, createGuard, restOf, drop, keep, lampCount, lift, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -96,21 +96,26 @@ describe('friends on guard', () => {
     expect(g.carrying).toBeNull()
   })
 
-  it('stand as many of a kind as one likes, twelve at most, and paid for', () => {
+  it('stand as many as the light pays for, with something to throw for each of them', () => {
     const g = createGuard({ ...levels[0], light: 60 }, all)
     expect(pick(g, 'ot')).toBe(false)
     expect(pick(g, 'duaHau')).toBe(true)
     expect(g.light).toBe(60)
     putDown(g, otherX, -25, 0)
     expect(g.light).toBe(10)
-    g.light = 500
-    expect(pick(g, 'duaHau')).toBe(true)
-    expect(putDown(g, otherX + 3, -25, 0)).toBe(true)
-    expect(keep(g).map(({ id }) => id)).toEqual(['duaHau', 'duaHau'])
-    g.posts.forEach((p, i) => Object.assign(p, { on: true, x: otherX - 20 + i * 1.3, z: -30, id: 'sen' }))
-    expect(g.posts).toHaveLength(mostPosts)
-    expect(pick(g, 'ot')).toBe(false)
-    expect(canStand(g, otherX, -5)).toBe(false)
+    g.light = 9999
+    for (let z = -20, n = 0; n < 40; z -= 1.3) for (let x = otherX - 26; n < 40 && x < otherX + 26; x += 1.3) {
+      if (!canStand(g, x, z)) continue
+      expect(pick(g, 'duaHau')).toBe(true)
+      expect(putDown(g, x, z, 0)).toBe(true)
+      n++
+    }
+    expect(keep(g)).toHaveLength(41)
+    expect(g.shots.length).toBeGreaterThanOrEqual(82)
+    expect(g.fires.length).toBeGreaterThanOrEqual(41)
+    expect(g.drops.length).toBeGreaterThanOrEqual(123)
+    expect(createGuard(rich(), all, 1, keep(g)).posts.filter((p) => p.on)).toHaveLength(41)
+    expect(canStand(g, otherX, -5)).toBe(true)
   })
 
   it('give all the light back when lifted, and are not lifted during a wave', () => {

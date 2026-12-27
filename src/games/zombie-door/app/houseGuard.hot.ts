@@ -27,14 +27,20 @@ export function leftOf(g: Guard) {
 /** Whether the gate was reached a moment ago. */
 export const struckNow = (g: Guard) => g.struck < 2.5
 
-/** Everything the HUD shows, as one number, so that a quiet frame makes nothing. */
+/** How many friends stand. */
+export function standing(g: Guard) {
+  let count = 0
+  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) count++
+  return count
+}
+
+/** Everything else the HUD shows, as one number, so that a quiet frame makes nothing. */
 export function stamp(g: Guard, act: number, room: boolean) {
-  let posts = 0, dark = 0, held = 0
+  let dark = 0, held = 0
   for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold <= 0) dark |= 1 << i
-  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) posts++
   if (g.carrying) for (let i = 0; i < g.mates.length; i++) if (g.mates[i].id === g.carrying) held = i + 1
   const phase = g.phase === 'calm' ? 0 : g.phase === 'wave' ? 1 : g.phase === 'won' ? 2 : 3
-  return Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (posts + 13 * (dark + 64 * g.light)))))))))
+  return Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
 /** An index into `acts` of houseGuard.ts: swing, ring, put, lift, table, book. */
