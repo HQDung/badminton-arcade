@@ -1,6 +1,7 @@
 // The plan of Bình Minh City: a grid of streets and the lots between them. The
 // 3D city, the city map and the corner radar are all drawn from this one list.
 // Empty lots carry a number and stay free for what comes next. No DOM or Babylon.
+import { gateBridge } from './gateLayout'
 import { cityHomesLot, cityKitePark, festivalZ, type Rect } from './walkmap'
 
 export type CityArea = 'play' | 'shop' | 'care' | 'home' | 'sea'
@@ -14,7 +15,9 @@ export const cityAvenue: Rect = strip(-170, -36.9, festivalZ - 2.25, festivalZ +
 export const cityRoundabout = { x: -71, z: festivalZ, r: 6.4 }
 export const cityAvenues: readonly Rect[] = [
   cityAvenue, strip(-73.2, -68.8, -9, 77.2), strip(-142.2, -137.8, -10, 77.2),
-  strip(-142.2, -68.8, 72.8, 77.2), strip(-142.2, -68.8, -9.2, -5),
+  strip(-142.2, -68.8, 72.8, 77.2),
+  // Along the south shore, past the fishing bridge and on to the bridge of the gate.
+  strip(-142.2, gateBridge.x1 + 0.55, -9.2, -5),
 ]
 export const cityLanes: readonly Rect[] = [
   strip(-107.1, -103.9, -5, 72.8), strip(-170, -73.2, 51, 54), strip(-142.2, -36.6, 8.3, 11.3),

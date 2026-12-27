@@ -437,8 +437,8 @@ export const cityProps = {
     around(-64, 76.6, 1.0, 0.28), around(-46, 76.6, 1.0, 0.28),
     // Beside the forecourt beds.
     around(-63.4, 39.4, 1.0, 0.28), around(-46.2, 39.4, 1.0, 0.28),
-    // Looking out to sea from the yard behind the shops.
-    around(-49.5, -7.6, 1.0, 0.28), around(-42, -7.6, 1.0, 0.28),
+    // Looking out to sea from the yard behind the shops, past the end of the street.
+    around(-38.4, -7.6, 1.0, 0.28), around(-42, -7.6, 1.0, 0.28),
   ],
   planters: [
     around(-45, 25.55, 0.8, 0.42), around(-66.5, 25.2, 0.8, 0.42),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cityAvenues } from './cityPlan'
 import { farGate, gateArea, gateArrival, gateBridge, gateFloor, gatePots, gateShelf, gateSolids, nearbyGate, onGatePier } from './gateLayout'
 import { openness } from './gatePortal.hot'
 import { walkPolyline } from './robotWalk'
@@ -23,6 +24,15 @@ function walk(from: Point, to: Point) {
 }
 
 describe('the gate on its own bridge', () => {
+  it('is reached by a street of the city, with nothing standing on it', () => {
+    const street = cityAvenues.find((r) => gateBridge.x0 >= r.x0 && gateBridge.x1 <= r.x1 && gateBridge.z1 >= r.z0 && gateBridge.z1 <= r.z1)!
+    expect(street).toBeDefined()
+    // The same one passes the fishing bridge.
+    expect(street.x0).toBeLessThan(wharfBridge.x0)
+    const way = { ...street, x0: wharfBridge.x1 }
+    expect(citySolids.filter((solid) => touch(solid, way))).toEqual([])
+  })
+
   it('runs beside the fishing bridge', () => {
     const middle = (r: Rect) => (r.x0 + r.x1) / 2, long = (r: Rect) => r.z1 - r.z0 > r.x1 - r.x0
     expect(long(gateBridge) && long(wharfBridge)).toBe(true)
