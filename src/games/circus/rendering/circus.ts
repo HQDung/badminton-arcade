@@ -12,7 +12,7 @@ import { createDoves } from '../gameplay/doves'
 import { createElephant } from '../gameplay/elephant'
 import { createGala, galaStars, programme, type Gala } from '../gameplay/gala'
 import { createGiraffe } from '../gameplay/giraffe'
-import { createGlobe, inStar, type Globe } from '../gameplay/globe'
+import { createGlobe } from '../gameplay/globe'
 import { createHats, type Hats } from '../gameplay/hats'
 import { createHoops, type Hoops } from '../gameplay/hoops'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
@@ -160,7 +160,6 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'spinning') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'hats') return (now.show.act as Hats).stage === 'choose' ? 'pick' : null
     if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
-    if (now.id === 'globe') return inStar(now.show.act as Globe) ? 'tap' : 'wait'
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
     if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'
@@ -171,7 +170,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'strong') { const { upAt, clock } = now.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
     if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
     if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
-    if (now.id === 'silks' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
+    if (now.id === 'silks' || now.id === 'globe' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
     if (now.id === 'seesaw') return swipes[calling(now.show.act as Seesaw)] ?? null
     const next = nextBall(now.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'

@@ -1,3 +1,4 @@
+import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { count, coral, gold, lathe, tau } from '../../../../circusShapes'
 import { bar } from '../../../../itemShapes'
@@ -42,21 +43,42 @@ export async function makeGlobe(back: Backstage): Promise<ActView> {
   // The rider is smaller than in the ring, so that the ball looks as big as it should.
   who.root.parent = bike
   who.root.scaling.setAll(size * small)
+  // Those who cross are rubber chickens, each on a bike of its own.
+  const others = [0, 1, 2].map(() => {
+    const made = node('crossing bike')
+    made.rotationQuaternion = Quaternion.Identity()
+    layShape(stage, 'motorbike', props.motorbike.motorbike, made, white)
+    const chicken = layShape(stage, 'chicken', props.chicken.chicken, made, white)
+    chicken.position.set(-0.1, 1.2, 0)
+    chicken.scaling.setAll(1.9)
+    chicken.rotation.y = Math.PI / 2
+    made.setEnabled(false)
+    return made
+  })
   const bags = [0, 1, 2].map(() => { const bag = layShape(stage, 'air bag', props.balloon.balloon, pivot, white); bag.setEnabled(false); return bag })
   const light = (hex: string, { points, triangles }: ReturnType<typeof arcBand>, z = 0.1) => { const made = stage.light(hex, points, triangles, root); made.mesh.position.set(0, centreY, z); return made }
   const s: GlobeScene = {
-    stage, who, pivot, bike, bags,
-    star: light('#ffd45c', star(0.42)), halo: light('#ffd45c', arcBand(0.55, 0, tau, 0.07, 48)), window: light('#ffd45c', arcBand(rideR, -0.34, 0.34, 0.2, 18, (t) => Math.min(1, Math.sin(t * Math.PI) * 2.2)), 0.2),
+    stage, who, pivot, bike, bags, others,
+    star: light('#ffd45c', star(0.42)), halo: light('#ffd45c', arcBand(0.55, 0, tau, 0.07, 48)), goal: light('#8fd0ff', arcBand(0.3, 0, tau, 0.08, 32)),
+    danger: [0, 1, 2].map(() => light('#ff4f3a', arcBand(rideR - 0.12, -0.36, 0.36, 0.42, 18, (t) => Math.min(1, Math.sin(t * Math.PI) * 2.2)), 0.2)),
     slots: Array.from({ length: 10 }, (_, i) => { const made = light('#ffd45c', star(0.27)); made.mesh.position.set(slotX(i), slotY(i), 0.1); return made }), flying: light('#ffd45c', star(0.3)),
-    wrong: light('#ff4f3a', arcBand(rideR - 0.12, -0.34, 0.34, 0.36, 18, (t) => Math.min(1, Math.sin(t * Math.PI) * 2.2)), 0.25), had: 0, flown: 9,
+    had: 0, flown: 9,
     track: light('#8fd0ff', arcBand(rideR, 0, tau, 0.1, 80)), trail: light('#5fe0d0', arcBand(rideR - 0.08, -1.25, -0.1, 0.12, 24, (t) => t * t)),
-    time: 0, angle: -Math.PI / 2, fellAt: 0, was: 'play',
+    time: 0, angle: -Math.PI / 2, facing: 0, fellAt: 0, was: 'play',
   }
   stage.keepLit([...root.getChildMeshes()])
+  const shown: [number, number, number] = [0, 0, 0.5]
   return {
-    who, root, width: 6.4,
+    // The finger is measured from the middle of the ball.
+    who, root, width: 6.4, half: rideR, middle: centreY,
     tint: [0.66, 0.7, 1.2],
     hues: ['#5fe0d0', '#ff7fa8', '#8fa8ff', '#5fe0d0', '#ff7fa8', '#8fa8ff'],
+    /** The hand draws the finger to the very star. */
+    points(show) {
+      const act = show.act as Globe
+      shown[0] = Math.cos(act.star) * rideR; shown[1] = centreY + Math.sin(act.star) * rideR
+      return shown
+    },
     draw(show, seconds) { drawGlobe(s, show as Show<Globe>, seconds) },
     dispose() { who.root.scaling.setAll(size); who.dispose(); root.dispose() },
   }

@@ -1,7 +1,7 @@
 // The rules of the fourth night: the chest with its locks, the ball of steel, the rings of light.
 import { describe, expect, it } from 'vitest'
 import { createChest, gapTo } from './chest'
-import { ahead, createGlobe, inStar, type Globe } from './globe'
+import { createGlobe, way, type Globe } from './globe'
 import { createHoops } from './hoops'
 import { createShow, inputShow, stepShow, type Act, type Show, type Told } from './show'
 
@@ -66,52 +66,72 @@ describe('the chest', () => {
   })
 })
 
-/** Rides until the bike is on the star. */
-const reach = (act: Globe) => { for (let i = 0; i < 600 && !inStar(act); i++) act.step(dt, () => {}) }
+/** The finger held out towards a place on the round. */
+const towards = (act: Globe, angle: number) => act.input({ kind: 'move', x: Math.cos(angle) * 0.8, y: Math.sin(angle) * 0.8 })
+/** Rides for the star, and gets out of the red when it is nearly time. */
+const drive = (act: Globe) => {
+  const wave = act.waves[0]
+  let goal = act.star
+  if (wave && wave.at - act.clock < 1.1) {
+    const free = (a: number) => wave.spots.every((spot) => Math.abs(way(a, spot)) > act.zone + 0.12)
+    if (!free(goal)) for (let k = 1; k < 32; k++) { const a = act.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2; if (free(a)) { goal = a; break } }
+  }
+  towards(act, goal)
+}
 describe('the ball of steel', () => {
-  it('picks the star at a tap on it, and hangs the next one well ahead', () => {
+  it('rides round after the finger, either way, and coasts to a stop when it is lifted', () => {
+    for (const side of [1, -1]) {
+      const act = createGlobe(3)
+      act.begin('learn', 1, 0)
+      const from = act.angle
+      towards(act, from + side * 1.5)
+      heard(act, 1.2)
+      expect(way(act.angle, from) * side).toBeGreaterThan(1.3)
+      act.input({ kind: 'up', x: 0 })
+      heard(act, 1.5)
+      expect(Math.abs(act.speed)).toBeLessThan(0.1)
+    }
+  })
+  it('goes all the way round after a finger that circles', () => {
     const act = createGlobe(3)
     act.begin('learn', 1, 0)
-    reach(act)
-    const picked = act.star
-    act.input({ kind: 'down', x: 0 })
-    expect(heard(act, 0.05)).toEqual(['bulb'])
-    expect(ahead(act)).toBeGreaterThan(1.5)
-    expect(act.gotAngle).toBe(picked)
+    let far = 0
+    for (let i = 0; i < 300; i++) { towards(act, act.angle + 1.5); const before = act.angle; act.step(dt, () => {}); far += act.angle - before }
+    expect(far).toBeGreaterThan(Math.PI * 2)
   })
-  it('waits for the player: riding past a star costs nothing', () => {
+  it('picks a star by riding through it, and hangs the next one well away', () => {
     const act = createGlobe(3)
-    act.begin('rush', 1, 3)
-    const star = act.star
-    expect(heard(act, 12)).toEqual([])
-    expect(act.star).toBe(star)
+    act.begin('learn', 1, 0)
+    const picked = act.star
+    towards(act, picked)
+    expect(heard(act, 1.5)).toEqual(['bulb'])
+    expect(act.gotAngle).toBe(picked)
+    expect(Math.abs(way(act.star, picked))).toBeGreaterThan(1)
   })
-  it('shrugs off a tap off the star while one learns, and is a fall after that', () => {
+  it('is run into by whoever stays in the red: a bump while learning, a fall after', () => {
     for (const [part, told] of [['learn', 'near'], ['rush', 'miss']] as const) {
       const act = createGlobe(3)
       act.begin(part, 1, 3)
-      act.input({ kind: 'down', x: 0 })
-      expect(heard(act, 0.05)).toEqual([told])
+      expect(heard(act, 5.2)[0]).toBe(told)
     }
   })
-  it('does not count a second tap on the heels of a star', () => {
+  it('lets one who rides out of the red go by', () => {
     const act = createGlobe(3)
     act.begin('rush', 1, 3)
-    reach(act)
-    act.input({ kind: 'down', x: 0 })
-    heard(act, 0.1)
-    act.input({ kind: 'key', x: 0 })
-    expect(heard(act, 0.05)).toEqual([])
+    while (!act.waves.length) act.step(dt, () => {})
+    towards(act, act.waves[0].spots[0] + Math.PI / 2)
+    expect(heard(act, 2.3)).not.toContain('miss')
   })
-  it('is done at the tenth star, within a minute, for one who taps on time', () => {
-    const { s, time } = perform(createGlobe(3), ({ act }) => { if (inStar(act)) act.input({ kind: 'down', x: 0 }) })
-    expect(s.phase).toBe('won'); expect(s.falls).toBe(0); expect(time).toBeGreaterThan(12); expect(time).toBeLessThan(60)
+  it('is done at the tenth star for one who drives well, however slow the hand is to answer', () => {
+    for (const every of [1, 9]) {
+      let n = 0
+      const { s, time } = perform(createGlobe(3), ({ act }) => { if (n++ % every === 0) drive(act) })
+      expect(s.phase).toBe('won'); expect(s.falls).toBeLessThan(2); expect(time).toBeGreaterThan(8); expect(time).toBeLessThan(60)
+    }
   })
-  it('is not passed by tapping all the time', () => {
-    let n = 0
-    const { s } = perform(createGlobe(3), ({ act }) => { if (n++ % 12 === 0) act.input({ kind: 'down', x: 0 }) }, 60)
+  it('is not passed by a finger left where it is', () => {
+    const { s } = perform(createGlobe(3), ({ act }) => towards(act, 1), 60)
     expect(s.phase).not.toBe('won')
-    expect(s.falls).toBeGreaterThan(2)
   })
 })
 

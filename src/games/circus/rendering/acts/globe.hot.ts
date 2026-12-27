@@ -1,8 +1,8 @@
-// The ball of steel, in every frame: the rider on the round, the star on the way, and the ten that are picked. Nothing is made here.
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+// The ball of steel, in every frame: the rider led round it, those who cut across, the star, and the ten that are picked. Nothing is made here.
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { inStar, type Globe } from '../../gameplay/globe'
+import { crossing, way, type Globe } from '../../gameplay/globe'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
@@ -15,12 +15,13 @@ export type GlobeScene = {
   who: Performer
   /** Turns with the place on the round; what rides sits on `bike`, which turns about its own middle. */ pivot: TransformNode
   bike: TransformNode
-  /** The star on the way, the ring round it and the stretch of track that counts. */ star: Light
+  /** The star on the way and the ring round it. */ star: Light
   halo: Light
-  window: Light
+  /** Where the finger has asked the bike to go. */ goal: Light
+  others: TransformNode[]
+  danger: Light[]
   /** The ten in the middle of the ball, and the one on its way there. */ slots: Light[]
   flying: Light
-  wrong: Light
   had: number
   flown: number
   track: Light
@@ -28,6 +29,7 @@ export type GlobeScene = {
   bags: Mesh[]
   time: number
   angle: number
+  facing: number
   fellAt: number
   was: string
 }
@@ -37,15 +39,15 @@ const dizzy: Pose = { arm: [0.9, 0.5, 0.2], foot: [0.22, 0.45, 0.35], head: [0.2
 /** Where each of the ten sits, two rows of five, and how long one is on its way there. */
 export const slotX = (i: number) => (i % 5 - 2) * 0.62, slotY = (i: number) => centreY + 0.45 - Math.floor(i / 5) * 0.68
 const flight = 0.45
-const at = new Vector3()
+const along = new Vector3(), up = new Vector3(), side = new Vector3(), at = new Vector3()
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
 export function drawGlobe(s: GlobeScene, show: Show<Globe>, seconds: number) {
-  const { act } = show, { stage, who } = s, fallen = show.phase === 'fall', won = show.phase === 'won', playing = show.phase === 'play'
+  const { act } = show, { stage, who } = s, fallen = show.phase === 'fall', won = show.phase === 'won', playing = show.phase === 'play', wave = act.waves[0]
   s.time += seconds
   if (show.phase !== s.was) { s.was = show.phase; s.fellAt = s.angle }
   if (playing) s.angle = act.angle
-  else if (won) s.angle += act.pace * 0.8 * seconds
+  else if (won) s.angle += act.pace * 0.6 * seconds
   else {
     // It slides down to the bottom of the ball by the short way.
     const low = Math.atan2(Math.sin(-Math.PI / 2 - s.fellAt), Math.cos(-Math.PI / 2 - s.fellAt)), k = clamp((show.at - 0.3) / 1.1)
@@ -54,25 +56,44 @@ export function drawGlobe(s: GlobeScene, show: Show<Globe>, seconds: number) {
   const { angle } = s
   s.pivot.position.set(Math.cos(angle) * rideR, centreY + Math.sin(angle) * rideR, 0)
   s.pivot.rotation.z = angle + Math.PI / 2
-  const missed = act.clock - act.missedAt
-  s.bike.rotation.z = fallen ? Math.sin(show.at * 9) * 0.25 * Math.exp(-show.at * 1.5) : playing && missed < 0.5 ? Math.sin(missed * 30) * 0.14 * (0.5 - missed) * 2 : 0
+  // It looks the way it rides, and keeps on looking that way when it stands.
+  const forth = won || act.speed > 0.15 ? 0 : act.speed < -0.15 ? Math.PI : s.facing > Math.PI / 2 ? Math.PI : 0, bumped = act.clock - act.bumpedAt
+  s.facing += (forth - s.facing) * (1 - Math.exp(-seconds * 13))
+  s.bike.rotation.y = s.facing
+  s.bike.rotation.z = fallen ? Math.sin(show.at * 9) * 0.25 * Math.exp(-show.at * 1.5) : playing && bumped < 0.6 ? Math.sin(bumped * 30) * 0.4 * (0.6 - bumped) : 0
   who.pose(fallen ? dizzy : won ? waving : riding, seconds, 12)
   // Their face leans towards the seats, whichever way they ride.
-  who.turn(0, -Math.PI / 2 - 0.55)
+  who.turn(0, -Math.PI / 2 - 0.55 * Math.cos(s.facing))
   who.root.position.set(-0.2, 0.74 - who.hip * small, 0)
   who.mood(fallen ? 'miss' : won || show.part === 'breath' ? 'fire' : 'normal')
 
-  // --- the star on the way: the thing to tap, larger as the bike is on it ---
-  const on = playing && inStar(act), big = show.part === 'breath' ? 1.35 : 1, x = Math.cos(act.star) * rideR, y = centreY + Math.sin(act.star) * rideR
+  // --- the star: the thing to ride to, swelling as the bike comes near ---
+  const near = playing ? clamp(1 - Math.abs(way(act.angle, act.star)) / 0.8) : 0, big = show.part === 'breath' ? 1.35 : 1, x = Math.cos(act.star) * rideR, y = centreY + Math.sin(act.star) * rideR
   s.star.mesh.position.set(x, y, 0.45)
-  s.star.mesh.scaling.setAll(big * (on ? 1.4 : 1 + 0.08 * Math.sin(s.time * 6)))
+  s.star.mesh.scaling.setAll(big * (1 + near * 0.4 + 0.08 * Math.sin(s.time * 6)))
   s.star.mesh.rotation.z = Math.sin(s.time * 2) * 0.2
   s.star.glow(playing ? 1 : 0)
   s.halo.mesh.position.set(x, y, 0.4)
-  s.halo.mesh.scaling.setAll(big * (on ? 1.25 : 1))
-  s.halo.glow(playing ? on ? 1 : 0.35 : 0)
-  s.window.mesh.rotation.z = act.star
-  s.window.glow(playing ? on ? 0.9 : 0.4 : 0)
+  s.halo.mesh.scaling.setAll(big * (1 + near * 0.3))
+  s.halo.glow(playing ? 0.4 + near * 0.6 : 0)
+  if (act.wish !== null) s.goal.mesh.position.set(Math.cos(act.wish) * rideR, centreY + Math.sin(act.wish) * rideR, 0.35)
+  s.goal.glow(playing && act.wish !== null ? 0.8 : 0)
+
+  // --- those who cross: they run over the ball from behind to the front, straight through the red place ---
+  for (let i = 0; i < s.others.length; i++) {
+    const on = playing && !!wave && i < wave.spots.length, over = on ? (act.clock - wave.at - crossing / 2) * 3.7 : 9, other = s.others[i]
+    other.setEnabled(on && Math.abs(over) < 1.5)
+    const danger = s.danger[i]
+    danger.glow(on ? 0.22 + 0.78 * clamp((act.clock - wave.from) / (wave.at - wave.from)) ** 2 : 0)
+    if (!on) continue
+    const spot = wave.spots[i], cos = Math.cos(spot), sin = Math.sin(spot)
+    danger.mesh.rotation.z = spot
+    up.set(-cos * Math.cos(over), -sin * Math.cos(over), -Math.sin(over))
+    along.set(-cos * Math.sin(over), -sin * Math.sin(over), Math.cos(over))
+    Vector3.CrossToRef(along, up, side)
+    Quaternion.RotationQuaternionFromAxisToRef(along, up, side, other.rotationQuaternion!)
+    other.position.set(-up.x * rideR, centreY - up.y * rideR, -up.z * rideR)
+  }
 
   // --- the ten in the middle: each flies there from where it was picked ---
   if (show.bulbs > s.had) s.flown = 0
@@ -90,12 +111,11 @@ export function drawGlobe(s: GlobeScene, show: Show<Globe>, seconds: number) {
     s.flying.mesh.rotation.z = k * 5
   }
   s.flying.glow(flying ? 1 : 0)
-  s.wrong.mesh.rotation.z = fallen ? s.fellAt : act.missedAngle
-  s.wrong.glow(fallen ? clamp(1.4 - show.at) : playing ? clamp(1 - missed * 2) : 0)
 
   // --- light ---
   s.track.glow(playing ? 0.2 : 0.12)
   s.trail.mesh.rotation.z = angle
+  s.trail.mesh.scaling.y = won ? 1 : Math.max(-1, Math.min(1, act.speed / act.pace)) || 0.01
   s.trail.glow(fallen ? 0 : 0.9)
   // Whoever was caught sits between three bags of air.
   const puff = fallen ? clamp(show.at / 0.22) * clamp((2.3 - show.at) / 0.3) : 0

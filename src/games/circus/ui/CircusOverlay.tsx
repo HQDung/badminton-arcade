@@ -21,13 +21,13 @@ export type CircusOverlayProps = {
   mount?: typeof mountCircus
 }
 /** Acts that are led up and down as well as across. */
-const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe'])
+const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe', 'globe'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
 const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion', 'bubble'])
 /** Acts where a touch the phone takes away is not the same as letting go. */
 const cancels: ReadonlySet<string> = new Set([...holding, 'giraffe'])
 /** Acts that a held arrow key leads. */
-const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe'])
+const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe', 'globe'])
 const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
