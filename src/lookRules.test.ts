@@ -27,9 +27,10 @@ const animals = [
   'club/soft/duck.glb', 'club/soft/vietnamese-dog.glb', 'fishing/soft/lagoon.glb.gz', 'fishing/soft/voyage.glb.gz',
 ]
 const things = [
+  ...['armchair', 'ball', 'balloon', 'barbell', 'cabinet', 'cannon', 'chair', 'chicken', 'crown', 'dartwheel', 'finery', 'hoop', 'jumpcloth', 'dove', 'mirror', 'motorbike', 'pie', 'pillow', 'plate', 'plunger', 'seaband', 'pole', 'raven', 'rollball', 'rose', 'scarf', 'seesaw', 'shoe', 'spinner', 'stick', 'tophat', 'torch', 'trapeze', 'unicycle'].map((name) => `circus/soft/${name}.glb`),
   ...['bike-rack', 'club-planter', 'juice-stand', 'singles-gate', 'string-counter', 'string-machine', 'sunset-sailboat', 'wooden-court-ship', 'zinnia-sling'].map((name) => `club/soft/${name}.glb`),
   ...['amber-shuttle', 'gear-post', 'shuttle', 'spectator-seat', 'stadium-floodlight', 'zinnia-racket'].map((name) => `court/soft/${name}.glb`),
-  ...['buggy', 'goods', 'jeep', 'truck', 'volt'].map((name) => `safari/soft/${name}.glb`),
+  ...['buggy', 'goods', 'jeep', 'volt'].map((name) => `safari/soft/${name}.glb`),
   'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb.gz', 'race/soft/kart-items.glb',
 ]
 // The share of sharp creases, in percent. Stacked blocks have 25 to 40, a smooth model under 3.

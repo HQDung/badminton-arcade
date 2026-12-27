@@ -1,0 +1,23 @@
+# "rollball" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+ball_c8503f_0 = tube([(0.275,0.501,0.114), (0.535,0.138,0.222), (0.535,-0.138,0.222), (0.275,-0.501,0.114)], r=0.148, segs=8) | move(0,0,0)
+ball_c8503f_1 = tube([(-0.275,0.501,-0.114), (-0.535,0.138,-0.222), (-0.535,-0.138,-0.222), (-0.275,-0.501,-0.114)], r=0.148, segs=9) | move(0.005,0.003,0.008)
+ball_c8503f = ball_c8503f_0 | add(ball_c8503f_1)
+  | mat("ball #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+ball_f6ead2_0 = tube([(0.114,0.501,0.275), (0.222,0.138,0.535), (0.222,-0.138,0.535), (0.114,-0.501,0.275)], r=0.148, segs=9) | move(0.002,0.005,0.007)
+ball_f6ead2_1 = tube([(-0.275,0.501,0.114), (-0.535,0.138,0.222), (-0.535,-0.138,0.222), (-0.275,-0.501,0.114)], r=0.148, segs=10) | move(0.008,0.007,0.007)
+ball_f6ead2_2 = tube([(-0.114,0.501,-0.275), (-0.222,0.138,-0.535), (-0.222,-0.138,-0.535), (-0.114,-0.501,-0.275)], r=0.148, segs=7) | move(0.005,0.002,0.006)
+ball_f6ead2_3 = tube([(0.275,0.501,-0.114), (0.535,0.138,-0.222), (0.535,-0.138,-0.222), (0.275,-0.501,-0.114)], r=0.148, segs=8) | move(0.002,0.004,0.006)
+ball_f6ead2 = ball_f6ead2_0 | add(ball_f6ead2_1) | add(ball_f6ead2_2) | add(ball_f6ead2_3)
+  | mat("ball #f6ead2", color=(0.965,0.918,0.824), metallic=0, roughness=0.9)
+ball_4f7fd0_0 = tube([(-0.114,0.501,0.275), (-0.222,0.138,0.535), (-0.222,-0.138,0.535), (-0.114,-0.501,0.275)], r=0.148, segs=10) | move(0.005,0.001,0.006)
+ball_4f7fd0_1 = tube([(0.114,0.501,-0.275), (0.222,0.138,-0.535), (0.222,-0.138,-0.535), (0.114,-0.501,-0.275)], r=0.148, segs=7) | move(0.002,0.004,0.006)
+ball_4f7fd0 = ball_4f7fd0_0 | add(ball_4f7fd0_1)
+  | mat("ball #4f7fd0", color=(0.31,0.498,0.816), metallic=0, roughness=0.9)
+ball_e7b04e_0 = box(0.195,0.058,0.2) | move(0,0.611,0) | move(0.007,0.006,0.005)
+ball_e7b04e_1 = box(0.195,0.058,0.2) | move(0,-0.611,0) | move(0.004,0,0.005)
+ball_e7b04e_2 = sphere(1, segs=13) | scale(0.642,0.021,0.642) | move(0,0,0) | move(0.001,0.003,0.004)
+ball_e7b04e = ball_e7b04e_0 | add(ball_e7b04e_1) | add(ball_e7b04e_2)
+  | mat("ball #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+model = ball_c8503f | add(ball_f6ead2) | add(ball_4f7fd0) | add(ball_e7b04e)

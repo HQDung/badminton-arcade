@@ -1,0 +1,18 @@
+# "stick" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+stick_8a5a44_0 = box(0.27,0.27,0.1) | bevel(all, 0.02) | move(0,0,0.05) | move(0,0,0)
+stick_8a5a44 = stick_8a5a44_0
+  | mat("stick #8a5a44", color=(0.541,0.353,0.267), metallic=0, roughness=0.9)
+stick_e4bd85_0 = box(0.052,0.049,2.227) | move(0,0,1.169) | move(0.002,0.005,0.007)
+stick_e4bd85 = stick_e4bd85_0
+  | mat("stick #e4bd85", color=(0.894,0.741,0.522), metallic=0, roughness=0.9)
+stick_c8503f_0 = sphere(1, segs=14) | scale(0.032,0.031,0.03) | move(0,0,0.34) | move(0.005,0.001,0.006)
+stick_c8503f_1 = sphere(1, segs=11) | scale(0.032,0.031,0.03) | move(0,0,0.5) | move(0.002,0.004,0.006)
+stick_c8503f = stick_c8503f_0 | add(stick_c8503f_1)
+  | mat("stick #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+stick_e7b04e_0 = sphere(1, segs=11) | scale(0.032,0.031,0.03) | move(0,0,0.42) | move(0.007,0.006,0.005)
+stick_e7b04e_1 = box(0.034,0.06,0.03) | move(0,0,2.29) | move(0.004,0,0.005)
+stick_e7b04e = stick_e7b04e_0 | add(stick_e7b04e_1)
+  | mat("stick #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+model = stick_8a5a44 | add(stick_e4bd85) | add(stick_c8503f) | add(stick_e7b04e)

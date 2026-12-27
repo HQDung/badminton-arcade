@@ -1,3 +1,5 @@
+import { actIds, type ActId } from './games/circus/save/circusSave.ts'
+
 export const appearanceKey = 'badminton-arcade.character.v1'
 
 export const styles = {
@@ -88,6 +90,7 @@ export function clearIncompatibleHairAccessory(appearance: Appearance): Appearan
 }
 
 export function selectClothingStyle(appearance: Appearance, field: 'top' | 'bottom', value: string): Appearance {
+  appearance = changed(appearance, field)
   return { ...appearance, original: false, [field]: value, dress: 'none' }
 }
 
@@ -113,7 +116,7 @@ export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimC
 export type ToggleField = 'freckles' | 'moustache' | 'beard' | 'backpack'
 
 export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender; build: Build } &
-  Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean>>
+  Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean> & { /** Clothes of a circus act, worn over the chosen ones. */ costume?: ActId }>
 
 export const colorPalettes = {
   skin: palettes.skin, hairColor: palettes.hairColor, eyeColor: palettes.eyeColor,
@@ -136,6 +139,15 @@ const clubLook: Partial<Appearance> = {
   skin: '#f8bc95', hairColor: '#674137', topColor: '#507d75', trimColor: '#c45054', bottomColor: '#212b45', shoeColor: '#eee3cd',
 }
 export const customLook = (appearance: Appearance): Appearance => appearance.original ? { ...appearance, ...clubLook, original: false } : appearance
+
+const worn: ReadonlySet<string> = new Set(['top', 'bottom', 'shoes', 'dress', 'headwear', 'hairAccessory', 'backpack', 'topColor', 'trimColor', 'bottomColor', 'shoeColor', 'dressColor', 'dressTrimColor'])
+/** Puts a costume on, or takes it off again. */
+export function wearCostume(appearance: Appearance, costume: ActId | null): Appearance {
+  const { costume: _, ...plain } = customLook(appearance)
+  return costume ? { ...plain, costume } : plain
+}
+/** Choosing any piece of clothing takes the costume off; a new face or haircut does not. */
+export const changed = (appearance: Appearance, field: keyof Appearance): Appearance => appearance.costume && worn.has(field) ? wearCostume(appearance, null) : appearance
 
 export const detailFields = ['freckles', 'moustache', 'beard', 'backpack'] as const
 const styleFields = Object.keys(styles) as StyleField[]
@@ -168,7 +180,8 @@ export function normalizeAppearance(value: unknown): Appearance {
   }
   Object.assign(clean, clearIncompatibleHairAccessory(clean))
   for (const field of detailFields) clean[field] = record[field] === true
-  return clean
+  const costume = actIds.find((id) => id === record.costume)
+  return costume ? { ...clean, costume } : clean
 }
 
 export function readAppearance(raw: string | null): Appearance {

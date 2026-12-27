@@ -6,6 +6,7 @@ import {
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
 import { concertSolids } from './concertLayout'
+import { circusDoor, circusFront, circusSolids } from './circusLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
 import {
   craneFootprint, onWharf, outOnWharf, wharfArea, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
@@ -126,14 +127,14 @@ export const trackTerrain: TrackTerrain = {
     return d
   },
 }
-// Park lake (non-walkable water) and the small pier deck (walkable, extends west over water).
-export const parkLake: Rect = { x0: -131.4, x1: -113.4, z0: 58.0, z1: 69.4 }
+// The lake on lot 6 (non-walkable water) and the small pier deck (walkable, extends west over water).
+export const parkLake: Rect = { x0: -86.9, x1: -76.3, z0: 35.6, z1: 46.6 }
 export const pierDeck: Rect = { x0: -178.0, x1: -170.0, z0: 38.0, z1: 44.0 }
 export const pierRails: Rect[] = [
   { x0: -178.0, x1: -170.0, z0: 37.6, z1: 38.0 },
   { x0: -178.0, x1: -170.0, z0: 44.0, z1: 44.4 },
 ]
-// Three homes in a row on their lot by the lake, facing the avenue.
+// Three homes in a row on their lot across the lane from the circus, facing the avenue.
 export const cityHomesLot: Rect = { x0: -136.4, x1: -108.4, z0: 33.2, z1: 49.8 }
 export const houseSolids: Rect[] = [around(-112.6, 43, 3, 2.5), around(-119.8, 43, 3, 2.5), around(-127, 43, 3, 2.5)]
 // The lighthouse on its rocks, by the beach.
@@ -428,7 +429,7 @@ export const cityProps = {
     // Round the fountain.
     around(-75.5, 33.1, 0.9, 0.28), around(-75.5, 25.2, 0.9, 0.28),
     // By the lake and on the beach.
-    around(-118, 56.4, 1.0, 0.28), around(-127, 56.4, 1.0, 0.28), around(-164, 47.5, 1.0, 0.28),
+    around(-84.4, 34.3, 1.0, 0.28), around(-79, 34.3, 1.0, 0.28), around(-164, 47.5, 1.0, 0.28),
     // Sea-view benches on the shoreline esplanade behind the open north stand.
     around(-64, 76.6, 1.0, 0.28), around(-46, 76.6, 1.0, 0.28),
     // Beside the forecourt beds.
@@ -525,6 +526,8 @@ export const cityStops = {
   safari: { ...safariDesk, bounds: { x0: safariLanding.x0 - 1, x1: safariLanding.x1 - 0.8, z0: safariBooth.z + safariBooth.halfZ, z1: safariLanding.z1 } },
   // The apron in front of the concert stage (Tuấn Tour), clear of the catwalk solid.
   'tuan-tour': { x: -88.6, z: 56.25, bounds: around(-88.6, 56.25, 2.4, 0.75) },
+  // From the end of the carpet to the velvet of the circus tent. Whoever goes on is in (`insideCircus`).
+  'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -548,7 +551,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
-  'tuan-tour': 'play',
+  'tuan-tour': 'play', 'rap-xiec': 'play',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -572,7 +575,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids,
+  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,

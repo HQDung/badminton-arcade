@@ -1,0 +1,47 @@
+# "plate" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+coral_fff6e4_0 = tube([(-0.104,0.13,0.037), (-0.033,0.023,0.011), (0.045,-0.031,0.012), (0.104,-0.13,0.037)], r=0.076, segs=8) | move(0,0,0)
+coral_fff6e4 = coral_fff6e4_0
+  | mat("coral #fff6e4", color=(1,0.965,0.894), metallic=0, roughness=0.9)
+coral_c8503f_0 = sphere(1, segs=13) | scale(0.188,0.188,0.03) | move(0,0,0.028) | move(0.015,0.014,0.013)
+coral_c8503f = coral_c8503f_0
+  | mat("coral #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+coral_e7b04e_0 = sphere(1, segs=14) | scale(0.218,0.218,0.03) | move(0,0,0.045) | move(0.014,0.013,0.011)
+coral_e7b04e = coral_e7b04e_0
+  | mat("coral #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+teal_fff6e4_0 = tube([(2.896,0.13,0.037), (2.967,0.023,0.011), (3.045,-0.031,0.012), (3.104,-0.13,0.037)], r=0.076, segs=7) | move(0.013,0.011,0.008)
+teal_fff6e4 = teal_fff6e4_0
+  | mat("teal #fff6e4", color=(1,0.965,0.894), metallic=0, roughness=0.9)
+teal_2f9c95_0 = sphere(1, segs=12) | scale(0.188,0.188,0.03) | move(3,0,0.028) | move(0.013,0.009,0.006)
+teal_2f9c95 = teal_2f9c95_0
+  | mat("teal #2f9c95", color=(0.184,0.612,0.584), metallic=0, roughness=0.9)
+teal_e7b04e_0 = sphere(1, segs=13) | scale(0.218,0.218,0.03) | move(3,0,0.045) | move(0.012,0.007,0.003)
+teal_e7b04e = teal_e7b04e_0
+  | mat("teal #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+gold_fff6e4_0 = tube([(5.896,0.13,0.037), (5.967,0.023,0.011), (6.045,-0.031,0.012), (6.104,-0.13,0.037)], r=0.076, segs=10) | move(0.011,0.006,0)
+gold_fff6e4 = gold_fff6e4_0
+  | mat("gold #fff6e4", color=(1,0.965,0.894), metallic=0, roughness=0.9)
+gold_e7b04e_0 = sphere(1, segs=11) | scale(0.188,0.188,0.03) | move(6,0,0.028) | move(0.01,0.004,0.014)
+gold_e7b04e_1 = sphere(1, segs=12) | scale(0.218,0.218,0.03) | move(6,0,0.045) | move(0.003,0.007,0.01)
+gold_e7b04e = gold_e7b04e_0 | add(gold_e7b04e_1)
+  | mat("gold #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+pink_fff6e4_0 = tube([(8.896,0.13,0.037), (8.967,0.023,0.011), (9.045,-0.031,0.012), (9.104,-0.13,0.037)], r=0.076, segs=8) | move(0.009,0.002,0.011)
+pink_fff6e4 = pink_fff6e4_0
+  | mat("pink #fff6e4", color=(1,0.965,0.894), metallic=0, roughness=0.9)
+pink_d9577e_0 = sphere(1, segs=13) | scale(0.188,0.188,0.03) | move(9,0,0.028) | move(0.008,0,0.009)
+pink_d9577e = pink_d9577e_0
+  | mat("pink #d9577e", color=(0.851,0.341,0.494), metallic=0, roughness=0.9)
+pink_e7b04e_0 = sphere(1, segs=14) | scale(0.218,0.218,0.03) | move(9,0,0.045) | move(0.007,0.015,0.006)
+pink_e7b04e = pink_e7b04e_0
+  | mat("pink #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+blue_fff6e4_0 = tube([(11.896,0.13,0.037), (11.967,0.023,0.011), (12.045,-0.031,0.012), (12.104,-0.13,0.037)], r=0.076, segs=7) | move(0.006,0.013,0.003)
+blue_fff6e4 = blue_fff6e4_0
+  | mat("blue #fff6e4", color=(1,0.965,0.894), metallic=0, roughness=0.9)
+blue_5f7fb8_0 = sphere(1, segs=12) | scale(0.188,0.188,0.03) | move(12,0,0.028) | move(0.006,0.011,0.001)
+blue_5f7fb8 = blue_5f7fb8_0
+  | mat("blue #5f7fb8", color=(0.373,0.498,0.722), metallic=0, roughness=0.9)
+blue_e7b04e_0 = sphere(1, segs=13) | scale(0.218,0.218,0.03) | move(12,0,0.045) | move(0.005,0.01,0.014)
+blue_e7b04e = blue_e7b04e_0
+  | mat("blue #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+model = coral_fff6e4 | add(coral_c8503f) | add(coral_e7b04e) | add(teal_fff6e4) | add(teal_2f9c95) | add(teal_e7b04e) | add(gold_fff6e4) | add(gold_e7b04e) | add(pink_fff6e4) | add(pink_d9577e) | add(pink_e7b04e) | add(blue_fff6e4) | add(blue_5f7fb8) | add(blue_e7b04e)

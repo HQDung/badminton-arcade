@@ -15,10 +15,11 @@
 .goku-state strong { display: block; font-size: 12px; color: var(--honey); margin-top: 4px; }
 .goku-state [data-source=glb] { color: var(--foam); }
 .goku-state strong::before { content: ''; display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; margin-right: 6px; }
-.goku-review button { color: inherit; background: #13223e; border: 1px solid #ffffff28; border-radius: 12px; font-weight: 700; font-size: 14px; min-height: 44px; padding: 0 5px; touch-action: manipulation; }
+.goku-review button { color: inherit; background: transparent; border: 0; border-radius: 12px; font-weight: 700; font-size: 14px; min-height: 44px; padding: 0 5px; touch-action: manipulation; }
+.goku-review button .ui-icon, .goku-hint .ui-icon { width: 16px; height: 16px; vertical-align: -3px; }
 .goku-review button:disabled { opacity: .42; }
 .goku-review button:active { background: #365178; }
-.goku-review button[aria-pressed=true] { border-color: #ffd582; color: #2f1a0c; background: #ffbb57; }
+.goku-review button[aria-pressed=true] { color: #2f1a0c; background: #ffbb57; }
 .goku-forms, .goku-angles, .goku-animation, .goku-tools { display: grid; gap: 6px; }
 .goku-forms { grid-template-columns: 1fr 1fr; border-radius: 16px; background: #0e182b; padding: 4px; }
 .goku-forms button { border-color: transparent; background: transparent; font-size: 15px; }

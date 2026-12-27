@@ -1,0 +1,181 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.34599998593330383,
+      -0.421999990940094,
+      -0.3785000145435333
+    ],
+    "max": [
+      16.36400032043457,
+      0.414000004529953,
+      0.36550000309944153
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 6754,
+  "materials": [
+    {
+      "name": "pie #b9bfca",
+      "color": [
+        0.725,
+        0.749,
+        0.792
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pie #e0a45c",
+      "color": [
+        0.878,
+        0.643,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pie #fff6e4",
+      "color": [
+        1,
+        0.965,
+        0.894
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pie #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pie #e0445c",
+      "color": [
+        0.878,
+        0.267,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "splat #fff6e4",
+      "color": [
+        1,
+        0.965,
+        0.894
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "splat #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "splat #e0445c",
+      "color": [
+        0.878,
+        0.267,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "red #d9484f",
+      "color": [
+        0.851,
+        0.282,
+        0.31
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "red #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "blue #4f7fd0",
+      "color": [
+        0.31,
+        0.498,
+        0.816
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "blue #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "green #3f9f78",
+      "color": [
+        0.247,
+        0.624,
+        0.471
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "green #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}
