@@ -934,7 +934,6 @@
 .arcade .sheet :is(.mode-tile, .city-map-pin):not(:disabled):active { background: var(--m-fill); }
 
 /* The map. */
-.arcade .sheet.menu-sheet.city-atlas-open { width: min(100%, 1080px); }
 .arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 110dvh - 110px)); }
 .arcade .sheet.city-atlas-open .sheet-scroll { padding-inline: clamp(8px, 2vw, 24px); }
 .arcade .sheet .city-map { gap: 24px; }
@@ -944,11 +943,13 @@
 .arcade .sheet .city-atlas .city-atlas-card { position: static; display: grid; grid-template-columns: 72px 1fr auto; gap: 16px; align-items: center; padding: 16px 0 0; border-radius: 0; background: none; color: #fff; }
 .arcade .sheet .city-atlas-card > img { display: block; width: 72px; height: 72px; object-fit: contain; }
 .arcade .sheet .city-atlas-card .city-atlas-info strong { font: 800 26px/1.05 var(--w-font); }
-/* The other world is about as deep as it is wide: on a phone held sideways its map stands beside the arrow. */
-@media (orientation: landscape) and (max-height: 600px) {
-  .arcade .sheet .over-atlas { flex-direction: row; align-items: flex-start; gap: 24px; }
-  .arcade .sheet .over-atlas .city-atlas-sheet { width: calc((100dvh - 130px) * .95); flex: none; }
-  .arcade .sheet .over-atlas .city-atlas-side { flex: 1; min-width: 0; position: sticky; top: 0; }
+/* On a phone held sideways its map, and on any wide screen, stands beside the arrow, so that the go button stays on the screen. */
+@media (orientation: landscape) {
+  .arcade .sheet.city-atlas-open .sheet-frame { width: 100%; max-width: 960px; }
+  .arcade .sheet .city-atlas { flex-direction: row; align-items: flex-start; gap: 24px; }
+  .arcade .sheet .city-atlas .city-atlas-sheet { width: calc(100dvh - 150px); max-width: 62%; flex: none; }
+  .arcade .sheet .over-atlas .city-atlas-sheet { width: calc((100dvh - 150px) * .95); }
+  .arcade .sheet .city-atlas-side { flex: 1; min-width: 0; position: sticky; top: 0; }
 }
 .arcade .city-atlas-info span { color: var(--m-ink-2); font: 600 17px/1.3 var(--w-font); opacity: 1; }
 .arcade .city-atlas-go { width: 64px; height: 64px; background: var(--m-go); box-shadow: none; }
