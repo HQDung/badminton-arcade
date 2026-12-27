@@ -5,7 +5,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
-import type { Appearance } from '../../../../characterAppearance'
+import { clubLook, type Appearance } from '../../../../characterAppearance'
 import { across, band, block, cuts, solid, tile, tuft, type Piece, type Row } from '../../../../blockShapes'
 import { shade } from '../../../../peopleShapes'
 import type { RacerModelKey } from './raceModels'
@@ -152,9 +152,10 @@ export function lookFromAppearance(
       scarf: false,
     }
   }
+  const clubShirt = appearance.top === 'original' && appearance.topColor === clubLook.topColor
   const jersey = appearance.dress && appearance.dress !== 'none'
     ? (appearance.dressColor ?? fallbackJersey)
-    : (appearance.topColor ?? fallbackJersey)
+    : clubShirt ? fallbackJersey : (appearance.topColor ?? fallbackJersey)
   const hairRaw = appearance.hair ?? 'short'
   const hairStyle: RacerLook['hairStyle'] =
     hairRaw === 'bald' ? 'bald'
@@ -169,7 +170,7 @@ export function lookFromAppearance(
   const hw = appearance.headwear ?? 'none'
   const headgear: HeadgearKey =
     hw === 'cap' ? 'elderCap'
-      : hw === 'sports-headband' ? 'elderBandana'
+      : hw === 'sports-headband' || hw === 'original' ? 'elderBandana'
         : 'none'
   return {
     jersey,

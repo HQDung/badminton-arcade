@@ -47,7 +47,7 @@ import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGu
 import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
-import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
+import { appearanceKey, readAppearance, wearsClubShirt, type Appearance } from './characterAppearance'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
@@ -639,7 +639,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     : ''
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
   const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
-  const playerRaceColor = appearance.original ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
+  const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
@@ -1339,7 +1339,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceHintTouched(false)
     setRaceRunning(true)
 
-    const playerColors = appearance.original
+    const playerColors = wearsClubShirt(appearance)
       ? undefined
       : { jersey: appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor, skin: appearance.skin }
 
