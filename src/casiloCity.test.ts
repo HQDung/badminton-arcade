@@ -7,7 +7,7 @@ import { cityGround } from './cityGround'
 import { cityMapGroups, cityMapRows } from './cityMap'
 import { placeInk, placeItem } from './cityPlaceArt'
 import { placeOfStop } from './cityPlaces'
-import { circusLot, cityAvenue, cityAvenues, cityLanes, cityRoundabout, clubLink, clubSpine, concertLot, freeLots, cityLots, lakeLot } from './cityPlan'
+import { circusLot, cityAvenue, cityAvenues, cityLanes, cityRoundabout, clubLink, clubSpine, spareLot, freeLots, cityLots, lakeLot } from './cityPlan'
 import {
   cemeteryBridge, cemeteryIsland, cityArrival, cityBuildingFootprints, cityHomesLot, cityKitePark, citySolids,
   cityStops, constrain, festivalZ, nearbyCityStop, nursingHome, route, type Point, type Rect,
@@ -39,7 +39,7 @@ describe('Casilô city parcel', () => {
     expect(casiloCentre).toEqual({ x: -122.5, z: 19 })
     // The circus tent and the lake sit on their own lots (the lake keeps the
     // number 6); Casilô keeps its own unnumbered parcel and takes no free lot.
-    expect(overlaps(casiloSite, concertLot)).toBe(false)
+    expect(overlaps(casiloSite, spareLot)).toBe(false)
     expect(overlaps(casiloSite, circusLot)).toBe(false)
     expect(overlaps(lakeLot, casiloSite)).toBe(false)
     expect(overlaps(circusLot, casiloSite)).toBe(false)

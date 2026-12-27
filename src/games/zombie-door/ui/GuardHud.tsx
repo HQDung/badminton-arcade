@@ -1,0 +1,171 @@
+// The screen over the walk in the other world: how the fight stands, one button for whatever
+// can be done where one stands, the tray of friends, the levels and the stars of a held one.
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { friendCopyEn } from '../../../friendCopy.en'
+import { friendCopyVi } from '../../../friendCopy.vi'
+import { plantFriend, type FriendsSave, type ParkPlantId } from '../../../friends'
+import { FriendBook } from '../../../FriendBook'
+import type { Copy, Locale } from '../../../i18n'
+import { CoinIcon } from '../../../icons'
+import { Sheet } from '../../../Sheet'
+import type { GuardView } from '../app/houseGuard'
+import type { HouseStore } from '../app/houseStore'
+import { fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
+import { levels, prices } from '../gameplay/levels'
+import type { DoorSave } from '../save/doorSave'
+import { plantPictures } from './doorPictures'
+import { Art, Hearts, Light, Stars } from './houseArt'
+import { LevelMap } from './LevelMap'
+import './guardHud.css'
+
+export type HousePanel = 'friends' | 'levels' | 'won' | null
+export type HouseWon = { stars: 0 | 1 | 2 | 3; xu: number; first: boolean; /** The level, when the map shows the way on from it. */ walk: number | null }
+export type GuardHudProps = {
+  text: Copy
+  locale: Locale
+  desktop: boolean
+  store: HouseStore
+  /** False while a trip or somebody else's sheet owns the screen. */
+  hud: boolean
+  panel: HousePanel
+  door: DoorSave
+  won: HouseWon | null
+  onDo: () => void
+  onStart: () => void
+  onPick: (id: ParkPlantId) => void
+  onDrop: () => void
+  onPanel: (panel: HousePanel) => void
+  /** Who has been befriended: once the book is open, it and the tray are one screen. */
+  mine: FriendsSave
+  onGo: (place: 'park', plant?: ParkPlantId) => void
+  onLevel: (level: number) => void
+  onPark: () => void
+}
+
+export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
+  const view = useSyncExternalStore(store.subscribe, store.get)
+  if (!view) return null
+  const copy = text.house, close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
+  return (
+    <>
+      {hud && !panel && <>
+        <Standing view={view} text={text} />
+        {view.rest > 0 && <b key={view.rest} className="house-count" role="timer">{view.rest}</b>}
+        {view.phase === 'wave' && <div key={`wave ${view.wave}`} className="house-alarm" role="status"><ZombieMark />{copy.alarm}</div>}
+        {view.phase === 'calm' && !view.rest && !view.down && !view.carrying && (
+          <button type="button" className="house-start" data-start onClick={onStart}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+            <span>{copy.start}</span>
+          </button>
+        )}
+        {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onDrop={onDrop} onPanel={onPanel} />}
+      </>}
+      {panel === 'friends' && (mine.open
+        ? <FriendBook save={mine} locale={locale} text={text} onClose={close} onGo={onGo} badge={<span className="house-light"><Light />{view.light}</span>}
+            tray={<div className="house-sheet"><Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} /></div>} />
+        : <Sheet open onClose={close} className="house-sheet" title={text.house.friends} closeLabel={copy.close} badge={<span className="house-light"><Light />{view.light}</span>}>
+            <Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} />
+          </Sheet>
+      )}
+      {panel === 'levels' && (
+        <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} />
+      )}
+      {panel === 'won' && won && (
+        <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
+          footer={<>
+            <button type="button" className="primary" data-go onClick={won.first ? onPark : goOn}>{won.first ? text.door.park : text.door.next}</button>
+            {won.first && <button type="button" className="mode-secondary" onClick={goOn}>{text.door.next}</button>}
+          </>}>
+          <div role="img" aria-label={text.door.stars(won.stars)}><Stars count={won.stars} /></div>
+          <p role="img" aria-label={text.city.xuBalance(won.xu)}><CoinIcon /><b aria-hidden="true">{won.xu}</b></p>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+function Standing({ view, text }: { view: GuardView; text: Copy }) {
+  return (
+    <>
+    {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
+    {view.struck && <div className="house-struck" aria-hidden="true" />}
+    <div className="house-top">
+      <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)} data-struck={view.struck || undefined}>
+        <Shield />
+        {Array.from({ length: lampCount }, (_, i) => <svg key={i} viewBox="0 0 24 28" data-on={i < view.lamps || undefined}><path d="M3 27V12a9 9 0 0 1 18 0v15Z" /></svg>)}
+      </div>
+      <div className="house-waves" role="img" aria-label={text.house.wave(Math.min(view.wave + 1, view.waves), view.waves)}>
+        {view.left > 0 && <b className="house-left" aria-label={text.house.left(view.left)}><ZombieMark />{view.left}</b>}
+        {Array.from({ length: view.waves }, (_, i) => <i key={i} data-on={i < view.wave ? 'done' : i === view.wave && view.phase === 'wave' ? 'now' : undefined} />)}
+      </div>
+    </div>
+    <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
+    </>
+  )
+}
+
+const Shield = () => (
+  <svg viewBox="0 0 24 28" className="house-shield" aria-hidden="true"><path d="M12 2l10 3v9c0 6-4 10-10 12C6 24 2 20 2 14V5z" /><path data-heart d="M12 20l-5-5c-2-3 2-6 5-3 3-3 7 0 5 3z" /></svg>
+)
+const ZombieMark = () => (
+  <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
+)
+
+function Buttons({ view, text, desktop, onDo, onDrop, onPanel }: { view: GuardView; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onDrop' | 'onPanel'>) {
+  const copy = text.house, pressed = useRef(false), stuck = view.act === 'put' && !view.room
+  // Space does what E does; E itself is looked after by the app, like every action button.
+  const act = useRef(onDo)
+  act.current = onDo
+  useEffect(() => {
+    if (!desktop) return
+    const key = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      act.current()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [desktop])
+  return (
+    <div className="house-acts" role="group" aria-label={copy.actions}>
+      {view.phase === 'calm' && !view.rest && !view.carrying && <button type="button" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
+      {view.carrying
+        ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
+        : <button type="button" data-open="friends" aria-haspopup="dialog" aria-label={text.house.friends} onClick={() => onPanel('friends')}><Art kind="friends" /></button>}
+      {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. */}
+      <button type="button" id="house-act" data-main data-act={view.act} aria-label={copy.acts[view.act]} aria-disabled={stuck || undefined}
+        onPointerDown={(event) => { if (event.button) return; pressed.current = true; onDo() }}
+        onClick={() => { if (!pressed.current) onDo(); pressed.current = false }}>
+        <Art kind={view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
+      </button>
+      <div className="house-power" role="img" aria-label={copy.power(view.power)}>{Array.from({ length: fullPower }, (_, i) => <i key={i} data-on={i < view.power || undefined} />)}</div>
+    </div>
+  )
+}
+
+const Reach = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>
+const Clock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></svg>
+
+function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: ParkPlantId) => void }) {
+  const names = locale === 'vi' ? friendCopyVi : friendCopyEn
+  const copy = text.house, level = levels.find((l) => l.id === view.level) ?? levels[0], number = (n: number) => n.toLocaleString(locale)
+  return (
+    <div className="house-tray">
+      {view.mates.map(({ id, hearts, lent }) => {
+        const { name, effect } = names[plantFriend(id)]
+        return (
+          <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
+            <img src={plantPictures[id]} alt="" draggable={false} />
+            {!lent && <Hearts count={hearts} />}
+            <b>{name}</b><small>{effect}</small>
+            <span className="house-stats">
+              {id !== 'sen' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
+              <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>
+            </span>
+            <span className="house-light"><Light />{prices[id]}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}

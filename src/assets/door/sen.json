@@ -1,0 +1,151 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.6455000042915344,
+      -0.09563682228326797,
+      -0.5709999799728394
+    ],
+    "max": [
+      12.162333488464355,
+      1.0772773027420044,
+      0.5870000123977661
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2656,
+  "materials": [
+    {
+      "name": "plant #3b6f74",
+      "color": [
+        0.231,
+        0.435,
+        0.455
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #4f9a58",
+      "color": [
+        0.31,
+        0.604,
+        0.345
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #5c9a4a",
+      "color": [
+        0.361,
+        0.604,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #f59ab8",
+      "color": [
+        0.961,
+        0.604,
+        0.722
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #ffd0dd",
+      "color": [
+        1,
+        0.816,
+        0.867
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plant #ffd45c",
+      "color": [
+        1,
+        0.831,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #fffdf4",
+      "color": [
+        1,
+        0.992,
+        0.957
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #1f2030",
+      "color": [
+        0.122,
+        0.125,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #3a2430",
+      "color": [
+        0.227,
+        0.141,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes #5a2430",
+      "color": [
+        0.353,
+        0.141,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

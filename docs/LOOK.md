@@ -69,6 +69,7 @@ out  = pow(tone, 1 / 2.2)
 | The player's clothes and hair | body parts, and details laid on the body's own surface | `src/playerShapes.ts` |
 | Streets, shops, parks | fences, benches, planters, cottages, bicycles | `src/cityShapes.ts` |
 | Plaza, wharf, village | carts, railings, lanterns, piles, village houses | `src/clubShapes.ts` |
+| The old gate, the house over there | weathered stones, roots, lamps; walls with real openings, chandeliers, hedges, long tables | `src/gateShapes.ts`, `src/otherShapes.ts` |
 | Safari | 23 plants and rocks, gate, booth, lookout, rails, wheels | `src/safariShapes.ts` |
 | Vehicles | body, cabin, glass and lamps from distance fields; wheel arches cut out of the body | `scripts/soft/things.mjs` |
 | The primitives | `turnedData`, `loftData`, `eggData`, `ringData`, `rodData`, `drumData`, `placed` | `src/roundShapes.ts` |
@@ -245,6 +246,7 @@ The owner chose "no frames" for the HUD and for every popup. The code is `src/hu
 - Draw icons as curves on a small grid (`src/assets/activities.svg`): 3 to 5 flat colours, round line ends, no `crispEdges`, no `image-rendering: pixelated`, `imageSmoothingEnabled` left on.
 - HUD icons are drawn in `src/icons.tsx`, never typed as an emoji or a font character (`★`, `♥`, `›`): those change with each phone's font.
 - City map items come from `scripts/map-items`: matt materials, true shapes, everything inside the round base. Retake all of them together so the light matches.
+- A map that is a picture (the level map) is a real scene rendered from the game's own shapes (`scripts/level-map`), never flat drawings: the owner turned the flat one down. Friends stand in the scene itself, without a disc behind them.
 - Small art inside a component (islets, palms) is one `<g>` drawn once and moved with `transform`.
 
 ### HUD and popups: no frames

@@ -24,6 +24,9 @@ import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './games/cemetery/gameplay/cemetery'
 import { makeCemeteryVeil } from './games/cemetery/rendering/cemeteryVeil'
 import { makeCemeteryStage } from './games/cemetery/rendering/cemeteryStage'
+import { gateDeckParts } from './farGate'
+import { makeParkGarden } from './parkGarden'
+import { onParkPath } from './parkLayout'
 import { deckColors, makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import {
@@ -42,11 +45,11 @@ import * as street from './cityShapes'
 import { awning, pile, railing } from './clubShapes'
 import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
 import { move } from './itemShapes'
-import { flagstone, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
+import { flagstone, forTheWorld, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, slabData, turnedData } from './roundShapes'
 import { sheetData } from './sceneryShapes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
-  cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
+  parkPlan, cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand, parkSouth,
   arenaGap, cityKitePark, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, houseSolids, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
@@ -262,6 +265,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
   // Whole people carry their colours in their corners and share this one.
   const residents = residentMat('#ffffff')
+  // Residents the zombies can bite (cityFolk.ts lists them).
+  const kept: Record<string, TransformNode> = {}
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
@@ -296,7 +301,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // Expansion shell (P2a): pavement plates for the new west and north land,
   // plus the cemetery island plate south across the sea channel.
-  for (const rect of [cityWestLand, cityNorthLand, cemeteryIsland]) {
+  for (const rect of [cityWestLand, parkSouth, cityNorthLand, cemeteryIsland]) {
     const width = rect.x1 - rect.x0
     const depth = rect.z1 - rect.z0
     const cx = (rect.x0 + rect.x1) / 2
@@ -413,8 +418,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       put(street.cottage(5, 4.5, plaster[index % plaster.length]), cx, 0, cz)
       put(street.mailbox(), cx - 2.6, 0, cz - 2.6)
     }
-    person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
-    person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
+    kept['co-lan'] = person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
+    kept['chu-bay'] = person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
   }
 
   // Cemetery state, animated by animateCemetery near the return: the banks of
@@ -594,6 +599,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     put([items.spun(teal, [[0, 0.98], [0.075, 0.98], [0.05, 1.1], [0.045, 1.95], [0.1, 2.02], [0.13, 2.05], [0, 2.05]]), items.spun(teal, [[0.17, 2.3], [0.15, 2.36], [0.05, 2.44], [0.02, 2.5], [0, 2.5], [0, 2.3]])], x, 0, z)
     shine([items.spun(lit, [[0, 2.04], [0.1, 2.05], [0.135, 2.16], [0.13, 2.27], [0, 2.31]])], x, 0, z)
   }
+
+  // The planks, ropes and lamps of the old gate's bridge.
+  forTheWorld(() => gateDeckParts(put))
 
   // --- Shops along the street ---
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {
@@ -894,7 +902,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // Chị bán chè pushes her cart along the street; Bin runs about on the kite field.
   {
-    const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
+    const che = kept.che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
     const cart = geometry.figure('che cart', street.cheCart(), residents)
     cart.parent = che
     extra.push(cart)
@@ -1748,10 +1756,22 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const z = (z0 + z1) / 2
     block('#7fa862', x, 0.006, z, x1 - x0, 0.012, z1 - z0)
     block('#8fb872', x, 0.01, z, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
+    // The new half joins it, over the paving between.
+    const low = parkSouth.z0 + 0.6, wide = parkSouth.x1 - x0, mid = (x0 + parkSouth.x1) / 2
+    put([{ hex: '#7fa862', shape: slabData(roundedRect(wide, z0 - low, 0.3), 0.012) }], mid, 0.012, (low + z0) / 2)
+    put([{ hex: '#8fb872', shape: slabData(roundedRect(wide - 0.4, z0 - low, 0.2), 0.008) }], mid, 0.016, (low + z0) / 2 + 0.2)
     for (let i = 0; i < 40; i++) {
-      put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), i)
-      put(tuft(), x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6)), i, 1.5)
+      const [fx, fz] = [x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6))]
+      const [tx, tz] = [x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6))]
+      if (!onParkPath(parkPlan, fx, fz)) put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), fx, 0.01, fz, i)
+      if (!onParkPath(parkPlan, tx, tz)) put(tuft(), tx, 0.01, tz, i, 1.5)
     }
+    // The new half is scattered the same way, a little thicker.
+    for (let i = 0; i < 90; i++) {
+      const fx = x0 + 0.8 + ((i * i * 0.91 + i * 3.3) % (wide - 1.6)), fz = parkSouth.z0 + 1 + ((i * 7.31) % (z0 - parkSouth.z0 - 1))
+      put(i % 3 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#f4efe3', '#ff8a6a'][i % 4], 0.22 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.4), fx, 0.01, fz, i, i % 3 ? 1.7 : 1)
+    }
+    makeParkGarden(put, parkPlan)
   }
 
   // --- Oval race arena ---
@@ -2147,5 +2167,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || haunting || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
+  return { kept, ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

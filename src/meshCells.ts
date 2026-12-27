@@ -47,9 +47,10 @@ export function cutIntoCells(mesh: Mesh, size = 10, fades = true) {
         if (z > z1) z1 = z
       }
     }
-    const long = Math.max(x1 - x0, y1 - y0, z1 - z0), tier = fades ? reaches.findIndex(([most]) => long < most) : reaches.length - 1
+    // A millimetre of slack: a piece exactly on a border falls on the same side however its corners were summed.
+    const long = Math.max(x1 - x0, y1 - y0, z1 - z0) + 0.001, tier = fades ? reaches.findIndex(([most]) => long < most) : reaches.length - 1
     // Sorted by size first and then by place, so that neighbours are often drawn in one go.
-    const key = (tier * 1024 + Math.floor((x0 + x1) / 2 / size + aside) + 512) * 1024 + Math.floor((z0 + z1) / 2 / size + aside) + 512
+    const key = (tier * 1024 + Math.floor(((x0 + x1) / 2 + 0.001) / size + aside) + 512) * 1024 + Math.floor(((z0 + z1) / 2 + 0.001) / size + aside) + 512
     let cell = found.get(key)
     if (!cell) found.set(key, cell = { reach: reaches[tier][1], spans: [], count: 0, box: [x0, y0, z0, x1, y1, z1] })
     cell.spans.push(from, i)

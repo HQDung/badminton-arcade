@@ -10,10 +10,11 @@ import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from
 import {
   aisleEndZ, cemeteryBamboo, cemeteryBanyan, cemeteryBridge, cemeteryGateX, cemeteryGraves, cemeteryHallSolid,
   cemeteryIsland, cemeteryPond, cemeterySpots, cityBridge, cityBuildings, cityLand, cityNorthLand, cityPlayground,
-  cityWestLand, coastalBalcony, houseSolids, nursingHome, parkLake, pierDeck,
+  cityWestLand, parkSouth, cityKitePark, coastalBalcony, houseSolids, nursingHome, parkLake, parkPlan, pierDeck,
   plaza, shipDeck, shipGangway, type Point, type Rect,
 } from './walkmap'
 
+import { gateBridge, gateDeck } from './gateLayout'
 import { baitHut, wharfBridge, wharfDeck, wharfJetty } from './wharfLayout'
 
 export type GroundKind =
@@ -28,6 +29,14 @@ const around = (x: number, z: number, hx: number, hz: number) => box({ x0: x - h
 const oval = (x: number, z: number, rx: number, rz: number) => Array.from({ length: 36 }, (_, i): Point => (
   { x: x + Math.cos(i * Math.PI / 18) * rx, z: z + Math.sin(i * Math.PI / 18) * rz }
 ))
+// The inner edge of a ring, walked back the other way.
+const inside = (ring: readonly Point[], wide = 1.5) => {
+  const x = ring.reduce((sum, p) => sum + p.x, 0) / ring.length, z = ring.reduce((sum, p) => sum + p.z, 0) / ring.length
+  return [...ring, ring[0]].map((p): Point => {
+    const away = Math.hypot(p.x - x, p.z - z), k = (away - wide) / away
+    return { x: x + (p.x - x) * k, z: z + (p.z - z) * k }
+  }).reverse()
+}
 const of = (kind: GroundKind, ...shapes: readonly (readonly Point[])[]): Ground[] => shapes.map((shape) => ({ kind, shape }))
 
 const rim = stadiumFrontRim.map(([x, z]): Point => ({ x, z }))
@@ -69,6 +78,8 @@ export const cityGround: readonly Ground[] = [
   ...of('paving', box(cityLand), box(cityNorthLand), box(cityWestLand), box(cityPlayground), box({ ...plaza, z0: aisleEndZ })),
   // The lots, each in the colour of its area; the free ones stay blank.
   ...cityLots.map(({ rect, area, free }): Ground => ({ kind: free ? 'free' : areaKind[area], shape: box(rect) })),
+  // The park's new half.
+  ...of('grass', [{ x: parkSouth.x0, z: parkSouth.z0 }, { x: parkSouth.x1, z: parkSouth.z0 }, { x: parkSouth.x1, z: cityKitePark.z0 }, { x: parkSouth.x0, z: cityKitePark.z0 }]),
   ...of('beach', box({ ...cityBeach, x0: -170 })),
   ...of('building', tentOutline()),
   ...of('street', ...cityLanes.map(box), ...cityAvenues.map(box), oval(cityRoundabout.x, cityRoundabout.z, cityRoundabout.r, cityRoundabout.r)),
@@ -76,9 +87,12 @@ export const cityGround: readonly Ground[] = [
   ...of('grass', around(-9.3, 28.5, 6.4, 3.8), around(9.3, 28.5, 6.4, 3.8)),
   ...of('street', box(clubSpine), box(clubLink)),
   ...of('water', box(parkLake)),
+  // The garden in the kite park: the stone path, five beds and the lotus pond.
+  ...of('paving', [...parkPlan.path, parkPlan.path[0], ...inside(parkPlan.path)]),
+  ...Object.entries(parkPlan.beds).flatMap(([id, bed]) => of(id === 'sen' ? 'water' : 'thicket', oval(bed.x, bed.z, bed.rx, bed.rz))),
   ...of('stands', oval(ARENA.x, ARENA.z, ARENA.foundationRx, ARENA.foundationRz)),
   ...of('arena', oval(ARENA.x, ARENA.z, ARENA.floorRx, ARENA.floorRz)),
-  ...of('deck', box(cityBridge), ...[concertBridge, concertStageLot].map(box), box(wharfBridge), box(wharfDeck), box(wharfJetty), box(pierDeck), box(coastalBalcony), box(shipGangway)),
+  ...of('deck', box(cityBridge), ...[concertBridge, concertStageLot].map(box), box(wharfBridge), box(wharfDeck), box(wharfJetty), ...[gateBridge, gateDeck].map(box), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
   ...of('building', stadium, ...concertSolids.map(box), [{ x: casiloSite.x0, z: casiloSite.z0 }, { x: casiloSite.x1, z: casiloSite.z0 }, { x: casiloSite.x1, z: casiloSite.z1 }, { x: casiloSite.x0, z: casiloSite.z1 }]),
   ...of('stage', box(concertStageBounds)),

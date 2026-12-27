@@ -92,6 +92,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
 | `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
+| `src/assets/door/soft/` | cây. quả. zombie. cổng | 9 | 1.269.004 | `node scripts/soft/door.mjs [tên ...]` |
 
 - Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
 - Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/games/cemetery/rendering/cemeterySpiritParts.ts` và `src/games/cemetery/rendering/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
@@ -169,7 +170,9 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 
 ### Bản đồ thành phố · Vật thể 3D
 
-Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản ngoài. 13 ảnh WebP 192 × 192 ở `src/assets/map/`, tổng 88.838 byte, mỗi nơi trên bản đồ một tiểu cảnh trên cùng một kiểu đế, cùng góc máy và ánh sáng. Nguồn và cách vẽ lại: [scripts/map-items](../scripts/map-items/README.md).
+Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản ngoài. 23 ảnh WebP 192 × 192 ở `src/assets/map/`, tổng 156.634 byte (bảy ảnh `over-*` của bản đồ khu nhà bên kia cổng thêm ngày 26/12/2026, 45.674 byte), mỗi nơi trên bản đồ một tiểu cảnh trên cùng một kiểu đế, cùng góc máy và ánh sáng. Nguồn và cách vẽ lại: [scripts/map-items](../scripts/map-items/README.md).
+
+Bản đồ level của game zombie: 9 ảnh WebP ở `src/assets/door/levels/`, tổng 329.122 byte, thêm ngày 27/12/2026, dựng nội bộ từ chính các hình của game, không dùng tài sản ngoài. Nguồn và cách vẽ lại: [scripts/level-map](../scripts/level-map/README.md).
 
 ### Đảo nghĩa trang · Đi dạo và bị hù
 
@@ -293,6 +296,20 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
 - Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) và ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) chụp từ chính model trong `src/assets/safari/soft/`. Đổi model thì chụp lại bằng trang `scripts/model-pictures/index.html`. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
+
+### Cửa Bên Kia · Cây, quả và zombie
+
+Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Hình gốc của mọi model nằm ở `src/doorShapes.ts`, chuyển từ bản mẫu đã duyệt; `node scripts/make-door-forma.mjs [tên ...]` ghi file Forma, spec và GLB. Các nhóm cử động đặt cách nhau theo trục x (12 m trong bản game nạp). Thiếu file nào thì game dùng chính hình trong code đó.
+
+- [duaHau.forma](../src/assets/door/forma/duaHau.forma) → [spec](../src/assets/door/duaHau.json) → [duaHau.glb](../src/assets/door/duaHau.glb): 203.220 byte, 3.878 tam giác, 13 vật liệu. Dưa hấu.
+- [ot.forma](../src/assets/door/forma/ot.forma) → [spec](../src/assets/door/ot.json) → [ot.glb](../src/assets/door/ot.glb): 141.800 byte, 2.460 tam giác, 12 vật liệu. Ớt.
+- [sauRieng.forma](../src/assets/door/forma/sauRieng.forma) → [spec](../src/assets/door/sauRieng.json) → [sauRieng.glb](../src/assets/door/sauRieng.glb): 272.300 byte, 5.514 tam giác, 15 vật liệu. Sầu riêng.
+- [chuoi.forma](../src/assets/door/forma/chuoi.forma) → [spec](../src/assets/door/chuoi.json) → [chuoi.glb](../src/assets/door/chuoi.glb): 102.396 byte, 1.806 tam giác, 13 vật liệu. Chuối.
+- [chomChom.forma](../src/assets/door/forma/chomChom.forma) → [spec](../src/assets/door/chomChom.json) → [chomChom.glb](../src/assets/door/chomChom.glb): 283.400 byte, 5.154 tam giác, 14 vật liệu. Chôm chôm.
+- [sen.forma](../src/assets/door/forma/sen.forma) → [spec](../src/assets/door/sen.json) → [sen.glb](../src/assets/door/sen.glb): 139.356 byte, 2.656 tam giác, 11 vật liệu. Sen.
+- [zombie.forma](../src/assets/door/forma/zombie.forma) → [spec](../src/assets/door/zombie.json) → [zombie.glb](../src/assets/door/zombie.glb): 544.456 byte, 10.304 tam giác, 34 vật liệu. Zombie thường.
+- [zombie-toc.forma](../src/assets/door/forma/zombie-toc.forma) → [spec](../src/assets/door/zombie-toc.json) → [zombie-toc.glb](../src/assets/door/zombie-toc.glb): 544.452 byte, 10.304 tam giác, 34 vật liệu. Zombie áo đỏ sẫm.
+- [gate.forma](../src/assets/door/forma/gate.forma) → [spec](../src/assets/door/gate.json) → [gate.glb](../src/assets/door/gate.glb): 488.740 byte, 8.426 tam giác, 12 vật liệu. Cổng đá, dùng cho cả hai bên.
 
 ### Casilô — mô hình Forma 3D và bảng tầng
 

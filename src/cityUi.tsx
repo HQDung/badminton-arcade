@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { tellPlayed } from './plays'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, KiteIcon, NoodleBowlIcon, PlayIcon, StampIcon } from './icons'
 import { ActionIcon, stopAction, type ActionKind } from './actionIcons'
 import { Sheet } from './Sheet'
@@ -194,7 +195,7 @@ export function CityUi({
     if (stop === 'garden') {
       notify(text.city.toast.garden)
     } else if (stop === 'park') {
-      onAdvance('kite'); setKite(true); onStamp?.('kite'); notify(text.city.toast.kite)
+      onAdvance('kite'); setKite(true); onStamp?.('kite'); tellPlayed(); notify(text.city.toast.kite)
       if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
       kiteTimerRef.current = window.setTimeout(() => { kiteTimerRef.current = null; setKite(false) }, 3200)
     } else if (stop === 'square') {

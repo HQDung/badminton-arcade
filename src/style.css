@@ -2883,6 +2883,21 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-atlas-art ellipse { fill: #ffd84a; opacity: 0; transition: opacity .18s ease-out; }
 .city-atlas-place[aria-pressed="true"] ellipse { opacity: 1; }
 .city-atlas-name { font: 800 27px/1 var(--font-display); fill: #1d2b36; paint-order: stroke; stroke: #fff; stroke-width: 8px; stroke-linejoin: round; pointer-events: none; }
+/* The map of the other world: bigger items on a smaller ground, dark where zombies have it. */
+.over-atlas .city-atlas-name { font-size: 42px; stroke-width: 12px; }
+.over-atlas .city-atlas-route { stroke-width: 12; stroke-dasharray: 1 22; }
+.over-atlas .city-atlas-route[data-edge] { stroke-width: 21; stroke-dasharray: none; }
+.over-atlas [data-dark] image { filter: brightness(.45) saturate(.5); }
+.arcade .city-map-pin:disabled { opacity: .35; }
+.over-atlas-keep { fill: #ef4b3a; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
+.over-atlas-friends { pointer-events: none; }
+.over-atlas-friend circle { fill: #fffaf0; stroke: #7fc06a; stroke-width: 5; }
+.over-atlas-friend[data-asleep] { opacity: .6; }
+.over-atlas-foe { cursor: pointer; outline: none; }
+.over-atlas-foe > circle { fill: #fff; opacity: 0; }
+.over-atlas-foe[aria-pressed="true"] > circle, .over-atlas-foe:focus-visible > circle { fill: #ffd84a; opacity: .8; }
+.over-atlas-head rect { fill: #8fbf5f; stroke: #fff; stroke-width: 5; }
+.over-atlas-hair { fill: #4b6b3a; }
 .city-atlas-quest { fill: #ffd23d; stroke: #1d2b36; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
 .city-atlas-me circle { fill: #8b3ff0; stroke: #fff; stroke-width: 5; }

@@ -1,0 +1,146 @@
+// Shapes made for the sample only: the old gate, its bridge, the house on the other side.
+import { bar, lanternCage, move, pebble, plate, racketShape, spun } from './reuse'
+import { armPieces, headHeight, headPieces, legPieces, movedPieces, shade, shoulder, torsoPieces, type Piece, type PersonLook } from '../../../../src/peopleShapes'
+import type { Shape, Spot } from '../../../../src/roundShapes'
+
+export type P = Piece
+export const rand = (s: number) => { const v = Math.sin(s * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v) }
+const both = (make: (s: 1 | -1) => P[]) => [...make(-1), ...make(1)]
+const range = (n: number) => Array.from({ length: n }, (_, i) => i)
+const stones = ['#77726c', '#6a6763', '#827b72', '#625f60', '#716d64']
+const iron = '#2c2e34'
+const stone = (i: number) => stones[Math.floor(rand(i * 3.7) * stones.length)]
+
+export const gateSize = { half: 1.55, spring: 2.75, wide: 2.03 }
+/** Two pillars of old stone, an arch of cut stones, iron leaves standing open, dry vines. */
+export function gate(): P[] {
+  const { spring, wide } = gateSize, out: P[] = []
+  both((s) => {
+    out.push(plate('#5d5a5b', s * wide, 0.16, 0, 1.36, 0.32, 1.36), plate('#6a6763', s * wide, 0.38, 0, 1.18, 0.14, 1.18))
+    for (const r of range(5)) {
+      const y = 0.45 + r * 0.44 + 0.22, k = r * 11 + (s > 0 ? 50 : 0), split = 0.3 + rand(k) * 0.4
+      // Two stones to a course, joints never over one another.
+      out.push(plate(stone(k), s * wide - 0.48 + split * 0.48, y, 0, split * 0.96 - 0.015, 0.425, 0.96 + rand(k + 1) * 0.05), plate(stone(k + 2), s * wide + split * 0.48, y, 0, (1 - split) * 0.96 - 0.015, 0.425, 0.96 + rand(k + 3) * 0.05))
+    }
+    out.push(plate('#827b72', s * wide, spring - 0.02, 0, 1.24, 0.2, 1.24), plate('#6a6763', s * wide, spring + 0.1, 0, 1.08, 0.06, 1.08))
+    // Broken stubs of the wall that once stood here.
+    for (const c of range(4)) for (const r of range(4 - c)) out.push(plate(stone(c * 7 + r * 5 + s), s * (2.86 + c * 0.66 + (r % 2) * 0.12), 0.22 + r * 0.42, 0.02, 0.64, 0.4, 0.62 + rand(c + r) * 0.06, [0, 0, (rand(c * 3 + r) - 0.5) * 0.05]))
+    return []
+  })
+  const n = 13
+  for (const i of range(n)) {
+    const a = (i + 0.5) / n * Math.PI, key = i === (n - 1) / 2, r = key ? 2.1 : wide
+    out.push(plate(key ? '#8d857a' : stone(i + 90), Math.cos(a) * r, spring + 0.12 + Math.sin(a) * r, 0, key ? 1.18 : 0.92 + rand(i) * 0.05, Math.PI * wide / n * (key ? 1.12 : 1) + 0.03, key ? 1.08 : 0.92 + rand(i + 4) * 0.06, [0, 0, a]))
+  }
+  // A worn moon cut into the keystone, on both faces.
+  for (const z of [0.55, -0.55]) out.push(bar('#4e4b4e', range(9).map((i) => { const a = -2.2 + i / 8 * 4.4; return [Math.cos(a) * 0.17 - 0.04, spring + 0.14 + 2.1 + Math.sin(a) * 0.17, z, 0.012 + 0.03 * Math.sin(i / 8 * Math.PI), 0.02] as const }), { sides: 8 }))
+  // The iron leaves, swung toward whoever comes.
+  both((s) => {
+    const leaf: P[] = [], w = 1.42
+    for (const y of [0.22, 1.35, 2.62]) leaf.push(plate(iron, w / 2, y, 0, w, 0.07, 0.05))
+    for (const i of range(8)) { const x = 0.04 + i * (w - 0.08) / 7, top = 2.62 + 0.62 * Math.sin((1 - i / 7) * 0.4 + i / 7 * 1.45); leaf.push(bar(iron, [[x, 0.12, 0, 0.02], [x, top, 0, 0.018]], { sides: 7 }), spun(iron, [[0, 0], [0.045, 0.03], [0.03, 0.09], [0, 0.22]], x, top, 0, 8)) }
+    for (const [cx, cy, d] of [[0.36, 0.8, 1], [1.02, 0.8, -1], [0.36, 1.98, -1], [1.02, 1.98, 1]] as const) leaf.push(bar(iron, range(14).map((i) => { const a = i / 13 * 7.5, r = 0.3 - i * 0.018; return [cx + d * Math.cos(a) * r, cy + Math.sin(a) * r, 0.03, 0.015] as const }), { sides: 6, smooth: 1 }))
+    // Mirrored by turning: the hinge is at the pillar's inner edge.
+    out.push(...move(leaf, s * 1.52, 0, 0.42, s < 0 ? -1.85 : -1.29))
+    return []
+  })
+  const twig = (points: [number, number, number][], seed: number) => {
+    out.push(bar('#5a4a3a', points.map(([x, y, z], i) => [x, y, z, 0.045 - i * 0.032 / points.length] as const), { sides: 7, smooth: 4 }))
+    points.forEach(([x, y, z], i) => { for (const k of range(5)) { const a = rand(seed + i * 9 + k) * 6.28, q = 0.12 + rand(seed + k) * 0.14; out.push(pebble(['#66703c', '#7d7440', '#4f5e38'][(i + k) % 3], x + Math.cos(a) * q, y + (rand(k + i) - 0.5) * 0.34, z + 0.05 + Math.sin(a) * 0.08, 0.17, 0.03, 0.1, [0.6 + a, a, 0.4])) } })
+  }
+  twig([[-2.75, 0, 0.55], [-2.5, 0.9, 0.56], [-2.15, 1.7, 0.57], [-2.4, 2.5, 0.66], [-2.05, 3.4, 0.56], [-1.55, 4.15, 0.55], [-0.85, 4.75, 0.53]], 3)
+  twig([[2.7, 0, 0.55], [2.35, 0.7, 0.57], [2.5, 1.5, 0.57], [2.2, 2.3, 0.58]], 60)
+  both((s) => { out.push(bar(iron, [[s * wide, 2.36, 0.45, 0.03], [s * wide, 2.5, 0.72, 0.026], [s * wide, 2.36, 0.94, 0.02], [s * wide, 2.24, 0.94, 0.014]], { sides: 7, smooth: 3 }), ...move(lanternCage(0.17, 0.46, iron), s * wide, 1.78, 0.94)); return [] })
+  return out
+}
+export const gateLights = (): P[] => both((s) => [spun('#ffffff', [[0, 0], [0.09, 0.02], [0.1, 0.2], [0.06, 0.28], [0, 0.29]], s * gateSize.wide, 1.84, 0.94, 14)])
+/** What is seen through the arch, with the picture's own corners. */
+export function archView(): Shape {
+  const { half, spring } = gateSize, top = spring + 0.12 + half, edge: Spot[] = [[-half, 0.02], [half, 0.02], ...range(25).map((i): Spot => { const a = i / 24 * Math.PI; return [Math.cos(a) * half, spring + 0.12 + Math.sin(a) * half] })]
+  const positions = [0, 2, 0], uvs = [0.5, 2 / top], normals = [0, 0, 1], indices: number[] = []
+  edge.forEach(([x, y], i) => { positions.push(x, y, 0); uvs.push((x + half) / (2 * half), y / top); normals.push(0, 0, 1); indices.push(0, i + 1, (i + 1) % edge.length + 1) })
+  return { positions, uvs, normals, indices }
+}
+
+const deckWoods = ['#8a6f5c', '#7f6654', '#94775f', '#77604f']
+/** Planks across x from z0 to z1, with beams under them and posts in the water. */
+export function deck(w: number, long: number, seed = 0): P[] {
+  const n = Math.round(long / 0.4)
+  return [...range(n).map((i) => plate(deckWoods[Math.floor(rand(i + seed) * 4)], (rand(i * 2 + seed) - 0.5) * 0.05, -0.04, (i + 0.5) * long / n - long / 2, w + (rand(i * 5 + seed) - 0.5) * 0.1, 0.08, long / n - 0.025)),
+    ...both((s) => [plate('#5a473b', s * (w / 2 - 0.2), -0.2, 0, 0.2, 0.24, long)]),
+    ...both((s) => range(Math.max(2, Math.round(long / 4) + 1)).map((i) => bar('#4f4036', [[s * (w / 2 - 0.12), -2.2, -long / 2 + 0.3 + i * (long - 0.6) / Math.max(1, Math.round(long / 4)), 0.15], [s * (w / 2 - 0.12), 0.02, -long / 2 + 0.3 + i * (long - 0.6) / Math.max(1, Math.round(long / 4)), 0.13]], { sides: 10 })))]
+}
+/** Posts with a sagging rope between them, along z. */
+export function ropeRail(long: number): P[] {
+  const n = Math.max(1, Math.round(long / 2.4)), at = (i: number) => -long / 2 + i * long / n
+  return [...range(n + 1).flatMap((i) => [bar('#6b5344', [[0, -0.1, at(i), 0.075], [0, 1.02, at(i), 0.065]], { sides: 10 }), pebble('#5a473b', 0, 1.06, at(i), 0.19, 0.12, 0.19)]),
+    ...[0.52, 0.92].flatMap((y) => range(n).map((i) => bar('#b49a72', range(7).map((k) => [0, y - Math.sin(k / 6 * Math.PI) * 0.11, at(i) + k / 6 * long / n, 0.022] as const), { sides: 6, smooth: 1 })))]
+}
+export const oldLamp = (): P[] => [plate('#4d4a4b', 0, 0.1, 0, 0.42, 0.2, 0.42), bar(iron, [[0, 0.15, 0, 0.055], [0, 2.7, 0, 0.04]], { sides: 9 }), bar(iron, [[0, 2.62, 0, 0.03], [0, 2.95, 0.12, 0.028], [0, 2.95, 0.4, 0.024], [0, 2.8, 0.46, 0.015]], { sides: 7, smooth: 3 }), ...move(lanternCage(0.17, 0.46, iron), 0, 2.32, 0.46)]
+export const oldLampLight = (): P[] => [spun('#ffffff', [[0, 0], [0.09, 0.02], [0.1, 0.2], [0.06, 0.28], [0, 0.29]], 0, 2.38, 0.46, 14)]
+
+export function deadTree(seed: number, h = 4.2): P[] {
+  const out: P[] = [], hex = ['#4b423f', '#554a45', '#403a3b']
+  const grow = (x: number, y: number, z: number, a: number, up: number, long: number, r: number, deep: number) => {
+    const bend = (rand(seed + deep * 7 + a) - 0.5) * 0.7, mx = x + Math.cos(a) * long * 0.45 * (1 - up), mz = z + Math.sin(a) * long * 0.45 * (1 - up), my = y + long * up * 0.55
+    const ex = mx + Math.cos(a + bend) * long * 0.55 * (1 - up), ez = mz + Math.sin(a + bend) * long * 0.55 * (1 - up), ey = y + long * up
+    out.push(bar(hex[deep % 3], [[x, y, z, r], [mx, my, mz, r * 0.8], [ex, ey, ez, r * 0.5]], { sides: deep > 1 ? 6 : 10, smooth: 3 }))
+    if (deep < 3) for (const i of range(deep ? 2 : 4)) { const t = 0.55 + 0.45 * (i + 1) / (deep ? 2 : 4); grow(x + (ex - x) * t, y + (ey - y) * t, z + (ez - z) * t, a + (i - 0.5) * 1.9 + rand(seed + i + deep * 5) * 1.6 + deep, 0.42 + rand(i + seed) * 0.25, long * (0.5 + rand(seed * 2 + i) * 0.16), r * 0.5, deep + 1) }
+  }
+  grow(0, -0.05, 0, seed, 0.94, h * 0.62, 0.24, 0)
+  for (const i of range(5)) { const a = i * 1.26 + seed; out.push(bar(hex[0], [[Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1, 0.12], [Math.cos(a) * 0.52, -0.02, Math.sin(a) * 0.52, 0.04]], { sides: 7 })) }
+  return out
+}
+
+export const wallHigh = 3.25
+type Hole = { at: number; w: number; y0: number; y1: number }
+const plaster = '#d9c8a4', beam = '#5b4334'
+/** A wall from a to b along x or z, 0.24 thick, with its holes framed in wood. */
+export function wall(along: 'x' | 'z', a: number, b: number, fixed: number, holes: Hole[] = [], hex = plaster): P[] {
+  const out: P[] = [], put = (h: string, u0: number, u1: number, y0: number, y1: number, thick = 0.24) => {
+    if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return
+    const m = (u0 + u1) / 2, y = (y0 + y1) / 2
+    out.push(along === 'x' ? plate(h, m, y, fixed, u1 - u0, y1 - y0, thick) : plate(h, fixed, y, m, thick, y1 - y0, u1 - u0))
+  }
+  let from = a
+  for (const h of [...holes].sort((p, q) => p.at - q.at)) {
+    const l = h.at - h.w / 2, r = h.at + h.w / 2
+    put(hex, from, l, 0, wallHigh); put(hex, l, r, 0, h.y0); put(hex, l, r, h.y1, wallHigh)
+    put(beam, l - 0.1, l + 0.03, h.y0, h.y1 + 0.1, 0.32); put(beam, r - 0.03, r + 0.1, h.y0, h.y1 + 0.1, 0.32); put(beam, l - 0.16, r + 0.16, h.y1, h.y1 + 0.16, 0.36)
+    if (h.y0 > 0.2) put(beam, l - 0.16, r + 0.16, h.y0 - 0.1, h.y0, 0.42)
+    from = r
+  }
+  put(hex, from, b, 0, wallHigh)
+  let low = a
+  for (const h of [...holes.filter((q) => q.y0 < 0.2)].sort((p, q) => p.at - q.at)) { put('#7b6a57', low, h.at - h.w / 2 - 0.1, 0, 0.42, 0.3); low = h.at + h.w / 2 + 0.1 }
+  put('#7b6a57', low, b, 0, 0.42, 0.3)
+  put(beam, a, b, wallHigh - 0.16, wallHigh, 0.3)
+  return out
+}
+export const windowGlass = (along: 'x' | 'z', at: number, fixed: number): P[] => [along === 'x' ? plate('#ffffff', at, 1.72, fixed, 1.24, 1.16, 0.05) : plate('#ffffff', fixed, 1.72, at, 0.05, 1.16, 1.24)]
+export const windowBars = (along: 'x' | 'z', at: number, fixed: number): P[] => along === 'x' ? [plate(beam, at, 1.72, fixed, 0.06, 1.2, 0.09), plate(beam, at, 1.72, fixed, 1.24, 0.06, 0.09)] : [plate(beam, fixed, 1.72, at, 0.09, 1.2, 0.06), plate(beam, fixed, 1.72, at, 0.09, 0.06, 1.24)]
+/** A board nailed over a window by somebody in a hurry. */
+export const boards = (at: number, z: number, seed: number): P[] => range(3).map((i) => plate(['#8a6a4a', '#7a5d42', '#96764f'][i], at, 1.3 + i * 0.42, z, 1.62, 0.2, 0.05, [0, 0, (rand(seed + i) - 0.5) * 0.28]))
+export const gardenWall = (long: number, seed = 0): P[] => {
+  const n = Math.round(long / 0.62)
+  return [...range(3).flatMap((r) => range(n).map((i) => plate(stone(seed + i * 5 + r * 31), (i + 0.5 + (r % 2 ? 0.25 : 0)) * long / n - long / 2 - (r % 2 ? 0.12 : 0), 0.16 + r * 0.31, 0, long / n - 0.02, 0.3, 0.36 + rand(i + r) * 0.05))), plate('#827b72', 0, 0.98, 0, long + 0.06, 0.1, 0.48)]
+}
+export const bell = (): P[] => [spun('#c99a3f', [[0, 0.44], [0.06, 0.42], [0.13, 0.36], [0.16, 0.2], [0.2, 0.06], [0.25, 0], [0.22, -0.01], [0.17, 0.05], [0, 0.3]], 0, 0, 0, 24), pebble('#7a5a2a', 0, 0.01, 0, 0.09, 0.11, 0.09), bar('#7a5a2a', [[0, 0.3, 0, 0.014], [0, 0.03, 0, 0.014]], { sides: 6 }), bar('#b49a72', [[0, 0, 0, 0.012], [0.01, -0.42, 0, 0.012]], { sides: 6 }), pebble('#b49a72', 0.01, -0.45, 0, 0.06, 0.09, 0.06)]
+export const bed = (): P[] => [plate(beam, 0, 0.28, 0, 1.5, 0.22, 2.2), ...both((s) => [-1, 1].map((k) => bar(beam, [[s * 0.7, 0, k * 1.05, 0.06], [s * 0.7, k < 0 ? 1.15 : 0.62, k * 1.05, 0.05]], { sides: 10 }))), plate(beam, 0, 0.86, -1.06, 1.36, 0.42, 0.07), bar('#f1e7d2', [[-0.66, 0.5, 0, 0.13, 1.02], [0.66, 0.5, 0, 0.13, 1.02]], { sides: 16, square: 4, ends: 0.3 }), bar('#8e4f4a', [[-0.68, 0.55, 0.28, 0.14, 0.76], [0.68, 0.55, 0.28, 0.14, 0.76]], { sides: 16, square: 4, ends: 0.35 }), pebble('#fff8e8', 0, 0.68, -0.74, 0.86, 0.24, 0.46)]
+export const mapTable = (): P[] => [plate('#7a5a3e', 0, 0.78, 0, 1.7, 0.09, 1.05), ...both((s) => [-1, 1].map((k) => bar(beam, [[s * 0.72, 0, k * 0.4, 0.05], [s * 0.72, 0.76, k * 0.4, 0.065]], { sides: 10 }))), plate('#e9d9b0', 0, 0.835, 0, 1.2, 0.012, 0.8, [0, 0.06, 0]), ...[[-0.3, 0.1, '#5f8f8a'], [0.12, -0.16, '#94a35a'], [0.36, 0.14, '#c9793e']].map(([x, z, hex]) => pebble(hex as string, x as number, 0.845, z as number, 0.3, 0.012, 0.22)), bar('#c33f36', [[-0.42, 0.855, -0.2, 0.01], [-0.1, 0.855, 0.02, 0.01], [0.3, 0.855, -0.02, 0.01]], { sides: 5 }), spun('#c99a3f', [[0, 0], [0.12, 0], [0.12, 0.03], [0.04, 0.06], [0.03, 0.2], [0.06, 0.22], [0, 0.22]], 0.66, 0.83, -0.32, 14)]
+export const shelf = (): P[] => [...both((s) => [plate(beam, s * 0.72, 0.95, 0, 0.08, 1.9, 0.36)]), ...[0.08, 0.55, 1.02, 1.49, 1.9].map((y) => plate('#7a5a3e', 0, y, 0, 1.5, 0.06, 0.36)), plate('#4a382d', 0, 0.98, -0.16, 1.4, 1.84, 0.03),
+  ...[0.12, 0.59, 1.06].flatMap((y, row) => range(9).map((i) => { const h = 0.27 + rand(i + row * 9) * 0.1; return plate(['#8e4f4a', '#4f6f6c', '#b98a3e', '#6a5f7a', '#6f7d4a', '#cdbf9f'][(i * 5 + row) % 6], -0.6 + i * 0.145, y + h / 2, 0.02, 0.115, h, 0.24) }))]
+export const rug = (): P[] => [plate('#7d3f3f', 0, 0.012, 0, 2.6, 0.02, 1.9), plate('#c9a86a', 0, 0.018, 0, 2.3, 0.02, 1.6), plate('#8e4f4a', 0, 0.024, 0, 2.05, 0.02, 1.35)]
+
+export const heroJoints = { body: [0, 0, 0], head: [0, headHeight, 0.02], armL: [-shoulder.x, shoulder.y, 0], armR: [shoulder.x, shoulder.y, 0], legL: [0, 0.8, 0], legR: [0, 0.8, 0] } as const
+export function hero(): Record<keyof typeof heroJoints, P[]> {
+  const look: PersonLook = { shirt: '#f4efe3', pants: '#2f4a7a', skin: '#eab896', shoes: '#e0584d', hair: '#2e2430' }, legs = legPieces(look), half = legs.length / 2, leg = (p: P[]) => movedPieces(p, 0, -0.8, 0)
+  return {
+    body: torsoPieces(look), head: headPieces(look),
+    armL: armPieces(look, -1), armR: [...armPieces(look, 1), ...movedPieces(racketShape('#4a7fb0'), 0.03, -0.52, 0.02, [0.62, 0, -0.3])], legL: leg(legs.slice(0, half)), legR: leg(legs.slice(half)),
+  }
+}
+export { move, shade }
+export { bar as barOf, pebble as pebbleOf, plate as plateOf, spun as spunOf } from './reuse'
+/** A thin ring lying on the ground. */
+export const ringOf = (hex: string, r: number): P => bar(hex, Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; return [Math.cos(a) * r, 0, Math.sin(a) * r, 0.03, 0.012] as const }), { sides: 6, smooth: 1, ends: 0 })

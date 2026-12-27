@@ -1,6 +1,7 @@
 // Pure 2D north-up projection and district lookup for the GTA V radar,
 // full interactive Binh Minh City pause map, and Grand Prix track radar.
 // Zero DOM, React, or Babylon imports.
+import { onOtherSide } from './otherSide'
 import { safariGateX, safariMiddleZ } from './safariLand'
 import { grandPrixPath, pointAt, trackLength } from './games/wheelchair-race'
 import {
@@ -379,6 +380,7 @@ export function projectRacerProgress(
 
 export type DistrictId = 'ship' | 'club' | 'plaza' | 'street' | 'square' | 'arena' | 'west'
 
+/** Null on the other side of the old gate, which is no part of the city. */
 export function districtForState({
   stop,
   inHall,
@@ -389,7 +391,8 @@ export function districtForState({
   inHall: boolean
   onDeck: boolean
   pos: Point
-}): DistrictId {
+}): DistrictId | null {
+  if (onOtherSide(pos.x)) return null
   if (onDeck) return 'ship'
   if (inHall) return 'club'
   if (stop === 'race' || (pos.x >= cityPlayground.x0 && pos.x <= cityPlayground.x1 && pos.z >= cityPlayground.z0 && pos.z <= cityPlayground.z1)) {

@@ -1,3 +1,4 @@
+import { onGatePier } from '../../../gateLayout'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PvpRoomEngine, type PvpSocket } from '../../../../server/roomCore.ts'
 import { pondRun } from '../../sunset-catch/gameplay/fishing'
@@ -884,7 +885,8 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
         return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
       }
       if (inside(coastalBalcony, x, z) || inside(cityBridge, x, z)
-        || inside(wharfBridge, x, z) || inside(wharfDeck, x, z) || inside(wharfJetty, x, z)) return dockSurfaceY
+        || inside(wharfBridge, x, z) || inside(wharfDeck, x, z) || inside(wharfJetty, x, z)
+        || onGatePier({ x, z })) return dockSurfaceY
       return 0
     }
     expect(walkSurfaceY(cityBridge.x0 + 1, cityBridge.z1 - 0.1)).toBe(dockSurfaceY)

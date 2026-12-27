@@ -1,0 +1,100 @@
+/* The house in the other world. No boxes: things float on the scene, popups are plum, one button is coral. */
+.house-top {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--hud-top) + var(--w-map) + 12px);
+  left: var(--w-edge-l);
+  right: var(--w-edge);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  filter: var(--w-lift);
+  pointer-events: none;
+}
+.arcade .house-start { position: absolute; z-index: 6; bottom: calc(var(--safe-bottom) + 44px); left: 42%; translate: -50% 0; display: flex; align-items: center; gap: 8px; width: auto; min-width: 0; height: 56px; margin: 0; padding: 0 22px; border: 0; border-radius: 28px; background: var(--w-coral); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 20px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
+.arcade .house-start svg { width: 22px; height: 22px; fill: currentColor; }
+.arcade .house-start:active { scale: .95; }
+.house-lamps { display: flex; align-items: center; gap: 5px; }
+.house-lamps svg.house-shield { width: 26px; height: 30px; fill: #ef4b3a; }
+.house-lamps svg.house-shield [data-heart] { fill: #fff6ea; }
+.house-lamps[data-struck] { animation: house-struck .35s ease-in-out infinite alternate; }
+.house-struck { position: absolute; z-index: 5; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 14px #ef4b3acc; animation: house-struck .35s ease-in-out infinite alternate; }
+@keyframes house-struck { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .house-lamps[data-struck], .house-struck, .house-count { animation: none; } }
+/* Between two waves the seconds count down by themselves; then word that they are coming. */
+.house-count, .house-alarm { position: absolute; z-index: 5; top: 24%; left: 50%; translate: -50% 0; color: #fff; filter: var(--w-lift); white-space: nowrap; pointer-events: none; }
+.house-count { font: 800 72px/1 var(--w-font); animation: house-tick .3s ease-out; }
+.house-alarm { display: flex; align-items: center; gap: 10px; font: 800 28px/1 var(--w-font); animation: house-alarm 2.6s both; }
+.house-alarm svg { width: 44px; height: 44px; }
+.house-alarm circle { fill: #e2573f; }
+.house-alarm path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+@keyframes house-tick { from { transform: scale(1.4); opacity: 0; } }
+@keyframes house-alarm { 0% { transform: scale(.7); opacity: 0; } 12%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+.house-left { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 4px; color: #fff; font: 800 18px/1 var(--w-font); }
+.house-left svg { width: 20px; height: 20px; }
+.house-left circle { fill: #e2573f; }
+.house-left path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.house-stats { display: flex; gap: 10px; font: 700 13px/1 var(--w-font); }
+.house-stats > span { display: inline-flex; align-items: center; gap: 3px; }
+.house-stats svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.house-lamps svg { width: 22px; height: 26px; fill: #1c2740aa; }
+.house-lamps svg[data-on] { fill: #ffcf7a; }
+.house-waves { position: relative; display: flex; gap: 8px; }
+.house-waves i { width: 11px; height: 11px; border-radius: 50%; background: #ffffff66; }
+.house-waves i[data-on="done"] { background: var(--w-gold); }
+.house-waves i[data-on="now"] { background: var(--w-coral); scale: 1.4; }
+.house-light { display: inline-flex; align-items: center; gap: 4px; color: #fff; font: 800 22px/1 var(--w-font); font-variant-numeric: tabular-nums; }
+/* Where the Xu is in the city, beside the menu. */
+.house-purse { position: absolute; z-index: 6; top: calc(var(--hud-top) + 10px); right: calc(var(--w-edge) + 56px); font-size: 27px; pointer-events: none; }
+.house-purse svg, .arcade .sheet-coins > svg:not(.ui-icon) { width: 28px; height: 28px; }
+.house-light svg { width: 24px; height: 24px; }
+
+.house-acts {
+  position: absolute;
+  z-index: 6;
+  right: calc(var(--w-edge) + 4px);
+  bottom: calc(var(--safe-bottom) + 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.arcade .house-acts button { position: relative; display: grid; place-items: center; width: 56px; min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); touch-action: manipulation; }
+.arcade .house-acts button svg { width: 34px; height: 34px; }
+.arcade .house-acts button[data-main] { width: var(--w-act); height: var(--w-act); background: var(--w-coral); }
+.arcade .house-acts button[data-main] svg { width: 50px; height: 50px; }
+.arcade .house-acts button[aria-disabled] svg { opacity: 0.4; }
+.arcade .house-acts button:active { scale: 0.94; }
+.arcade .house-acts button:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
+.house-acts kbd { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--w-navy); font: 800 15px/1 var(--w-font); }
+.house-power { position: absolute; top: calc(100% + 10px); display: flex; gap: 7px; }
+.house-power i { width: 9px; height: 9px; border-radius: 50%; background: #1d2b4a80; }
+.house-power i[data-on] { background: #ffe9a8; box-shadow: 0 0 6px #ffcf7a; }
+
+.house-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 28px 12px; }
+.arcade .house-sheet .house-tray button { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: none; box-shadow: none; color: #fff; text-align: center; }
+.house-tray img { width: 92px; height: 92px; object-fit: contain; }
+.house-tray b { font: 800 18px/1.1 var(--w-font); }
+.house-tray small { max-width: 17em; }
+.arcade .house-sheet .house-tray button:disabled { opacity: 1; }
+.arcade .house-sheet button[data-book] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0 auto; padding: 0 22px; border: 0; border-radius: 24px; background: rgba(255, 255, 255, 0.14); box-shadow: none; color: #fff; font: inherit; font-weight: 800; }
+.arcade .house-sheet button[data-book] svg { width: 26px; height: 26px; }
+.house-tray button:disabled > * { opacity: 0.38; }
+.house-hearts { display: flex; gap: 2px; margin-top: -8px; }
+.house-hearts svg { width: 14px; height: 14px; fill: #ffffff4a; }
+.house-hearts svg[data-on] { fill: var(--w-coral); }
+
+.house-stars { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+.house-star { width: 20px; height: 20px; fill: #ffffff40; }
+.house-star[data-on] { fill: var(--w-gold); }
+.house-won .sheet-scroll { display: grid; place-content: center; justify-items: center; min-height: 46vh; }
+.house-won .house-star { width: 84px; height: 84px; }
+.arcade .house-won p { display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font: 800 34px/1 var(--w-font); }
+.house-won p .ui-icon { width: 40px; height: 40px; }
+
+@media (max-height: 480px) {
+  .house-top { top: calc(var(--hud-top) + 8px); left: calc(var(--w-edge-l) + var(--w-map) + 20px); right: calc(var(--w-edge) + 190px); }
+  .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }
+  .house-power { right: 24px; }
+}
+.friend-sheet .house-light + .sheet-coins { margin-left: 14px; }

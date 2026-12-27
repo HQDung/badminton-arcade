@@ -1,0 +1,121 @@
+import { lead } from '../../../otherMaps'
+// The later maps beyond the gate: the flooded park at noon, the cemetery island at night and the
+// dry safari at sundown. Each is open land with what stands on it, under a sky of its own.
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { Scene } from '@babylonjs/core/scene'
+import { flagstones, rand, range } from '../../../gateShapes'
+import { boulder, lakeDuck, move } from '../../../itemShapes'
+import { otherX, layouts } from '../../../otherSide'
+import type { Thing } from '../../../otherMaps'
+import { ground, placeFlame, placeLamp } from '../../../otherShapes'
+import type { Piece } from '../../../peopleShapes'
+import { conifer, roundTree, slenderTree, tuft } from '../../../sceneryShapes'
+import { bar, pebble, spun } from '../../../itemShapes'
+import { grave, lotus, pad, stoneLamp, stupa } from '../../cemetery/rendering/cemeteryShapes'
+import { airs } from './otherAir'
+import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
+
+type Land = 3 | 4 | 5
+/** The ground, its patches, the way's stones, and the hills beyond. */
+const looks: Record<Land, { earth: string; way: readonly string[]; far: readonly string[] }> = {
+  3: { earth: '#6fa05a', way: ['#cdb98f', '#c2ae84', '#d6c49c'], far: ['#4f8a52', '#5c9a5c', '#46804c'] },
+  4: { earth: '#454f5c', way: ['#77728a', '#6d687f', '#817c94'], far: ['#2f3a4a', '#374356', '#29323f'] },
+  5: { earth: '#c9a05c', way: ['#a87f48', '#9c7442', '#b48a52'], far: ['#b07a48', '#bd8a55', '#a06c40'] },
+}
+const acacia = (): Piece[] => [
+  bar('#7a5a3c', [[0, 0, 0, 0.2], [0.14, 1.6, 0, 0.13], [-0.5, 3, 0.1, 0.07]], { sides: 9, smooth: 3 }), bar('#7a5a3c', [[0.12, 1.5, 0, 0.1], [0.8, 2.9, -0.1, 0.06]], { sides: 8 }),
+  ...([[-0.6, 3.15, 0.1, 2.3], [0.85, 3.05, -0.1, 1.9], [0.15, 3.5, 0.15, 1.7]] as const).map(([x, y, z, wide], i) => pebble(['#7f8f3e', '#8a9a44', '#98a850'][i], x, y, z, wide, 0.42, wide * 0.8, undefined, 16)),
+]
+const torii = (): Piece[] => [spun('#a8443c', [[0, 0], [0.2, 0], [0.16, 0.2], [0.14, 3.2], [0, 3.2]], 0, 0, 0, 12)]
+function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece[]; high: number } {
+  if (kind === 'rock') return { pieces: boulder(half * 2.1, half * 1.6, half * 1.8, land === 5 ? '#a98963' : '#8d9a90', i + 1), high: half * 1.6 }
+  if (kind === 'post') return { pieces: torii(), high: 3.2 }
+  if (kind === 'grave') return { pieces: move(grave('#9a93a2', '#8a8494', '#566a58', '#b8b2c4', '#8c4a48', '#d9b25a', '#5a6a7a', '#4a5666'), 0, 0, 0, 0, 0.52), high: 1.2 }
+  if (land === 5) return { pieces: acacia(), high: 3.8 }
+  return { pieces: [roundTree, slenderTree, conifer][i % 3](), high: 3.6 }
+}
+
+export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
+  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, light, pool, hides, finish } = kit
+
+  // --- the ground, the water on it and the ways across ---
+  put(() => ground(look.earth, -70, 70, -125, 45))
+  for (const { x0, x1, z0, z1 } of water) {
+    put(() => ground('#4f97a6', x0 - otherX, x1 - otherX, z0, z1), 0, 0.008)
+    for (let i = 0; i < 34; i++) {
+      const x = x0 - otherX + 1 + rand(i * 3) * (x1 - x0 - 2), z = z0 + 1 + rand(i * 5) * (z1 - z0 - 2)
+      if (Math.abs(x - 4) < 4) continue
+      put(() => i % 6 === 5 ? lakeDuck() : [...pad(i % 2 ? '#3f7f4a' : '#4c8f52'), ...(i % 4 ? [] : lotus('#f2a7c3', '#f8cdd9', '#e8c35a'))], x, i % 6 === 5 ? 0.05 : 0.012, z, rand(i) * 6, i % 6 === 5 ? 1 : 0.55)
+    }
+    // Stones along the bank, but where a way goes in.
+    for (let x = x0 - otherX; x <= x1 - otherX; x += 2.2) for (const z of [z0, z1]) if (Math.abs(x - 4) > 4) put(() => boulder(1, 0.4, 0.8, '#8d9a90', Math.round(x + z)), x, 0, z)
+  }
+  yield
+  for (const [w, way] of ways.entries()) {
+    for (let i = 1; i < way.length - 1; i++) {
+      const a = way[i - 1], b = way[i], long = Math.hypot(b.x - a.x, b.z - a.z), mid = (a.z + b.z) / 2
+      // The way through the lake is waded, not paved.
+      if (water.some((r) => (a.x + b.x) / 2 > r.x0 && (a.x + b.x) / 2 < r.x1 && mid > r.z0 && mid < r.z1)) continue
+      put(() => flagstones(-1.6, 1.6, -0.3, long + 0.3, look.way as string[], 1.1, 0.03), a.x - otherX, 0.014 + w * 0.002 + i * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
+    }
+    yield
+  }
+  // Each way runs on out to the edge of the ground.
+  for (const [i, way] of ways.entries()) {
+    const a = lead(way), b = way[0], long = Math.hypot(b.x - a.x, b.z - a.z)
+    put(() => flagstones(-2.2, 2.2, -0.3, long + 0.3, look.way as string[], 1.3, 0.03), a.x - otherX, 0.012 + i * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
+    yield
+  }
+  finish(`land${map} ground`)
+
+  // --- what stands on it ---
+  for (const [i, thing] of things.entries()) {
+    const { pieces, high } = standing(map, thing, i), x = thing.x - otherX, wide = thing.kind === 'tree' ? 1.5 : thing.half + 0.3
+    put(() => pieces, x, 0, thing.z, thing.kind === 'grave' ? (x < 0 ? 0.25 : -0.25) : rand(i) * 6)
+    hides(x - wide, 0, thing.z - wide, x + wide, high, thing.z + wide)
+    if (i % 6 === 5) yield
+  }
+  // Grass, and whatever grows low.
+  for (let i = 0; i < 150; i++) {
+    const x = -37 + rand(i * 7) * 74, z = -77 + rand(i * 11) * 75
+    if (water.some((r) => x + otherX > r.x0 && x + otherX < r.x1 && z > r.z0 && z < r.z1)) continue
+    put(() => tuft(map === 5 ? ['#d6b45c', '#b8923f', '#e6c878'] : map === 4 ? ['#5d7468', '#48604f', '#728a78'] : ['#94b94e', '#58873c', '#c6cf63']), x, 0, z, rand(i) * 6, 1.3 + rand(i * 2))
+    if (i % 30 === 29) yield
+  }
+  for (const [i, { x, z }] of stones.entries()) {
+    const lantern = stoneLamp('#9a95a6', '#b6b1c0', '#4a4656')
+    put(() => [...lantern.stone, ...lantern.glow], x - otherX, 0, z, i)
+    hides(x - otherX - 0.6, 0, z - 0.6, x - otherX + 0.6, 2, z + 0.6)
+  }
+  if (map === 4) {
+    put(() => stupa(5, '#a86a54', '#566a58', '#9a95a6', '#e2cda4', '#5a6a7a', '#d9b25a', '#2a2438'), -13, 0, 5, 0, 2)
+    put(() => stupa(4, '#a86a54', '#566a58', '#9a95a6', '#e2cda4', '#5a6a7a', '#d9b25a', '#2a2438'), 13, 0, 5, 0, 1.6)
+    put(() => [bar('#a8443c', [[-4.2, 3.2, 0, 0.16], [4.2, 3.2, 0, 0.16]], { sides: 8 }), bar('#8c3a34', [[-3.9, 2.6, 0, 0.1], [3.9, 2.6, 0, 0.1]], { sides: 8 })], 0, 0, -36)
+  }
+  for (const { lamp } of areas) {
+    const x = lamp.x - otherX
+    put(placeLamp, x, 0.03, lamp.z)
+    light(placeFlame, x, 0.03, lamp.z)
+    pool(x, lamp.z, 11, map === 4 ? 0.09 : 0.05)
+    hides(x - 0.4, 0, lamp.z - 0.4, x + 0.4, 2.9, lamp.z + 0.4)
+  }
+  // The camp where one wakes: a pale tent.
+  if (map === 5) put(() => [spun('#efe3c6', [[0, 0], [1.6, 0], [0.12, 2], [0, 2.05]], 0, 0, 0, 10), bar('#7a5a3c', [[0, 1.9, 0, 0.04], [0, 2.4, 0, 0.03]], { sides: 6 })], bed.x - otherX + 6, 0, 0.6)
+  finish(`land${map} things`)
+  yield
+
+  // --- the land's edge: hills, and a belt of growth before them ---
+  for (let i = 0; i < 46; i++) {
+    const a = i / 46 * Math.PI * 2, x = Math.sin(a) * (54 + rand(i) * 8), z = -38 + Math.cos(a) * (62 + rand(i * 2) * 8)
+    put(() => [pebble(look.far[i % 3], 0, 0, 0, 16, 5 + rand(i * 3) * 6, 14, undefined, 14)], x, 0, z, a)
+    put(() => map === 5 ? acacia() : [roundTree, slenderTree, conifer][i % 3](), x * 0.82, 0, -38 + (z + 38) * 0.82, a, 1.3)
+    if (i % 8 === 7) yield
+  }
+  finish(`land${map} beyond`)
+  yield
+  const burning = kit.lights()
+  yield
+  const sky = skyMesh(scene, geometry, `land${map} sky`, airs[map].sky)
+  kit.meshes.push(sky)
+  return { root, meshes: kit.meshes, sky, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
+}
