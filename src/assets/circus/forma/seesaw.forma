@@ -1,0 +1,36 @@
+# "seesaw" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+board_c98d58_0 = box(3.022,0.27,0.085) | bevel(all, 0.017) | move(0,0.135,0.013) | move(0,0,0)
+board_c98d58_1 = box(3.022,0.27,0.085) | bevel(all, 0.017) | move(0,-0.135,0.013) | move(0.005,0.003,0.008)
+board_c98d58 = board_c98d58_0 | add(board_c98d58_1)
+  | mat("board #c98d58", color=(0.788,0.553,0.345), metallic=0, roughness=0.9)
+board_b57647_0 = box(3.022,0.18,0.085) | bevel(all, 0.017) | move(0,0,0.013) | move(0.002,0.005,0.007)
+board_b57647 = board_b57647_0
+  | mat("board #b57647", color=(0.71,0.463,0.278), metallic=0, roughness=0.9)
+board_c8503f_0 = sphere(1, segs=14) | scale(0.222,0.222,0.026) | move(-1.25,0,0.038) | move(0.005,0.001,0.006)
+board_c8503f = board_c8503f_0
+  | mat("board #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+board_e7b04e_0 = sphere(1, segs=11) | scale(0.233,0.233,0.03) | move(-1.25,0,0.022) | move(0.007,0.006,0.005)
+board_e7b04e_1 = box(0.07,0.552,0.06) | move(-0.62,0,0.034) | move(0.004,0,0.005)
+board_e7b04e_2 = sphere(1, segs=13) | scale(0.233,0.233,0.03) | move(1.25,0,0.022) | move(0.001,0.003,0.004)
+board_e7b04e_3 = box(0.07,0.552,0.06) | move(0.62,0,0.034) | move(0.007,0.005,0.004)
+board_e7b04e_4 = box(0.072,0.682,0.071) | bevel(all, 0.014) | move(0,0,0) | move(0.004,0.008,0.004)
+board_e7b04e = board_e7b04e_0 | add(board_e7b04e_1) | add(board_e7b04e_2) | add(board_e7b04e_3) | add(board_e7b04e_4)
+  | mat("board #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+board_2f9c95_0 = sphere(1, segs=12) | scale(0.222,0.222,0.026) | move(1.25,0,0.038) | move(0.001,0.002,0.004)
+board_2f9c95 = board_2f9c95_0
+  | mat("board #2f9c95", color=(0.184,0.612,0.584), metallic=0, roughness=0.9)
+stand_c8503f_0 = sphere(1, segs=13) | scale(0.44,0.44,0.025) | move(3,0,0.025) | move(0.004,0.007,0.003)
+stand_c8503f = stand_c8503f_0
+  | mat("stand #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+stand_e7b04e_0 = sphere(1, segs=14) | scale(0.437,0.437,0.03) | move(3,0,0.045) | move(0.006,0.004,0.001)
+stand_e7b04e_1 = sphere(1, segs=11) | scale(0.059,0.025,0.06) | move(3,0.33,0.42) | move(0.003,0.006,0.001)
+stand_e7b04e_2 = sphere(1, segs=12) | scale(0.059,0.025,0.06) | move(3,-0.33,0.42) | move(0,0.001,0.001)
+stand_e7b04e = stand_e7b04e_0 | add(stand_e7b04e_1) | add(stand_e7b04e_2)
+  | mat("stand #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+stand_f6ead2_0 = tube([(2.731,0.217,0.11), (2.906,0.282,0.356), (3.073,0.286,0.368), (3.269,0.217,0.111)], r=0.071, segs=7) | move(0,0,0)
+stand_f6ead2_1 = tube([(2.731,-0.217,0.11), (2.906,-0.282,0.356), (3.073,-0.286,0.368), (3.269,-0.217,0.111)], r=0.071, segs=8) | move(0.005,0.003,0)
+stand_f6ead2 = stand_f6ead2_0 | add(stand_f6ead2_1)
+  | mat("stand #f6ead2", color=(0.965,0.918,0.824), metallic=0, roughness=0.9)
+model = board_c98d58 | add(board_b57647) | add(board_c8503f) | add(board_e7b04e) | add(board_2f9c95) | add(stand_c8503f) | add(stand_e7b04e) | add(stand_f6ead2)

@@ -1,0 +1,19 @@
+# "shoe" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+shoe_c8503f_0 = tube([(0,0.22,0.002), (0,0.091,0.008), (0,-0.027,0.001), (0,-0.172,0)], r=0.048, segs=8) | move(0,0,0)
+shoe_c8503f = shoe_c8503f_0
+  | mat("shoe #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+shoe_fff3dc_0 = box(0.172,0.432,0.041) | move(0,0.01,-0.051) | move(0.002,0.005,0.007)
+shoe_fff3dc = shoe_fff3dc_0
+  | mat("shoe #fff3dc", color=(1,0.953,0.863), metallic=0, roughness=0.9)
+shoe_9c3e31_0 = box(0.104,0.108,0.087) | bevel(all, 0.017) | move(0,-0.121,0.065) | move(0.005,0.001,0.006)
+shoe_9c3e31 = shoe_9c3e31_0
+  | mat("shoe #9c3e31", color=(0.612,0.243,0.192), metallic=0, roughness=0.9)
+shoe_e7b04e_0 = sphere(1, segs=11) | scale(0.061,0.06,0.03) | move(0,-0.125,0.105) | move(0.007,0.006,0.005)
+shoe_e7b04e_1 = tube([(-0.077,-0.02,0.077), (-0.052,-0.02,0.095), (-0.023,-0.025,0.089), (0.005,-0.031,0.072)], r=0.02, segs=8) | move(0.004,0,0.005)
+shoe_e7b04e_2 = tube([(-0.005,-0.031,0.072), (0.023,-0.025,0.089), (0.052,-0.02,0.095), (0.077,-0.02,0.077)], r=0.02, segs=9) | move(0.001,0.003,0.004)
+shoe_e7b04e_3 = box(0.03,0.06,0.06) | move(0,-0.028,0.078) | move(0.007,0.005,0.004)
+shoe_e7b04e = shoe_e7b04e_0 | add(shoe_e7b04e_1) | add(shoe_e7b04e_2) | add(shoe_e7b04e_3)
+  | mat("shoe #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+model = shoe_c8503f | add(shoe_fff3dc) | add(shoe_9c3e31) | add(shoe_e7b04e)

@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.23999999463558197,
+      -0.018850743770599365,
+      -0.24699999392032623
+    ],
+    "max": [
+      3.2006661891937256,
+      0.906000018119812,
+      0.23999999463558197
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 620,
+  "materials": [
+    {
+      "name": "stand #4a3f5c",
+      "color": [
+        0.29,
+        0.247,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stand #6a5a80",
+      "color": [
+        0.416,
+        0.353,
+        0.502
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stand #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stand #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "flame #f2703a",
+      "color": [
+        0.949,
+        0.439,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "flame #e85c36",
+      "color": [
+        0.91,
+        0.361,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "flame #ec6638",
+      "color": [
+        0.925,
+        0.4,
+        0.22
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "flame #ffc04a",
+      "color": [
+        1,
+        0.753,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "flame #fff0b8",
+      "color": [
+        1,
+        0.941,
+        0.722
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

@@ -1,0 +1,71 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.5450000166893005,
+      0.003000000026077032,
+      -0.45031440258026123
+    ],
+    "max": [
+      0.5519999861717224,
+      1.2059999704360962,
+      0.4173387289047241
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1926,
+  "materials": [
+    {
+      "name": "armchair #933655",
+      "color": [
+        0.576,
+        0.212,
+        0.333
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "armchair #b8446a",
+      "color": [
+        0.722,
+        0.267,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "armchair #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}
