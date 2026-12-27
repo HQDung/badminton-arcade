@@ -86,7 +86,7 @@ export const deadTrees: readonly Point[] = [-1, 1].flatMap((s) => ([[21.4, -57.4
 export type Area = { id: 'hall' | 'left' | 'right'; lamp: Point; land: readonly Rect[] }
 const land0 = (x0: number, x1: number, z0: number, z1: number): Rect => ({ x0: X + x0, x1: X + x1, z0, z1 })
 export let areas: readonly Area[] = ([['hall', 0, -5, 5], ['left', 1, -30, -5], ['right', 2, 5, 30]] as const)
-  .map(([id, lane, x0, x1]): Area => ({ id, lamp: { x: X + lanes[lane] - 2.4, z: -10.6 }, land: [land0(x0, x1, -62, -6)] }))
+  .map(([id, lane, x0, x1]): Area => ({ id, lamp: { x: X + lanes[lane], z: lane ? -10.6 : -13 }, land: [land0(x0, x1, -62, -6)] }))
 /** Which of them a point lies in, or -1. Runs every frame. */
 export function areaAt(x: number, z: number, among = areas): number {
   for (let i = 0; i < among.length; i++) {
@@ -109,7 +109,7 @@ const emptyHouseBox = ({ x, z, yaw }: Point & { yaw: number }): Rect => {
 const strip = ({ x, z, long, turned }: { x: number; z: number; long: number; turned: boolean }, half: number): Rect => around(x - X, z, turned ? half : long / 2, turned ? long / 2 : half)
 const spot = (half: number) => ({ x, z }: Point) => around(x - X, z, half, half)
 export let otherSolids: readonly Rect[] = [
-  ...gateBlocks(otherGate, -1), ...houseWalls, ...Object.values(furniture), ...porchColumns.map(spot(0.36)), ...hallColumns.map(spot(0.4)), ...areas.map(({ lamp }) => spot(0.3)(lamp)),
+  ...gateBlocks(otherGate, -1), ...houseWalls, ...Object.values(furniture), ...porchColumns.map(spot(0.36)), ...hallColumns.map(spot(0.4)),
   ...gardenWalls.map((wall) => strip(wall, 0.24)), ...hedges.map((row) => strip(row, 0.4)), ...flowerBeds.map((bed) => strip(bed, 0.55)), spot(2.2)(gardenFountain),
   ...benches.map(({ x, z, yaw }) => Math.abs(Math.sin(yaw)) > 0.5 ? around(x - X, z, 0.35, 0.85) : around(x - X, z, 0.85, 0.35)),
   ...gardenLamps.map(spot(0.2)), ...streetLamps.map(spot(0.2)), ...deadTrees.map(spot(0.3)), ...emptyHouses.map(emptyHouseBox),
@@ -159,9 +159,9 @@ export const lanternStrings: readonly { from: Point; to: Point }[] = [
   { from: { x: X - 14, z: -30 }, to: { x: X + 14, z: -30 } }, { from: { x: X - 5, z: -9 }, to: { x: X + 14, z: -16 } }, { from: { x: X - 20, z: -24 }, to: { x: X - 20, z: -10 } },
 ]
 const junction = [[0, -24], [0, -14], [0, -7], [0, -2.6], [0, -0.2]] as const
-const lampSpots = [[-7.6, -41], [7.6, -41], [-9, -21.6]] as const
+const lampSpots = [[-9.1, -39], [9.1, -39], [-9.6, -14]] as const
 const mapTwo = {
-  solids: [...gateBlocks(otherGate, -1), ...shops, cart, ...lampSpots.map(([dx, z]) => around(dx, z, 0.3, 0.3)), ...phoThings.map(({ x, z, half }) => around(x - X, z, half, half))] as readonly Rect[],
+  solids: [...gateBlocks(otherGate, -1), ...shops, cart, ...phoThings.map(({ x, z, half }) => around(x - X, z, half, half))] as readonly Rect[],
   ways: [
     way([[-10, -75], [-10, -60], [-10, -44], [-8, -34], ...junction]),
     way([[10, -75], [10, -60], [10, -44], [8, -34], ...junction]),

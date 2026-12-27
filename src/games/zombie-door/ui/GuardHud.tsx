@@ -3,7 +3,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
-import { plantFriend, type ParkPlantId } from '../../../friends'
+import { plantFriend, type FriendsSave, type ParkPlantId } from '../../../friends'
+import { FriendBook } from '../../../FriendBook'
 import type { Copy, Locale } from '../../../i18n'
 import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
@@ -34,12 +35,14 @@ export type GuardHudProps = {
   onPick: (id: ParkPlantId) => void
   onDrop: () => void
   onPanel: (panel: HousePanel) => void
-  onBook: () => void
+  /** Who has been befriended: once the book is open, it and the tray are one screen. */
+  mine: FriendsSave
+  onGo: (place: 'park', plant?: ParkPlantId) => void
   onLevel: (level: number) => void
   onPark: () => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, onBook, onLevel, onPark }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
   const copy = text.house, close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
@@ -57,11 +60,12 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         )}
         {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onDrop={onDrop} onPanel={onPanel} />}
       </>}
-      {panel === 'friends' && (
-        <Sheet open onClose={close} className="house-sheet" title={text.house.friends} closeLabel={copy.close} badge={<span className="house-light"><Light />{view.light}</span>}
-          footer={<button type="button" data-book aria-haspopup="dialog" onClick={onBook}><Art kind="book" />{text.friends.title}</button>}>
-          <Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} />
-        </Sheet>
+      {panel === 'friends' && (mine.open
+        ? <FriendBook save={mine} locale={locale} text={text} onClose={close} onGo={onGo} badge={<span className="house-light"><Light />{view.light}</span>}
+            tray={<div className="house-sheet"><Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} /></div>} />
+        : <Sheet open onClose={close} className="house-sheet" title={text.house.friends} closeLabel={copy.close} badge={<span className="house-light"><Light />{view.light}</span>}>
+            <Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} />
+          </Sheet>
       )}
       {panel === 'levels' && (
         <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} />

@@ -43,7 +43,7 @@ import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
-import { chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant, type ParkPlantId } from './friends'
+import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
@@ -99,7 +99,7 @@ import {
   type RaceRecordSummary,
 } from './games/wheelchair-race'
 import type { RaceResult } from './city'
-import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { parkPlan, cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { gateArrival, type GateSpot } from './gateLayout'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
@@ -2373,12 +2373,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  function goToPlace(place: CityStop | 'gate') {
+  function goToPlace(place: CityStop | 'gate', plant?: ParkPlantId) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
     if (place === 'nghia-trang' && cityStop === place) return
-    const target = place === 'gate' ? gateArrival : cityArrival(place)
+    // A plant is run to right up to the front of its bed.
+    const bed = plant && parkPlan.beds[plant]
+    const target = bed ? { x: bed.x, z: bed.z - bed.rz - 0.9 } : place === 'gate' ? gateArrival : cityArrival(place)
     const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
@@ -2463,7 +2465,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.unlockAudio()
     const did = controller.current?.guardDo()
     if (did === 'table') showHousePanel('levels')
-    else if (did === 'book') setFriendsOpen(true)
+    else if (did === 'book') showHousePanel('friends')
   }
 
   function showHousePanel(panel: HousePanel) {
@@ -2945,7 +2947,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} onBook={() => { showHousePanel(null); setFriendsOpen(true) }}
+              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, plant) => { showHousePanel(null); goToPlace(place, plant) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
         )}
@@ -3359,7 +3361,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'friends' && (
         <LazyChunk load={loadFriendBook} text={text} onDismiss={() => setFriendsOpen(false)}>
           {(Book) => <Book save={friends} locale={locale} text={text} onClose={() => setFriendsOpen(false)}
-            onGo={(place) => { setFriendsOpen(false); goToPlace(place) }} />}
+            onGo={(place, plant) => { setFriendsOpen(false); goToPlace(place, plant) }} />}
         </LazyChunk>
       )}
     </main>

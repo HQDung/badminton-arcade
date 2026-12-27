@@ -69,13 +69,21 @@ it('leads the way only to the park for now', async () => {
   await show({ ...one, chapter: 2 })
   await click('[data-friend="plant:sen"]')
   await click('[data-way]')
-  expect(onGo).toHaveBeenCalledWith('park')
+  expect(onGo).toHaveBeenCalledWith('park', 'sen')
   await click('.sheet-back')
   await click('[data-friend="plant:acacia"]')
   expect(host.querySelector('[data-way]')).toBeNull()
   await click('.sheet-back')
   await click('[data-friend="animal:voi"]')
   expect(host.querySelector('[data-way]')).toBeNull()
+  // What cannot be collected yet says so instead.
+  expect(host.textContent).toContain(copyFor.vi.friends.notYet)
+})
+
+it('carries whatever it is given above the friends, as the tray beyond the gate', async () => {
+  await act(async () => root.render(<FriendBook save={one} locale="vi" text={copyFor.vi} onGo={onGo} onClose={onClose} tray={<i data-tray />} />))
+  expect(host.querySelector('[data-tray]')).not.toBeNull()
+  expect(host.querySelector('[data-friend="plant:ot"]')).not.toBeNull()
 })
 
 it('shows who has just opened as shadows, then where to find them on the map', async () => {

@@ -110,7 +110,10 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
     bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
     keep: ring('keep', '#ff5a47', 1, 0.9),
-    shield: layer('shield', shield, 1),
+    shield: layer('shield', shield, 4),
+    // What marks a lamp as something to hold: a ring at its foot and a column of light over it.
+    beacon: ring('beacon', '#ffd45c', 3, 0.95),
+    beam: ((made) => { made.mesh.visibility = 0.2; return made })(glowing('beam', [bar('#ffffff', [[0, 0, 0, 0.55], [0, 6, 0, 0.3]], { sides: 20, smooth: 0 })], 3, '#ffe27a')),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
     pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),
     drop: each(glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 3 * startPosts + 1, '#ffd45c'), 3, 1),

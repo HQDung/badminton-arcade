@@ -52,7 +52,7 @@ it('stays few in number, all of it over there', () => {
   expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(28)
   stage.setEnabled(false)
   // Each of the six places has lights and pools of its own, so that it can go dark.
-  expect(own().length).toBeLessThan(100)
+  expect(own().length).toBeLessThan(102)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
@@ -249,4 +249,15 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   }
   expect([on('other house'), on('pho street'), on('pho lights 2')]).toEqual([true, false, false])
   expect(drawn('guard broth')).toBe(0)
+})
+
+it('marks every lamp that is to be held, until it goes out', () => {
+  stage.setEnabled(true)
+  const g = createGuard(levels[0], everyone), marks = () => [drawn('guard beacon'), drawn('guard beam'), drawn('guard shield')]
+  draw(g)
+  // A ring and a column of light at each lamp, a shield over each and one over the gate.
+  expect(marks()).toEqual([3, 3, 4])
+  g.areas[1].hold = 0
+  draw(g)
+  expect(marks()).toEqual([2, 2, 3])
 })

@@ -34,8 +34,6 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   for (const [x0, x1, z0, z1] of [[-38, 38, -78, -40], [-38, 38, -40, -10], [-38, 38, -10, 1.8]]) {
     for (let z = z0; z < z1; z += 8) { put(() => flagstones(x0, x1, z, Math.min(z1, z + 8), warm, 1.5, 0.05), 0, -0.012); yield }
   }
-  // The street across the bottom, as before the house.
-  for (let x = -38; x < 38; x += 8) { put(() => flagstones(x, Math.min(38, x + 8), -73, -67, dark, 1.3, 0.03), 0, 0.001); yield }
   const drawn = new Set<string>()
   for (const way of ways) for (let i = 1; i < way.length - 2; i++) {
     const a = way[i - 1], b = way[i], long = Math.hypot(b.x - a.x, b.z - a.z), key = `${a.x} ${a.z} ${b.x} ${b.z}`

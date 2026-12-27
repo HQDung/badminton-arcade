@@ -140,13 +140,14 @@ describe('a seat worth holding', () => {
     for (const x of [-10, 0, 10]) expect(houseCeiling(otherX + x)).toBeGreaterThan(6)
   })
 
-  it('has a lane to hold for each way, with its lamp by the gate', () => {
+  it('has a lane to hold for each way, with its lamp on it, in the garden', () => {
     expect(areas.map(({ id }) => id)).toEqual(['hall', 'left', 'right'])
     areas.forEach(({ lamp }, i) => {
       expect(areaAt(lamp.x, lamp.z)).toBe(i)
       expect(lamp.z).toBeGreaterThan(house.outer.z1)
-      // One can stand beside it.
-      expect(otherSolids.some((r) => apart({ x: lamp.x, z: lamp.z }, r) === 0)).toBe(true)
+      // It stands in the middle of its way, and blocks nobody.
+      expect(otherSolids.some((r) => apart({ x: lamp.x, z: lamp.z }, r) === 0)).toBe(false)
+      expect(ways[i].some((at) => at.x === lamp.x)).toBe(true)
     })
     expect(areaAt(otherGate.x, -3)).toBe(-1)
     expect(areaAt(otherX, -70)).toBe(-1)

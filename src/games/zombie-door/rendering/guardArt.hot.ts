@@ -3,7 +3,7 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { ParkPlantId } from '../../../friends'
-import { brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
+import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
 import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -19,7 +19,7 @@ export type GuardArt = {
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
-  keep: Layer; shield: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  keep: Layer; shield: Layer; beacon: Layer; beam: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -249,6 +249,13 @@ function drawSigns(art: GuardArt, g: Guard) {
   // The shield turns towards whoever walks about, so it is never seen edge on.
   const face = Math.atan2(g.me.x - gx, g.me.z - gz + shieldOut), size = 1.7 * beat
   put(art.shield, gx, gy + shieldHigh, gz - shieldOut, face, 0, 0, size)
+  for (let i = 0; i < g.areas.length; i++) {
+    if (g.areas[i].hold <= 0) continue
+    const { x, z } = areas[i].lamp, y = otherGround(x, z), pulse = g.areas[i].hurt < 1.5 ? 1 + Math.sin(t * 16) * 0.2 : 1
+    put(art.beacon, x, y + 0.1, z, 0, 0, 0, 1.7 * pulse)
+    put(art.beam, x, y, z, 0, 0, 0, pulse)
+    put(art.shield, x, y + 4, z, Math.atan2(g.me.x - x, g.me.z - z), 0, 0, 0.9 * pulse)
+  }
   if (g.phase !== 'calm' && g.sent < g.level.waves[g.wave].size) {
     for (let i = 0; i < g.level.ways.length; i++) {
       const at = ways[g.level.ways[i]][1]

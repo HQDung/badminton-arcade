@@ -97,3 +97,4 @@
   .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }
   .house-power { right: 24px; }
 }
+.friend-sheet .house-light + .sheet-coins { margin-left: 14px; }

@@ -1,3 +1,4 @@
+import { emptyFriends, openHearts } from '../../../friends'
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { act } from 'react'
@@ -11,7 +12,7 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onBook: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
   act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
@@ -26,7 +27,7 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const show = (more: Partial<GuardHudProps> = {}) => act(async () => root.render(
-  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud panel={null} door={{ stars: [2], posts: [] }} won={null} {...on} {...more} />,
+  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
 ))
 const set = (more: Partial<GuardView>) => act(async () => store.set({ ...calm, ...more }))
 const one = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!
@@ -193,12 +194,13 @@ it('has no frames, and nothing too small for a thumb', () => {
   for (const [, size] of css.matchAll(/button(?:\[[^\]]*\])*\s*\{[^}]*?[ ;](?:min-)?height:\s*([1-9]\d*)px/g)) expect(Number(size)).toBeGreaterThanOrEqual(44)
 })
 
-it('leads from the friends at hand to the whole book, to see who is still missing', async () => {
+it('shows the friends at hand and the whole book on one screen, once the book is open', async () => {
+  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  expect(host.ownerDocument.querySelector('[data-pick]')).not.toBeNull()
+  expect(host.ownerDocument.querySelector('[data-friend][data-missing]')).not.toBeNull()
+  expect(host.ownerDocument.querySelectorAll('dialog')).toHaveLength(1)
   await show({ panel: 'friends' })
-  const book = host.ownerDocument.querySelector<HTMLButtonElement>('[data-book]')!
-  expect(book.textContent).toContain(copyFor.vi.friends.title)
-  await act(async () => book.click())
-  expect(on.onBook).toHaveBeenCalledTimes(1)
+  expect(host.ownerDocument.querySelector('[data-friend]')).toBeNull()
 })
 
 // Xu buys nothing over there, so its place at the top right is the light's.

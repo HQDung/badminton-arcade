@@ -82,6 +82,8 @@ const en = {
     count: (n: number, all: number) => `${n} of ${all} friends`,
     unknown: 'Not a friend yet',
     way: 'Show the way',
+      run: 'Run there',
+      notYet: 'Cannot be collected in the game yet.',
     locked: (level: number) => `Beat level ${level} to open`,
     chapter: (n: number) => `Stage ${n}`,
     opened: (n: number) => `Stage ${n} is open`,

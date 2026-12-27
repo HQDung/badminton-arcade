@@ -37,6 +37,8 @@ export const vi: Copy = {
     count: (n: number, all: number) => `Có ${n} trên ${all} bạn`,
     unknown: 'Chưa thu phục',
     way: 'Chỉ đường',
+      run: 'Chạy tới đó',
+      notYet: 'Game chưa mở thu phục bạn này.',
       locked: (level: number) => `Qua level ${level} để mở`,
       chapter: (n: number) => `Chặng ${n}`,
       opened: (n: number) => `Chặng ${n} đã mở`,
