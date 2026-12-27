@@ -75,7 +75,7 @@ export const vi: Copy = {
     play: 'Chơi',
     locked: 'chưa mở',
     stars: (n: number) => `${n} trên 3 sao`,
-    lamps: (n: number) => `Còn ${n} đèn sáng`,
+    lamps: (n: number) => `Còn ${n} chỗ giữ được`,
     light: (n: number) => `Ánh sáng: ${n}`,
     seed: (name: string, cost: number) => `Đặt ${name}, ${cost} ánh sáng`,
   },

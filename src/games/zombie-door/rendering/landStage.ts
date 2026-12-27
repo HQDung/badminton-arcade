@@ -7,12 +7,13 @@ import { flagstones, rand, range } from '../../../gateShapes'
 import { boulder, lakeDuck, move } from '../../../itemShapes'
 import { otherX, layouts } from '../../../otherSide'
 import type { Thing } from '../../../otherMaps'
-import { ground, placeFlame, placeLamp } from '../../../otherShapes'
+import { ground } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { conifer, roundTree, slenderTree, tuft } from '../../../sceneryShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
 import { classroom, fruitBoat, schoolFlag, windmill } from '../../../laterShapes'
 import { grave, lotus, pad, stoneLamp, stupa } from '../../cemetery/rendering/cemeteryShapes'
+import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
 
@@ -44,7 +45,7 @@ function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece
 }
 
 export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
-  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, light, pool, hides, finish } = kit
+  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, guard, light, pool, hides, finish } = kit
 
   // --- the ground, the water on it and the ways across ---
   put(() => ground(look.earth, -70, 70, -125, 45))
@@ -108,10 +109,8 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   }
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    put(placeLamp, x, 0.03, lamp.z)
-    light(placeFlame, x, 0.03, lamp.z)
+    guard(guardThings[map], x, lamp.z)
     pool(x, lamp.z, 11, map === 4 ? 0.09 : 0.05)
-    hides(x - 0.4, 0, lamp.z - 0.4, x + 0.4, 2.9, lamp.z + 0.4)
   }
   // The camp where one wakes: a pale tent.
   if (map === 5) put(() => [spun('#efe3c6', [[0, 0], [1.6, 0], [0.12, 2], [0, 2.05]], 0, 0, 0, 10), bar('#7a5a3c', [[0, 1.9, 0, 0.04], [0, 2.4, 0, 0.03]], { sides: 6 })], bed.x - otherX + 6, 0, 0.6)

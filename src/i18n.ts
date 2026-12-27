@@ -120,7 +120,7 @@ const en = {
     play: 'Play',
     locked: 'not open yet',
     stars: (n: number) => n === 1 ? '1 star out of 3' : `${n} stars out of 3`,
-    lamps: (n: number) => n === 1 ? '1 lamp still lit' : `${n} lamps still lit`,
+    lamps: (n: number) => n === 1 ? '1 place still held' : `${n} places still held`,
     light: (n: number) => `Light: ${n}`,
     seed: (name: string, cost: number) => `Place ${name}, ${cost} light`,
   },

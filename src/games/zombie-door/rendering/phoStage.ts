@@ -6,11 +6,12 @@ import { cottage, crate, planter } from '../../../cityShapes'
 import { flagstones, range } from '../../../gateShapes'
 import { move, parasol, pottedPlant, scooter, steam, stool } from '../../../itemShapes'
 import { brothFlood, cart, lanternStrings, layouts, otherX, phoThings, shopRows, type PhoThing } from '../../../otherSide'
-import { ground, placeFlame, placeLamp } from '../../../otherShapes'
+import { ground } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { lanternString, phoCart, phoTable, shopHigh, shopHouse } from '../../../phoShapes'
 import { bicycle } from '../../../sceneryShapes'
 import { adoptThings } from '../../../seeThrough'
+import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
 
@@ -26,7 +27,7 @@ const things: Record<PhoThing['kind'], { make: (n: number) => Piece[]; high: num
 }
 
 export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
-  const { areas, ways } = layouts[2], kit = makeKit(scene, geometry, root, areas, 'pho', true), { put, light, pool, hides, finish, keep } = kit
+  const { areas, ways } = layouts[2], kit = makeKit(scene, geometry, root, areas, 'pho', true), { put, guard, light, pool, hides, finish, keep } = kit
 
   // --- the ground: warm paving, and dark flags along the ways they take ---
   put(() => ground('#a68a6c', -60, 60, -120, 40))
@@ -71,10 +72,8 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   // --- what stands in the street ---
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    put(placeLamp, x, 0.03, lamp.z)
-    light(placeFlame, x, 0.03, lamp.z)
+    guard(guardThings[2], x, lamp.z)
     pool(x, lamp.z, 11, 0.055)
-    hides(x - 0.4, 0, lamp.z - 0.4, x + 0.4, 2.9, lamp.z + 0.4)
   }
   phoThings.forEach(({ kind, x, z, yaw, half }, i) => {
     const { make, high } = things[kind], wide = kind === 'parasol' ? 1.4 : half + 0.3

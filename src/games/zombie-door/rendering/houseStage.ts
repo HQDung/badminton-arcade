@@ -9,12 +9,13 @@ import { bookShelf, flagstones, oldLamp, oldLampLight, plankDeck, rand, range } 
 import { bar, move, spun } from '../../../itemShapes'
 import { benches, deadTrees, emptyHouses, flowerBeds, furniture, gardenFountain, gardenLamps, gardenWalls, hallColumns, hedges, house, houseCeiling, lanes, layouts, otherGate, otherX, porch, porchColumns, streetLamps, walls } from '../../../otherSide'
 import {
-  bed, boards, bulb, candleFlames, ceiling, chandelier, chimney, deadTree, floorBoards, flowerBed, gardenWall, ground, longTable, mapTable, placeFlame, placeLamp, porchFrame, rug, steps, tuft, wall, wardrobe, wildHedge, windowBars, windowGlass,
+  bed, boards, bulb, candleFlames, ceiling, chandelier, chimney, deadTree, floorBoards, flowerBed, gardenWall, ground, longTable, mapTable, porchFrame, rug, steps, tuft, wall, wardrobe, wildHedge, windowBars, windowGlass,
 } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { placed } from '../../../roundShapes'
 import { hipRoof } from '../../../sceneryShapes'
 import { adoptThings, refreshThings } from '../../../seeThrough'
+import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, poolMesh, skyMesh, type Geometry, type Raised } from './stageKit'
 
@@ -23,7 +24,7 @@ const middle = (outer.z0 + outer.z1) / 2
 
 export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
   const { areas } = layouts[1]
-  const { put, of, light, pool, hides, finish, keep, meshes, lights } = makeKit(scene, geometry, root, layouts[1].areas, 'other')
+  const { put, guard, of, light, pool, hides, finish, keep, meshes, lights } = makeKit(scene, geometry, root, layouts[1].areas, 'other')
 
   // --- the ground, the street and the paths ---
   put(() => ground('#4d5a4c', -130, 130, -150, 50))
@@ -133,10 +134,8 @@ export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNo
   // The lantern of each place, that is put out when it is lost.
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    put(placeLamp, x, 0.03, lamp.z)
-    light(placeFlame, x, 0.03, lamp.z)
+    guard(guardThings[1], x, lamp.z)
     pool(x, lamp.z, 11, Math.abs(x) < wide && lamp.z > outer.z0 ? 0.095 : 0.05)
-    hides(x - 0.4, 0, lamp.z - 0.4, x + 0.4, 2.9, lamp.z + 0.4)
   }
   // Light falls out of the windows and the doors.
   for (const [x, z] of [[-10, -31.4], [10, -31.4], [-16.6, -26], [16.6, -26], [-16.6, -18], [16.6, -18], [-10, -12.6], [10, -12.6], [0, -12.4]]) pool(x, z, 6.4)

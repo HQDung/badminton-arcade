@@ -19,7 +19,7 @@ export type GuardArt = {
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
-  keep: Layer; beacon: Layer; beam: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  keep: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -244,9 +244,10 @@ function drawSigns(art: GuardArt, g: Guard) {
   put(art.keep, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (struck ? beat : 1))
   for (let i = 0; i < g.areas.length; i++) {
     if (g.areas[i].hold <= 0) continue
-    const { x, z } = areas[i].lamp, y = otherGround(x, z), pulse = g.areas[i].hurt < 1.5 ? 1 + Math.sin(t * 16) * 0.2 : 1
-    put(art.beacon, x, y + 0.1, z, 0, 0, 0, 1.7 * pulse)
-    put(art.beam, x, y, z, 0, 0, 0, pulse)
+    const { x, z } = areas[i].lamp, y = otherGround(x, z), hit = g.areas[i].hurt < 1.5, pulse = hit ? 1 + Math.sin(t * 16) * 0.07 : 1 + Math.sin(t * 2.4 + i) * 0.015
+    put(hit ? art['beacon hit'] : art.beacon, x, y + 0.1, z, t * 0.4, 0, 0, pulse)
+    put(hit ? art['dome hit'] : art.dome, x, y, z, 0, 0, 0, pulse)
+    put(art.motes, x, y + Math.sin(t * 1.3 + i) * 0.35, z, t * 0.7, 0, 0, 1)
   }
   if (g.phase !== 'calm' && g.sent < g.level.waves[g.wave].size) {
     for (let i = 0; i < g.level.ways.length; i++) {
