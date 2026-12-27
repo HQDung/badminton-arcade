@@ -134,7 +134,7 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   for (const x of range(4)) { put(() => flagstones(-38 + x * 19, -19 + x * 19, -73.4, -64.6, slabs, 1.4, 0.06)); yield }
   for (const [x0, x1, z0, z1, hexes, gaps] of [
     [-2.4, 2.4, -92, -73.8, slabs, 0.12], [-2.2, 2.2, -64.4, -34.6, path, 0.04], [-12.2, -7.8, -75, -73.6, path, 0.04], [7.8, 12.2, -75, -73.6, path, 0.04], [-12.2, -7.8, -64.4, -30.2, path, 0.05], [7.8, 12.2, -64.4, -30.2, path, 0.05],
-    [-2, 2, -13.6, -1.4, path, 0.04], [-12, -8, -13.6, -6, path, 0.04], [8, 12, -13.6, -6, path, 0.04], [-8, -2.2, -8.4, -6, worn, 0.2], [2.2, 8, -8.4, -6, worn, 0.2], [-14.4, 14.4, -46, -42.4, worn, 0.22],
+    [-2, 2, -13.6, -1.4, path, 0.04], [-12, -8, -13.6, -6, path, 0.04], [8, 12, -13.6, -6, path, 0.04], [-8, -2.2, -8.4, -6, worn, 0.2], [2.2, 8, -8.4, -6, worn, 0.2],
   ] as const) { put(() => flagstones(x0, x1, z0, z1, hexes, 1.05, gaps)); yield }
   for (const i of range(420)) {
     const x = (rand(i * 7) - 0.5) * 76, z = -64 * rand(i * 11), paved = Math.abs(x) < wide + 0.6 && z < outer.z1 + 0.6 && z > porch.z0 - 0.4 || lanes.some((lane) => Math.abs(x - lane) < 2.4)

@@ -30,11 +30,11 @@ function beside({ x, z }: Point, area: number): Point {
   }
   return { x, z }
 }
-const middles: Record<Area['id'], readonly [dx: number, z: number]> = { hall: [0, -22], left: [-10, -22], right: [10, -22] }
 export const overPlaces: readonly OverPlace[] = [
   { id: 'gate', picture: 'gate', mark: onOverSheet({ x: otherX, z: -1 }), to: { x: otherGate.x, z: otherGate.z - 1.7 }, area: -1 },
   { id: 'bell', picture: 'over-bell', mark: onOverSheet({ x: bellAt.x + 1.6, z: bellAt.z }), to: settleOver({ x: bellAt.x, z: bellAt.z + 1.2 }), area: -1 },
-  ...areas.map(({ id, lamp }, area): OverPlace => ({ id, picture: `over-${id}`, mark: onOverSheet({ x: otherX + middles[id][0], z: middles[id][1] }), to: beside(lamp, area), area })),
+  // Each lane is shown by its lamp, where it stands.
+  ...areas.map(({ id, lamp }, area): OverPlace => ({ id, picture: 'over-lamp', mark: onOverSheet(lamp), to: beside(lamp, area), area })),
 ]
 
 /** The way there, as it is walked and as it is drawn. */

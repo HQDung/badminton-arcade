@@ -252,19 +252,8 @@ export const items: Record<string, () => void> = {
     ring(1.36, .08, '#f4c558', [0, .06, 0]); ring(1.58, .09, '#f4c558', [0, -.4, 0])
     ball(.34, '#8a5a1c', [0, -.78, 0])
   },
-  // The fountain of the front garden.
-  'over-front'() {
-    const stone = '#cfc8ba', deep = '#a49d92', water = '#6fd0de'
-    turned([[0, -1.3], [1.75, -1.3], [1.8, -1.15], [1.7, -1.05], [1.7, -.75], [1.85, -.68], [1.82, -.56], [1.55, -.56], [1.5, -.72], [0, -.72]], stone)
-    turned([[0, -.66], [1.52, -.66]], water)
-    turned([[0, -.7], [.36, -.7], [.24, -.45], [.2, -.05], [.3, .08], [.95, .3], [1.02, .44], [.88, .46], [0, .36]], deep)
-    turned([[0, .42], [.86, .42]], water)
-    turned([[0, .4], [.16, .4], [.12, .8], [.5, .98], [.52, 1.08], [0, 1.04]], stone)
-    ball([.36, .5, .36], '#d6f6fb', [0, 1.3, 0])
-    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .3; rod(arc(8, (t) => [cos(a) * (.42 + .85 * t), 1.12 + .3 * sin(t * PI) - 1.65 * t * t, sin(a) * (.42 + .85 * t)]), .055, '#d6f6fb') }
-  },
-  // The garden by the bedroom: a lantern among flowers.
-  'over-west'() {
+  // The lamp of a lane: a lantern among flowers.
+  'over-lamp'() {
     const iron = '#33463f'
     turned([[0, -1.4], [.42, -1.4], [.4, -1.28], [.16, -1.18], [.09, -1], [.08, .55], [.2, .66], [0, .68]], iron)
     turned([[0, .66], [.28, .68], [.42, 1.3], [0, 1.32]], '#ffd77c')
@@ -275,15 +264,7 @@ export const items: Record<string, () => void> = {
       for (const [dx, dy, dz] of [[-.2, .26, .1], [.18, .3, .06], [0, .14, .32]]) ball([.26, .22, .26], c, [x + dx * s, -1.2 + dy * s, z + dz * s])
     }
   },
-  // The garden by the dining room: a bench under a tree.
-  'over-east'() {
-    rod(arc(8, (t) => [-.95 + .1 * sin(t * PI), -1.4 + 1.9 * t, -.5]), .16, '#7a5238')
-    for (const [x, y, z, w, c] of [[-.95, .95, -.5, 1.9, '#5a9a58'], [-1.45, .6, -.3, 1.2, '#4c8a50'], [-.35, .7, -.35, 1.25, '#6fae66'], [-.8, 1.45, -.45, 1.25, '#7fbd72']] as const) ball([w, w * .8, w], c, [x, y, z])
-    for (const y of [-.72, -.5]) block([1.9, .15, .1], '#c98a52', [.55, y + .28, -.02], [-.14, 0, 0], .04)
-    for (const z of [.18, .42]) block([1.9, .1, .2], '#c98a52', [.55, -.82, z], undefined, .04)
-    for (const s of [1, -1]) rod([[.55 + s * .78, -1.38, .55], [.55 + s * .78, -.86, .5], [.55 + s * .78, -.84, .06], [.55 + s * .78, -.1, -.08]], .055, '#33463f')
-  },
-  // The mansion itself, for its hall.
+  // The mansion itself, for the way home to it.
   'over-hall'() {
     const wall = '#f0d9a8', tile = '#b5523c', green = '#3f7f6c'
     for (const s of [1, -1]) { block([1.35, 1.15, 1.6], wall, [s * 1.25, -.55, 0], undefined, .05); roof(1.55, .6, 1.9, tile, [s * 1.25, .32, 0]); for (const x of [-.28, .28]) block([.3, .58, .06], green, [s * 1.25 + x, -.5, .81], undefined, .03) }
@@ -291,22 +272,5 @@ export const items: Record<string, () => void> = {
     block([.62, 1, .08], '#7d4a34', [0, -.62, .97], undefined, .04); for (const x of [-.42, 0, .42]) block([.24, .42, .06], green, [x, .42, .96], undefined, .03)
     for (const x of [-.68, .68]) rod([[x, -1.1, 1.35], [x, 0, 1.35]], .08, white)
     block([1.7, .14, .75], tile, [0, .06, 1.2], undefined, .05); block([1.8, .14, .8], '#cfc8ba', [0, -1.1, 1.2], undefined, .04)
-  },
-  // The bed one wakes up in.
-  'over-left'() {
-    const frame = '#8a4f35'
-    block([2, 1.5, .2], frame, [0, -.25, -1.35], undefined, .1); block([2, .75, .2], frame, [0, -.62, 1.35], undefined, .1); block([1.9, .35, 2.6], '#a5674a', [0, -.75, 0], undefined, .06)
-    block([1.8, .36, 2.5], '#fff6e4', [0, -.45, 0], undefined, .14)
-    block([1.92, .3, 1.65], '#4f9a8a', [0, -.32, .48], undefined, .14); block([1.94, .32, .34], '#f4e2bd', [0, -.31, -.34], undefined, .12)
-    for (const s of [1, -1]) block([.75, .28, .5], '#ffffff', [s * .43, -.14, -.92], [-.25, 0, 0], .13)
-    for (const s of [1, -1]) for (const z of [-1.35, 1.35]) ball(.24, '#e0a94e', [s * .95, z < 0 ? .55 : -.2, z])
-  },
-  // The dining table, laid.
-  'over-right'() {
-    block([3, .18, 1.5], '#a5674a', [0, .1, 0], undefined, .08)
-    for (const x of [-1.2, 1.2]) for (const z of [-.5, .5]) rod([[x, -1.2, z], [x, .05, z]], .1, '#7d4a34')
-    for (const [x, z] of [[-.75, 1.15], [.75, 1.15], [-.75, -1.15], [.75, -1.15]]) { turned([[0, -.42], [.38, -.42], [.4, -.34], [.34, -.28], [0, -.26]], '#e2573f', [x, 0, z]); for (const a of [.8, 2.4, 3.9, 5.5]) rod([[x + cos(a) * .24, -.4, z + sin(a) * .24], [x + cos(a) * .32, -1.2, z + sin(a) * .32]], .05, '#7d4a34') }
-    turned([[0, .2], [.3, .2], [.34, .28], [.6, .5], [.62, .58], [.5, .54], [0, .42]], '#3f7fc0'); ball([.9, .3, .9], '#fff0c4', [0, .52, 0])
-    for (const x of [-1, 1]) { turned([[0, .2], [.36, .22], [.38, .28], [0, .26]], '#fffaf0', [x, 0, .2]); ball([.4, .24, .4], '#58b35a', [x, .34, .2]) }
   },
 }
