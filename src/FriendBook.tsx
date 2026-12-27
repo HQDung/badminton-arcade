@@ -7,6 +7,7 @@ import { friendPictures } from './friendPictures'
 import { chapterEnds, chapterOfFriend, friends, heartsOf, mapFriends, parkPlantIds, plantFriend, plantStep, type Friend, type FriendsSave, type ParkPlantId } from './friends'
 import { levels } from './games/zombie-door/gameplay/levels'
 import type { Copy, Locale } from './i18n'
+import { seedStep, type SafariPlantId } from './safariFriends'
 import { Sheet } from './Sheet'
 
 const chapters = mapFriends.map((_, i) => i + 1)
@@ -37,9 +38,10 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
   const have = friends.filter((friend) => heartsOf(save, friend.id) > 0).length
 
   if (picked) {
-    const { id, home } = picked, hearts = heartsOf(save, id), words = copy[id], plant = parkPlantIds.find((one) => plantFriend(one) === id)
+    const { id, home, kind } = picked, hearts = heartsOf(save, id), words = copy[id], plant = parkPlantIds.find((one) => plantFriend(one) === id)
     const step = plant && plantStep(save, plant), ghost = id.startsWith('ghost:') ? id.slice(6) : ''
-    const next = step === 'please' ? t.please[plant!] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
+    const green = kind === 'plant' && !plant ? id.slice(6) as SafariPlantId : null, seedNow = green && seedStep(save, green)
+    const next = seedNow && seedNow !== 'locked' && seedNow !== 'done' ? t.seed[seedNow] : seedNow === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'please' ? t.please[plant!] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
       : ghost && !hearts ? (text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how : ''
     return (
       <Sheet key="one" open onClose={onClose} onBack={() => setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
@@ -53,7 +55,7 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
             <ol>{words.levels.map((level, i) => <li key={level} data-level={i + 1} data-on={i < hearts || undefined}><Hearts have={i + 1} of={i + 1} /><span>{level}</span></li>)}</ol>
           </> : <strong>{t.homes[home]}</strong>}
           {next && <p className="friend-next">{next}</p>}
-          {!plant && !hearts && <p className="friend-next">{t.notYet}</p>}
+          {!plant && !green && !hearts && <p className="friend-next">{t.notYet}</p>}
         </div>
       </Sheet>
     )

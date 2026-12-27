@@ -1,3 +1,4 @@
+import { pebble } from './itemShapes'
 // The safari island in 3D: land, water, plants, bridge, huts, animals, cars and the
 // habitats' sky and weather. Built the first time a visitor walks west (lobby.ts);
 // what moves is worked out in safariSim.ts and drawn by safariStage.hot.ts.
@@ -408,6 +409,13 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     laid = !!here
   }
 
+  const seedPaint = paint('safari seeds', '#ffd45c')
+  seedPaint.disableLighting = true
+  seedPaint.emissiveColor = Color3.FromHexString('#ffd45c')
+  const seeds = solid('safari seeds', wild.toShape([pebble('#ffffff', 0, 0, 0, 0.55, 0.55, 0.55, undefined, 12)]), seedPaint, null)
+  seeds.alwaysSelectAsActiveMesh = true
+  seeds.setEnabled(false)
+
   // --- animals ---
   const furPaint = paint('safari animals', '#ffffff')
   const glassPaint = paint('safari animals in the way', '#ffffff')
@@ -624,6 +632,14 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
 
   return {
     root, safari, herds, furPaint, warm,
+    /** Golden seeds over the mother plants that have something to give. */
+    setSeeds(marks: readonly { x: number; z: number }[]) {
+      const at = new Float32Array(Math.max(1, marks.length) * 16)
+      marks.forEach(({ x, z }, i) => at.set([1, 0, 0, 0, 0, 1.4, 0, 0, 0, 0, 1, 0, x, groundY(x, z) + 3.4, z, 1], i * 16))
+      seeds.thinInstanceSetBuffer('matrix', at, 16, false)
+      seeds.thinInstanceCount = marks.length
+      seeds.setEnabled(marks.length > 0)
+    },
     // 0 in the city, 1 on the island: how much of the light is the island's.
     get on() { return on },
     airNow,

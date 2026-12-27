@@ -39,6 +39,8 @@ export const vi: Copy = {
     way: 'Chỉ đường',
       run: 'Chạy tới đó',
       notYet: 'Game chưa mở thu phục bạn này.',
+      pick: 'Nhặt hạt',
+      seed: { pick: 'Vào safari, đi bộ tới hạt vàng và nhặt.', call: 'Ném quả cạnh cây mẹ để gọi bạn tới giúp.', wait: 'Chơi xong một trò bất kỳ rồi quay lại.', gold: 'Hạt vàng đang chờ cạnh cây mẹ.' },
       locked: (level: number) => `Qua level ${level} để mở`,
       chapter: (n: number) => `Map ${n}`,
       later: 'Mở cùng map sắp làm',

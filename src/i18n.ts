@@ -84,6 +84,8 @@ const en = {
     way: 'Show the way',
       run: 'Run there',
       notYet: 'Cannot be collected in the game yet.',
+      pick: 'Pick the seed',
+      seed: { pick: 'In the safari, walk to the golden seed and pick it up.', call: 'Throw fruit beside its mother plant to call a helper.', wait: 'Finish any game, then come back.', gold: 'A golden seed waits by its mother plant.' },
     locked: (level: number) => `Beat level ${level} to open`,
     chapter: (n: number) => `Map ${n}`,
       later: 'Opens with a map still to come',

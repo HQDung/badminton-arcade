@@ -1,3 +1,5 @@
+import type { FriendsSave } from './friends'
+import { callReach, mothers, nearMother, seedStep, takeSeed, type SafariPlantId } from './safariFriends'
 // The safari's screen layer: the ticket desk, and picture buttons for whatever can
 // be done right now. The safari itself runs in the scene; this only looks at it a
 // few times a second.
@@ -32,6 +34,7 @@ const line = (path: ReactNode) => (
 const speedArt = line(<path d="M3 18a9 9 0 1 1 18 0M12 18l5-7" />)
 const shieldArt = line(<path d="M12 3l8 3c0 8-3 12-8 15-5-3-8-7-8-15z" />)
 const carBody = 'M3 16v-4l2.5-1L8 6h7l3.5 5 2.5 1v4zM8 6v5h10.5'
+const seedArt = <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3c5 3 7 7 7 11a7 7 0 0 1-14 0c0-4 2-8 7-11Z" fill="#ffd45c" /></svg>
 const art = {
   getIn: line(<><path d={carBody} /><circle cx="7.5" cy="17" r="1.8" /><circle cx="16.5" cy="17" r="1.8" /></>),
   getOut: line(<><circle cx="14" cy="4.5" r="1.8" /><path d="M13.5 8l-3 5 3.5 2.5V21M10.5 13l-1.5 4-3 2M10 9.5l3.5-1.5 2 3 3 1M3 7h4M3 11h3" /></>),
@@ -137,7 +140,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -150,9 +153,15 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   onPill: (taken: boolean) => void
   // Keys the player has given to walking or the city's own actions.
   keyTaken: (code: string) => boolean
+  /** Who has been befriended, and where a new heart is kept. */
+  friends: FriendsSave
+  onFriend: (change: (save: FriendsSave) => FriendsSave) => void
   text: Copy
 }) {
   const copy = text.city.safari
+  const befriend = useRef({ friends, onFriend })
+  befriend.current = { friends, onFriend }
+  const [seed, setSeed] = useState<SafariPlantId | null>(null)
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
@@ -235,6 +244,14 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       if (active) stepOffer(safari)
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       if (visitor.car) last.current = visitor.car
+      // The plants to befriend: a seed is picked on foot, and food thrown by the mother calls a helper.
+      const all = mothers(safariLand()), { friends: known, onFriend: keepFriend } = befriend.current
+      setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => ['pick', 'gold'].includes(seedStep(known, id))) : null)
+      for (const morsel of safari.food) {
+        if (!morsel.on || !morsel.down) continue
+        const called = nearMother(all, morsel.x, morsel.z, (id) => seedStep(known, id) === 'call', callReach)
+        if (called) keepFriend((save) => takeSeed(save, called))
+      }
       const next = {
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
@@ -401,6 +418,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
             </button>
           )}
           {now && button(now)}
+          {seed && <button type="button" data-seed aria-label={text.friends.pick} title={text.friends.pick} onClick={() => { onFriend((save) => takeSeed(save, seed)); setSeed(null) }}>{seedArt}</button>}
           {acts.includes('shoes') && button('shoes')}
           <button type="button" data-bag aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
           {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}
