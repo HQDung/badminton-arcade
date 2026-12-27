@@ -24,20 +24,27 @@ const until = (act: Act, there: () => boolean) => { for (let i = 0; i < 3000 && 
 describe('the doves', () => {
   /** Draws from dove to dove, a little at a time, and round every raven. */
   const draw = (speed = 2.4) => {
-    let on = false, x = 0, y = -0.8, last = -1
+    let on = false, x = 0, y = -0.98, last = -1
     return ({ act }: Show<Doves>, send: (input: Input) => void) => {
-      if (act.stage !== 'out' || act.clock < last) { on = false; x = 0; y = -0.8 }
+      if (act.stage !== 'out' || act.clock < last) { on = false; x = 0; y = -0.98 }
       last = act.clock
       if (act.stage !== 'out') return
       const left = act.birds.filter((b) => !b.dark && !b.got)
       if (!left.length) return
       const to = left.reduce((best, b) => Math.hypot(b.x - x, b.y - y) < Math.hypot(best.x - x, best.y - y) ? b : best)
-      let dx = to.x - x, dy = to.y - y
-      const far = Math.hypot(dx, dy) || 1
-      dx /= far; dy /= far
+      // Where a raven stands in the way, first to a point beside it, on the side that is shorter.
+      let tx = to.x, ty = to.y
+      for (const b of act.birds) if (b.dark) {
+        const lx = tx - x, ly = ty - y, t = Math.max(0, Math.min(1, ((b.x - x) * lx + (b.y - y) * ly) / (lx * lx + ly * ly || 1)))
+        if (Math.hypot(b.x - x - lx * t, b.y - y - ly * t) >= 0.3 || t <= 0) continue
+        const far = Math.hypot(lx, ly) || 1, beside = [-1, 1].map((k) => [b.x - ly / far * 0.42 * k, b.y + lx / far * 0.42 * k]).filter(([px, py]) => Math.abs(px) <= 1 && Math.abs(py) <= 1)
+        ;[tx, ty] = beside.sort((a, c) => Math.hypot(a[0] - x, a[1] - y) + Math.hypot(to.x - a[0], to.y - a[1]) - Math.hypot(c[0] - x, c[1] - y) - Math.hypot(to.x - c[0], to.y - c[1]))[0] ?? [tx, ty]
+      }
+      const far = Math.hypot(tx - x, ty - y) || 1
+      let dx = (tx - x) / far, dy = (ty - y) / far
       for (const b of act.birds) if (b.dark) {
         const ax = x - b.x, ay = y - b.y, near = Math.hypot(ax, ay) || 1
-        if (near < 0.42) { const push = (0.42 - near) * 9, side = Math.sign(ax * dy - ay * dx) || 1; dx += ax / near * push - side * -ay / near * push * 0.8; dy += ay / near * push - side * ax / near * push * 0.8 }
+        if (near < 0.27) { dx += ax / near * (0.27 - near) * 14; dy += ay / near * (0.27 - near) * 14 }
       }
       const long = Math.hypot(dx, dy) || 1, go = Math.min(far, speed * dt)
       x = Math.max(-1, Math.min(1, x + dx / long * go)); y = Math.max(-1, Math.min(1, y + dy / long * go))

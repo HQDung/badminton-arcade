@@ -3,6 +3,7 @@ import { cuts, solid } from '../../../../blockShapes'
 import { customLook, type Appearance } from '../../../../characterAppearance'
 import { coral, cream, gold, sheet } from '../../../../circusShapes'
 import { eggData, placed, ringData } from '../../../../roundShapes'
+import { bar } from '../../../../itemShapes'
 import { movedPieces, type Piece } from '../../../../peopleShapes'
 import { cutData } from '../../../../squareShapes'
 import type { ActId } from '../../save/circusSave'
@@ -83,6 +84,40 @@ export const turban = (): Piece[] => [
   pebble(gold, 0, 0.19, -0.29, 0.13, 0.13, 0.06), pebble('#5fe0d0', 0, 0.19, -0.318, 0.08, 0.08, 0.04),
   sheet('#ff7fa8', (u, v) => [(u - 0.5) * 0.12 * Math.sin(0.35 + v * 2.6), 0.24 + v * 0.3, -0.29 + v * v * 0.1], 3, 8, 0.014),
 ]
+/** A pointed hat with a bobble on it. */
+export const partyHat = (): Piece[] => [
+  solid('#e0669c', block, [[0.15, 0.5, 0.48], [0.4, 0.29, 0.28], [0.64, 0.07, 0.07]], 0.12, [0.012, 0.02]), solid(cream, block, [[0.142, 0.53, 0.51], [0.19, 0.51, 0.49]], 0.13, [0.01, 0.01]),
+  ...([[-0.1, 0.27, -0.2], [0.09, 0.33, -0.17], [-0.02, 0.44, -0.125]] as const).map(([x, y, z]) => pebble('#ffd45c', x, y, z, 0.07, 0.07, 0.04)), pebble(cream, 0, 0.66, 0, 0.15, 0.15, 0.15),
+]
+/** A rider's cap with a peak, in two colours. */
+export const jockeyCap = (): Piece[] => [
+  solid('#3f9f78', block, [[0.13, 0.6, 0.58, 0, 0.01], [0.28, 0.58, 0.56, 0, 0.01], [0.39, 0.4, 0.38, 0, 0.01]], 0.13, [0.012, 0.06]), solid('#ffd45c', block, [[0.14, 0.14, 0.6, 0, 0.01], [0.29, 0.14, 0.58, 0, 0.01], [0.402, 0.12, 0.39, 0, 0.01]], 0.03, [0.01, 0.03]),
+  solid('#ffd45c', block, [[0.13, 0.42, 0.22, 0, -0.34], [0.155, 0.42, 0.22, 0, -0.33]], 0.09, [0.01, 0.01]),
+]
+/** A waistcoat over the shirt; it is a little wider than the chest. */
+const waistcoat = (hex: string, edge: string): Piece[] => [
+  solid(hex, block, [[-0.045, 0.43, 0.322], [0.28, 0.43, 0.318], [0.4, 0.38, 0.296], [0.45, 0.33, 0.26]], block.body, [0.012, 0.03]), solid(edge, block, [[-0.052, 0.438, 0.33], [-0.012, 0.438, 0.33]], block.body, [0.008, 0.008]),
+]
+const starCoat = (): Piece[] => [...waistcoat('#7a55b8', '#ffd45c'), ...([[-0.1, 0.1, 0.055], [0.09, 0.2, 0.07], [-0.08, 0.3, 0.05]] as const).flatMap(([x, y, r]) => front({ hex: '#ffd45c', shape: cutData(star(r), 0.02, 0.006) }, x, y, -0.158))]
+/** What the wilful mirror tries on: four hats, four faces and four coats, each of its own colour and shape. */
+export const guises: readonly (readonly (() => Piece[])[])[] = [
+  [bowlerHat, tallHat, fireHelmet, partyHat],
+  [
+    () => [pebble('#e2442f', 0, -0.03, -0.232, 0.13, 0.13, 0.12)],
+    // A moustache with its ends curled up.
+    () => ([-1, 1] as const).map((s) => bar('#3a2a22', [[0, -0.075, -0.232, 0.03, 0.02], [s * 0.07, -0.095, -0.23, 0.036, 0.022], [s * 0.14, -0.075, -0.222, 0.024, 0.018], [s * 0.175, -0.03, -0.214, 0.01, 0.01]], { sides: 12, ends: 0.8 })),
+    () => [...([-1, 1] as const).flatMap((s) => front({ hex: '#ffd45c', shape: cutData(star(0.125), 0.024, 0.008) }, s * 0.115, 0.035, -0.236)), solid('#ffd45c', block, [[0.025, 0.08, 0.02, 0, -0.236], [0.05, 0.08, 0.02, 0, -0.236]], 0.008, [0.006, 0.006])],
+    // A long white beard.
+    () => [bar('#f7f4ee', [[0, -0.1, -0.205, 0.17, 0.05], [0, -0.17, -0.225, 0.16, 0.06], [0, -0.27, -0.23, 0.11, 0.05], [0, -0.37, -0.215, 0.03, 0.026]], { sides: 18, ends: 0.7 }), ...([-1, 1] as const).map((s) => pebble('#ffffff', s * 0.055, -0.092, -0.25, 0.12, 0.05, 0.05))],
+  ],
+  [
+    () => [...waistcoat('#d9484f', gold), ...[0.07, 0.18, 0.29].map((y) => pebble(gold, 0, y, -0.164, 0.07, 0.07, 0.04))],
+    () => [...waistcoat('#2f9c95', cream), ...[0.05, 0.15, 0.25, 0.34].map((y) => solid(cream, block, [[y - 0.018, 0.434, 0.324], [y + 0.018, 0.434, 0.322]], block.body, [0.006, 0.006]))],
+    starCoat,
+    () => [...waistcoat('#f2b632', '#4f7fd0'), ...([[-0.12, 0.08], [0.06, 0.12], [-0.03, 0.22], [0.13, 0.25], [-0.13, 0.31], [0.04, 0.34]] as const).map(([x, y]) => pebble('#4f7fd0', x, y, -0.16, 0.075, 0.075, 0.03))],
+  ],
+]
+
 type Costume = { look: Partial<Record<keyof Appearance, unknown>>; trimmings: Trimmings; /** Covers the crown of the head. */ hat?: boolean }
 export const costumes: Record<ActId, Costume> = {
   juggling: {
@@ -352,6 +387,36 @@ export const costumes: Record<ActId, Costume> = {
         ...([[-0.12, 0.16], [0.08, 0.2], [-0.03, 0.29], [0.13, 0.33], [-0.14, 0.36], [0.02, 0.13]] as const).map(([x, y]) => pebble('#5b3a2a', x, y, -0.146, 0.05, 0.04, 0.02)),
       ],
       cuffs: [cuff('#5b3a2a', 1.06, 0.034)],
+    },
+  },
+  doves: {
+    look: { top: 'long-sleeve', topColor: '#2f4f86', trimColor: '#e9eef8', bottom: 'trousers', bottomColor: '#2f4f86', shoes: 'sneakers', shoeColor: '#e9eef8' },
+    trimmings: {
+      torso: [
+        // A pale waistcoat between two lapels, and the tails of the coat behind.
+        solid('#e9eef8', block, [[0.0, 0.2, 0.02, 0, -0.146], [0.3, 0.17, 0.02, 0, -0.142], [0.42, 0.12, 0.02, 0, -0.124]], 0.008, [0.006, 0.006]), ...bow('#8fd0ff', 0.4, -0.152, 1.15),
+        ...[0.07, 0.17, 0.27].map((y) => pebble(gold, 0, y, -0.16, 0.034, 0.034, 0.02)),
+        ...([-1, 1] as const).map((s) => solid('#26406e', block, [[-0.42, 0.13, 0.03, s * 0.1, 0.21], [0.02, 0.19, 0.034, s * 0.1, 0.158]], 0.014, [0.012, 0.01])),
+      ],
+      cuffs: [cuff('#e9eef8', 1.03)],
+    },
+  },
+  mirror: {
+    look: { top: 'long-sleeve', topColor: '#f6f2ea', trimColor: '#f6f2ea', bottom: 'trousers', bottomColor: '#5a4a86', shoes: 'sneakers', shoeColor: '#f6f2ea' },
+    hat: true,
+    trimmings: { torso: starCoat(), head: partyHat(), cuffs: [cuff('#8a6fc0', 1.02)] },
+  },
+  ostrich: {
+    look: { top: 'long-sleeve', topColor: '#3f9f78', trimColor: gold, bottom: 'trousers', bottomColor: '#f6ead2', shoes: 'sneakers', shoeColor: '#5b3a2a' },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt('#5b3a2a'), pebble(gold, 0, 0.004, -0.157, 0.09, 0.07, 0.03),
+        // A yellow sash from the shoulder to the hip, and a neckerchief.
+        solid('#ffd45c', block, [[0.05, 0.1, 0.022, -0.13, -0.145], [0.4, 0.1, 0.022, 0.1, -0.136]], 0.008, [0.006, 0.006]), solid(coral, block, [[0.41, 0.33, 0.29], [0.462, 0.31, 0.27]], 0.09, [0.014, 0.014]),
+      ],
+      head: jockeyCap(),
+      cuffs: [cuff(gold, 1.02)],
     },
   },
   gala: {

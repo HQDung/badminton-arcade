@@ -21,11 +21,11 @@ export type CircusOverlayProps = {
   mount?: typeof mountCircus
 }
 /** Acts that are led up and down as well as across. */
-const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins'])
+const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
 const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion'])
 /** Acts that a held arrow key leads. */
-const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins'])
+const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves'])
 const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
@@ -133,6 +133,8 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       held.add(event.code)
       if (led.has(act ?? '')) steer()
       else if (act === 'seesaw' || act === 'hoops') { if (side || high) view.current?.input({ kind: 'key', x: side, y: high }) }
+      else if (act === 'mirror') view.current?.input({ kind: 'key', x: 0, y: high })
+      else if (act === 'ostrich') view.current?.input({ kind: 'key', x: side })
       else if (act === 'hats' || act === 'spinning') view.current?.input({ kind: 'key', x: side })
       else view.current?.input({ kind: 'down', x: side })
     }

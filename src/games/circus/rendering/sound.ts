@@ -89,6 +89,23 @@ export function makeSound(): Sound {
         for (let i = 0; i < 7; i++) core.layer('noise', at + 0.5 + i * 0.1, 0.04, 900, 400, 0.08, 0.002)
         return
       }
+      if (act === 'doves') {
+        // Wings, and a raven that croaks twice.
+        for (let i = 0; i < 8; i++) core.layer('noise', at + i * 0.07, 0.05, 1500, 700, 0.09, 0.004)
+        for (const wait of [0.55, 0.85]) { core.layer('noise', at + wait, 0.18, 1100, 620, 0.2, 0.01); core.layer('tone', at + wait, 0.18, 330, 240, 0.08, 0.01) }
+        return
+      }
+      if (act === 'mirror') {
+        // The other one laughs.
+        for (let i = 0; i < 5; i++) core.layer('tone', at + 0.15 + i * 0.15, 0.1, 620 - i * 45, 520 - i * 45, 0.1, 0.008)
+        return
+      }
+      if (act === 'ostrich') {
+        // Splat, and it drips.
+        core.layer('noise', at, 0.22, 900, 180, 0.34, 0.002)
+        for (const wait of [0.5, 0.8, 1.2]) core.layer('tone', at + wait, 0.07, 520, 900, 0.05, 0.004)
+        return
+      }
       if (act === 'strong') {
         // Down with a bang that rings on.
         core.layer('noise', at + 0.3, 0.3, 300, 90, 0.36, 0.002)

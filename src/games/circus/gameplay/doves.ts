@@ -18,7 +18,7 @@ export type Doves = Act & {
 /** How near the ribbon has to come to a dove, and how near it must not come to a raven. */
 export const reach = 0.2, tear = 0.15
 const riseTime = 0.75, backTime = 0.8, circle = 0.07, keySpeed = 1.15, longest = 96
-export const start = [0, -0.8] as const
+export const start = [0, -0.98] as const
 
 const passes = (b: Bird, x0: number, y0: number, x1: number, y1: number, r: number) => {
   const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((b.x - x0) * dx + (b.y - y0) * dy) / (dx * dx + dy * dy || 1)))

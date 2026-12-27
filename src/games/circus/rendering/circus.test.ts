@@ -388,6 +388,21 @@ it('plays the grand show: ten acts one after the other, one bulb each, and again
   view.dispose()
 }, 120_000)
 
+it('hangs an eighth rack, puts on each of its acts, and shows each one its move', async () => {
+  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1, hoops: 1, monkey: 1, elephant: 1, lady: 1, wheel: 1, cannon: 1, penguins: 1, seals: 1, lion: 1, strong: 1, doves: 1, mirror: 1 } })
+  expect(last()).toMatchObject({ night: 7, open: 8 })
+  const lessons = { doves: ['follow'], mirror: ['here'], ostrich: ['here'] }
+  for (const id of ['doves', 'mirror', 'ostrich'] as const) {
+    await enter(view, id, last)
+    const hands = new Set<string>()
+    for (let i = 0; i < 400; i++) { view.step(1 / 60); hands.add(String(last().lesson)) }
+    expect([...hands]).toEqual(expect.arrayContaining(lessons[id]))
+    view.home(); run(view, 4)
+    expect(last()).toMatchObject({ place: 'wings', night: 7 })
+  }
+  view.dispose()
+}, 60_000)
+
 it('puts the rider back on the bike after the dressing room, as small as the ball needs', async () => {
   const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1 } })
   await enter(view, 'globe', last)

@@ -126,6 +126,12 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 - **Sư tử ngủ**: giữ để rón rén tới cài hoa lên bờm, thả ra khi sư tử cựa mình. Mỗi bóng đèn là một bông hoa, màn cuối là vòng hoa và bốn lần sư tử hé mắt. Bị bắt gặp thì sư tử gầm, mình chạy về.
 - **Lực sĩ**: chạm thật nhanh để nâng tạ, ngừng tay thì tạ tụt xuống. Tạ nhỏ, tạ lớn, tạ có chim cánh cụt ngồi, màn cuối là cả con voi. Hết sức thì tạ rơi rầm và ngồi bệt.
 
+### Đêm 8
+
+- **Bồ câu trong mũ**: chim bay ra, vuốt một nét qua hết bồ câu trắng mà không nhấc tay để chúng về mũ. Chạm quạ là rách dải sáng, hết giờ thì chim bay mất, quạ đậu lên đầu.
+- **Chiếc gương bướng bỉnh**: người trong gương tự đổi mũ, mặt, áo. Chạm vào mũ, mặt hoặc áo để đổi đúng món đó cho đến khi giống hệt. Chậm thì gương cười, mũ sụp xuống mắt.
+- **Cưỡi đà điểu**: ba con chạy song song. Vùng đèn đỏ là nơi bánh kem rơi, chạm con khác để nhảy sang. Không kịp thì bánh vào mặt.
+
 ### Đêm diễn lớn
 
 Mở khi đã qua mọi trò, trên giá đồ cuối cùng với bộ đồ trắng vàng. 10 cú nín thở lấy từ cả bảy đêm nối liền, mỗi cú một bóng đèn (bản đầu ghi 12, đổi thành 10 cho khớp số bóng đèn). Giữa hai cú, cả rạp vỡ òa rồi màn nhung khép lại để đổi đồ. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.
