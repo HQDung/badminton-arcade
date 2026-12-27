@@ -112,7 +112,7 @@ export function fillAudiencePose(out: AudiencePose, now: number, phase: number, 
 }
 
 export function concertVisible(x: number, z: number) {
-  return x < -70 && x > -125 && z > 48 && z < 85
+  return Math.abs(x - concertSinger.x) < 27.5 && z > concertSinger.z - 7 && z < concertSinger.z + 30
 }
 
 // --- Stage fireworks: cold spark fountains at the stage corners ------------

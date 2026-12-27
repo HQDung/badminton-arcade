@@ -5,7 +5,7 @@ import { isEndlessSupported, isEndlessUnlocked } from '../modes/endless/endlessS
 import { endlessCopy, fishingCopy, type Locale } from '../i18n/fishingI18n'
 import { currentFishingLang } from '../gameplay/fishingPrompt'
 import { tideStreakInfo } from '../gameplay/fishingRetention'
-import { rodUnlockStage, rodProgress, rodRequirements, rods } from '../gameplay/fishingRods'
+import { nextRodIndex, rodUnlockStage, rodProgress, rods } from '../gameplay/fishingRods'
 
 const icons = {
   Map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
@@ -140,7 +140,7 @@ export function FishingMap({ badges, legacyBadges, legacyRodCount = 0, play, sta
   const next = nextAdventure(badges, legacyBadges)
   const visible = visibleStars(badges)
   const rodCount = rodProgress(badges, legacyRodCount)
-  const nextRodIdx = rodRequirements.findIndex(req => rodCount < req)
+  const nextRodIdx = nextRodIndex(rodCount)
   const nextRodStage = nextRodIdx >= 0 ? rodUnlockStage(badges, rodCount, nextRodIdx) : 0
   const currentRegion = regions[area]
   const areaBossIndex = currentRegion ? currentRegion.start - 1 + currentRegion.count - 1 : -1

@@ -21,6 +21,7 @@ export const splashMs = impactMs + 1550
 export const stealMs = 1500
 export const rescueMs = 2500
 export const dodgeMs = 1800
+export const aimHoldMs = 1000
 
 export function rescuePercent(run: FishingRun) {
   if (!run.stage || run.phase !== 'rescue' || run.tugs === tugGoal(run)) return 0
@@ -215,6 +216,8 @@ export type FishingRun = {
   tugAt: number
   practice: boolean
   recalled: boolean
+  holdAt?: number
+  holdAngle?: number
   missReason: 'early' | 'late' | 'wide' | 'recalled' | null
   missTargetDir: number
   lastCatchCredited: boolean
@@ -459,6 +462,8 @@ export function tapBoss(run: FishingRun, dx: number, dy: number, unit: number) {
 export function castFishing(run: FishingRun) {
   if (run.voyage?.rehookUntil) return false
   if (run.phase !== 'aim' || run.elapsed >= run.limit) return false
+  run.holdAt = undefined
+  run.holdAngle = undefined
   for (let i = 0; i < run.fish.length; i++) {
     const fish = run.fish[i]
     if (!fishAvailable(run, fish, i)) continue
@@ -711,6 +716,7 @@ function aimStepScale(run: FishingRun, angle: number, motion: number, elapsed: n
 }
 
 export function fishingLeadAngle(run: FishingRun, delay = 0) {
+  if (aimHoldActive(run) && run.holdAngle !== undefined) return run.holdAngle
   const wait = Math.floor((delay + run.carry) / stepMs) * stepMs
   if (!wait) return run.angle
   const level = run.stage ? pondStages[run.stage - 1] : undefined
@@ -745,6 +751,40 @@ function centredHit(run: FishingRun, x: number, y: number, vx: number, vy: numbe
     : (run.voyage && run.stage >= 41 ? 0.47 : 0.43)
   const r = run.stage && run.assistActive ? radius * 1.12 : radius
   return Math.abs(x * vy - y * vx) <= r * frac * Math.hypot(vx, vy)
+}
+
+export function aimHoldEligible(run: FishingRun) {
+  if (adventureRodId(run) !== 8 || run.phase !== 'aim' || run.practice) return false
+  if (run.voyage?.rehookUntil) return false
+  if (run.stage && pondStages[run.stage - 1]?.boss) return false
+  return run.elapsed < run.limit
+}
+
+export function beginAimHold(run: FishingRun) {
+  if (run.holdAt !== undefined || !aimHoldEligible(run)) return false
+  run.holdAt = run.motion
+  run.holdAngle = run.angle
+  if (run.stage && !run.started) {
+    run.started = true
+    if (run.assistActive) run.assistCommitted = true
+  }
+  return true
+}
+
+export function aimHoldActive(run: FishingRun) {
+  return run.phase === 'aim' && run.holdAt !== undefined
+}
+
+export function aimHoldPercent(run: FishingRun) {
+  if (!aimHoldActive(run)) return 0
+  return Math.max(0, Math.min(1, (run.motion - run.holdAt!) / aimHoldMs))
+}
+
+export function releaseAimHold(run: FishingRun) {
+  if (run.holdAt === undefined) return false
+  run.holdAt = undefined
+  run.holdAngle = undefined
+  return castFishing(run)
 }
 
 export function fishingAimTarget(run: FishingRun, delay = 0, perfectOnly = false) {
@@ -1841,7 +1881,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
     }
     const caught = run.caught
     const rodReel = adventureRodId(run) === 3 ? 1.18 : 1
-    let pull = voyage?.pinDeflected ? 1.85 : (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
+    const pull = voyage?.pinDeflected ? 1.85 : (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
     run.magnet = false
     if (run.stage) {
       // Ease into the return stroke. Larger catches fight against the reel.
@@ -1912,9 +1952,22 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
   }
   if (run.phase === 'aim') {
     if (run.voyage) run.voyage.powered = false
-    const brake = aimStepScale(run, run.angle, run.motion - stepMs, run.elapsed)
-    run.aimPhase += (run.started ? aimTime(previousElapsed + delta) - aimTime(previousElapsed) : delta * openingSpeed) * aimSpeed(run) * brake
-    run.angle = aimAngle(run, run.aimPhase, run.elapsed)
+    if (run.holdAt !== undefined) {
+      if (run.elapsed >= run.limit) {
+        run.holdAt = undefined
+        run.holdAngle = undefined
+      } else if (run.motion - run.holdAt >= aimHoldMs) {
+        run.holdAt = undefined
+        run.holdAngle = undefined
+        castFishing(run)
+      } else if (run.holdAngle !== undefined) {
+        run.angle = run.holdAngle
+      }
+    } else {
+      const brake = aimStepScale(run, run.angle, run.motion - stepMs, run.elapsed)
+      run.aimPhase += (run.started ? aimTime(previousElapsed + delta) - aimTime(previousElapsed) : delta * openingSpeed) * aimSpeed(run) * brake
+      run.angle = aimAngle(run, run.aimPhase, run.elapsed)
+    }
   }
   const swing = run.stage && run.phase === 'reel' && run.caught ? Math.sin(run.motion / 105) * Math.min(12, run.distance / 8) : 0
   run.hookX = rodX + sin * run.distance + swing

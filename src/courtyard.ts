@@ -146,9 +146,10 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   winMat.emissiveColor.copyFromFloats(1.0, 0.82, 0.40)
 
   // Terraced headland across the water on the +x side: stone sides, grass-green terrace tops.
-  put(headland(18, 2.44, 14, '#8f7566', '#4f7842', 1), 21, -2.28, 53)
-  put(headland(13, 1.24, 11, '#8f7566', '#5c7840', 4), 23.5, 0.12, 54.5)
-  put(headland(8, 1.24, 8, '#8f7566', '#4f7842', 9), 26, 1.3, 56)
+  const villageOffsetX = 6
+  put(headland(18, 2.44, 14, '#8f7566', '#4f7842', 1), 21 + villageOffsetX, -2.28, 53)
+  put(headland(13, 1.24, 11, '#8f7566', '#5c7840', 4), 23.5 + villageOffsetX, 0.12, 54.5)
+  put(headland(8, 1.24, 8, '#8f7566', '#4f7842', 9), 26 + villageOffsetX, 1.3, 56)
 
   const houses: readonly [number, number, number, number, number, number][] = [
     [14.8, 0.2, 52.5, 5.2, 3.2, 4.6],
@@ -158,7 +159,8 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     [24.5, 2.6, 54.5, 4.6, 2.9, 4.0],
     [27.5, 2.6, 58.5, 4.2, 2.6, 3.6],
   ]
-  for (const [i, [hx, hy, hz, hw, hh, hd]] of houses.entries()) {
+  for (const [i, [originalX, hy, hz, hw, hh, hd]] of houses.entries()) {
+    const hx = originalX + villageOffsetX
     // Terraced stone foundation for hillside houses
     if (hy > 0) put([items.bar('#8f7566', [[0, 0, 0, hw / 2 + 0.42, hd / 2 + 0.42], [0, hy, 0, hw / 2 + 0.28, hd / 2 + 0.28]], { sides: 28, square: 7, ends: 0.04 })], hx, 0, hz)
     put(villageHouse(hw, hh, hd, i % 2 ? '#e6c8a2' : '#efd8b6', i % 2 ? '#357573' : '#55758a'), hx, hy, hz)

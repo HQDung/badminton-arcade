@@ -33,6 +33,7 @@ const things = [
   ...['amber-shuttle', 'gear-post', 'shuttle', 'spectator-seat', 'stadium-floodlight', 'zinnia-racket'].map((name) => `court/soft/${name}.glb`),
   ...['buggy', 'goods', 'jeep', 'volt'].map((name) => `safari/soft/${name}.glb`),
   ...['chomChom', 'chuoi', 'duaHau', 'gate', 'ot', 'sauRieng', 'sen'].map((name) => `door/soft/${name}.glb`),
+  ...['banner-pink', 'banner-yellow', 'phone'].map((name) => `concert/soft/${name}.glb`),
   'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb.gz', 'race/soft/kart-items.glb',
 ]
 // The share of sharp creases, in percent. Stacked blocks have 25 to 40, a smooth model under 3.

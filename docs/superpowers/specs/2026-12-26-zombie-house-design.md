@@ -28,7 +28,7 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 - Cổng cao khoảng 7 m (cửa cũ khoảng 3 m) **[Chủ: to hơn; số là Đề xuất]**: hai trụ đá cũ, vòm đá, hai cánh sắt tối màu mở sẵn, dây leo khô, hai đèn lồng. Không màu san hô, không hình tròn trịa kiểu đồ chơi **[Chủ: không quá hoạt hình trẻ con]**.
 - Trong vòm thấy phố bên kia mờ trong sương. Đèn sáng khi có level chờ.
 - Bước qua là đổi khung cảnh, vẫn góc nhìn sau lưng và di chuyển như hiện tại **[Chủ]**. Không có màn hình tải hay nút xác nhận **[Đề xuất]**. Đi ngược lại qua cổng thì về thành phố.
-- Cổng ở cuối một cây cầu riêng, gần song song với cầu câu cá (`x = -71`) **[Chủ]**. Vị trí thử đầu tiên: rời bờ nam ở `x = -47`, từ sân sau hai tiệm, sàn cổng quanh `z = -30` **[Đề xuất]**. Phải xem tận nơi trong game rồi mới chốt.
+- Cổng ở cuối một cây cầu riêng, gần song song với cầu câu cá (`x = -71`) **[Chủ]**. Vị trí thử đầu tiên: rời bờ nam ở `x = -47`, từ sân sau hai tiệm, sàn cổng quanh `z = -30` **[Đề xuất]**. Phải xem tận nơi trong game rồi mới chốt. **Cập nhật 27/12/2026:** nhánh chính dời đảo nghĩa trang về đúng chỗ đó và quay cầu câu cá sang phía đông, nên cổng chuyển sang `x = -140`, chỗ cầu nghĩa trang cũ, nay là vùng nước trống.
 - Cầu nhánh cũ ở `x = -32.9` gỡ bỏ. Kệ Sổ bạn và các chậu cây dời sang sàn mới.
 - Cổng là một điểm đến trên bản đồ thành phố, có hình, có đường đi tới, và có trên radar **[Chủ]**. Tên hiện: "Cổng Bên Kia" / "The Other Gate" **[Đề xuất]**.
 

@@ -1,3 +1,4 @@
+import { cemeteryGateX } from './walkmap'
 import { describe, expect, it } from 'vitest'
 import { EMERGE, LEAVING, makeSpirits, spiritCast, spiritIds, spiritTricks, TRICK, type SpiritEvent, type SpiritId } from './cemeterySpirits'
 import { cemeteryPond, cemeteryStopZone } from './walkmap'
@@ -26,7 +27,7 @@ describe('quiet spirits', () => {
       expect(met(), id).toEqual([id])
     }
     const { stay, met } = game()
-    stay(5, -140, -21)
+    stay(5, cemeteryGateX, -19.5)
     expect(met()).toEqual([])
   })
 
@@ -119,14 +120,14 @@ describe('quiet spirits', () => {
     const walk = [[-151, -27], [-147.5, -26], [-138, -24.5], [-131, -30], [-130, -37], [-134, -41], [-128, -42], [-124, -42]]
     let most = 0
     for (const [x, z] of walk) {
-      stay(1.5, x, z)
+      stay(1.5, cemeteryGateX + (x + 140), z)
       most = Math.max(most, spirits.visits.filter((v) => v.on).length)
     }
     expect(new Set(met())).toEqual(new Set(['em', 'trang', 'ruoc', 'nhang', 'thay']))
     expect(most).toBeGreaterThanOrEqual(3)
     // Stand still a while: those beside the visitor keep apart, one trick at a time.
     for (let i = 0; i < 100; i++) {
-      stay(0.05, -131, -38)
+      stay(0.05, cemeteryGateX + 9, -38)
       expect(spirits.visits.filter((v) => v.on && v.phase === TRICK).length).toBeLessThanOrEqual(1)
       const spots = spirits.visits.filter((v) => v.on && spiritCast[spiritIds[v.who]].gait === 'beside').map((v) => `${v.hand} ${v.row}`)
       expect(new Set(spots).size).toBe(spots.length)

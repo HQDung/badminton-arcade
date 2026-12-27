@@ -1,9 +1,9 @@
-// The gate to the other side: a bridge of its own over the sea, almost parallel to the
-// fishing wharf's, and the deck at its end where the old gate stands. Its numbers serve
+// The gate to the other side: a bridge of its own over the sea south of the park, where
+// the way to the cemetery used to cross, and the deck at its end where the old gate stands. Its numbers serve
 // the walk map, both maps and the 3D gate (farGate.ts). No DOM or Babylon.
 import type { Point, Rect } from './walkmap'
 
-const x = -47
+const x = -140
 /** Between its pillars, looking back along the bridge. */
 export const farGate: Point = { x, z: -31.5 }
 export const gateBridge: Rect = { x0: x - 1.65, x1: x + 1.65, z0: -27, z1: -9.2 }

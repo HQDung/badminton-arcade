@@ -583,7 +583,7 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     await act(async () => {
       root!.render(
         <GtaCityRadar
-          getPose={() => ({ x: -88.6, z: 56.25, yaw: 0, cameraYaw: 0 })}
+          getPose={() => ({ x: 0, z: 48.05, yaw: 0, cameraYaw: 0 })}
           quest={newQuest('2026-12-20')}
           stamps={newStampBook()}
           onOpenMap={vi.fn()}

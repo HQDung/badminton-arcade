@@ -6,12 +6,12 @@ import {
 } from './safariLand'
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { concertSolids } from './concertLayout'
+import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './concertLayout'
 import { casiloSite, casiloStop } from './casiloLayout'
 import { circusDoor, circusFront, circusSolids } from './circusLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
 import {
-  craneFootprint, onWharf, outOnWharf, wharfArea, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
+  craneFootprint, onWharf, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
 } from './wharfLayout'
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
@@ -90,8 +90,8 @@ export const cityRouteLand: Rect = { x0: -182.0, x1: -16.0, z0: -102.0, z1: 78.0
 // Reserved cemetery island: a separate land parcel south of the west land
 // across a narrow sea channel, reached only by the footbridge at its north
 // edge (see cemeteryLand below).
-export const cemeteryIsland: Rect = { x0: -178.0, x1: -102.0, z0: -100.0, z1: -16.0 }
-export const cemeteryBridge: Rect = { x0: -142.3, x1: -137.7, z0: -17.0, z1: -9.0 }
+export const cemeteryIsland: Rect = { x0: -109, x1: -33, z0: -100.0, z1: -16.0 }
+export const cemeteryBridge: Rect = { x0: -73.3, x1: -68.7, z0: -17.0, z1: -9.0 }
 export const cemeteryBridgeRails: Rect[] = [
   around(cemeteryBridge.x0 + 0.15, -13, 0.15, 4),
   around(cemeteryBridge.x1 - 0.15, -13, 0.15, 4),
@@ -148,15 +148,15 @@ export const cityLighthouseSolid: Rect = around(cityLighthouse.x, cityLighthouse
 // Nghĩa trang Bình Minh: a walled Vietnamese burial island, read on one axis
 // from the three-arch gate, round a lotus pond, to the ancestral house. Tiled
 // graves fill both sides, an old banyan stands to the east and bamboo behind.
-export const cemeteryLand: Rect = { x0: -176.0, x1: -104.0, z0: -58.0, z1: -18.0 }
+export const cemeteryLand: Rect = { x0: -107, x1: -35, z0: -58.0, z1: -18.0 }
 // Every step of the island counts as the cemetery, right up to its walls and the
 // strip outside them: the fog, the light, the ghosts and the HUD key off this.
 export const cemeteryZone: Rect = cemeteryIsland
 // The deep yard behind the ancestral house, where the quiet spirits are.
-export const cemeteryDeep: Rect = { x0: -176.0, x1: -104.0, z0: -98.0, z1: -58.0 }
+export const cemeteryDeep: Rect = { x0: -107, x1: -35, z0: -98.0, z1: -58.0 }
 // The cemetery stop also covers the footbridge.
 export const cemeteryStopZone: Rect = { x0: cemeteryZone.x0, x1: cemeteryZone.x1, z0: cemeteryZone.z0, z1: -9.0 }
-export const cemeteryGateX = -140.0
+export const cemeteryGateX = -71
 export const cemeteryGateHalf = 3.0
 // Just inside the gate: the route crosses the fence here, and the walkable
 // island starts south of the bridge.
@@ -167,14 +167,14 @@ export const cemeteryGate = { z: -18.6, half: 5.2 }
 export const cemeteryGatePosts: Rect[] = [-4.7, -1.95, 1.95, 4.7].map((x) => around(cemeteryGateX + x, cemeteryGate.z, 0.5, 0.75))
 // The low ochre wall round the island, open only behind the gate.
 export const cemeteryFences: Rect[] = [
-  { x0: -176.0, x1: cemeteryGateX - cemeteryGate.half, z0: -18.06, z1: -17.94 },
-  { x0: cemeteryGateX + cemeteryGate.half, x1: -104.0, z0: -18.06, z1: -17.94 },
+  { x0: -107, x1: cemeteryGateX - cemeteryGate.half, z0: -18.06, z1: -17.94 },
+  { x0: cemeteryGateX + cemeteryGate.half, x1: -35, z0: -18.06, z1: -17.94 },
   // The back wall of the front plot, open behind the ancestral house.
-  { x0: -176.0, x1: cemeteryGateX - 4, z0: -58.06, z1: -57.94 },
-  { x0: cemeteryGateX + 4, x1: -104.0, z0: -58.06, z1: -57.94 },
-  { x0: -176.0, x1: -104.0, z0: -98.06, z1: -97.94 },
-  { x0: -176.06, x1: -175.94, z0: -98.0, z1: -18.0 },
-  { x0: -104.06, x1: -103.94, z0: -98.0, z1: -18.0 },
+  { x0: -107, x1: cemeteryGateX - 4, z0: -58.06, z1: -57.94 },
+  { x0: cemeteryGateX + 4, x1: -35, z0: -58.06, z1: -57.94 },
+  { x0: -107, x1: -35, z0: -98.06, z1: -97.94 },
+  { x0: -107.06, x1: -106.94, z0: -98.0, z1: -18.0 },
+  { x0: -35.06, x1: -34.94, z0: -98.0, z1: -18.0 },
 ]
 // Where each quiet spirit is met.
 export const cemeterySpots = {
@@ -264,26 +264,26 @@ export const cemeteryPalms: readonly Point[] = ([[6.6, -21.4], [10.8, -45.8], [1
   .flatMap(([dx, z]) => [{ x: cemeteryGateX - dx, z }, { x: cemeteryGateX + dx, z }])
 export const cemeteryFrangipani: readonly Point[] = ([[-11.2, -42.6], [11.4, -42.8], [-23, -47.5], [24, -20.8], [-33, -20.8]] as const)
   .map(([dx, z]) => ({ x: cemeteryGateX + dx, z }))
-export const cemeteryBamboo: Rect = { x0: -174.0, x1: -166.0, z0: -56.5, z1: -49.0 }
-export const cemeteryBananas: readonly Point[] = [{ x: -111, z: -51 }, { x: -114, z: -54 }, { x: -108, z: -48 }]
+export const cemeteryBamboo: Rect = { x0: -105, x1: -97, z0: -56.5, z1: -49.0 }
+export const cemeteryBananas: readonly Point[] = [{ x: -42, z: -51 }, { x: -45, z: -54 }, { x: -39, z: -48 }]
 // Banks of mist lying across the walks ahead: broad pale puffs that fill the
 // view from a distance and dissolve as the visitor comes within a few metres.
 // Drawn and faded in city.ts; never solids.
 export const cemeteryMistBanks: readonly { x: number; z: number; rx: number; rz: number }[] = [
-  { x: -140.0, z: -30.0, rx: 5.0, rz: 2.0 },
-  { x: -152.0, z: -46.0, rx: 6.0, rz: 2.2 },
-  { x: -126.0, z: -47.0, rx: 6.0, rz: 2.2 },
-  { x: -166.0, z: -44.0, rx: 6.0, rz: 2.2 },
-  { x: -112.0, z: -44.0, rx: 6.0, rz: 2.2 },
-  { x: -140.0, z: -55.5, rx: 8.0, rz: 2.0 },
+  { x: -71, z: -30.0, rx: 5.0, rz: 2.0 },
+  { x: -83, z: -46.0, rx: 6.0, rz: 2.2 },
+  { x: -57, z: -47.0, rx: 6.0, rz: 2.2 },
+  { x: -97, z: -44.0, rx: 6.0, rz: 2.2 },
+  { x: -43, z: -44.0, rx: 6.0, rz: 2.2 },
+  { x: -71, z: -55.5, rx: 8.0, rz: 2.0 },
 ]
 // Low pools of ground mist over the lawns; they slide slowly with the wind.
 export const cemeteryFogPools: readonly { x: number; z: number; rx: number; rz: number }[] = [
-  { x: -158.0, z: -28.0, rx: 3.2, rz: 1.6 },
-  { x: -122.0, z: -28.0, rx: 3.2, rz: 1.6 },
-  { x: -158.0, z: -41.0, rx: 3.4, rz: 1.8 },
-  { x: -122.0, z: -41.0, rx: 3.4, rz: 1.8 },
-  { x: -140.0, z: -36.0, rx: 3.0, rz: 1.6 },
+  { x: -89, z: -28.0, rx: 3.2, rz: 1.6 },
+  { x: -53, z: -28.0, rx: 3.2, rz: 1.6 },
+  { x: -89, z: -41.0, rx: 3.4, rz: 1.8 },
+  { x: -53, z: -41.0, rx: 3.4, rz: 1.8 },
+  { x: -71, z: -36.0, rx: 3.0, rz: 1.6 },
 ]
 // A ring of cloud and mist wrapping the whole island, seen first from across
 // the channel: wide soft puffs round the shore and a high plume over the far
@@ -293,45 +293,45 @@ export const cemeteryFogPools: readonly { x: number; z: number; rx: number; rz: 
 export type CemeteryShroudCloud = { x: number; z: number; y: number; w: number; h: number; weight: number }
 export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
   // Channel shore, kept well away from the bridge so no white wall stands in front of it.
-  { x: -173.0, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
-  { x: -107.0, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
+  { x: -104, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
+  { x: -38, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
   // West flank.
-  { x: -179.3, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
-  { x: -180.6, z: -30.5, y: 4.0, w: 17, h: 8.4, weight: 0.85 },
-  { x: -179.6, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
-  { x: -180.8, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
-  { x: -179.4, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
+  { x: -110.3, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
+  { x: -111.6, z: -30.5, y: 4.0, w: 17, h: 8.4, weight: 0.85 },
+  { x: -110.6, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
+  { x: -111.8, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
+  { x: -110.4, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
   // East flank.
-  { x: -100.7, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
-  { x: -99.4, z: -30.5, y: 4.0, w: 17, h: 8.4, weight: 0.85 },
-  { x: -100.4, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
-  { x: -99.2, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
-  { x: -100.6, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
+  { x: -31.7, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
+  { x: -30.4, z: -30.5, y: 4.0, w: 17, h: 8.4, weight: 0.85 },
+  { x: -31.4, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
+  { x: -30.2, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
+  { x: -31.6, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
   // The flanks of the deep yard.
-  { x: -179.6, z: -65.5, y: 3.0, w: 16, h: 7.6, weight: 0.9 },
-  { x: -180.8, z: -75.0, y: 4.4, w: 17, h: 8.2, weight: 0.9 },
-  { x: -179.4, z: -85.0, y: 3.1, w: 15, h: 7.4, weight: 0.9 },
-  { x: -180.2, z: -95.0, y: 4.2, w: 16, h: 8, weight: 0.9 },
-  { x: -100.4, z: -65.5, y: 3.0, w: 16, h: 7.6, weight: 0.9 },
-  { x: -99.2, z: -75.0, y: 4.4, w: 17, h: 8.2, weight: 0.9 },
-  { x: -100.6, z: -85.0, y: 3.1, w: 15, h: 7.4, weight: 0.9 },
-  { x: -99.8, z: -95.0, y: 4.2, w: 16, h: 8, weight: 0.9 },
+  { x: -110.6, z: -65.5, y: 3.0, w: 16, h: 7.6, weight: 0.9 },
+  { x: -111.8, z: -75.0, y: 4.4, w: 17, h: 8.2, weight: 0.9 },
+  { x: -110.4, z: -85.0, y: 3.1, w: 15, h: 7.4, weight: 0.9 },
+  { x: -111.2, z: -95.0, y: 4.2, w: 16, h: 8, weight: 0.9 },
+  { x: -31.4, z: -65.5, y: 3.0, w: 16, h: 7.6, weight: 0.9 },
+  { x: -30.2, z: -75.0, y: 4.4, w: 17, h: 8.2, weight: 0.9 },
+  { x: -31.6, z: -85.0, y: 3.1, w: 15, h: 7.4, weight: 0.9 },
+  { x: -30.8, z: -95.0, y: 4.2, w: 16, h: 8, weight: 0.9 },
   // Seaward end, behind the deep yard.
-  { x: -170.5, z: -101.5, y: 3.4, w: 16, h: 7.8, weight: 0.90 },
-  { x: -159.5, z: -102.2, y: 4.7, w: 18, h: 8.6, weight: 0.85 },
-  { x: -148.5, z: -101.4, y: 3.0, w: 15, h: 7.4, weight: 0.90 },
-  { x: -137.5, z: -102.6, y: 5.2, w: 18, h: 8.6, weight: 0.85 },
-  { x: -126.5, z: -101.5, y: 3.3, w: 15, h: 7.5, weight: 0.90 },
-  { x: -115.5, z: -102.3, y: 4.8, w: 17, h: 8.4, weight: 0.85 },
-  { x: -106.5, z: -101.2, y: 3.2, w: 14, h: 7.2, weight: 0.90 },
+  { x: -101.5, z: -101.5, y: 3.4, w: 16, h: 7.8, weight: 0.90 },
+  { x: -90.5, z: -102.2, y: 4.7, w: 18, h: 8.6, weight: 0.85 },
+  { x: -79.5, z: -101.4, y: 3.0, w: 15, h: 7.4, weight: 0.90 },
+  { x: -68.5, z: -102.6, y: 5.2, w: 18, h: 8.6, weight: 0.85 },
+  { x: -57.5, z: -101.5, y: 3.3, w: 15, h: 7.5, weight: 0.90 },
+  { x: -46.5, z: -102.3, y: 4.8, w: 17, h: 8.4, weight: 0.85 },
+  { x: -37.5, z: -101.2, y: 3.2, w: 14, h: 7.2, weight: 0.90 },
   // Light crowns and high wisps so the ring reads as a cloud bank, not a wall.
-  { x: -175.5, z: -102.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
-  { x: -104.5, z: -102.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
-  { x: -140.0, z: -104.5, y: 6.6, w: 26, h: 9.5, weight: 0.80 },
-  { x: -163.0, z: -100.8, y: 5.8, w: 15, h: 7.0, weight: 0.75 },
-  { x: -117.0, z: -100.8, y: 5.9, w: 15, h: 7.0, weight: 0.75 },
-  { x: -174.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
+  { x: -106.5, z: -102.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
+  { x: -35.5, z: -102.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
+  { x: -71, z: -104.5, y: 6.6, w: 26, h: 9.5, weight: 0.80 },
+  { x: -94, z: -100.8, y: 5.8, w: 15, h: 7.0, weight: 0.75 },
+  { x: -48, z: -100.8, y: 5.9, w: 15, h: 7.0, weight: 0.75 },
   { x: -105.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
+  { x: -36.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
 ]
 // The green field for kites in the city's south-west corner.
 export const cityKitePark: Rect = { x0: -168.8, x1: -143.6, z0: -3.6, z1: 25.6 }
@@ -522,7 +522,7 @@ export const cityStops = {
   'chu-bay': { x: -123.4, z: 38.2, bounds: around(-123.4, 38.2, 0.9, 0.9) },
   // The whole walled plot is the stop zone (like the race yard), so the fog
   // overlay and the whispers stay up anywhere inside the fence.
-  'nghia-trang': { x: -140.0, z: -25.0, bounds: cemeteryStopZone },
+  'nghia-trang': { x: cemeteryGateX, z: -25.0, bounds: cemeteryStopZone },
   // The three corners inside the nursing-home lobby: dining, exercise, tea.
   'cu-an': { x: -92.2, z: 17.2, bounds: around(-92.2, 17.2, 2.0, 0.9) },
   'cu-tap': { x: -93.1, z: 22.3, bounds: around(-93.1, 22.3, 2.4, 1.5) },
@@ -530,7 +530,7 @@ export const cityStops = {
   // The safari's landing over the water, so nobody walks past the ticket desk to the boom.
   safari: { ...safariDesk, bounds: { x0: safariLanding.x0 - 1, x1: safariLanding.x1 - 0.8, z0: safariBooth.z + safariBooth.halfZ, z1: safariLanding.z1 } },
   // The apron in front of the concert stage (Tuấn Tour), clear of the catwalk solid.
-  'tuan-tour': { x: -88.6, z: 56.25, bounds: around(-88.6, 56.25, 2.4, 0.75) },
+  'tuan-tour': { x: concertStageAnchor.x, z: concertStageLot.z0 + 1.05, bounds: around(concertStageAnchor.x, concertStageLot.z0 + 1.05, 2.4, 0.75) },
   // From the end of the carpet to the velvet of the circus tent. Whoever goes on is in (`insideCircus`).
   'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
   // The pavement in front of Casilô's south door, on its approved parcel.
@@ -591,6 +591,8 @@ export const citySolids: Rect[] = [
   ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids,
   casiloSite,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
+  { x0: concertBridge.x0, x1: concertBridge.x0 + 0.36, z0: concertBridge.z0, z1: concertBridge.z1 },
+  { x0: concertBridge.x1 - 0.36, x1: concertBridge.x1, z0: concertBridge.z0, z1: concertBridge.z1 },
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,
   ...[...cemeteryBananas, ...cemeteryPalms, ...cemeteryFrangipani].map(({ x, z }) => around(x, z, 0.3, 0.3)),
@@ -666,7 +668,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, wharfBridge, wharfDeck, wharfJetty, gateBridge, gateFloor, gateThrough, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, concertBridge, concertStageLot, wharfBridge, wharfDeck, wharfJetty, gateBridge, gateFloor, gateThrough, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -705,7 +707,7 @@ export const scenery = {
     { kind: 'conifer', x: -16.2, z: 23.1, size: 0.9 },
     { kind: 'slender', x: -17.1, z: 32.3, size: 1.29 },
     // Keep the two decorative background trees last.
-    { kind: 'round', x: -16.5, z: 40.4, size: 2.6 }, { kind: 'round', x: 16.8, z: 40.4, size: 2.4 },
+    { kind: 'round', x: -16.5, z: plaza.z1 - 2, size: 2.6 }, { kind: 'round', x: 16.8, z: plaza.z1 - 2, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
 }
 // Tree trunks in the forecourt (the background ring behind the wall is decoration only).
@@ -748,7 +750,8 @@ export const blockers = {
   open: [
     { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
     { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: 27.4 },
+    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: wharfBridge.z0 },
+    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: wharfBridge.z1, z1: 27.4 },
     { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
     { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
     { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 32.55, z1: 34.8 },
@@ -758,7 +761,8 @@ export const blockers = {
     { x0: stadiumHalfWidth, x1: plaza.x1, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
     { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
     { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
-    around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
+    { x0: plaza.x0, x1: concertBridge.x0, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+    { x0: concertBridge.x1, x1: plaza.x1, z0: plaza.z1 - 0.36, z1: plaza.z1 },
     ...structuralPosts, ...cameraTrees, ...wharfSolids, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
     // The enterable shops and the nursing home block the camera with their
     // walls, not with the whole footprint: walking in through the door, the
@@ -833,16 +837,6 @@ function safariDeckRoute(from: Point, to: Point): Point[] {
 // Within the district the street, square and garden form one route, so the bridge gets a straight run
 // and the shops, fountain and hedges are avoided as ordinary solids.
 function cityRoute(from: Point, to: Point): Point[] {
-  // The wharf is over the sea: on and off it only by its bridge.
-  const startOut = outOnWharf(from)
-  const endOut = outOnWharf(to)
-  if (startOut && endOut) return avoidSolids(from, to, wharfArea)
-  if (startOut || endOut) {
-    const land = startOut ? cityRoute(wharfMouth, to) : cityRoute(from, wharfMouth)
-    const sea = startOut ? avoidSolids(from, wharfEntry, wharfArea) : avoidSolids(wharfEntry, to, wharfArea)
-    if (!land.length || !sea.length) return []
-    return startOut ? [...sea, wharfMouth, ...land] : [...land, wharfEntry, ...sea]
-  }
   // So is the gate at the end of its own bridge.
   const startPier = outOnGatePier(from), endPier = outOnGatePier(to)
   if (startPier && endPier) return avoidSolids(from, to, gateArea)
@@ -1124,6 +1118,34 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
 }
 
 function routeWalkable(from: Point, to: Point): Point[] {
+  // Water crossings are routed through the two ends of each bridge.
+  const startWharf = onWharf(from)
+  const endWharf = onWharf(to)
+  if (startWharf || endWharf) {
+    const jettyMouth = { x: wharfJetty.x0 + 0.05, z: wharfEntry.z }
+    const onDeck = (point: Point) => point.x >= wharfDeck.x0 && point.x <= wharfDeck.x1
+    const inner = (point: Point) => onDeck(point) ? point : point.x < wharfDeck.x0 ? wharfEntry : jettyMouth
+    const approach = startWharf ? [] : routeWalkable(from, wharfMouth)
+    const departure = endWharf ? [] : routeWalkable(wharfMouth, to)
+    const a = startWharf ? inner(from) : wharfEntry
+    const b = endWharf ? inner(to) : wharfEntry
+    const deck = avoidSolids(a, b, wharfDeck)
+    if ((!startWharf && !approach.length) || (!endWharf && !departure.length) || !deck.length) return []
+    return [...approach, ...(from === a ? [] : [a]), ...deck, ...(endWharf ? (to === b ? [] : [to]) : [wharfMouth, ...departure])]
+  }
+  const onConcert = (point: Point) => point.z > forecourt.z1 &&
+    point.z <= concertStageLot.z1 && point.x >= concertStageLot.x0 && point.x <= concertStageLot.x1
+  const startConcert = onConcert(from)
+  const endConcert = onConcert(to)
+  if (startConcert || endConcert) {
+    const shore = { x: 0, z: forecourt.z1 }
+    const platform = { x: 0, z: concertStageLot.z0 + 0.2 }
+    if (startConcert && endConcert) return avoidSolids(from, to, concertStageLot)
+    const land = startConcert ? routeWalkable(shore, to) : routeWalkable(from, shore)
+    const sea = startConcert ? avoidSolids(from, platform, concertStageLot) : avoidSolids(platform, to, concertStageLot)
+    if (!land.length || !sea.length) return []
+    return startConcert ? [...sea, shore, ...land] : [...land, platform, ...sea]
+  }
   // The city is across the footbridge: every trip between club and city passes the gate portal.
   const inCity = (point: Point) => point.x < -18
   const startCity = inCity(from)

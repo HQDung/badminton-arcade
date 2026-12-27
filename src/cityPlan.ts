@@ -17,7 +17,7 @@ export const cityRoundabout = { x: -71, z: festivalZ, r: 6.4 }
 export const cityAvenues: readonly Rect[] = [
   cityAvenue, strip(-73.2, -68.8, -9, 77.2), strip(-142.2, -137.8, -10, 77.2),
   strip(-142.2, -68.8, 72.8, 77.2),
-  // Along the south shore, past the fishing bridge and on to the bridge of the gate.
+  // Along the south shore, past the crossing to the cemetery and on to the bridge of the gate.
   strip(-142.2, gateBridge.x1 + 0.55, -9.2, -5),
 ]
 export const cityLanes: readonly Rect[] = [

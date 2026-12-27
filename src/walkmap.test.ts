@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { concertBridge, concertStageLot } from './concertLayout'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, festivalZ, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { festivalZ, dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 import { cityLanes, cityLots } from './cityPlan'
 import { ARENA, arenaSurfaceAt } from './games/wheelchair-race'
-import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids } from './wharfLayout'
+import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids, wharfShoreX } from './wharfLayout'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -194,7 +195,7 @@ describe('walkmap', () => {
     expect(cameraCeiling(0, 22, true)).toBeLessThan(3.6)
     expect(cameraCeiling(clubStops.replay.x, shelter.z1 - 0.2, true)).toBeLessThan(3)
     expect(cameraCeiling(0, startOutside.z, true)).toBe(Infinity)
-    expect(clipCamera({ x: 0, z: plaza.z1 - 1 }, { x: 0, z: 4 }, true)).toBeLessThan(0.2)
+    expect(clipCamera({ x: 5, z: plaza.z1 - 1 }, { x: 0, z: 4 }, true)).toBeLessThan(0.2)
   })
 
   it('stops at a blocked target without crossing the counter after a long frame', () => {
@@ -512,6 +513,29 @@ describe('seaside terrace court', () => {
   })
 })
 
+it('keeps water between the wharf railing and the vessel, with a reachable shore seam', () => {
+  // Hull reaches 16.8 m toward the wharf after rotation; allow extra trim and railing.
+  expect(shipMooring.z - 17 - (wharfDeck.z1 + 0.4)).toBeGreaterThan(4)
+  expect(wharfShoreX).toBe(plaza.x1)
+  expect(segmentOnWalkableGround({ x: wharfShoreX - 1, z: fishingSpot.z },
+    { x: wharfShoreX + 1, z: fishingSpot.z })).toBe(true)
+})
+
+it('crosses the concert bridge in both directions between shore and the platform', () => {
+  const shore = { x: 0, z: concertBridge.z0 - 1 }
+  const platform = { x: 0, z: concertStageLot.z0 + 1 }
+  for (const [from, to] of [[shore, platform], [platform, shore]]) {
+    const at = walk(from, to, true)
+    expect(at.x).toBeCloseTo(to.x, 1)
+    expect(at.z).toBeCloseTo(to.z, 1)
+  }
+  const midZ = (concertBridge.z0 + concertBridge.z1) / 2
+  const left = walk({ x: 0, z: midZ }, { x: concertBridge.x0, z: midZ }, true, [{ x: concertBridge.x0, z: midZ }])
+  const right = walk({ x: 0, z: midZ }, { x: concertBridge.x1, z: midZ }, true, [{ x: concertBridge.x1, z: midZ }])
+  expect(left.x).toBeGreaterThan(concertBridge.x0 + 0.35)
+  expect(right.x).toBeLessThan(concertBridge.x1 - 0.35)
+})
+
 describe('fishing wharf', () => {
   it('routes to the wharf from spawn and ship, then back, with the crane locked or unlocked', () => {
     try {
@@ -536,10 +560,10 @@ describe('fishing wharf', () => {
         expect(legs.length).toBeGreaterThan(1)
         const over = legs.slice(1).some((to, i) => {
           const at = legs[i]
-          const mid = -12.5
-          if ((at.z - mid) * (to.z - mid) > 0) return false
-          const x = at.x + (to.x - at.x) * (mid - at.z) / (to.z - at.z)
-          return x >= wharfBridge.x0 && x <= wharfBridge.x1
+          const mid = (wharfBridge.x0 + wharfBridge.x1) / 2
+          if ((at.x - mid) * (to.x - mid) > 0 || at.x === to.x) return false
+          const z = at.z + (to.z - at.z) * (mid - at.x) / (to.x - at.x)
+          return z >= wharfBridge.z0 && z <= wharfBridge.z1
         })
         expect(over).toBe(true)
         const end = walk(a, b, true)
@@ -561,7 +585,7 @@ describe('fishing wharf', () => {
       const on = [wharfDeck, wharfJetty].some((r) => solid.x0 >= r.x0 && solid.x1 <= r.x1 && solid.z0 >= r.z0 && solid.z1 <= r.z1)
       expect(on, JSON.stringify(solid)).toBe(true)
     }
-    for (let z = wharfBridge.z1; z >= fishingSpot.z; z -= 0.25) expect(constrain({ x: fishingSpot.x, z }, true)).toEqual({ x: fishingSpot.x, z })
+    for (let x = wharfBridge.x0; x <= fishingSpot.x; x += 0.25) expect(constrain({ x, z: fishingSpot.z }, true)).toEqual({ x, z: fishingSpot.z })
   })
 
   it('only blocks the crane footprint when the crane is there', () => {
@@ -578,9 +602,9 @@ describe('fishing wharf', () => {
 
   it('turns the dock numbers and back without loss', () => {
     const at = fromDock({ x: -32.1, z: 27.44 })
-    expect(at.z).toBeLessThan(wharfDeck.z0)
-    expect(toDockX(at.z)).toBeCloseTo(-32.1, 9)
-    expect(toDockZ(at.x)).toBeCloseTo(27.44, 9)
+    expect(at.x).toBeGreaterThan(wharfDeck.x1)
+    expect(toDockX(at.x)).toBeCloseTo(-32.1, 9)
+    expect(toDockZ(at.z)).toBeCloseTo(27.44, 9)
   })
 })
 

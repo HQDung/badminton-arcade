@@ -88,14 +88,14 @@ describe('city expansion shell', () => {
   it('routes from the gate round the pond and across the lawns without cutting through a wall', () => {
     const probes = [
       { x: cemeteryGateIn.x, z: cemeteryGateIn.z },
-      { x: -140.0, z: -25.0 }, // the stop, before the pond
-      { x: -140.0, z: -40.4 }, // the tiled court behind the pond
-      { x: -147.0, z: -32.0 }, // west of the pond
-      { x: -133.0, z: -32.0 }, // east of the pond
-      { x: -168.0, z: -20.0 }, // north-west corner of the lawns
-      { x: -112.0, z: -20.0 }, // north-east corner of the lawns
-      { x: -163.0, z: -47.0 }, // south-west, by the bamboo
-      { x: -117.0, z: -47.0 }, // south-east, by the bananas
+      { x: cemeteryGateX, z: - 25.0 }, // the stop, before the pond
+      { x: cemeteryGateX, z: - 40.4 }, // the tiled court behind the pond
+      { x: cemeteryGateX - 7, z: - 32.0 }, // west of the pond
+      { x: cemeteryGateX + 7, z: - 32.0 }, // east of the pond
+      { x: cemeteryGateX - 28, z: - 20.0 }, // north-west corner of the lawns
+      { x: cemeteryGateX + 28, z: - 20.0 }, // north-east corner of the lawns
+      { x: cemeteryGateX - 23, z: - 47.0 }, // south-west, by the bamboo
+      { x: cemeteryGateX + 23, z: - 47.0 }, // south-east, by the bananas
     ]
     for (const probe of probes) {
       expect(blocked(probe.x, probe.z), `probe ${JSON.stringify(probe)} sits in a solid`).toBe(false)

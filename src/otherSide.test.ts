@@ -124,7 +124,7 @@ describe('the land round it', () => {
     expect(standGround.x1 - standGround.x0).toBeGreaterThan(30)
     // A route to the city from over there leads to the gate, and the other way round.
     expect(route(from, { x: -47, z: 0 }, true).at(-1)!.z).toBeGreaterThan(-0.2)
-    expect(route({ x: -47, z: -20 }, from, true).at(-1)!.z).toBeLessThan(farGate.z)
+    expect(route({ x: -140, z: -20 }, from, true).at(-1)!.z).toBeLessThan(farGate.z)
   })
 })
 

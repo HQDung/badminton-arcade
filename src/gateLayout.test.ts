@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { cityAvenues } from './cityPlan'
-import { farGate, gateArea, gateArrival, gateBridge, gateFloor, gatePots, gateShelf, gateSolids, nearbyGate, onGatePier } from './gateLayout'
+import { farGate, gateArea, gateArrival, gateBridge, gateMouth, gateFloor, gatePots, gateShelf, gateSolids, nearbyGate, onGatePier } from './gateLayout'
 import { openness } from './gatePortal.hot'
 import { walkPolyline } from './robotWalk'
-import { cityBridge, citySolids, cityStops, constrain, dockSurfaceY, festivalZ, fishingSpot, route, solids, startOutside, walkSurfaceY, type Point, type Rect } from './walkmap'
-import { wharfArea, wharfBridge } from './wharfLayout'
+import { cemeteryBridge, cemeteryIsland, cityBridge, citySolids, cityStops, constrain, dockSurfaceY, festivalZ, fishingSpot, route, solids, startOutside, walkSurfaceY, type Point, type Rect } from './walkmap'
+import { wharfBridge, wharfDeck, wharfJetty } from './wharfLayout'
 
 const touch = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
 /** Walks there the way the game does, and checks that every step stays dry. */
@@ -24,22 +23,14 @@ function walk(from: Point, to: Point) {
 }
 
 describe('the gate on its own bridge', () => {
-  it('is reached by a street of the city, with nothing standing on it', () => {
-    const street = cityAvenues.find((r) => gateBridge.x0 >= r.x0 && gateBridge.x1 <= r.x1 && gateBridge.z1 >= r.z0 && gateBridge.z1 <= r.z1)!
-    expect(street).toBeDefined()
-    // The same one passes the fishing bridge.
-    expect(street.x0).toBeLessThan(wharfBridge.x0)
-    const way = { ...street, x0: wharfBridge.x1 }
-    expect(citySolids.filter((solid) => touch(solid, way))).toEqual([])
+  it('takes the crossing the cemetery left, clear of the island that moved and of the wharf', () => {
+    expect(gateBridge.z1 - gateBridge.z0).toBeGreaterThan(gateBridge.x1 - gateBridge.x0)
+    for (const other of [cemeteryIsland, cemeteryBridge, wharfBridge, wharfDeck, wharfJetty]) expect(touch(gateArea, other)).toBe(false)
+    // Stepping off the bridge one is on the city's own ground.
+    const shore = { x: gateMouth.x, z: gateMouth.z }
+    expect(constrain({ ...shore }, true)).toEqual(shore)
   })
 
-  it('runs beside the fishing bridge', () => {
-    const middle = (r: Rect) => (r.x0 + r.x1) / 2, long = (r: Rect) => r.z1 - r.z0 > r.x1 - r.x0
-    expect(long(gateBridge) && long(wharfBridge)).toBe(true)
-    expect(middle(gateBridge) - middle(wharfBridge)).toBeGreaterThan(20)
-    expect(middle(gateBridge) - middle(wharfBridge)).toBeLessThan(28)
-    expect(touch(gateArea, wharfArea)).toBe(false)
-  })
   it('has nothing else standing on it', () => {
     const others = citySolids.filter((rect) => !gateSolids.includes(rect))
     for (const rect of gateSolids) expect(solids.open).toContain(rect)
@@ -59,10 +50,10 @@ describe('the gate on its own bridge', () => {
     walk(gateArrival, { x: gateShelf.x, z: gateShelf.z + 1 })
     expect(nearbyGate({ x: gateShelf.x, z: gateShelf.z + 1 })).toBe('shelf')
     for (const pot of gatePots) walk(gateArrival, { x: pot.x - Math.sign(pot.x - farGate.x) * 0.9, z: pot.z })
-    for (let x = -46; x < -17; x += 0.2) expect(nearbyGate({ x, z: festivalZ })).toBeNull()
+    for (let x = -139; x < -17; x += 0.2) expect(nearbyGate({ x, z: festivalZ })).toBeNull()
   })
   it('is over the water: pushing off any edge, one stays on it, and nobody gets behind the gate', () => {
-    for (const [x, z, dx, dz] of [[-52, -30, -1, 0], [-42, -28, 1, 0], [-47, -20, -1, 0], [-47, -20, 1, 0], [-52, -27, 0, 1], [-47, -29, 0, -1], [-52.9, -29.9, 0, -1]] as const) {
+    for (const [x, z, dx, dz] of [[-145, -30, -1, 0], [-135, -28, 1, 0], [-140, -20, -1, 0], [-140, -20, 1, 0], [-145, -27, 0, 1], [-140, -29, 0, -1], [-145.9, -29.9, 0, -1]] as const) {
       const at = { x, z }
       for (let i = 0; i < 80; i++) { at.x += dx * 0.1; at.z += dz * 0.1; constrain(at, true) }
       expect(onGatePier(at), `${x},${z}`).toBe(true)

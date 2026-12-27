@@ -88,7 +88,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/court/people/soft/` | vợt của Kiki và Bruno | 2 | 106.040 | `node scripts/soft/kit.mjs [tên ...]` |
 | `src/assets/cemetery/soft/` | hồn ma và linh vật nghĩa trang | 18 | 2.808.788 | `node scripts/soft/spirits.mjs [tên ...]` |
 | `src/assets/festival/soft/` | cần thủ, cần cẩu, bếp nướng | 3 | 487.884 | `node scripts/soft/dock.mjs` |
-| `src/assets/fishing/soft/` | đồ câu, đầm, chuyến đi biển | 3 | 2.458.793 | `node scripts/soft/fishing.mjs [lagoon\|voyage\|gear]` |
+| `src/assets/fishing/soft/` | đồ câu, đầm, chuyến đi biển | 3 | 3.004.920 | `node scripts/soft/fishing.mjs [lagoon\|voyage\|gear]` |
 | `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
 | `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
@@ -156,10 +156,10 @@ Original coastal floor: `src/assets/skyline/forma/harbor.forma`, spec `src/asset
 
 ### Sunset Catch · Adventure gear
 
-Ngày 15/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
 [gear.forma](../src/assets/fishing/forma/gear.forma) → [spec](../src/assets/fishing/gear.json) → [gear.glb](../src/assets/fishing/gear.glb).
-1.160.940 byte, 26.216 tam giác, 16 vật liệu. Ô 0–5 chứa Extra Time, Shield, Magnet, Fish Freeze, Turbo Reel và Time Freeze. Ô 6–11 là sáu cần câu. Ô 12–17 là sáu đầu móc tương ứng. Ô 18–24 chứa các tư thế của kẹp, bàn tay và ếch.
-Babylon kết xuất hai lượt trên cùng WebGL context thành ảnh 512×1024. Hàng cuối dành cho cột sáng UFO, quầng sáng và cá trong bản xem trước. Khi GLB lỗi, Babylon dùng các khối dự phòng. Khi thiếu WebGL, Canvas vẽ cần và biểu tượng vật phẩm.
+2.086.328 byte, 39.566 tam giác, 66 vật liệu, 44 ô. Ô 0–5 chứa Extra Time, Shield, Magnet, Fish Freeze, Turbo Reel và Time Freeze. Ô 6–11 là sáu cần câu cơ bản. Ô 12–24 là đầu móc và tư thế của kẹp, bàn tay, ếch. Ô 25–27 là Pirate Cannon, Seagull Squadron và Pirate Anchor; ô 28–31 và 35 để trống; ô 32–34 là ba cánh hải âu; ô 36–38 là nòng, bệ và lớp trước của pháo. Ô 39–43 dành riêng cho Hover Carpet (đã gỡ cả Human Cannonball lẫn Ocean Backdoor): biểu tượng Hover Carpet (39), thảm phẳng bay/lao (40), thảm võng ôm cá (41), thảm cuộn giũ nước khi hụt (42), tua vàng (43). Bản mềm `src/assets/fishing/soft/gear.glb.gz` có 1.507.740 byte (209.032 tam giác), dựng lại bằng `node scripts/soft/fishing.mjs gear` (nhánh true-shape cho ô 39–43).
+Atlas trang bị 512×1536 (12 hàng): Babylon kết xuất ba lượt camera (hàng 0, 5, 10) trên cùng WebGL context; hàng 11 (ô 44–47) dành cho cột sáng UFO, quầng sáng, cá mẫu và ô trống. `gear.json` giữ `reservedEffectCells = [44..47]`. Khi GLB lỗi, Babylon dùng các khối dự phòng (đã phủ thêm ô 39–43). Khi thiếu WebGL, Canvas vẽ cần và biểu tượng vật phẩm. Đã kiểm tra bằng `node scripts/verify-forma-models.mjs` ngày 2026-12-26.
 
 ### Wheelchair Race · Kart Items, Obstacles & Racers
 

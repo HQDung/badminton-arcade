@@ -1,0 +1,61 @@
+{
+  "units": "meters",
+  "coordinateSystem": "right-handed; X right, Y up, +Z front",
+  "banner": {
+    "files": [
+      "banner-pink.glb",
+      "banner-yellow.glb"
+    ],
+    "bounds": [
+      2,
+      0.58,
+      0.022
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "hands": {
+      "left": [
+        -1,
+        -0.235,
+        0
+      ],
+      "right": [
+        1,
+        -0.235,
+        0
+      ]
+    },
+    "faceNodes": [
+      "banner_front",
+      "banner_back"
+    ],
+    "uv": "Both faces have UV 0..1, viewed upright from each respective side; front +Z, back -Z. Use separate materials/textures per node. UV V=0 top. Surface bows toward +Z up to 0.018 m. No lettering included.",
+    "triangles": 1024
+  },
+  "phone": {
+    "file": "phone.glb",
+    "bounds": [
+      0.08,
+      0.15,
+      0.0102
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "front": "+Z",
+    "nodes": [
+      "phone_shell",
+      "phone_screen"
+    ],
+    "triangles": 252
+  },
+  "pipeline": "Forma strict files are structural editable references; scripts/soft/concert-crowd.py generates the smooth UV-mapped GLBs, not the Forma exporter.",
+  "limitations": [
+    "Mobile and day/night plaza lighting are pending visual QA."
+  ]
+}

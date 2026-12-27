@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { concertLot, freeLots } from './cityPlan'
+import { freeLots } from './cityPlan'
 import {
-  concertAudience, concertBeamFixtures, concertDeckTopY, concertSolids, concertStageAnchor, concertStageBounds, concertStageLot,
+  concertAudience, concertBridge, concertBeamFixtures, concertDeckTopY, concertSolids, concertStageAnchor, concertStageBounds, concertStageLot,
   concertStageReach, concertStageScale, concertStageSize, concertSinger,
 } from './concertLayout'
 import { citySolids, constrain, isWalkSegmentClear, parkLake, type Rect } from './walkmap'
@@ -13,8 +13,9 @@ function inside(rect: Rect, x: number, z: number, pad = 0) {
   return x > rect.x0 - pad && x < rect.x1 + pad && z > rect.z0 - pad && z < rect.z1 + pad
 }
 
-it('fits completely inside Lot 14 (B/N2) clear of streets and the lake', () => {
-  expect(concertStageLot).toEqual(concertLot)
+it('fits completely on the platform beyond the plaza', () => {
+  expect(concertStageLot.z0).toBeGreaterThan(40)
+  expect(concertBridge.z1).toBeGreaterThan(concertStageLot.z0)
   expect(freeLots.some(lot => intersects(lot.rect, concertStageLot))).toBe(false)
   expect(concertStageBounds.x0).toBeGreaterThan(concertStageLot.x0)
   expect(concertStageBounds.x1).toBeLessThan(concertStageLot.x1)

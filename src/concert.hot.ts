@@ -3,9 +3,10 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import {
-  concertFireworkAlpha, fillAudiencePose, fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
+  concertBeat, concertFireworkAlpha, fillAudiencePose, fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
   type AudiencePose, type BeamPose, type ConcertMode, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
 } from './concertMath'
+import { crowdPropPhase } from './concertCrowdProps'
 import type { ConcertBeam, ConcertLed, ConcertSingerRig, ConcertAudiencePart, ConcertFirework } from './concertStage'
 
 const singerPose: SingerPose = {
@@ -85,9 +86,20 @@ export function applyConcertBeams(beams: readonly ConcertBeam[], now: number, mo
 export function applyConcertAudience(parts: readonly ConcertAudiencePart[], now: number, mode: ConcertMode, reduced: boolean) {
   for (const part of parts) {
     if (!part.mesh.isEnabled()) continue
+    if (part.lightstick) {
+      const crest = reduced ? 0 : (0.5 + 0.5 * Math.cos(concertBeat(now) * 2 * Math.PI - part.lightstick.phase)) ** 4
+      const brightness = mode === 'show' ? 0.65 + crest * 0.55 : 0.65
+      const { base, material } = part.lightstick
+      const white = mode === 'show' ? crest * 0.65 : 0
+      material.emissiveColor.set(
+        (base.r + (1 - base.r) * white) * brightness,
+        (base.g + (1 - base.g) * white) * brightness,
+        (base.b + (1 - base.b) * white) * brightness,
+      )
+    }
     for (let i = 0; i < part.members.length; i++) {
       const member = part.members[i]
-      fillAudiencePose(audiencePose, now, member.phase, mode, reduced)
+      fillAudiencePose(audiencePose, now, crowdPropPhase(member), mode, reduced)
       const scale = member.scale
       if (part.kind === 'body') {
         partScale.set(scale, scale, scale)

@@ -11,6 +11,7 @@ import { Scene } from '@babylonjs/core/scene'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
+import { cityStops } from './walkmap'
 import { makeConcertStage } from './concertStage'
 import { concertBeamFloorRadius, concertFireworkSparks } from './concertMath'
 import {
@@ -63,9 +64,9 @@ describe('concert asset pair', () => {
     const { x } = concertStageAnchor
     const ghosts = () => scene.meshes.filter(mesh => mesh.isEnabled() && mesh.name.endsWith(' see-through')).map(mesh => mesh.name.replace(' see-through', ''))
     // In front of the stage, on the apron, nothing is in the way.
-    effect.step({ x, y: 4.4, z: 52 }, { x, y: 0, z: 47 }, true, 1 / 60)
+    effect.step({ x, y: 4.4, z: 44 }, { x, y: 0, z: 39 }, true, 1 / 60)
     expect(ghosts()).toEqual([])
-    effect.step({ x: x + 8, y: 4.4, z: 74 }, { x: x + 8, y: 0, z: 62 }, true, 1 / 60)
+    effect.step({ x: x + 8, y: 4.4, z: 66 }, { x: x + 8, y: 0, z: 54 }, true, 1 / 60)
     expect(ghosts()).toEqual(expect.arrayContaining(['Stage', 'LedCenter', 'LedHeader', 'SpeakerL', 'LightRigTop']))
     expect(ghosts().some(name => name.includes('beam'))).toBe(false)
     engine.dispose()
@@ -119,19 +120,19 @@ describe('concert asset pair', () => {
     expect(scene.getTransformNodeByName('concert led wall')!.rotation.y).toBeCloseTo(Math.PI)
     expect((scene.getMeshByName('concert crowd heads') as Mesh).thinInstanceCount).toBe(concertAudience.length)
     expect((scene.getMeshByName('concert fireworks') as Mesh).thinInstanceCount).toBe(concertFireworkSparks)
-    expect(handle.update(1000, -97, 42, false)).toBe(true)
-    expect(handle.update(1000, -88.6, 56.5, false)).toBe(true)
-    expect(handle.update(1000, 0, 32, false)).toBe(false)
+    expect(handle.update(1000, -12, 42, false)).toBe(true)
+    expect(handle.update(1000, cityStops['tuan-tour'].x, cityStops['tuan-tour'].z, false)).toBe(true)
+    expect(handle.update(1000, -100, 32, false)).toBe(false)
     handle.setLite(true)
     for (let index = 0; index < 4; index++) {
       expect(scene.getTransformNodeByName(`concert beam pivot ${index}`)!.isEnabled()).toBe(true)
     }
     const fireworkMaterial = scene.getMeshByName('concert fireworks')!.material as StandardMaterial
     const beamPivot = scene.getTransformNodeByName('concert beam pivot 0')!
-    expect(handle.update(1000, -88.6, 56.5, false)).toBe(true)
+    expect(handle.update(1000, cityStops['tuan-tour'].x, cityStops['tuan-tour'].z, false)).toBe(true)
     const pitchAt1000 = beamPivot.rotation.x
     expect(fireworkMaterial.alpha).toBeGreaterThan(0)
-    expect(handle.update(1500, -88.6, 56.5, false)).toBe(true)
+    expect(handle.update(1500, cityStops['tuan-tour'].x, cityStops['tuan-tour'].z, false)).toBe(true)
     expect(beamPivot.rotation.x).not.toBeCloseTo(pitchAt1000, 4)
     handle.setLite(false)
     expect(scene.getTransformNodeByName('concert beam pivot 0')!.isEnabled()).toBe(true)
@@ -154,7 +155,7 @@ describe('concert asset pair', () => {
     expect(scene.getTransformNodeByName('concert singer fallback')!.isEnabled()).toBe(true)
     expect(handle.singer.joints.Pelvis).toBeTruthy()
     expect(handle.singer.joints.Mic).toBeTruthy()
-    expect(handle.update(1000, -97, 42, false)).toBe(true)
+    expect(handle.update(1000, -12, 42, false)).toBe(true)
     expect(scene.meshes.filter(mesh => mesh.name.startsWith('concert')).length).toBeGreaterThan(12)
     expect(warn).toHaveBeenCalledTimes(2)
     handle.dispose()
@@ -194,6 +195,21 @@ describe('concert asset pair', () => {
       const farSecond = pose()
       expect(farFirst.some((value, i) => Math.abs(value - farSecond[i]!) > 1e-5), `${mode} far`).toBe(true)
     }
+    const banner = scene.getTransformNodeByName('jack 5 củ')!
+    const phone = scene.getTransformNodeByName('concert recording fan prop')!
+    handle.setShowMode('show')
+    handle.update(1120, x, 56.5, false)
+    const showBannerY = banner.position.y
+    const showPhoneY = phone.position.y
+    const showSinger = pose()
+    handle.setShowMode('idle')
+    handle.update(1120, x, 56.5, false)
+    expect(banner.position.y).toBeCloseTo(showBannerY - 0.05)
+    expect(phone.position.y).toBeCloseTo(showPhoneY)
+    expect(pose()).toEqual(showSinger)
+    handle.update(1120, x, 56.5, true)
+    expect(banner.position.y).toBeCloseTo(1.73)
+    expect(phone.position.y).toBeCloseTo(1.3)
     const fireworkMaterial = scene.getMeshByName('concert fireworks')!.material as StandardMaterial
     handle.setShowMode('show')
     expect(handle.update(1000, x, 56.5, false)).toBe(true)
@@ -327,13 +343,15 @@ describe('concert asset pair', () => {
       loader: async (target) => {
         const container = new AssetContainer(target)
         const mesh = CreateBox('incomplete asset', { size: 1 }, target)
+        target.removeMesh(mesh)
         container.meshes.push(mesh)
         container.rootNodes.push(mesh)
         return container
       },
     })
+    const fallbackMeshCount = scene.meshes.length
     await expect(handle.ready).resolves.toEqual({ stage: false, singer: false })
-    expect(scene.meshes.length).toBe(baselineMeshes + 36)
+    expect(scene.meshes.length).toBe(fallbackMeshCount)
     handle.dispose()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(scene.meshes.length).toBe(baselineMeshes)

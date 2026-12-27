@@ -53,6 +53,15 @@ def export(output: Path):
             run([sys.executable, str(REPO / "scripts" / "pack-forma-stall.py"), str(raw), str(packed), str(spec)],
                 check=True)
 
+        crowd_props = ("banner-yellow", "banner-pink", "phone")
+        concert = output / "concert"
+        concert.mkdir(parents=True, exist_ok=True)
+        for name in crowd_props:
+            source = REPO / "src" / "assets" / "concert" / "forma" / f"{name}.forma"
+            run(["npx", "--yes", "forma-3d@0.4.2", "eval", "--strict",
+                 "--out", str(concert / f"{name}.glb"), str(source)], cwd=REPO, check=True)
+        run([sys.executable, str(REPO / "scripts/soft/concert-crowd.py"), str(concert / "soft")], check=True)
+
         run(['node', str(REPO / 'scripts/export-goku.mjs'), str(output.resolve())], check=True)
         for area, name in MODELS:
             destination = output / area / f"{name}.glb"

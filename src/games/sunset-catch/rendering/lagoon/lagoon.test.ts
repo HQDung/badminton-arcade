@@ -9,6 +9,7 @@ import { type Lagoon, blockSchool, configureLagoon, loadSchool, loadVoyage, sele
 import { actorCell, drawActor, renderLagoon, voyageColumn } from './lagoon.hot'
 import { route } from '../../modes/pond/adventure'
 import { drawVoyageActor } from '../art/voyageArt.hot'
+import { gearFxRow } from '../gearAtlas'
 import { drawFishing } from '../art/fishingArt.hot'
 import { pondRun } from '../../gameplay/fishing'
 import { pondStages } from '../../modes/pond/pond.hot'
@@ -189,11 +190,11 @@ it.each(pondStages.slice(68).map((_, i) => i + 69))('draws stage %i with the fal
   }
 })
 
-it('ships all six power-ups and six rod models in inventory order', async () => {
+it('ships all six power-ups and nine rod models in inventory order', async () => {
   const { gear } = await import('../../gameplay/fishingRods')
   const { cells } = await import('../../../../assets/fishing/gear.json')
   const { powers } = await import('../../gameplay/fishingPowers.hot')
-  expect(cells).toHaveLength(38)
+  expect(cells).toHaveLength(44)
   for (const [key, power] of Object.entries(powers)) expect(cells[power.cell]).toBe(key)
   expect(cells.slice(12, 25)).toEqual([
     'Bobber', 'Pulley', 'Open palm', 'Heart', 'Tractor ring', 'Prize claw', 'Closed claw', 'Grip', 'Thumbs up',
@@ -201,8 +202,11 @@ it('ships all six power-ups and six rod models in inventory order', async () => 
   ])
   expect(cells.slice(25, 28)).toEqual(['Pirate Cannon', 'Seagull Squadron', 'Pirate Anchor'])
   expect(cells.slice(32, 35)).toEqual(['Seagull spread', 'Seagull down', 'Seagull dive'])
-  expect(cells.slice(35, 38)).toEqual(['', 'Pirate Cannon Barrel', 'Pirate Cannon Mount'])
-  for (let skin = 0; skin < 8; skin++) {
+  expect(cells.slice(35, 39)).toEqual(['', 'Pirate Cannon Barrel', 'Pirate Cannon Mount', ''])
+  expect(cells.slice(39, 44)).toEqual([
+    'Hover Carpet', 'Carpet Flat', 'Carpet Scoop', 'Carpet Roll', 'Flying Fringe',
+  ])
+  for (let skin = 0; skin < 9; skin++) {
     const kit = gear(25, skin)
     expect(cells[kit.rodCell]).toBe(kit.rod)
   }
@@ -254,7 +258,7 @@ it('closes two mirrored gloves around a catch, including on Perfect, and one cla
   const cells: number[] = []
   const drawImage = (image: HTMLCanvasElement, x: number, y: number) => {
     expect(image).toBe(atlas)
-    if (y < 7 * 128) cells.push((x + 4*y) / 128)
+    if (y < gearFxRow * 128) cells.push((x + 4*y) / 128)
   }
   const noop = () => {}
   const scale = vi.fn()
@@ -296,7 +300,7 @@ it('opens the frog jaw only during a cast and keeps the angler inside both vehic
   }
   expect(render(1, 0)).toEqual([7, 13])
   expect(standing).toBe(false)
-  expect(render(4, 0)).toEqual([10, 29])
+  expect(render(4, 0)).toEqual([10, 45])
   expect(standing).toBe(false)
   expect(render(3, 0)).toEqual([21])
   expect(standing).toBe(true)
@@ -326,7 +330,7 @@ it.each([0, 1, 2, 3, 4, 5])('keeps rod %i and its working end through theft, rec
     drawImage.mockClear()
     state.motion = state.feedbackAt + age
     drawFishing(ctx, canvas, state, reduced, 1.95, 2.6, null, 1.64, art, 0, 1.64, null, null, null, null, null, loaded ? atlas : undefined)
-    return drawImage.mock.calls.filter(([source, x, y]) => source === atlas && (x + 4 * y) / 128 >= 6 && y < 7 * 128)
+    return drawImage.mock.calls.filter(([source, x, y]) => source === atlas && (x + 4 * y) / 128 >= 6 && y < gearFxRow * 128)
       .map(([, x, y]) => (x + 4 * y) / 128)
   }
   const head = [[12], [13], [19, 19], [15], [16], [18]][skin]

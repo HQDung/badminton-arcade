@@ -7,7 +7,7 @@ import { sunsetText, sunsetPower } from '../i18n/sunsetLocale'
 import { fishingLayoutTop } from './fishingLayout'
 import { catchPopupActive, finalCatchPopupFor, type FinalCatchPopup } from '../rendering/fx/catchPopup'
 import { bonusStages, nextAdventure, route, stageNumber, visibleStars } from '../modes/pond/adventure'
-import { endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type Locale } from '../i18n/fishingI18n'
+import { endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, rodGuideCopy, type Locale } from '../i18n/fishingI18n'
 import { isoWeekInfo, isEndlessUnlocked } from '../modes/endless/endlessSchedule'
 import {
   ENDLESS_PAUSE_RESUME_MS,
@@ -37,7 +37,7 @@ import { loadFestival, fishingStore, recordEndlessRunBest, weeklyBestForCode } f
 import type { FishingSound } from '../audio/fishingAudio'
 import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, setRunAssist } from '../gameplay/fishingRetention'
 import { pondRun, fishingShoreScale, fishingSpriteScale, makeFishingRun, takeFestivalReturn, festivalReturnEvent } from '../gameplay/fishing'
-import { tapBoss, wipeInk, type Rod, type Spot, fishingMultiplier, orderBonus, castFishing, tugRod, catchTypes, fishingFightCue, hasRehookDecoy, fishingGoal, fishingTime, fishingWidth, rodX, twinDecoyX, type FishingRun } from '../gameplay/fishing.hot'
+import { beginAimHold, releaseAimHold, tapBoss, wipeInk, type Rod, type Spot, fishingMultiplier, orderBonus, castFishing, tugRod, catchTypes, fishingFightCue, hasRehookDecoy, fishingGoal, fishingTime, fishingWidth, rodX, twinDecoyX, type FishingRun } from '../gameplay/fishing.hot'
 import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, currentFishingLang, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from '../gameplay/fishingPrompt'
 import type { AudioTimbre } from '../gameplay/fishPersonality'
 import { tensionPitch, projectY, type FishingArt } from '../rendering/art/fishingArt.hot'
@@ -402,15 +402,42 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     holding.current = null
     if (run.held && run.phase === 'fight') run.releasedAt = run.motion
     run.held = false
+    run.holdAt = undefined
+    run.holdAngle = undefined
     syncHudDom()
   }
 
-  function press(source: number | 'keyboard') {
+  // A person lifting their finger or the Space key, not an internal state reset.
+  function humanRelease() {
+    const es = endlessRef.current
+    if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) {
+      release()
+      return
+    }
+    if (run.phase === 'aim' && run.holdAt !== undefined) {
+      const castNow = releaseAimHold(run)
+      release()
+      if (castNow) {
+        setView(hud(run))
+        playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
+        if (!useSwitch) vibrate(8)
+      }
+      return
+    }
+    release()
+  }
+
+  function press(source: number | 'keyboard', allowHold = true) {
     if (readyRunRef.current !== run || frozen.current || holding.current !== null || lifecycle.hidden || awaitFingerLiftRef.current) return
     const es = endlessRef.current
     if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) return
     holding.current = source
     if (run.stage > 1 && recall(run)) {
+      setView(hud(run))
+      syncHudDom()
+      return
+    }
+    if (run.phase === 'aim' && allowHold && !useSwitch && beginAimHold(run)) {
       setView(hud(run))
       syncHudDom()
       return
@@ -522,7 +549,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       if (event.type === 'blur' && inGame && view.started && run.phase !== 'done' && !frozen.current) togglePause()
       return
     }
-    release()
+    humanRelease()
   })
   useEffect(() => {
     function keyDown(event: KeyboardEvent) { handleKey(event) }
@@ -553,7 +580,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (!((run.stage > 1) && recall(run)) && !castFishing(run)) return
     setView(hud(run))
     syncHudDom()
-    playSound('cast')
+    playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
     if (!useSwitch) vibrate(8)
   }
 
@@ -916,7 +943,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       if (event.type === 'pointerup' && !wipe.current.moved && (run.phase === 'aim' || (run.stage > 1 && run.phase === 'cast'))) cast()
     }
     if (holding.current === event.pointerId) {
-      release()
+      humanRelease()
       drawNowRef.current?.()
     }
   }
@@ -934,6 +961,24 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const showPreCastAssist = Boolean(adventurePlay && beforeCast && !isEndless && (assistEligibleHere || run.assistActive))
   const coach = done && stage && !isEndless && !stars ? nearMissCoach(run, equipped.count, equipped.rodId, uiLang) : null
   const rodShortName = adventureRodLabel(activeGear.rodId, uiLang)
+  const rodGuide = rodGuideCopy(activeLocale)
+  const [rodTip, setRodTip] = useState('')
+  const rodTipTimer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!inGame || resting || !stage) return
+    const id = activeGear.rodId
+    if (id !== 8) return
+    let seen = false
+    try {
+      seen = localStorage.getItem('badminton-arcade.rodGuide.' + id) === '1'
+      if (!seen) localStorage.setItem('badminton-arcade.rodGuide.' + id, '1')
+    } catch { /* ignore */ }
+    if (seen) return
+    setRodTip(rodGuide.carpet)
+    window.clearTimeout(rodTipTimer.current)
+    rodTipTimer.current = window.setTimeout(() => setRodTip(''), 1500)
+  }, [inGame, resting, stage, activeGear.rodId, activeLocale])
+  useEffect(() => () => window.clearTimeout(rodTipTimer.current), [])
   const hasRodEffects = Boolean(adv?.assistActive || view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
     (stage?.tool && (view.remaining > 0 || run.stage === 30)))
   const pinToolBadge = run.stage === 30 && stage?.tool && run.voyage
@@ -1134,7 +1179,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           // Safari can require a trusted click after touch pointerdown.
           playSound('unlock')
           if (event.detail !== 0) return
-          press('keyboard')
+          press('keyboard', false)
           release()
         }}>
         <canvas ref={canvas} aria-hidden="true" />
@@ -1185,6 +1230,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {run.perfect ? copy.hud.perfectBadge(1) : stage.metric === 'combo' ? `${run.combo}×` : `${pondCount(run)}/${stage.target}`}
           </b>}
       </>}
+      {rodTip && <div className="catch-rod-tip" role="status">{rodTip}</div>}
       {!stage && !resting && (view.cue || rescue) && (
         <FishingCoachOverlay
           view={view} result={result} rescue={rescue} action={action}
