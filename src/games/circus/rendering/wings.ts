@@ -204,14 +204,14 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
         // A rack that is not open yet is not there to be seen.
         stand.setEnabled(i < open)
         for (const { id, cloth: meshes, stars } of hung) {
-          const got = save.stars[id] ?? 0
+          const got = save.levels[id] ?? 0
           for (const mesh of meshes) mesh.material = isOpen(save, id) ? white : dark
           stars.forEach((mesh, k) => { mesh.setEnabled(got > 0); mesh.material = k < got ? goldStar : dimStar })
         }
       })
       // The next costume to try glows, wherever it hangs.
       const here = nextNight(save)
-      s.next = idOf.findIndex((id) => !save.stars[id] && (nights[here] as readonly ActId[]).includes(id))
+      s.next = idOf.findIndex((id) => !save.levels[id] && (nights[here] as readonly ActId[]).includes(id))
     },
     change(id, view, done) {
       s.chosen = idOf.indexOf(id)

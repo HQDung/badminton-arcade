@@ -11,7 +11,7 @@ export async function makeGala(back: Backstage, make: (id: ActId, back: Backstag
   const flowers: Mesh[] = Array.from({ length: 30 }, (_, i) => { const mesh = layShape(stage, 'flower', [props.crown.pink, props.crown.white, props.crown.blue][i % 3], root, white); mesh.scaling.setAll(1.3); mesh.setEnabled(false); return mesh })
   stage.keepLit([...root.getChildMeshes()])
   let now = { index: 0, view: await make(programme[0], back) }, next: typeof now | null = null, loading = -1, gone = false
-  const sub: Show = { act: null!, part: 'breath', phase: 'play', at: 0, bulbs: 9, falls: 0, fallsHere: 0, beat: null, beats: 0 }
+  const sub: Show = { act: null!, level: 1, part: 'breath', phase: 'play', at: 0, bulbs: 9, falls: 0, fallsHere: 0, beat: null, beats: 0 }
   const load = async (index: number) => {
     if (loading === index || next?.index === index) return
     loading = index

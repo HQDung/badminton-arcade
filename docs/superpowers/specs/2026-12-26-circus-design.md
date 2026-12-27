@@ -136,6 +136,10 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 
 Chơi "dò nóng lạnh" khó hiểu vì chỗ đúng bị giấu. Nay ổ khóa hiện rõ trên vòng: kéo chìa vàng vào ổ và giữ. Học thì ổ đứng yên, sau đó ổ trượt, màn kết ổ trượt qua lại.
 
+### Ba level (2026-12-27)
+
+Mỗi trò có 3 level, mỗi level đủ 10 bóng đèn. Level 2 và 3 bỏ phần học, đồng hồ của trò chạy nhanh hơn (1,2 và 1,4 lần) và phải chính xác hơn (biên 0,85 và 0,72). Trước mỗi level có phông 1 2 3. Qua level 1, 2 thì tự sang level kế, chỉ xong level 3 mới chờ chạm. Số sao trên giá đồ là level đã qua; trò đã qua từ trước tính là qua level 1. Đêm diễn lớn không chia level.
+
 ### Đêm diễn lớn
 
 Mở khi đã qua mọi trò, trên giá đồ cuối cùng với bộ đồ trắng vàng. 10 cú nín thở lấy từ cả bảy đêm nối liền, mỗi cú một bóng đèn (bản đầu ghi 12, đổi thành 10 cho khớp số bóng đèn). Giữa hai cú, cả rạp vỡ òa rồi màn nhung khép lại để đổi đồ. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.

@@ -26,7 +26,7 @@ const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops
 const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion'])
 /** Acts that a held arrow key leads. */
 const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves'])
-const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
+const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
   <svg className="circus-hand" data-act={act ?? undefined} data-how={how} style={spot ? { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` } : undefined} viewBox="0 0 92 112" aria-hidden="true">
@@ -190,12 +190,27 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
         onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(event) => event.preventDefault()} />
       {!failed && seen.place === 'wings' && spots.map(({ id, x, y, width, height }) => (
         <button key={id} type="button" className="circus-costume" disabled={!isOpen(save, id)} style={{ left: x, top: y, width, height }}
-          aria-label={!isOpen(save, id) ? copy.closed : save.stars[id] ? `${copy.acts[id]}, ${copy.stars(save.stars[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
+          aria-label={!isOpen(save, id) ? copy.closed : save.levels[id] ? `${copy.acts[id]}, ${copy.stars(save.levels[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
       ))}
       {!failed && seen.place === 'wings' && seen.night > 0 && <button type="button" className="circus-round circus-before" onClick={() => view.current?.turn(-1)} aria-label={copy.before}><Chevron way={-1} /></button>}
       {!failed && seen.place === 'wings' && seen.night < seen.open - 1 && <button type="button" className="circus-round circus-after" onClick={() => view.current?.turn(1)} aria-label={copy.after}><Chevron way={1} /></button>}
       <button type="button" className="circus-round circus-back" onClick={failed ? onClose : leave} aria-label={ring ? copy.toWings : copy.leave}>{ring ? <BackIcon /> : <CloseIcon />}</button>
       {!failed && <button type="button" className="circus-round circus-sound" onClick={onToggleAudio} aria-pressed={muted} aria-label={muted ? copy.soundOn : copy.soundOff}><SpeakerIcon off={muted} /></button>}
+      {ring && seen.card && seen.level !== null && (
+        <div className="circus-card" role="status" aria-label={copy.level(seen.level)}>
+          {[1, 2, 3].map((n) => (
+            <span key={n} data-state={n < seen.level! ? 'done' : n === seen.level ? 'now' : undefined} aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.3.8-4.6 4.4 1.2 6.3L12 16.9 6.3 20l1.2-6.3-4.6-4.4 6.3-.8z" /></svg>
+              <b>{n}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {ring && !seen.card && seen.level !== null && (
+        <div className="circus-level" role="img" aria-label={copy.level(seen.level)}>
+          {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 24 24" data-on={n <= seen.level! || undefined} aria-hidden="true"><path d="M12 2.6l2.8 5.9 6.3.8-4.6 4.4 1.2 6.3L12 16.9 6.3 20l1.2-6.3-4.6-4.4 6.3-.8z" /></svg>)}
+        </div>
+      )}
       {ring && seen.lesson && <Hand act={seen.act} how={seen.lesson} spot={seen.spot} />}
       {ring && seen.count > 0 && <div className="circus-count" aria-hidden="true">{[3, 2, 1].map((n) => <i key={n} data-on={n >= seen.count || undefined} />)}</div>}
       {ring && seen.over && (

@@ -30,7 +30,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 const noEngine = (width = 390, height = 844) => new NullEngine({ renderWidth: width, renderHeight: height, textureSize: 64, deterministicLockstep: false, lockstepMaxSteps: 1 })
 const quiet = (): Sound => new Proxy({} as Sound, { get: (all: Record<string, unknown>, key: string) => all[key] ??= vi.fn() }) as Sound
 
-async function open(save: CircusSave = { stars: {} }, more: Partial<CircusOptions> = {}) {
+async function open(save: CircusSave = { levels: {} }, more: Partial<CircusOptions> = {}) {
   const seen: Seen[] = [], passed: [ActId, number][] = [], sound = quiet()
   const view = mountCircus(document.createElement('canvas'), { look: readAppearance(null), calm: false, muted: false, save, makeEngine: () => noEngine(), sound, onSeen: (s) => seen.push(s), onPassed: (id, stars) => passed.push([id, stars]), ...more })
   await view.ready
@@ -77,7 +77,7 @@ it('shows a spot for each costume, apart from each other and large enough for a 
   view.dispose()
 }, 60_000)
 
-it('tells of a passed act once, and only goes on when the stars are out', async () => {
+it('tells of a passed level once, and asks for no tap until the act is done', async () => {
   const { view, passed, last } = await open(twoLeft)
   await enter(view, 'chairs', last)
   expect(['tap', 'wait']).toContain(last().lesson)
@@ -85,9 +85,9 @@ it('tells of a passed act once, and only goes on when the stars are out', async 
   expect(last().place).toBe('ring')
   pass(view)
   expect(last().over).toBe(false)
-  run(view, 6)
-  expect(passed).toEqual([['chairs', 3]])
-  expect(last()).toMatchObject({ over: true, lesson: null })
+  run(view, 3)
+  expect(passed).toEqual([['chairs', 1]])
+  expect(last()).toMatchObject({ over: false, lesson: null })
   view.home()
   run(view, 4)
   expect(last()).toMatchObject({ place: 'wings', act: null, over: false })
@@ -115,19 +115,50 @@ it('taps with the hand only while the chair hangs over the tower, and shows it a
   view.dispose()
 }, 60_000)
 
-it('answers a tap after the act is passed: first the stars, then back to the costumes', async () => {
-  const { view, last } = await open(twoLeft)
+it('goes on by itself from one level to the next, whatever is tapped', async () => {
+  const { view, passed, last } = await open(twoLeft)
   await enter(view, 'chairs', last)
-  pass(view)
-  // The last hurried taps of the act itself change nothing.
-  view.input({ kind: 'down', x: 0 }); run(view, 0.5)
-  expect(last().over).toBe(false)
-  run(view, 1); view.input({ kind: 'down', x: 0 }); run(view, 0.1)
-  expect(last().over).toBe(true)
-  view.input({ kind: 'down', x: 0 }); run(view, 0.1)
-  expect(last()).toMatchObject({ place: 'ring', over: true })
-  run(view, 1); view.input({ kind: 'down', x: 0 }); run(view, 4)
-  expect(last()).toMatchObject({ place: 'wings', over: false })
+  view.home(); run(view, 4)
+  view.dispose()
+  const fresh = await open({ levels: { juggling: 1, plates: 1 } })
+  fresh.view.choose('chairs')
+  await vi.waitFor(() => expect(fresh.view.show).not.toBeNull())
+  // The card of the level stands first, and the act waits behind it.
+  const cards = new Set<string>()
+  for (let i = 0; i < 60 * 6; i++) { fresh.view.step(1 / 60); cards.add(`${fresh.last().place} ${fresh.last().card}`) }
+  expect([...cards]).toEqual(expect.arrayContaining(['ring true', 'ring false']))
+  pass(fresh.view)
+  fresh.view.input({ kind: 'down', x: 0 }); run(fresh.view, 2)
+  expect(fresh.last()).toMatchObject({ place: 'ring', level: 1, over: false })
+  run(fresh.view, 6)
+  expect(fresh.last()).toMatchObject({ place: 'ring', level: 2, over: false, card: false })
+  expect(passed).toEqual([])
+  expect(fresh.passed).toEqual([['chairs', 1]])
+  fresh.view.dispose()
+}, 60_000)
+
+it('goes through the three levels of an act, and waits for a tap only after the last', async () => {
+  const { view, passed, last } = await open({ levels: { juggling: 1, plates: 1 } })
+  await enter(view, 'chairs', last)
+  for (const level of [1, 2, 3]) {
+    expect([last().level, view.show!.level, last().over]).toEqual([level, level, false])
+    pass(view)
+    run(view, level === 3 ? 6 : 10)
+  }
+  expect(passed).toEqual([['chairs', 1], ['chairs', 2], ['chairs', 3]])
+  expect(last()).toMatchObject({ place: 'ring', over: true, level: 3 })
+  view.again(); run(view, 6)
+  expect(last()).toMatchObject({ place: 'ring', over: false, level: 1 })
+  pass(view); run(view, 10); pass(view); run(view, 10); pass(view); run(view, 6)
+  view.input({ kind: 'down', x: 0 }); run(view, 4)
+  expect(last()).toMatchObject({ place: 'wings', level: null })
+  view.dispose()
+}, 90_000)
+
+it('puts on the level that is not passed yet', async () => {
+  const { view, last } = await open({ levels: { juggling: 1, plates: 1, chairs: 2 } })
+  await enter(view, 'chairs', last)
+  expect(last().level).toBe(3)
   view.dispose()
 }, 60_000)
 
@@ -178,7 +209,7 @@ it('stands still in a break and counts three beats before it goes on', async () 
 
 it('lets go of everything when it closes, even while an act is still being made', async () => {
   let engine: NullEngine | null = null
-  const { view, sound } = await open({ stars: {} }, { makeEngine: () => (engine = noEngine()) })
+  const { view, sound } = await open({ levels: {} }, { makeEngine: () => (engine = noEngine()) })
   view.choose('plates')
   view.dispose()
   view.dispose()
@@ -187,10 +218,10 @@ it('lets go of everything when it closes, even while an act is still being made'
   expect(sound.dispose).toHaveBeenCalledTimes(1)
 }, 60_000)
 
-const firstNight: CircusSave = { stars: { juggling: 1, plates: 2, chairs: 3 } }, twoLeft: CircusSave = { stars: { juggling: 1, plates: 1 } }
+const firstNight: CircusSave = { levels: { juggling: 3, plates: 3, chairs: 3 } }, twoLeft: CircusSave = { levels: { juggling: 3, plates: 3 } }
 
 it('shows nothing ahead: black shapes on the rack until the act before is passed, and no second rack until the first is done', async () => {
-  const { view, last } = await open({ stars: { juggling: 3 } })
+  const { view, last } = await open({ levels: { juggling: 3 } })
   const cloth = (id: string) => (view.scene.meshes.find((mesh) => mesh.name === 'hung ' + id)!.material as StandardMaterial).diffuseColor
   const rackOf = (id: string) => view.scene.meshes.find((mesh) => mesh.name === 'hung ' + id)!.isEnabled()
   expect(last()).toMatchObject({ night: 0, open: 1 })
@@ -205,7 +236,7 @@ it('shows nothing ahead: black shapes on the rack until the act before is passed
 }, 60_000)
 
 it('stands before the second rack for a save that has passed the first night, and puts on each of its acts', async () => {
-  const { view, last } = await open({ stars: { ...firstNight.stars, rope: 1, spinning: 1 } })
+  const { view, last } = await open({ levels: { ...firstNight.levels, rope: 3, spinning: 3 } })
   expect(last()).toMatchObject({ night: 1, open: 2 })
   const [left, middle, right] = view.spots()
   expect(left.x).toBeLessThan(middle.x)
@@ -222,7 +253,7 @@ it('stands before the second rack for a save that has passed the first night, an
 
 it('goes over to the second rack by itself when the first night has just been passed', async () => {
   let view!: CircusView
-  const opened = await open({ stars: { juggling: 1, plates: 1 } }, { onPassed: (id, stars) => view.setSave({ stars: { juggling: 1, plates: 1, [id]: stars } }) })
+  const opened = await open({ levels: { juggling: 3, plates: 3 } }, { onPassed: (id, stars) => view.setSave({ levels: { juggling: 3, plates: 3, [id]: stars } }) })
   view = opened.view
   await enter(view, 'chairs', opened.last)
   expect(opened.last().night).toBe(0)
@@ -235,7 +266,7 @@ it('goes over to the second rack by itself when the first night has just been pa
 }, 60_000)
 
 it('puts the hand on the very plate that calls', async () => {
-  const { view, last, seen } = await open({ stars: { ...firstNight.stars, rope: 1 } })
+  const { view, last, seen } = await open({ levels: { ...firstNight.levels, rope: 3 } })
   await enter(view, 'spinning', last)
   const act = view.show!.act as Spinning
   for (let i = 0; i < 600 && !act.plates.some(({ asks }) => asks); i++) view.step(1 / 60)
@@ -252,7 +283,7 @@ it('puts the hand on the very plate that calls', async () => {
 
 it('lifts the very hat that is touched, upright and lying', async () => {
   for (const [width, height] of [[390, 844], [844, 390]]) {
-    const { view, last } = await open({ stars: { ...firstNight.stars, rope: 1, spinning: 1 } }, { makeEngine: () => noEngine(width, height) })
+    const { view, last } = await open({ levels: { ...firstNight.levels, rope: 3, spinning: 3 } }, { makeEngine: () => noEngine(width, height) })
     await enter(view, 'hats', last)
     const act = view.show!.act as Hats
     for (let i = 0; i < 600 && act.stage !== 'choose'; i++) view.step(1 / 60)
@@ -268,7 +299,7 @@ it('lifts the very hat that is touched, upright and lying', async () => {
   }
 }, 60_000)
 
-const thirdNight: CircusSave = { stars: { ...firstNight.stars, rope: 1, spinning: 1, hats: 1, trapeze: 1, silks: 1 } }
+const thirdNight: CircusSave = { levels: { ...firstNight.levels, rope: 3, spinning: 3, hats: 3, trapeze: 3, silks: 3 } }
 
 it('knows which place in the hall lies under a finger, wherever the finger is', () => {
   for (const [width, height] of [[390, 844], [844, 390]]) {
@@ -295,7 +326,7 @@ it('hangs a third rack after the second night, and puts on each of its acts', as
 }, 60_000)
 
 it('hangs a fourth rack, puts on each of its acts, and shows each one its move', async () => {
-  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1 } })
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3 } })
   expect(last()).toMatchObject({ night: 3, open: 4 })
   const lessons = { chest: ['follow'], globe: ['tap', 'wait'], hoops: ['here', 'null'] }
   for (const id of ['chest', 'globe', 'hoops'] as const) {
@@ -310,7 +341,7 @@ it('hangs a fourth rack, puts on each of its acts, and shows each one its move',
 }, 60_000)
 
 it('hangs a fifth rack, brings the animals in, and shows each act its move', async () => {
-  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1, hoops: 1, monkey: 1, elephant: 1 } })
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3, hoops: 3, monkey: 3, elephant: 3 } })
   expect(last()).toMatchObject({ night: 4, open: 5 })
   const lessons = { monkey: ['tap', 'wait'], elephant: ['follow'], lady: ['hold', 'release'] }
   for (const id of ['monkey', 'elephant', 'lady'] as const) {
@@ -325,7 +356,7 @@ it('hangs a fifth rack, brings the animals in, and shows each act its move', asy
 }, 60_000)
 
 it('hangs a sixth rack, puts on each of its acts, and shows each one its move', async () => {
-  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1, hoops: 1, monkey: 1, elephant: 1, lady: 1, wheel: 1, cannon: 1 } })
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3, hoops: 3, monkey: 3, elephant: 3, lady: 3, wheel: 3, cannon: 3 } })
   expect(last()).toMatchObject({ night: 5, open: 6 })
   const lessons = { wheel: ['tap', 'wait'], cannon: ['tap', 'wait'], penguins: ['follow'] }
   for (const id of ['wheel', 'cannon', 'penguins'] as const) {
@@ -340,7 +371,7 @@ it('hangs a sixth rack, puts on each of its acts, and shows each one its move', 
 }, 60_000)
 
 it('hangs a seventh rack, puts on each of its acts, and shows each one its move', async () => {
-  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1, hoops: 1, monkey: 1, elephant: 1, lady: 1, wheel: 1, cannon: 1, penguins: 1, seals: 1, lion: 1 } })
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3, hoops: 3, monkey: 3, elephant: 3, lady: 3, wheel: 3, cannon: 3, penguins: 3, seals: 3, lion: 3 } })
   expect(last()).toMatchObject({ night: 6, open: 7 })
   const lessons = { seals: ['here'], lion: ['hold'], strong: ['tap', 'wait'] }
   for (const id of ['seals', 'lion', 'strong'] as const) {
@@ -355,7 +386,7 @@ it('hangs a seventh rack, puts on each of its acts, and shows each one its move'
 }, 60_000)
 
 it('plays the grand show: ten acts one after the other, one bulb each, and again from the start', async () => {
-  const { view, last } = await open({ stars: Object.fromEntries(actIds.filter((id) => id !== 'gala').map((id) => [id, 1])) })
+  const { view, last } = await open({ levels: Object.fromEntries(actIds.filter((id) => id !== 'gala').map((id) => [id, 3])) })
   expect(last()).toMatchObject({ night: nights.length - 1, open: nights.length })
   expect(view.spots()).toHaveLength(1)
   view.choose('gala')
@@ -389,7 +420,7 @@ it('plays the grand show: ten acts one after the other, one bulb each, and again
 }, 120_000)
 
 it('hangs an eighth rack, puts on each of its acts, and shows each one its move', async () => {
-  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1, globe: 1, hoops: 1, monkey: 1, elephant: 1, lady: 1, wheel: 1, cannon: 1, penguins: 1, seals: 1, lion: 1, strong: 1, doves: 1, mirror: 1 } })
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3, hoops: 3, monkey: 3, elephant: 3, lady: 3, wheel: 3, cannon: 3, penguins: 3, seals: 3, lion: 3, strong: 3, doves: 3, mirror: 3 } })
   expect(last()).toMatchObject({ night: 7, open: 8 })
   const lessons = { doves: ['follow'], mirror: ['here'], ostrich: ['here'] }
   for (const id of ['doves', 'mirror', 'ostrich'] as const) {
@@ -404,7 +435,7 @@ it('hangs an eighth rack, puts on each of its acts, and shows each one its move'
 }, 60_000)
 
 it('puts the rider back on the bike after the dressing room, as small as the ball needs', async () => {
-  const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1 } })
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3 } })
   await enter(view, 'globe', last)
   view.step(1 / 60)
   const rider = view.scene.transformNodes.filter((node) => node.name === 'acrobat' && node.parent?.name === 'bike')

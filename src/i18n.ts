@@ -281,6 +281,7 @@ const en = {
     closed: 'Opens once the act before it is passed',
     before: 'The rack before',
     after: 'The next rack',
+    level: (n: number) => `Level ${n} of 3`,
     stars: (count: number) => `${count} of 3 stars`,
     leave: 'Leave the circus',
     toWings: 'Back to the dressing room',
