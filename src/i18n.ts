@@ -250,7 +250,7 @@ const en = {
   circus: {
     name: 'Circus',
     enter: 'Go in',
-    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light', monkey: 'The monkey and the rings', elephant: 'The fire elephant', lady: 'The floating lady', wheel: 'The balloon wheel', cannon: 'The human cannonball', penguins: 'The jumping penguins', seals: 'The sea lion band', lion: 'The sleeping lion', strong: 'The strongman', doves: 'The doves in the hat', mirror: 'The wilful mirror', ostrich: 'The ostrich riders', bubble: 'The giant bubble', rabbits: 'Rabbits in the hats', giraffe: 'Rings for the giraffe', gala: 'The grand show' },
+    acts: { juggling: 'Juggling clown', plates: 'Plates on a unicycle', chairs: 'Tower of chairs', rope: 'Walking the rope', spinning: 'Plates on sticks', hats: 'The magic hats', trapeze: 'The flying trapeze', silks: 'Dancing on silks', seesaw: 'The seesaw', chest: 'The locked cabinet', globe: 'The ball of steel', hoops: 'The rings of light', monkey: 'The monkey and the rings', elephant: 'The fire elephant', lady: 'The floating lady', wheel: 'The balloon wheel', cannon: 'The human cannonball', penguins: 'The jumping penguins', seals: 'The sea lion band', lion: 'The sleeping lion', strong: 'The strongman', doves: 'The doves in the hat', mirror: 'The wilful mirror', ostrich: 'The ostrich riders', bubble: 'The giant bubble', rabbits: 'Rabbits in the hats', giraffe: 'Rings for the giraffe', pairs: 'The magic cards', drums: 'The drums of the panda', beams: 'The mirrors of light', gala: 'The grand show' },
     how: {
       juggling: 'Juggling clown. Tap the left or right half as something reaches that hand, or use the left and right arrow keys.',
       plates: 'Plates on a unicycle. Drag left and right, or hold the arrow keys, to ride under each plate.',
@@ -279,6 +279,9 @@ const en = {
       bubble: 'The giant bubble. Hold to blow, and let go when the bubble fills the golden ring. The space bar blows as well.',
       rabbits: 'Rabbits in the hats. Tap every rabbit that looks out, and leave the ravens alone. The arrow keys pick a hat and the space bar taps it.',
       giraffe: 'Rings for the giraffe. Hold where the ring should go and let go to throw; its head sways, so aim ahead. Arrow keys aim and the space bar throws.',
+      pairs: 'The magic cards. Look at the cards while they are face up, then turn up two alike. Arrow keys pick a card and the space bar turns it.',
+      drums: 'The drums of the panda. Strike the left or right drum as its note reaches it, by tapping that side or with the arrow keys.',
+      beams: 'The mirrors of light. Tap a mirror to turn it until the light reaches the crystal ball before the lamp burns out.',
       gala: 'The grand show. The hardest moment of ten acts, one after the other.',
     },
     closed: 'Opens once the act before it is passed',

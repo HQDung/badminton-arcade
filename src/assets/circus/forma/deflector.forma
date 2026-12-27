@@ -1,0 +1,15 @@
+# "deflector" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+glass_e7b04e_0 = tube([(-0.602,0,0), (0.602,0,0)], r=0.036, segs=8) | move(0,0,0)
+glass_e7b04e_1 = box(0.13,0.08,0.13) | bevel(all, 0.016) | move(0,-0.1,0) | move(0.005,0.003,0.008)
+glass_e7b04e = glass_e7b04e_0 | add(glass_e7b04e_1)
+  | mat("glass #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+glass_bfe4ff_0 = tube([(-0.481,-0.055,0), (0.481,-0.055,0)], r=0.02, segs=9) | move(0.002,0.005,0.007)
+glass_bfe4ff = glass_bfe4ff_0
+  | mat("glass #bfe4ff", color=(0.749,0.894,1), metallic=0, roughness=0.9)
+glass_c8503f_0 = box(0.17,0.17,0.17) | bevel(all, 0.034) | move(-0.56,0,0) | move(0.005,0.001,0.006)
+glass_c8503f_1 = box(0.17,0.17,0.17) | bevel(all, 0.034) | move(0.56,0,0) | move(0.002,0.004,0.006)
+glass_c8503f = glass_c8503f_0 | add(glass_c8503f_1)
+  | mat("glass #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+model = glass_e7b04e | add(glass_bfe4ff) | add(glass_c8503f)

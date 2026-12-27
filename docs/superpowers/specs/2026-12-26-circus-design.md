@@ -142,6 +142,16 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 
 Đồ mới: `wand`, `rabbit`, `quoit`; hươu dùng lại `huou` của safari, mũ và quạ dùng lại đồ của rạp.
 
+### Đêm 10
+
+| Trò | Một luật | Thao tác |
+|---|---|---|
+| `pairs` — Lá bài phép | Bài ngửa cho xem rồi úp; lật hai lá giống nhau. Sai ba lần trong một ván (sau khi học) là trượt. | Xem rồi chạm |
+| `drums` — Trống của gấu trúc | Gõ trống khi nốt rơi tới. Để lọt hoặc gõ hụt (sau khi học) là trượt. | Chạm nửa trái hoặc phải |
+| `beams` — Gương dẫn sáng | Chạm xoay gương cho tia sáng tới quả cầu pha lê trước khi đèn tắt (lúc học không tính giờ). | Chạm gương |
+
+Đồ mới: `card`, `deflector`, `crystal`; trống dùng lại của ban nhạc sư tử biển, gấu trúc dùng `gautruc` của safari.
+
 ### Sửa trò rương (2026-12-27)
 
 Chơi "dò nóng lạnh" khó hiểu vì chỗ đúng bị giấu. Nay ổ khóa hiện rõ trên vòng: kéo chìa vàng vào ổ và giữ. Học thì ổ đứng yên, sau đó ổ trượt, màn kết ổ trượt qua lại.

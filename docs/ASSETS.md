@@ -422,6 +422,9 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không
 | Vòng hoa và hoa cài bờm | `crown` | 145.164 | 44.024 |
 | Tạ và bàn nâng voi | `barbell` | 267.440 | 125.196 |
 | Ổ khóa và chìa | `lock` | 81.772 | 53.980 |
+| Lá bài và hình | `card` | 96.204 | 97.408 |
+| Gương xoay | `deflector` | 25.880 | 10.836 |
+| Quả cầu pha lê | `crystal` | 27.808 | 20.628 |
 | Cây thổi bong bóng | `wand` | 101.172 | 22.084 |
 | Thỏ | `rabbit` | 79.724 | 45.424 |
 | Vòng ném | `quoit` | 74.852 | 17.076 |
@@ -430,7 +433,7 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không
 | Gương ảo thuật | `mirror` | 58.936 | 110.276 |
 | Bánh kem, vết kem và đệm cưỡi | `pie` | 362.484 | 115.740 |
 
-Khỉ, voi, chim cánh cụt, hải cẩu, sư tử, đà điểu và hươu cao cổ trong rạp là mô hình có sẵn của safari (`src/assets/safari/soft/khi.glb`, `voi.glb`, `canhcut.glb`, `haicau.glb`, `sutu.glb`, `dadieu.glb`, `huou.glb`), chỉ tải khi mở màn của chúng.
+Khỉ, voi, chim cánh cụt, hải cẩu, sư tử, đà điểu, hươu cao cổ và gấu trúc trong rạp là mô hình có sẵn của safari (`src/assets/safari/soft/khi.glb`, `voi.glb`, `canhcut.glb`, `haicau.glb`, `sutu.glb`, `dadieu.glb`, `huou.glb`, `gautruc.glb`), chỉ tải khi mở màn của chúng.
 
 - `node scripts/make-circus-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ hình trong `src/games/circus/rendering/props.ts`; bản mịn làm bằng `scripts/soft/circus.mjs`. Kiểm tra chung vẫn dùng `scripts/verify-forma-models.mjs`.
 - Thiếu hoặc lỗi model nào thì hình cùng dáng dựng bằng code trong `props.ts` ở lại thay chỗ.
