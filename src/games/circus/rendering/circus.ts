@@ -12,7 +12,7 @@ import { createDoves } from '../gameplay/doves'
 import { createElephant } from '../gameplay/elephant'
 import { createGala, galaStars, programme, type Gala } from '../gameplay/gala'
 import { createGiraffe } from '../gameplay/giraffe'
-import { createGlobe, turnNow, type Globe } from '../gameplay/globe'
+import { createGlobe, inStar, type Globe } from '../gameplay/globe'
 import { createHats, type Hats } from '../gameplay/hats'
 import { createHoops, type Hoops } from '../gameplay/hoops'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
@@ -114,7 +114,7 @@ export type CircusView = {
 }
 
 const chance = () => 1 + Math.floor(Math.random() * 1e6)
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong, doves: () => createDoves(chance()), mirror: () => createMirror(chance()), ostrich: () => createOstrich(chance()), bubble: () => createBubble(chance()), rabbits: () => createRabbits(chance()), giraffe: () => createGiraffe(chance()), gala: () => createGala(programme.map((id) => ({ id, make: () => rules[id]() }))) }
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: () => createGlobe(chance()), hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong, doves: () => createDoves(chance()), mirror: () => createMirror(chance()), ostrich: () => createOstrich(chance()), bubble: () => createBubble(chance()), rabbits: () => createRabbits(chance()), giraffe: () => createGiraffe(chance()), gala: () => createGala(programme.map((id) => ({ id, make: () => rules[id]() }))) }
 const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins, seals: makeSeals, lion: makeLion, strong: makeStrong, doves: makeDoves, mirror: makeMirror, ostrich: makeOstrich, bubble: makeBubble, rabbits: makeRabbits, giraffe: makeGiraffe, gala: (back) => makeGala(back, (id, on) => views[id](on)) }
 /** Shown through the whole first part: the right moment, or the thing that calls, takes more than one to learn. */
 const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong', 'doves', 'mirror', 'ostrich', 'bubble', 'rabbits', 'giraffe'])
@@ -160,7 +160,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'spinning') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'hats') return (now.show.act as Hats).stage === 'choose' ? 'pick' : null
     if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
-    if (now.id === 'globe') return turnNow(now.show.act as Globe) ? 'tap' : 'wait'
+    if (now.id === 'globe') return inStar(now.show.act as Globe) ? 'tap' : 'wait'
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
     if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'

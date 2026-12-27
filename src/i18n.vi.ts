@@ -210,7 +210,7 @@ export const vi: Copy = {
       silks: 'Múa lụa. Kéo người diễn theo vệt sáng trước khi nó tắt dần phía sau, hoặc lái bằng các phím mũi tên.',
       seesaw: 'Bập bênh. Khi đang trên không, vuốt theo hướng mũi tên sáng, hoặc nhấn phím mũi tên đó.',
       chest: 'Rương khóa kín. Kéo chìa khóa vàng theo vòng tròn vào ổ khóa và giữ cho đến khi ổ bật ra. Phím mũi tên cũng xoay được chìa.',
-      globe: 'Mô tô lồng cầu. Chạm hoặc nhấn phím cách để quay đầu khi đoạn đường phía trước đỏ đèn.',
+      globe: 'Mô tô lồng cầu. Chạm hoặc nhấn phím cách khi xe tới ngôi sao vàng. Đủ mười sao là xong.',
       hoops: 'Múa vòng sáng. Nhớ thứ tự các vòng sáng lên, rồi chạm lại đúng thứ tự hoặc dùng bốn phím mũi tên.',
       monkey: 'Khỉ nhảy vòng sáng. Chạm hoặc nhấn phím cách khi vòng hóa vàng để khỉ nhảy qua.',
       elephant: 'Voi chữa cháy. Kéo tay, hoặc dùng phím trái và phải, để giữ dòng nước trên ngọn đuốc đến khi tắt.',

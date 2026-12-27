@@ -1,7 +1,7 @@
 // The rules of the fourth night: the chest with its locks, the ball of steel, the rings of light.
 import { describe, expect, it } from 'vitest'
 import { createChest, gapTo } from './chest'
-import { createGlobe, hitBy, type Globe } from './globe'
+import { ahead, createGlobe, inStar, type Globe } from './globe'
 import { createHoops } from './hoops'
 import { createShow, inputShow, stepShow, type Act, type Show, type Told } from './show'
 
@@ -66,45 +66,52 @@ describe('the chest', () => {
   })
 })
 
-/** Looks ahead along both ways, as an eye does. */
-const safe = (act: Globe, dir: number, margin = 0.08) => {
-  const wave = act.waves[0]
-  if (!wave) return true
-  return [0, 0.13, 0.26].every((later) => {
-    const at = act.angle + dir * act.pace * Math.max(0, wave.at + later - act.clock - (dir === act.dir ? 0 : 0.22))
-    return wave.spots.every((spot) => Math.abs(Math.atan2(Math.sin(at - spot), Math.cos(at - spot))) > act.zone + margin)
-  })
-}
+/** Rides until the bike is on the star. */
+const reach = (act: Globe) => { for (let i = 0; i < 600 && !inStar(act); i++) act.step(dt, () => {}) }
 describe('the ball of steel', () => {
-  it('sends someone across just where one is heading, seen well before, and hits whoever only rides on', () => {
-    const act = createGlobe()
+  it('picks the star at a tap on it, and hangs the next one well ahead', () => {
+    const act = createGlobe(3)
     act.begin('learn', 1, 0)
-    let ahead = 0
-    for (let i = 0; i < 600 && !act.lost; i++) { if (act.waves.length && !ahead) ahead = act.waves[0].at - act.clock; act.step(dt, () => {}) }
-    expect(ahead).toBeGreaterThan(1.5)
-    expect(act.lost).not.toBeNull()
+    reach(act)
+    const picked = act.star
+    act.input({ kind: 'down', x: 0 })
+    expect(heard(act, 0.05)).toEqual(['bulb'])
+    expect(ahead(act)).toBeGreaterThan(1.5)
+    expect(act.gotAngle).toBe(picked)
   })
-  it('turns round at a tap and lets the other one pass', () => {
-    const act = createGlobe()
-    act.begin('learn', 1, 0)
-    const before = act.dir, all: Told[] = []
-    for (let i = 0; i < 600 && !all.length; i++) { if (act.waves[0] && act.waves[0].at - act.clock < 0.8 && act.dir === before) act.input({ kind: 'down', x: 0 }); act.step(dt, (t) => all.push(t)) }
-    expect(act.dir).toBe(-before)
-    expect(all).toEqual(['bulb'])
+  it('waits for the player: riding past a star costs nothing', () => {
+    const act = createGlobe(3)
+    act.begin('rush', 1, 3)
+    const star = act.star
+    expect(heard(act, 12)).toEqual([])
+    expect(act.star).toBe(star)
   })
-  it('can be passed whoever comes, with the time a hand needs', () => {
-    // However quickly the hand answers.
-    for (const slow of [0.1, 0.2, 0.3, 0.4]) {
-      let wait = 0
-      const { s, time } = perform(createGlobe(), ({ act }) => { wait -= dt; if (wait < 0 && !safe(act, act.dir) && safe(act, -act.dir)) { act.input({ kind: 'down', x: 0 }); wait = slow } })
-      expect(s.phase).toBe('won'); expect(s.falls).toBeLessThan(2); expect(time).toBeGreaterThan(20); expect(time).toBeLessThan(90)
+  it('shrugs off a tap off the star while one learns, and is a fall after that', () => {
+    for (const [part, told] of [['learn', 'near'], ['rush', 'miss']] as const) {
+      const act = createGlobe(3)
+      act.begin(part, 1, 3)
+      act.input({ kind: 'down', x: 0 })
+      expect(heard(act, 0.05)).toEqual([told])
     }
+  })
+  it('does not count a second tap on the heels of a star', () => {
+    const act = createGlobe(3)
+    act.begin('rush', 1, 3)
+    reach(act)
+    act.input({ kind: 'down', x: 0 })
+    heard(act, 0.1)
+    act.input({ kind: 'key', x: 0 })
+    expect(heard(act, 0.05)).toEqual([])
+  })
+  it('is done at the tenth star, within a minute, for one who taps on time', () => {
+    const { s, time } = perform(createGlobe(3), ({ act }) => { if (inStar(act)) act.input({ kind: 'down', x: 0 }) })
+    expect(s.phase).toBe('won'); expect(s.falls).toBe(0); expect(time).toBeGreaterThan(12); expect(time).toBeLessThan(60)
   })
   it('is not passed by tapping all the time', () => {
     let n = 0
-    const { s } = perform(createGlobe(), ({ act }) => { if (n++ % 12 === 0) act.input({ kind: 'down', x: 0 }) }, 60)
+    const { s } = perform(createGlobe(3), ({ act }) => { if (n++ % 12 === 0) act.input({ kind: 'down', x: 0 }) }, 60)
+    expect(s.phase).not.toBe('won')
     expect(s.falls).toBeGreaterThan(2)
-    expect(hitBy(s.act)).toBeTypeOf('boolean')
   })
 })
 

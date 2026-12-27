@@ -7,7 +7,7 @@ import { createChest, gapTo } from './chest'
 import { createDoves } from './doves'
 import { createElephant } from './elephant'
 import { createGiraffe } from './giraffe'
-import { createGlobe } from './globe'
+import { ahead, createGlobe, inStar } from './globe'
 import { createHats, hatX } from './hats'
 import { createHoops } from './hoops'
 import { createJuggling, nextBall } from './juggling'
@@ -91,16 +91,7 @@ const acts: Record<string, (level: Level) => Show> = {
     angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, Math.atan2(Math.sin(act.target - angle), Math.cos(act.target - angle))))
     send(Math.sin(angle) * 0.6, 'move', Math.cos(angle) * 0.6)
   } }),
-  globe: one(createGlobe, () => { let last = -9; return (act, send) => {
-    if (act.clock < last) last = -9
-    const wave = act.waves[0]
-    if (!wave || act.clock < last + 0.12) return
-    const safe = (dir: number) => [0, 0.13, 0.26].every((later) => {
-      const at = act.angle + dir * act.pace * Math.max(0, wave.at + later - act.clock - (dir === act.dir ? 0 : 0.22))
-      return wave.spots.every((p) => Math.abs(Math.atan2(Math.sin(at - p), Math.cos(at - p))) > act.zone + 0.08)
-    })
-    if (!safe(act.dir) && safe(-act.dir)) { send(0); last = act.clock }
-  } }),
+  globe: one(() => createGlobe(1), () => { const due = every(0.4); return (act, send) => { if (inStar(act) && ahead(act) > Math.PI && due(act.clock)) send(0) } }),
   hoops: one(() => createHoops(1), () => { let last = -9; return (act, send) => {
     if (act.clock < last) last = -9
     if (act.phase !== 'play' || act.clock < last + 0.45 || act.done >= act.song.length) return
