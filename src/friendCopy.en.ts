@@ -2,9 +2,9 @@
 import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyEn: Record<FriendId, FriendCopy> = {
-  'plant:duaHau': { name: 'Watermelon', skill: 'Three-way burst', effect: 'Bursts into pieces that hit whoever stands around.', levels: ['3 pieces', '5 pieces', '7 pieces'] },
-  'plant:ot': { name: 'Chilli', skill: 'Ring of fire', effect: 'Sets a straight line in front alight.', levels: ['3 seconds', '4 seconds', '5 seconds'] },
-  'plant:sauRieng': { name: 'Durian', skill: 'Stunning stink', effect: 'Zombies round it stop and hold their noses.', levels: ['close around', 'wider', 'widest'] },
+  'plant:duaHau': { name: 'Watermelon', skill: 'Three-way burst', effect: 'Flies at a zombie within 7 m and bursts.', levels: ['3 pieces', '5 pieces', '7 pieces'] },
+  'plant:ot': { name: 'Chilli', skill: 'Ring of fire', effect: 'Burns everything within 3 m of it.', levels: ['3 seconds', '4 seconds', '5 seconds'] },
+  'plant:sauRieng': { name: 'Durian', skill: 'Stunning stink', effect: 'Zombies round it stop and hold their noses.', levels: ['within 2 m', 'within 3 m', 'within 4 m'] },
   'plant:chuoi': { name: 'Banana', skill: 'Hop on', effect: 'Flies at the nearest zombie within 5 m, then on to the next.', levels: ['hits 2 each throw', '3 zombies', '4 zombies'] },
   'plant:chomChom': { name: 'Rambutan', skill: 'Sticky bunch', effect: 'Sticks zombies within 6 m together to share every hit.', levels: ['3 zombies', '4 zombies', '5 zombies'] },
   'plant:sen': { name: 'Lotus', skill: 'Light drops', effect: 'Makes drops of light to grow more plants.', levels: ['1 drop', '2 drops', '3 drops'] },
@@ -15,7 +15,7 @@ export const friendCopyEn: Record<FriendId, FriendCopy> = {
   'plant:oaihuong': { name: 'Lavender', skill: 'Sweet scent', effect: 'Zombies stroll past and forget to bite.', levels: ['2 walk past', '4 zombies', '6 zombies'] },
   'plant:anhdao': { name: 'Cherry blossom', skill: 'Petal breeze', effect: 'Plants beside it grow fruit faster.', levels: ['1 plant beside it', '2 plants', '4 plants'] },
   'plant:xrong': { name: 'Cactus', skill: 'Prickles', effect: 'Whoever touches it gets hurt.', levels: ['hurts a little', 'hurts more', 'hurts a lot'] },
-  'plant:bui': { name: 'Tumbleweed', skill: 'Sweep along', effect: 'Rolls sideways past the house and sweeps zombies along.', levels: ['4 m', '8 m', 'there and back'] },
+  'plant:bui': { name: 'Tumbleweed', skill: 'Sweep along', effect: 'Spins outwards from its root and sweeps zombies along.', levels: ['within 3 m', 'within 5 m', 'out and back in'] },
   'plant:lau': { name: 'Reeds', skill: 'Pipe tune', effect: 'Calls zombies over from another way in.', levels: ['calls 1 zombie', '2 zombies', '3 zombies'] },
   'plant:duoc': { name: 'Mangrove', skill: 'Root lock', effect: 'Holds the first one to touch it.', levels: ['holds 4 seconds', '6 seconds', '8 seconds'] },
   'plant:rung': { name: 'Old giant tree', skill: 'Great trunk', effect: 'The tallest wall, even against the big ones.', levels: ['takes 10 hits', '15 hits', '20 hits'] },
@@ -24,7 +24,7 @@ export const friendCopyEn: Record<FriendId, FriendCopy> = {
   'plant:mo': { name: 'Moss tree', skill: 'Hanging vines', effect: 'Lifts one up and leaves it on a branch.', levels: ['hangs 1', '2 zombies', '3 zombies'] },
   'plant:nam': { name: 'Night mushroom', skill: 'Mushroom lamp', effect: 'Lights a dark corner and shows who is hiding.', levels: ['3 m of light', '5 m', '8 m'] },
   'plant:thong': { name: 'Snow pine', skill: 'Needle rain', effect: 'Rains needles on zombies within 6 m.', levels: ['hits 2', '3 zombies', '4 zombies'] },
-  'plant:dua': { name: 'Coconut palm', skill: 'Rolling nut', effect: 'A coconut rolls 8 m straight on and knocks them over.', levels: ['3 zombies', '5 zombies', 'everyone in the way'] },
+  'plant:dua': { name: 'Coconut palm', skill: 'Rolling nut', effect: 'A coconut rolls to the nearest within 5 m, then on, knocking them over.', levels: ['3 zombies', '5 zombies', 'everyone within 5 m'] },
   'plant:chay': { name: 'Charcoal tree', skill: 'Coal burst', effect: 'Bursts when broken and throws everyone back.', levels: ['a small burst', 'a bigger one', 'a huge one'] },
   'animal:voi': { name: 'Elephant', skill: 'Trunk hose', effect: 'Sprays water and pushes a whole bunch back.', levels: ['back 2 m', '3 m', '4 m'] },
   'animal:huou': { name: 'Giraffe', skill: 'Long look', effect: 'Points out the nests that are hiding.', levels: ['shows 1 nest', '2 nests', 'every nest'] },

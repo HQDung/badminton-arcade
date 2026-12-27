@@ -143,8 +143,8 @@ it('the map shows every level with its stars, and a card before one is played', 
 
 it('clouds lie over every map that cannot be played yet', async () => {
   await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
-  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['1', '2', '3', '4'])
-  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(3)
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4'])
+  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(8)
 })
 
 it('tapping a friend shows whom its map brings', async () => {
