@@ -257,7 +257,9 @@ describe('what each of them does', () => {
 
   it.each([1, 2, 3] as const)('lotus at %i hearts lets go as many drops, and only while they come', (hearts) => {
     const { g } = range('sen', hearts, [])
-    run(g, 9.2)
+    run(g, 3.8)
+    expect(g.drops.some((d) => d.on)).toBe(false)
+    run(g, 0.4)
     expect(g.drops.filter((d) => d.on)).toHaveLength(hearts)
     const calm = createGuard(rich(), [{ id: 'sen', hearts, lent: false }])
     pick(calm, 'sen')
@@ -268,13 +270,21 @@ describe('what each of them does', () => {
 })
 
 describe('light', () => {
-  it('one in every two zombies leaves a drop, which comes by itself from anywhere', () => {
+  it('comes sooner from the lotus at an easy level than at a hard one', () => {
+    expect(levels.map((level) => level.lotus)).toEqual([4, 5, 6])
+    const g = createGuard({ ...levels[2], light: 500 }, [{ id: 'sen', hearts: 1, lent: false }])
+    pick(g, 'sen')
+    putDown(g, spot.x, spot.z, 0)
+    expect(g.posts[0].wait).toBe(6)
+  })
+
+  it('every zombie leaves a drop, which comes by itself from anywhere', () => {
     const { g, foes } = range('sen', 1, [[3, 0], [4, 1], [5, 2], [6, 3]])
     const light = g.light
     foes.forEach((f) => { f.hp = 0 })
     run(g, 0.1)
     const drops = g.drops.filter((d) => d.on)
-    expect(drops).toHaveLength(2)
+    expect(drops).toHaveLength(4)
     // Far off in the garden, even knocked down: it lies a moment to be seen, then flies over.
     Object.assign(g.me, { x: otherX - 25, z: -55, down: 4 })
     const from = drops.map(({ x, z }) => [x, z])
@@ -282,7 +292,7 @@ describe('light', () => {
     expect(drops.map(({ x, z }) => [x, z])).toEqual(from)
     expect(g.light).toBe(light)
     run(g, 2.5)
-    expect(g.light).toBe(light + 50)
+    expect(g.light).toBe(light + 100)
     expect(g.news & news.drop).toBeTruthy()
     expect(drops.some((d) => d.on)).toBe(false)
   })
@@ -294,7 +304,7 @@ describe('light', () => {
     g.sent = 14
     run(g, 1)
     // And ten for each of the six places that held.
-    expect(g.light).toBe(light + 25 + 60)
+    expect(g.light).toBe(light + 50 + 60)
     expect(g.drops.some((d) => d.on)).toBe(false)
   })
 })

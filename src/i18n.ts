@@ -108,6 +108,7 @@ const en = {
     wave: (n: number, of: number) => `Wave ${n} of ${of}`,
     power: (n: number) => `Strength: ${n}`,
     map: 'Map of the house',
+    zombie: 'Zombie',
     places: { gate: 'Gate', bell: 'Bell', front: 'Front garden', west: 'Bedroom garden', east: 'Dining garden', hall: 'Hall', left: 'Bedroom', right: 'Dining room' },
     taken: (name: string) => `${name}, taken`,
     city: 'City',

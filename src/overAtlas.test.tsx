@@ -17,7 +17,7 @@ const onGo = vi.fn()
 beforeEach(async () => { await loadCopy('vi'); vi.clearAllMocks(); host = document.body.appendChild(document.createElement('div')); root = createRoot(host) })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const quiet: HouseSpots = { phase: 'calm', dark: [], friends: [{ id: 'ot', x: otherX + 3, z: -44, asleep: false }], foes: [] }
-const fight: HouseSpots = { phase: 'wave', dark: [1], friends: quiet.friends, foes: [{ x: otherX, z: -60 }, { x: otherX - 20, z: -46 }] }
+const fight: HouseSpots = { phase: 'wave', dark: [1], friends: quiet.friends, foes: [{ index: 0, x: otherX, z: -60 }, { index: 3, x: otherX - 20, z: -46 }] }
 const me = { x: otherX, z: -5 }
 const show = (spots: HouseSpots) => act(async () => root.render(<OverAtlas player={me} spots={spots} onGo={onGo} text={copyFor.vi} />))
 const click = (query: string) => act(async () => { host.querySelector(query)!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
@@ -34,7 +34,7 @@ it('shows every place and where one is, names only the one picked, and walks the
   expect(host.querySelectorAll('.city-atlas-name')).toHaveLength(1)
   expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Sảnh')
   await click('.city-atlas-go')
-  expect(onGo).toHaveBeenCalledWith(overPlaces.find(({ id }) => id === 'hall')!.to)
+  expect(onGo).toHaveBeenCalledWith(overPlaces.find(({ id }) => id === 'hall')!.to, undefined)
 })
 
 it('shows who stands guard, who is coming and which places were taken', async () => {
@@ -46,6 +46,18 @@ it('shows who stands guard, who is coming and which places were taken', async ()
   // It opens on the place to win back, and the bell calls nobody now.
   expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Vườn phòng ngủ')
   expect(host.querySelector('.city-atlas-quest')).toBeNull()
+})
+
+it('lets a zombie be picked, to run after it', async () => {
+  await show(fight)
+  await click('[data-foe="3"]')
+  expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Zombie')
+  expect(host.querySelector('.city-atlas-name')).toBeNull()
+  await click('.city-atlas-go')
+  expect(onGo).toHaveBeenCalledWith({ x: otherX - 20, z: -46 }, 3)
+  // A place is picked again as before.
+  await click('[data-place="hall"]')
+  expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Sảnh')
 })
 
 it('is the page of the menu over there, with the city map one tap away', async () => {

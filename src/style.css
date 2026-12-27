@@ -2877,7 +2877,11 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .over-atlas-friends { pointer-events: none; }
 .over-atlas-friend circle { fill: #fffaf0; stroke: #7fc06a; stroke-width: 5; }
 .over-atlas-friend[data-asleep] { opacity: .6; }
-.over-atlas-foe { fill: #e2573f; stroke: #fff; stroke-width: 4; }
+.over-atlas-foe { cursor: pointer; outline: none; }
+.over-atlas-foe circle { fill: #fff; opacity: 0; }
+.over-atlas-foe circle[data-dot] { fill: #e2573f; stroke: #fff; stroke-width: 5; opacity: 1; }
+.over-atlas-foe[aria-pressed="true"] circle:not([data-dot]), .over-atlas-foe:focus-visible circle:not([data-dot]) { fill: #ffd84a; opacity: .8; }
+.over-atlas-foe-art { fill: #e2573f; stroke: #fff; stroke-width: 4; }
 .city-atlas-quest { fill: #ffd23d; stroke: #1d2b36; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
 .city-atlas-me circle { fill: #8b3ff0; stroke: #fff; stroke-width: 5; }

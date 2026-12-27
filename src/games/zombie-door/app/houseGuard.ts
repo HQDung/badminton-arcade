@@ -16,7 +16,7 @@ export type GuardView = {
   placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
 }
 /** Where everything is at one moment, for the map. */
-export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: ParkPlantId; x: number; z: number; asleep: boolean }[]; foes: { x: number; z: number }[] }
+export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: ParkPlantId; x: number; z: number; asleep: boolean }[]; foes: { index: number; x: number; z: number }[] }
 export type Walker = { x: number; z: number; yaw: number }
 export type HouseEvents = {
   view(view: GuardView | null): void
@@ -88,8 +88,10 @@ export function makeHouseGuard(on: HouseEvents) {
       phase: guard?.phase ?? 'calm',
       dark: guard ? guard.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]) : [],
       friends: guard ? guard.posts.filter((p) => p.on).map(({ id, x, z, asleep }) => ({ id, x, z, asleep })) : [],
-      foes: guard ? guard.foes.filter((f) => f.on && f.hp > 0).map(({ x, z }) => ({ x, z })) : [],
+      foes: guard ? guard.foes.flatMap(({ on, hp, x, z }, index) => on && hp > 0 ? [{ index, x, z }] : []) : [],
     }),
+    /** Where a zombie that is being run after is now, or nothing once it has fallen. */
+    foe: (index: number) => { const f = guard?.foes[index]; return inside && f && f.on && f.hp > 0 ? f : null },
     down: () => inside && !!guard && guard.me.down > 0,
     /** One frame. Writes the walker's place back when a bite shoves them or they wake in bed. */
     step(dt: number, walker: Walker) {

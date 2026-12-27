@@ -88,7 +88,7 @@ export type GameController = {
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
-  walkToCity: (x: number, z: number) => boolean
+  walkToCity: (x: number, z: number, foe?: number) => boolean
   walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => void
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void

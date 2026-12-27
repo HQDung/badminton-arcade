@@ -62,6 +62,7 @@ export const vi: Copy = {
     wave: (n: number, of: number) => `Đợt ${n} trên ${of}`,
     power: (n: number) => `Còn ${n} sức`,
     map: 'Bản đồ khu nhà',
+    zombie: 'Zombie',
     places: { gate: 'Cổng', bell: 'Chuông', front: 'Sân trước', west: 'Vườn phòng ngủ', east: 'Vườn phòng ăn', hall: 'Sảnh', left: 'Phòng ngủ', right: 'Phòng ăn' },
     taken: (name: string) => `${name}, đã bị chiếm`,
     city: 'Thành phố',

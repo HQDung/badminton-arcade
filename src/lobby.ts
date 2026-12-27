@@ -815,7 +815,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     playerShadow.setEnabled(true)
   }
 
+  // Somewhere picked on the map of the other world is run to; a zombie picked there is run after.
+  const mapDash = 2.5
+  let dash = 1, hunted = -1, huntedAt = 0
+  function chase(now: number) {
+    const foe = house.foe(hunted)
+    if (!foe || Math.hypot(foe.x - player.position.x, foe.z - player.position.z) < 1.5) { stopWalking(); return }
+    if (now - huntedAt < 400) return
+    huntedAt = now
+    walk.waypoints = route(player.position, { x: foe.x, z: foe.z }, open)
+    marker.position.set(foe.x, walkSurfaceY(foe.x, foe.z) + 0.03, foe.z)
+  }
+
   function move(x: number, z: number, waypoints?: Point[]) {
+    dash = 1
+    hunted = -1
     const riding = island?.safari.visitor.car
     fishingRoute = false
     endTrip()
@@ -1385,6 +1399,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (player.isEnabled(false) === filming) player.setEnabled(!filming)
     if (filming) frame(now)
     else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
+      if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
       let traveled: number
       const { x: fromX, z: fromZ } = player.position
       if (direct) {
@@ -1409,7 +1424,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
-        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, Math.max(finishTrip ? 4 : 1, pace()))
+        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, Math.max(finishTrip ? 4 : 1, pace(), dash))
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
@@ -1552,6 +1567,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function stopWalking() {
+    dash = 1
+    hunted = -1
     localMoving = false
     endTrip()
     keys.clear()
@@ -1776,8 +1793,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
     // Auto-walk to a map place; false when no route exists.
-    walkToCity(x: number, z: number) {
+    walkToCity(x: number, z: number, foe?: number) {
       move(x, z)
+      dash = mapDash
+      hunted = foe ?? -1
+      huntedAt = performance.now()
       return walk.waypoints.length > 0
     },
     setShipMotion(value: boolean) {

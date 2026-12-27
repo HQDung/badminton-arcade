@@ -3199,7 +3199,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 over: overThere ? {
                   spots: () => controller.current!.houseSpots(),
                   // Like a tap on the ground: the buttons of the fight stay, and the stick takes over at any time.
-                  onGo: ({ x, z }) => { closeMenuSheet(); controller.current?.walkToCity(x, z) },
+                  onGo: ({ x, z }, foe) => { closeMenuSheet(); controller.current?.walkToCity(x, z, foe) },
                   onLevels: () => { closeMenuSheet(); showHousePanel('levels') },
                   onFriends: () => { closeMenuSheet(); showHousePanel('friends') },
                 } : undefined,

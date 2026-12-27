@@ -23,7 +23,7 @@ import type { Copy, Locale } from './i18n'
 // keeps a failed download to a retryable notice instead of a blank sheet.
 const loadArcadeHome = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeHome }))
 
-type OverPane = { spots: () => HouseSpots; onGo: (to: Point) => void; onLevels: () => void; onFriends: () => void }
+type OverPane = { spots: () => HouseSpots; onGo: (to: Point, foe?: number) => void; onLevels: () => void; onFriends: () => void }
 
 export type MenuTab = 'play' | 'city' | 'arcade' | 'settings'
 

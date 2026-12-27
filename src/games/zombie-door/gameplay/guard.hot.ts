@@ -19,7 +19,6 @@ const dropLight = 25
 const dropLies = 0.5
 const dropGains = 30
 const takeDrop = 0.5
-const everyOther = 2
 const tired = 3
 // A push of one metre, as the speed it starts with: it wears off by e^-7t.
 const metre = 7
@@ -194,7 +193,7 @@ function stink(g: Guard, post: Post) {
 }
 
 function every(post: Post) {
-  return post.id === 'duaHau' ? 2.4 : post.id === 'ot' ? 6 : post.id === 'sauRieng' ? 5 : post.id === 'chuoi' ? 3 : post.id === 'chomChom' ? 4 : 9
+  return post.id === 'duaHau' ? 2.4 : post.id === 'ot' ? 6 : post.id === 'sauRieng' ? 5 : post.id === 'chuoi' ? 3 : 4
 }
 
 function stepPosts(g: Guard, dt: number) {
@@ -206,7 +205,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
-      post.wait += 9
+      post.wait += g.level.lotus
       post.act = 0
       for (let n = 0; n < post.hearts; n++) dropAt(g, post.x + (n - (post.hearts - 1) / 2) * 0.7, post.z + 0.6)
       continue
@@ -497,7 +496,8 @@ function stepFoes(g: Guard, dt: number) {
     if (!foe.on) continue
     if (foe.hp <= 0) {
       foe.on = false
-      if (++g.fallen % everyOther === 0) dropAt(g, foe.x, foe.z)
+      g.fallen++
+      dropAt(g, foe.x, foe.z)
       continue
     }
     foe.hurt += dt

@@ -147,7 +147,10 @@ it('tells the map who stands where, who is coming and what was taken', () => {
   g.areas[2].hold = 0
   Object.assign(g.foes[3], { on: true, hp: 2, x: otherX, z: -60 })
   Object.assign(g.foes[4], { on: true, hp: 0, x: otherX, z: -50 })
-  expect(house.spots()).toEqual({ phase: 'calm', dark: [2], friends: [{ id: 'ot', x: otherX, z: -26.35, asleep: false }], foes: [{ x: otherX, z: -60 }] })
+  expect(house.spots()).toEqual({ phase: 'calm', dark: [2], friends: [{ id: 'ot', x: otherX, z: -26.35, asleep: false }], foes: [{ index: 3, x: otherX, z: -60 }] })
+  // One that is run after can be found again until it falls.
+  stand(otherX, -25)
+  expect([house.foe(3)?.z, house.foe(4), house.foe(-1)]).toEqual([-60, null, null])
   expect(makeHouseGuard({ view: vi.fn(), kept: vi.fn(), happened: vi.fn() }).spots()).toEqual({ phase: 'calm', dark: [], friends: [], foes: [] })
 })
 

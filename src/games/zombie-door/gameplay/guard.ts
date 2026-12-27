@@ -10,7 +10,7 @@ import { canStand } from './stand.hot'
 export { canStand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
-export type Level = { id: number; ways: readonly number[]; light: number; gap: number; waves: readonly { size: number; tough: number }[] }
+export type Level = { id: number; ways: readonly number[]; light: number; gap: number; lotus: number; waves: readonly { size: number; tough: number }[] }
 export type Mate = { id: ParkPlantId; hearts: 1 | 2 | 3; lent: boolean }
 export type Kept = { id: ParkPlantId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
@@ -150,7 +150,7 @@ export function pick(g: Guard, id: ParkPlantId): boolean {
 export function putDown(g: Guard, x: number, z: number, yaw: number): boolean {
   const id = g.carrying, mate = g.mates.find((m) => m.id === id)
   if (!id || !mate || g.light < prices[id] || !canStand(g, x, z)) return false
-  Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? 9 : 0.1, act: 9, aimX: x, aimZ: z })
+  Object.assign(g.posts.find((p) => !p.on)!, { on: true, id, hearts: mate.hearts, x, z, yaw, area: areaAt(x, z), hits: 0, asleep: false, wait: id === 'sen' ? g.level.lotus : 0.1, act: 9, aimX: x, aimZ: z })
   g.light -= prices[id]
   g.carrying = null
   g.news |= news.placed
