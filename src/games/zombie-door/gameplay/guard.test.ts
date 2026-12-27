@@ -27,8 +27,8 @@ function range(id: ParkPlantId, hearts: 1 | 2 | 3, at: readonly (readonly [dx: n
 }
 const lost = (foes: readonly Foe[]) => foes.map((f) => Math.round(40 - f.hp))
 
-describe('the bell', () => {
-  it('nobody comes before the bell', () => {
+describe('the start of a wave', () => {
+  it('nobody comes before it is started', () => {
     const g = createGuard(levels[0], lent)
     hide(g)
     run(g, 120)
@@ -41,7 +41,7 @@ describe('the bell', () => {
     expect(out(g)).toBeGreaterThan(0)
   })
 
-  it('the next wave comes after a breather, or sooner by the bell', () => {
+  it('the next wave comes after a breather, or sooner by starting it', () => {
     const g = createGuard({ ...levels[0], gap: 0.1 }, lent)
     hide(g)
     ring(g)

@@ -5,7 +5,7 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
-import { areas, bellAt, emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
+import { areas, emptyHouses, gardenWalls, house, houseWalls, onOtherSide, otherGate, otherX, street, ways } from './otherSide'
 import type { Rect } from './walkmap'
 import {
   cityStopPoint,
@@ -86,7 +86,6 @@ function PlacesToHold({ dark, size }: { dark: readonly number[] | undefined; siz
 
 const hearNothing = () => () => {}
 const nothing = () => null
-const bell = overPlaces.find(({ id }) => id === 'bell')!
 
 export function GtaCityRadar({
   getPose,
@@ -152,15 +151,15 @@ export function GtaCityRadar({
   const scale = expanded ? EXPANDED_SCALE : COMPACT_SCALE
   const over = onOtherSide(pose.x)
   const targetStop = over ? null : questTargetStop(quest)
-  // Over there the quiet ends when the bell is rung.
-  const routeGoal = over ? stands?.phase === 'calm' ? bell.to : null : gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
+  // Over there nothing calls one anywhere.
+  const routeGoal = over ? null : gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
   const isTripRoute = !over && gpsTarget !== null
 
   const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
   const gpsPath = routeGoal
     ? liveTripWaypoints && liveTripWaypoints.length > 0
       ? [pose, ...liveTripWaypoints]
-      : over ? overWay(pose, bell) : resolveCityGpsRoute(pose, routeGoal)
+      : over ? [] : resolveCityGpsRoute(pose, routeGoal)
     : null
   const gpsPoints = gpsPath
     ? gpsPath.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')
@@ -253,7 +252,6 @@ export function GtaCityRadar({
                 </g>
               )}
               {over && fight && <PlacesToHold dark={stands?.dark} size={2.1 / scale} />}
-              {over && <circle cx={bellAt.x} cy={bellAt.z} r={2.6 / scale} fill="#ffd45c" stroke="#fff" strokeWidth={1.1 / scale} />}
               {over && <path transform={`translate(${otherGate.x} ${otherGate.z}) scale(${-0.4 / scale})`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" fill="#ef4b3a" stroke="#fff" strokeWidth="2.5" />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />

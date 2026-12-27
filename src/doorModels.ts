@@ -1,4 +1,4 @@
-// The models of the plants, fruit, zombies, the gate and the bell. A file that is missing,
+// The models of the plants, fruit, zombies and the gate. A file that is missing,
 // slow or broken is replaced by the same shape in code.
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
@@ -22,7 +22,6 @@ export const doorModelUrls: Record<DoorModelName, string> = {
   zombie: new URL('./assets/door/soft/zombie.glb', import.meta.url).href,
   'zombie-toc': new URL('./assets/door/soft/zombie-toc.glb', import.meta.url).href,
   gate: new URL('./assets/door/soft/gate.glb', import.meta.url).href,
-  bell: new URL('./assets/door/soft/bell.glb', import.meta.url).href,
 }
 
 const patienceMs = 12_000

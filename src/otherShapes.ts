@@ -127,7 +127,6 @@ export const wildHedge = (long: number, seed = 0): P[] => [bar('#38482f', range(
 export const flowerBed = (long: number, seed = 0): P[] => [pebble('#4a3a2e', 0, 0.06, 0, long * 0.98, 0.28, 0.98),
   ...range(Math.round(long * 2)).flatMap((i) => both((s) => [pebble(stone(seed + i), (i + 0.5) / Math.round(long * 2) * long - long / 2, 0.09, s * 0.5, 0.48, 0.24, 0.24)])), ...both((s) => [pebble(stone(seed), s * long / 2, 0.09, 0, 0.24, 0.24, 0.9)]),
   ...range(Math.round(long * 3)).flatMap((i) => { const x = (rand(seed + i * 3) - 0.5) * long * 0.9, z = (rand(seed + i * 7) - 0.5) * 0.7, h = 0.4 + rand(seed + i) * 0.3; return [bar('#5f7a42', [[x, 0.1, z, 0.016], [x + 0.03, h, z, 0.01]], { sides: 5 }), pebble(['#a5586a', '#c9a24e', '#8d7fa3', '#cdbf9f'][i % 4], x + 0.03, h + 0.03, z, 0.15, 0.1, 0.15), pebble('#55703c', x, h * 0.45, z, 0.26, 0.08, 0.12)] })]
-export const bellHook = (): P[] => [bar('#2c2e34', [[0, 0.5, 0, 0.012], [0, 0.98, 0, 0.012]])]
 /** The bulb of a lamp under the ceiling. */
 export const bulb = (): P[] => [spun('#ffffff', [[0, 0], [0.13, 0.02], [0.16, 0.12], [0.1, 0.24], [0, 0.25]])]
 /** Flat ground with its top at y = 0, in squares: the mist is wrong on a face that reaches far behind the eye. */

@@ -26,12 +26,12 @@ const head = <g className="over-atlas-head">
 const spot = (p: Point) => { const { x, y } = onOverSheet(p); return `translate(${x.toFixed(1)} ${y.toFixed(1)})` }
 
 export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots: HouseSpots; onGo: (to: Point, foe?: number) => void; text: Copy }) {
-  const { phase, dark, friends, foes } = spots
-  const [picked, setPicked] = useState(() => firstOver(player, phase, dark))
+  const { dark, friends, foes } = spots
+  const [picked, setPicked] = useState(() => firstOver(player, dark))
   // A zombie picked stands in for the place, until a place is tapped again.
   const [hunted, setHunted] = useState<number>()
   const foe = foes.find(({ index }) => index === hunted)
-  const place = overPlaces.find(({ id }) => id === picked)!, bell = overPlaces.find(({ id }) => id === 'bell')!
+  const place = overPlaces.find(({ id }) => id === picked)!
   const { box, sheet, steer, zoom, home } = useSheetView(overWindow, overWindow.whole)
   const way = useMemo(() => overWay(player, foe ? { ...place, to: foe } : place), [player, place, foe])
   const path = way.map(onOverSheet).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
@@ -80,7 +80,6 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
               <g transform="scale(1.6)">{head}</g>
             </g>
           ))}
-          {phase === 'calm' && <path className="city-atlas-quest" transform={`translate(${bell.mark.x + 42} ${bell.mark.y - 44}) scale(1.7)`} d="M0-15L4.4-5.3 14.3-4.6 6.8 2.1 9 12.1 0 6.8-9 12.1-6.8 2.1-14.3-4.6-4.4-5.3Z" aria-hidden="true" />}
           <g className="city-atlas-me" role="img" aria-label={text.gta.playerMarkerAria} transform={`${spot(player)} scale(1.6)`}>
             <circle r="24" data-halo />
             <circle r="11" />

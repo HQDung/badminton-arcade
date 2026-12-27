@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bellAt, areaAt, areas, garden, otherGate, otherSolids, settleOver, street, toTheGate } from './otherSide'
+import { areaAt, areas, garden, otherGate, otherSolids, settleOver, street, toTheGate } from './otherSide'
 import { mapPicture } from './cityPlaceArt'
 import { firstOver, onOverSheet, overPlaces, overSheet, overWay, overWindow } from './overMap'
 import { tripRoute } from './streetTrip'
@@ -16,12 +16,12 @@ describe('the map of the other world', () => {
       expect(at.y).toBeGreaterThan(8)
       expect(at.y).toBeLessThan(overSheet.h - 8)
     }
-    expect(onOverSheet(otherGate).y).toBeLessThan(onOverSheet(bellAt).y)
+    expect(onOverSheet(otherGate).y).toBeLessThan(onOverSheet({ x: otherGate.x, z: -30 }).y)
     expect(onOverSheet({ x: otherGate.x - 1, z: 0 }).x).toBeGreaterThan(onOverSheet(otherGate).x)
   })
 
-  it('has the gate, the bell and all six places to hold, each with a picture and room for a finger', () => {
-    expect(overPlaces.map(({ id }) => id)).toEqual(['gate', 'bell', ...areas.map(({ id }) => id)])
+  it('has the gate and the three lanes to hold, each with a picture and room for a finger', () => {
+    expect(overPlaces.map(({ id }) => id)).toEqual(['gate', ...areas.map(({ id }) => id)])
     for (const place of overPlaces) {
       expect(mapPicture(place.picture), place.id).toMatch(/webp|data:/)
       const half = finger / 2
@@ -33,7 +33,7 @@ describe('the map of the other world', () => {
     }
   })
 
-  it('leads to where the thing can be done: beside the lamp, by the bell, before the gate', () => {
+  it('leads to where the thing can be done: beside the lamp, before the gate', () => {
     for (const { id, to, area } of overPlaces) {
       const stood = settleOver({ ...to })
       expect(Math.hypot(stood.x - to.x, stood.z - to.z), id).toBeLessThan(1e-6)
@@ -43,7 +43,6 @@ describe('the map of the other world', () => {
       }
     }
     const to = (id: string) => overPlaces.find((place) => place.id === id)!.to
-    expect(Math.hypot(to('bell').x - bellAt.x, to('bell').z - bellAt.z)).toBeLessThan(2)
     // Not through it: going home is a step of one's own.
     expect(to('gate').z).toBeLessThan(otherGate.z - 1.2)
   })
@@ -63,12 +62,12 @@ describe('the map of the other world', () => {
     expect(toTheGate({ x: otherGate.x, z: -30 }).length).toBeGreaterThan(0)
   })
 
-  it('opens on what comes next: the bell in the quiet, the nearest place that was taken in a wave, else where one is', () => {
+  it('opens on what comes next: the nearest place that was taken in a wave, else where one is', () => {
     const inHall = { x: otherGate.x, z: -20 }
-    expect(firstOver(inHall, 'calm', [])).toBe('bell')
-    expect(firstOver(inHall, 'wave', [1])).toBe('left')
-    expect(firstOver(inHall, 'wave', [])).toBe('hall')
-    expect(firstOver({ x: otherGate.x, z: -2 }, 'wave', [])).toBe('gate')
+    expect(firstOver(inHall, [])).toBe('hall')
+    expect(firstOver(inHall, [1])).toBe('left')
+    expect(firstOver(inHall, [])).toBe('hall')
+    expect(firstOver({ x: otherGate.x, z: -2 }, [])).toBe('gate')
   })
 
   it('zooms in with a finger and never shows more than the sheet', () => {

@@ -51,11 +51,10 @@ export const houseWalls: readonly Rect[] = walls.flatMap((wall) => {
   const cuts = [wall.from, ...wall.doors.flatMap(({ at, wide }) => [at - wide / 2, at + wide / 2]).sort((a, b) => a - b), wall.to]
   return Array.from({ length: cuts.length / 2 }, (_, i) => span(wall, cuts[i * 2], cuts[i * 2 + 1]))
 })
-/** The porch, on four columns, and the bell that starts a wave. */
+/** The porch, on four columns. */
 export const porch: Rect = { x0: X - 7, x1: X + 7, z0: front - 4.4, z1: front }
 export const porchColumns: readonly Point[] = [-6.2, -2.7, 2.7, 6.2].map((dx) => ({ x: X + dx, z: front - 3.7 }))
 export const hallColumns: readonly Point[] = both((s) => [-22.6, -15.4].map((z) => ({ x: X + s * 3.6, z }))).flat()
-export const bellAt: Point = { x: X + 4.4, z: front - 3.6 }
 export const bedSide: Point = { x: X - 11.6, z: -16.4 }
 export const levelTable: Point = { x: X - 7.6, z: -27.2 }
 export const houseShelf: Point = { x: X - 13.4, z: -28.3 }

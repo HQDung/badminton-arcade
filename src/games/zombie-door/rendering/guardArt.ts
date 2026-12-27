@@ -101,7 +101,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   return {
     all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
-    keep: ring('keep', '#ff5a47', 1, 0.9), call: ring('call', '#ffd45c', 1, 0.9),
+    keep: ring('keep', '#ff5a47', 1, 0.9),
     shield: layer('shield', shield, 1),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
     pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),

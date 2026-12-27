@@ -1,5 +1,5 @@
 // Guarding the house by the gate: friends stand wherever they are put and fight by
-// themselves, the player walks and swings, zombies come only once the bell has rung.
+// themselves, the player walks and swings, zombies come only once a level is started.
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
 import type { ParkPlantId } from '../../../friends'

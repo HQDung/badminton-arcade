@@ -10,14 +10,13 @@ import type { Scene } from '@babylonjs/core/scene'
 import { column } from '../../../buildingShapes'
 import { cottage, fountain, lampGlobe, parkBench, planter, streetLamp } from '../../../cityShapes'
 import { cafeChair } from '../../../clubShapes'
-import { doorShapes } from '../../../doorShapes'
 import { makeGate, type Gate } from '../../../farGate'
 import { bookShelf, flagstones, oldLamp, oldLampLight, plankDeck, rand, range } from '../../../gateShapes'
 import type { makeGeometry } from '../../../geometry'
 import { bar, move, spun } from '../../../itemShapes'
-import { areaAt, areas, bellAt, benches, deadTrees, emptyHouses, flowerBeds, furniture, gardenFountain, gardenLamps, gardenWalls, hallColumns, hedges, house, houseCeiling, lanes, otherGate, otherOnly, otherX, porch, porchColumns, streetLamps, walls } from '../../../otherSide'
+import { areaAt, areas, benches, deadTrees, emptyHouses, flowerBeds, furniture, gardenFountain, gardenLamps, gardenWalls, hallColumns, hedges, house, houseCeiling, lanes, otherGate, otherOnly, otherX, porch, porchColumns, streetLamps, walls } from '../../../otherSide'
 import {
-  bed, bellHook, boards, bulb, candleFlames, ceiling, chandelier, chimney, deadTree, floorBoards, flowerBed, gardenWall, ground, longTable, mapTable, placeFlame, placeLamp, porchFrame, rug, steps, tuft, wall, wardrobe, wildHedge, windowBars, windowGlass,
+  bed, boards, bulb, candleFlames, ceiling, chandelier, chimney, deadTree, floorBoards, flowerBed, gardenWall, ground, longTable, mapTable, placeFlame, placeLamp, porchFrame, rug, steps, tuft, wall, wardrobe, wildHedge, windowBars, windowGlass,
 } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { forTheWorld, placed } from '../../../roundShapes'
@@ -39,8 +38,6 @@ export type OtherStage = {
   show(g: Guard | null): void
   /** Every level held brings some light back to the street. */
   setHeld(levels: number): void
-  /** The bell swings. */
-  ring(): void
   setReduced(on: boolean): void
   gate: Gate
 }
@@ -67,7 +64,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: (
   return null
 }
 
-type Raised = Pick<OtherStage, 'setEnabled' | 'gate' | 'setHeld' | 'ring' | 'setReduced'> & { setPlace(area: number, on: boolean): void; warm(more: readonly Mesh[]): Promise<void>; scenery(dt: number, seconds: number, eye: Vector3): boolean }
+type Raised = Pick<OtherStage, 'setEnabled' | 'gate' | 'setHeld' | 'setReduced'> & { setPlace(area: number, on: boolean): void; warm(more: readonly Mesh[]): Promise<void>; scenery(dt: number, seconds: number, eye: Vector3): boolean }
 function finished(raised: Raised, art: GuardArt): OtherStage {
   let guard: Guard | null = null, lamps = -1
   const burns = areas.map(() => true)
@@ -183,8 +180,6 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   put(() => porchFrame(14, porch.z1 - porch.z0 - 0.2), 0, porchHigh, porchZ + 0.05)
   put(() => hipRoof(15.2, porch.z1 - porch.z0 + 0.5, 1.5, '#7d4a40'), 0, porchHigh + 0.68, porchZ - 0.25)
   hides(-7.7, 0.2, porch.z0 - 0.6, 7.7, 7.4, outer.z0 - 0.31)
-  put(bellHook, bellAt.x - otherX, 2, bellAt.z)
-  put(() => [bar('#2c2e34', [[0, 2.9, 0, 0.012], [0, porchHigh, 0, 0.012]])], bellAt.x - otherX, 0, bellAt.z)
   yield
   // What stands in its rooms.
   const at = (r: { x0: number; x1: number; z0: number; z1: number }) => [(r.x0 + r.x1) / 2 - otherX, (r.z0 + r.z1) / 2] as const
@@ -299,8 +294,6 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
     adoptThings(scene, [lights], new Float32Array(0))
     return [lights, glow]
   })
-  const bell = keep(geometry.item('other bell', move(Object.values(doorShapes.bell).flat(), 0, 0, 0, 0, 1.15), bellAt.x, 2, bellAt.z, white))
-  adoptThings(scene, [bell], new Float32Array(0))
   yield
   const gate = makeGate(scene, geometry, otherGate, -1)
   for (const mesh of gate.meshes) { mesh.parent = root; meshes.push(mesh) }
@@ -310,8 +303,7 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
   sky.isPickable = false
   meshes.push(sky)
 
-  let rung = 9, still = false
-  const bellTop = 0.58
+  let still = false
   return {
     gate,
     setHeld(levels) {
@@ -320,7 +312,6 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
     },
     setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) },
     setReduced(on) { still = on },
-    ring() { rung = 0 },
     setEnabled(on) {
       if (root.isEnabled(false) === on) return
       root.setEnabled(on)
@@ -328,19 +319,8 @@ function* stagePieces(scene: Scene, geometry: Geometry, root: TransformNode): Ge
     },
     warm: (more) => warmShaders(scene, [...meshes, ...more]),
     scenery(dt, seconds, eye) {
-      const swinging = rung < 3
-      if (still) seconds = 0
-      if (swinging) {
-        rung += dt
-        const a = rung < 3 ? Math.sin(rung * 9) * 0.42 * Math.exp(-rung * 1.3) : 0
-        // It hangs from its top.
-        bell.unfreezeWorldMatrix()
-        bell.rotation.x = a
-        bell.position.set(bellAt.x, 2 + bellTop * (1 - Math.cos(a)), bellAt.z - bellTop * Math.sin(a))
-        if (rung >= 3) bell.freezeWorldMatrix()
-      }
       if (Math.abs(sky.position.x - eye.x) + Math.abs(sky.position.z - eye.z) > 0.001) sky.position.set(eye.x, 0, eye.z)
-      return swinging
+      return false
     },
   }
 }

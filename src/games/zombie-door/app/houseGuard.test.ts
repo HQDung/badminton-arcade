@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { bedSide, bellAt, houseShelf, levelTable, otherX } from '../../../otherSide'
+import { bedSide, houseShelf, levelTable, otherX } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
 import { makeHouseGuard, type GuardView } from './houseGuard'
@@ -18,8 +18,6 @@ it('says which one thing the button does, by where one stands', () => {
   const { house, stand, last } = setUp()
   stand(otherX, -5)
   expect(last().act).toBe('swing')
-  stand(bellAt.x, bellAt.z)
-  expect(last().act).toBe('ring')
   stand(levelTable.x, levelTable.z)
   expect(last().act).toBe('table')
   stand(houseShelf.x, houseShelf.z)
@@ -49,11 +47,11 @@ it('puts a friend down in front, and tells who stands where', () => {
   expect([last().carrying, last().room]).toEqual(['duaHau', false])
 })
 
-it('rings, and in a wave the button swings wherever one stands', () => {
+it('starts from wherever one stands, and in a wave the button swings', () => {
   const { house, happened, stand, last } = setUp()
-  stand(bellAt.x, bellAt.z)
-  house.act()
-  stand(bellAt.x, bellAt.z)
+  stand(otherX, -5)
+  house.begin()
+  stand(otherX, -5)
   expect([last().phase, last().act]).toEqual(['wave', 'swing'])
   expect(happened.mock.calls.flat().reduce((a: number, b: number) => a | b, 0) & 1).toBe(1)
 })
@@ -87,8 +85,7 @@ it('leaving in a wave calls it off; coming back finds the same friends', () => {
   stand(otherX, -25)
   house.pick('ot')
   house.act()
-  stand(bellAt.x, bellAt.z)
-  house.act()
+  house.begin()
   stand(otherX, -5, 0, 4)
   house.leave()
   house.enter()
@@ -126,8 +123,7 @@ it('takes back whoever was bought with the light of a wave that was called off',
   stand(otherX, -25)
   house.pick('ot')
   house.act()
-  stand(bellAt.x, bellAt.z)
-  house.act()
+  house.begin()
   g.light += prices.duaHau
   stand(otherX, -15)
   house.pick('duaHau')
@@ -156,12 +152,12 @@ it('tells the map who stands where, who is coming and what was taken', () => {
 
 it('tells the HUD how many are still to fall, and that the gate was reached', () => {
   const { house, stand, last } = setUp(), g = house.guard!
-  stand(bellAt.x, bellAt.z + 1)
+  stand(otherX, -5)
   expect([last().left, last().struck]).toEqual([0, false])
-  house.act()
+  house.begin()
   expect(last().left).toBe(g.level.waves[0].size)
   g.struck = 0
-  stand(bellAt.x, bellAt.z + 1)
+  stand(otherX, -5)
   expect(last().struck).toBe(true)
 })
 
@@ -177,8 +173,7 @@ it('the shelf opens nothing until the book is known', () => {
 
 it('stands still while paused', () => {
   const { house, stand } = setUp()
-  stand(bellAt.x, bellAt.z)
-  house.act()
+  house.begin()
   house.setPaused(true)
   stand(otherX, -5, 0, 5)
   expect(house.guard!.foes.some((f) => f.on)).toBe(false)

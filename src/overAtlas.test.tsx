@@ -10,7 +10,7 @@ import { MenuSheet } from './MenuSheet'
 import { OverAtlas, type HouseSpots } from './OverAtlas'
 import { overPlaces } from './overMap'
 import { overScenery } from './overScenery'
-import { bellAt, otherX } from './otherSide'
+import { otherX } from './otherSide'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root
@@ -35,9 +35,9 @@ it('shows every place and where one is, names only the one picked, and walks the
   expect(host.querySelectorAll('.city-atlas-place')).toHaveLength(overPlaces.length)
   expect(host.querySelectorAll('.city-atlas-me')).toHaveLength(1)
   for (const place of host.querySelectorAll('.city-atlas-place')) expect(place.getAttribute('aria-label')).toBeTruthy()
-  // Quiet: the bell comes next, and has the star.
-  expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Chuông')
-  expect(host.querySelector('.city-atlas-quest')).not.toBeNull()
+  // Quiet: nothing calls, one is shown the nearest place, the gate one stands by.
+  expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Cổng')
+  expect(host.querySelector('.city-atlas-quest')).toBeNull()
   await click('[data-place="hall"]')
   expect(host.querySelectorAll('.city-atlas-name')).toHaveLength(1)
   expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Làn giữa')
@@ -51,7 +51,7 @@ it('shows who stands guard, who is coming and which places were taken', async ()
   expect(host.querySelectorAll('.over-atlas-foe')).toHaveLength(2)
   expect([...host.querySelectorAll('.city-atlas-place[data-dark]')].map((place) => place.getAttribute('data-place'))).toEqual(['left'])
   expect(host.querySelector('[data-place="left"]')!.getAttribute('aria-label')).toBe('Làn trái, đã bị chiếm')
-  // It opens on the place to win back, and the bell calls nobody now.
+  // It opens on the place to win back, and no star calls elsewhere.
   expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Làn trái')
   expect(host.querySelector('.city-atlas-quest')).toBeNull()
 })
@@ -73,7 +73,7 @@ it('is the page of the menu over there, with the city map one tap away', async (
   const over = { spots: () => quiet, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
   const menu = (there?: typeof over) => act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, over: there }} />))
   await menu(over)
-  expect(host.querySelector('[data-place="bell"]')).not.toBeNull()
+  expect(host.querySelector('[data-place="hall"]')).not.toBeNull()
   expect(host.querySelector('.city-day-card')).toBeNull()
   await click('[data-pin="levels"]')
   expect(over.onLevels).toHaveBeenCalledTimes(1)
@@ -85,15 +85,15 @@ it('is the page of the menu over there, with the city map one tap away', async (
   const { x, y } = onSheet(gateArrival)
   expect(host.querySelector('.city-atlas-me')!.getAttribute('transform')).toContain(`translate(${x.toFixed(1)} ${y.toFixed(1)})`)
   await click('[data-pin="house"]')
-  expect(host.querySelector('[data-place="bell"]')).not.toBeNull()
+  expect(host.querySelector('[data-place="hall"]')).not.toBeNull()
   await act(async () => root.render(<></>))
   await menu()
-  expect(host.querySelector('[data-place="bell"]')).toBeNull()
+  expect(host.querySelector('[data-place="hall"]')).toBeNull()
   expect(host.querySelector('[data-pin="house"]')).toBeNull()
 })
 
 it('has the levels only while it is quiet, as the table in the house does', async () => {
   const over = { spots: () => fight, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
-  await act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ player: () => ({ ...bellAt }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onArcade: vi.fn(), onBoard: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn(), over }} />))
+  await act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ player: () => ({ x: otherX, z: -30 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onArcade: vi.fn(), onBoard: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn(), over }} />))
   expect(host.querySelector<HTMLButtonElement>('[data-pin="levels"]')!.disabled).toBe(true)
 })

@@ -44,7 +44,7 @@ it('one coral button, and it says what it does', async () => {
     said.add(one('[data-main]').getAttribute('aria-label')!)
   }
   expect(said.size).toBe(acts.length)
-  expect(said).toContain(copyFor.vi.house.acts.ring)
+  expect(said).toContain(copyFor.vi.house.acts.swing)
 })
 
 it('answers the finger as it lands, once, and the keyboard too', async () => {

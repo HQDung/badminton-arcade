@@ -3,7 +3,7 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { ParkPlantId } from '../../../friends'
-import { bellAt, otherGate, otherGround, ways } from '../../../otherSide'
+import { otherGate, otherGround, ways } from '../../../otherSide'
 import { armsLength, canStand, foeKinds, reachOf, restOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -18,7 +18,7 @@ export type GuardArt = {
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
   zombies: { thuong: ZombieLayers; toc: ZombieLayers }
   // What says where to stand guard, who is coming from where, and who is ready.
-  keep: Layer; call: Layer; shield: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  keep: Layer; shield: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -221,7 +221,7 @@ function drawReady(art: GuardArt, g: Guard) {
   }
 }
 
-/** The signs: the gate to keep, the bell to ring, the ways they come by, and the way back when one gets through. */
+/** The signs: the gate to keep, the ways they come by, and the way back when one gets through. */
 function drawSigns(art: GuardArt, g: Guard) {
   if (g.phase !== 'calm' && g.phase !== 'wave') return
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
@@ -231,11 +231,7 @@ function drawSigns(art: GuardArt, g: Guard) {
   // The shield turns towards whoever walks about, so it is never seen edge on.
   const face = Math.atan2(g.me.x - gx, g.me.z - gz + shieldOut), size = 1.7 * beat
   put(art.shield, gx, gy + shieldHigh, gz - shieldOut, face, 0, 0, size)
-  if (g.phase === 'calm') {
-    const y = otherGround(bellAt.x, bellAt.z), wide = (art.time * 0.9) % 1
-    put(art.call, bellAt.x, y + 0.08, bellAt.z, 0, 0, 0, 0.8 + (art.reduced ? 0.4 : wide * 1.4))
-    put(art.drop, bellAt.x, y + 3.1 + Math.sin(t * 4) * 0.2, bellAt.z, t * 2, 0, 0, 1.6)
-  } else if (g.sent < g.level.waves[g.wave].size) {
+  if (g.phase !== 'calm' && g.sent < g.level.waves[g.wave].size) {
     for (let i = 0; i < g.level.ways.length; i++) {
       const at = ways[g.level.ways[i]][1]
       put(art.mark, at.x, otherGround(at.x, at.z) + 2.9 + Math.sin(t * 5 + i) * 0.18, at.z, t * 2, 0, 0, 1.3)

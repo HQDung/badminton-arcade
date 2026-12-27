@@ -36,9 +36,9 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 
 - Nhà đứng ngay trước cổng **[Chủ: nhà bảo vệ cổng]**. Cổng nằm ở sân sau. Zombie phải qua nhà hoặc vòng qua hai bên hông mới tới được cổng.
 - Nhà một tầng kiểu nhà phố ven biển: hiên trước, phòng khách, phòng trong có giường, cửa sau. Vào được bên trong; mái giữ nguyên và camera theo luật phòng có mái như mọi nhà khác trong game.
-- Khi người chơi đứng trước nhà nhìn ra phố, camera nằm ngay trên nhà: cả nhà, gồm mái, tường, cửa sổ và chuông, mờ đi cùng lúc.
+- Khi người chơi đứng trước nhà nhìn ra phố, camera nằm ngay trên nhà: cả nhà, gồm mái, tường và cửa sổ, mờ đi cùng lúc.
 - Tường rào thấp bao sân, có ba lối vào: giữa, trái, phải.
-- Trong nhà có **[Đề xuất]**: giường (chỗ tỉnh lại), bàn bản đồ, kệ Sổ bạn. Chuông treo ở hiên.
+- Trong nhà có **[Đề xuất]**: giường (chỗ tỉnh lại), bàn bản đồ, kệ Sổ bạn. Không có chuông: đợt bắt đầu bằng nút Bắt đầu **[Chủ]**.
 - **[Chủ, 2026-12-26]** Bước xuyên qua cổng là vào thẳng level hiện tại (level cao nhất đang mở), không hỏi gì. Bản đồ level chỉ hiện khi bấm nút của nó.
 - **[Chủ, 2026-12-26]** Khung cổng để rỗng, trời và biển phía sau vẫn thấy rõ; chỉ có bóng căn nhà bên kia hiện lên rất nhạt, nhoè và lay động như ảo ảnh. Không có người trong đó. Nhìn từ sau thì rỗng hẳn.
 - Vùng sáng đèn quanh nhà ấm và rõ; ra xa thì tối và nhiều sương.
@@ -47,9 +47,9 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 
 1. Bước qua cổng. Bên kia yên tĩnh, không có zombie nào.
 2. Đi quanh nhà, đặt bạn bè ở nơi muốn. Không giới hạn thời gian.
-3. Rung chuông ở hiên. Góc nhìn quay ra phố một nhịp, zombie bắt đầu kéo đến **[Chủ: tôi bấm bắt đầu; quay góc nhìn là Đề xuất]**.
+3. Bấm nút Bắt đầu. Góc nhìn quay ra phố một nhịp, zombie bắt đầu kéo đến **[Chủ: tôi bấm bắt đầu; quay góc nhìn là Đề xuất]**.
 4. Bạn bè tự đánh. Người chơi đi lại, đánh giáp lá cà, đặt thêm bạn.
-5. Hết đợt thì yên tĩnh trở lại. Đợt sau chỉ tới khi rung chuông lần nữa **[Đề xuất]**.
+5. Hết đợt thì yên tĩnh trở lại. Đợt sau chỉ tới khi bấm Bắt đầu lần nữa **[Đề xuất]**.
 6. Qua hết các đợt của level thì thắng: sao, Xu và khu phố quanh đó sáng đèn dần như thiết kế cũ.
 
 ## 6. Đặt bạn bè
@@ -98,7 +98,7 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 
 1. Cổng, cầu, bản đồ, đi qua lại hai bên.
 2. Nhà và phố quanh nhà, đi vào ra được.
-3. Đặt bạn, chuông, bạn tự đánh, vung vợt: level 1 đến 3 với sáu cây công viên.
+3. Đặt bạn, nút Bắt đầu, bạn tự đánh, vung vợt: level 1 đến 3 với sáu cây công viên.
 4. Gỡ trận cũ, chuyển bản lưu, xem lại toàn bộ trong game.
 5. Sau đó mới tới thú, ma, cây safari và các vùng còn lại.
 

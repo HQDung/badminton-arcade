@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { farGate } from './gateLayout'
-import { otherX, areaAt, areas, bedSide, bellAt, crossing, garden, house, houseCeiling, houseShelf, insideHouse, levelTable, onOtherSide, otherGate, otherRoute, otherSolids, otherStep, standGround, ways } from './otherSide'
+import { otherX, areaAt, areas, bedSide, crossing, garden, house, houseCeiling, houseShelf, insideHouse, levelTable, onOtherSide, otherGate, otherRoute, otherSolids, otherStep, standGround, ways } from './otherSide'
 import { cameraCeiling, constrain, inRoofedRoom, playerRadius, route, walkStep, walkSurfaceY, type Point, type Rect } from './walkmap'
 
 const apart = (at: Point, r: Rect) => Math.hypot(Math.max(r.x0 - at.x, 0, at.x - r.x1), Math.max(r.z0 - at.z, 0, at.z - r.z1))
@@ -61,7 +61,7 @@ describe('the house on the other side', () => {
       const end = follow(gate, otherRoute(gate, { x, z }))
       expect(Math.hypot(end.x - x, end.z - z), `${x}, ${z}`).toBeLessThan(0.05)
     }
-    for (const spot of [bellAt, bedSide, levelTable, houseShelf, { x: otherGate.x, z: -70 }, ...areas.map(({ lamp }) => lamp)]) {
+    for (const spot of [bedSide, levelTable, houseShelf, { x: otherGate.x, z: -70 }, ...areas.map(({ lamp }) => lamp)]) {
       const path = otherRoute(gate, spot)
       expect(path.length).toBeGreaterThan(0)
       const end = follow(gate, path)
@@ -90,7 +90,7 @@ describe('the house on the other side', () => {
       expect(cameraCeiling((x0 + x1) / 2, (z0 + z1) / 2, true)).toBeLessThan(top)
       expect(top).toBeGreaterThan(4.5)
     }
-    for (const at of [bellAt, { x: 400, z: -4 }, { x: 400, z: -50 }]) {
+    for (const at of [{ x: 400, z: -33.6 }, { x: 400, z: -4 }, { x: 400, z: -50 }]) {
       expect(inRoofedRoom(at.x, at.z)).toBe(false)
       expect(cameraCeiling(at.x, at.z, true)).toBe(Infinity)
     }

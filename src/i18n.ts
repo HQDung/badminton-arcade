@@ -99,7 +99,7 @@ const en = {
   },
   // Guarding the house in the other world. Read out; hardly any of it is on screen.
   house: {
-    acts: { ring: 'Ring the bell', swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends' },
+    acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends' },
     actions: 'What you can do here',
     drop: 'Put away',
     start: 'Start',
@@ -115,7 +115,7 @@ const en = {
     seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Reaches ${m} metres`,
     rest: (s: string) => `Ready again after ${s} seconds`,
-    places: { gate: 'Gate', bell: 'Bell', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
+    places: { gate: 'Gate', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
     taken: (name: string) => `${name}, taken`,
     city: 'City',
     home: 'House',

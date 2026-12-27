@@ -1,5 +1,5 @@
 // What the one button does where the walker stands. Asked every frame.
-import { bellAt, houseShelf, levelTable } from '../../../otherSide'
+import { houseShelf, levelTable } from '../../../otherSide'
 import type { Guard } from '../gameplay/guard'
 
 const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
@@ -43,12 +43,11 @@ export function stamp(g: Guard, act: number, room: boolean) {
   return Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
-/** An index into `acts` of houseGuard.ts: swing, ring, put, lift, table, book. */
+/** An index into `acts` of houseGuard.ts: swing, put, lift, table, book. */
 export function actAt(g: Guard, book: boolean) {
-  if (g.carrying) return 2
+  if (g.carrying) return 1
   if (g.phase !== 'calm') return 0
-  if (near(g, bellAt.x, bellAt.z, 2.3)) return 1
-  if (near(g, levelTable.x, levelTable.z, 1.5)) return 4
-  if (book && near(g, houseShelf.x, houseShelf.z, 1.5)) return 5
-  return nearestPost(g) >= 0 ? 3 : 0
+  if (near(g, levelTable.x, levelTable.z, 1.5)) return 3
+  if (book && near(g, houseShelf.x, houseShelf.z, 1.5)) return 4
+  return nearestPost(g) >= 0 ? 2 : 0
 }

@@ -314,7 +314,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let overAsked = false
   // The level that waits there, who stood where, and how many have been held.
   let houseLevel = 1, houseKept: readonly Kept[] = [], houseHeld = 0
-  // Seconds the view still turns to the street after the bell.
+  // Seconds the view still turns to the street after a wave is started.
   let streetTurn = 0
   let racketAsked = false
   const guardSpot = { x: 0, z: 0, yaw: 0 }
@@ -330,7 +330,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     happened(flags) {
       if (flags & news.rung) {
-        over?.ring()
         streetTurn = 1.6
       }
       if (flags & news.knocked) stopWalking()

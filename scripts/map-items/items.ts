@@ -243,15 +243,6 @@ export const items: Record<string, () => void> = {
     }
   },
   // --- The house on the other side of the gate, for the map over there. ---
-  // The bronze bell of the porch in its wooden frame.
-  'over-bell'() {
-    const post = '#7d4a34'
-    for (const s of [1, -1]) { rod([[s * 1.2, -1.3, 0], [s * 1.05, 1.35, 0]], .13, post); block([.5, .2, .8], '#5d3626', [s * 1.2, -1.25, 0], undefined, .06) }
-    block([3, .26, .4], post, [0, 1.42, 0], undefined, .1); block([2.4, .16, .3], '#a5674a', [0, 1.08, 0], undefined, .06)
-    turned([[0, .95], [.16, .95], [.2, .82], [.46, .74], [.6, .5], [.66, .1], [.74, -.3], [.92, -.62], [.9, -.74], [.74, -.74], [.6, -.5], [0, -.5]], '#d99a2e')
-    ring(1.36, .08, '#f4c558', [0, .06, 0]); ring(1.58, .09, '#f4c558', [0, -.4, 0])
-    ball(.34, '#8a5a1c', [0, -.78, 0])
-  },
   // The lamp of a lane: a lantern among flowers.
   'over-lamp'() {
     const iron = '#33463f'

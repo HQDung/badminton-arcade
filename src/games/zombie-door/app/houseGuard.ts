@@ -6,7 +6,7 @@ import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, 
 import { stepGuard } from '../gameplay/guard.hot'
 import { actAt, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 
-export type GuardAct = 'ring' | 'put' | 'lift' | 'swing' | 'table' | 'book'
+export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book'
 export type GuardView = {
   act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
@@ -29,7 +29,7 @@ export type HouseEvents = {
   /** The `news` flags of guard.ts, whenever there are any. */
   happened(flags: number): void
 }
-export const acts: readonly GuardAct[] = ['swing', 'ring', 'put', 'lift', 'table', 'book']
+export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book']
 
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
@@ -131,8 +131,7 @@ export function makeHouseGuard(on: HouseEvents) {
       const g = guard
       if (!g || !inside || paused || g.me.down) return null
       const what = acts[actAt(g, book)]
-      if (what === 'ring') ring(g)
-      else if (what === 'swing') swing(g)
+      if (what === 'swing') swing(g)
       else if (what === 'lift') { if (lift(g, nearestPost(g))) on.kept(keep(g)) }
       else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) on.kept(keep(g))
       hear(g)

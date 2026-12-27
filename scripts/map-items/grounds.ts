@@ -68,7 +68,6 @@ export const grounds: Record<string, () => void> = {
   },
   'tuan-tour'() { base('#4a3a56'); turned([[0, .02], [1.5, .02], [1.5, .04], [0, .05]], '#3d3052'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
   // The other side of the gate: the same garden at dusk, and the floors of the house.
-  'over-bell'() { base('#c0a58c'); for (let i = 0; i < 5; i++) strip(0, -1.1 + i * .55, 3.2 - Math.abs(i - 2) * .5, .06, '#a08a76') },
   'over-lamp'() { base('#6fa06c') },
   'over-hall'() { base('#6fa06c'); strip(0, 1.5, .8, .7, '#cbbfa4'); bush(-1.4, .95, .7); bush(1.4, .95, .7) },
 }
@@ -77,5 +76,5 @@ export const stands: Record<string, readonly [number, number, number?]> = {
   court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], gate: [2.9, 3.2, .08], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
   race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
   'tuan-tour': [2.9, 3, .1], 'rap-xiec': [3, 3.1],
-  'over-bell': [2.7, 2.9, .05], 'over-lamp': [2.8, 3.2, .04], 'over-hall': [3.3, 2.7, .04],
+  'over-lamp': [2.8, 3.2, .04], 'over-hall': [3.3, 2.7, .04],
 }
