@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   computeConcertStageGain, concertPlaylist, concertStageMaxRadius, concertStageNearRadius,
   nextConcertTrackIndex,
-} from './concertPlaylist'
+} from './playlist'
 
 describe('concert playlist', () => {
   it('plays the bundled tracks in the defined order and stays easy to extend', () => {

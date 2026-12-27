@@ -6,7 +6,7 @@ import {
 } from './safariLand'
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './concertLayout'
+import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { casiloSite, casiloStop } from './casiloLayout'
 import { circusDoor, circusFront, circusSolids } from './circusLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'

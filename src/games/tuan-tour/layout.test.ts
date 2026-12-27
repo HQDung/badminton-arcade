@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
-import { freeLots } from './cityPlan'
+import { freeLots } from '../../cityPlan'
 import {
   concertAudience, concertBridge, concertBeamFixtures, concertDeckTopY, concertSolids, concertStageAnchor, concertStageBounds, concertStageLot,
   concertStageReach, concertStageScale, concertStageSize, concertSinger,
-} from './concertLayout'
-import { citySolids, constrain, isWalkSegmentClear, parkLake, type Rect } from './walkmap'
+} from './layout'
+import { citySolids, constrain, isWalkSegmentClear, parkLake, type Rect } from '../../walkmap'
 
 function intersects(a: Rect, b: Rect) {
   return a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0

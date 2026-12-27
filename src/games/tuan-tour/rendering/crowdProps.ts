@@ -7,15 +7,15 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
-import { concertAudience, type ConcertAudienceMember } from './concertLayout'
-import { fillAudiencePose, type ConcertMode } from './concertMath'
-import type { makeGeometry } from './geometry'
-import { cutData, roundedRect } from './roundShapes'
-import type { ConcertAssetLoader } from './concertStage'
+import { concertAudience, type ConcertAudienceMember } from '../layout'
+import { fillAudiencePose, type ConcertMode } from './math'
+import type { makeGeometry } from '../../../geometry'
+import { cutData, roundedRect } from '../../../roundShapes'
+import type { ConcertAssetLoader } from './stage'
 
 const banners = [
-  { indices: [5, 9], text: 'jack 5 củ', icon: '🥔', color: '#ffe297', url: new URL('./assets/concert/soft/banner-yellow.glb', import.meta.url).href },
-  { indices: [4, 8], text: 'a ơi, con anh nè', icon: '👶', color: '#ffa8ca', url: new URL('./assets/concert/soft/banner-pink.glb', import.meta.url).href },
+  { indices: [5, 9], text: 'jack 5 củ', icon: '🥔', color: '#ffe297', url: new URL('../../../assets/concert/soft/banner-yellow.glb', import.meta.url).href },
+  { indices: [4, 8], text: 'a ơi, con anh nè', icon: '👶', color: '#ffa8ca', url: new URL('../../../assets/concert/soft/banner-pink.glb', import.meta.url).href },
 ] as const
 const bannerPhases = new Map<ConcertAudienceMember, number>()
 for (const [index, banner] of banners.entries()) {
@@ -27,7 +27,7 @@ export function crowdPropPhase(member: ConcertAudienceMember) {
 }
 
 const phoneIndices = [17, 22, 31]
-const phoneUrl = new URL('./assets/concert/soft/phone.glb', import.meta.url).href
+const phoneUrl = new URL('../../../assets/concert/soft/phone.glb', import.meta.url).href
 const propMembers = new Set([...banners.flatMap(banner => banner.indices), ...phoneIndices].map(index => concertAudience[index]!))
 
 export function hasCrowdProp(member: ConcertAudienceMember) {

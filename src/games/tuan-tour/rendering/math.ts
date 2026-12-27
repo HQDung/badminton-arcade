@@ -1,6 +1,6 @@
 // Pure concert choreography and light maths. No Babylon or DOM imports, so the
 // same beats drive the renderer, tests and the future playlist mode.
-import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids } from './concertLayout'
+import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids } from '../layout'
 
 export type ConcertMode = 'show' | 'idle'
 export const concertBpm = 112

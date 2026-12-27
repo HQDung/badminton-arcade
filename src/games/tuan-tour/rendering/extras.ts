@@ -11,10 +11,10 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { concertAudience, concertBridge, concertStageAnchor, concertStageLot } from './concertLayout'
-import { nextCheer, potatoRainSeconds, updatePotatoRain } from './concertExtras.hot'
-import type { makeGeometry } from './geometry'
-import { copyFor } from './i18n'
+import { concertAudience, concertBridge, concertStageAnchor, concertStageLot } from '../layout'
+import { nextCheer, potatoRainSeconds, updatePotatoRain } from './extras.hot'
+import type { makeGeometry } from '../../../geometry'
+import { copyFor } from '../../../i18n'
 
 export const concertCheerStencil = 1
 

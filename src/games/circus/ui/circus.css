@@ -1,6 +1,12 @@
 /* The circus: a canvas over the whole screen, and marks that lie straight on it. */
 .circus { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #1d1024; color: #fffaf0; font-family: var(--w-font); }
 .circus canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.circus-curtain { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; pointer-events: none; background: repeating-linear-gradient(90deg, #8a2a33 0, #892a33 9vmin, #642230 13vmin, #8a2a33 17vmin); transition: opacity 0.25s 0.1s, visibility 0s 0.35s; }
+.circus-curtain[data-open] { opacity: 0; visibility: hidden; }
+.circus-curtain i { width: 14px; height: 14px; border-radius: 50%; background: #ffd45c; box-shadow: 0 0 14px #ffd45c; animation: circus-wait 0.9s ease-in-out infinite alternate; }
+.circus-curtain i:nth-child(2) { animation-delay: 0.3s; }
+.circus-curtain i:nth-child(3) { animation-delay: 0.6s; }
+@keyframes circus-wait { from { opacity: 0.25; } to { opacity: 1; } }
 .circus button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .circus button:focus-visible { outline: 3px solid #ffd45c; outline-offset: 2px; }
 .circus .circus-round { position: absolute; top: calc(12px + env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgba(29, 43, 74, 0.5); }

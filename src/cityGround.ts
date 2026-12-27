@@ -3,7 +3,7 @@
 import { tentOutline } from './circusLayout'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import { casiloSite } from './casiloLayout'
-import { concertBridge, concertStageLot, concertSolids, concertStageBounds } from './concertLayout'
+import { concertBridge, concertStageLot, concertSolids, concertStageBounds } from './games/tuan-tour/layout'
 import { ARENA } from './games/wheelchair-race'
 import { creekLines, habitatOutline, habitats, roadLine, safariBridge, safariLanding, safariOutline } from './safariLand'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'

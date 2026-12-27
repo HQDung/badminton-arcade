@@ -1,11 +1,11 @@
-import { concertStageAnchor } from './concertLayout'
+import { concertStageAnchor } from '../layout'
 import { describe, expect, it } from 'vitest'
-import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids, concertStageBounds } from './concertLayout'
+import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids, concertStageBounds } from '../layout'
 import {
   concertBeamFloorRadius, concertBeat, concertFireworkAlpha, concertFireworkEmitters, concertFireworkSparks, concertVisible,
   fillAudiencePose, fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
   type AudiencePose, type BeamPose, type ConcertMode, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
-} from './concertMath'
+} from './math'
 
 const singer: SingerPose = {
   pelvisY: 0, torsoX: 0, torsoY: 0, torsoZ: 0, headX: 0, headY: 0, headZ: 0,

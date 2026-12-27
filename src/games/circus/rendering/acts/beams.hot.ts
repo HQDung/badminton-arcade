@@ -7,7 +7,7 @@ import type { Pose } from '../performer.hot'
 import type { Light, Stage } from '../stage'
 
 /** Metres where the rules count 1, and the height that counts as 0. */
-export const half = 2.1, middle = 4.2
+export const half = 1.7, middle = 4.2
 export type BeamsScene = {
   stage: Stage
   who: Performer
@@ -24,6 +24,8 @@ const cheer: Pose = { arm: [0.5, 0.95, 0.1], foot: [0.12, 0, 0], head: [0, -0.15
 const oh: Pose = { arm: [0.35, 0.8, 0.45], foot: [0.14, 0, 0], head: [0, 0.1] }
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const cell = 0.62 * half, edge = size / 2 * cell + 0.15
+/** How far outside the board the crystal stands above and below it. */
+const out = 0.45
 
 export function drawBeams(s: BeamsScene, show: Show<Beams>, seconds: number) {
   const { act } = show, { stage, who } = s, fallen = show.phase === 'fall', won = show.phase === 'won', playing = show.phase === 'play'
@@ -68,7 +70,7 @@ export function drawBeams(s: BeamsScene, show: Show<Beams>, seconds: number) {
     ray.glow(on ? 1 : 0.75)
     px = x; py = y
   }
-  const g = act.goal, gx = g.side === 'right' ? edge + 0.2 : (g.at - 1) * cell, gy = g.side === 'top' ? middle + edge + 0.2 : g.side === 'bottom' ? middle - edge - 0.2 : middle + (1 - g.at) * cell
+  const g = act.goal, gx = g.side === 'right' ? edge + 0.2 : (g.at - 1) * cell, gy = g.side === 'top' ? middle + edge + out : g.side === 'bottom' ? middle - edge - out : middle + (1 - g.at) * cell
   s.ball.position.set(gx, gy, 0.3)
   s.ball.scaling.setAll(on || won ? 1.2 + 0.08 * Math.sin(s.time * 10) : 1)
   s.halo.mesh.position.set(gx, gy, 0.15)

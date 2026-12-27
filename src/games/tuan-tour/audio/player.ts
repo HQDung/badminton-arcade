@@ -1,7 +1,7 @@
 import {
   computeConcertStageGain, concertPlaylist, concertStageMaxRadius, concertStageNearRadius,
   nextConcertTrackIndex, type ConcertTrack,
-} from './concertPlaylist'
+} from './playlist'
 
 // Web Audio graph: <audio> -> MediaElementSource -> spatial GainNode ->
 // mute GainNode -> destination. Distance drives the spatial gain every 100 ms

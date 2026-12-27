@@ -254,3 +254,10 @@ Bước 0 là bản dùng thử, không đưa vào game. Hình đã duyệt ở 
 ## 14. Để người làm tự chọn
 
 Hình dáng từng bộ đồ, giai điệu, cách chia file bên trong mỗi trò, số tam giác của từng đạo cụ, và các con số nhịp sau khi chơi thử.
+
+## Nhạc và tiếng
+
+- Mỗi đêm một bản nhạc nền riêng và một tiếng riêng (kèn hề, còi trượt, voi, sư tử, chim câu, chiêng gấu trúc…), đều tổng hợp trong game, không thêm file (`rendering/music.ts`).
+- Tiếng riêng vang khi đổi giá trang phục và khi một trò bắt đầu.
+- Trò phải nghe nốt hoặc nhịp (`hoops`, `seals`, `drums`) thì tắt nhạc nền; trống của gấu trúc kêu theo cú gõ.
+- Nhạc nhường chỗ cho tiếng trống dồn và tiếng kèn khi thắng; nút tắt tiếng tắt tất cả.

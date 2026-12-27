@@ -9,15 +9,15 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { makeGeometry } from './geometry'
-import { loadGlb } from './loadGlb'
-import { cityStops } from './walkmap'
-import { makeConcertStage } from './concertStage'
-import { concertBeamFloorRadius, concertFireworkSparks } from './concertMath'
+import { makeGeometry } from '../../../geometry'
+import { loadGlb } from '../../../loadGlb'
+import { cityStops } from '../../../walkmap'
+import { makeConcertStage } from './stage'
+import { concertBeamFloorRadius, concertFireworkSparks } from './math'
 import {
   concertAudience, concertBeamFixtures, concertDeckTopY, concertSinger, concertStageAnchor, concertStageScale, concertStageSize,
-} from './concertLayout'
-import { makeSeeThrough } from './seeThrough'
+} from '../layout'
+import { makeSeeThrough } from '../../../seeThrough'
 
 type Spec = {
   glb: string
