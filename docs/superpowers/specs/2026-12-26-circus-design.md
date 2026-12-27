@@ -98,7 +98,7 @@ Mỗi trò có ba đoạn:
 
 **Mở khóa thoát rương.** Người diễn ở trong rương kính, thở thoải mái, không có nước. Xoay ngón tay quanh ổ khóa; gần đúng chỗ thì khóa sáng dần, đúng chỗ thì giữ yên để mở. Từ 1 đến 3 vòng khóa. *Cú nín thở:* ổ khóa cuối khi vệt đèn thu nhỏ dần. *Trượt:* rương tự bật mở, chỉ có đôi giày bên trong, người diễn đứng ở hàng ghế khán giả. *Đèn:* đỏ thu hẹp, bừng trắng khi thoát.
 
-**Mô tô lồng cầu.** Xe chạy vòng quanh trong quả cầu lưới. Chạm để đổi chiều, tránh các xe đi cắt qua. Từ 1 đến 3 xe khác. *Cú nín thở:* cả ba xe cùng lao tới, chạm đúng lúc để lướt qua khe. *Trượt:* xe chạm nhẹ, túi khí phồng lên như bóng bay. *Đèn:* vệt neon kéo sau mỗi xe.
+**Mô tô lồng cầu.** Người chơi tự lái: kéo ngón tay quanh quả cầu (hoặc giữ phím mũi tên) thì xe chạy theo, tới lui và chạy được cả vòng; nhấc tay thì xe trôi rồi dừng. Một luật: lao qua ngôi sao vàng, tránh vùng đỏ nơi xe gà sắp cắt ngang. Mười ô sao giữa lồng sáng dần, đủ mười là xong. Khi đang học, bị tông chỉ loạng choạng; sau đó là trượt (túi khí phồng lên). *Cú nín thở:* ba xe gà cùng cắt ngang trước ngôi sao cuối, to hơn. *Đèn:* vệt neon kéo sau xe, vòng sáng chỉ chỗ xe đang chạy tới.
 
 **Múa vòng sáng.** Bốn vòng ở bốn hướng quanh người diễn. Bạn diễn chạm sáng một chuỗi, người chơi chạm lại đúng thứ tự. Từ 3 đến 6 nhịp, mỗi vòng một nốt nhạc. *Cú nín thở:* đèn tắt hẳn, chuỗi 7 nhịp ghép từ các chuỗi vừa làm. *Trượt:* vòng rơi quanh người thành chiếc váy. *Đèn:* chỉ có các vòng phát sáng trong tối.
 
@@ -131,6 +131,34 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 - **Bồ câu trong mũ**: chim bay ra, vuốt một nét qua hết bồ câu trắng mà không nhấc tay để chúng về mũ. Chạm quạ là rách dải sáng, hết giờ thì chim bay mất, quạ đậu lên đầu.
 - **Chiếc gương bướng bỉnh**: người trong gương tự đổi mũ, mặt, áo. Chạm vào mũ, mặt hoặc áo để đổi đúng món đó cho đến khi giống hệt. Chậm thì gương cười, mũ sụp xuống mắt.
 - **Cưỡi đà điểu**: ba con chạy song song. Vùng đèn đỏ là nơi bánh kem rơi, chạm con khác để nhảy sang. Không kịp thì bánh vào mặt.
+
+### Đêm 9
+
+| Trò | Một luật | Thao tác |
+|---|---|---|
+| `bubble` — Bong bóng khổng lồ | Giữ để thổi, thả khi bóng vừa khít vòng vàng. Non quá thì bóng xẹp lại, quá vòng thì vỡ. | Giữ rồi thả |
+| `rabbits` — Thỏ trong mũ | Chạm mọi chú thỏ ló ra khỏi mũ, đừng chạm quạ. Thỏ tụt vào mà chưa chạm là hụt. | Chạm |
+| `giraffe` — Vòng cho hươu cao cổ | Giữ ở chỗ muốn vòng bay tới rồi thả; đầu hươu lắc lư nên phải ngắm đón. | Kéo ngắm rồi thả |
+
+Đồ mới: `wand`, `rabbit`, `quoit`; hươu dùng lại `huou` của safari, mũ và quạ dùng lại đồ của rạp.
+
+### Đêm 10
+
+| Trò | Một luật | Thao tác |
+|---|---|---|
+| `pairs` — Lá bài phép | Bài ngửa cho xem rồi úp; lật hai lá giống nhau. Sai ba lần trong một ván (sau khi học) là trượt. | Xem rồi chạm |
+| `drums` — Trống của gấu trúc | Gõ trống khi nốt rơi tới. Để lọt hoặc gõ hụt (sau khi học) là trượt. | Chạm nửa trái hoặc phải |
+| `beams` — Gương dẫn sáng | Chạm xoay gương cho tia sáng tới quả cầu pha lê trước khi đèn tắt (lúc học không tính giờ). | Chạm gương |
+
+Đồ mới: `card`, `deflector`, `crystal`; trống dùng lại của ban nhạc sư tử biển, gấu trúc dùng `gautruc` của safari.
+
+### Sửa trò rương (2026-12-27)
+
+Chơi "dò nóng lạnh" khó hiểu vì chỗ đúng bị giấu. Nay ổ khóa hiện rõ trên vòng: kéo chìa vàng vào ổ và giữ. Học thì ổ đứng yên, sau đó ổ trượt, màn kết ổ trượt qua lại.
+
+### Ba level (2026-12-27)
+
+Mỗi trò có 3 level, mỗi level đủ 10 bóng đèn. Level 2 và 3 bỏ phần học, đồng hồ của trò chạy nhanh hơn (1,15 và 1,3 lần) và phải chính xác hơn (biên 0,9 và 0,8); `levels.test.ts` chơi mọi trò ở cả ba level. Trước mỗi level có phông 1 2 3. Qua level 1, 2 thì tự sang level kế, chỉ xong level 3 mới chờ chạm. Số sao trên giá đồ là level đã qua; trò đã qua từ trước tính là qua level 1. Đêm diễn lớn không chia level.
 
 ### Đêm diễn lớn
 

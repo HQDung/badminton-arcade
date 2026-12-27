@@ -70,6 +70,12 @@ export const grounds: Record<string, () => void> = {
   // The other side of the gate: the same garden at dusk, and the floors of the house.
   'over-lamp'() { base('#6fa06c') },
   'over-hall'() { base('#6fa06c'); strip(0, 1.5, .8, .7, '#cbbfa4'); bush(-1.4, .95, .7); bush(1.4, .95, .7) },
+  casilo() {
+    base('#c99a4c', '#f7edd8')
+    strip(0, .9, 1.05, 1.9, '#a41f3a')
+    for (const x of [-.62, .62]) strip(x, .9, .08, 1.9, '#ffd66b')
+    for (const x of [-1.5, 1.5]) { strip(x, .5, .16, 1.1, '#e8b23c'); flower(x, 1.12, '#ffd24a') }
+  },
 }
 // How large the thing itself is, [widest, tallest], and how high it floats.
 export const stands: Record<string, readonly [number, number, number?]> = {
@@ -77,4 +83,5 @@ export const stands: Record<string, readonly [number, number, number?]> = {
   race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
   'tuan-tour': [2.9, 3, .1], 'rap-xiec': [3, 3.1],
   'over-lamp': [2.8, 3.2, .04], 'over-hall': [3.3, 2.7, .04],
+  casilo: [2.95, 3.25, .05],
 }

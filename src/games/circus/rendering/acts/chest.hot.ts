@@ -1,5 +1,6 @@
 // The cabinet one escapes from, in every frame: its doors, the rings of light that are felt, and who is inside. Nothing is made here.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Chest } from '../../gameplay/chest'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
@@ -9,11 +10,18 @@ import type { Light, Stage } from '../stage'
 
 /** The middle of the rings, and how large they are, from the outermost on. */
 export const middle = 2.08, half = 1.3, radii = [1.3, 1.04, 0.78] as const, clockPieces = 64
+/** How far forward the lock stands: before the closed door. */
+export const front = 0.85
 export type ChestScene = {
   stage: Stage
   who: Performer
   door: Mesh
   shoes: Mesh[]
+  /** The padlock that stands on the ring, its shackle, the key in the finger and the light round the keyhole. */
+  plate: TransformNode
+  shackle: Mesh
+  key: Mesh
+  halo: Light
   cold: Light[]
   warm: Light[]
   finger: Light
@@ -61,15 +69,29 @@ export function drawChest(s: ChestScene, show: Show<Chest>, seconds: number) {
   const there = playing ? clamp(act.clock * 4) : 0
   for (let i = 0; i < 3; i++) {
     const mine = i < act.rings, done = i < act.ring, now = i === act.ring && !opened
-    s.cold[i].glow(there * (!mine || done ? 0 : now ? 0.5 * (1 - act.close) + 0.12 : 0.14))
-    s.warm[i].glow(there * (!mine ? 0 : done ? (opened ? 0.9 * (1 - act.opened / 0.75) : 0.3) : now ? act.close * (0.8 + 0.2 * Math.sin(s.time * 14) * act.held) : 0))
+    s.cold[i].glow(there * (!mine || done ? 0 : now ? 0.55 : 0.16))
+    s.warm[i].glow(there * (!mine ? 0 : done ? (opened ? 0.9 * (1 - act.opened / 0.75) : 0.3) : now ? act.held * (0.8 + 0.2 * Math.sin(s.time * 14)) : 0))
     s.warm[i].mesh.scaling.setAll(opened ? 1 + act.opened * 0.5 : 1)
   }
-  const r = radii[Math.min(2, act.ring)], size = 0.55 + 0.75 * act.close + 0.35 * act.held
-  s.finger.mesh.position.x = Math.sin(act.angle) * r
-  s.finger.mesh.position.y = middle + Math.cos(act.angle) * r
-  s.finger.mesh.scaling.setAll(size)
-  s.finger.glow(there * (opened ? 0 : 0.55 + 0.45 * act.close))
+  // The padlock stands where the keyhole is and the key where the finger is; open, the shackle springs up.
+  const r = radii[Math.min(2, act.ring)], locked = playing && !opened, hx = Math.sin(act.target) * r, hy = middle + Math.cos(act.target) * r
+  s.plate.setEnabled(there > 0 && !won && !(opened && act.opened > 0.35) && !(fallen && show.at < 1.9))
+  s.plate.position.set(hx, hy, front)
+  s.plate.scaling.setAll(1.4 + s.flash * 0.25 + act.held * 0.08 * (1 + Math.sin(s.time * 22)))
+  s.shackle.position.y = opened ? Math.min(0.16, act.opened * 0.9) : 0
+  s.shackle.rotation.y = opened ? Math.min(0.7, act.opened * 3) : 0
+  s.halo.mesh.position.set(hx, hy, front - 0.12)
+  s.halo.glow(there * (locked ? 0.6 + 0.3 * Math.sin(s.time * 6) : 0))
+  const x = Math.sin(act.angle) * r, y = middle + Math.cos(act.angle) * r, inside = locked && act.held > 0
+  s.key.setEnabled(locked)
+  // In the keyhole the key turns over as the stay runs out.
+  s.key.position.set(x, y + (inside ? 0.02 : 0), front + 0.16)
+  s.key.rotation.set(0, inside ? act.held * Math.PI * 0.6 : 0, inside ? 0 : -0.25)
+  s.key.scaling.setAll(1.35)
+  s.finger.mesh.position.x = x
+  s.finger.mesh.position.y = y + 0.2
+  s.finger.mesh.scaling.setAll(0.9 + 0.35 * act.close + 0.35 * act.held)
+  s.finger.glow(there * (opened ? 0 : 0.4 + 0.4 * act.close))
   // The light that is left runs round the outside and gets shorter.
   const timed = playing && act.part !== 'learn' && !opened, late = act.left < 0.25 ? 0.65 + 0.35 * Math.sin(s.time * 10) : 0.7
   for (let i = 0; i <= clockPieces; i++) { const on = i / clockPieces <= act.left ? 1 : 0; s.clockStrength[(i * 4 + 1) * 4 + 3] = on; s.clockStrength[(i * 4 + 2) * 4 + 3] = on }

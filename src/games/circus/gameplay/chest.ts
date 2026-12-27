@@ -1,5 +1,5 @@
-// The chest: locks in rings of light. The finger goes round the ring, which glows the more the
-// nearer it comes to the right place; where it is brightest one stays, and the ring springs open.
+// The chest: a padlock on a ring of light. The finger brings the key round the ring into the
+// keyhole and keeps it there until the lock springs open; later the keyhole slides about.
 import type { Act, Part } from './show'
 
 export type Chest = Act & {
@@ -7,7 +7,7 @@ export type Chest = Act & {
   part: Part
   /** The rings of this lock, and which one is felt for now. */ rings: number
   ring: number
-  /** Where the finger points, clockwise from the top, and where it opens. */ angle: number
+  /** Where the key is, clockwise from the top, and where the keyhole is. */ angle: number
   target: number
   /** 0 to 1: how near they are. */ close: number
   /** The share of the stay that is done. */ held: number
@@ -17,17 +17,20 @@ export type Chest = Act & {
   lost: number | null
 }
 
-const window = 0.25, stay = 0.5, far = 1.7, lid = 0.75, keySpeed = 1.5
+const window = 0.25, stay = 0.6, far = 1.7, lid = 0.75, keySpeed = 1.5
+/** How fast the keyhole slides, in radians a second, and how often it turns back in the finale. */
+const slide = 0.45, hurry = 0.7, swing = 1.4
 /** The way round to the right place, the short way: more than 0 is clockwise. */
 export const gapTo = (act: Chest): number => Math.atan2(Math.sin(act.target - act.angle), Math.cos(act.target - act.angle))
 
 export function createChest(seed = 1): Chest {
-  let ease = 1, bulbs = 0, n = 0, touched = false, turning = 0, time = 0, scared = false
+  let ease = 1, bulbs = 0, n = 0, touched = false, turning = 0, time = 0, scared = false, way = 1
   const chance = () => { const v = Math.sin((seed * 3.77 + ++n) * 127.1) * 43758.5453; return v - Math.floor(v) }
   const next = () => {
     // Never where the finger is already.
     act.target = act.angle + (chance() < 0.5 ? -1 : 1) * (1.2 + chance() * 1.7)
     act.held = 0
+    way = chance() < 0.5 ? -1 : 1
   }
   const lock = () => {
     act.rings = act.part === 'learn' ? 1 : act.part === 'breath' ? 3 : bulbs < 5 ? 1 : 2
@@ -70,6 +73,8 @@ export function createChest(seed = 1): Chest {
         return
       }
       act.angle += turning * keySpeed * seconds
+      if (act.part === 'rush') act.target += way * slide * seconds
+      else if (act.part === 'breath') act.target += way * hurry * (Math.floor(act.clock / swing) % 2 ? -1 : 1) * seconds
       const gap = Math.abs(gapTo(act)), there = touched && gap <= window * ease
       act.close = touched ? Math.max(0, 1 - Math.max(0, gap - 0.06) / far) ** 1.6 : 0
       act.held = there ? act.held + seconds / stay : Math.max(0, act.held - seconds * 4)

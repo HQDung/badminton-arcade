@@ -1,0 +1,161 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.5600000023841858,
+      -0.7124999761581421,
+      -0.09882501512765884
+    ],
+    "max": [
+      15.20199966430664,
+      0.7124999761581421,
+      0.08399999886751175
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1616,
+  "materials": [
+    {
+      "name": "card #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "card #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "card #6a4a9c",
+      "color": [
+        0.416,
+        0.29,
+        0.612
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "sun #f2a51c",
+      "color": [
+        0.949,
+        0.647,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "sun #f2b632",
+      "color": [
+        0.949,
+        0.714,
+        0.196
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "heart #e0445c",
+      "color": [
+        0.878,
+        0.267,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "leaf #3f9f78",
+      "color": [
+        0.247,
+        0.624,
+        0.471
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "leaf #2c7256",
+      "color": [
+        0.173,
+        0.447,
+        0.337
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fish #2f86c9",
+      "color": [
+        0.184,
+        0.525,
+        0.788
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fish #2b1f2c",
+      "color": [
+        0.169,
+        0.122,
+        0.173
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "drop #8a5bc0",
+      "color": [
+        0.541,
+        0.357,
+        0.753
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "drop #d9b8ff",
+      "color": [
+        0.851,
+        0.722,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

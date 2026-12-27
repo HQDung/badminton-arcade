@@ -78,7 +78,7 @@ it('leads the way only to the park for now', async () => {
 })
 
 it('is nowhere to be seen before the first win', async () => {
-  const city = { player: () => ({ x: 0, z: 0 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onArcade: vi.fn(), onBoard: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn() }
+  const city = { player: () => ({ x: 0, z: 0 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onArcade: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn() }
   const menu = (friendsRow?: { have: number; onOpen: () => void }) => act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, friends: friendsRow }} />))
   await menu()
   expect(host.querySelector('[data-friends-entry]')).toBeNull()

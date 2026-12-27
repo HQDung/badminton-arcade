@@ -2,6 +2,7 @@
 // 3D city, the city map and the corner radar are all drawn from this one list.
 // Empty lots carry a number and stay free for what comes next. No DOM or Babylon.
 import { gateBridge } from './gateLayout'
+import { casiloSite } from './casiloLayout'
 import { cityHomesLot, cityKitePark, festivalZ, type Rect } from './walkmap'
 
 export type CityArea = 'play' | 'shop' | 'care' | 'home' | 'sea'
@@ -44,14 +45,18 @@ function lots(column: keyof typeof columns, row: keyof typeof rows, area: CityAr
   })
 }
 
+const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
+// Casilô's approved mainland parcel (28 x 14 m) spans the two column-C south
+// lots. Those two leave the free list; every other lot keeps its number.
+const casiloParcel: Rect = casiloSite
 const free = [
   ...lots('A', 'S1', 'shop', 4, 2), ...lots('A', 'S2', 'shop', 3),
   ...lots('B', 'N1', 'play', 2), ...lots('B', 'S2', 'care', 2),
   ...lots('C', 'S1', 'home', 2), ...lots('C', 'S2', 'home', 2),
-].map((lot, i): CityLot => ({ ...lot, free: i + 1 }))
+].map((lot, i): CityLot => ({ ...lot, free: i + 1 })).filter((lot) => !overlaps(lot.rect, casiloParcel))
 // Lot 6 holds the lake (`parkLake`); the others keep their numbers.
 const lakeNumber = 6
-export const lakeLot: Rect = free[lakeNumber - 1].rect
+export const lakeLot: Rect = free.find((lot) => lot.free === lakeNumber)!.rect
 
 const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
@@ -68,6 +73,7 @@ export const cityLots: readonly CityLot[] = [
   { rect: circusLot, area: 'play' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
   { rect: lakeLot, area: 'play' },
+  { rect: casiloParcel, area: 'play' },
   ...free.filter((lot) => lot.free !== lakeNumber),
 ]
 export const freeLots = cityLots.filter((lot) => lot.free !== undefined)

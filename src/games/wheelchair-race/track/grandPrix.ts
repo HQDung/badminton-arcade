@@ -230,15 +230,17 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -70, z: 11.4, y: 16.4 },
   { x: -73, z: 10.6, y: 16.8 },
   { x: -76, z: 10.2, y: 17.2 },
-  // Sweep north-west over the park and the west district.
+  // Sweep north-west over the park and the west district, hugging the south
+  // edge of the homes row so the ribbon passes north of Casilô's approved
+  // parcel (x -136.5..-108.5, z 12..26) instead of slicing through it.
   { x: -84, z: 9, y: 17.6 },
-  { x: -93, z: 10, y: 17.2 },
-  { x: -103, z: 13, y: 17.0 },
-  { x: -113, z: 18, y: 17.0 },
-  { x: -122, z: 25, y: 17.2 },
-  { x: -130, z: 33, y: 16.5 },
+  { x: -93, z: 15.5, y: 17.2 },
+  { x: -103, z: 26.5, y: 17.0 },
+  { x: -113, z: 31.5, y: 17.0 },
+  { x: -122, z: 33.25, y: 17.2 },
+  { x: -130, z: 35, y: 16.5 },
   // Roller-coaster crests and troughs on the west skyline.
-  { x: -138, z: 43, y: 10.2 },
+  { x: -138, z: 43, y: 10.8 },
   { x: -144, z: 53, y: 14.5 },
   { x: -147, z: 63, y: 10.0 },
   { x: -146, z: 73, y: 14.2 },

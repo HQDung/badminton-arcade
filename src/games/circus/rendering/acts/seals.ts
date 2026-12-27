@@ -27,11 +27,12 @@ export async function makeSeals(back: Backstage): Promise<ActView> {
     who, root, width: 6.6, half, middle, lower: 0.3,
     tint: [0.62, 0.8, 1.16],
     hues: ['#ff7f9c', '#ffd45c', '#5fe0d0', '#ff7f9c', '#ffd45c', '#5fe0d0'],
-    /** The hand goes to whoever plays next. */
+    /** The hand does it first: it taps each one as they play, and then whoever plays next. */
     points(show) {
       const act = show.act as Seals
-      if (act.stage !== 'answer') return null
-      shown[0] = seatAt(act.order[act.at]) * half; shown[1] = drumHigh + noseY * big * 0.62; shown[2] = 1.3
+      const who = act.stage === 'answer' ? act.order[act.at] : act.stage === 'show' && act.clock - act.litAt < 0.45 ? act.lit : -1
+      if (who < 0) return null
+      shown[0] = seatAt(who) * half; shown[1] = drumHigh + noseY * big * 0.62; shown[2] = 1.3
       return shown
     },
     draw(show, seconds) { drawSeals(s, show as Show<Seals>, seconds) },

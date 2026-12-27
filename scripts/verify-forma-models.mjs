@@ -18,7 +18,7 @@ const reference = process.argv[3]
 const previousModels = ['court/umpire-chair', 'club/juice-stand']
 const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/gear']
 models.push('skyline/harbor')
-for (const name of ['ball', 'shoe', 'chicken', 'plate', 'unicycle', 'chair', 'pole', 'balloon', 'stick', 'spinner', 'tophat', 'rose', 'scarf', 'trapeze', 'seesaw', 'armchair', 'cabinet', 'motorbike', 'hoop', 'rollball', 'torch', 'finery', 'pillow', 'dartwheel', 'plunger', 'cannon', 'jumpcloth', 'seaband', 'crown', 'barbell', 'dove', 'raven', 'mirror', 'pie']) models.push('circus/' + name)
+for (const name of ['card', 'deflector', 'crystal', 'wand', 'rabbit', 'quoit', 'lock', 'ball', 'shoe', 'chicken', 'plate', 'unicycle', 'chair', 'pole', 'balloon', 'stick', 'spinner', 'tophat', 'rose', 'scarf', 'trapeze', 'seesaw', 'armchair', 'cabinet', 'motorbike', 'hoop', 'rollball', 'torch', 'finery', 'pillow', 'dartwheel', 'plunger', 'cannon', 'jumpcloth', 'seaband', 'crown', 'barbell', 'dove', 'raven', 'mirror', 'pie']) models.push('circus/' + name)
 models.push('race/kart-items')
 models.push('race/kart-racers')
 models.push('concert/singer')
@@ -26,6 +26,7 @@ models.push('concert/stage')
 for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
 for (const name of 'buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau vang voi volt'.split(' ')) models.push('safari/' + name)
 for (const name of 'duaHau ot sauRieng chuoi chomChom sen zombie zombie-toc gate'.split(' ')) models.push('door/' + name)
+for (const name of 'exterior lobby floor-1 floor-2 floor-3 xi-dach holdem tien-len bowling pool darts chess xiangqi dominoes carrom air-hockey'.split(' ')) models.push('casilo/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

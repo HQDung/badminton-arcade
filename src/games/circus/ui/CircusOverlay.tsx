@@ -21,12 +21,14 @@ export type CircusOverlayProps = {
   mount?: typeof mountCircus
 }
 /** Acts that are led up and down as well as across. */
-const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror'])
+const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe', 'globe', 'pairs', 'beams'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
-const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion'])
+const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion', 'bubble'])
+/** Acts where a touch the phone takes away is not the same as letting go. */
+const cancels: ReadonlySet<string> = new Set([...holding, 'giraffe'])
 /** Acts that a held arrow key leads. */
-const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves'])
-const nothing: Seen = { place: 'between', act: null, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
+const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe', 'globe'])
+const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
   <svg className="circus-hand" data-act={act ?? undefined} data-how={how} style={spot ? { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` } : undefined} viewBox="0 0 92 112" aria-hidden="true">
@@ -76,7 +78,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.input({ kind: holding.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: cancels.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -133,6 +135,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       held.add(event.code)
       if (led.has(act ?? '')) steer()
       else if (act === 'seesaw' || act === 'hoops') { if (side || high) view.current?.input({ kind: 'key', x: side, y: high }) }
+      else if (act === 'rabbits' || act === 'pairs' || act === 'beams') view.current?.input({ kind: 'key', x: side, y: high })
       else if (act === 'mirror') view.current?.input({ kind: 'key', x: 0, y: high })
       else if (act === 'ostrich') view.current?.input({ kind: 'key', x: side })
       else if (act === 'hats' || act === 'spinning') view.current?.input({ kind: 'key', x: side })
@@ -180,7 +183,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const way = swiped.current === null ? 0 : across(event) - swiped.current
     swiped.current = null
     if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
-    view.current?.input({ kind: event.type === 'pointercancel' && holding.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
+    view.current?.input({ kind: event.type === 'pointercancel' && cancels.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
   }
 
   const ring = seen.place === 'ring'
@@ -190,12 +193,38 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
         onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(event) => event.preventDefault()} />
       {!failed && seen.place === 'wings' && spots.map(({ id, x, y, width, height }) => (
         <button key={id} type="button" className="circus-costume" disabled={!isOpen(save, id)} style={{ left: x, top: y, width, height }}
-          aria-label={!isOpen(save, id) ? copy.closed : save.stars[id] ? `${copy.acts[id]}, ${copy.stars(save.stars[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
+          aria-label={!isOpen(save, id) ? copy.closed : save.levels[id] ? `${copy.acts[id]}, ${copy.stars(save.levels[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
       ))}
       {!failed && seen.place === 'wings' && seen.night > 0 && <button type="button" className="circus-round circus-before" onClick={() => view.current?.turn(-1)} aria-label={copy.before}><Chevron way={-1} /></button>}
       {!failed && seen.place === 'wings' && seen.night < seen.open - 1 && <button type="button" className="circus-round circus-after" onClick={() => view.current?.turn(1)} aria-label={copy.after}><Chevron way={1} /></button>}
       <button type="button" className="circus-round circus-back" onClick={failed ? onClose : leave} aria-label={ring ? copy.toWings : copy.leave}>{ring ? <BackIcon /> : <CloseIcon />}</button>
       {!failed && <button type="button" className="circus-round circus-sound" onClick={onToggleAudio} aria-pressed={muted} aria-label={muted ? copy.soundOn : copy.soundOff}><SpeakerIcon off={muted} /></button>}
+      {ring && seen.card && seen.level !== null && (
+        <div className="circus-card" role="status" aria-label={copy.level(seen.level)}>
+          {[1, 2, 3].map((n) => (
+            <span key={n} data-state={n < seen.level! ? 'done' : n === seen.level ? 'now' : undefined} aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.3.8-4.6 4.4 1.2 6.3L12 16.9 6.3 20l1.2-6.3-4.6-4.4 6.3-.8z" /></svg>
+              <b>{n}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {ring && !seen.card && seen.level !== null && (
+        <div className="circus-level" role="img" aria-label={copy.level(seen.level)}>
+          {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 24 24" data-on={n <= seen.level! || undefined} aria-hidden="true"><path d="M12 2.6l2.8 5.9 6.3.8-4.6 4.4 1.2 6.3L12 16.9 6.3 20l1.2-6.3-4.6-4.4 6.3-.8z" /></svg>)}
+        </div>
+      )}
+      {ring && seen.recall && (
+        // Look, or do it: an eye while the act shows, a hand on one's own turn, and the pattern counted out.
+        <div key={String(seen.recall.doing)} className="circus-recall" data-doing={seen.recall.doing || undefined} role="status" aria-label={seen.recall.doing ? copy.yourTurn : copy.watch}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {seen.recall.doing
+              ? <path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V8.8a1.4 1.4 0 0 1 2.8 0V10h.4V9.6a1.3 1.3 0 0 1 2.6 0v5.2c0 4-2.4 6.700-6 6.700-2.600 0-4-1-5.400-3.200L4.500 14.800c-.8-1.300.800-2.600 1.900-1.500L9 15.900z" />
+              : <path fillRule="evenodd" d="M12 5c5.200 0 8.900 4 10.200 7-1.300 3-5 7-10.200 7S3.100 15 1.800 12C3.100 9 6.800 5 12 5zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600z" />}
+          </svg>
+          {seen.recall.total > 0 && <span aria-hidden="true">{Array.from({ length: seen.recall.total }, (_, i) => <b key={i} data-on={i < seen.recall!.done || undefined}>{i + 1}</b>)}</span>}
+        </div>
+      )}
       {ring && seen.lesson && <Hand act={seen.act} how={seen.lesson} spot={seen.spot} />}
       {ring && seen.count > 0 && <div className="circus-count" aria-hidden="true">{[3, 2, 1].map((n) => <i key={n} data-on={n >= seen.count || undefined} />)}</div>}
       {ring && seen.over && (
