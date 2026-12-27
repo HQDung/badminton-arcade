@@ -14,8 +14,10 @@ export type Pairs = Act & {
   wrongs: number
   lost: number | null
 }
-/** Where a card lies: three in a row, -1 to 1 each way. */
-export const spotOf = (act: Pairs, i: number): [number, number] => [(i % 3 - 1) * 0.62, (act.cards.length > 3 ? 0.36 : 0) - Math.floor(i / 3) * 0.72]
+/** Cards in a row: two of four, three of six. */
+export const inRow = (act: Pairs) => act.cards.length === 4 ? 2 : 3
+/** Where a card lies, -1 to 1 each way. */
+export const spotOf = (act: Pairs, i: number): [number, number] => [(i % inRow(act) - (inRow(act) - 1) / 2) * 0.62, 0.36 - Math.floor(i / inRow(act)) * 0.72]
 const look = 0.7, allowed = 3
 
 export function createPairs(seed = 1): Pairs {
@@ -52,7 +54,7 @@ export function createPairs(seed = 1): Pairs {
       if (kind === 'key') {
         act.keyed = true
         if (!x && !y) up(act.cursor)
-        else { const n = act.cards.length; act.cursor = x ? (act.cursor + x + n) % n : (act.cursor + 3) % n }
+        else { const n = act.cards.length; act.cursor = x ? (act.cursor + x + n) % n : (act.cursor + inRow(act)) % n }
       } else if (kind === 'down') up(act.cards.findIndex((_, i) => { const [a, b] = spotOf(act, i); return Math.abs(x - a) < 0.3 && Math.abs(y - b) < 0.35 }))
     },
     step(seconds, tell) {

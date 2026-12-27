@@ -106,6 +106,9 @@ export function makeSound(): Sound {
         for (const wait of [0.5, 0.8, 1.2]) core.layer('tone', at + wait, 0.07, 520, 900, 0.05, 0.004)
         return
       }
+      if (act === 'pairs') { for (let i = 0; i < 5; i++) core.layer('noise', at + i * 0.07, 0.05, 2400, 1500, 0.14, 0.004); return }
+      if (act === 'drums') { core.layer('tone', at, 0.5, 150, 48, 0.4, 0.004); core.layer('noise', at, 0.2, 700, 200, 0.2, 0.004); return }
+      if (act === 'beams') { core.layer('tone', at, 0.7, 520, 90, 0.18, 0.02); core.layer('noise', at + 0.1, 0.4, 1800, 500, 0.08, 0.05); return }
       if (act === 'bubble') {
         // Pop, and a shower of drops.
         core.layer('tone', at, 0.08, 900, 180, 0.3, 0.002)

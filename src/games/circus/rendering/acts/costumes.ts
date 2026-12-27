@@ -97,6 +97,11 @@ export const giraffeHorns = (): Piece[] => [
   solid('#f2bc45', block, [[0.31, 0.52, 0.15], [0.38, 0.48, 0.13]], 0.055, [0.01, 0.01]),
   ...([-1, 1] as const).flatMap((s) => [bar('#f2bc45', [[s * 0.1, 0.4, 0, 0.028], [s * 0.125, 0.56, 0, 0.024]], { sides: 12, ends: 0.3 }), pebble('#8a5a2c', s * 0.128, 0.575, 0, 0.085, 0.075, 0.085)]),
 ]
+/** Two round black ears on a band. */
+export const pandaEars = (): Piece[] => [
+  solid('#f6f2ea', block, [[0.31, 0.52, 0.11], [0.375, 0.48, 0.1]], 0.045, [0.01, 0.01]),
+  ...([-1, 1] as const).map((s) => pebble('#2b2530', s * 0.18, 0.43, 0, 0.19, 0.18, 0.1)),
+]
 /** A pointed hat with a bobble on it. */
 export const partyHat = (): Piece[] => [
   solid('#e0669c', block, [[0.15, 0.5, 0.48], [0.4, 0.29, 0.28], [0.64, 0.07, 0.07]], 0.12, [0.012, 0.02]), solid(cream, block, [[0.142, 0.53, 0.51], [0.19, 0.51, 0.49]], 0.13, [0.01, 0.01]),
@@ -458,6 +463,19 @@ export const costumes: Record<ActId, Costume> = {
       head: giraffeHorns(),
       cuffs: [cuff('#8a5a2c', 1.03)],
     },
+  },
+  pairs: {
+    look: { top: 'long-sleeve', topColor: '#2f4a8a', trimColor: gold, bottom: 'trousers', bottomColor: '#22305c', shoes: 'sneakers', shoeColor: cream },
+    trimmings: { torso: [belt(gold), ...bow('#e0445c', 0.41, -0.152, 1.3), ...([[-0.11, 0.3, 0.07], [0.1, 0.18, 0.09], [-0.06, 0.1, 0.05]] as const).map(([x, y, r]) => pebble(gold, x, y, -0.156, r, r, 0.022))], cuffs: [cuff(gold, 1.03)] },
+  },
+  drums: {
+    look: { top: 'long-sleeve', topColor: '#f6f2ea', trimColor: '#2b2530', bottom: 'trousers', bottomColor: '#2b2530', shoes: 'sneakers', shoeColor: '#2b2530' },
+    trimmings: { torso: [belt('#c8503f'), pebble('#c8503f', 0, 0.27, -0.155, 0.09, 0.09, 0.025)], head: pandaEars(), cuffs: [cuff('#2b2530', 1.08, 0.06)] },
+  },
+  beams: {
+    look: { top: 'long-sleeve', topColor: '#1f7f86', trimColor: gold, bottom: 'trousers', bottomColor: '#155a66', shoes: 'sneakers', shoeColor: gold },
+    trimmings: { torso: [belt(gold), ...braces('#f2b632'), pebble('#bfe4ff', 0, 0.3, -0.157, 0.1, 0.1, 0.03)], head: partyHat(), cuffs: [cuff(gold, 1.03)] },
+    hat: true,
   },
   gala: {
     look: { top: 'long-sleeve', topColor: '#fbf6ea', trimColor: gold, bottom: 'trousers', bottomColor: '#fbf6ea', shoes: 'sneakers', shoeColor: gold },

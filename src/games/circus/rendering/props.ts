@@ -305,6 +305,37 @@ const quoit = (): Piece[] => [
   ...count(8, (i) => { const a = i / 8 * tau; return [pebble(gold, Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2, 0.095, 0.095, 0.095)] }),
 ]
 
+/** A card of the magic pairs: cream on the face that looks along +z, violet with gold on the back. */
+const playingCard = (): Piece[] => {
+  const plate = (hex: string, w: number, h: number, z: number, thick: number): Piece => ({ hex, shape: placed(eggData(w, h, thick, 28), 0, 0, z) })
+  return [
+    bar(gold, [[0, -0.7, 0, 0.56, 0.05], [0, 0.7, 0, 0.56, 0.05]], { sides: 32, ends: 0.25 }),
+    plate(cream, 1.02, 1.34, 0.045, 0.04), plate('#6a4a9c', 1.02, 1.34, -0.045, 0.04),
+    ring(gold, 0.3, 0.025, [0, 0, -0.072], [Math.PI / 2, 0, 0], 32), pebble(gold, 0, 0, -0.07, 0.22, 0.22, 0.04),
+    ...([-1, 1] as const).flatMap((s) => ([-1, 1] as const).map((t) => pebble(gold, s * 0.34, t * 0.5, -0.07, 0.09, 0.09, 0.03))),
+  ]
+}
+/** The five pictures on the cards, each lying flat against the face. */
+const picture = {
+  sun: (): Piece[] => [pebble('#f2a51c', 0, 0, 0, 0.42, 0.42, 0.1), ...count(8, (i) => { const a = i / 8 * tau; return [pebble('#f2b632', Math.sin(a) * 0.33, Math.cos(a) * 0.33, 0, 0.12, 0.12, 0.07)] })],
+  heart: (): Piece[] => [pebble('#e0445c', -0.13, 0.08, 0, 0.34, 0.34, 0.1), pebble('#e0445c', 0.13, 0.08, 0, 0.34, 0.34, 0.1), bar('#e0445c', [[0, 0.04, 0, 0.26, 0.045], [0, -0.14, 0, 0.14, 0.04], [0, -0.3, 0, 0.015, 0.015]], { sides: 20, ends: 0.3 })],
+  leaf: (): Piece[] => [bar('#3f9f78', [[0, -0.28, 0, 0.02, 0.02], [0, -0.08, 0, 0.24, 0.05], [0, 0.14, 0, 0.19, 0.045], [0, 0.34, 0, 0.01, 0.01]], { sides: 24, ends: 0.4 }), bar('#2c7256', [[0, -0.4, 0.02, 0.025], [0, 0.22, 0.05, 0.012]], { sides: 8 })],
+  fish: (): Piece[] => [pebble('#2f86c9', -0.05, 0, 0, 0.52, 0.32, 0.11), bar('#2f86c9', [[0.16, 0, 0, 0.03, 0.03], [0.33, 0, 0, 0.03, 0.19]], { sides: 12 }), pebble('#2b1f2c', -0.19, 0.04, 0.055, 0.07, 0.07, 0.03)],
+  drop: (): Piece[] => [pebble('#8a5bc0', 0, -0.1, 0, 0.4, 0.4, 0.11), bar('#8a5bc0', [[0, -0.02, 0, 0.18, 0.05], [0, 0.16, 0, 0.09, 0.035], [0, 0.32, 0, 0.008, 0.008]], { sides: 20, ends: 0.3 }), pebble('#d9b8ff', -0.08, -0.08, 0.055, 0.08, 0.11, 0.02)],
+}
+/** A looking glass on its pin: it lies along x and is turned about z. */
+const deflector = (): Piece[] => [
+  bar(gold, [[-0.56, 0, 0, 0.075, 0.07], [0.56, 0, 0, 0.075, 0.07]], { sides: 16, ends: 0.9 }),
+  bar('#bfe4ff', [[-0.46, 0, 0.055, 0.04, 0.035], [0.46, 0, 0.055, 0.04, 0.035]], { sides: 12, ends: 0.9 }),
+  ...([-1, 1] as const).map((s) => pebble(coral, s * 0.56, 0, 0, 0.17, 0.17, 0.17)), pebble(gold, 0, 0, 0.1, 0.13, 0.13, 0.08),
+]
+/** A crystal ball on a gold foot, its middle at 0. */
+const crystalBall = (): Piece[] => [
+  pebble('#9fd8ff', 0, 0, 0, 0.66, 0.66, 0.5), pebble('#ffffff', -0.14, 0.14, 0.24, 0.13, 0.13, 0.05),
+  bar(gold, [[0, -0.52, 0, 0.2], [0, -0.44, 0, 0.12], [0, -0.32, 0, 0.17]], { sides: 32, ends: 0.9 }),
+  pebble(gold, 0, -0.51, 0, 0.56, 0.1, 0.56),
+]
+
 /** A small round motorbike that rides along +x, on y = 0. */
 function motorbike(): Piece[] {
   const r = bikeWheel, base = 0.46, dark = '#33303d', wheel = (x: number) => [ring(dark, r - 0.055, 0.055, [x, r, 0], [Math.PI / 2, 0, 0], 22), ring(gold, r - 0.115, 0.014, [x, r, 0], [Math.PI / 2, 0, 0], 16), pebble(gold, x, r, 0, 0.13, 0.13, 0.15), ...count(3, (i) => { const a = i / 3 * Math.PI; return [bar('#d9cdbb', [[x - Math.cos(a) * (r - 0.1), r - Math.sin(a) * (r - 0.1), 0, 0.011], [x + Math.cos(a) * (r - 0.1), r + Math.sin(a) * (r - 0.1), 0, 0.011]], { sides: 5 })] })]
@@ -523,6 +554,9 @@ const shapes = {
   cabinet: { frame: cabinet(), door: door() },
   lock: { body: lockBody(), shackle: shackle(), key: lockKey() },
   wand: { wand: wand() },
+  card: { card: playingCard(), sun: picture.sun(), heart: picture.heart(), leaf: picture.leaf(), fish: picture.fish(), drop: picture.drop() },
+  deflector: { glass: deflector() },
+  crystal: { ball: crystalBall() },
   rabbit: { rabbit: rabbit() },
   quoit: { quoit: quoit() },
   motorbike: { motorbike: motorbike() },

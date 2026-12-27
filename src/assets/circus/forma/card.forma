@@ -1,0 +1,57 @@
+# "card" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+card_e7b04e_0 = box(1.12,0.1,1.425) | bevel(all, 0.02) | move(0,0,0) | move(0,0,0)
+card_e7b04e_1 = sphere(1, segs=13) | scale(0.325,0.024,0.325) | move(0,0.072,0) | move(0.005,0.003,0.008)
+card_e7b04e_2 = box(0.214,0.039,0.22) | move(0,0.07,0) | move(0.003,0.005,0.008)
+card_e7b04e_3 = box(0.09,0.03,0.09) | move(-0.34,0.07,-0.5) | move(0.008,0.008,0.007)
+card_e7b04e_4 = box(0.09,0.03,0.09) | move(-0.34,0.07,0.5) | move(0.005,0.002,0.007)
+card_e7b04e_5 = box(0.09,0.03,0.09) | move(0.34,0.07,-0.5) | move(0.002,0.005,0.007)
+card_e7b04e_6 = box(0.09,0.03,0.09) | move(0.34,0.07,0.5) | move(0.008,0.007,0.007)
+card_e7b04e = card_e7b04e_0 | add(card_e7b04e_1) | add(card_e7b04e_2) | add(card_e7b04e_3) | add(card_e7b04e_4) | add(card_e7b04e_5) | add(card_e7b04e_6)
+  | mat("card #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+card_f6ead2_0 = box(1.014,0.04,1.34) | move(0,-0.045,0) | move(0.002,0.005,0.007)
+card_f6ead2 = card_f6ead2_0
+  | mat("card #f6ead2", color=(0.965,0.918,0.824), metallic=0, roughness=0.9)
+card_6a4a9c_0 = box(1.014,0.04,1.34) | move(0,0.045,0) | move(0.005,0.001,0.006)
+card_6a4a9c = card_6a4a9c_0
+  | mat("card #6a4a9c", color=(0.416,0.29,0.612), metallic=0, roughness=0.9)
+sun_f2a51c_0 = box(0.409,0.097,0.42) | bevel(all, 0.019) | move(3,0,0) | move(0.007,0.006,0.005)
+sun_f2a51c = sun_f2a51c_0
+  | mat("sun #f2a51c", color=(0.949,0.647,0.11), metallic=0, roughness=0.9)
+sun_f2b632_0 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(3,0,0.33) | move(0.001,0.002,0.004)
+sun_f2b632_1 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(3.233,0,0.233) | move(0.006,0.005,0.003)
+sun_f2b632_2 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(3.33,0,0) | move(0.004,0.007,0.003)
+sun_f2b632_3 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(3.233,0,-0.233) | move(0.001,0.002,0.003)
+sun_f2b632_4 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(3,0,-0.33) | move(0.006,0.005,0.003)
+sun_f2b632_5 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(2.767,0,-0.233) | move(0.004,0.007,0.003)
+sun_f2b632_6 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(2.67,0,0) | move(0.001,0.002,0.002)
+sun_f2b632_7 = box(0.12,0.07,0.12) | bevel(all, 0.014) | move(2.767,0,0.233) | move(0.006,0.004,0.002)
+sun_f2b632 = sun_f2b632_0 | add(sun_f2b632_1) | add(sun_f2b632_2) | add(sun_f2b632_3) | add(sun_f2b632_4) | add(sun_f2b632_5) | add(sun_f2b632_6) | add(sun_f2b632_7)
+  | mat("sun #f2b632", color=(0.949,0.714,0.196), metallic=0, roughness=0.9)
+heart_e0445c_0 = box(0.331,0.097,0.34) | bevel(all, 0.019) | move(5.87,0,0.08) | move(0.004,0.007,0.003)
+heart_e0445c_1 = box(0.331,0.097,0.34) | bevel(all, 0.019) | move(6.13,0,0.08) | move(0.001,0.002,0.002)
+heart_e0445c_2 = box(0.52,0.09,0.358) | bevel(all, 0.018) | move(6,0,-0.126) | move(0.006,0.004,0.002)
+heart_e0445c = heart_e0445c_0 | add(heart_e0445c_1) | add(heart_e0445c_2)
+  | mat("heart #e0445c", color=(0.878,0.267,0.361), metallic=0, roughness=0.9)
+leaf_3f9f78_0 = box(0.48,0.103,0.632) | bevel(all, 0.021) | move(9,0,0.028) | move(0.006,0.004,0.001)
+leaf_3f9f78 = leaf_3f9f78_0
+  | mat("leaf #3f9f78", color=(0.247,0.624,0.471), metallic=0, roughness=0.9)
+leaf_2c7256_0 = tube([(9,-0.019,-0.413), (9,-0.05,0.226)], r=0.02, segs=7) | move(0,0,0)
+leaf_2c7256 = leaf_2c7256_0
+  | mat("leaf #2c7256", color=(0.173,0.447,0.337), metallic=0, roughness=0.9)
+fish_2f86c9_0 = tube([(11.758,0,-0.019), (11.907,0,-0.064), (11.993,0,0.064), (12.142,0,0.019)], r=0.087, segs=8) | move(0.002,0.005,0.007)
+fish_2f86c9_1 = tube([(12.144,0,0), (12.346,0,0)], r=0.031, segs=9) | move(0.008,0.007,0.007)
+fish_2f86c9 = fish_2f86c9_0 | add(fish_2f86c9_1)
+  | mat("fish #2f86c9", color=(0.184,0.525,0.788), metallic=0, roughness=0.9)
+fish_2b1f2c_0 = box(0.07,0.06,0.07) | move(11.81,-0.055,0.04) | move(0.005,0.001,0.006)
+fish_2b1f2c = fish_2b1f2c_0
+  | mat("fish #2b1f2c", color=(0.169,0.122,0.173), metallic=0, roughness=0.9)
+drop_8a5bc0_0 = box(0.39,0.107,0.4) | bevel(all, 0.021) | move(15,0,-0.1) | move(0.007,0.006,0.005)
+drop_8a5bc0_1 = box(0.36,0.1,0.357) | bevel(all, 0.02) | move(15,0,0.144) | move(0.004,0.001,0.005)
+drop_8a5bc0 = drop_8a5bc0_0 | add(drop_8a5bc0_1)
+  | mat("drop #8a5bc0", color=(0.541,0.357,0.753), metallic=0, roughness=0.9)
+drop_d9b8ff_0 = box(0.08,0.06,0.11) | move(14.92,-0.055,-0.08) | move(0.001,0.003,0.004)
+drop_d9b8ff = drop_d9b8ff_0
+  | mat("drop #d9b8ff", color=(0.851,0.722,1), metallic=0, roughness=0.9)
+model = card_e7b04e | add(card_f6ead2) | add(card_6a4a9c) | add(sun_f2a51c) | add(sun_f2b632) | add(heart_e0445c) | add(leaf_3f9f78) | add(leaf_2c7256) | add(fish_2f86c9) | add(fish_2b1f2c) | add(drop_8a5bc0) | add(drop_d9b8ff)
