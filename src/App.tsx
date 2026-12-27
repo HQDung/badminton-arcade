@@ -310,6 +310,8 @@ function warmDeferredScreens() {
   const load = () => {
     void Promise.all([
       loadMenuSheet(), loadStampsSheet(), loadCharacterStudio(), loadCasiloOverlay(), loadGtaWheel(), loadRaceHud(), loadRaceEntrySheet(),
+      // What one can run into on foot: its HUD must already be here on arrival.
+      loadGuardHud(), loadRaidScreen(), loadFriendBook(), loadChapterSheet(),
     ]).catch(() => {
       // A failed warmup is not a failure: LazyChunk retries it on the tap.
     })

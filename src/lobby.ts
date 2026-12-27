@@ -51,7 +51,7 @@ import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games
 import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
 import { makeFarLooks } from './meshCells'
-import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
+import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
 import { tripRoute } from './streetTrip'
@@ -1503,6 +1503,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         cameraHeading += turnRate * frameDt
       }
       walking = traveled > 0.001 && (direct || moving)
+      if (walking) noteWalking(now)
       walkPose(distance, walking)
       detectLocation()
       frame()
