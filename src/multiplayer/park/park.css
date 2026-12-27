@@ -1,0 +1,46 @@
+.arcade .sheet .room-tabs.park-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.arcade .sheet .room-tabs.park-buttons button {
+  min-width: 0;
+  padding: 6px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.arcade .sheet .park-meet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.arcade .sheet .park-meet input {
+  flex: none;
+  margin: .2em 0 0;
+}
+
+.arcade .park-presence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.arcade .park-presence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.arcade .park-presence #park-privacy {
+  max-width: 240px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}

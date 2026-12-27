@@ -77,7 +77,7 @@ import { fullscreenLabel, fullscreenMessage, fullscreenState } from '../../../fu
 import { requestedOverlays, shellChrome } from '../../../shellUi'
 import type { ShellState } from '../../../shellUi'
 import {
-  arcadeEndText, arcadeStatusText, clubErrorText, copyFor, defaultLocale, localeLoaded, localeNames,
+  arcadeEndText, arcadeStatusText, copyFor, defaultLocale, localeLoaded, localeNames,
   localeStorageKey, locales, pvpServerErrorText, readLocale,
 } from '../../../i18n'
 import { boardFor, choose, count as fiveCount, size as fiveSize, validHistory, winning } from '../../../five'
@@ -87,7 +87,7 @@ import {
 } from '../../../multiplayer/protocol'
 import { PVP_CONTACT_Y, PVP_FAR_Z, PVP_NEAR_Z, pvpCountdownLabel, pvpShuttlePoint, pvpTimingCue, viewCornerX, viewSide } from '../multiplayer/pvpScene'
 import {
-  CLUB_MAX_PLAYERS, clubErrors, isValidClubCode, isValidPlayerName, normalizeClubCode, normalizePlayerName,
+  CLUB_MAX_PLAYERS, clubErrors, isValidPlayerName, normalizePlayerName,
   parseClubClientMessage, parseClubServerMessage,
 } from '../../../multiplayer/clubProtocol'
 import type { NextShot } from '../../../multiplayer/protocol'
@@ -1498,15 +1498,9 @@ describe('implicit invariants — PvP protocol and scenes (multiplayer/protocol.
     expect(pvpCountdownLabel(1000, 1800)).toBeNull()
   })
 
-  it('validates club names, codes and poses without trusting server snapshots blindly (MP8–MP10)', () => {
+  it('validates park names and poses without trusting server snapshots blindly (MP8–MP10)', () => {
     expect(CLUB_MAX_PLAYERS).toBe(8)
-    expect(Object.keys(clubErrors)).toHaveLength(6)
-    expect(isValidClubCode('ABCD')).toBe(true)
-    expect(isValidClubCode('ABCDEF')).toBe(true)
-    expect(isValidClubCode('ABC')).toBe(false)
-    expect(isValidClubCode('ABCDEFG')).toBe(false)
-    expect(isValidClubCode('ABCD1')).toBe(false)
-    expect(normalizeClubCode(' ab-cd ')).toBe('AB-CD')
+    expect(Object.keys(clubErrors)).toHaveLength(3)
     expect(normalizePlayerName('  A\u0301  ')).toBe('\u00c1')
     expect(isValidPlayerName('Alex')).toBe(true)
     expect(isValidPlayerName('A1')).toBe(true)
@@ -1526,14 +1520,15 @@ describe('implicit invariants — PvP protocol and scenes (multiplayer/protocol.
       { type: 'club_state', ...pose, action: 'dance' }, { type: 'club_state', ...pose, sipSeq: -1 },
       { type: 'club_state', ...pose, moving: 'yes' },
     ]) expect(parseClubClientMessage(JSON.stringify(bad))).toBeNull()
-    // The parser keeps invalid names/codes so the engine can return field-specific errors.
-    expect(parseClubClientMessage(JSON.stringify({ type: 'club_join', code: 'AB', name: 'Al' })))
-      .toEqual({ type: 'club_join', code: 'AB', name: 'Al', reconnectToken: undefined })
-    const client = parseClubClientMessage(JSON.stringify({ type: 'club_join', code: ' abcd ', name: '  Alex  ' }))
-    expect(client).toEqual({ type: 'club_join', code: 'ABCD', name: 'Alex', reconnectToken: undefined })
+    const park = { token: 'b'.repeat(64), meet: false }
+    expect(parseClubClientMessage(JSON.stringify({ type: 'park_enter', name: 'Al', park })))
+      .toEqual({ type: 'park_enter', name: 'Al', park, reconnectToken: undefined })
+    const client = parseClubClientMessage(JSON.stringify({ type: 'park_enter', name: '  Alex  ', park }))
+    expect(client).toEqual({ type: 'park_enter', name: 'Alex', park, reconnectToken: undefined })
+    expect(parseClubClientMessage(JSON.stringify({ type: 'park_enter', name: 'Alex', park, code: 'ABCD' }))).toBeNull()
     const players = [{ playerId: 'me', name: 'Alex', ...pose }]
-    expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', code: 'ABCD', selfId: 'me', reconnectToken: 'tok', players }))).not.toBeNull()
-    expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', code: 'ABCD', selfId: 'other', reconnectToken: 'tok', players }))).toBeNull()
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', selfId: 'me', reconnectToken: 'tok', players }))).not.toBeNull()
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', selfId: 'other', reconnectToken: 'tok', players }))).toBeNull()
     expect(parseClubServerMessage(JSON.stringify({ type: 'club_player_state', playerId: 'me', ...pose }))).not.toBeNull()
     // Unknown error codes still reach the UI so it can show the server sentence.
     expect(parseClubServerMessage(JSON.stringify({ type: 'club_error', code: 'UNKNOWN', message: 'x' })))
@@ -1554,7 +1549,7 @@ describe('implicit invariants — PvP protocol and scenes (multiplayer/protocol.
     expect(pvpTimingCue(malformed, 'host', 100)).toBe('precise')
     const serverPose = { x: 1, z: 2, yaw: 0.5, moving: true, action: 'sipJuice' }
     const duplicatePlayers = [{ playerId: 'a', name: 'Alex', ...serverPose }, { playerId: 'a', name: 'Alex', ...serverPose }]
-    expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', code: 'ABCD', selfId: 'a',
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', selfId: 'a',
       reconnectToken: 'tok', players: duplicatePlayers }))).not.toBeNull()
   })
 })
@@ -3852,13 +3847,8 @@ describe('implicit invariants — post-pin locale copy and fallback (src/i18n.ts
     expect(pvpServerErrorText({ code: 'invalid_state', reason: 'other', message: 'x' }, en)).toBe(en.pvp.serverErrors.notReady)
   })
 
-  it('localizes known club errors and end sentences, and never looks up inherited object keys (LO3)', () => {
+  it('localizes end sentences, and never looks up inherited object keys (LO3)', () => {
     for (const text of [copyFor.en, copyFor.vi]) {
-      const clubCopy = text.club.errors as Record<string, string>
-      for (const code of Object.keys(clubErrors)) expect(clubErrorText(code, 'fallback', text)).toBe(clubCopy[code])
-      expect(clubErrorText('UNKNOWN', 'fallback', text)).toBe('fallback')
-      expect(clubErrorText('toString', 'fallback', text)).toBe('fallback')
-      expect(clubErrorText('__proto__', 'fallback', text)).toBe('fallback')
       const ends = text.arcade.serverEnd as Record<string, string>
       for (const end of Object.keys(ends)) expect(arcadeEndText(end, text)).toBe(ends[end])
       expect(arcadeEndText('Some new server sentence', text)).toBe('Some new server sentence')

@@ -376,10 +376,9 @@ export function useArcadeHub({
 
 // The Arcade tab of the Menu when no game page is open: the game list, the
 // live Shared City room (if any) and the gesture shortcuts.
-export function ArcadeHome({ arcade, keys, text, onOpen, onClub, onCourtPvp }: {
+export function ArcadeHome({ arcade, keys, text, onOpen, onCourtPvp }: {
   arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void
   /** The walking Club Room sheet. */
-  onClub?: () => void
   /** The badminton 1v1 room form in the Play tab. */
   onCourtPvp?: () => void
 }) {
@@ -417,9 +416,7 @@ export function ArcadeHome({ arcade, keys, text, onOpen, onClub, onCourtPvp }: {
         <button type="button" onClick={() => onOpen('city')}>
           <MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span>
         </button>
-        {onClub && <button type="button" onClick={onClub}>
-          <MenuIcon kind="music" /><span>{text.club.open}<small>{text.arcade.friendHints.club}</small></span>
-        </button>}
+
       </div>
       <h3>{text.arcade.actions}</h3>
       <div className="arcade-gestures">
