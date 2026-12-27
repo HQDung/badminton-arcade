@@ -253,11 +253,12 @@ it('raises the pho street beside the house, and shows one of them at a time', as
 
 it('marks every lamp that is to be held, until it goes out', () => {
   stage.setEnabled(true)
-  const g = createGuard(levels[0], everyone), marks = () => [drawn('guard beacon'), drawn('guard beam'), drawn('guard shield')]
+  const g = createGuard(levels[0], everyone), marks = () => [drawn('guard beacon'), drawn('guard beam')]
   draw(g)
-  // A ring and a column of light at each lamp, a shield over each and one over the gate.
-  expect(marks()).toEqual([3, 3, 4])
+  // A ring and a column of light at each lamp, and no badge in the air.
+  expect(marks()).toEqual([3, 3])
+  expect(scene.meshes.some((mesh) => mesh.name.includes('shield'))).toBe(false)
   g.areas[1].hold = 0
   draw(g)
-  expect(marks()).toEqual([2, 2, 3])
+  expect(marks()).toEqual([2, 2])
 })

@@ -91,7 +91,6 @@ function Standing({ view, text }: { view: GuardView; text: Copy }) {
     {view.struck && <div className="house-struck" aria-hidden="true" />}
     <div className="house-top">
       <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)} data-struck={view.struck || undefined}>
-        <Shield />
         {Array.from({ length: lampCount }, (_, i) => <svg key={i} viewBox="0 0 24 28" data-on={i < view.lamps || undefined}><path d="M3 27V12a9 9 0 0 1 18 0v15Z" /></svg>)}
       </div>
       <div className="house-waves" role="img" aria-label={text.house.wave(Math.min(view.wave + 1, view.waves), view.waves)}>
@@ -104,9 +103,6 @@ function Standing({ view, text }: { view: GuardView; text: Copy }) {
   )
 }
 
-const Shield = () => (
-  <svg viewBox="0 0 24 28" className="house-shield" aria-hidden="true"><path d="M12 2l10 3v9c0 6-4 10-10 12C6 24 2 20 2 14V5z" /><path data-heart d="M12 20l-5-5c-2-3 2-6 5-3 3-3 7 0 5 3z" /></svg>
-)
 const ZombieMark = () => (
   <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
 )

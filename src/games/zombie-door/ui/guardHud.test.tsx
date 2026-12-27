@@ -60,6 +60,7 @@ it('tells the lamps, the waves, the light and what strength is left', async () =
   await show()
   await set({ lamps: 2, wave: 1, phase: 'wave', light: 75, power: 1 })
   expect(host.querySelectorAll('.house-lamps [data-on]')).toHaveLength(2)
+  expect(host.querySelectorAll('.house-lamps svg')).toHaveLength(3)
   expect(one('.house-lamps').getAttribute('aria-label')).toBe(copyFor.vi.door.lamps(2))
   expect(host.querySelectorAll('.house-waves i')).toHaveLength(3)
   expect(host.querySelectorAll('.house-waves [data-on="done"]')).toHaveLength(1)

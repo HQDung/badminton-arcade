@@ -84,22 +84,6 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     made.mesh.visibility = seen
     return made
   }
-  // The shield over the gate: red with a pale heart on each face, in one piece and seen from both sides.
-  const shield: ColoredShape = { positions: [], normals: [], colors: [], indices: [] }
-  const face = (points: readonly (readonly [number, number])[], z: number, red: number, green: number, blue: number) => {
-    const first = shield.positions.length / 3, middle = [points.reduce((sum, p) => sum + p[0], 0) / points.length, points.reduce((sum, p) => sum + p[1], 0) / points.length]
-    for (const [x, y] of [middle, ...points]) {
-      shield.positions.push(x, y, z)
-      shield.normals.push(0, 1, 0)
-      shield.colors.push(red, green, blue, 1)
-    }
-    for (let i = 0; i < points.length; i++) {
-      const a = first + 1 + i, b = first + 1 + (i + 1) % points.length
-      shield.indices.push(first, a, b, first, b, a)
-    }
-  }
-  face([[0, 0.62], [0.3, 0.54], [0.55, 0.52], [0.52, 0.05], [0.36, -0.34], [0, -0.64], [-0.36, -0.34], [-0.52, 0.05], [-0.55, 0.52], [-0.3, 0.54]], 0, 0.94, 0.29, 0.23)
-  for (const z of [0.04, -0.04]) face([[0, 0.22], [0.13, 0.34], [0.28, 0.24], [0.27, 0.05], [0, -0.3], [-0.27, 0.05], [-0.28, 0.24], [-0.13, 0.34]], z, 1, 0.96, 0.92)
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   return {
     all, plants: friends(false), held: friends(true), zombies: ((thuong, toc) => ({ thuong, toc, non: thuong, xo: thuong, nhanh: thuong, to: toc, trum: toc }))(zombie('zombie'), zombie('zombie-toc')),
@@ -110,7 +94,6 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
     bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
     keep: ring('keep', '#ff5a47', 1, 0.9),
-    shield: layer('shield', shield, 4),
     // What marks a lamp as something to hold: a ring at its foot and a column of light over it.
     beacon: ring('beacon', '#ffd45c', 3, 0.95),
     beam: ((made) => { made.mesh.visibility = 0.2; return made })(glowing('beam', [bar('#ffffff', [[0, 0, 0, 0.55], [0, 6, 0, 0.3]], { sides: 20, smooth: 0 })], 3, '#ffe27a')),
