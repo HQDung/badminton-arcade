@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
 import {
-  countPlay, emptyFriends, friends, heartsOf, openHearts, parkPlantIds, plantFriend, plantStep, pleasePlant, readFriends, shakePlant,
+  chapterOf, chapterOfFriend, countPlay, emptyFriends, friends, heartsOf, openHearts, parkPlantIds, plantFriend, plantStep, pleasePlant, readFriends, shakePlant,
   waterPlant, writeFriends,
 } from './friends'
 
@@ -25,7 +25,7 @@ describe('friends', () => {
   })
 
   it('gives a plant its hearts in order: shake, water, a game played, then its wish', () => {
-    let s = emptyFriends()
+    let s: ReturnType<typeof emptyFriends> = { ...emptyFriends(), chapter: 3 }
     expect(plantStep(s, 'ot')).toBe('closed')
     expect(shakePlant(s, 'ot')).toBe(s)
     s = openHearts(s)
@@ -60,7 +60,7 @@ describe('friends', () => {
   it('keeps what can be read of a damaged save', () => {
     for (const raw of [undefined, null, '', '{', '[]', '7', 'null']) expect(readFriends(raw)).toEqual(emptyFriends())
     expect(readFriends('{"open":true,"hearts":{"plant:ot":2,"plant:x":3,"plant:sen":9,"ghost:phong":"1"},"plays":-4,"watered":{"plant:ot":"a","plant:x":1}}'))
-      .toEqual({ open: true, hearts: { 'plant:ot': 2 }, plays: 0, watered: {} })
+      .toEqual({ open: true, hearts: { 'plant:ot': 2 }, plays: 0, watered: {}, chapter: 1 })
     const s = waterPlant(shakePlant(openHearts(emptyFriends()), 'sen'), 'sen')
     expect(readFriends(writeFriends(s))).toEqual(s)
   })
@@ -81,5 +81,27 @@ describe('friends', () => {
     const s = readFriends('{"open":true,"hearts":{"plant:ot":2},"plays":0}')
     expect(plantStep(s, 'ot')).toBe('wait')
     expect(plantStep(countPlay(s), 'ot')).toBe('please')
+  })
+})
+
+describe('friends open a chặng at a time', () => {
+  it('opens the next one with the last level of this one', () => {
+    expect(chapterOf([])).toBe(1)
+    expect(chapterOf([3, 3])).toBe(1)
+    expect(chapterOf([3, 3, 1])).toBe(2)
+    expect(chapterOf([1, 1, 1, 1, 1, 1, 1, 1])).toBe(3)
+  })
+  it('gives every friend one of the five, as the approved table counts them', () => {
+    const counts = [1, 2, 3, 4, 5].map((n) => friends.filter((friend) => chapterOfFriend(friend) === n).length)
+    expect(counts).toEqual([3, 23, 19, 18, 14])
+    expect(parkPlantIds.filter((id) => chapterOfFriend({ id: plantFriend(id), kind: 'plant', home: 'park' }) === 1)).toEqual(['duaHau', 'chuoi', 'sen'])
+  })
+  it('keeps a plant of a later chặng shut, but never takes back one already befriended', () => {
+    let s = openHearts(emptyFriends())
+    expect(plantStep(s, 'ot')).toBe('locked')
+    expect(shakePlant(s, 'ot')).toBe(s)
+    expect(plantStep({ ...s, chapter: 2 }, 'ot')).toBe('shake')
+    s = readFriends('{"open":true,"hearts":{"plant:ot":1}}', true, 1)
+    expect(plantStep(s, 'ot')).toBe('water')
   })
 })

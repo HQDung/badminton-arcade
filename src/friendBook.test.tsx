@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ChapterSheet } from './ChapterSheet'
 import { FriendBook } from './FriendBook'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
@@ -28,9 +29,10 @@ it('has a picture for all 77 friends', () => {
 })
 
 it('hides the name and the skill of whoever is still missing', async () => {
-  await show(one)
+  await show({ ...one, chapter: 5 })
   for (const { id } of friends.filter((friend) => friend.id !== 'plant:ot')) {
-    await click(`[data-kin="${id.split(':')[0]}"]`)
+    // Whoever waits in a later chặng is not even listed.
+    if (!host.querySelector(`[data-friend="${id}"]`)) continue
     await click(`[data-friend="${id}"]`)
     for (const { name, skill, effect } of [friendCopyVi[id], friendCopyEn[id]]) {
       const said = host.innerHTML
@@ -49,22 +51,22 @@ it('shows the three strengths of a friend, the reached ones lit, and what comes 
   for (const words of [friendCopyVi['plant:ot'].name, friendCopyVi['plant:ot'].skill, ...friendCopyVi['plant:ot'].levels, copyFor.vi.friends.please.ot]) expect(host.textContent).toContain(words)
 })
 
-it('filters and counts each tab', async () => {
+it('gathers the friends by chặng, with a lock over those still shut', async () => {
   await show(openHearts(emptyFriends()))
   expect(host.textContent).toContain('0/77')
+  expect(host.querySelectorAll('[data-friend]')).toHaveLength(3)
+  expect([...host.querySelectorAll<HTMLElement>('[data-locked]')].map((row) => row.dataset.locked)).toEqual(['2', '3', '4', '5'])
+  expect(host.querySelector('[data-locked="2"]')!.textContent).toContain(copyFor.vi.friends.locked(3))
+  // One made before the lock stays in the book.
   await show(one)
   expect(host.textContent).toContain('1/77')
-  expect(host.querySelector('[data-kin=plant]')!.textContent).toContain('1/24')
-  expect(host.querySelector('[data-kin=animal]')!.textContent).toContain('0/35')
-  expect(host.querySelector('[data-kin=ghost]')!.textContent).toContain('0/18')
-  await click('[data-filter=have]')
-  expect(host.querySelectorAll('[data-friend]')).toHaveLength(1)
-  await click('[data-filter=missing]')
-  expect(host.querySelectorAll('[data-friend]')).toHaveLength(23)
+  expect(host.querySelector('[data-friend="plant:ot"]')).not.toBeNull()
+  await show({ ...one, chapter: 2 })
+  expect(host.querySelectorAll('[data-friend]')).toHaveLength(26)
 })
 
 it('leads the way only to the park for now', async () => {
-  await show(one)
+  await show({ ...one, chapter: 2 })
   await click('[data-friend="plant:sen"]')
   await click('[data-way]')
   expect(onGo).toHaveBeenCalledWith('park')
@@ -72,9 +74,20 @@ it('leads the way only to the park for now', async () => {
   await click('[data-friend="plant:acacia"]')
   expect(host.querySelector('[data-way]')).toBeNull()
   await click('.sheet-back')
-  await click('[data-kin=animal]')
   await click('[data-friend="animal:voi"]')
   expect(host.querySelector('[data-way]')).toBeNull()
+})
+
+it('shows who has just opened as shadows, then where to find them on the map', async () => {
+  await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
+  expect(host.textContent).toContain(copyFor.vi.friends.opened(2))
+  expect(host.querySelectorAll('[data-new]')).toHaveLength(23)
+  await click('[data-see]')
+  const pin = host.querySelector('[data-find="park"]')!
+  expect(pin.textContent).toContain('0/2')
+  expect(host.querySelector('[data-place="park"]')!.getAttribute('aria-pressed')).toBe('true')
+  await click('.city-atlas-go')
+  expect(onGo).toHaveBeenCalledWith('park')
 })
 
 it('is nowhere to be seen before the first win', async () => {

@@ -56,7 +56,9 @@ const wishSign: Record<ParkPlantId, () => Piece[]> = {
   duaHau: sun, ot: () => move(kiteShape(), 0, 0.14, 0, 0, 0.5), chuoi: () => move(stake(), 0, -0.26, 0, 0, 0.44), chomChom: hand,
   sen: () => fallen().map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 0, 0, [Math.PI / 2.6, 0, 0.5]) })), sauRieng: hourglass,
 }
-type SignId = 'hand' | 'can' | 'hourglass' | `wish ${ParkPlantId}`
+// Shut until its chặng: a padlock.
+const padlock = (): Piece[] => [pebble('#e9c45a', 0, -0.06, 0, 0.34, 0.3, 0.14), bar('#c9ccd4', [[-0.1, 0.04, 0, 0.03], [-0.1, 0.2, 0, 0.03], [0, 0.27, 0, 0.03], [0.1, 0.2, 0, 0.03], [0.1, 0.04, 0, 0.03]], { sides: 8, smooth: 4 }), pebble('#4a2a63', 0, -0.06, 0.08, 0.07, 0.1, 0.03)]
+type SignId = 'hand' | 'can' | 'hourglass' | 'lock' | `wish ${ParkPlantId}`
 
 export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeometry>, plan: ParkLayout, on: {
   spot: (spot: ParkSpot | null) => void
@@ -140,8 +142,8 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
     mesh.position.x = (i - 1) * 0.36
     return mesh
   }))
-  const signs = Object.fromEntries((['hand', 'can', 'hourglass', ...parkPlantIds.map((id) => `wish ${id}` as const)] as SignId[]).map((id) => {
-    const make = id === 'hand' ? hand : id === 'can' ? () => move(wateringCan(), 0, -0.22, 0, -Math.PI / 2) : id === 'hourglass' ? hourglass : wishSign[id.slice(5) as ParkPlantId]
+  const signs = Object.fromEntries((['hand', 'can', 'hourglass', 'lock', ...parkPlantIds.map((id) => `wish ${id}` as const)] as SignId[]).map((id) => {
+    const make = id === 'hand' ? hand : id === 'can' ? () => move(wateringCan(), 0, -0.22, 0, -Math.PI / 2) : id === 'hourglass' ? hourglass : id === 'lock' ? padlock : wishSign[id.slice(5) as ParkPlantId]
     const mesh = piece(`park sign ${id}`, make(), sign, false)
     mesh.position.y = 0.58
     mesh.scaling.setAll(1.15)
@@ -172,7 +174,7 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       show(full[i], i < hearts)
       show(empty[i], i >= hearts)
     }
-    const next: SignId | null = step === 'shake' ? 'hand' : step === 'water' ? 'can' : step === 'wait' ? 'hourglass' : step === 'please' ? `wish ${near!.id}` : null
+    const next: SignId | null = step === 'shake' ? 'hand' : step === 'water' ? 'can' : step === 'wait' ? 'hourglass' : step === 'locked' ? 'lock' : step === 'please' ? `wish ${near!.id}` : null
     for (const id of Object.keys(signs) as SignId[]) show(signs[id], id === next)
     if (sign.isEnabled(false) !== (step !== 'closed')) sign.setEnabled(step !== 'closed')
   }

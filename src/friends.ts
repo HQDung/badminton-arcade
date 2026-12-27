@@ -27,6 +27,21 @@ export const friends: readonly Friend[] = [
   ...[...ghostIds, ...spiritIds].map((id): Friend => ({ id: `ghost:${id}`, kind: 'ghost', home: 'cemetery' })),
 ]
 
+/** The chặng a friend can be made in. Each opens with the last level of the one before. */
+export type Chapter = 1 | 2 | 3 | 4 | 5
+export const chapterEnds = [3, 8, 12, 16] as const
+export const chapterOf = (stars: readonly number[]): Chapter => 1 + chapterEnds.filter((level) => (stars[level - 1] ?? 0) > 0).length as Chapter
+const parkChapter: Record<ParkPlantId, Chapter> = { duaHau: 1, chuoi: 1, sen: 1, ot: 2, chomChom: 2, sauRieng: 3 }
+// A region of the safari opens with its animals and its plants together.
+const regionChapter: Record<HabitatId, Chapter> = { savan: 2, hoa: 2, dam: 3, samac: 3, bien: 3, rung: 4, dem: 4, tuyet: 5, lua: 5 }
+export function chapterOfFriend({ id, kind, home }: Friend): Chapter {
+  if (home === 'park') return parkChapter[id.slice(6) as ParkPlantId]
+  if (home !== 'cemetery') return regionChapter[home]
+  // The six soft ghosts first, then the spirits four at a time.
+  const spirit = kind === 'ghost' ? (spiritIds as readonly string[]).indexOf(id.slice(6)) : -1
+  return spirit < 0 ? 2 : 3 + Math.floor(spirit / 4) as Chapter
+}
+
 export type FriendCopy = { name: string; skill: string; effect: string; levels: readonly [string, string, string] }
 
 export type Hearts = 0 | 1 | 2 | 3
@@ -38,18 +53,20 @@ export type FriendsSave = {
   plays: number
   // What `plays` was when each plant was watered.
   watered: Partial<Record<FriendId, number>>
+  /** The chặng open now, as the door's save tells; not kept here. */
+  chapter: Chapter
 }
 
 export const friendsStorageKey = 'badminton-arcade.friends'
-export const emptyFriends = (): FriendsSave => ({ open: false, hearts: {}, plays: 0, watered: {} })
+export const emptyFriends = (): FriendsSave => ({ open: false, hearts: {}, plays: 0, watered: {}, chapter: 1 })
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const count = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
 
 /** `held`: the door has been held before, as its own save tells, so the garden is open whatever this one says. */
-export function readFriends(raw: string | null | undefined, held = false): FriendsSave {
-  const save = { ...emptyFriends(), open: held }
+export function readFriends(raw: string | null | undefined, held = false, chapter: Chapter = 1): FriendsSave {
+  const save = { ...emptyFriends(), open: held, chapter }
   let from: Record<string, unknown>
   try {
     from = record(JSON.parse(raw || '{}'))
@@ -68,7 +85,7 @@ export function readFriends(raw: string | null | undefined, held = false): Frien
   return save
 }
 
-export const writeFriends = (save: FriendsSave): string => JSON.stringify(save)
+export const writeFriends = ({ chapter: _, ...kept }: FriendsSave): string => JSON.stringify(kept)
 
 export const heartsOf = (save: FriendsSave, id: FriendId): Hearts => save.hearts[id] ?? 0
 
@@ -76,12 +93,12 @@ export const openHearts = (save: FriendsSave): FriendsSave => save.open ? save :
 
 export const countPlay = (save: FriendsSave): FriendsSave => save.open ? { ...save, plays: save.plays + 1 } : save
 
-export type PlantStep = 'closed' | 'shake' | 'water' | 'wait' | 'please' | 'done'
+export type PlantStep = 'closed' | 'locked' | 'shake' | 'water' | 'wait' | 'please' | 'done'
 
 export function plantStep(save: FriendsSave, plant: ParkPlantId): PlantStep {
   if (!save.open) return 'closed'
   const id = plantFriend(plant), hearts = heartsOf(save, id)
-  if (hearts === 0) return 'shake'
+  if (hearts === 0) return parkChapter[plant] > save.chapter ? 'locked' : 'shake'
   if (hearts === 1) return 'water'
   if (hearts === 3) return 'done'
   return save.plays > (save.watered[id] ?? 0) ? 'please' : 'wait'

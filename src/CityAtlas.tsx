@@ -19,7 +19,10 @@ const at = (id: PlaceId) => places.find((place) => place.id === id)!
 
 const loadMet = () => { try { return readMet(localStorage.getItem(metStorageKey)) } catch { return [] } }
 
-export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }: {
+/** Friends waiting at a place, shown over it: a face and how many of them are made. */
+export type Find = { place: PlaceId; face: string; got: number; of: number }
+
+export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, finds, start }: {
   player: Point
   quest: QuestState
   onGo: (place: CityStop | 'gate') => void
@@ -27,11 +30,13 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
   onShip: () => void
   onFish: () => void
   text: Copy
+  finds?: readonly Find[]
+  start?: PlaceId
 }) {
   const target = questTargetStop(quest)
   const [here] = useState(() => nearestPlace(player))
   const [picked, setPicked] = useState<{ place: PlaceId; stop?: CityStop }>(() => (
-    target ? { place: placeOfStop(target).id, stop: target } : { place: here.id }
+    start ? { place: start } : target ? { place: placeOfStop(target).id, stop: target } : { place: here.id }
   ))
   // The list under the map waits for a tap, then shows only what that place holds.
   const [opened, setOpened] = useState(false)
@@ -97,6 +102,14 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
               <ellipse cy="12" rx="35" ry="21" />
               <image href={placeItem(item.id)} x="-34" y="-36" width="68" height="68" />
             </g>
+          </g>
+        ))}
+        {finds?.map(({ place: id, face, got, of }) => (
+          <g key={id} className="city-atlas-find" data-find={id} transform={`translate(${at(id).mark.x} ${at(id).mark.y - 52 * grown}) scale(${grown.toFixed(2)})`} aria-hidden="true">
+            <circle r="30" />
+            <image href={face} x="-26" y="-28" width="52" height="52" />
+            <rect x="-24" y="20" width="48" height="24" rx="12" />
+            <text y="37">{got}/{of}</text>
           </g>
         ))}
         {goal && <path className="city-atlas-quest" transform={`translate(${goal.mark.x + 24 * grown} ${goal.mark.y - 24 * grown}) scale(${grown.toFixed(2)})`} d="M0-15L4.4-5.3 14.3-4.6 6.8 2.1 9 12.1 0 6.8-9 12.1-6.8 2.1-14.3-4.6-4.4-5.3Z" aria-hidden="true" />}

@@ -43,7 +43,7 @@ import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
-import { friendsStorageKey, countPlay, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant, type ParkPlantId } from './friends'
+import { chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant, type ParkPlantId } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
@@ -286,6 +286,7 @@ const loadFishing = loadSunsetCatch
 // once the lobby is playable, so the first tap still finds them ready.
 const loadMenuSheet = () => import('./MenuSheet').then((module) => ({ default: module.MenuSheet }))
 const loadFriendBook = () => import('./FriendBook').then((module) => ({ default: module.FriendBook }))
+const loadChapterSheet = () => import('./ChapterSheet').then((module) => ({ default: module.ChapterSheet }))
 const loadStampsSheet = () => import('./StampsSheet').then((module) => ({ default: module.StampsSheet }))
 const loadCharacterStudio = () => import('./CharacterStudio').then((module) => ({ default: module.CharacterStudio }))
 const loadCasiloOverlay = () => import('./CasiloOverlay').then((module) => ({ default: module.CasiloOverlay }))
@@ -434,8 +435,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [parkSpot, setParkSpot] = useState<ParkSpot | null>(null)
   const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
   const doorRef = useRef(doorSave)
-  const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0)))
+  const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0), chapterOf(doorSave.stars)))
   const friendsRef = useRef(friends)
+  // The chặng that has just opened, until its news is closed.
+  const [chapterNews, setChapterNews] = useState<Chapter | null>(null)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
   fishingOpenRef.current = fishingOpen
@@ -2481,6 +2484,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     doorRef.current = next
     setDoorSave(next)
     saveSetting(doorStorageKey, writeDoor(next))
+    const chapter = chapterOf(next.stars)
+    if (chapter > friendsRef.current.chapter) {
+      setChapterNews(chapter)
+      updateFriends((save) => ({ ...save, chapter }))
+    }
   }
 
   function openFishingNow() {
@@ -3338,6 +3346,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
           {(Raid) => <Raid text={text} film={raid === 'film'} onSkip={() => controller.current?.skipFlood()} onGo={() => setRaid(null)}
             onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
+        </LazyChunk>
+      )}
+      {chapterNews && housePanel !== 'won' && (
+        <LazyChunk load={loadChapterSheet} text={text} onDismiss={() => setChapterNews(null)}>
+          {(News) => <News chapter={chapterNews} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
+            onClose={() => setChapterNews(null)} onGo={(place) => { setChapterNews(null); goToPlace(place) }} />}
         </LazyChunk>
       )}
       {chrome.overlay === 'friends' && (
