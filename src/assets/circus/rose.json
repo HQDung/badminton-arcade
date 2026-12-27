@@ -1,0 +1,101 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.14499999582767487,
+      -0.24641816318035126,
+      -0.15543128550052643
+    ],
+    "max": [
+      0.15199999511241913,
+      0.17486445605754852,
+      0.14847059547901154
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 3444,
+  "materials": [
+    {
+      "name": "rose #e4506a",
+      "color": [
+        0.894,
+        0.314,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rose #ee6f84",
+      "color": [
+        0.933,
+        0.435,
+        0.518
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rose #f58ea0",
+      "color": [
+        0.961,
+        0.557,
+        0.627
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rose #d63f5b",
+      "color": [
+        0.839,
+        0.247,
+        0.357
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rose #58873c",
+      "color": [
+        0.345,
+        0.529,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "rose #6f9c4b",
+      "color": [
+        0.435,
+        0.612,
+        0.294
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

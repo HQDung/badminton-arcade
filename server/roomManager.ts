@@ -1,11 +1,14 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
+import { CasiloRoomEngine, type CasiloRoomEngineOptions } from './casiloCore.ts'
 import { ClubRoomEngine } from './clubCore.ts'
 import { PvpRoomEngine, type PvpRoomEngineOptions, type PvpSocket } from './roomCore.ts'
 
 export type PvpServerOptions = PvpRoomEngineOptions & {
   port?: number
   host?: string
+  /** Casilô's card rooms run their own engine on /ws/casilo. */
+  casilo?: CasiloRoomEngineOptions
 }
 
 export type PvpServerHandle = {
@@ -30,6 +33,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
   const host = options.host ?? '0.0.0.0'
   const engine = new PvpRoomEngine(options)
   const club = new ClubRoomEngine()
+  const casilo = new CasiloRoomEngine(options.casilo)
 
   const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     const urlPath = req.url?.split('?')[0] ?? '/'
@@ -37,6 +41,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
       const body = JSON.stringify({
         ok: true,
         rooms: engine.getRoomCount(),
+        casiloRooms: casilo.getRoomCount(),
         uptimeMs: engine.getUptimeMs(),
       })
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -50,7 +55,8 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
   const wss = new WebSocketServer({ server: httpServer })
 
   wss.on('connection', (socket: WebSocket, request) => {
-    const rooms = request.url?.split('?')[0] === '/ws/club' ? club : engine
+    const path = request.url?.split('?')[0]
+    const rooms = path === '/ws/club' ? club : path === '/ws/casilo' ? casilo : engine
     const wrapped = wrapWsSocket(socket)
     socket.on('error', () => socket.terminate())
     socket.on('message', (raw) => {
@@ -82,6 +88,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
     close: async () => {
       engine.dispose()
       club.dispose()
+      casilo.dispose()
       for (const client of wss.clients) {
         client.terminate()
       }

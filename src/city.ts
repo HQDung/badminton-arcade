@@ -372,7 +372,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
 
-  // P3b: park lake with ducks and picnic, plus the small pier and its boat.
+  // P3b: the lake on lot 6 with ducks and picnic, plus the small pier and its boat.
   {
     const lakeX = (parkLake.x0 + parkLake.x1) / 2
     const lakeZ = (parkLake.z0 + parkLake.z1) / 2
@@ -382,13 +382,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     put([build.layer('#3f7f8a', roundedRect(lakeW, lakeD, 2.4, 10), 0, 0.02, 0, 0.03)], lakeX, 0, lakeZ)
     const rim = roundedRect(lakeW, lakeD, 2.4, 10)
     put([items.bar('#b9b0a0', [...rim, rim[0]].map(([x, z]) => [x, 0.05, z, 0.17, 0.08]), { sides: 10, square: 3, ends: 0 })], lakeX, 0, lakeZ)
-    for (const [dx, dz] of [[-4, 2], [5, -3]] as const) {
+    for (const [dx, dz] of [[-2.4, 2.6], [2.9, -2.4]] as const) {
       put(items.lakeDuck(), lakeX + dx, 0.035, lakeZ + dz, dx > 0 ? 2.4 : 0.6)
     }
-    for (const [bx, bz] of [[-110.8, 60], [-110.8, 66]] as const) {
+    for (const [bx, bz] of [[-75.3, 38.6], [-75.3, 43.6]] as const) {
       put(street.parkBench(1.6, '#8a5a3b'), bx, 0, bz + 0.05, Math.PI)
     }
-    put(street.picnic(), -134, 0, 63)
+    put(street.picnic(), -84.6, 0, 48.3)
     const px = (pierDeck.x0 + pierDeck.x1) / 2
     const pz = (pierDeck.z0 + pierDeck.z1) / 2
     block('#b78351', px, 0.04, pz, pierDeck.x1 - pierDeck.x0, 0.08, pierDeck.z1 - pierDeck.z0)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { casiloBuildingTopY } from '../../../casiloLayout'
 import { cityBuildingFootprints, cityBuildings, cityGardenHedges, cityLand, cityNorthLand, cityPlayground, cityProps, citySolids, cityStreet, cityWestLand, houseSolids, type Rect } from '../../../walkmap'
 import { grandPrixPath, pointAt, startBeaconOffset, trackLength } from './grandPrix'
 
@@ -65,9 +66,10 @@ describe('Grand Prix ground footprint', () => {
   }
 
   it('keeps the whole ribbon clear of buildings and houses', () => {
-    // cityBuildingFootprints is [nursing home, ...cityBuildings]; the two-storey
-    // nursing roof tops out near 11.5 m, the others use their modelled heights.
-    const heights = [11.5, ...cityBuildings.map((b) => b.height)]
+    // cityBuildingFootprints is [nursing home, ...cityBuildings, Casilô]; the
+    // two-storey nursing roof tops out near 11.5 m, the others use their
+    // modelled heights and Casilô's sign crown tops out at casiloBuildingTopY.
+    const heights = [11.5, ...cityBuildings.map((b) => b.height), casiloBuildingTopY]
     const length = trackLength(grandPrixPath)
     for (let s = 0; s < length; s += 1) {
       const p = pointAt(s, grandPrixPath)

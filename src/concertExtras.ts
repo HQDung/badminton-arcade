@@ -5,7 +5,6 @@ import { Ray } from '@babylonjs/core/Culling/ray'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Viewport } from '@babylonjs/core/Maths/math.viewport'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
@@ -202,7 +201,8 @@ export function makeConcertExtras(scene: Scene, parent: TransformNode, geometry:
   const archZ = concertBridge.z1 - 0.1
   addPost('concert arch left', concertBridge.x0 - 0.12, archZ, 3.25, 0)
   addPost('concert arch right', concertBridge.x1 + 0.12, archZ, 3.25, 1)
-  const archBar = CreateBox('concert arch bar', { width: concertBridge.x1 - concertBridge.x0 + 0.36, height: 0.08, depth: 0.08 }, scene)
+  const archBar = CreateCylinder('concert arch bar', { diameter: 0.08, height: concertBridge.x1 - concertBridge.x0 + 0.36, tessellation: 8 }, scene)
+  archBar.rotation.z = Math.PI / 2
   archBar.position.set((concertBridge.x0 + concertBridge.x1) / 2, 3.15, archZ)
   archBar.material = poleMat
   archBar.parent = parent
