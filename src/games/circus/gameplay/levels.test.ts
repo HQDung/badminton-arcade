@@ -1,10 +1,12 @@
 // Every act can be won on every one of its levels, by a player who is a tenth of a second late.
 import { describe, expect, it } from 'vitest'
+import { createBubble } from './bubble'
 import { createCannon, fireNow } from './cannon'
 import { createChairs, hangingX, nearWidth } from './chairs'
 import { createChest, gapTo } from './chest'
 import { createDoves } from './doves'
 import { createElephant } from './elephant'
+import { createGiraffe } from './giraffe'
 import { createGlobe } from './globe'
 import { createHats, hatX } from './hats'
 import { createHoops } from './hoops'
@@ -16,6 +18,7 @@ import { createMonkey, jumpNow } from './monkey'
 import { createOstrich, laneAt } from './ostrich'
 import { createPenguins, nextLanding } from './penguins'
 import { createPlates } from './plates'
+import { createRabbits, holes } from './rabbits'
 import { createRope } from './rope'
 import { createSeals, seatAt } from './seals'
 import { calling, createSeesaw, ways } from './seesaw'
@@ -144,6 +147,22 @@ const acts: Record<string, (level: Level) => Show> = {
   ostrich: one(() => createOstrich(1), () => { let sent = -1; return (act, send) => {
     if (!act.red.includes(act.lane) || act.lands === sent || act.clock < act.lands - act.warned + 0.3) return
     sent = act.lands; send(laneAt([0, 1, 2].find((i) => !act.red.includes(i))!))
+  } }),
+  bubble: one(() => createBubble(1), () => { let down = false; return (act, send) => {
+    // Let go a tenth of a second early, as one who knows the hand is slow.
+    if (act.away >= 0) { down = false; return }
+    if (!down) { down = true; send(0, 'down') }
+    else if (act.size >= act.target - 0.08) { down = false; send(0, 'up') }
+  } }),
+  rabbits: one(() => createRabbits(1), () => { const due = every(0.3); return (act, send) => {
+    const pop = act.pops.find((p) => !p.raven && p.caught < 0 && act.clock > p.from + 0.2)
+    if (pop && due(act.clock)) send(holes[pop.hole][0], 'down', holes[pop.hole][1])
+  } }),
+  giraffe: one(() => createGiraffe(1), () => { let next = 0; return (act, send) => {
+    if (act.thrown >= 0 || act.clock < next) return
+    next = act.clock + 0.6
+    const [x, y] = act.where(act.flight + late * 1.2)
+    send(x, 'down', y); send(x, 'up', y)
   } }),
 }
 
