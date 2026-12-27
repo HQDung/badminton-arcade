@@ -53,6 +53,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
               </g>
             </g>
           ))}
+          <path className="over-atlas-keep" aria-hidden="true" transform={`translate(${(overPlaces[0].mark.x + 56).toFixed(1)} ${(overPlaces[0].mark.y - 6).toFixed(1)}) scale(2.6)`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" />
           <g className="over-atlas-friends" aria-hidden="true">
             {friends.map(({ id, x, z, asleep }) => (
               <g key={id} className="over-atlas-friend" data-asleep={asleep || undefined} transform={spot({ x, z })}><circle r="30" /><image href={plantPictures[id]} x="-27" y="-27" width="54" height="54" /></g>

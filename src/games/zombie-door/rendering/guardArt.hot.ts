@@ -3,8 +3,8 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { ParkPlantId } from '../../../friends'
-import { otherGround } from '../../../otherSide'
-import { armsLength, canStand, foeKinds, reachOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
+import { bellAt, otherGate, otherGround, ways } from '../../../otherSide'
+import { armsLength, canStand, foeKinds, reachOf, restOf, swingHits, type Foe, type Guard } from '../gameplay/guard'
 import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
@@ -15,6 +15,8 @@ export type GuardArt = {
   all: Layer[]
   plants: Record<ParkPlantId, PlantLayers>; held: Record<ParkPlantId, PlantLayers>
   zombies: { thuong: ZombieLayers; toc: ZombieLayers }
+  // What says where to stand guard, who is coming from where, and who is ready.
+  keep: Layer; call: Layer; shield: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -198,6 +200,51 @@ function drawCarried(art: GuardArt, g: Guard) {
   put(art.zone, x, y + 0.04, z, 0, 0, 0, wide)
 }
 
+const pipsRound = 12
+const shieldHigh = 5.6
+
+/** A ring of dots round each friend that fills as it gets ready: green when it is, grey while it sleeps. */
+function drawReady(art: GuardArt, g: Guard) {
+  for (let i = 0; i < g.posts.length; i++) {
+    const post = g.posts[i]
+    if (!post.on) continue
+    const asleep = dozes(g, post)
+    if (g.phase !== 'wave' && !asleep) continue
+    const got = 1 - Math.max(0, Math.min(1, post.wait / restOf(post.id, g.level)))
+    const lit = asleep ? pipsRound : Math.floor(got * pipsRound + 0.001), layer = asleep ? art.dozing : lit >= pipsRound ? art.ready : art.pips
+    const y = otherGround(post.x, post.z) + 0.1
+    for (let k = 0; k < lit; k++) put(layer, post.x + Math.sin(k / pipsRound * Math.PI * 2) * 0.85, y, post.z + Math.cos(k / pipsRound * Math.PI * 2) * 0.85, 0, 0, 0, 1)
+  }
+}
+
+/** The signs: the gate to keep, the bell to ring, the ways they come by, and the way back when one gets through. */
+function drawSigns(art: GuardArt, g: Guard) {
+  if (g.phase !== 'calm' && g.phase !== 'wave') return
+  const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
+  const gx = otherGate.x, gz = otherGate.z, gy = otherGround(gx, gz)
+  const beat = 1 + Math.sin(t * (struck ? 16 : 2.4)) * (struck ? 0.22 : 0.05)
+  put(art.keep, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (struck ? beat : 1))
+  // The shield turns towards whoever walks about, so it is never seen edge on.
+  const face = Math.atan2(g.me.x - gx, g.me.z - gz), size = 1.5 * beat
+  put(art.shield, gx, gy + shieldHigh, gz, face, 0, 0, size)
+  if (g.phase === 'calm') {
+    const y = otherGround(bellAt.x, bellAt.z), wide = (art.time * 0.9) % 1
+    put(art.call, bellAt.x, y + 0.08, bellAt.z, 0, 0, 0, 0.8 + (art.reduced ? 0.4 : wide * 1.4))
+    put(art.drop, bellAt.x, y + 3.1 + Math.sin(t * 4) * 0.2, bellAt.z, t * 2, 0, 0, 1.6)
+  } else if (g.sent < g.level.waves[g.wave].size) {
+    for (let i = 0; i < g.level.ways.length; i++) {
+      const at = ways[g.level.ways[i]][1]
+      put(art.mark, at.x, otherGround(at.x, at.z) + 2.9 + Math.sin(t * 5 + i) * 0.18, at.z, t * 2, 0, 0, 1.3)
+    }
+  }
+  const dx = gx - g.me.x, dz = gz - g.me.z, far = Math.sqrt(dx * dx + dz * dz)
+  if (struck && far > 6) {
+    const x = g.me.x + dx / far * 2, z = g.me.z + dz / far * 2
+    // The same arrow as over the ways in, laid down to point there.
+    put(art.mark, x, otherGround(x, z) + 0.2, z, Math.atan2(dx, dz), -Math.PI / 2, 0, 1.5 * beat)
+  }
+}
+
 /** Whether the lights of a place are on: they blink when its lamp is bitten, and flicker while somebody lights it again. */
 export function placeBurns(g: Guard, area: number, calm: boolean): boolean {
   const { hold, warm, hurt } = g.areas[area]
@@ -214,6 +261,8 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
     drawShots(art, g)
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g, i, dt)
     drawFires(art, g)
+    drawReady(art, g)
+    drawSigns(art, g)
     drawCarried(art, g)
     for (let i = 0; i < g.drops.length; i++) {
       const drop = g.drops[i]

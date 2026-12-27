@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { callOff, canStand, createGuard, drop, keep, lampCount, lift, mostPosts, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { callOff, canStand, createGuard, restOf, drop, keep, lampCount, lift, mostPosts, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -266,6 +266,23 @@ describe('what each of them does', () => {
     putDown(calm, spot.x, spot.z, 0)
     run(calm, 30)
     expect(calm.drops.some((d) => d.on)).toBe(false)
+  })
+})
+
+describe('what the screen needs to know', () => {
+  it('when somebody has just got through the gate', () => {
+    const g = createGuard(levels[0], lent)
+    hide(g)
+    ring(g)
+    expect(g.struck).toBeGreaterThan(5)
+    while (g.lamps === 3) stepGuard(g, 1 / 30)
+    expect(g.struck).toBeLessThan(0.1)
+    run(g, 2)
+    expect(g.struck).toBeGreaterThan(1.9)
+  })
+
+  it('how long each friend needs before its next go', () => {
+    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([2.4, 3, 4, 5, 6, 5])
   })
 })
 

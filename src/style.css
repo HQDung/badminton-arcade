@@ -2874,6 +2874,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .over-atlas .city-atlas-route[data-edge] { stroke-width: 21; stroke-dasharray: none; }
 .over-atlas [data-dark] image { filter: brightness(.45) saturate(.5); }
 .arcade .city-map-pin:disabled { opacity: .35; }
+.over-atlas-keep { fill: #ef4b3a; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
 .over-atlas-friends { pointer-events: none; }
 .over-atlas-friend circle { fill: #fffaf0; stroke: #7fc06a; stroke-width: 5; }
 .over-atlas-friend[data-asleep] { opacity: .6; }

@@ -73,8 +73,29 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     made.mesh.visibility = seen
     return made
   }
+  // The shield over the gate: red with a pale heart on each face, in one piece and seen from both sides.
+  const shield: ColoredShape = { positions: [], normals: [], colors: [], indices: [] }
+  const face = (points: readonly (readonly [number, number])[], z: number, red: number, green: number, blue: number) => {
+    const first = shield.positions.length / 3, middle = [points.reduce((sum, p) => sum + p[0], 0) / points.length, points.reduce((sum, p) => sum + p[1], 0) / points.length]
+    for (const [x, y] of [middle, ...points]) {
+      shield.positions.push(x, y, z)
+      shield.normals.push(0, 1, 0)
+      shield.colors.push(red, green, blue, 1)
+    }
+    for (let i = 0; i < points.length; i++) {
+      const a = first + 1 + i, b = first + 1 + (i + 1) % points.length
+      shield.indices.push(first, a, b, first, b, a)
+    }
+  }
+  face([[0, 0.62], [0.3, 0.54], [0.55, 0.52], [0.52, 0.05], [0.36, -0.34], [0, -0.64], [-0.36, -0.34], [-0.52, 0.05], [-0.55, 0.52], [-0.3, 0.54]], 0, 0.94, 0.29, 0.23)
+  for (const z of [0.04, -0.04]) face([[0, 0.22], [0.13, 0.34], [0.28, 0.24], [0.27, 0.05], [0, -0.3], [-0.27, 0.05], [-0.28, 0.24], [-0.13, 0.34]], z, 1, 0.96, 0.92)
+  const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.11, 0.07, 0.11, undefined, 7)], most, hex)
   return {
     all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: ring('cover', '#fff4d0', mostPosts, 0.4),
+    keep: ring('keep', '#ff5a47', 1, 0.9), call: ring('call', '#ffd45c', 1, 0.9),
+    shield: layer('shield', shield, 1),
+    mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
+    pips: dot('pips', mostPosts * 12, '#ffd45c'), ready: dot('ready', mostPosts * 12, '#8fe07a'), dozing: dot('dozing', mostPosts * 12, '#8b93a3'),
     drop: glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 24, '#ffd45c'),
     free: ring('free', '#9fe08a'), taken: ring('taken', '#ff7a5c'),
     flame: glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], 3 * (ringFlames + innerFlames), '#ff8a3d'),

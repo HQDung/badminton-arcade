@@ -4,7 +4,7 @@ import type { ParkPlantId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, keep, lift, news, pick, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
-import { actAt, nearestPost, stamp } from './houseGuard.hot'
+import { actAt, leftOf, nearestPost, stamp, struckNow } from './houseGuard.hot'
 
 export type GuardAct = 'ring' | 'put' | 'lift' | 'swing' | 'table' | 'book'
 export type GuardView = {
@@ -13,6 +13,8 @@ export type GuardView = {
   carrying: ParkPlantId | null; room: boolean
   /** The places that have been taken, by their order in `areas` of otherSide.ts. */
   dark: readonly number[]
+  /** Zombies of the wave still to fall, and whether one has just got through the gate. */
+  left: number; struck: boolean
   placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
 }
 /** Where everything is at one moment, for the map. */
@@ -42,6 +44,7 @@ export function makeHouseGuard(on: HouseEvents) {
     told = now
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
+      left: leftOf(g), struck: struckNow(g),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }

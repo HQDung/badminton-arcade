@@ -254,7 +254,7 @@ export function GtaCityRadar({
               )}
               {over && fight && <PlacesToHold dark={stands?.dark} size={2.1 / scale} />}
               {over && <circle cx={bellAt.x} cy={bellAt.z} r={2.6 / scale} fill="#ffd45c" stroke="#fff" strokeWidth={1.1 / scale} />}
-              {over && <circle cx={otherGate.x} cy={otherGate.z} r={3.1 / scale} fill={placeInk.gate} stroke="#fff" strokeWidth={1.1 / scale} />}
+              {over && <path transform={`translate(${otherGate.x} ${otherGate.z}) scale(${-0.4 / scale})`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" fill="#ef4b3a" stroke="#fff" strokeWidth="2.5" />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />
               ))}

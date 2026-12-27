@@ -28,6 +28,8 @@ export const swingHits = 0.14
 export const armsLength = 1.35
 /** The circle round each friend, in metres: it sees nobody and touches nobody beyond it. The lotus only makes light. */
 const circles: Record<ParkPlantId, number> = { duaHau: 7, chomChom: 6, chuoi: 5, ot: 3, sauRieng: 1, sen: 1.2 }
+/** Seconds a friend rests between two goes. */
+export const restOf = (id: ParkPlantId, level: Level) => id === 'duaHau' ? 2.4 : id === 'ot' ? 6 : id === 'sauRieng' ? 5 : id === 'chuoi' ? 3 : id === 'chomChom' ? 4 : level.lotus
 export const reachOf = (id: ParkPlantId, hearts: 1 | 2 | 3) => circles[id] + (id === 'sauRieng' ? hearts : 0)
 
 /** What happened since `news` was last cleared, for the sounds, the sparks and the HUD. */
@@ -84,6 +86,8 @@ export type Me = {
   safe: number; mend: number; pushX: number; pushZ: number
 }
 export type Guard = {
+  // Seconds since a zombie last got through the gate.
+  struck: number
   level: Level; mates: readonly Mate[]; carrying: ParkPlantId | null; phase: Phase; wave: number; light: number; lamps: number
   // How many of the wave are out, seconds to the next one, and how many have fallen.
   sent: number; wait: number; fallen: number
@@ -116,7 +120,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     drops: many(24, (): Drop => ({ on: false, x: 0, z: 0, t: 0 })),
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0 },
-    news: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
+    news: 0, struck: 9, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) if (pick(g, id) && !putDown(g, x, z, Number.isFinite(yaw) ? yaw : 0)) drop(g)
   g.news = 0

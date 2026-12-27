@@ -1,6 +1,6 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import { areas, bedSide, insideHouse, otherSolids, ways } from '../../../otherSide'
-import { downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
+import { downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restOf, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -192,10 +192,6 @@ function stink(g: Guard, post: Post) {
   }
 }
 
-function every(post: Post) {
-  return post.id === 'duaHau' ? 2.4 : post.id === 'ot' ? 6 : post.id === 'sauRieng' ? 5 : post.id === 'chuoi' ? 3 : 4
-}
-
 function stepPosts(g: Guard, dt: number) {
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
@@ -205,7 +201,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
-      post.wait += g.level.lotus
+      post.wait += restOf(post.id, g.level)
       post.act = 0
       for (let n = 0; n < post.hearts; n++) dropAt(g, post.x + (n - (post.hearts - 1) / 2) * 0.7, post.z + 0.6)
       continue
@@ -216,7 +212,7 @@ function stepPosts(g: Guard, dt: number) {
     const foe = g.foes[found]
     post.yaw += turnTo(post.yaw, Math.atan2(post.x - foe.x, post.z - foe.z)) * (1 - Math.exp(-dt * 7))
     if (post.wait > 0) continue
-    post.wait = every(post)
+    post.wait = restOf(post.id, g.level)
     post.act = 0
     post.aimX = foe.x
     post.aimZ = foe.z
@@ -450,6 +446,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     if (last && near < 0.6) {
       foe.on = false
       g.lamps--
+      g.struck = 0
       g.news |= news.lamp
       return
     }
@@ -555,6 +552,7 @@ export function stepGuard(g: Guard, dt: number): void {
   // A page that was away comes back where it was, not a minute later.
   if (dt > 0.1) dt = 0.1
   stepMe(g, dt)
+  g.struck += dt
   if (g.phase !== 'wave') {
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) g.posts[i].act += dt
     return

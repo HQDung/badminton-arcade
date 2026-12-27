@@ -9,8 +9,8 @@ import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { fullPower, lampCount } from '../gameplay/guard'
-import { prices } from '../gameplay/levels'
+import { fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
+import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { plantPictures } from './doorPictures'
 import { Art, Hearts, Light, Stars } from './houseArt'
@@ -74,16 +74,26 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
 function Standing({ view, text }: { view: GuardView; text: Copy }) {
   return (
     <div className="house-top">
-      <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)}>
+      {view.struck && <div className="house-struck" aria-hidden="true" />}
+      <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)} data-struck={view.struck || undefined}>
+        <Shield />
         {Array.from({ length: lampCount }, (_, i) => <svg key={i} viewBox="0 0 24 28" data-on={i < view.lamps || undefined}><path d="M3 27V12a9 9 0 0 1 18 0v15Z" /></svg>)}
       </div>
       <div className="house-waves" role="img" aria-label={text.house.wave(Math.min(view.wave + 1, view.waves), view.waves)}>
+        {view.left > 0 && <b className="house-left" aria-label={text.house.left(view.left)}><ZombieMark />{view.left}</b>}
         {Array.from({ length: view.waves }, (_, i) => <i key={i} data-on={i < view.wave ? 'done' : i === view.wave && view.phase === 'wave' ? 'now' : undefined} />)}
       </div>
       <div className="house-light" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
     </div>
   )
 }
+
+const Shield = () => (
+  <svg viewBox="0 0 24 28" className="house-shield" aria-hidden="true"><path d="M12 2l10 3v9c0 6-4 10-10 12C6 24 2 20 2 14V5z" /><path data-heart d="M12 20l-5-5c-2-3 2-6 5-3 3-3 7 0 5 3z" /></svg>
+)
+const ZombieMark = () => (
+  <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
+)
 
 function Buttons({ view, text, desktop, onDo, onDrop, onPanel }: { view: GuardView; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onDrop' | 'onPanel'>) {
   const copy = text.house, pressed = useRef(false), stuck = view.act === 'put' && !view.room
@@ -117,8 +127,12 @@ function Buttons({ view, text, desktop, onDo, onDrop, onPanel }: { view: GuardVi
   )
 }
 
+const Reach = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>
+const Clock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></svg>
+
 function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: ParkPlantId) => void }) {
   const names = locale === 'vi' ? friendCopyVi : friendCopyEn
+  const copy = text.house, level = levels.find((l) => l.id === view.level) ?? levels[0], number = (n: number) => n.toLocaleString(locale)
   return (
     <div className="house-tray">
       {view.mates.map(({ id, hearts, lent }) => {
@@ -128,6 +142,10 @@ function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; loc
             <img src={plantPictures[id]} alt="" draggable={false} />
             {!lent && <Hearts count={hearts} />}
             <b>{name}</b><small>{effect}</small>
+            <span className="house-stats">
+              {id !== 'sen' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{number(reachOf(id, hearts))} m</span>}
+              <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{number(restOf(id, level))} s</span>
+            </span>
             <span className="house-light"><Light />{prices[id]}</span>
           </button>
         )

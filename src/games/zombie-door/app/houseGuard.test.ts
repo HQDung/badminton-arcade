@@ -154,6 +154,17 @@ it('tells the map who stands where, who is coming and what was taken', () => {
   expect(makeHouseGuard({ view: vi.fn(), kept: vi.fn(), happened: vi.fn() }).spots()).toEqual({ phase: 'calm', dark: [], friends: [], foes: [] })
 })
 
+it('tells the HUD how many are still to fall, and that the gate was reached', () => {
+  const { house, stand, last } = setUp(), g = house.guard!
+  stand(bellAt.x, bellAt.z + 1)
+  expect([last().left, last().struck]).toEqual([0, false])
+  house.act()
+  expect(last().left).toBe(g.level.waves[0].size)
+  g.struck = 0
+  stand(bellAt.x, bellAt.z + 1)
+  expect(last().struck).toBe(true)
+})
+
 it('the shelf opens nothing until the book is known', () => {
   const { house, stand, last } = setUp()
   house.setBook(false)

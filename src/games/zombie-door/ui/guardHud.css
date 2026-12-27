@@ -11,10 +11,23 @@
   filter: var(--w-lift);
   pointer-events: none;
 }
-.house-lamps { display: flex; gap: 5px; }
+.house-lamps { display: flex; align-items: center; gap: 5px; }
+.house-lamps svg.house-shield { width: 26px; height: 30px; fill: #ef4b3a; }
+.house-lamps svg.house-shield [data-heart] { fill: #fff6ea; }
+.house-lamps[data-struck] { animation: house-struck .35s ease-in-out infinite alternate; }
+.house-struck { position: fixed; inset: 0; box-shadow: inset 0 0 70px 14px #ef4b3acc; animation: house-struck .35s ease-in-out infinite alternate; }
+@keyframes house-struck { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .house-lamps[data-struck], .house-struck { animation: none; } }
+.house-left { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 4px; color: #fff; font: 800 18px/1 var(--w-font); }
+.house-left svg { width: 20px; height: 20px; }
+.house-left circle { fill: #e2573f; }
+.house-left path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.house-stats { display: flex; gap: 10px; font: 700 13px/1 var(--w-font); }
+.house-stats > span { display: inline-flex; align-items: center; gap: 3px; }
+.house-stats svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .house-lamps svg { width: 22px; height: 26px; fill: #1c2740aa; }
 .house-lamps svg[data-on] { fill: #ffcf7a; }
-.house-waves { display: flex; gap: 8px; }
+.house-waves { position: relative; display: flex; gap: 8px; }
 .house-waves i { width: 11px; height: 11px; border-radius: 50%; background: #ffffff66; }
 .house-waves i[data-on="done"] { background: var(--w-gold); }
 .house-waves i[data-on="now"] { background: var(--w-coral); scale: 1.4; }
