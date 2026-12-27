@@ -74,6 +74,7 @@
 .house-tray img { width: 92px; height: 92px; object-fit: contain; }
 .house-tray b { font: 800 18px/1.1 var(--w-font); }
 .house-tray small { max-width: 17em; }
+.house-tray em { font: 800 14px/1.2 var(--w-font); font-style: normal; color: #ffd45e; }
 .arcade .house-sheet .house-tray button:disabled { opacity: 1; }
 .arcade .house-sheet button[data-book] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0 auto; padding: 0 22px; border: 0; border-radius: 24px; background: rgba(255, 255, 255, 0.14); box-shadow: none; color: #fff; font: inherit; font-weight: 800; }
 .arcade .house-sheet button[data-book] svg { width: 26px; height: 26px; }

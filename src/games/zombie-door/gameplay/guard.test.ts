@@ -329,7 +329,7 @@ describe('what the screen needs to know', () => {
   })
 
   it('how long each friend needs before its next go', () => {
-    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.8, 1, 1.2, 2.6, 2, 5])
+    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.4, 0.5, 1.2, 2.6, 2, 5])
     // The smell stops them for two seconds, so it leaves them a moment to walk on: a wave always ends.
     expect(restOf('sauRieng', levels[1])).toBeGreaterThan(2)
   })

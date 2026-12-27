@@ -2,7 +2,7 @@
 // themselves, the player walks and swings, zombies come only once a level is started.
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
-import type { FighterId } from '../../../friends'
+import { chapterOfFriend, friendOf, type FighterId } from '../../../friends'
 import { areaAt, areas, brothFlood, inWater, layouts, otherGate, useMap, ways, type MapId } from '../../../otherSide'
 import { prices } from './levels'
 import { circleOf, skillOf } from './skills'
@@ -34,7 +34,10 @@ export const swingHits = 0.14
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
 /** Seconds a friend rests between two goes. */
-export const restOf = (id: FighterId, level: Level) => id === 'sen' ? level.lotus : skillOf(id).rest
+/** A friend fighting on the map it was met on: it suits the place. The lotus, which makes the light, is left out. */
+export const atHome = (id: FighterId, level: Level) => id !== 'sen' && chapterOfFriend({ id: friendOf(id) }) === level.map
+/** Those who suit the map are back twice as fast. */
+export const restOf = (id: FighterId, level: Level) => id === 'sen' ? level.lotus : skillOf(id).rest / (atHome(id, level) ? 2 : 1)
 export const reachOf = circleOf
 /** How many bites a friend takes before it nods off: the old tree and the bamboo stand in the way on purpose. */
 export const tiredAt = (post: Post) => post.id === 'plant:rung' ? 5 + post.hearts * 5 : post.id === 'plant:tre' ? 4 : 3

@@ -10,7 +10,7 @@ import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
+import { atHome, fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
@@ -161,7 +161,9 @@ function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; loc
           <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
             <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
             {!lent && <Hearts count={hearts} />}
-            <b>{name}</b><small>{effect}</small>
+            <b>{name}</b>
+            {atHome(id, level) && <em data-home>{copy.suits}</em>}
+            <small>{effect}</small>
             <span className="house-stats">
               {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
               {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>}

@@ -1,3 +1,4 @@
+import { atHome } from './guard'
 // The levels that are open so far, and who may come along to guard the house.
 import { chapterOfFriend, fighterOf, friends, heartsOf, type FighterId, type FriendsSave } from '../../../friends'
 import { skills } from './skills'
@@ -56,5 +57,6 @@ export function matesFor(save: FriendsSave, level: number): Mate[] {
     if (hearts && chapterOfFriend(friend) <= map) mates.push({ id: fighterOf(friend.id), hearts, lent: false })
   }
   for (const id of level === 1 ? lentFirst : mates.some((mate) => fighters.includes(mate.id)) ? [] : ['duaHau'] as const) if (!mates.some((mate) => mate.id === id)) mates.push({ id, hearts: 1, lent: true })
-  return mates
+  const here = levels.find((one) => one.id === level) ?? levels[0]
+  return mates.sort((a, b) => Number(atHome(b.id, here)) - Number(atHome(a.id, here)))
 }
