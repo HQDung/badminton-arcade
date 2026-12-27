@@ -47,6 +47,8 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
   // The stars of this visit are kept here, so an act played twice in a row is never paid as a first time.
   const [save, setSave] = useState(before), kept = useRef(before)
   const [seen, setSeen] = useState(nothing), [spots, setSpots] = useState<Spot[]>([]), [won, setWon] = useState(0), [failed, setFailed] = useState(false)
+  // Until the room is built the canvas has nothing to show.
+  const [built, setBuilt] = useState(false)
   const now = useRef({ onPassed, onClose, seen })
   now.current = { onPassed, onClose, seen }
   // Made once: what it needs later is told to it below.
@@ -72,7 +74,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
         },
       })
       view.current = made
-      made.ready.catch(() => setFailed(true))
+      made.ready.then(() => setBuilt(true), () => setFailed(true))
     } catch (error) {
       console.warn('The circus could not be opened.', error)
       setFailed(true)
@@ -191,6 +193,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     <section className="circus" role="dialog" aria-modal="true" aria-label={copy.name} data-place={seen.place}>
       <canvas ref={canvas} aria-label={ring && seen.act ? copy.how[seen.act] : copy.name}
         onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(event) => event.preventDefault()} />
+      {!failed && <div className="circus-curtain" data-open={built || undefined} aria-hidden="true"><i /><i /><i /></div>}
       {!failed && seen.place === 'wings' && spots.map(({ id, x, y, width, height }) => (
         <button key={id} type="button" className="circus-costume" disabled={!isOpen(save, id)} style={{ left: x, top: y, width, height }}
           aria-label={!isOpen(save, id) ? copy.closed : save.levels[id] ? `${copy.acts[id]}, ${copy.stars(save.levels[id])}` : copy.acts[id]} onClick={() => view.current?.choose(id)} />
