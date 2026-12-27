@@ -21,11 +21,13 @@ export type CircusOverlayProps = {
   mount?: typeof mountCircus
 }
 /** Acts that are led up and down as well as across. */
-const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror'])
+const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
-const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion'])
+const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion', 'bubble'])
+/** Acts where a touch the phone takes away is not the same as letting go. */
+const cancels: ReadonlySet<string> = new Set([...holding, 'giraffe'])
 /** Acts that a held arrow key leads. */
-const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves'])
+const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe'])
 const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
@@ -76,7 +78,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.input({ kind: holding.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: cancels.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -133,6 +135,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       held.add(event.code)
       if (led.has(act ?? '')) steer()
       else if (act === 'seesaw' || act === 'hoops') { if (side || high) view.current?.input({ kind: 'key', x: side, y: high }) }
+      else if (act === 'rabbits') view.current?.input({ kind: 'key', x: side, y: high })
       else if (act === 'mirror') view.current?.input({ kind: 'key', x: 0, y: high })
       else if (act === 'ostrich') view.current?.input({ kind: 'key', x: side })
       else if (act === 'hats' || act === 'spinning') view.current?.input({ kind: 'key', x: side })
@@ -180,7 +183,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const way = swiped.current === null ? 0 : across(event) - swiped.current
     swiped.current = null
     if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
-    view.current?.input({ kind: event.type === 'pointercancel' && holding.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
+    view.current?.input({ kind: event.type === 'pointercancel' && cancels.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
   }
 
   const ring = seen.place === 'ring'

@@ -40,7 +40,7 @@ async function open(save: CircusSave = { levels: {} }, more: Partial<CircusOptio
 const run = (view: CircusView, seconds: number) => { for (let i = 0; i < seconds * 60; i++) view.step(1 / 60) }
 async function enter(view: CircusView, id: ActId, last: () => Seen) {
   view.choose(id)
-  await vi.waitFor(() => expect(view.show).not.toBeNull())
+  await vi.waitFor(() => expect(view.show, id).not.toBeNull())
   run(view, 5)
   expect(last()).toMatchObject({ place: 'ring', act: id })
 }
@@ -430,6 +430,22 @@ it('hangs an eighth rack, puts on each of its acts, and shows each one its move'
     expect([...hands]).toEqual(expect.arrayContaining(lessons[id]))
     view.home(); run(view, 4)
     expect(last()).toMatchObject({ place: 'wings', night: 7 })
+  }
+  view.dispose()
+}, 60_000)
+
+it('hangs a ninth rack, puts on each of its acts, and shows each one its move', async () => {
+  const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3, hoops: 3, monkey: 3, elephant: 3, lady: 3, wheel: 3, cannon: 3, penguins: 3, seals: 3, lion: 3, strong: 3, doves: 3, mirror: 3, ostrich: 3, bubble: 3, rabbits: 3 } })
+  expect(last()).toMatchObject({ night: 8, open: 9 })
+  const lessons = { bubble: ['hold', 'release'], rabbits: ['here'], giraffe: ['here'] }
+  for (const id of ['bubble', 'rabbits', 'giraffe'] as const) {
+    await enter(view, id, last)
+    const hands = new Set<string>()
+    // The hand says to hold; holding, it says when to let go.
+    for (let i = 0; i < 500; i++) { view.step(1 / 60); hands.add(String(last().lesson)); if (id === 'bubble' && i === 100) view.input({ kind: 'down', x: 0 }) }
+    expect([...hands]).toEqual(expect.arrayContaining(lessons[id]))
+    view.home(); run(view, 4)
+    expect(last()).toMatchObject({ place: 'wings', night: 8 })
   }
   view.dispose()
 }, 60_000)

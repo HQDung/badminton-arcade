@@ -1,6 +1,6 @@
 // Which level of each act was passed, and what that pays. The grand show has no levels: its number is its stars.
 /** The nights in their order, each with its acts from left to right on the rack. */
-export const nights = [['juggling', 'plates', 'chairs'], ['rope', 'spinning', 'hats'], ['trapeze', 'silks', 'seesaw'], ['chest', 'globe', 'hoops'], ['monkey', 'elephant', 'lady'], ['wheel', 'cannon', 'penguins'], ['seals', 'lion', 'strong'], ['doves', 'mirror', 'ostrich'], ['gala']] as const
+export const nights = [['juggling', 'plates', 'chairs'], ['rope', 'spinning', 'hats'], ['trapeze', 'silks', 'seesaw'], ['chest', 'globe', 'hoops'], ['monkey', 'elephant', 'lady'], ['wheel', 'cannon', 'penguins'], ['seals', 'lion', 'strong'], ['doves', 'mirror', 'ostrich'], ['bubble', 'rabbits', 'giraffe'], ['gala']] as const
 export type ActId = typeof nights[number][number]
 export const actIds: readonly ActId[] = nights.flat()
 export type Stars = 1 | 2 | 3

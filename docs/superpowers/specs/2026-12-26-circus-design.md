@@ -132,6 +132,16 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 - **Chiếc gương bướng bỉnh**: người trong gương tự đổi mũ, mặt, áo. Chạm vào mũ, mặt hoặc áo để đổi đúng món đó cho đến khi giống hệt. Chậm thì gương cười, mũ sụp xuống mắt.
 - **Cưỡi đà điểu**: ba con chạy song song. Vùng đèn đỏ là nơi bánh kem rơi, chạm con khác để nhảy sang. Không kịp thì bánh vào mặt.
 
+### Đêm 9
+
+| Trò | Một luật | Thao tác |
+|---|---|---|
+| `bubble` — Bong bóng khổng lồ | Giữ để thổi, thả khi bóng vừa khít vòng vàng. Non quá thì bóng xẹp lại, quá vòng thì vỡ. | Giữ rồi thả |
+| `rabbits` — Thỏ trong mũ | Chạm mọi chú thỏ ló ra khỏi mũ, đừng chạm quạ. Thỏ tụt vào mà chưa chạm là hụt. | Chạm |
+| `giraffe` — Vòng cho hươu cao cổ | Giữ ở chỗ muốn vòng bay tới rồi thả; đầu hươu lắc lư nên phải ngắm đón. | Kéo ngắm rồi thả |
+
+Đồ mới: `wand`, `rabbit`, `quoit`; hươu dùng lại `huou` của safari, mũ và quạ dùng lại đồ của rạp.
+
 ### Sửa trò rương (2026-12-27)
 
 Chơi "dò nóng lạnh" khó hiểu vì chỗ đúng bị giấu. Nay ổ khóa hiện rõ trên vòng: kéo chìa vàng vào ổ và giữ. Học thì ổ đứng yên, sau đó ổ trượt, màn kết ổ trượt qua lại.

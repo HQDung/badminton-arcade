@@ -276,6 +276,35 @@ const lockKey = (): Piece[] => [
   ring(coral, 0.042, 0.016, [0, 0.265, 0], [0, 0, 0], 20),
 ]
 
+/** The bubble wand: a turned handle and a wide golden loop, its grip at y = 0. */
+const wand = (): Piece[] => [
+  bar('#8a5bc0', [[0, -0.2, 0, 0.035], [0, 0.22, 0, 0.03]], { sides: 16, ends: 0.6 }),
+  ...([-0.12, 0.02, 0.18] as const).map((y) => ring(gold, 0.036, 0.011, [0, y, 0], [0, 0, 0], 20)),
+  ring(gold, 0.15, 0.022, [0, 0.38, 0], [Math.PI / 2, 0, 0], 36),
+  pebble(coral, 0, -0.22, 0, 0.09, 0.09, 0.09),
+]
+/** A white rabbit sitting up, seen from the front: its feet at y = 0. */
+const rabbit = (): Piece[] => {
+  const fur = '#f7f4ee', skin = '#f29ab0', ink = '#2b1f2c'
+  return [
+    lathe(fur, [[0, 0], [0.13, 0.01], [0.165, 0.09], [0.15, 0.19], [0.09, 0.27], [0, 0.29]], 0, 0, 0, 32),
+    bar(fur, [[0, 0.3, 0.02, 0.06, 0.06], [0, 0.36, 0.03, 0.14, 0.125], [0, 0.44, 0.02, 0.12, 0.11], [0, 0.49, 0.01, 0.05, 0.05]], { sides: 24, ends: 0.9 }),
+    ...([-1, 1] as const).flatMap((s) => [
+      bar(fur, [[s * 0.05, 0.46, 0, 0.038, 0.028], [s * 0.085, 0.6, 0, 0.055, 0.03], [s * 0.1, 0.74, -0.01, 0.022, 0.016]], { sides: 16, ends: 0.9 }),
+      bar(skin, [[s * 0.056, 0.5, 0.028, 0.016, 0.008], [s * 0.084, 0.61, 0.028, 0.028, 0.009], [s * 0.097, 0.71, 0.01, 0.01, 0.006]], { sides: 12, ends: 0.9 }),
+      pebble(ink, s * 0.058, 0.405, 0.132, 0.036, 0.048, 0.022), pebble('#ffffff', s * 0.05, 0.417, 0.145, 0.011, 0.012, 0.008),
+      pebble(skin, s * 0.082, 0.355, 0.125, 0.04, 0.026, 0.014), pebble(fur, s * 0.075, 0.19, 0.15, 0.085, 0.12, 0.085),
+    ]),
+    pebble(skin, 0, 0.372, 0.155, 0.038, 0.028, 0.024), pebble('#ffffff', 0, 0.335, 0.145, 0.075, 0.05, 0.04),
+    ring(coral, 0.085, 0.019, [0, 0.285, 0.02], [0.1, 0, 0], 28),
+  ]
+}
+/** The ring that is thrown: thick, striped with beads. */
+const quoit = (): Piece[] => [
+  ring(coral, 0.2, 0.04, [0, 0, 0], [0, 0, 0], 40),
+  ...count(8, (i) => { const a = i / 8 * tau; return [pebble(gold, Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2, 0.095, 0.095, 0.095)] }),
+]
+
 /** A small round motorbike that rides along +x, on y = 0. */
 function motorbike(): Piece[] {
   const r = bikeWheel, base = 0.46, dark = '#33303d', wheel = (x: number) => [ring(dark, r - 0.055, 0.055, [x, r, 0], [Math.PI / 2, 0, 0], 22), ring(gold, r - 0.115, 0.014, [x, r, 0], [Math.PI / 2, 0, 0], 16), pebble(gold, x, r, 0, 0.13, 0.13, 0.15), ...count(3, (i) => { const a = i / 3 * Math.PI; return [bar('#d9cdbb', [[x - Math.cos(a) * (r - 0.1), r - Math.sin(a) * (r - 0.1), 0, 0.011], [x + Math.cos(a) * (r - 0.1), r + Math.sin(a) * (r - 0.1), 0, 0.011]], { sides: 5 })] })]
@@ -493,6 +522,9 @@ const shapes = {
   armchair: { armchair: armchair() },
   cabinet: { frame: cabinet(), door: door() },
   lock: { body: lockBody(), shackle: shackle(), key: lockKey() },
+  wand: { wand: wand() },
+  rabbit: { rabbit: rabbit() },
+  quoit: { quoit: quoit() },
   motorbike: { motorbike: motorbike() },
   hoop: { hoop: hoop() },
   rollball: { ball: rollBall() },

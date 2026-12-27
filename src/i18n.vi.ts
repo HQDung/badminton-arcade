@@ -198,7 +198,7 @@ export const vi: Copy = {
   circus: {
     name: 'Rạp Xiếc',
     enter: 'Vào rạp',
-    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng', monkey: 'Khỉ nhảy vòng sáng', elephant: 'Voi chữa cháy', lady: 'Người bay lơ lửng', wheel: 'Vòng quay bóng bay', cannon: 'Người đạn đại bác', penguins: 'Chim cánh cụt nhảy bạt', seals: 'Ban nhạc hải cẩu', lion: 'Sư tử ngủ', strong: 'Lực sĩ', doves: 'Bồ câu trong mũ', mirror: 'Chiếc gương bướng bỉnh', ostrich: 'Cưỡi đà điểu', gala: 'Đêm diễn lớn' },
+    acts: { juggling: 'Hề tung hứng', plates: 'Hứng đĩa trên xe một bánh', chairs: 'Xếp ghế', rope: 'Đi dây', spinning: 'Quay đĩa trên que', hats: 'Mũ ảo thuật', trapeze: 'Đu bay', silks: 'Múa lụa', seesaw: 'Bập bênh', chest: 'Mở khóa thoát tủ', globe: 'Mô tô lồng cầu', hoops: 'Múa vòng sáng', monkey: 'Khỉ nhảy vòng sáng', elephant: 'Voi chữa cháy', lady: 'Người bay lơ lửng', wheel: 'Vòng quay bóng bay', cannon: 'Người đạn đại bác', penguins: 'Chim cánh cụt nhảy bạt', seals: 'Ban nhạc hải cẩu', lion: 'Sư tử ngủ', strong: 'Lực sĩ', doves: 'Bồ câu trong mũ', mirror: 'Chiếc gương bướng bỉnh', ostrich: 'Cưỡi đà điểu', bubble: 'Bong bóng khổng lồ', rabbits: 'Thỏ trong mũ', giraffe: 'Vòng cho hươu cao cổ', gala: 'Đêm diễn lớn' },
     how: {
       juggling: 'Hề tung hứng. Chạm nửa trái hoặc nửa phải khi có món rơi tới tay bên đó, hoặc dùng phím mũi tên trái và phải.',
       plates: 'Hứng đĩa trên xe một bánh. Kéo ngang, hoặc giữ phím mũi tên, để chạy tới dưới từng chiếc đĩa.',
@@ -224,6 +224,9 @@ export const vi: Copy = {
       doves: 'Bồ câu trong mũ. Vuốt một nét qua hết bồ câu trắng mà không nhấc tay, tránh lũ quạ. Dùng phím mũi tên cũng được.',
       mirror: 'Chiếc gương bướng bỉnh. Chạm mũ, mặt hoặc áo cho đến khi giống hệt người trong gương: phím lên, phím cách, phím xuống.',
       ostrich: 'Cưỡi đà điểu. Chạm con khác, hoặc nhấn phím trái phải, để nhảy khỏi vùng đèn đỏ trước khi bánh rơi.',
+      bubble: 'Bong bóng khổng lồ. Giữ để thổi, thả tay khi bóng vừa khít vòng vàng. Phím cách cũng thổi được.',
+      rabbits: 'Thỏ trong mũ. Chạm mọi chú thỏ ló ra, đừng chạm quạ. Phím mũi tên chọn mũ, phím cách để chạm.',
+      giraffe: 'Vòng cho hươu cao cổ. Giữ ở chỗ muốn ném rồi thả; đầu hươu lắc lư nên phải ngắm đón. Phím mũi tên ngắm, phím cách ném.',
       gala: 'Đêm diễn lớn. Mười cú nín thở của mười trò, nối liền nhau.',
     },
     closed: 'Mở khi diễn xong màn trước',
