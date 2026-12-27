@@ -111,6 +111,8 @@ const en = {
     map: 'Map of the house',
     zombie: 'Zombie',
     left: (n: number) => `${n} zombies left`,
+    metres: (m: string) => `${m} m`,
+    seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Reaches ${m} metres`,
     rest: (s: string) => `Ready again after ${s} seconds`,
     places: { gate: 'Gate', bell: 'Bell', front: 'Front garden', west: 'Bedroom garden', east: 'Dining garden', hall: 'Hall', left: 'Bedroom', right: 'Dining room' },

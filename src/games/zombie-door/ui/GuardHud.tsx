@@ -153,8 +153,8 @@ function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; loc
             {!lent && <Hearts count={hearts} />}
             <b>{name}</b><small>{effect}</small>
             <span className="house-stats">
-              {id !== 'sen' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{number(reachOf(id, hearts))} m</span>}
-              <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{number(restOf(id, level))} s</span>
+              {id !== 'sen' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
+              <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>
             </span>
             <span className="house-light"><Light />{prices[id]}</span>
           </button>

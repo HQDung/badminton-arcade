@@ -65,6 +65,8 @@ export const vi: Copy = {
     map: 'Bản đồ khu nhà',
     zombie: 'Zombie',
     left: (n: number) => `Còn ${n} zombie`,
+    metres: (m: string) => `${m} m`,
+    seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Tầm ${m} mét`,
     rest: (s: string) => `Hồi sau ${s} giây`,
     places: { gate: 'Cổng', bell: 'Chuông', front: 'Sân trước', west: 'Vườn phòng ngủ', east: 'Vườn phòng ăn', hall: 'Sảnh', left: 'Phòng ngủ', right: 'Phòng ăn' },
