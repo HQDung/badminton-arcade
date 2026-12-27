@@ -6,11 +6,11 @@
 import { circusTent } from './circusLayout'
 import { farGate, gateArrival } from './gateLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
-import { onWharf } from './wharfLayout'
-import { concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
+import { wharfMouth } from './wharfLayout'
+import { concertBridge, concertStageAnchor } from './games/tuan-tour/layout'
 import { casiloCentre } from './casiloLayout'
 import { sheetWindow, type SheetView } from './sheetWindow'
-import { cemeteryIsland, cityArrival, cityStops, fishingSpot, route, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish' | 'gate'
   | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'casilo'>
@@ -129,13 +129,15 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151], ['rap-xiec', 151], ['casilo', street], ['fish', 436]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['rap-xiec', 151], ['casilo', street]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
 const streets: readonly Line[] = [
   [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
-  [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 215, 170, street],
+  [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 134, 170, street],
+  // The bridge to the cemetery, and the way round to the wharf.
+  [433, 436, 433, 442], [105, street, 105, 417], [10, 417, 105, 417],
 ]
 const roads: readonly Line[] = [...lanes, [498, 302, 498, 326], ...streets]
 const between = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b))
@@ -157,21 +159,12 @@ export const wayEnd = ({ id, mark }: Place): Spot => (
 
 const inCemetery = ({ x, z }: Point) => x >= cemeteryIsland.x0 && x <= cemeteryIsland.x1
   && z >= cemeteryIsland.z0 && z <= cemeteryIsland.z1
-const movedPlace = (id: PlaceId) => id === 'fish' || id === 'gate' || id === 'tuan-tour' || id === 'nghia-trang'
-const needsBridge = (point: Point) => onWharf(point) || inCemetery(point)
-  || (point.z >= concertStageLot.z0 && point.z <= concertStageLot.z1
-    && point.x >= concertStageLot.x0 && point.x <= concertStageLot.x1)
-
 // The shortest way along the streets, from a point on the sheet to a place. None
 // is drawn for a visitor already at the cemetery.
 export function streetWay(from: Spot, to: Place): Spot[] {
   const goal = wayEnd(to)
   const start = onGround(from)
   if (to.id === 'nghia-trang' && inCemetery(start)) return [from]
-  if (needsBridge(start) || movedPlace(to.id)) {
-    const path = route(start, to.id === 'nghia-trang' ? cityArrival(to.id) : placePoint(to.id), true)
-    return [from, ...path.map(onSheet)]
-  }
   return [from, ...alongRoads(nearestOn(from), nearestOn(goal)), goal]
 }
 
@@ -208,9 +201,13 @@ function turnOff({ id, mark }: Place, point: Point): Point {
   if (id === 'race') return { x: -55, z: 29.5 }
   if (id === 'nursing') return onGround({ x: 433, y: 302 })
   if (id === 'nghia-trang') return cityArrival(id)
+  // The foot of each bridge.
+  if (id === 'gate') return { x: farGate.x, z: -7.1 }
+  if (id === 'tuan-tour') return { x: 0, z: concertBridge.z0 }
+  if (id === 'fish') return wharfMouth
   const lane = lanes.find(([x, y]) => x === mark.x && y === mark.y + 13)
   const y = lane ? lane[3] : street
-  const line = id === 'fish' ? streets.find(([x0, , x1, y1]) => x0 === x1 && x0 === mark.x && y1 === y)! : streets.find(([, y0, , y1]) => y0 === y && y1 === y)!
+  const line = streets.find(([, y0, , y1]) => y0 === y && y1 === y)!
   const { x } = onSheet(point)
   return onGround({ x: between(x, line[0], line[2]), y })
 }
@@ -225,10 +222,10 @@ const placeAt = ({ x, z }: Point) => {
 // streets its way is drawn along. None for a point that is on no map, or for a few steps.
 export function streetCorners(from: Point, to: Point): Point[] {
   const goal = placeAt(to)
-  if (!goal || movedPlace(goal.id) || needsBridge(from) || Math.hypot(from.x - to.x, from.z - to.z) < 14 || (goal.id === 'court' && from.x > -18 && from.z < 20)) return []
+  if (!goal || Math.hypot(from.x - to.x, from.z - to.z) < 14 || (goal.id === 'court' && from.x > -18 && from.z < 20)) return []
   const here = onSheet(from)
   const near = onGround(nearestOn(here, streets))
-  const start = from.x >= westEnd && Math.hypot(near.x - from.x, near.z - from.z) < 4 ? near : movedPlace(nearestPlace(from).id) ? from : turnOff(nearestPlace(from), from)
+  const start = from.x >= westEnd && Math.hypot(near.x - from.x, near.z - from.z) < 4 ? near : turnOff(nearestPlace(from), from)
   const end = turnOff(goal, to)
   // The turns of the very way the map draws, from crossing to crossing.
   const turns = streetWay(here, goal).slice(1, -1).filter(({ x, y }) => (
