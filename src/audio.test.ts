@@ -95,6 +95,13 @@ it('synthesizes pass, stamp, and fail stinger chimes only when unlocked and unmu
   audio.stinger('fail')
   expect(oscStarts.mock.calls.length).toBeGreaterThan(beforeFail)
 
+  // A lamp of the house over there going out, and lit again.
+  for (const kind of ['dark', 'lit'] as const) {
+    const before = oscStarts.mock.calls.length
+    audio.stinger(kind)
+    expect(oscStarts.mock.calls.length, kind).toBeGreaterThan(before)
+  }
+
   const beforeMuted = oscStarts.mock.calls.length
   audio.setMuted(true)
   audio.stinger('pass')

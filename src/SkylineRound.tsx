@@ -1,3 +1,4 @@
+import { usePlayed } from './plays'
 import { useEffect, useRef, useState } from 'react'
 import { land, newTower, position, roundMs, wind, type Pair, type Tower } from './skyline'
 import { load, mapped, save, type Keys } from './controls'
@@ -80,6 +81,7 @@ export default function SkylineRound({
     seed = pair?.seed ?? 1
   const start = pair?.start ?? begin,
     done = pair ? pair.phase === 'result' : !solo.lives
+  usePlayed(done)
   const disabled = done || pair?.paused || pair?.dropped[seat]
   function drop() {
     const at = (pair ? clock() : Date.now()) - start

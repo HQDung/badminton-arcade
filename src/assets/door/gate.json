@@ -1,0 +1,161 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -5.159951686859131,
+      -0.18425928056240082,
+      -0.6830000281333923
+    ],
+    "max": [
+      8.87826156616211,
+      5.560999870300293,
+      1.7941279411315918
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 8426,
+  "materials": [
+    {
+      "name": "stone #5d5a5b",
+      "color": [
+        0.365,
+        0.353,
+        0.357
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stone #6a6763",
+      "color": [
+        0.416,
+        0.404,
+        0.388
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stone #625f60",
+      "color": [
+        0.384,
+        0.373,
+        0.376
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stone #827b72",
+      "color": [
+        0.51,
+        0.482,
+        0.447
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stone #716d64",
+      "color": [
+        0.443,
+        0.427,
+        0.392
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stone #77726c",
+      "color": [
+        0.467,
+        0.447,
+        0.424
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stone #8d857a",
+      "color": [
+        0.553,
+        0.522,
+        0.478
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "iron #2c2e34",
+      "color": [
+        0.173,
+        0.18,
+        0.204
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "vines #5a4a3a",
+      "color": [
+        0.353,
+        0.29,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "vines #66703c",
+      "color": [
+        0.4,
+        0.439,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "vines #7d7440",
+      "color": [
+        0.49,
+        0.455,
+        0.251
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "vines #4f5e38",
+      "color": [
+        0.31,
+        0.369,
+        0.22
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

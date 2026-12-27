@@ -5,7 +5,7 @@ import type { SafariSound } from './safariSim'
 
 export type { FishingSound }
 
-export type StingerSound = 'pass' | 'fail' | 'stamp'
+export type StingerSound = 'pass' | 'fail' | 'stamp' | 'dark' | 'lit'
 
 export type RaceSound =
   | 'countdown'
@@ -391,6 +391,18 @@ export function makeCourtAudio() {
           core.layer('tone', at, 0.42, 110.0, 42.0, 0.14, 0.008)
           core.layer('noise', at, 0.32, 950, 210, 0.075, 0.01)
           core.layer('tone', at + 0.14, 0.46, 220.0, 155.6, 0.075, 0.02)
+          break
+        // A lamp going out somewhere in the house: a breath, and two notes sinking.
+        case 'dark':
+          core.layer('noise', at, 0.4, 700, 160, 0.06, 0.03)
+          core.layer('tone', at, 0.34, 233.1, 220.0, 0.075, 0.015)
+          core.layer('tone', at + 0.2, 0.5, 174.6, 155.6, 0.075, 0.02)
+          break
+        // And lit again: a match, and the same two notes rising.
+        case 'lit':
+          core.layer('noise', at, 0.16, 3200, 900, 0.05, 0.004)
+          core.layer('tone', at + 0.06, 0.24, 349.2, 349.2, 0.065, 0.01)
+          core.layer('tone', at + 0.17, 0.42, 466.2, 468.0, 0.07, 0.012)
           break
         default: {
           const _exhaustive: never = kind

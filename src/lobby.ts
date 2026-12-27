@@ -1,3 +1,4 @@
+import { gateArrival, nearbyGate, type GateSpot } from './gateLayout'
 import { flatWorld } from './flatTone'
 import { aimRaceView, computePodiumCameraDistance, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
@@ -36,6 +37,9 @@ import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSp
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
+import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
+import type { FolkEvents } from './folkStage'
+import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
@@ -51,8 +55,17 @@ import type { EntryModule } from './entryModuleModels'
 import { tripRoute } from './streetTrip'
 import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
 import type { SafariStage } from './safariStage'
+import { otherAir } from './games/zombie-door/rendering/otherAir'
+import type { OtherStage } from './games/zombie-door/rendering/otherStage'
+import { bedSide, crossing, mapNow, onOtherSide, useMap, type MapId } from './otherSide'
+import { makePortal } from './gatePortal'
+import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
+import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
+import { postsOn, standOn, type Stood } from './games/zombie-door/save/doorSave'
+import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
+import { levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
 
@@ -65,7 +78,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onCircus?: () => void) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents, houseEvents?: HouseEvents, onCircus?: () => void) {
   flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
@@ -271,6 +284,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atJuiceCounter = false
   let atNursingHome = false
   let atCityStop: CityStop | undefined
+  let atDoor: GateSpot | null = null, doorPots: ParkPlantId[] = [], doorLit = false
+  let bittenIds: readonly string[] = [], friendsNow: FriendsSave | null = null
   let inCircus = false
   let atWheelchairRace = false
   let raceActive = false
@@ -296,6 +311,92 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let islandAsked = false
   let reachWide = 1
   let turnedAt = -Infinity
+  // The other side of the old gate, built while the visitor crosses its bridge.
+  let over: OtherStage | undefined
+  let overAsked = false
+  // The level that waits there, who stood where, and how many have been held.
+  let houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
+  // Seconds the view still turns to the street after a wave is started.
+  let streetTurn = 0
+  let racketAsked = false
+  const guardSpot = { x: 0, z: 0, yaw: 0 }
+  const house = makeHouseGuard({
+    view(view) {
+      holdRacket()
+      dirty = true
+      houseEvents?.view(view)
+    },
+    kept(kept) {
+      houseKept = standOn(houseKept, mapNow(), kept)
+      houseEvents?.kept([...houseKept])
+    },
+    happened(flags) {
+      if (flags & news.rung) {
+        streetTurn = 1.6
+      }
+      if (flags & news.knocked) stopWalking()
+      if (flags & news.woke) {
+        heading = cameraHeading = 0
+        snap = true
+      }
+      dirty = true
+      houseEvents?.happened(flags)
+    },
+  })
+  const houseMates = (level: number) => matesFor(friendsNow ?? emptyFriends(), level)
+  function layLevel(level: number) {
+    houseLevel = level
+    const next = levels[level - 1] ?? levels[0], moved = house.guard && house.guard.level.map !== next.map
+    house.start(next, houseMates(level), postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
+    // Another map: from its own first place, with the gate behind one.
+    if (moved && overThere) {
+      stopWalking()
+      placePlayer(house.guard!.me)
+    }
+    layMap()
+  }
+  /** Over there the racket is in the hand, unless the hands carry somebody. */
+  function holdRacket(goku = athlete.goku()?.active === true) {
+    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !goku
+    athlete.carry(overThere && carries)
+    if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
+    backMount.setEnabled(!inHand && !goku)
+    if (!inHand || racketAsked) return
+    racketAsked = true
+    void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
+      if (scene.isDisposed) return
+      // Prepared at the origin: this far out the loader's check of the face would drown in rounding.
+      const socket = new TransformNode('hand racket socket', scene)
+      return loadRacket(scene, socket, (recolor, glow) => {
+        socket.parent = athlete.racketMount
+        athlete.replaceRacket(recolor, glow)
+        athlete.setGripColor(gripColor)
+        dirty = true
+      })
+    }).catch(reportArchitectureError)
+  }
+  /** One frame of the fight, before the walker moves. */
+  function stepHouse() {
+    if (!open || !overThere || !over) return
+    guardSpot.x = player.position.x
+    guardSpot.z = player.position.z
+    guardSpot.yaw = player.rotation.y
+    house.step(frameDt, guardSpot)
+    const g = house.guard
+    if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z) {
+      player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
+      player.rotation.y = guardSpot.yaw
+      frame()
+    }
+    const swung = (g?.me.swing ?? 9) / 0.36
+    athlete.swing(swung < 1 ? swung : -1)
+    if (swung < 1.4) dirty = true
+    if (streetTurn > 0) {
+      streetTurn -= frameDt
+      cameraHeading -= Math.atan2(Math.sin(cameraHeading), Math.cos(cameraHeading)) * (1 - Math.exp(-frameDt * 3.2))
+      frame()
+    }
+  }
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -436,7 +537,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const warmed = new Promise<void>((resolve) => { warm = resolve })
   const walkwayReady = warmed.then(() => import('./walkway')).then(async ({ buildWalkway }) => {
     if (disposed) return
-    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged, neonModeFromQuery(query.get('neon')) !== 'off')
+    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged, neonModeFromQuery(query.get('neon')) !== 'off', folkEvents, parkEvents)
     built.setLite(lite)
     built.setEffects(effects)
     built.setUnderwaterQuality(raceQuality)
@@ -445,6 +546,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
+    built.gateThings.setPots(doorPots)
+    built.gate.setLit(doorLit)
+    built.folk.show(bittenIds)
+    if (friendsNow) built.park.setFriends(friendsNow)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
     await waitForScene(scene)
     if (disposed) return
@@ -557,6 +662,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
+    // The flood after a lost level is a film: the player only watches.
+    const film = walkway?.folk.movie
+    if (film?.on) {
+      const [ex, ey, ez] = film.eye, lx = film.look[0] - ex, ly = film.look[1] - ey, lz = film.look[2] - ez
+      camera.position.set(ex, ey, ez)
+      camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
+    }
     // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
       const hud = walkway?.raceHud()
@@ -665,6 +777,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       atCityStop = nearCity
       onCityStop?.(nearCity ?? null)
     }
+    const nearDoor = inside ? null : nearbyGate(player.position)
+    if (nearDoor !== atDoor) {
+      atDoor = nearDoor
+      onDoorSpot?.(nearDoor)
+    }
     const nowInCircus = !inside && insideCircus(player.position)
     if (nowInCircus !== inCircus) {
       inCircus = nowInCircus
@@ -725,7 +842,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     playerShadow.setEnabled(true)
   }
 
+  // Somewhere picked on the map of the other world is run to; a zombie picked there is run after.
+  const mapDash = 3.5
+  let dash = 1, hunted = -1, huntedAt = 0
+  function chase(now: number) {
+    const foe = house.foe(hunted)
+    if (!foe || Math.hypot(foe.x - player.position.x, foe.z - player.position.z) < 1.5) { stopWalking(); return }
+    if (now - huntedAt < 400) return
+    huntedAt = now
+    walk.waypoints = route(player.position, { x: foe.x, z: foe.z }, open)
+    marker.position.set(foe.x, walkSurfaceY(foe.x, foe.z) + 0.03, foe.z)
+  }
+
   function move(x: number, z: number, waypoints?: Point[]) {
+    dash = 1
+    hunted = -1
     const riding = island?.safari.visitor.car
     fishingRoute = false
     endTrip()
@@ -754,8 +885,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
+  /** A tap on somebody bitten throws a fruit at them; on the plant at hand it does what its button would. */
+  function throwAt(x: number, y: number) {
+    const folk = walkway?.folk
+    if (!folk || folk.movie.on) return false
+    const viewMatrix = camera.getViewMatrix(), projection = camera.getProjectionMatrix()
+    const far = Vector3.Unproject(vector(x, y, 1), 1, 1, identity, viewMatrix, projection)
+    const ray = far.subtractInPlace(camera.position), id = folk.at(camera.position, ray)
+    return (id !== null && folk.throwFruit(id)) || walkway!.park.touch(camera.position, ray)
+  }
+
   function tap(x: number, y: number) {
     skipIntro()
+    if (throwAt(x, y)) return
     // Poking a ghost takes nothing from the controls: the click still walks there.
     walkway?.cemetery.tap(x, y)
     const viewMatrix = camera.getViewMatrix()
@@ -810,6 +952,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     followTrip = false
     turnRate = 0
     turnedAt = performance.now()
+    streetTurn = 0
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -1077,20 +1220,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return true
   }
 
+  // Milliseconds of the next frames for something built on the way there: a share of what a
+  // frame takes on this device, so slow ones get there in time too, and more when it is urgent.
+  const slices = (urgent: () => boolean) => async () => {
+    const asked = performance.now()
+    await new Promise((resolve) => { window.setTimeout(resolve, 12) })
+    if (disposed || scene.isDisposed) return null
+    return clamp((performance.now() - asked) * (urgent() ? 1.5 : 0.5), 6, 60)
+  }
   // Gets the island ready long before anyone can run there: as soon as the city
   // stands, a few milliseconds in each frame, then its shaders and its models.
   function askIsland() {
     if (islandAsked || !walkway || disposed || scene.isDisposed) return
     islandAsked = true
     const { oceanMat } = walkway
-    // A share of what a frame takes on this device, so slow ones get there in time too,
-    // and more of it once the visitor is on the way.
-    const pause = async () => {
-      const asked = performance.now()
-      await new Promise((resolve) => { window.setTimeout(resolve, 12) })
-      if (disposed || scene.isDisposed) return null
-      return clamp((performance.now() - asked) * (player.position.x < -40 ? 1.5 : 0.5), 6, 60)
-    }
+    const pause = slices(() => player.position.x < -40)
     void import('./safariStage').then(async ({ raiseSafariStage }) => {
       const stage = await raiseSafariStage([scene, paint, oceanMat, architectureChanged], pause)
       if (!stage) return
@@ -1115,7 +1259,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // car or a tumble has taken them.
   function stepIsland(riding: boolean, now: number) {
     const { x } = player.position
-    if (!open || !walkway) return
+    if (!open || !walkway || overThere) return
     if (x < -70) askIsland()
     if (!island) return
     const { safari } = island
@@ -1153,6 +1297,110 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const share = clamp((-70 - player.position.x) / 60, 0, 1)
     walkway.followSky(camera.position.x, camera.position.z, share * share * (3 - 2 * share), island.on > 0.995)
   }
+  const air = otherAir(scene, camera, lighting)
+  let overThere = false
+  let gateNear = false
+  const portal = makePortal(scene, geometry, camera, player, (world) => {
+    air.turn(world === 1)
+    if (world) return air.light()
+    gloomApplied = -1
+    applyCemeteryGloom(0)
+  })
+  const mapOf = (level: number): MapId => (levels[level - 1] ?? levels[0]).map
+  /** Puts the map of the level that waits, or that is being held, beyond the gate. */
+  function layMap() {
+    const map = overThere && house.guard ? house.guard.level.map : mapOf(houseLevel)
+    useMap(map)
+    if (!over?.has(map)) return
+    over.lay(map)
+    air.of(map)
+    dirty = true
+  }
+  /** The next map too, so that whoever holds the last level of one walks straight on. */
+  function askMaps() {
+    if (!over) return
+    for (const map of [mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
+  }
+  function askOver() {
+    if (overAsked || !walkway || disposed || scene.isDisposed) return
+    overAsked = true
+    void import('./games/zombie-door/rendering/otherStage').then(async ({ raiseOtherStage }) => {
+      const stage = await raiseOtherStage(scene, geometry, slices(() => true), mapOf(houseLevel))
+      if (!stage) return
+      await stage.warm()
+      stage.setHeld(houseHeld)
+      over = stage
+      layMap()
+      askMaps()
+    }).catch((error) => {
+      window.setTimeout(() => { overAsked = false }, 5000)
+      reportArchitectureError(error)
+    })
+  }
+  /** After every step on foot: through the arch into the other world, or back. The gate holds until that world stands. */
+  function crossOver(x: number, z: number) {
+    const { position } = player, out = crossing({ x, z }, position)
+    if (!out) return
+    if (out.side === 'other' && !over?.has(mapOf(houseLevel))) {
+      position.x = x
+      position.z = z
+      return
+    }
+    position.x = out.x
+    position.z = out.z
+    walk.waypoints.length = 0
+    marker.setEnabled(false)
+    // The eye comes through after the walker, so nothing about it jumps.
+    portal.state.crossed = true
+    keepSide()
+  }
+  /** Which world the walker stands in, however they got there. */
+  function keepSide() {
+    const there = onOtherSide(player.position.x)
+    if (there === overThere) return
+    overThere = there
+    if (there) {
+      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel)
+      house.enter()
+    } else {
+      house.leave()
+      streetTurn = 0
+      athlete.swing(-1)
+      haunted.rotation.x = 0
+    }
+    holdRacket()
+    walkway?.followSky(camera.position.x, camera.position.z, 0, false)
+    dirty = true
+  }
+  /** After the camera has taken its place: which world is round the arch, and which shows in it. */
+  function stepGate() {
+    const near = nearGate(player.position)
+    if (near && !gateNear) portal.ready(!lite)
+    gateNear = near
+    if (!over) portal.state.crossed = false
+    stepPortal(portal.state, camera.position, player.position, frameDt)
+    const { shown, wash, lag } = portal.state
+    if (!over) portal.state.open = 0
+    over?.setEnabled(overThere || near)
+    if (wash || lag) dirty = true
+    if (air.on === (shown === 1)) return
+    air.set(shown === 1)
+    gloomApplied = -1
+    dirty = true
+  }
+  function stepOver(now: number) {
+    const { x, z } = player.position
+    keepSide()
+    if (z < -2 && x > -62 && x < -30 || overThere) askOver()
+    if (!over || !overThere) return
+    over.show(house.guard)
+    over.setReduced(lite || reduceShipMotion)
+    if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
+    // Knocked over backwards, until they wake in bed.
+    const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
+    haunted.rotation.x = lie * Math.PI / 2
+    haunted.position.y += lie * 0.16
+  }
   let islandLit = false
   const islandSky = new Color3(0.85, 0.93, 1)
   const islandGround = new Color3(0.86, 0.76, 0.6)
@@ -1180,8 +1428,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     Color3.LerpToRef(groundBaseColor, islandGround, day, lighting.ambient.groundColor)
     Color3.LerpToRef(rimBaseColor, islandSun, day, lighting.rim.diffuse)
   }
+  // The other world is wide and there is no time to stroll: there one runs.
+  const overRun = 2.2
   // Longer strides on the island, and a run when something is after the visitor.
   function pace() {
+    if (onOtherSide(player.position.x)) return overRun
     if (!island) return 1
     return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
   }
@@ -1196,10 +1447,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       Number(keys.has('KeyS') || keys.has('ArrowDown'))
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
-    const direct = keyboard || stick
+    stepHouse()
+    const direct = (keyboard || stick) && !house.down()
+    if (direct) streetTurn = 0
     const riding = rideAlong()
-    if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
+    const filming = walkway?.folk.movie.on === true
+    if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
+    if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
+    if (player.isEnabled(false) === filming) player.setEnabled(!filming)
+    if (filming) frame(now)
+    else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
+      if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
       let traveled: number
+      const { x: fromX, z: fromZ } = player.position
       if (direct) {
         endTrip()
         fishingRoute = false
@@ -1222,10 +1482,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
-        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, Math.max(finishTrip ? 4 : 1, pace()))
+        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, Math.max(finishTrip ? 4 : 1, pace(), dash))
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
+      crossOver(fromX, fromZ)
       player.position.y = walkSurfaceY(player.position.x, player.position.z)
       walkUpdatedAt = now
       distance += traveled
@@ -1278,10 +1539,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     stepIsland(riding, now)
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
+    if (open) {
+      stepOver(now)
+      stepGate()
+    }
     applyIslandLight()
-    if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
+    if (air.on) air.light()
+    else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Whatever stands between the camera and the walker turns see-through.
-    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive, frameDt)) dirty = true
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1343,7 +1609,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
     dirty = false
-    scene.render()
+    portal.fit()
+    drawPortal(portal)
     requestVisibleArchitecture()
     return true
   }
@@ -1358,6 +1625,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function stopWalking() {
+    dash = 1
+    hunted = -1
     localMoving = false
     endTrip()
     keys.clear()
@@ -1389,6 +1658,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return
     }
     skipIntro()
+    // A trip picked over there starts back at the gate.
+    if (onOtherSide(player.position.x) && !onOtherSide(target.x)) {
+      const facing = player.rotation.y
+      placePlayer(gateArrival)
+      player.rotation.y = heading = facing
+      keepSide()
+    }
+    // Loaded on the way, so that it shows in the arch as soon as one gets there.
+    if (target.x === gateArrival.x && target.z === gateArrival.z) askOver()
     // On foot along the streets, just as the map shows it.
     move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
     if (!walk.waypoints.length) return finish(false)
@@ -1417,7 +1695,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     localLook = encodeAppearance(appearance)
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
-    backMount.setEnabled(athlete.goku()?.active !== true)
+    holdRacket()
     showWalker()
     dirty = true
   }
@@ -1464,6 +1742,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // If the plot is under its dusk right now, tint the new fog, not the old.
     walkway?.rebaseCemeteryFog()
     island?.rebase()
+    air.rebase()
     architecture.setFloodlightGlow(nightLevel)
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
@@ -1544,6 +1823,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   if (import.meta.env.DEV) {
     (globalThis as unknown as { __lobbyCam?: unknown }).__lobbyCam = {
       scene,
+      folk: () => walkway?.folk,
+      park: () => walkway?.park,
+      house: () => house,
       go(x: number, z: number, yaw: number, zoomTo = zoom, pitch = look) {
         introSkipped = true
         followTrip = false
@@ -1569,8 +1851,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
     // Auto-walk to a map place; false when no route exists.
-    walkToCity(x: number, z: number) {
+    walkToCity(x: number, z: number, foe?: number) {
       move(x, z)
+      dash = mapDash
+      hunted = foe ?? -1
+      huntedAt = performance.now()
       return walk.waypoints.length > 0
     },
     setShipMotion(value: boolean) {
@@ -1581,7 +1866,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, leaveCircus, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
     setGoku(active: boolean) {
       athlete.setGoku(active)
-      backMount.setEnabled(!active)
+      holdRacket(active)
       showWalker()
       dirty = true
     },
@@ -1675,6 +1960,95 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.setCoinListener(fn)
     },
     cemetery: () => walkway?.cemetery,
+    setFriends(save: FriendsSave) {
+      friendsNow = save
+      house.setBook(save.open)
+      walkway?.park.setFriends(save)
+      doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
+      walkway?.gateThings.setPots(doorPots)
+      dirty = true
+    },
+    /** Who is a zombie now, after a lost level. */
+    setBitten(ids: readonly string[]) {
+      bittenIds = ids
+      if (!walkway?.folk.movie.on) walkway?.folk.show(ids)
+      dirty = true
+    },
+    /** The flood: `done` runs when the film is over. */
+    playFlood(ids: readonly string[], done: () => void, still: readonly string[] = []) {
+      bittenIds = [...still, ...ids]
+      if (!walkway) return done()
+      const back = () => {
+        dirty = snap = true
+        done()
+      }
+      walkway.folk.play(ids, back, still)
+      dirty = true
+    },
+    skipFlood() {
+      walkway?.folk.skip()
+      // Back behind the player at once, who may well stand still.
+      snap = true
+      dirty = true
+      frame()
+    },
+    throwFruit() { return walkway?.folk.throwFruit() ?? false },
+    throwAt,
+    actPark() { walkway?.park.act() },
+    setDoorLit(on: boolean) {
+      doorLit = on
+      walkway?.gate.setLit(on)
+      dirty = true
+    },
+    /** Which level waits in the other world, who stood where, and how many are held. */
+    setHouse(level: number, kept: readonly Stood[], held: number) {
+      houseLevel = level
+      houseKept = kept
+      houseHeld = held
+      over?.setHeld(held)
+      askMaps()
+      layMap()
+      dirty = true
+    },
+    /** Lost: back in the city, in front of the gate. */
+    leaveHouse() {
+      if (!onOtherSide(player.position.x)) return
+      placePlayer(gateArrival)
+      keepSide()
+      walkPose(0, false)
+      detectLocation()
+      frame()
+      dirty = true
+    },
+    /** To try a level again: straight to the bed. */
+    enterHouse(level: number) {
+      askOver()
+      if (!over?.has(mapOf(level))) return false
+      houseLevel = level
+      layMap()
+      placePlayer(bedSide)
+      keepSide()
+      walkPose(0, false)
+      detectLocation()
+      frame()
+      return dirty = true
+    },
+    /** Lays this level out now, for the visitor who is over there. */
+    startLevel(level: number) {
+      const map = mapOf(level), lay = () => {
+        layLevel(level)
+        dirty = true
+      }
+      if (!over || over.has(map)) return lay()
+      // Asked for before its map stands: all at once now, a moment's wait.
+      void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
+    },
+    guardDo: (): GuardAct | null => house.act(),
+    guardPick: (id: ParkPlantId) => house.pick(id),
+    guardDrop: () => house.drop(),
+    guardStart: () => house.begin(),
+    houseSpots: () => house.spots(),
+    setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
       raceAudioFn = fn

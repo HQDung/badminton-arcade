@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { boardFor, count, size, validHistory, winning } from './five'
+import { usePlayed } from './plays'
 import { load, mapped, save, type Keys } from './controls'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 
@@ -16,6 +17,7 @@ export default function FiveBoard({ keys, text = copyFor[defaultLocale] }: { key
     win = winning(board, last)
   const end = !!win.length || history.length === count,
     turn = history.length % 2
+  usePlayed(end)
   const ai = level !== '' && level !== 'Practice' && turn !== side && !end
   const saved = load<unknown>('five.v1', [])
   function start(mode: string, moves: number[] = []) {

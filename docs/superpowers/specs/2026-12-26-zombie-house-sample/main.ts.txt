@@ -1,0 +1,675 @@
+// The approved-to-be sample of the walkable other side. Throwaway: nothing of it is loaded by the game.
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { Engine } from '@babylonjs/core/Engines/engine'
+import '@babylonjs/core/Engines/Extensions/engine.renderTarget'
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
+import '@babylonjs/core/Meshes/instancedMesh'
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { Scene } from '@babylonjs/core/scene'
+import '@babylonjs/loaders/glTF'
+import { ghostGroups, ghostModels, ghostSpread } from '../../../../src/cemeteryGhostParts'
+import { cemeteryModelUrls } from '../../../../src/cemeteryModels'
+import { spiritGroups, spiritModels } from '../../../../src/cemeterySpiritParts'
+import { cottage, parkBench, streetLamp } from '../../../../src/cityShapes'
+import { doorShapes, plantPieces, zombieJoints } from '../../../../src/doorShapes'
+import { flatWorld } from '../../../../src/flatTone'
+import { friendPictures } from '../../../../src/friendPictures'
+import { makeGeometry } from '../../../../src/geometry'
+import { angler, dockCrane } from '../../../../src/itemShapes'
+import { flagstone, placed, slabData } from '../../../../src/roundShapes'
+import { groupShapes, safariModelUrls } from '../../../../src/safariModels'
+import { groupsOf } from '../../../../src/safariParts'
+import { bendTrunk, trunkLinks, writeFan, writeTrunk } from '../../../../src/safariSpray.hot'
+import { hipRoof, roundTree } from '../../../../src/sceneryShapes'
+import * as K from './kit'
+
+const canvas = document.querySelector('canvas')!
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false, adaptToDeviceRatio: false })
+const sharp = Math.min(2, devicePixelRatio || 1)
+engine.setHardwareScalingLevel(1 / sharp)
+flatWorld()
+const scene = new Scene(engine)
+scene.useRightHandedSystem = true
+const camera = new FreeCamera('eye', new Vector3(0, 5, 5), scene)
+camera.minZ = 0.2
+camera.maxZ = 420
+const sun = new DirectionalLight('sun', new Vector3(0.55, -1, -0.5), scene), sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene)
+const g = makeGeometry(scene), white = g.paint('sample', '#ffffff'), clear = Math.PI * 2
+const { rand } = K
+
+// --- the two worlds: the city's shore in its own coordinates, the other side 400 m away ---
+const far = 400
+const shore = new TransformNode('shore', scene), other = new TransformNode('other side', scene)
+const looks = {
+  city: { light: [1.02, 1, 1], air: '#f0b98a', thick: 0.0045 },
+  other: { light: [0.5, 0.66, 0.78], air: '#476f70', thick: 0.021 },
+}
+let side: 'city' | 'other' = 'city'
+function air(which: 'city' | 'other') {
+  const { light, air: hex, thick } = looks[which], L = new Color3(light[0] * 1.79, light[1] * 1.38, light[2] * 1.1)
+  sun.diffuse = L.scale(0.6)
+  sky.diffuse = L.scale(0.4)
+  scene.fogMode = Scene.FOGMODE_EXP2
+  scene.fogColor = Color3.FromHexString(hex)
+  scene.fogDensity = thick
+  scene.clearColor = Color4.FromColor3(scene.fogColor, 1)
+  shore.setEnabled(which === 'city')
+  other.setEnabled(which === 'other')
+}
+const paints: Record<string, StandardMaterial> = {}
+const lit = (hex: string) => paints[hex] ??= g.paint('lit ' + hex, hex, 1)
+type Thing = { meshes: Mesh[]; box: readonly number[]; seen: number; roof?: boolean }
+const things: Thing[] = []
+// The house fades as one when the camera floats over it.
+const home: Mesh[] = []
+let building = false, homeSeen = 1
+function put(root: TransformNode, pieces: readonly K.P[], x = 0, y = 0, z = 0, yaw = 0, size = 1, box?: readonly number[]) {
+  const mesh = g.item('still', pieces, x, y, z, white)
+  mesh.rotation.y = yaw
+  mesh.scaling.setAll(size)
+  mesh.parent = root
+  mesh.isPickable = false
+  if (building) home.push(mesh)
+  if (box) things.push({ meshes: [mesh], box, seen: 1 })
+  return mesh
+}
+const glow = (root: TransformNode, pieces: readonly K.P[], hex: string, x = 0, y = 0, z = 0, yaw = 0) => {
+  const mesh = put(root, pieces.map((p) => ({ ...p, hex: '#ffffff' })), x, y, z, yaw)
+  mesh.material = lit(hex)
+  return mesh
+}
+function soft(name: string, hex: string, alpha: number) {
+  const tex = new DynamicTexture(name, 128, scene, false), c = tex.getContext() as CanvasRenderingContext2D, r = c.createRadialGradient(64, 64, 2, 64, 64, 63)
+  r.addColorStop(0, hex + 'ff'); r.addColorStop(0.45, hex + '77'); r.addColorStop(1, hex + '00')
+  c.clearRect(0, 0, 128, 128); c.fillStyle = r; c.fillRect(0, 0, 128, 128); tex.update(); tex.hasAlpha = true
+  const m = new StandardMaterial(name, scene)
+  m.disableLighting = true; m.emissiveTexture = tex; m.opacityTexture = tex; m.alpha = alpha; m.fogEnabled = false; m.zOffset = -2
+  return m
+}
+const warm = soft('warm pool', '#ffb765', 0.62), blob = soft('blob', '#0d1220', 0.5)
+function pool(root: TransformNode, x: number, z: number, size: number, y = 0.035, material = warm) {
+  const m = CreateGround('pool', { width: size, height: size }, scene)
+  m.position.set(x, y, z); m.material = material; m.parent = root; m.isPickable = false
+  return m
+}
+function dome(root: TransformNode, x: number, z: number, stops: [number, string][], extra?: (c: CanvasRenderingContext2D) => void) {
+  const tex = new DynamicTexture('sky', { width: 1024, height: 512 }, scene, false), c = tex.getContext() as CanvasRenderingContext2D, grad = c.createLinearGradient(0, 0, 0, 512)
+  for (const [at, hex] of stops) grad.addColorStop(at, hex)
+  c.fillStyle = grad; c.fillRect(0, 0, 1024, 512); extra?.(c); tex.update()
+  const m = new StandardMaterial('sky', scene)
+  m.disableLighting = true; m.emissiveTexture = tex; m.backFaceCulling = false; m.fogEnabled = false
+  const ball = CreateSphere('sky', { diameter: 360, segments: 24 }, scene)
+  ball.position.set(x, -6, z); ball.material = m; ball.parent = root; ball.isPickable = false
+}
+const slab = (root: TransformNode, hex: string, x0: number, x1: number, z0: number, z1: number, y: number, thick = 0.4) => put(root, [{ hex, shape: placed(slabData([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [x - (x0 + x1) / 2, z - (z0 + z1) / 2]) as [number, number][], thick, 0.02), 0, 0, 0) }], (x0 + x1) / 2, y - thick, (z0 + z1) / 2)
+const paving = (x0: number, x1: number, z0: number, z1: number, hexes: string[], step = 1.15, gaps = 0): K.P[] => {
+  const out: K.P[] = []
+  for (let x = x0 + step / 2, i = 0; x < x1; x += step, i++) for (let z = z0 + step / 2, j = 0; z < z1; z += step, j++) {
+    const s = i * 31 + j * 7
+    if (rand(s + 5) < gaps) continue
+    out.push({ hex: hexes[Math.floor(rand(s) * hexes.length)], shape: placed(slabData(flagstone(step * 0.95, step * 0.95, s), 0.05, 0.02), x + (j % 2 ? step * 0.22 : 0), 0, z) })
+  }
+  return out
+}
+
+// --- what cannot be walked through ---
+type Box = readonly [x0: number, x1: number, z0: number, z1: number]
+const solids: Record<'city' | 'other', Box[]> = { city: [], other: [] }
+const ground: Record<'city' | 'other', Box[]> = {
+  city: [[-60, -36, -9.2, 7], [-48.5, -45.5, -27, -9], [-53.8, -40.2, -36.4, -26]],
+  other: [[far - 27, far + 27, -47, -0.3], [far - 5, far + 5, -1, 3]],
+}
+
+// === the city's shore ===
+const gateAt = { x: -47, z: -31.5 }
+{
+  dome(shore, -47, -20, [[0, '#4a4f86'], [0.26, '#a5669b'], [0.4, '#f08a72'], [0.49, '#ffc27a'], [0.53, '#ffd79a'], [1, '#e79a78']], (c) => {
+    for (let i = 0; i < 46; i++) { const x = rand(i) * 1024, y = 120 + rand(i * 3) * 105, w = 40 + rand(i * 5) * 110, h = c.createRadialGradient(0, 0, 1, 0, 0, w); c.save(); c.translate(x, y); c.scale(1, 0.075); h.addColorStop(0, y > 190 ? '#fff0c8aa' : '#ffb49699'); h.addColorStop(1, '#ffb49600'); c.fillStyle = h; c.fillRect(-w, -w, w * 2, w * 2); c.restore() }
+  })
+  const sea = CreateGround('sea', { width: 340, height: 340, subdivisions: 1 }, scene)
+  sea.position.set(-47, -1.5, -20); sea.material = g.paint('sea water', '#3f8f9c'); sea.parent = shore
+  const glints: K.P[] = Array.from({ length: 170 }, (_, i) => ({ hex: ['#6fb7bb', '#8fd0c6', '#ffd9a8'][i % 3], shape: placed(slabData(flagstone(0.7 + rand(i) * 1.8, 0.1 + rand(i + 3) * 0.12, i), 0.01, 0.004), -47 + (rand(i * 3) - 0.5) * 120, -1.48, -46 + (rand(i * 5) - 0.5) * 70) }))
+  put(shore, glints)
+  slab(shore, '#b7a58c', -95, -34, -10, 24, 0, 2.2)
+  put(shore, paving(-62, -35, -9.6, 8, ['#cbb99c', '#bda98c', '#d6c5a9', '#c3b093'], 1.25))
+  put(shore, cottage(7.2, 7, '#f1c9a0', '#b05a45'), -51.5, 0, 14, Math.PI); put(shore, cottage(6.4, 7, '#b9d3c2', '#5c7a8a'), -41.8, 0, 14, Math.PI)
+  for (const [x, z] of [[-58, 4], [-37, 3], [-66, 0], [-76, 6]]) put(shore, roundTree(), x, 0, z, x, 1.15, [x - 1, 0, z - 1, x + 1, 4.5, z + 1])
+  put(shore, parkBench(1.6), -54.5, 0, -7.2, Math.PI); solids.city.push([-55.4, -53.6, -7.6, -6.8])
+  for (const x of [-60, -56, -52, -42, -38]) put(shore, K.ropeRail(4), x + (x === -52 ? -0.1 : 0) + 0, 0, -9.7, Math.PI / 2)
+  // The fishing wharf, where it is today.
+  put(shore, K.deck(4.4, 7, 3), -71, 0, -12.5); put(shore, K.deck(24, 11.5, 9), -71, 0, -21.8); put(shore, K.deck(3.4, 9, 30), -71, 0, -32)
+  for (const s of [-1, 1]) put(shore, K.ropeRail(11), -71 + s * 11.8, 0, -21.8)
+  put(shore, dockCrane(), -78, 0, -20, 0.6, 1.7); put(shore, angler('#e0584d'), -72, 0.0, -35, Math.PI, 1); put(shore, angler('#3d8bfd', 1), -65, 0, -26, 2.7, 1)
+  // The new bridge, and the deck the gate stands on.
+  put(shore, K.deck(3.3, 17.2, 50), gateAt.x, 0.02, -17.8); put(shore, K.deck(14, 10.4, 80), gateAt.x, 0.02, -31.4)
+  for (const s of [-1, 1]) {
+    put(shore, K.ropeRail(16.4), gateAt.x + s * 1.62, 0, -17.9); put(shore, K.ropeRail(9.8), gateAt.x + s * 6.9, 0, -31.4); put(shore, K.ropeRail(5), gateAt.x + s * 4.3, 0, -26.4, Math.PI / 2)
+    for (const z of [-11, -25.6]) { put(shore, K.oldLamp(), gateAt.x + s * 1.95, 0, z, -s * Math.PI / 2); glow(shore, K.oldLampLight(), '#ffd98a', gateAt.x + s * 1.95, 0, z, -s * Math.PI / 2) }
+  }
+  put(shore, K.ropeRail(13.8), gateAt.x, 0, -36.5, Math.PI / 2)
+  put(shore, K.shelf(), gateAt.x + 5.4, 0, -33.6, -0.5, 0.72); solids.city.push([gateAt.x + 4.7, gateAt.x + 6.1, -34.1, -33.1])
+  for (const [i, id] of (['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen'] as const).entries()) put(shore, plantPieces(id, true), gateAt.x + (i % 2 ? 5.6 : -5.6), 0, -27.2 - Math.floor(i / 2) * 1.3, i % 2 ? -0.6 : 0.6, 0.6)
+}
+const big = 1.28, gateBox = (x: number, z: number) => [x - 3.4, 0, z - 0.9, x + 3.4, 7, z + 0.9]
+function raiseGate(root: TransformNode, x: number, z: number, on: 'city' | 'other') {
+  put(root, K.gate(), x, 0.03, z, 0, big, gateBox(x, z))
+  glow(root, K.gateLights(), '#ffcf7a', x, 0.03, z).scaling.setAll(big)
+  put(root, paving(-3.1, 3.1, -1.5, 2.6, ['#6f6a66', '#7d766f', '#625f60'], 0.86), x, 0.03, z)
+  pool(root, x, z + 1.4, 7, 0.1)
+  for (const s of [-1, 1]) solids[on].push([x + s * 2.6 - 0.8, x + s * 2.6 + 0.8, z - 0.78, z + 0.78], [Math.min(x + s * 3.3, x + s * 6.2), Math.max(x + s * 3.3, x + s * 6.2), z - 0.42, z + 0.42], [x + s * 2.25 - 0.16, x + s * 2.25 + 0.16, z + 0.7, z + 2.3])
+}
+raiseGate(shore, gateAt.x, gateAt.z, 'city')
+raiseGate(other, far, 0, 'other')
+
+// === the other side: the gate at z 0, the back yard, the house, the front yard, the street ===
+const lampLit: Mesh[] = []
+const house = { x0: far - 6.4, x1: far + 6.4, z0: -19, z1: -9 }, doorW = 1.9, inner = { z: -13.6, x: far + 2.6 }
+{
+  dome(other, far, -20, [[0, '#0e1628'], [0.24, '#182a3c'], [0.4, '#2b4c58'], [0.49, '#476f70'], [1, '#476f70']], (c) => {
+    c.fillStyle = '#d9e6d2'
+    for (let i = 0; i < 160; i++) { c.globalAlpha = 0.25 + rand(i) * 0.5; c.fillRect(rand(i * 2) * 1024, rand(i * 3) * 190, 1.6, 1.6) }
+    c.globalAlpha = 1
+    for (const [x, y] of [[256, 170], [768, 176]]) { const h = c.createRadialGradient(x, y, 4, x, y, 90); h.addColorStop(0, '#dfeacb66'); h.addColorStop(1, '#dfeacb00'); c.fillStyle = h; c.fillRect(x - 90, y - 90, 180, 180); c.fillStyle = '#e9efd2'; c.beginPath(); c.arc(x, y, 13, 0, clear); c.fill() }
+    c.fillStyle = '#e9efd2';
+  })
+  slab(other, '#4d5a4c', far - 90, far + 90, -120, 40, 0, 0.6)
+  put(other, paving(far - 27, far + 27, -38, -31.4, ['#6b7072', '#5f6568', '#767a79', '#565d61'], 1.3, 0.06)); put(other, paving(far - 2.2, far + 2.2, -50, -38.4, ['#6b7072', '#5f6568', '#767a79'], 1.3, 0.12))
+  put(other, paving(far - 1.7, far + 1.7, -30.6, -22.4, ['#8a8275', '#7b7468', '#958c7d'], 0.95, 0.04)); put(other, paving(far - 1.6, far + 1.6, -8.9, -1.4, ['#8a8275', '#7b7468', '#958c7d'], 0.95, 0.04))
+  for (const s of [-1, 1]) put(other, paving(Math.min(far + s * 7, far + s * 21), Math.max(far + s * 7, far + s * 21), -15.4, -12.8, ['#7b7468', '#6f6a62', '#8a8275'], 1.05, 0.2))
+  const stand = (pieces: K.P[], box: Box, tall = K.wallHigh, block = true) => { put(other, pieces, 0, 0, 0, 0, 1, [box[0], 0, box[2], box[1], tall, box[3]]); if (block) solids.other.push(box) }
+  // The house: walls in parts, so that only what is in the way turns see-through.
+  const front = { at: far, w: doorW, y0: 0, y1: 2.45 }, pane = (at: number) => ({ at, w: 1.24, y0: 1.14, y1: 2.3 }), t = 0.12
+  const lineX = (z: number, holes: Parameters<typeof K.wall>[4], x0 = house.x0, x1 = house.x1) => {
+    const doors = (holes ?? []).filter((h) => h.y0 < 0.2)
+    let from = x0
+    for (const edge of [...doors.map((d) => [d.at - d.w / 2, d.at + d.w / 2]), [x1, x1]]) { solids.other.push([from, edge[0], z - t, z + t]); from = edge[1] }
+    put(other, K.wall('x', x0, x1, z, holes), 0, 0, 0, 0, 1, [x0, 0, z - t, x1, K.wallHigh, z + t])
+  }
+  building = true
+  lineX(house.z1, [front, pane(far - 4), pane(far + 4)]); lineX(house.z0, [front, pane(far - 4), pane(far + 4)]); lineX(inner.z, [{ ...front, at: inner.x }])
+  for (const x of [house.x0, house.x1]) stand(K.wall('z', house.z0, house.z1, x, [pane(-16.4), pane(-11.4)]), [x - t, x + t, house.z0, house.z1])
+  const lamp = [far - 4, far + 4]
+  for (const x of lamp) for (const z of [house.z0, house.z1]) { lampLit.push(glow(other, K.windowGlass('x', x, z), '#ffc877')); put(other, K.windowBars('x', x, z)) }
+  for (const x of [house.x0, house.x1]) for (const z of [-16.4, -11.4]) { lampLit.push(glow(other, K.windowGlass('z', z, x), '#ffc877')); put(other, K.windowBars('z', z, x)) }
+  put(other, K.boards(far + 4, house.z0 - 0.17, 4))
+  building = false
+  put(other, Array.from({ length: 26 }, (_, i) => [0, 1, 2].map((k) => { const cut = [-6.4, -2.4 + rand(i) * 1.6, 2 + rand(i + 9) * 1.8, 6.4]; return K.plateOf(['#8a5f45', '#94694c', '#7d553d', '#875c42'][Math.floor(rand(i * 3 + k) * 4)], (cut[k] + cut[k + 1]) / 2, 0.03, house.z0 - far * 0 + (i + 0.5) * 10 / 26, cut[k + 1] - cut[k] - 0.02, 0.05, 10 / 26 - 0.018) })).flat(), far)
+  slab(other, '#6b4a38', house.x0, house.x1, house.z0, house.z1, 0.03, 0.2)
+  const roof = put(other, hipRoof(14.4, 11.7, 2.5, '#7d4a40'), far, 3.27, -14)
+  things.push({ meshes: [roof], box: [house.x0 - 0.8, 3.2, house.z0 - 0.8, house.x1 + 0.8, 5.9, house.z1 + 0.8], seen: 1, roof: true })
+  const ceiling = put(other, [K.plateOf('#e9d6ac', 0, 3.2, 0, 12.7, 0.08, 9.9), ...[-3, 0, 3].map((z) => K.plateOf('#8a6a50', 0, 3.12, z, 12.7, 0.12, 0.13))], far, 0, -14)
+  things.push({ meshes: [ceiling], box: [house.x0, 3.05, house.z0, house.x1, 3.25, house.z1], seen: 1, roof: true })
+  // The porch with its bell.
+  put(other, K.deck(8, 2.6, 7), far, 0.12, -20.4); put(other, [K.plateOf('#6e4a3c', 0, 2.95, 0, 8.6, 0.12, 3.1), ...[-3.8, 3.8].map((x) => K.barOf('#5b4334', [[x, 0, -1.2, 0.09], [x, 2.92, -1.2, 0.08]])), ...[-1, 1].map((s) => K.plateOf('#5b4334', s * 2.7, 0.62, -1.25, 2.1, 0.08, 0.08))], far, 0.1, -20.4, 0, 1, [far - 4.3, 2.85, -22, far + 4.3, 3.2, -18.9])
+  things[things.length - 1].roof = true
+  for (const x of [-3.8, 3.8]) solids.other.push([far + x - 0.12, far + x + 0.12, -21.75, -21.5])
+  building = true
+  put(other, K.bell(), far + 1.75, 2.0, -21.5, 0, 1.15); put(other, [K.barOf('#2c2e34', [[0, 0.5, 0, 0.012], [0, 0.98, 0, 0.012]])], far + 1.75, 2.0, -21.5)
+  building = false
+  // Inside.
+  const furnish = (pieces: K.P[], x: number, z: number, yaw: number, hx: number, hz: number, y = 0.05) => { put(other, pieces, x, y, z, yaw); solids.other.push([x - hx, x + hx, z - hz, z + hz]) }
+  furnish(K.bed(), far - 4.9, -11.0, 0, 0.85, 1.2, 0.05); furnish(K.mapTable(), far - 3.6, -16.4, 0, 0.95, 0.6); furnish(K.shelf(), far + 5.9, -16.4, -Math.PI / 2, 0.25, 0.8); put(other, K.rug(), far - 0.2, 0.05, -16.3); put(other, K.rug(), far - 1.6, 0.05, -11.3, 0, 0.8)
+  for (const [x, z] of [[far - 3.6, -16.4], [far + 2.8, -16.2], [far - 2.6, -11.2], [far + 3.4, -11.2]]) { glow(other, [K.spunOf('#ffffff', [[0, 0], [0.13, 0.02], [0.16, 0.12], [0.1, 0.24], [0, 0.25]], 0, 0, 0)], '#ffdf9e', x, 2.62, z); pool(other, x, z, 7.4, 0.085) }
+  // The garden wall with three ways in.
+  const fence = (x: number, z: number, long: number, turned: boolean, seed: number) => { put(other, K.gardenWall(long, seed), x, 0, z, turned ? Math.PI / 2 : 0, 1, turned ? [x - 0.25, 0, z - long / 2, x + 0.25, 1.05, z + long / 2] : [x - long / 2, 0, z - 0.25, x + long / 2, 1.05, z + 0.25]); solids.other.push(turned ? [x - 0.22, x + 0.22, z - long / 2, z + long / 2] : [x - long / 2, x + long / 2, z - 0.22, z + 0.22]) }
+  for (const s of [-1, 1]) { fence(far + s * 8, -28, 11.6, false, s + 2); fence(far + s * 13.8, -21.7, 12.6, true, s + 9); fence(far + s * 13.8, -6.1, 13, true, s + 14); fence(far + s * 9.4, 0.1, 9, false, s + 21) }
+  for (const [x, z, yaw] of [[-2.9, -27.4, 0], [2.9, -27.4, 0], [-13.2, -16.2, 1.57], [13.2, -16.2, -1.57], [-4.2, -5.2, 0.6], [4.2, -5.2, -0.6]]) { put(other, K.oldLamp(), far + x, 0, z, yaw); lampLit.push(glow(other, K.oldLampLight(), '#ffd98a', far + x, 0, z, yaw)); pool(other, far + x + Math.sin(yaw) * 0.4, z + 0.4, 9) ; solids.other.push([far + x - 0.2, far + x + 0.2, z - 0.2, z + 0.2]) }
+  for (const [x, z] of [[-4, -20.6], [4, -20.6], [-4, -7.6], [4, -7.6], [-7.8, -14], [7.8, -14]]) pool(other, far + x, z, 6)
+  // The deserted street.
+  const ruin = (x: number, z: number, yaw: number, wallHex: string, roofHex: string) => { const [a, b] = Math.abs(Math.sin(yaw)) > 0.5 ? [3.7, 4] : [4, 3.7]; put(other, cottage(7.2, 6.6, wallHex, roofHex, '#3a3336', '#4a4544', '#26343c'), x, 0, z, yaw, 1, [x - a, 0, z - b, x + a, 5, z + b]); solids.other.push([x - a, x + a, z - b, z + b]) }
+  ruin(far - 8, -44.5, Math.PI, '#8d8f86', '#59494a'); ruin(far + 8, -44.5, Math.PI, '#7d8a88', '#4f4c55'); ruin(far - 18.5, -44.8, Math.PI, '#94877a', '#5a4a44'); ruin(far + 18.6, -44.8, Math.PI, '#86907f', '#54505a')
+  ruin(far - 24.5, -23.5, Math.PI / 2, '#84878c', '#4f4a50'); ruin(far + 24.5, -23.5, -Math.PI / 2, '#8f867c', '#584a48'); ruin(far - 24.5, -4.5, Math.PI / 2, '#8a8f84', '#54474a'); ruin(far + 24.5, -4.5, -Math.PI / 2, '#7f8890', '#4c4a55')
+  for (const [i, [x, z]] of ([[-11, -24.5], [11.4, -24], [-10.6, -4], [10.8, -4.6], [-20, -38.8], [20, -28.6], [-4.4, -39.4]] as const).entries()) { put(other, K.deadTree(i * 3 + 1, 4 + rand(i) * 1.6), far + x, 0, z, i, 1, [far + x - 0.8, 0, z - 0.8, far + x + 0.8, 4.6, z + 0.8]); solids.other.push([far + x - 0.3, far + x + 0.3, z - 0.3, z + 0.3]) }
+  for (const [i, [x, z, yaw]] of ([[-5.5, -58, 2.9], [6.5, -60, 3.4], [-17, -59, 3.1], [18, -58, 3], [-34, -36, 1.5], [34, -36, -1.6], [-36, -14, 1.6], [36, -12, -1.5], [-14, 14, 0.2], [2, 18, 0], [16, 14, -0.2]] as const).entries()) put(other, cottage(7, 6.6 + rand(i) * 2, '#5f7272', '#3f4a50', '#2f3a3e', '#46585a', '#22343a'), far + x, 0, z, yaw, 1.1 + rand(i) * 0.4)
+  for (const [x, z, lean, yaw] of [[-8, -31, 0.16, 0], [12, -31, -0.1, 0], [-15, -38.8, 0.3, 3]]) { const l = put(other, streetLamp('#3a4246', '#4b4a48'), far + x, 0, z, yaw); l.rotation.z = lean; solids.other.push([far + x - 0.2, far + x + 0.2, z - 0.2, z + 0.2]) }
+  const fallen = put(other, parkBench(1.6), far - 13, 0.42, -32, 0.5); fallen.rotation.x = 1.45
+  const weeds: K.P[] = Array.from({ length: 210 }, (_, i) => { const x = (rand(i * 7) - 0.5) * 52, z = -48 * rand(i * 11); return K.barOf(['#66753f', '#52623c', '#7d8450'][i % 3], [[x, 0, z, 0.03, 0.012], [x + 0.05, 0.16, z, 0.024, 0.01], [x + (rand(i) - 0.5) * 0.3, 0.26 + rand(i * 2) * 0.2, z + 0.1, 0.004, 0.004]]) }).filter((_, i) => { const x = (rand(i * 7) - 0.5) * 52, z = -48 * rand(i * 11); return !(Math.abs(x) < 6.7 && z < -8.7 && z > -22) && !(Math.abs(x) < 1.9) && !(z < -30 && z > -37.6) })
+  put(other, weeds, far)
+}
+
+// --- the picture in the arch: the other world, taken once from where one would step out ---
+const archViews: { plane: Mesh; z: number; front: number }[] = []
+function archPicture(root: TransformNode, x: number, z: number, yaw: number, of: 'city' | 'other', eye: Vector3, at: Vector3) {
+  const pic = new RenderTargetTexture('through the arch', { width: 512, height: 736 }, scene, false), cam = new FreeCamera('through', eye, scene)
+  cam.setTarget(at); cam.fov = 0.98; cam.minZ = 0.2; cam.maxZ = 420
+  pic.activeCamera = cam; pic.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE
+  const m = new StandardMaterial('arch view', scene); m.disableLighting = true; m.emissiveTexture = pic; m.fogEnabled = false; m.emissiveColor = new Color3(0, 0, 0); m.backFaceCulling = false
+  const plane = g.shaped('arch view', x, 0.05, z, K.archView(), m); plane.rotation.y = yaw; plane.scaling.setAll(big); plane.parent = root; plane.isPickable = false
+  archViews.push({ plane, z, front: Math.cos(yaw) > 0 ? 1 : -1 })
+  return () => { const was = side; air(of); plane.setEnabled(false); const main = scene.activeCamera; scene.activeCamera = cam; pic.renderList = (of === 'city' ? shore : other).getChildMeshes().filter((m) => m !== plane && m.name !== 'arch view'); pic.clearColor = scene.clearColor; pic.render(false); scene.activeCamera = main; plane.setEnabled(true); air(was) }
+}
+const takePictures = [
+  archPicture(shore, gateAt.x, gateAt.z - 0.1, 0, 'other', new Vector3(far, 2.1, 1), new Vector3(far, 2.35, -12)),
+  archPicture(other, far, 0.1, Math.PI, 'city', new Vector3(gateAt.x, 2.1, gateAt.z + 0.5), new Vector3(gateAt.x, 2.3, 0)),
+]
+scene.customRenderTargets = []
+
+// --- people ---
+type Limbs = Record<'body' | 'head' | 'armL' | 'armR' | 'legL' | 'legR', AbstractMesh>
+const heroRoot = new TransformNode('me', scene), heroTilt = new TransformNode('me tilt', scene); heroTilt.parent = heroRoot
+const me = Object.fromEntries(Object.entries(K.hero()).map(([part, pieces]) => { const m = g.item('people me', pieces, ...(K.heroJoints[part as 'body'] as unknown as [number, number, number]), g.paint('people me', '#ffffff')); m.parent = heroTilt; return [part, m] })) as unknown as Limbs
+const shadeUnder = (root: TransformNode, size: number) => { const m = pool(root, 0, 0, size, 0.055, blob); return m }
+shadeUnder(heroRoot, 1.3)
+const zombiePaint = g.paint('people zombie', '#ffffff')
+const zombieKinds = (['zombie', 'zombie-toc'] as const).map((id) => Object.fromEntries(Object.entries(doorShapes[id]).map(([part, pieces]) => { const m = g.item('people zombie', pieces as K.P[], 0, -50, 0, zombiePaint); m.setEnabled(false); return [part, m] })) as Record<string, Mesh>)
+type Zombie = { root: TransformNode; parts: Record<string, AbstractMesh>; x: number; z: number; yaw: number; hp: number; way: [number, number][]; step: number; bite: number; pushX: number; pushZ: number; slow: number; scared: number; gone: number; phase: number; hurt: number }
+const zombies: Zombie[] = []
+const ways: [number, number][][] = [
+  [[0, -41], [0, -36], [0, -28.4], [0, -23], [0, -20], [0, -17.6], [2.6, -14.8], [2.6, -12.4], [0, -10.2], [0, -7.4], [0, -0.2]],
+  [[-23.5, -33.6], [-19.5, -33], [-19, -14.2], [-13.6, -14.1], [-9.6, -12.4], [-8.6, -7.4], [-2.4, -5.2], [0, -2.6], [0, -0.2]],
+  [[23.5, -33.6], [19.5, -33], [19, -14.2], [13.6, -14.1], [9.6, -12.4], [8.6, -7.4], [2.4, -5.2], [0, -2.6], [0, -0.2]],
+]
+function rise(lane: number, late: number) {
+  const kind = zombieKinds[zombies.length % 2], root = new TransformNode('zombie', scene), parts: Record<string, AbstractMesh> = {}
+  for (const [part, from] of Object.entries(kind)) { const copy = from.createInstance('zombie'), [x, y, z] = zombieJoints[part as 'body']; copy.position.set(x, y, z); copy.parent = root; copy.isPickable = false; parts[part] = copy }
+  shadeUnder(root, 1.2)
+  const way = ways[lane].map(([x, z]): [number, number] => [far + x + (rand(late * 9 + x) - 0.5) * 0.8, z])
+  zombies.push({ root, parts, x: way[0][0], z: way[0][1] - late, yaw: 0, hp: 3, way, step: 1, bite: 0, pushX: 0, pushZ: 0, slow: 0, scared: 0, gone: 0, phase: rand(late) * 6, hurt: 0 })
+}
+
+// --- friends ---
+type Kind = { id: string; name: string; does: string; pic: string; cost: number; range: number; every: number; act: 'throw' | 'burst' | 'fire' | 'light' | 'leap' | 'spray' | 'scare'; shot?: readonly K.P[]; hurt: number; push?: number; slow?: number; make(): Promise<TransformNode> | TransformNode }
+type Friend = { kind: Kind; root: TransformNode; x: number; z: number; yaw: number; wait: number; act: number; target: Zombie | null; tired: number }
+const wrap = (name: string, meshes: AbstractMesh[]) => { const root = new TransformNode(name, scene); for (const m of meshes) { m.parent = root; m.isPickable = false } return root }
+const plant = (id: 'duaHau' | 'ot' | 'sauRieng' | 'chuoi' | 'chomChom' | 'sen') => () => wrap(id, [g.item('friend', plantPieces(id, true), 0, 0, 0, white)])
+const animal = (id: 'ho' | 'khi' | 'voi', size: number) => async () => {
+  const groups = groupsOf(id), asset = await LoadAssetContainerAsync(safariModelUrls[id], scene, { pluginExtension: '.glb' }), meshes: Mesh[] = [], coat = g.paint('animals friend', '#ffffff')
+  groupShapes(asset, groups).forEach((shape, i) => {
+    const lay = () => { const m = g.shaped('animals friend', 0, 0, 0, { positions: [...shape.positions], normals: [...shape.normals], indices: [...shape.indices], uvs: [] }, coat); m.setVerticesData('color', (shape as unknown as { colors: number[] }).colors); meshes.push(m); return m }
+    if (groups[i] !== 'trunk' && groups[i] !== 'fan') return void lay()
+    const links = groups[i] === 'trunk' ? trunkLinks : 1, at = new Float32Array(16 * links)
+    if (links > 1) { bendTrunk(0, 0, 0, 0, 1, 0.12, 0); writeTrunk(at, 0, 0, 1) } else writeFan(at, 0, 0, 0, 0, 0, 1, 1)
+    for (let n = 0; n < links; n++) lay().bakeTransformIntoVertices(Matrix.FromArray(at, n * 16))
+  })
+  const root = wrap(id, meshes); root.scaling.setAll(size); return root
+}
+const ghost = (id: 'bong' | 'den', size: number) => async () => {
+  const asset = await LoadAssetContainerAsync(cemeteryModelUrls[id], scene, { pluginExtension: '.glb' }); asset.addAllToScene()
+  const groups: readonly string[] = id === 'bong' ? spiritGroups : ghostGroups, colors = (id === 'bong' ? spiritModels.bong : ghostModels.den).colors as Record<string, string>
+  const holder = new TransformNode(id, scene)
+  for (const mesh of asset.meshes) {
+    const [group, colour] = mesh.material?.name.split(' ') ?? []
+    if (!group) continue
+    mesh.position.x = -groups.indexOf(group) * ghostSpread
+    mesh.setEnabled(!['disguise', 'tongue', 'mouth', 'mouthtop'].includes(group))
+    mesh.material = g.paint(`${id} ${colour}`, colors[colour], ['eye', 'glow', 'faint', 'ember', 'lamp'].includes(colour) ? 1 : 0.3)
+  }
+  for (const r of asset.rootNodes) r.parent = holder
+  holder.scaling.setAll(size); return holder
+}
+const fruit = (id: 'duaHau' | 'sauRieng' | 'chuoi' | 'chomChom') => doorShapes[id].fruit
+const pictures = friendPictures as Record<string, string>
+const kinds: Kind[] = [
+  { id: 'duaHau', name: 'Dưa hấu', does: 'Ném dưa, trúng cả nhóm', pic: pictures['plant:duaHau'], cost: 50, range: 8, every: 1.9, act: 'throw', shot: fruit('duaHau'), hurt: 1, make: plant('duaHau') },
+  { id: 'ot', name: 'Ớt', does: 'Phun lửa một đường', pic: pictures['plant:ot'], cost: 75, range: 6.5, every: 3.2, act: 'fire', hurt: 2, make: plant('ot') },
+  { id: 'sauRieng', name: 'Sầu riêng', does: 'Bung gai quanh mình', pic: pictures['plant:sauRieng'], cost: 75, range: 3.6, every: 2.6, act: 'burst', hurt: 1, push: 1.4, make: plant('sauRieng') },
+  { id: 'chuoi', name: 'Chuối', does: 'Bay đi, đẩy lùi', pic: pictures['plant:chuoi'], cost: 25, range: 7, every: 2.3, act: 'throw', shot: fruit('chuoi'), hurt: 0.5, push: 2, make: plant('chuoi') },
+  { id: 'chomChom', name: 'Chôm chôm', does: 'Lông dính, đi chậm', pic: pictures['plant:chomChom'], cost: 50, range: 7.5, every: 1.7, act: 'throw', shot: fruit('chomChom'), hurt: 0.6, slow: 2.6, make: plant('chomChom') },
+  { id: 'sen', name: 'Sen', does: 'Nở ra ánh sáng', pic: pictures['plant:sen'], cost: 25, range: 2.5, every: 7, act: 'light', hurt: 0, make: plant('sen') },
+  { id: 'ho', name: 'Hổ', does: 'Nhảy vồ rồi về chỗ', pic: pictures['animal:ho'], cost: 100, range: 7, every: 2.4, act: 'leap', hurt: 2, push: 1, make: animal('ho', 0.85) },
+  { id: 'khi', name: 'Khỉ', does: 'Nhảy nhanh, đánh liền', pic: pictures['animal:khi'], cost: 50, range: 5, every: 1.2, act: 'leap', hurt: 0.7, make: animal('khi', 0.85) },
+  { id: 'voi', name: 'Voi', does: 'Phun nước đẩy cả đám', pic: pictures['animal:voi'], cost: 100, range: 7, every: 2.8, act: 'spray', hurt: 0.7, push: 2.6, make: animal('voi', 0.62) },
+  { id: 'den', name: 'Ma đèn', does: 'Hù zombie chạy ngược', pic: pictures['ghost:den'], cost: 50, range: 6.5, every: 4, act: 'scare', hurt: 0, make: ghost('den', 1) },
+]
+const friends: Friend[] = []
+
+// --- things that fly, burst and lie about ---
+type Shot = { mesh: Mesh; t: number; long: number; x0: number; y0: number; z0: number; target: Zombie | null; x1: number; z1: number; from: Friend; spin: number }
+const shots: Shot[] = []
+type Bit = { mesh: AbstractMesh; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; long: number }
+const bits: Bit[] = []
+const bitOf: Record<string, Mesh> = {}
+function scatter(x: number, y: number, z: number, hex: string, n: number, speed = 2.4, size = 0.13, long = 0.7) {
+  const from = bitOf[hex] ??= (() => { const m = g.item('bit', [K.pebbleOf('#ffffff', 0, 0, 0, 1, 0.4, 0.7)], 0, -60, 0, lit(hex)); m.setEnabled(false); return m })()
+  for (let i = 0; i < n && bits.length < 160; i++) { const a = Math.random() * clear, m = from.createInstance('bit'); m.scaling.setAll(size * (0.7 + Math.random() * 0.7)); m.rotation.set(a, a * 2, a); bits.push({ mesh: m, x, y, z, vx: Math.cos(a) * speed * Math.random(), vy: 1 + Math.random() * 2.6, vz: Math.sin(a) * speed * Math.random(), t: 0, long: long * (0.7 + Math.random() * 0.6) }) }
+}
+const drops: { mesh: Mesh; x: number; z: number; t: number }[] = []
+function dropLight(x: number, z: number) { const mesh = g.item('drop', [K.spunOf('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], x, 0.5, z, lit('#ffd45c')); drops.push({ mesh, x, z, t: 0 }) }
+
+// --- the player's state ---
+const state = { x: gateAt.x, z: -7, yaw: 0, heading: 0, walk: 0, moving: 0, swing: 9, power: 3, down: 0, light: 300, lamps: 3, wave: 0, fighting: false, queue: [] as { at: number; lane: number }[], clock: 0, mend: 0, turn: 0, over: '' as '' | 'won' | 'lost' }
+const waves = [[0, 0, 1, 2], [0, 1, 2, 0, 1, 2, 0], [0, 1, 2, 0, 0, 1, 2, 1, 2, 0]]
+let carry: { friend: Friend; ring: Mesh; reach: Mesh; old: { x: number; z: number } | null } | null = null
+const bellAt = { x: far + 1.75, z: -21.5 }, bedAt = { x: far - 3.4, z: -11 }
+const within = (b: Box, x: number, z: number, r = 0) => x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r
+const free = (x: number, z: number, r = 0.3) => ground[side].some((b) => within(b, x, z, -r * 0.4)) && !solids[side].some((b) => within(b, x, z, r))
+const indoors = () => side === 'other' && within([house.x0, house.x1, house.z0, house.z1], state.x, state.z)
+const nearBell = () => side === 'other' && Math.hypot(state.x - bellAt.x, state.z - bellAt.z) < 2.3
+const ahead = () => ({ x: state.x - Math.sin(state.yaw) * 1.35, z: state.z - Math.cos(state.yaw) * 1.35 })
+const canStand = (x: number, z: number) => side === 'other' && free(x, z, 0.42) && within([far - 21, far + 21, -36, -1.6], x, z) && !friends.some((f) => f !== carry?.friend && Math.hypot(f.x - x, f.z - z) < 1.2)
+const nearFriend = () => friends.find((f) => Math.hypot(f.x - state.x, f.z - state.z) < 1.5) ?? null
+const place = (f: Friend, x: number, z: number, yaw: number) => { f.x = x; f.z = z; f.yaw = yaw; f.root.position.set(x, within([house.x0, house.x1, house.z0 - 2.8, house.z1], x, z) ? 0.08 : 0.02, z); f.root.rotation.y = yaw }
+const see = (root: TransformNode, v: number) => { for (const m of root.getChildMeshes()) if (m.name !== 'pool') m.visibility = v }
+const ringOf = (r: number) => { const m = g.item('ring', [K.ringOf('#ffffff', r)], 0, 0.1, 0, lit('#9fe08a')); m.visibility = 0.8; return m }
+async function pick(id: string) {
+  if (carry) letGo()
+  const kind = kinds.find((k) => k.id === id)!
+  if (friends.some((f) => f.kind === kind) || state.light < kind.cost) return
+  const root = await kind.make()
+  shadeUnder(root, 1.7 / root.scaling.x)
+  const friend: Friend = { kind, root, x: 0, z: 0, yaw: 0, wait: 1, act: 9, target: null, tired: 0 }
+  state.light -= kind.cost
+  hold(friend, null)
+}
+function hold(friend: Friend, old: { x: number; z: number } | null) {
+  carry = { friend, ring: ringOf(0.62), reach: ringOf(friend.kind.range), old }
+  carry.reach.visibility = 0.35
+  see(friend.root, 0.6)
+  draw()
+}
+function letGo() {
+  if (!carry) return
+  const { friend, ring, reach } = carry
+  state.light += friend.kind.cost
+  friend.root.dispose(); ring.dispose(); reach.dispose()
+  const i = friends.indexOf(friend); if (i >= 0) friends.splice(i, 1)
+  carry = null; draw()
+}
+function putDown() {
+  if (!carry) return
+  const { friend, ring, reach } = carry, { x, z } = ahead()
+  if (!canStand(x, z)) return
+  place(friend, x, z, state.yaw + Math.PI)
+  see(friend.root, 1)
+  if (!friends.includes(friend)) friends.push(friend)
+  ring.dispose(); reach.dispose()
+  scatter(x, 0.2, z, '#ffd45c', 10)
+  carry = null; draw()
+}
+function hit(z: Zombie, hurt: number, fromX: number, fromZ: number, push = 0, slow = 0) {
+  if (z.gone) return
+  z.hp -= hurt; z.hurt = 0.25
+  if (slow) z.slow = slow
+  const dx = z.x - fromX, dz = z.z - fromZ, d = Math.hypot(dx, dz) || 1
+  z.pushX += dx / d * push * 5; z.pushZ += dz / d * push * 5
+  scatter(z.x, 1.3, z.z, '#8fae4a', 4)
+  if (z.hp <= 0) { z.gone = 0.001; scatter(z.x, 1.2, z.z, '#8fae4a', 14, 3); scatter(z.x, 1.2, z.z, '#c9d98a', 8, 2.4); if (Math.random() < 0.7) dropLight(z.x, z.z) }
+}
+function swing() { if (state.swing < 0.42 || state.down) return; state.swing = 0 }
+function ring() {
+  if (state.fighting || state.over) return
+  const list = waves[state.wave]
+  state.fighting = true; state.clock = 0; state.turn = 1.6
+  state.queue = list.map((lane, i) => ({ at: 0.6 + i * 1.7, lane }))
+  scatter(bellAt.x, 2.2, bellAt.z, '#ffd45c', 14)
+  if (carry) letGo()
+  draw()
+}
+
+// --- a step of the world ---
+const keys = new Set<string>(), stick = { x: 0, y: 0 }
+function walk(dt: number) {
+  if (state.down) return
+  let mx = stick.x + Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')), my = stick.y + Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'))
+  const push = Math.min(1, Math.hypot(mx, my))
+  state.moving += ((push > 0.08 ? push : 0) - state.moving) * (1 - Math.exp(-dt * 12))
+  if (push < 0.08) {
+    // The bell has rung: look out at the street they come from.
+    if (state.turn > 0) { state.turn -= dt; const q = 1 - Math.exp(-dt * 4); state.heading -= Math.atan2(Math.sin(state.heading), Math.cos(state.heading)) * q; state.yaw -= Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * q }
+    return
+  }
+  state.turn = 0
+  const long = Math.hypot(mx, my); mx /= long; my /= long
+  const s = Math.sin(state.heading), c = Math.cos(state.heading), dx = -s * my + c * mx, dz = -c * my - s * mx, want = Math.atan2(-dx, -dz)
+  const turn = Math.atan2(Math.sin(want - state.yaw), Math.cos(want - state.yaw))
+  state.yaw += turn * (1 - Math.exp(-dt * 11))
+  // The camera comes round behind the walker, softly, except when walking toward it.
+  if (my > -0.45) { const swing = Math.atan2(Math.sin(want - state.heading), Math.cos(want - state.heading)); state.heading += swing * (1 - Math.exp(-dt * 1.25)) }
+  const speed = 4.1 * push * dt, before = state.z
+  if (free(state.x + dx * speed, state.z)) state.x += dx * speed
+  if (free(state.x, state.z + dz * speed)) state.z += dz * speed
+  state.walk += speed * 2.5
+  // Through the arch: the ground goes on, the world does not.
+  if (side === 'city' && Math.abs(state.x - gateAt.x) < 1.5 && before > gateAt.z && state.z <= gateAt.z) cross('other', far - gateAt.x, -gateAt.z)
+  else if (side === 'other' && Math.abs(state.x - far) < 1.5 && before < 0 && state.z >= -0.32) cross('city', gateAt.x - far, gateAt.z + 0.5)
+}
+function cross(to: 'city' | 'other', dx: number, dz: number) {
+  if (state.fighting) return
+  if (carry) letGo()
+  state.x += dx; state.z += dz + (to === 'other' ? -0.45 : 0.3)
+  side = to; air(to)
+  camera.position.x += dx; camera.position.z += dz
+  draw(); flash()
+}
+const eye = { reach: 1, height: 4.4 }
+function look(dt: number, snap = false) {
+  const inside = indoors(), zoom = 6.8, pitch = 0.48, back = zoom * Math.cos(pitch), k = snap ? 1 : 1 - Math.exp(-dt * 5)
+  let room = back
+  const s0 = Math.sin(state.heading), c0 = Math.cos(state.heading)
+  if (inside) { const wallX = s0 > 0 ? (house.x1 - 0.35 - state.x) / s0 : s0 < 0 ? (house.x0 + 0.35 - state.x) / s0 : 99, wallZ = c0 > 0 ? (house.z1 - 0.35 - state.z) / c0 : c0 < 0 ? (house.z0 + 0.35 - state.z) / c0 : 99; room = Math.min(4.6, Math.max(2.5, Math.min(wallX, wallZ))) }
+  eye.reach += (room / back - eye.reach) * k; eye.height += ((inside ? 2.65 : 1.25 + zoom * Math.sin(pitch)) - eye.height) * k
+  const s = Math.sin(state.heading), c = Math.cos(state.heading), r = back * eye.reach
+  camera.position.set(state.x + s * r, eye.height, state.z + c * r)
+  camera.rotation.set(Math.atan2(0.85 + 0.75 - eye.height, r + 1.5), state.heading, 0)
+  camera.fov = Math.max(0.89, 2 * Math.atan(0.73 / engine.getAspectRatio(camera)))
+  // Nobody looks at the back of the picture in the arch.
+  for (const v of archViews) v.plane.isVisible = (camera.position.z - v.z) * v.front > 0.1
+  // Whatever stands between the camera and the walker turns see-through.
+  const p = camera.position, over = side === 'other' && !inside && p.y > 2.6 && within([house.x0, house.x1, house.z0 - 3, house.z1], p.x, p.z, 1.2)
+  for (const t of things) {
+    let hides = false
+    for (let i = 0; i <= 14 && !hides; i++) { const q = i / 15, x = p.x + (state.x - p.x) * q, y = p.y + (1.1 - p.y) * q, z = p.z + (state.z - p.z) * q, b = t.box; hides = x > b[0] - 0.25 && x < b[3] + 0.25 && y > b[1] && y < b[4] && z > b[2] - 0.25 && z < b[5] + 0.25 }
+    const want = t.roof && over ? 0 : t.roof && inside && !within([house.x0, house.x1, house.z0, house.z1], p.x, p.z) && t.box[1] > 3.1 ? 0 : hides ? 0.16 : 1
+    if (Math.abs(t.seen - want) > 0.004) { t.seen += (want - t.seen) * (snap ? 1 : 1 - Math.exp(-dt * 9)); if (Math.abs(t.seen - want) < 0.01) t.seen = want; for (const m of t.meshes) m.visibility = t.seen }
+  }
+  const goal = over ? 0.05 : 1
+  if (homeSeen !== goal || snap) {
+    homeSeen = snap || Math.abs(goal - homeSeen) < 0.01 ? goal : homeSeen + (goal - homeSeen) * (1 - Math.exp(-dt * 9))
+    for (const m of home) m.visibility = Math.min(homeSeen, things.find((t) => t.meshes[0] === m)?.seen ?? 1)
+  }
+}
+function stepZombies(dt: number) {
+  for (const z of zombies) {
+    if (z.gone) { z.gone += dt; z.root.scaling.set(1 + z.gone * 0.3, Math.max(0.02, 1 - z.gone * 2.4), 1 + z.gone * 0.3); continue }
+    z.slow = Math.max(0, z.slow - dt); z.scared = Math.max(0, z.scared - dt); z.hurt = Math.max(0, z.hurt - dt); z.bite -= dt
+    const goal = z.way[z.scared ? Math.max(0, z.step - 1) : Math.min(z.step, z.way.length - 1)]
+    let prey: { x: number; z: number; f?: Friend } | null = null, least = 1.25
+    if (!z.scared) {
+      if (side === 'other' && !state.down) { const d = Math.hypot(state.x - z.x, state.z - z.z); if (d < least) { least = d; prey = state } }
+      for (const f of friends) if (f !== carry?.friend && !f.tired) { const d = Math.hypot(f.x - z.x, f.z - z.z); if (d < least) { least = d; prey = { x: f.x, z: f.z, f } } }
+    }
+    const tx = prey ? prey.x : goal[0], tz = prey ? prey.z : goal[1], dx = tx - z.x, dz = tz - z.z, d = Math.hypot(dx, dz) || 1, speed = (z.slow ? 0.55 : 1.3) * (z.scared ? 1.7 : 1)
+    const want = Math.atan2(dx, dz); z.yaw += Math.atan2(Math.sin(want - z.yaw), Math.cos(want - z.yaw)) * (1 - Math.exp(-dt * 6))
+    if (prey && d < 0.95) {
+      if (z.bite <= 0) { z.bite = 1.5; if (prey.f) { prey.f.tired += 0; tire(prey.f) } else hurtMe(z) }
+    } else { z.x += dx / d * speed * dt; z.z += dz / d * speed * dt; z.phase += dt * speed * 4.4 }
+    z.x += z.pushX * dt; z.z += z.pushZ * dt; z.pushX *= Math.exp(-dt * 7); z.pushZ *= Math.exp(-dt * 7)
+    for (const o of zombies) if (o !== z && !o.gone) { const ox = z.x - o.x, oz = z.z - o.z, q = Math.hypot(ox, oz); if (q < 0.7 && q > 0.001) { z.x += ox / q * (0.7 - q) * 0.4; z.z += oz / q * (0.7 - q) * 0.4 } }
+    if (!prey && d < 0.6 && !z.scared) {
+      z.step++
+      if (z.step >= z.way.length) { z.gone = 5; z.root.setEnabled(false); state.lamps--; scatter(far, 2, 0, '#ff8a66', 20); draw(); if (state.lamps <= 0) finish('lost') }
+    }
+    const s = Math.sin(z.phase), biting = prey && d < 0.95 ? Math.max(0, 1 - (1.5 - z.bite) * 3) : 0, p = z.parts
+    z.root.position.set(z.x, 0.03, z.z); z.root.rotation.set(z.hurt * -0.9, z.yaw, Math.sin(z.phase * 0.5) * 0.06)
+    p.legL.rotation.x = s * 0.5; p.legR.rotation.x = -s * 0.5; p.armL.rotation.x = -1.25 + s * 0.1 - biting * 0.5; p.armR.rotation.x = -1.45 - s * 0.1 - biting * 0.5; p.head.rotation.set(0.1, 0.1, -0.16 + s * 0.05); p.weed.rotation.copyFrom(p.head.rotation)
+  }
+  for (let i = zombies.length - 1; i >= 0; i--) if (zombies[i].gone > 0.5) { zombies[i].root.dispose(); zombies.splice(i, 1) }
+}
+const bites = new Map<Friend, number>()
+function tire(f: Friend) { const n = (bites.get(f) ?? 0) + 1; bites.set(f, n); scatter(f.x, 0.9, f.z, '#f4efe3', 5, 1.4); if (n >= 4) { f.tired = 1; bites.delete(f) } }
+function hurtMe(z: Zombie) {
+  state.power--; state.mend = 0; scatter(state.x, 1.2, state.z, '#ff8a66', 6)
+  const dx = state.x - z.x, dz = state.z - z.z, d = Math.hypot(dx, dz) || 1
+  if (free(state.x + dx / d * 0.5, state.z + dz / d * 0.5)) { state.x += dx / d * 0.5; state.z += dz / d * 0.5 }
+  if (state.power <= 0) state.down = 0.001
+  draw()
+}
+function stepFriends(dt: number) {
+  for (const f of friends) {
+    if (f === carry?.friend) continue
+    const { kind, root } = f
+    f.act += dt; f.wait -= dt
+    let y = 0, tilt = 0, sx = 1
+    if (f.tired) { root.rotation.z += ((kind.act === 'leap' || kind.act === 'spray' ? 0 : 0.35) - root.rotation.z) * 0.1; if (Math.random() < dt * 1.2) scatter(f.x, 1.1, f.z, '#bcd4e6', 1, 0.4, 0.16, 1.4); continue }
+    let best: Zombie | null = null, most = -1
+    for (const z of zombies) { if (z.gone) continue; const d = Math.hypot(z.x - f.x, z.z - f.z); if (d < kind.range && z.step + 1 / (d + 1) > most) { most = z.step + 1 / (d + 1); best = z } }
+    if (kind.act === 'light') { if (f.wait <= 0 && state.fighting) { f.wait = kind.every; f.act = 0; dropLight(f.x + 0.9, f.z + 0.5) } }
+    else if (best && f.wait <= 0) { f.wait = kind.every; f.act = 0; f.target = best; strike(f, best) }
+    if (best) { const want = Math.atan2(best.x - f.x, best.z - f.z); f.yaw += Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)) * (1 - Math.exp(-dt * 7)) }
+    const a = f.act
+    if (kind.act === 'leap' && f.target && a < 0.75) {
+      const t = f.target, k = Math.sin(Math.min(1, a / 0.75) * Math.PI), stop = Math.max(0, 1 - 0.8 / (Math.hypot(t.x - f.x, t.z - f.z) || 1))
+      root.position.x = f.x + (t.x - f.x) * k * stop; root.position.z = f.z + (t.z - f.z) * k * stop; y = Math.sin(Math.min(1, a / 0.75) * clear) ** 2 * 0.8; tilt = -Math.cos(a / 0.75 * Math.PI) * 0.35
+      if (a > 0.34 && a - dt <= 0.34) hit(t, kind.hurt, f.x, f.z, kind.push)
+    } else { root.position.x = f.x; root.position.z = f.z; tilt = a < 0.3 ? -Math.sin(a / 0.3 * Math.PI) * 0.28 : 0; sx = a < 0.3 ? 1 + Math.sin(a / 0.3 * Math.PI) * 0.12 : 1 + Math.sin(time * 2.2 + f.x) * 0.018 }
+    if (kind.act === 'scare') y += 0.12 + Math.sin(time * 1.8 + f.z) * 0.08
+    const base = root.metadata as number | null ?? (root.metadata = root.scaling.x)
+    root.position.y = 0.03 + y; root.rotation.set(tilt, f.yaw, 0); root.scaling.set(base / Math.sqrt(sx), base * sx, base / Math.sqrt(sx))
+  }
+}
+function strike(f: Friend, z: Zombie) {
+  const { kind } = f
+  if (kind.act === 'throw') { const mesh = g.item('shot', kind.shot!, f.x, 1, f.z, white); mesh.scaling.setAll(0.55); shots.push({ mesh, t: 0, long: 0.35 + Math.hypot(z.x - f.x, z.z - f.z) * 0.055, x0: f.x, y0: 1.1, z0: f.z, target: z, x1: z.x, z1: z.z, from: f, spin: Math.random() * 6 }) }
+  if (kind.act === 'burst') { scatter(f.x, 0.8, f.z, '#b9b84a', 26, 7, 0.16, 0.5); for (const o of zombies) if (Math.hypot(o.x - f.x, o.z - f.z) < kind.range) hit(o, kind.hurt, f.x, f.z, kind.push) }
+  if (kind.act === 'fire' || kind.act === 'spray') {
+    const a = Math.atan2(z.x - f.x, z.z - f.z), fire = kind.act === 'fire'
+    for (let i = 1; i < 12; i++) scatter(f.x + Math.sin(a) * i * kind.range / 12, fire ? 0.5 : 1 - i * 0.03, f.z + Math.cos(a) * i * kind.range / 12, fire ? (i % 2 ? '#ff8a3c' : '#ffd45c') : (i % 2 ? '#a9dfe8' : '#e8f8ff'), fire ? 4 : 4, fire ? 0.9 : 1.3, fire ? 0.3 : 0.2, 0.75)
+    for (const o of zombies) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(a) + dz * Math.cos(a), off = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < kind.range && off < (fire ? 0.8 : 1.5)) hit(o, kind.hurt, f.x, f.z, kind.push) }
+  }
+  if (kind.act === 'scare') { scatter(f.x, 1.4, f.z, '#bff0e6', 18, 4, 0.18, 0.8); for (const o of zombies) if (Math.hypot(o.x - f.x, o.z - f.z) < kind.range * 0.7 || o === z) { o.scared = 2.6; o.hurt = 0.2 } }
+}
+let time = 0
+function step(dt: number) {
+  time += dt
+  walk(dt)
+  if (state.down) {
+    state.down += dt
+    if (state.down > 2.4) { state.down = 0; state.power = 3; state.x = bedAt.x; state.z = bedAt.z; state.yaw = state.heading = 0; look(dt, true); draw() }
+  } else if (state.power < 3 && indoors() && (state.mend += dt) > 2.5) { state.power++; state.mend = 0; draw() }
+  if (state.fighting) {
+    state.clock += dt
+    while (state.queue.length && state.queue[0].at < state.clock) { const { lane } = state.queue.shift()!; rise(lane, rand(state.clock * 7) * 2) }
+    if (!state.queue.length && !zombies.length && !state.over) {
+      state.fighting = false; state.wave++
+      for (const f of friends) { f.tired = 0; f.root.rotation.z = 0 }
+      if (state.wave >= waves.length) finish('won')
+      draw()
+    }
+  }
+  if (!state.over) { stepZombies(dt); stepFriends(dt) }
+  state.swing += dt
+  if (state.swing > 0.14 && state.swing - dt <= 0.14) {
+    for (const z of zombies) { const dx = z.x - state.x, dz = z.z - state.z, d = Math.hypot(dx, dz), a = Math.atan2(-dx, -dz) - state.yaw; if (d < 1.9 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 1.5) hit(z, 1, state.x, state.z, 1.1) }
+    scatter(state.x - Math.sin(state.yaw) * 1.1, 1.1, state.z - Math.cos(state.yaw) * 1.1, '#fff4d0', 5, 1.6, 0.09, 0.35)
+  }
+  for (const s of shots) {
+    s.t += dt; const k = Math.min(1, s.t / s.long), t = s.target
+    if (t && !t.gone) { s.x1 = t.x; s.z1 = t.z }
+    s.mesh.position.set(s.x0 + (s.x1 - s.x0) * k, s.y0 + Math.sin(k * Math.PI) * 1.5 - k * 0.1, s.z0 + (s.z1 - s.z0) * k); s.mesh.rotation.set(s.t * 9, s.spin, 0)
+    if (k >= 1) { const { kind } = s.from; for (const z of zombies) if (Math.hypot(z.x - s.x1, z.z - s.z1) < (kind.id === 'duaHau' ? 1.5 : 0.8)) hit(z, kind.hurt, s.x0, s.z0, kind.push, kind.slow); scatter(s.x1, 0.9, s.z1, kind.id === 'chuoi' ? '#f3c93a' : '#e0584d', 9, 2.6); s.mesh.dispose(); s.t = 99 }
+  }
+  for (let i = shots.length - 1; i >= 0; i--) if (shots[i].t >= 99) shots.splice(i, 1)
+  for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t += dt; if (b.t > b.long) { b.mesh.dispose(); bits.splice(i, 1); continue } b.vy -= 7 * dt; b.x += b.vx * dt; b.y = Math.max(0.06, b.y + b.vy * dt); b.z += b.vz * dt; b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.x += dt * 5 }
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.t += dt; d.mesh.position.y = 0.55 + Math.sin(d.t * 3) * 0.08; d.mesh.rotation.y += dt * 2; if (Math.hypot(d.x - state.x, d.z - state.z) < 1.2) { state.light += 25; scatter(d.x, 0.6, d.z, '#ffd45c', 8); d.mesh.dispose(); drops.splice(i, 1); draw() } }
+  if (carry) {
+    const { x, z } = ahead(), ok = canStand(x, z), { friend, ring, reach } = carry
+    place(friend, x, z, state.yaw + Math.PI)
+    for (const m of [ring, reach]) { m.position.set(x, 0.12, z); m.material = lit(ok ? '#9fe08a' : '#ff7a5c') }
+  }
+  // The walker.
+  const s = Math.sin(state.walk) * state.moving, hitting = state.swing < 0.36 ? Math.sin(state.swing / 0.36 * Math.PI) : 0
+  heroRoot.position.set(state.x, 0.04 + (indoors() ? 0.04 : 0), state.z); heroRoot.rotation.y = state.yaw + Math.PI
+  heroTilt.rotation.x = state.down ? -Math.min(1.5, state.down * 4) : 0; heroTilt.position.y = state.down ? Math.min(0.2, state.down) : 0
+  me.legL.rotation.x = s * 0.62; me.legR.rotation.x = -s * 0.62; me.armL.rotation.x = carry ? -1.2 : -s * 0.5; me.armR.rotation.x = carry ? -1.2 : s * 0.4 - hitting * 1.7; me.armR.rotation.y = 0; me.body.rotation.y = 0
+  heroTilt.rotation.y = state.swing < 0.36 ? (0.5 - state.swing / 0.36) * -1.3 * hitting * 1.4 : 0
+  const now = context(); if (now !== shown) { shown = now; drawAction() }
+}
+function finish(how: 'won' | 'lost') { state.over = how; state.fighting = false; draw() }
+function reset() {
+  for (const z of zombies.splice(0)) z.root.dispose()
+  for (const f of friends) { f.tired = 0; f.root.rotation.z = 0 }
+  bites.clear(); Object.assign(state, { lamps: 3, wave: 0, power: 3, down: 0, over: '', fighting: false, queue: [] }); draw()
+}
+
+// --- the screen ---
+const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T
+type Context = 'bell' | 'put' | 'lift' | 'swing' | 'none'
+let shown: Context | null = null
+const context = (): Context => carry ? 'put' : side === 'city' ? 'none' : !state.fighting && nearBell() ? 'bell' : !state.fighting && nearFriend() ? 'lift' : 'swing'
+const art: Record<Context | 'friends' | 'close', string> = {
+  swing: '<ellipse cx="17" cy="16" rx="10" ry="12.500" transform="rotate(-38 17 16)" fill="#ffffff33" stroke="#fff" stroke-width="3"/><path d="M11 10l13 13M9 16l11 11M16 7l10 10M24 9L10 23M27 14L15 26" stroke="#fff" stroke-width="1.200"/><path d="M25 26l15 16" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M34 8q8 6 7 17" fill="none" stroke="#ffe9a8" stroke-width="3" stroke-linecap="round"/>',
+  bell: '<path d="M24 6q11 1 12 14 0 9 5 13H7q5-4 5-13Q13 7 24 6Z" fill="#ffd45c"/><circle cx="24" cy="38" r="4.500" fill="#fff"/><path d="M5 12q-3 6-1 12M43 12q3 6 1 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+  put: '<path d="M24 5v22M14 18l10 10 10-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="24" cy="38" rx="16" ry="5" fill="none" stroke="#ffe9a8" stroke-width="3.500"/>',
+  lift: '<path d="M24 30V8M14 17L24 7l10 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="24" cy="38" rx="16" ry="5" fill="none" stroke="#ffe9a8" stroke-width="3.500"/>',
+  none: '', close: '<path d="M13 13l22 22M35 13L13 35" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  friends: '<path d="M24 42V22" stroke="#7fc06a" stroke-width="4" stroke-linecap="round"/><path d="M24 30q-14 1-15-11 14-1 15 11ZM24 25q0-12 14-13 1 13-14 13Z" fill="#7fc06a"/><circle cx="24" cy="11" r="6" fill="#ffd45c"/>',
+}
+const svg = (k: keyof typeof art) => `<svg viewBox="0 0 48 48" aria-hidden="true">${art[k]}</svg>`
+const words: Record<Context, string> = { swing: 'Vung vợt', bell: 'Rung chuông', put: 'Đặt xuống', lift: 'Nhấc lên', none: '' }
+function drawAction() { const b = $('#act'), c = shown ?? 'none'; b.hidden = c === 'none'; b.innerHTML = svg(c); b.setAttribute('aria-label', words[c]) }
+function draw() {
+  const away = side === 'city'
+  document.body.dataset.side = side
+  $('#light').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2q8 10 8 14a8 7 0 0 1-16 0q0-4 8-14Z" fill="#ffd45c"/></svg>${state.light}`
+  $('#lamps').innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 28" class="${i < state.lamps ? 'on' : ''}" aria-hidden="true"><path d="M3 27V12a9 9 0 0 1 18 0v15Z"/></svg>`).join('')
+  $('#waves').innerHTML = waves.map((_, i) => `<i class="${i < state.wave ? 'done' : i === state.wave && state.fighting ? 'now' : ''}"></i>`).join('')
+  $('#power').innerHTML = [0, 1, 2].map((i) => `<i class="${i < state.power ? 'on' : ''}"></i>`).join('')
+  const b = $('#more'); b.hidden = away || (state.fighting && !carry && false); b.innerHTML = svg(carry ? 'close' : 'friends'); b.setAttribute('aria-label', carry ? 'Cất lại' : 'Bạn bè')
+  $('#tray').innerHTML = kinds.map((k) => `<button data-id="${k.id}" ${friends.some((f) => f.kind === k) || state.light < k.cost ? 'disabled' : ''} aria-label="${k.name}"><img src="${k.pic}" alt=""><b>${k.name}</b><small>${k.does}</small><em>${k.cost}</em></button>`).join('')
+  const end = $('#end'); end.hidden = !state.over
+  if (state.over) $('#endText').textContent = state.over === 'won' ? 'Giữ được cổng' : 'Zombie tràn qua cổng'
+  end.dataset.how = state.over
+  $('#stars').innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${state.over === 'won' && i < state.lamps ? 'on' : ''}"><path d="M12 2l3 6.500 7 .9-5.200 4.900 1.400 7L12 17.800 5.800 21.300l1.400-7L2 9.400l7-.9Z"/></svg>`).join('')
+}
+const flash = () => { const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go') }
+const act = () => { const c = context(); if (c === 'bell') ring(); else if (c === 'put') putDown(); else if (c === 'lift') { const f = nearFriend(); if (f) { friends.splice(friends.indexOf(f), 1); hold(f, { x: f.x, z: f.z }) } } else if (c === 'swing') swing() }
+$('#act').addEventListener('pointerdown', (e) => { e.preventDefault(); act() })
+$('#more').addEventListener('click', () => { if (carry) letGo(); else document.body.classList.toggle('open') })
+$('#tray').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !(b as HTMLButtonElement).disabled) { document.body.classList.remove('open'); void pick(b.dataset.id!) } })
+$('#again').addEventListener('click', reset)
+const spots: Record<string, [x: number, z: number, yaw: number]> = { bo: [-47, -7, 0], cong: [-47, -24, 0], nha: [far, -5, 0], trong: [far - 0.4, -14.9, 0], hien: [far, -24.5, Math.PI], pho: [far + 0.5, -33, 0] }
+function go(name: string) {
+  const [x, z, yaw] = spots[name], to = name === 'bo' || name === 'cong' ? 'city' : 'other'
+  if (carry) letGo()
+  if (state.fighting) reset()
+  side = to; air(to); Object.assign(state, { x, z, yaw, heading: yaw }); step(0); look(0, true); draw()
+}
+$('#jump').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b?.dataset.go) go(b.dataset.go); if (b?.dataset.set) void settle() })
+/** Friends stood ready, for whoever wants to see the fight at once. */
+async function settle() {
+  if (side === 'city') go('hien')
+  for (const [id, x, z, yaw] of [['duaHau', -2.6, -24.4, Math.PI], ['chuoi', 2.8, -24.6, Math.PI], ['ho', -9.6, -14.2, -1.57], ['voi', 9.8, -14.2, 1.57], ['sauRieng', 0, -16.8, Math.PI], ['den', -3.4, -4.2, -1.2], ['khi', 3.6, -4, 1.2]] as const) {
+    const kind = kinds.find((k) => k.id === id)!
+    if (friends.some((f) => f.kind === kind)) continue
+    const root = await kind.make(); shadeUnder(root, 1.7 / root.scaling.x)
+    const f: Friend = { kind, root, x: 0, z: 0, yaw, wait: 1, act: 9, target: null, tired: 0 }; place(f, far + x, z, yaw); friends.push(f)
+  }
+  state.light = 100; draw()
+}
+addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) act() } }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear())
+{
+  const pad = $('#pad'), knob = $('#pad i'); let id = -1
+  const move = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2), l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = -y / l; knob.style.transform = `translate(${x / l * 34}px,${y / l * 34}px)` }
+  const stop = () => { id = -1; stick.x = stick.y = 0; knob.style.transform = '' }
+  pad.addEventListener('pointerdown', (e) => { id = e.pointerId; pad.setPointerCapture(id); move(e) }); pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e) }); pad.addEventListener('pointerup', stop); pad.addEventListener('pointercancel', stop)
+  // Drag on the picture to look round.
+  let drag = -1, at = 0
+  canvas.addEventListener('pointerdown', (e) => { drag = e.pointerId; at = e.clientX; document.body.classList.remove('open') }); addEventListener('pointermove', (e) => { if (e.pointerId === drag) { state.heading -= (e.clientX - at) * 0.006; at = e.clientX } }); addEventListener('pointerup', (e) => { if (e.pointerId === drag) drag = -1 })
+}
+addEventListener('resize', () => engine.resize())
+
+const held = location.hash.includes('held')
+async function start() {
+  engine.resize()
+  air('city')
+  // Both worlds once, so that every shader is ready and the pictures in the arch are true.
+  for (const w of ['other', 'city'] as const) { air(w); await scene.whenReadyAsync() }
+  for (let i = 0; i < 2; i++) for (const take of takePictures) take()
+  go('bo')
+  document.body.classList.add('ready')
+  let last = performance.now()
+  if (!held) engine.runRenderLoop(() => { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); look(dt); scene.render() })
+}
+Object.assign(window, { sample: { state, friends, zombies, go, settle, ring, swing, act, pick, putDown, keys, stick, scene, engine, camera, sim(seconds: number, dt = 1 / 30) { for (let t = 0; t < seconds; t += dt) { step(dt); look(dt) } }, shoot() { scene.render() } } })
+void start()

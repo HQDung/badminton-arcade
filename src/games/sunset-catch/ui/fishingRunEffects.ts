@@ -1,3 +1,4 @@
+import { tellPlayed } from '../../../plays'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { FishingSound } from '../audio/fishingAudio'
 import { festivalProgress, festivalProgressEvent, fishingPhotosEvent, recordsEvent, type FishRecords } from '../gameplay/fishing'
@@ -185,6 +186,7 @@ export function settleFinishedRun(params: {
     run, stage, badges, activeLocale, copy, lagoonCurrent, coastAtlas, coastLost, progressMotor,
     setBadges, setRetention, setDiscovered, setTrophy, setDay, setBook, setReward, onSound, vibrate,
   } = params
+  tellPlayed()
   const today = localDay(new Date())
   const previousBook = readJournal(fishingStore.read().journal)
   const journal = finishTrip(previousBook, run, today)

@@ -7,6 +7,7 @@ Some menus show small pictures of things in the world. They are taken from the m
 | `src/assets/safari/album/` | the safari's album | 160 × 160 |
 | `src/assets/safari/shop/` | the safari's ticket booth | 288 × 180 |
 | `src/assets/cemetery/book/` | the cemetery's ghost book | 160 × 160 |
+| `src/assets/door/book/`, `src/assets/door/ui/` | the friends' book, the tray of friends in the other world and the flood's guide (`door.html`) | 96 to 384 square |
 | `src/assets/studio/styles.webp` | the character settings, one cell for each style (`styles.html`) | 112 × 112 a cell |
 
 Take them again whenever one of the models changes: run `npx vite`, open `/scripts/model-pictures/index.html`,

@@ -65,3 +65,18 @@ it('finds its way from anywhere in the city and on the club side', () => {
   }
   expect(i).toBeGreaterThan(60)
 })
+
+// The owner's rule: a way follows the streets and bridges, never a slant across a lot or the water.
+it('draws every way along the streets and bridges, never at a slant', () => {
+  const slants: string[] = []
+  for (const from of places) for (const to of places) {
+    if (from === to) continue
+    const way = streetWay(onSheet(placePoint(from.id)), to)
+    // The first step is from where one stands on to the street.
+    way.slice(2).forEach((b, i) => {
+      const a = way[i + 1]
+      if (Math.abs(a.x - b.x) > 1 && Math.abs(a.y - b.y) > 1) slants.push(`${from.id} ${to.id} ${a.x.toFixed(0)},${a.y.toFixed(0)}>${b.x.toFixed(0)},${b.y.toFixed(0)}`)
+    })
+  }
+  expect(slants).toEqual([])
+})

@@ -1,4 +1,5 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
+import { parkLayout } from './parkLayout'
 import {
   enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland,
   safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
@@ -14,12 +15,15 @@ import {
 } from './wharfLayout'
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
+import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
+import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherStep, settleOver, toTheGate } from './otherSide'
+export { playerRadius }
+import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 
 const around = (x: number, z: number, hx: number, hz: number): Rect => ({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz })
 
-export const playerRadius = 0.3
 export const walkSpeed = 2.85
 export const cameraMargin = 0.25
 export const gateZ = 7.04
@@ -331,6 +335,8 @@ export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
 ]
 // The green field for kites in the city's south-west corner.
 export const cityKitePark: Rect = { x0: -168.8, x1: -143.6, z0: -3.6, z1: 25.6 }
+// The park's new half, won from the sea south of the west land, clear of the gate's bridge.
+export const parkSouth: Rect = { x0: -170, x1: -147.6, z0: -35, z1: -9.9 }
 // Two storeys, a wide east facade toward the avenue, and a tall, bright lobby
 // where the elders spend the day.
 export const nursingHome = {
@@ -435,8 +441,8 @@ export const cityProps = {
     around(-64, 76.6, 1.0, 0.28), around(-46, 76.6, 1.0, 0.28),
     // Beside the forecourt beds.
     around(-63.4, 39.4, 1.0, 0.28), around(-46.2, 39.4, 1.0, 0.28),
-    // Looking out to sea from the yard behind the shops.
-    around(-49.5, -7.6, 1.0, 0.28), around(-42, -7.6, 1.0, 0.28),
+    // Looking out to sea from the yard behind the shops, past the end of the street.
+    around(-38.4, -7.6, 1.0, 0.28), around(-42, -7.6, 1.0, 0.28),
   ],
   planters: [
     around(-45, 25.55, 0.8, 0.42), around(-66.5, 25.2, 0.8, 0.42),
@@ -573,7 +579,15 @@ const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
   return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
 })
 
+/** The garden round the kite field: beds of six plants, a pump, a path. */
+// Nothing new grows on a person, on Bin's run or on the four trees already there.
+export const parkPlan = parkLayout(cityKitePark, parkSouth, [
+  ...(['bin', 'ong-tu', 'park'] as const).map((id) => cityStops[id]), ...cityProps.trees,
+  ...[0, 0.25, 0.5, 0.75, 1].map((k) => ({ x: binPatrol.x0 + (binPatrol.x1 - binPatrol.x0) * k, z: binPatrol.z0 + (binPatrol.z1 - binPatrol.z0) * k })),
+])
+
 export const citySolids: Rect[] = [
+  ...gateSolids, ...parkPlan.solids,
   ...cityWalls, ...cityInteriorSolids, ...cityGardenHedges,
   ...cityProps.lamps.map(({ x, z }) => around(x, z, 0.18, 0.18)),
   ...cityProps.benches, ...cityProps.planters,
@@ -648,6 +662,7 @@ export const dockSurfaceY = 0.062
 export const gangwaySlope = (shipDeckY - dockSurfaceY) / (gangwayEndX - gangwayStartX)
 
 export function walkSurfaceY(x: number, z: number) {
+  if (onOtherSide(x)) return otherGround(x, z)
   if (x < safariGateX) return groundY(x, z)
   if (x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1) return shipDeckY
   if (x >= shipGangway.x0 && x <= shipGangway.x1 && z >= shipGangway.z0 && z <= shipGangway.z1) {
@@ -655,11 +670,11 @@ export function walkSurfaceY(x: number, z: number) {
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
   if ((x >= cemeteryBridge.x0 && x <= cemeteryBridge.x1 && z >= cemeteryBridge.z0 && z <= cemeteryBridge.z1) ||
-    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z })) return dockSurfaceY
+    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z }) || onGatePier({ x, z })) return dockSurfaceY
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, concertBridge, concertStageLot, wharfBridge, wharfDeck, wharfJetty, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, parkSouth, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, concertBridge, concertStageLot, wharfBridge, wharfDeck, wharfJetty, gateBridge, gateFloor, gateThrough, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -786,21 +801,9 @@ function toRegion(point: Point, list: Rect[]) {
   point.z = bestZ
 }
 
-function pushOut(point: Point, rect: Rect) {
-  const x0 = rect.x0 - playerRadius
-  const x1 = rect.x1 + playerRadius
-  const z0 = rect.z0 - playerRadius
-  const z1 = rect.z1 + playerRadius
-  if (point.x <= x0 || point.x >= x1 || point.z <= z0 || point.z >= z1) return
-  const out = [[point.x - x0, 0], [x1 - point.x, 1], [point.z - z0, 2], [z1 - point.z, 3]].sort((a, b) => a[0] - b[0])[0][1]
-  if (out === 0) point.x = x0
-  else if (out === 1) point.x = x1
-  else if (out === 2) point.z = z0
-  else point.z = z1
-}
-
 // Keeps a position inside the walkable area and out of every obstacle; sliding along edges falls out of the projection.
 export function constrain(point: Point, open: boolean) {
+  if (open && onOtherSide(point.x)) return settleOver(point)
   const key = open ? 'open' : 'closed'
   for (let pass = 0; pass < 3; pass++) {
     toRegion(point, regions[key])
@@ -814,6 +817,7 @@ export function constrain(point: Point, open: boolean) {
 // One step from where the walker stands. The safari's hills, water and trunks
 // decide there, since rectangles cannot describe them.
 export function walkStep(from: Point, x: number, z: number, open: boolean): Point {
+  if (open && onOtherSide(from.x)) return otherStep(x, z)
   if (!open || !onSafari(from.x, from.z)) return constrain({ x, z }, open)
   const next = { x: from.x, z: from.z }
   // Off the landing's east side is the city again.
@@ -839,6 +843,15 @@ function safariDeckRoute(from: Point, to: Point): Point[] {
 // Within the district the street, square and garden form one route, so the bridge gets a straight run
 // and the shops, fountain and hedges are avoided as ordinary solids.
 function cityRoute(from: Point, to: Point): Point[] {
+  // So is the gate at the end of its own bridge.
+  const startPier = outOnGatePier(from), endPier = outOnGatePier(to)
+  if (startPier && endPier) return avoidSolids(from, to, gateArea)
+  if (startPier || endPier) {
+    const land = startPier ? cityRoute(gateMouth, to) : cityRoute(from, gateMouth)
+    const pier = startPier ? avoidSolids(from, gateEntry, gateArea) : avoidSolids(gateEntry, to, gateArea)
+    if (!land.length || !pier.length) return []
+    return startPier ? [...pier, gateMouth, ...land] : [...land, gateEntry, ...pier]
+  }
   // Trips to/from the race arena chain along the main street to the
   // turn north, then straight through the main gate (square-on to the
   // street) onto the bowl floor. A straight visibility line to the
@@ -1089,79 +1102,16 @@ function clearLeg(a: Point, b: Point, obstacles: readonly Rect[]): boolean {
 }
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
-// Legs are tried from the most promising on, and only looked at once they are the best left:
-// checking them all took long enough to halt the game at the start of a walk.
 function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
   const { obstacles, nodes, sees } = cornersIn(rect)
-  if (clearLeg(from, to, obstacles)) return [to]
-  const count = nodes.length
-  const start = count
-  const goal = count + 1
-  const at = (i: number) => i === start ? from : i === goal ? to : nodes[i]
-  const clear = (a: number, b: number) => {
-    if (a >= count || b >= count) return clearLeg(at(a), at(b), obstacles)
-    const known = sees[a * count + b]
-    if (known) return known > 0
-    const open = clearLeg(nodes[a], nodes[b], obstacles)
-    sees[a * count + b] = open ? 1 : -1
-    return open
-  }
-  const previous = new Int32Array(count + 2)
-  const settled = new Uint8Array(count + 2)
-  // A binary heap of legs: least length so far plus the straight line left comes first.
-  const heap: { rank: number; length: number; from: number; to: number }[] = []
-  const push = (leg: typeof heap[number]) => {
-    let i = heap.length
-    while (i > 0) {
-      const up = (i - 1) >> 1
-      if (heap[up].rank <= leg.rank) break
-      heap[i] = heap[up]
-      i = up
-    }
-    heap[i] = leg
-  }
-  const pop = () => {
-    const top = heap[0]
-    const last = heap.pop()!
-    if (heap.length) {
-      let i = 0
-      for (;;) {
-        let child = i * 2 + 1
-        if (child >= heap.length) break
-        if (child + 1 < heap.length && heap[child + 1].rank < heap[child].rank) child++
-        if (heap[child].rank >= last.rank) break
-        heap[i] = heap[child]
-        i = child
-      }
-      heap[i] = last
-    }
-    return top
-  }
-  let current = start
-  let length = 0
-  while (current !== goal) {
-    settled[current] = 1
-    const a = at(current)
-    for (let i = 0; i < count + 2; i++) {
-      if (settled[i]) continue
-      const node = at(i)
-      const far = length + Math.hypot(node.x - a.x, node.z - a.z)
-      push({ rank: far + Math.hypot(to.x - node.x, to.z - node.z), length: far, from: current, to: i })
-    }
-    let leg = heap.length ? pop() : undefined
-    while (leg && (settled[leg.to] || !clear(leg.from, leg.to))) leg = heap.length ? pop() : undefined
-    if (!leg) return []
-    previous[leg.to] = leg.from
-    current = leg.to
-    length = leg.length
-  }
-  const path = [to]
-  for (let index = previous[goal]; index !== start; index = previous[index]) path.unshift(nodes[index])
-  return path
+  return shortestWay(from, to, nodes, sees, (a, b) => clearLeg(a, b, obstacles))
 }
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  // From one world to the other the way leads to the gate, and through it.
+  if (onOtherSide(from.x)) return onOtherSide(to.x) ? otherRoute(from, to) : toTheGate(from)
+  if (onOtherSide(to.x)) return [...route(from, gateArrival, open), { x: farGate.x, z: farGate.z - 0.3 }]
   const path = routeWalkable(
     constrain({ x: from.x, z: from.z }, true),
     constrain({ x: to.x, z: to.z }, true),
@@ -1342,26 +1292,6 @@ export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedF
   return { distance, heading }
 }
 
-function segmentHits(from: Point, delta: Point, rect: Rect, margin: number) {
-  let enter = 0
-  let exit = 1
-  for (let axis = 0; axis < 2; axis++) {
-    const origin = axis ? from.z : from.x
-    const step = axis ? delta.z : delta.x
-    const lo = (axis ? rect.z0 : rect.x0) - margin
-    const hi = (axis ? rect.z1 : rect.x1) + margin
-    if (Math.abs(step) < 1e-9) {
-      if (origin < lo || origin > hi) return undefined
-    } else {
-      const a = (lo - origin) / step
-      const b = (hi - origin) / step
-      enter = Math.max(enter, Math.min(a, b))
-      exit = Math.min(exit, Math.max(a, b))
-    }
-  }
-  return enter < exit ? enter : undefined
-}
-
 // The player radius leaves a gap outside the camera margin at shared posts.
 // Largest fraction of the segment that keeps the camera clear of obstacles.
 export function clipCamera(from: Point, delta: Point, open: boolean, sealed = false, extra: readonly Rect[] = []) {
@@ -1390,6 +1320,7 @@ export const insideFoyer = (x: number, z: number) =>
 // Highest camera height at a spot: under the canopy the camera must not climb over its roof.
 export function cameraCeiling(x: number, z: number, open: boolean) {
   if (!open) return Infinity
+  if (onOtherSide(x)) return insideHouse(x, z) ? houseCeiling(x) - 0.35 : Infinity
   const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
   if (under(shelter)) return 2.55
   if (under(roof)) return roofHeight - 0.4
@@ -1405,6 +1336,7 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
 // closer and stays under the ceiling (`cameraCeiling`), so the room keeps its
 // roof. Every building in `cityEnterables` counts by itself.
 export function inRoofedRoom(x: number, z: number) {
+  if (onOtherSide(x)) return insideHouse(x, z)
   const within = (rect: Rect) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1
   for (const { interior, doorway } of cityEnterables) if (within(interior) || within(doorway)) return true
   return false

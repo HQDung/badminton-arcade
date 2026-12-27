@@ -1,0 +1,90 @@
+// Everyone who can be taken through the door: who is with you and how strong, and
+// where the others live. The missing ones are black shapes without a name.
+import { useState, type ReactNode } from 'react'
+import { friendCopyEn } from './friendCopy.en'
+import { friendCopyVi } from './friendCopy.vi'
+import { friendPictures } from './friendPictures'
+import { chapterEnds, chapterOfFriend, friends, heartsOf, parkPlantIds, plantFriend, plantStep, type Friend, type FriendsSave, type ParkPlantId } from './friends'
+import type { Copy, Locale } from './i18n'
+import { Sheet } from './Sheet'
+
+const chapters = [1, 2, 3, 4, 5] as const
+const Lock = () => <svg className="friend-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 0 0-3 0z" fill="currentColor" /></svg>
+
+const Picture = ({ id }: { id: Friend['id'] }) => <img src={friendPictures[id]} alt="" width="160" height="160" draggable={false} decoding="async" />
+const Hearts = ({ have, of = 3 }: { have: number; of?: number }) => (
+  <span className="friend-hearts" aria-hidden="true">
+    {Array.from({ length: of }, (_, i) => <svg key={i} viewBox="0 0 24 24" data-on={i < have || undefined}><path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 8-10 13Z" /></svg>)}
+  </span>
+)
+
+export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
+  save: FriendsSave
+  locale: Locale
+  text: Copy
+  /** To the park, and on to the bed of one of its plants. */
+  onGo: (place: 'park', plant?: ParkPlantId) => void
+  onClose: () => void
+  /** What stands above the book: beyond the gate, the friends one can put down now. */
+  tray?: ReactNode
+  badge?: ReactNode
+}) {
+  const [picked, setPicked] = useState<Friend | null>(null)
+  const t = text.friends, copy = locale === 'vi' ? friendCopyVi : friendCopyEn
+  const have = friends.filter((friend) => heartsOf(save, friend.id) > 0).length
+
+  if (picked) {
+    const { id, home } = picked, hearts = heartsOf(save, id), words = copy[id], plant = parkPlantIds.find((one) => plantFriend(one) === id)
+    const step = plant && plantStep(save, plant), ghost = id.startsWith('ghost:') ? id.slice(6) : ''
+    const next = step === 'please' ? t.please[plant!] : step === 'locked' ? t.locked(chapterEnds[chapterOfFriend(picked) - 2]) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
+      : ghost && !hearts ? (text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how : ''
+    return (
+      <Sheet key="one" open onClose={onClose} onBack={() => setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
+        placement="center" className="friend-sheet" footer={plant && step !== 'locked' && <button type="button" className="primary" data-way onClick={() => onGo('park', plant)}>{t.run}</button>}>
+        <div className="friend-one" data-missing={!hearts || undefined}>
+          <Picture id={id} />
+          <span role="img" aria-label={t.hearts(hearts)}><Hearts have={hearts} /></span>
+          {hearts > 0 ? <>
+            <strong>{words.skill}</strong>
+            <p>{words.effect}</p>
+            <ol>{words.levels.map((level, i) => <li key={level} data-level={i + 1} data-on={i < hearts || undefined}><Hearts have={i + 1} of={i + 1} /><span>{level}</span></li>)}</ol>
+          </> : <strong>{t.homes[home]}</strong>}
+          {next && <p className="friend-next">{next}</p>}
+          {!plant && !hearts && <p className="friend-next">{t.notYet}</p>}
+        </div>
+      </Sheet>
+    )
+  }
+
+  return (
+    <Sheet key="all" open onClose={onClose} title={t.title} closeLabel={text.city.close} placement="center" className="friend-sheet"
+      badge={<>{badge}<span className="sheet-coins" aria-label={t.count(have, friends.length)}>{have}/{friends.length}</span></>}>
+      {tray}
+      <div className="friend-bar" aria-hidden="true"><i style={{ width: `${have / friends.length * 100}%` }} /></div>
+      {chapters.map((chapter) => {
+        const open = chapter <= save.chapter, all = friends.filter((friend) => chapterOfFriend(friend) === chapter)
+        // Shut, it shows only whoever was befriended before there were locks.
+        const shown = open ? all : all.filter((friend) => heartsOf(save, friend.id) > 0)
+        return (
+          <section key={chapter}>
+            {open
+              ? <h3 className="friend-chapter">{t.chapter(chapter)}<span>{all.filter((friend) => heartsOf(save, friend.id) > 0).length}/{all.length}</span></h3>
+              : <h3 className="friend-chapter" data-locked={chapter}><Lock />{t.chapter(chapter)}<span>{t.locked(chapterEnds[chapter - 2])}</span></h3>}
+            {shown.length > 0 && <div className="friend-grid">
+              {shown.map((friend) => {
+                const hearts = heartsOf(save, friend.id)
+                return (
+                  <button key={friend.id} type="button" data-friend={friend.id} data-missing={!hearts || undefined}
+                    aria-label={hearts ? `${copy[friend.id].name}, ${t.hearts(hearts)}` : t.unknown} onClick={() => setPicked(friend)}>
+                    <Picture id={friend.id} />
+                    {hearts > 0 && <Hearts have={hearts} />}
+                  </button>
+                )
+              })}
+            </div>}
+          </section>
+        )
+      })}
+    </Sheet>
+  )
+}
