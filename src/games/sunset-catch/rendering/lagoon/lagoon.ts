@@ -18,6 +18,7 @@ import { cells } from '../../../../assets/fishing/voyage.json'
 import type { FishingRun } from '../../gameplay/fishing.hot'
 import lagoonUrl from '../../../../assets/fishing/soft/lagoon.glb.gz?url'
 import { lagoonShader } from './lagoonShader'
+import { gearAtlasCols, gearAtlasHeight, gearAtlasWidth, gearCellRows, gearCellPx, gearFxFishCell, gearFxRow } from '../gearAtlas'
 
 // A right-handed 16 x 20 orthographic stage. The source GLB shares
 // vertex buffers across materials, so only copy indexed corners of each part.
@@ -309,7 +310,7 @@ export function configureLagoon(scene: Scene, gear = false) {
 // Generate gradients once, never inside the foreground or preview animation loops.
 function bakeTractorLight(ctx: CanvasRenderingContext2D) {
   ctx.save()
-  ctx.translate(0, 7 * 128)
+  ctx.translate(0, gearFxRow * gearCellPx)
   const rays = ctx.createLinearGradient(-64, 0, 64, 0)
   for (const [position, color] of [
     [0, '#68ff1000'], [.16, '#68ff1044'], [.24, '#baff638a'], [.28, '#eaffafcc'],
@@ -452,7 +453,7 @@ async function bakeMachinesV3(
   renderCell(37, 256, 9 * 128)
   frontMount.dispose()
   // Snowmere Lighthouse v5 (cell 26): bake snowBack_* and snowFront_* into separate 128x128 canvases
-  // so atlas height stays 10 rows and cell 38 stays exclusively for Pirate Cannon front mount.
+  // so cell 38 stays exclusively for Pirate Cannon front mount.
   const [c26x, c26y] = cellCenter(26)
   const renderToCanvas = (cell: number) => {
     const out = document.createElement('canvas')
@@ -495,7 +496,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
     const cabinModelLoaded = !!mesh
     if (!mesh) {
       const batch = lagoonGeometry()
-      for (let i = 0; i < 25; i++) {
+      for (let i = 0; i < 44; i++) {
         const part = (x: number, y: number, width: number, height: number, r = 1, g = .6, b = .1, z = 0) => {
           // Bars with round ends and eggs: still soft shapes when the model does not arrive.
           const long = Math.max(width, height) > 1.6 * Math.min(width, height), soft = long ? rodData(width, height, Math.min(width, height, 0.5)) : eggData(width * 1.12, height * 1.12, 0.6)
@@ -552,6 +553,17 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
           part(0, 1.2, 1.7, .58)
           part(0, .3, 2.1, 1.32, 1, .88, .65)
           for (let j = 0; j < 4; j++) part((j - 1.5) * .55, -.52, .45, i === 14 ? 1.74 : .74, 1, .88, .65)
+        } else if (i === 39 || i === 40 || i === 41) {
+          part(0, 0, 3.1, 1.2, 1, .05, .31)
+          part(0, -.1, 2.9, .18, 1, .55, .03)
+          part(0, 0, .7, .7, .03, .95, .5)
+        } else if (i === 42) {
+          part(0, .05, 2.2, 1.1, 1, .05, .31)
+          part(0, .05, .4, 1.2, 1, .55, .03)
+        } else if (i === 43) {
+          part(0, .95, .3, .3, 1, .55, .03)
+          part(-.2, 0, .12, 1.6, 1, .55, .03)
+          part(.2, 0, .12, 1.6, 1, .55, .03)
         } else if (i >= 12) {
           part(0, 0, .36, 2)
           part(-.45, -1, 1.26, .36)
@@ -567,22 +579,22 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
     await material.forceCompilationAsync(mesh)
     if (signal.aborted || pass.lost) return
     const atlas = document.createElement('canvas')
-    atlas.width = 512
-    atlas.height = 10 * 128
+    atlas.width = gearAtlasWidth
+    atlas.height = gearAtlasHeight
     const ctx = atlas.getContext('2d')!
-    for (let row = 0; row < 7; row += 5) {
+    for (let row = 0; row < gearCellRows; row += 5) {
       if (signal.aborted || pass.lost) return
       scene.activeCamera!.orthoTop = 8 - row * 4
       scene.activeCamera!.orthoBottom = -12 - row * 4
       scene.render(false)
-      ctx.drawImage(pass.canvas, 0, row * 128)
+      ctx.drawImage(pass.canvas, 0, row * gearCellPx)
     }
     if (signal.aborted || pass.lost) return
     pass.updated = -Infinity
     pass.scene.render(false)
     if (cabinModelLoaded) await bakeCabinV7(atlas, signal).catch(() => undefined)
     bakeTractorLight(ctx)
-    ctx.drawImage(pass.canvas, 0, 0, 128, 128, 256, 7 * 128, 128, 128)
+    ctx.drawImage(pass.canvas, 0, 0, 128, 128, gearFxFishCell % gearAtlasCols * gearCellPx, gearFxRow * gearCellPx, gearCellPx, gearCellPx)
     await bakeMachinesV3(scene, material, pass.canvas, atlas, ctx, signal).catch(() => undefined)
     return atlas
   } finally {

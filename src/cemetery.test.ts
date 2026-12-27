@@ -69,20 +69,20 @@ describe('cemetery island layout', () => {
 describe('gloom that settles as you cross the bridge', () => {
   it('starts at the city bridge foot, closes in by the gate and is gone as soon as you step off', () => {
     // On the city side, even a step before the bridge, the air is untouched.
-    expect(cemeteryGloom(-140, -6)).toBe(0)
-    expect(cemeteryGloom(-140, cemeteryGloomFoot)).toBe(0)
-    expect(cemeteryGloom(-140, cemeteryGloomFoot + 0.1)).toBe(0)
+    expect(cemeteryGloom(cemeteryGateX, -6)).toBe(0)
+    expect(cemeteryGloom(cemeteryGateX, cemeteryGloomFoot)).toBe(0)
+    expect(cemeteryGloom(cemeteryGateX, cemeteryGloomFoot + 0.1)).toBe(0)
     // Across the bridge the dusk deepens and reaches full strength at the gate.
-    const bridgeLow = cemeteryGloom(-140, -10.5)
-    const mid = cemeteryGloom(-140, -13.5)
-    const bridgeHigh = cemeteryGloom(-140, -16)
+    const bridgeLow = cemeteryGloom(cemeteryGateX, -10.5)
+    const mid = cemeteryGloom(cemeteryGateX, -13.5)
+    const bridgeHigh = cemeteryGloom(cemeteryGateX, -16)
     expect(bridgeLow).toBeGreaterThan(0)
     expect(mid).toBeGreaterThan(bridgeLow)
     expect(bridgeHigh).toBeGreaterThan(mid)
-    expect(cemeteryGloom(-140, cemeteryGloomDeep)).toBeCloseTo(1, 5)
-    const gate = cemeteryGloom(-140, cemeteryZone.z1 - 1)
-    const walk = cemeteryGloom(-140, cemeteryPond.z)
-    const house = cemeteryGloom(-140, cemeteryHallSolid.z1 + 1)
+    expect(cemeteryGloom(cemeteryGateX, cemeteryGloomDeep)).toBeCloseTo(1, 5)
+    const gate = cemeteryGloom(cemeteryGateX, cemeteryZone.z1 - 1)
+    const walk = cemeteryGloom(cemeteryGateX, cemeteryPond.z)
+    const house = cemeteryGloom(cemeteryGateX, cemeteryHallSolid.z1 + 1)
     expect(gate).toBeCloseTo(1, 5)
     expect(walk).toBeCloseTo(1, 5)
     expect(house).toBeCloseTo(1, 5)
@@ -95,12 +95,12 @@ describe('gloom that settles as you cross the bridge', () => {
     }
     for (let x = x0; x <= x1; x += 0.5) for (const z of [z0, z0 + 2.4, z1]) expect(cemeteryGloom(x, z), `${x} ${z}`).toBeGreaterThan(0.95)
     // Off the bridge sideways, and over on the city land, there is no gloom.
-    expect(cemeteryGloom(-60, -20)).toBe(0)
+    expect(cemeteryGloom(-120, -20)).toBe(0)
     expect(cemeteryGloom(-130, -13)).toBe(0)
     // It only ever rises walking south from the bridge foot into the plot.
     let last = 0
     for (let k = 0; k <= 44; k += 0.25) {
-      const out = cemeteryGloom(-140, -10 - k)
+      const out = cemeteryGloom(cemeteryGateX, -10 - k)
       expect(out).toBeGreaterThanOrEqual(last - 1e-9)
       last = out
     }

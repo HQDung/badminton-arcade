@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-labelledby="title desc">
+  <title id="title">Casilô entrance and floor transitions</title>
+  <desc id="desc">South entrance into the Lobby (Sảnh Mơ), then the directory and elevator hub to Floor 1 Tầng Bạn, Floor 2 Tầng Thẩm and Floor 3 Tầng Động with their eleven furnished game rooms. The model-only viewer switches between the separated storey scenes through the floor tabs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1924"/>
+      <stop offset="1" stop-color="#152b3d"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .kicker { fill: #f4c869; font-size: 13px; font-weight: 800; letter-spacing: 2px; }
+      .h1 { fill: #f6ebd1; font-size: 34px; font-weight: 800; }
+      .sub { fill: #b6c7d4; font-size: 14px; }
+      .box { fill: #172b3b; stroke: #365064; stroke-width: 1.5; rx: 14; }
+      .box-gold { fill: #203241; stroke: #f4c869; stroke-width: 2; }
+      .floor-title { fill: #f6ebd1; font-size: 18px; font-weight: 800; }
+      .floor-sub { fill: #f4c869; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+      .item { fill: #d5dfe7; font-size: 13px; }
+      .dim { fill: #93a8b8; font-size: 12px; }
+      .line { stroke: #6f8aa1; stroke-width: 2; fill: none; }
+      .line-gold { stroke: #f4c869; stroke-width: 2.5; fill: none; }
+      .pill { fill: #253d30; stroke: #4b6d52; rx: 9; }
+      .pill-text { fill: #ffd98c; font-size: 11px; font-weight: 800; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6f8aa1"/>
+    </marker>
+    <marker id="arrow-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#f4c869"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="640" fill="url(#bg)"/>
+  <rect x="24" y="24" width="1152" height="592" rx="22" fill="#0c1721" stroke="#365064" stroke-width="1.5"/>
+
+  <text x="60" y="74" class="kicker">CASILÔ · MODEL PACKAGE</text>
+  <text x="60" y="116" class="h1">Entrance &amp; floor transitions</text>
+  <text x="60" y="142" class="sub">28 × 14 m building · south entrance (−Z) · four storeys · eleven furnished game rooms · model-only phase</text>
+
+  <!-- Exterior / south entrance -->
+  <rect x="60" y="180" width="250" height="212" class="box-gold"/>
+  <text x="82" y="214" class="floor-sub">EXTERIOR · SOUTH FAÇADE</text>
+  <text x="82" y="244" class="floor-title">Entrance to Casilô</text>
+  <rect x="82" y="262" width="206" height="50" rx="10" fill="#1d5360" stroke="#dca846"/>
+  <text x="185" y="292" text-anchor="middle" class="floor-title">CASILÔ</text>
+  <text x="82" y="340" class="item">Gold canopy · double glass doors</text>
+  <text x="82" y="360" class="item">3.2 m wide · 2.8 m tall opening</text>
+  <text x="82" y="380" class="dim">Sign tower top at 18.7 m · roof 16.06 m</text>
+
+  <!-- Arrow down to lobby -->
+  <path d="M 185 392 L 185 456" class="line-gold" marker-end="url(#arrow-gold)"/>
+  <text x="200" y="430" class="dim">enter</text>
+
+  <!-- Lobby -->
+  <rect x="60" y="462" width="250" height="126" class="box"/>
+  <text x="82" y="494" class="floor-sub">GROUND FLOOR · y = 0 m · 4.2 m CEILING</text>
+  <text x="82" y="522" class="floor-title">Lobby — Sảnh Mơ</text>
+  <text x="82" y="544" class="item">Reception · bar lounge · atrium</text>
+  <text x="82" y="562" class="item">East gallery · no games on this floor</text>
+
+  <!-- Lobby to directory hub -->
+  <path d="M 310 525 L 380 525" class="line-gold" marker-end="url(#arrow-gold)"/>
+
+  <!-- Directory / elevator hub -->
+  <rect x="386" y="264" width="224" height="322" class="box-gold"/>
+  <text x="408" y="298" class="floor-sub">VERTICAL TRANSITION</text>
+  <text x="408" y="330" class="floor-title">Directory &amp; lift hub</text>
+  <text x="408" y="356" class="item">Indoor floors are separately</text>
+  <text x="408" y="374" class="item">placed storey scenes.</text>
+  <text x="408" y="398" class="item">Visitors move between them</text>
+  <text x="408" y="416" class="item">through the lift / directory,</text>
+  <text x="408" y="434" class="item">never by climbing stairs in</text>
+  <text x="408" y="452" class="item">the single-height walk.</text>
+  <rect x="408" y="476" width="180" height="30" class="pill"/>
+  <text x="498" y="496" text-anchor="middle" class="pill-text">MODEL VIEWER · FLOOR TABS</text>
+  <text x="408" y="530" class="dim">Exterior / Lobby / Floor 1 / Floor 2 / Floor 3</text>
+  <text x="408" y="550" class="dim">Each storey keeps its roof and ceiling.</text>
+  <text x="408" y="570" class="dim">Camera stays beneath the ceiling.</text>
+
+  <!-- Branches to three upper floors -->
+  <path d="M 610 425 C 660 425 650 220 700 220" class="line" marker-end="url(#arrow)"/>
+  <path d="M 610 425 L 700 425" class="line" marker-end="url(#arrow)"/>
+  <path d="M 610 425 C 660 425 650 585 700 585" class="line" marker-end="url(#arrow)"/>
+
+  <!-- Floor 1 -->
+  <rect x="706" y="156" width="440" height="128" class="box"/>
+  <text x="728" y="188" class="floor-sub">FLOOR 1 · y = 4.5 m · 3.6 m CEILING</text>
+  <text x="728" y="216" class="floor-title">Tầng Bạn — card salons</text>
+  <text x="728" y="242" class="item">Tiến lên (west) · Heads-up Hold’em (centre) · Xì dách (east)</text>
+  <text x="728" y="262" class="dim">Three enclosed rooms opening off the south gallery</text>
+
+  <!-- Floor 2 -->
+  <rect x="706" y="304" width="440" height="128" class="box"/>
+  <text x="728" y="336" class="floor-sub">FLOOR 2 · y = 8.4 m · 3.6 m CEILING</text>
+  <text x="728" y="364" class="floor-title">Tầng Thẩm — strategy &amp; ten-pin</text>
+  <text x="728" y="390" class="item">Chess (west) · Cờ tướng (centre) · Compact ten-pin bowling (east)</text>
+  <text x="728" y="410" class="dim">Bowling lane is compact arcade scale, not regulation</text>
+
+  <!-- Floor 3 -->
+  <rect x="706" y="452" width="440" height="160" class="box"/>
+  <text x="728" y="484" class="floor-sub">FLOOR 3 · y = 12.3 m · 3.6 m CEILING</text>
+  <text x="728" y="512" class="floor-title">Tầng Động — five activity rooms</text>
+  <text x="728" y="538" class="item">South row: 8-ball pool (west) · Darts 501 (east)</text>
+  <text x="728" y="558" class="item">North row: Dominoes (west) · Carrom (centre) · Air hockey (east)</text>
+  <text x="728" y="582" class="dim">Central gallery between the two rows; every room reads Coming soon</text>
+  <text x="728" y="600" class="dim">Model preview only — no games, chips or sessions yet</text>
+</svg>

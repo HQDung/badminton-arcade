@@ -72,7 +72,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
   const railZ = plaza.z1 - 0.35
   const treeSpots: Placement[] = [
     ...scenery.trees.filter(({ kind }) => kind === 'round').map(({ x, z, size }, index) => ({
-      x, z, height: size * 4.4, lift: index === 0 ? 0.46 : 0, turn: index * 1.6,
+      x, z, height: size * 4.4, turn: index * 1.6,
     })),
   ]
   const lanternSpots: Placement[] = [

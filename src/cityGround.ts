@@ -2,7 +2,8 @@
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { tentOutline } from './circusLayout'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
-import { concertSolids, concertStageBounds } from './concertLayout'
+import { casiloSite } from './casiloLayout'
+import { concertBridge, concertStageLot, concertSolids, concertStageBounds } from './concertLayout'
 import { ARENA } from './games/wheelchair-race'
 import { creekLines, habitatOutline, habitats, roadLine, safariBridge, safariLanding, safariOutline } from './safariLand'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
@@ -77,9 +78,9 @@ export const cityGround: readonly Ground[] = [
   ...of('water', box(parkLake)),
   ...of('stands', oval(ARENA.x, ARENA.z, ARENA.foundationRx, ARENA.foundationRz)),
   ...of('arena', oval(ARENA.x, ARENA.z, ARENA.floorRx, ARENA.floorRz)),
-  ...of('deck', box(cityBridge), box(wharfBridge), box(wharfDeck), box(wharfJetty), box(pierDeck), box(coastalBalcony), box(shipGangway)),
+  ...of('deck', box(cityBridge), ...[concertBridge, concertStageLot].map(box), box(wharfBridge), box(wharfDeck), box(wharfJetty), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
-  ...of('building', stadium, ...concertSolids.map(box)),
+  ...of('building', stadium, ...concertSolids.map(box), [{ x: casiloSite.x0, z: casiloSite.z0 }, { x: casiloSite.x1, z: casiloSite.z0 }, { x: casiloSite.x1, z: casiloSite.z1 }, { x: casiloSite.x0, z: casiloSite.z1 }]),
   ...of('stage', box(concertStageBounds)),
   ...of('home', box(nursingHome)),
   ...of('shop', ...cityBuildings.map(box), box(baitHut)),

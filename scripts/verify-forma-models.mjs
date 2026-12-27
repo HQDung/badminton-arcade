@@ -25,6 +25,7 @@ models.push('concert/singer')
 models.push('concert/stage')
 for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
 for (const name of 'buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau vang voi volt'.split(' ')) models.push('safari/' + name)
+for (const name of 'exterior lobby floor-1 floor-2 floor-3 xi-dach holdem tien-len bowling pool darts chess xiangqi dominoes carrom air-hockey'.split(' ')) models.push('casilo/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {
@@ -165,8 +166,43 @@ async function inspectConcert(path, spec, name) {
   }
 }
 
+async function inspectConcertCrowd() {
+  const directory = join(assets, 'concert')
+  const spec = JSON.parse(await readFile(join(repoAssets, 'concert/crowd-props.json'), 'utf8'))
+  const props = [
+    ...spec.banner.files.map(file => ({ file, nodes: spec.banner.faceNodes, triangles: spec.banner.triangles })),
+    spec.phone,
+  ]
+  for (const { file, nodes, triangles } of props) {
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    try {
+      const source = await readFile(join(repoAssets, 'concert/forma', file.replace('.glb', '.forma')), 'utf8')
+      assert.ok(source.includes('extrude2d('), file)
+      const strict = await LoadAssetContainerAsync(await readFile(join(directory, file)), scene, { pluginExtension: '.glb' })
+      assert.ok(strict.meshes.some(mesh => mesh.getTotalVertices() > 0), file)
+      strict.dispose()
+      const smooth = await LoadAssetContainerAsync(await readFile(join(directory, 'soft', file)), scene, { pluginExtension: '.glb' })
+      const meshes = smooth.meshes.filter(mesh => mesh.getTotalVertices())
+      assert.deepEqual(meshes.map(mesh => mesh.name).sort(), [...nodes].sort(), file)
+      let count = 0
+      for (const mesh of meshes) {
+        assert.ok(mesh.getVerticesData('uv')?.length, mesh.name)
+        assert.ok(mesh.getVerticesData('normal')?.length, mesh.name)
+        count += mesh.getTotalIndices() / 3
+      }
+      assert.equal(count, triangles, file)
+      smooth.dispose()
+      console.log('concert/' + file, count, 'triangles with normals and UVs')
+    } finally {
+      scene.dispose()
+    }
+  }
+}
+
 try {
   await verifyGoku(assets)
+  await inspectConcertCrowd()
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
     if (name.startsWith('concert/')) {

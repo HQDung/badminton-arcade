@@ -1,0 +1,78 @@
+# Casilô pool | metres, Forma +Y forward, +Z up; GLB +Z north, +Y up
+# Generated from scripts/make-casilo-forma.mjs; edit freely and re-export.
+# Canonical export: forma-3d@0.4.2 eval --strict --out, packed by scripts/pack-forma-stall.py
+P0 = box(2.4492,1.2792,0.6192) | move(0,0,0.31) | mat("darkWood", color=(0.0319,0.0137,0.00972), metallic=0, roughness=0.82)
+P1 = box(2.6192,1.4492,0.1392) | move(0,0,0.72) | mat("rail", color=(0.04519,0.01444,0.0075), metallic=0, roughness=0.82)
+P2 = box(2.3592,1.1692,0.0592) | move(0,0,0.805) | mat("poolGreen", color=(0.01298,0.18116,0.08866), metallic=0, roughness=0.8)
+P3 = box(0.1992,0.1392,0.0892) | move(-1.1,0.57,0.83) | mat("black", color=(0.0075,0.00802,0.01229), metallic=0, roughness=0.82)
+P4 = box(0.1992,0.1392,0.0892) | move(-1.1,-0.57,0.83) | mat("black", color=(0.0075,0.00802,0.01229), metallic=0, roughness=0.82)
+P5 = box(0.1992,0.1392,0.0892) | move(0,0.57,0.83) | mat("black", color=(0.0075,0.00802,0.01229), metallic=0, roughness=0.82)
+P6 = box(0.1992,0.1392,0.0892) | move(0,-0.57,0.83) | mat("black", color=(0.0075,0.00802,0.01229), metallic=0, roughness=0.82)
+P7 = box(0.1992,0.1392,0.0892) | move(1.1,0.57,0.83) | mat("black", color=(0.0075,0.00802,0.01229), metallic=0, roughness=0.82)
+P8 = box(0.1992,0.1392,0.0892) | move(1.1,-0.57,0.83) | mat("black", color=(0.0075,0.00802,0.01229), metallic=0, roughness=0.82)
+P9 = box(0.6492,0.0392,0.0492) | move(0,0.57,0.86) | mat("gold", color=(0.71569,0.39157,0.06125), metallic=0, roughness=0.32)
+P10 = box(0.6492,0.0392,0.0492) | move(0,-0.57,0.86) | mat("gold", color=(0.71569,0.39157,0.06125), metallic=0, roughness=0.32)
+P11 = box(0.0772,0.0772,0.0772) | move(0.55,0.12,0.874) | mat("ballYellow", color=(0.90466,0.60383,0.0331), metallic=0, roughness=0.82)
+P12 = box(0.0772,0.0772,0.0772) | move(0.504,0.03799999999999999,0.874) | mat("ballBlue", color=(0.02519,0.13563,0.58408), metallic=0, roughness=0.82)
+P13 = box(0.0772,0.0772,0.0772) | move(0.5960000000000001,0.03799999999999999,0.874) | mat("ballRed", color=(0.70838,0.04817,0.04817), metallic=0, roughness=0.82)
+P14 = box(0.0772,0.0772,0.0772) | move(0.4580000000000001,-0.04400000000000001,0.874) | mat("ballOrange", color=(0.86316,0.21953,0.02122), metallic=0, roughness=0.82)
+P15 = box(0.0772,0.0772,0.0772) | move(0.55,-0.04400000000000001,0.874) | mat("ballPurple", color=(0.15293,0.04971,0.31855), metallic=0, roughness=0.82)
+P16 = box(0.0772,0.0772,0.0772) | move(0.642,-0.04400000000000001,0.874) | mat("ballBlack", color=(0.00802,0.00802,0.01096), metallic=0, roughness=0.82)
+P17 = box(0.0772,0.0772,0.0772) | move(0.41200000000000003,-0.126,0.874) | mat("ballYellow", color=(0.90466,0.60383,0.0331), metallic=0, roughness=0.82)
+P18 = box(0.0772,0.0772,0.0772) | move(0.504,-0.126,0.874) | mat("ballBlue", color=(0.02519,0.13563,0.58408), metallic=0, roughness=0.82)
+P19 = box(0.0772,0.0772,0.0772) | move(0.5960000000000001,-0.126,0.874) | mat("ballRed", color=(0.70838,0.04817,0.04817), metallic=0, roughness=0.82)
+P20 = box(0.0772,0.0772,0.0772) | move(0.6880000000000001,-0.126,0.874) | mat("ballOrange", color=(0.86316,0.21953,0.02122), metallic=0, roughness=0.82)
+P21 = box(0.0772,0.0772,0.0772) | move(0.36600000000000005,-0.20800000000000002,0.874) | mat("ballPurple", color=(0.15293,0.04971,0.31855), metallic=0, roughness=0.82)
+P22 = box(0.0772,0.0772,0.0772) | move(0.4580000000000001,-0.20800000000000002,0.874) | mat("ballBlack", color=(0.00802,0.00802,0.01096), metallic=0, roughness=0.82)
+P23 = box(0.0772,0.0772,0.0772) | move(0.55,-0.20800000000000002,0.874) | mat("ballYellow", color=(0.90466,0.60383,0.0331), metallic=0, roughness=0.82)
+P24 = box(0.0772,0.0772,0.0772) | move(0.642,-0.20800000000000002,0.874) | mat("ballBlue", color=(0.02519,0.13563,0.58408), metallic=0, roughness=0.82)
+P25 = box(0.0772,0.0772,0.0772) | move(0.734,-0.20800000000000002,0.874) | mat("ballRed", color=(0.70838,0.04817,0.04817), metallic=0, roughness=0.82)
+P26 = box(0.0772,0.0772,0.0772) | move(-0.75,-0.25,0.874) | mat("white", color=(0.9131,0.87137,0.76815), metallic=0, roughness=0.82)
+P27 = box(2.2992,0.0442,0.0442) | move(0,0.79,0.36) | mat("wood", color=(0.11193,0.0356,0.01681), metallic=0, roughness=0.82)
+P28 = box(0.1792,0.0542,0.0542) | move(0,0.79,0.36) | mat("cream", color=(0.88792,0.73791,0.47932), metallic=0, roughness=0.82)
+P29 = box(2.2992,0.0442,0.0442) | move(0,-0.79,0.36) | mat("wood", color=(0.11193,0.0356,0.01681), metallic=0, roughness=0.82)
+P30 = box(0.1792,0.0542,0.0542) | move(0,-0.79,0.36) | mat("cream", color=(0.88792,0.73791,0.47932), metallic=0, roughness=0.82)
+P31 = box(0.6192,0.3792,0.1392) | move(0,-0.94,0.47000000000000003) | mat("wood", color=(0.11193,0.0356,0.01681), metallic=0, roughness=0.82)
+P32 = box(0.6192,0.0792,0.4992) | move(0,-1.11,0.79) | mat("red", color=(0.50888,0.03689,0.05781), metallic=0, roughness=0.82)
+P33 = box(0.0692,0.3192,0.3992) | move(-0.23,-0.94,0.2) | mat("darkWood", color=(0.0319,0.0137,0.00972), metallic=0, roughness=0.82)
+P34 = box(0.0692,0.3192,0.3992) | move(0.23,-0.94,0.2) | mat("darkWood", color=(0.0319,0.0137,0.00972), metallic=0, roughness=0.82)
+P35 = box(0.0592,0.0592,1.0992) | move(0,0,1.82) | mat("darkWood", color=(0.0319,0.0137,0.00972), metallic=0, roughness=0.82)
+P36 = box(1.0992,0.3292,0.1292) | move(-0.65,0,2.3) | mat("gold", color=(0.71569,0.39157,0.06125), metallic=0, roughness=0.32)
+P37 = box(0.4792,0.2192,0.1192) | move(-0.65,0,2.22) | mat("brightGold", color=(1,0.67244,0.14703), metallic=0, roughness=0.3)
+P38 = box(1.0992,0.3292,0.1292) | move(0,0,2.3) | mat("gold", color=(0.71569,0.39157,0.06125), metallic=0, roughness=0.32)
+P39 = box(0.4792,0.2192,0.1192) | move(0,0,2.22) | mat("brightGold", color=(1,0.67244,0.14703), metallic=0, roughness=0.3)
+P40 = box(1.0992,0.3292,0.1292) | move(0.65,0,2.3) | mat("gold", color=(0.71569,0.39157,0.06125), metallic=0, roughness=0.32)
+P41 = box(0.4792,0.2192,0.1192) | move(0.65,0,2.22) | mat("brightGold", color=(1,0.67244,0.14703), metallic=0, roughness=0.3)
+C0 = P0 | add(P33 | add(P34 | add(P35)))
+C1 = P1
+C2 = P2
+C3 = P3 | add(P4 | add(P5 | add(P6 | add(P7 | add(P8)))))
+C4 = P9 | add(P10 | add(P36 | add(P38 | add(P40))))
+C5 = P11 | add(P17 | add(P23))
+C6 = P12 | add(P18 | add(P24))
+C7 = P13 | add(P19 | add(P25))
+C8 = P14 | add(P20)
+C9 = P15 | add(P21)
+C10 = P16 | add(P22)
+C11 = P26
+C12 = P27 | add(P29 | add(P31))
+C13 = P28 | add(P30)
+C14 = P32
+C15 = P37 | add(P39 | add(P41))
+S0 = C0
+S1 = C1
+S2 = C2
+S3 = C3
+S4 = C4
+S5 = C5
+S6 = C6
+S7 = C7
+S8 = C8
+S9 = C9
+S10 = C10
+S11 = C11
+S12 = C12
+S13 = C13
+S14 = C14
+S15 = C15
+model = S0 | add(S1 | add(S2 | add(S3 | add(S4 | add(S5 | add(S6 | add(S7 | add(S8 | add(S9 | add(S10 | add(S11 | add(S12 | add(S13 | add(S14 | add(S15)))))))))))))))

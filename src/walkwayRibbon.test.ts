@@ -47,7 +47,9 @@ type MeshSnapshot = {
 }
 
 function snapshot(scene: Scene) {
-  const meshes: MeshSnapshot[] = (scene.meshes.slice() as Mesh[]).map((mesh) => {
+  // Transient concert overlays do not participate in static scenery batching.
+  const scenery = scene.meshes.filter(mesh => mesh.name !== "concert cheer bubble" && mesh.name !== "concert potato confetti") as Mesh[]
+  const meshes: MeshSnapshot[] = scenery.map((mesh) => {
     const indices = mesh.getIndices()
     return {
       name: mesh.name,
@@ -189,10 +191,10 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
-    expect(batched.meshes).toHaveLength(909)
-    expect(batched.vertices).toBe(2181301)
-    expect(batched.indices).toBe(9113515)
-    expect(batched.materialCount).toBe(173)
+    expect(batched.meshes).toHaveLength(1169)
+    expect(batched.vertices).toBe(2197689)
+    expect(batched.indices).toBe(9172069)
+    expect(batched.materialCount).toBe(200)
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

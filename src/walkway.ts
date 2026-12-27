@@ -32,12 +32,14 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { concertBridge, concertStageLot } from './concertLayout'
+import { makeCasiloCity } from './casiloCity'
 import { makeConcertStage } from './concertStage'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './games/badminton/rendering/court/gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
+import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
 import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
@@ -70,7 +72,7 @@ import { keepStillShadows } from './stillShadows'
 import { forTheWorld, placed, ringData, roundedRect } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
-import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
+import { dockOrigin, dockTurn, fromWharf, wharfBridge, wharfTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false) {
@@ -254,6 +256,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     pavement(-outerX, -innerX, outerZ, innerZ, plaza.z0)
   }
   pavement(-doorHalf, doorHalf, wallZ, wallZ, plaza.z0)
+  pavement(concertStageLot.x0, concertStageLot.x1, concertStageLot.z0, concertStageLot.z0, concertStageLot.z1)
   const plazaFloor = new Mesh('sunset plaza pavers', scene)
   plazaFloor.setVerticesData(VertexBuffer.PositionKind, positions)
   plazaFloor.setVerticesData(VertexBuffer.NormalKind, normals)
@@ -320,7 +323,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // The left railing opens for the bridge to the city.
   sideRail(-rightRailX, aisleEndZ, cityGate.z0)
   sideRail(-rightRailX, cityGate.z1, plaza.z1)
-  sideRail(rightRailX, aisleEndZ, 27.4)
+  for (const [z0, z1] of [[aisleEndZ, wharfBridge.z0], [wharfBridge.z1, 27.4]]) sideRail(rightRailX, z0, z1)
   sideRail(rightRailX, 34.6, plaza.z1)
   // Everything on the dock is placed in its own old frame, turned to its new edge
   // (see dockTurn in wharfLayout.ts).
@@ -440,8 +443,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const foundationY = seaY - 0.18
   buildFishingWharf(
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
-    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw, lamps),
-    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw),
+    (pieces, x, y, z, yaw = 0) => {
+      const at = fromWharf({ x, z })
+      put(pieces, at.x, y, at.z, yaw + wharfTurn, lamps)
+    },
+    (pieces, x, y, z, yaw = 0) => {
+      const at = fromWharf({ x, z })
+      put(pieces, at.x, y, at.z, yaw + wharfTurn)
+    },
     seaY,
   )
 
@@ -460,12 +469,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const gangwayY = walkSurfaceY(gangwayX, shipMooring.z)
   const pitch = Math.atan(gangwaySlope)
   const slopedLength = Math.hypot(gangwayEndX - gangwayStartX, gangwaySlope * (gangwayEndX - gangwayStartX))
-  const surface = block('#ac7a52', gangwayX + 0.09 * Math.sin(pitch), gangwayY - 0.09 * Math.cos(pitch), shipMooring.z, slopedLength, 0.18, 2.8)
+  // The walking surface stays opaque even when nearby rails fade for the camera.
+  const boardingFloorParts: Mesh[] = []
+  const surface = block('#ac7a52', gangwayX + 0.09 * Math.sin(pitch), gangwayY - 0.09 * Math.cos(pitch), shipMooring.z, slopedLength, 0.18, 2.8, boardingFloorParts)
   surface.rotation.z = pitch
   const landingLength = shipGangway.x1 - gangwayEndX
-  block('#ac7a52', gangwayEndX + landingLength / 2, shipDeckY - 0.09, shipMooring.z, landingLength, 0.18, 2.8)
+  block('#ac7a52', gangwayEndX + landingLength / 2, shipDeckY - 0.09, shipMooring.z, landingLength, 0.18, 2.8, boardingFloorParts)
   for (let x = gangwayStartX + 0.15; x < gangwayEndX - 0.14; x += 0.31) {
-    const plank = block('#d1a375', x, walkSurfaceY(x, shipMooring.z) + 0.008, shipMooring.z, 0.29, 0.018, 2.8)
+    const plank = block('#d1a375', x, walkSurfaceY(x, shipMooring.z) + 0.008, shipMooring.z, 0.29, 0.018, 2.8, boardingFloorParts)
     plank.rotation.z = pitch
   }
   for (const z of [shipMooring.z - 1.4, shipMooring.z + 1.4]) {
@@ -580,11 +591,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
   const railZ = plaza.z1 - 0.18
-  put(lowWall(plot.hx * 2, 0.62, 0.35), 0, 0, railZ)
-  profile(0, 1.20, railZ, plot.hx * 2, 0.11, 0.11, 'x')
+  for (const [x0, x1] of [[-plot.hx, concertBridge.x0], [concertBridge.x1, plot.hx]]) {
+    put(lowWall(x1 - x0, 0.62, 0.35), (x0 + x1) / 2, 0, railZ)
+    profile((x0 + x1) / 2, 1.20, railZ, x1 - x0, 0.11, 0.11, 'x')
+  }
   for (let i = -20; i <= 20; i++) {
     const pier = i % 5 === 0
     const x = i * (plot.hx - 0.35) / 20
+    if (x > concertBridge.x0 && x < concertBridge.x1) continue
     // Every fifth post is a stone pier with a ball on its cap.
     if (pier) put([items.bar('#b8aeae', [[0, 0, 0, 0.2, 0.235], [0, 0.12, 0, 0.2, 0.235], [0, 0.18, 0, 0.17, 0.205], [0, 1.22, 0, 0.16, 0.195], [0, 1.26, 0, 0.205, 0.235], [0, 1.35, 0, 0.205, 0.235]], { sides: 20, square: 6, smooth: 1, ends: 0.05 }), items.spun('#b8aeae', [[0, 1.34], [0.09, 1.34], [0.06, 1.39], [0.1, 1.45], [0.105, 1.51], [0.07, 1.58], [0, 1.6]], 0, 0, 0, 16)], x, 0, railZ)
     else put(railPost, x, 0.62, railZ)
@@ -603,8 +617,36 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (alpha) => { oceanMat.alpha = alpha },
     fillers,
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
+  for (const { x0, x1, z0, z1 } of [concertStageLot, concertBridge]) {
+    const width = x1 - x0
+    const depth = z1 - z0
+    const floating = z0 === concertStageLot.z0
+    const top = roundedRect(width, depth, floating ? 0.18 : 0.06, 4)
+    const hullDepth = floating ? -seaY + 0.2 : 0.24
+    put([
+      build.layer('#50394e', roundedRect(width - 0.12, depth - 0.12, 0.22, 4), 0, -hullDepth / 2 - 0.06, 0, hullDepth),
+      build.layer(floating ? '#bc8e71' : deckColors.frame, top, 0, -0.066, 0, 0.08),
+    ], (x0 + x1) / 2, 0, (z0 + z1) / 2)
+  }
+  const bridgeLength = concertBridge.z1 - concertBridge.z0
+  const plankStart = plaza.z1
+  const plankCount = Math.ceil((concertStageLot.z0 - plankStart) / 0.32)
+  const plankDepth = (concertStageLot.z0 - plankStart) / plankCount
+  const plankWidth = concertBridge.x1 - concertBridge.x0
+  const plankShape = roundedRect(plankWidth, plankDepth - 0.012, 0.02, 2)
+  for (let i = 0; i < plankCount; i++) {
+    put([build.layer(i % 2 ? deckColors.light : deckColors.dark, plankShape, 0, -0.012, 0, 0.024)], 0, 0, plankStart + (i + 0.5) * plankDepth)
+  }
+  for (const x of [concertBridge.x0, concertBridge.x1]) {
+    put(club.railing(bridgeLength, '#57475b'), x, 0, (concertBridge.z0 + concertBridge.z1) / 2, Math.PI / 2)
+  }
   const concert = makeConcertStage(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
+  // Casilô, the Forma games house on its approved mainland parcel. The
+  // procedural shell stands at once and the exterior GLB replaces it when it
+  // loads; both join the shared see-through system.
+  const casilo = makeCasiloCity(scene)
+  scene.onDisposeObservable.addOnce(() => casilo.dispose())
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -871,6 +913,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Lamp heads, lit windows and signs belong to the posts and houses they sit on.
   const things = groupBlocks(blockBounds([...fillers, ...lamps, ...city.windows, ...city.signs, ...courtyard.villageWindows]),
     undefined, cityEnterables.map(({ outer }) => outer))
+  const boardingFloor = merge(boardingFloorParts, solid)
+  boardingFloor.name = 'ship boarding floor'
+  boardingFloor.receiveShadows = true
   const fillersMerged = cutIntoCells(merge(fillers, solid))
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
@@ -892,7 +937,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
+    skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
     raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
@@ -1472,6 +1517,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     for (const { root } of visitorNodes) root.setEnabled(enabled)
     concert.setEnabled(enabled)
     concert.setLite(reduced)
+    casilo.setEnabled(enabled)
+    casilo.setLite(reduced)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
     grass.setEnabled(enabled && fxState.bloom)
@@ -1606,7 +1653,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       city.rebaseCemeteryFog()
     },
     animateFestival(now: number, x: number, z: number, still: boolean) {
-      const visible = Math.abs(x + 71) < 32 && z < 4 && z > -40
+      const visible = Math.abs(x - dockOrigin.x) < 32 && Math.abs(z - dockOrigin.z) < 30
       if (!visible && !dockActive) return false
       if (visible && dockActive && now - previousDockFrame < 33) return false
       if (dockReaction && now > reactAt + 2750) dockReaction = 0
@@ -1616,7 +1663,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       previousDockFrame = now
       previousDockReaction = reaction
       previousDockStill = still
-      animateFestivalDock(dockMotion, now, still, visible, toDockX(z), toDockZ(x), reaction, now - reactAt, craneUnlocked)
+      animateFestivalDock(dockMotion, now, still, visible, toDockX(x), toDockZ(z), reaction, now - reactAt, craneUnlocked)
       dockDuck.walk(now * 0.0014, !still && visible, 0, now * 0.001, !still && visible)
       return visible
     },

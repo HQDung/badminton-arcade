@@ -1,3 +1,4 @@
+import { concertStageAnchor } from './concertLayout'
 import { describe, expect, it } from 'vitest'
 import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids, concertStageBounds } from './concertLayout'
 import {
@@ -69,9 +70,9 @@ describe('concert choreography', () => {
     }
   })
 
-  it('only marks the concert block visible near the stage on Lot 14', () => {
-    expect(concertVisible(-88.6, 64.2)).toBe(true)
-    expect(concertVisible(-97, 60)).toBe(true)
+  it('only marks the concert block visible near the stage on the platform', () => {
+    expect(concertVisible(concertStageAnchor.x, concertStageAnchor.z)).toBe(true)
+    expect(concertVisible(concertStageAnchor.x - 8, concertStageAnchor.z)).toBe(true)
     expect(concertVisible(-97, 25)).toBe(false)
     expect(concertVisible(0, 32)).toBe(false)
   })
