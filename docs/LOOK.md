@@ -298,6 +298,7 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - **Animals are partners.** From the fifth night on they play along (owner, 2026-12-26). They keep their real shapes from the safari (`rendering/acts/animal.ts`), wear a hat, a ruff or a rug, and only do what is fun for them: no whip, no cage, no fire near them that they do not put out themselves. A ring they jump through is made of light.
 - **No numbers during an act.** Ten bulbs on the arch show how far one is; a hand shows what to do, beside the performer and never over them.
 - One set of colours in and out of the tent (`src/circusShapes.ts`): coral, cream, velvet, gold, sand and plum. Shaded gold hems and seams, never outlines.
+- **No dark screen on the way in:** until the hall is built the velvet hangs there (drawn by the page itself, with three bulbs that wink), and it parts only when there is something behind it.
 - Costumes are sewn onto the player's own body (`src/games/circus/rendering/performer.ts`): the same face and skin, with the hair lying flat under a hat.
 - A doorway never shows an empty inside: hang cloth in it with the dark behind (`tentDark`).
 - **A place one plays in is walked into.** The tent has an open door: going in between the curtains starts the game (`insideCircus` in `src/circusLayout.ts`, `onCircus` in `src/App.tsx`), and leaving puts the walker back on the carpet outside. The round button stays for whoever would rather press it.
