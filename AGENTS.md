@@ -109,6 +109,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 
 ### Friends and the Park
 - **Friends open a chặng (stage) at a time** (`src/friends.ts`: `chapterOfFriend`): a stage opens when the last level of the one before is beaten. A locked park plant shows a padlock; the book of friends groups by stage; a newly opened stage is announced with shadows and then a map pin. A new friend always gets a stage.
+- **Friends come map by map** (`mapFriends` in `src/friends.ts`, sixteen maps, four or five friends each, every friend on exactly one map; this replaces the five stages above). A new map takes its own list and `chapterEnds` already counts three levels for each map still to build.
 - **Plants in the park are their true size** (`src/parkPlantShapes.ts`, as approved). The giant fruit with a face stays on the zombie side (`src/doorShapes.ts`).
 - **The park is lush and twice the old size:** `cityKitePark` plus `parkSouth`. Trees and bushes come from `parkLayout` and keep off beds, the path, benches, people and the kite lawn.
 

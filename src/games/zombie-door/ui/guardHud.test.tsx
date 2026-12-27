@@ -152,8 +152,8 @@ it('tapping a friend shows whom its map brings', async () => {
   await show({ panel: 'levels' })
   await act(async () => one('.level-friend').click())
   expect(one('.level-card').textContent).toContain(copyFor.vi.door.maps[0])
-  expect(one('.level-card').textContent).toContain(copyFor.vi.door.newFriends(3))
-  expect(host.querySelectorAll('.level-card img')).toHaveLength(3)
+  expect(one('.level-card').textContent).toContain(copyFor.vi.door.newFriends(5))
+  expect(host.querySelectorAll('.level-card img')).toHaveLength(5)
 })
 
 it('a level held for the first time leads on to the map, any other straight back', async () => {

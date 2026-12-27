@@ -4,11 +4,12 @@ import { useState, type ReactNode } from 'react'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
 import { friendPictures } from './friendPictures'
-import { chapterEnds, chapterOfFriend, friends, heartsOf, parkPlantIds, plantFriend, plantStep, type Friend, type FriendsSave, type ParkPlantId } from './friends'
+import { chapterEnds, chapterOfFriend, friends, heartsOf, mapFriends, parkPlantIds, plantFriend, plantStep, type Friend, type FriendsSave, type ParkPlantId } from './friends'
+import { levels } from './games/zombie-door/gameplay/levels'
 import type { Copy, Locale } from './i18n'
 import { Sheet } from './Sheet'
 
-const chapters = [1, 2, 3, 4, 5] as const
+const chapters = mapFriends.map((_, i) => i + 1)
 const Lock = () => <svg className="friend-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 0 0-3 0z" fill="currentColor" /></svg>
 
 const Picture = ({ id }: { id: Friend['id'] }) => <img src={friendPictures[id]} alt="" width="160" height="160" draggable={false} decoding="async" />
@@ -31,12 +32,14 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
 }) {
   const [picked, setPicked] = useState<Friend | null>(null)
   const t = text.friends, copy = locale === 'vi' ? friendCopyVi : friendCopyEn
+  // A map past the last level there is cannot be opened yet, whatever is beaten.
+  const opensAt = (chapter: number) => chapterEnds[chapter - 2] <= levels.length ? t.locked(chapterEnds[chapter - 2]) : t.later
   const have = friends.filter((friend) => heartsOf(save, friend.id) > 0).length
 
   if (picked) {
     const { id, home } = picked, hearts = heartsOf(save, id), words = copy[id], plant = parkPlantIds.find((one) => plantFriend(one) === id)
     const step = plant && plantStep(save, plant), ghost = id.startsWith('ghost:') ? id.slice(6) : ''
-    const next = step === 'please' ? t.please[plant!] : step === 'locked' ? t.locked(chapterEnds[chapterOfFriend(picked) - 2]) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
+    const next = step === 'please' ? t.please[plant!] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
       : ghost && !hearts ? (text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how : ''
     return (
       <Sheet key="one" open onClose={onClose} onBack={() => setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
@@ -69,7 +72,7 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
           <section key={chapter}>
             {open
               ? <h3 className="friend-chapter">{t.chapter(chapter)}<span>{all.filter((friend) => heartsOf(save, friend.id) > 0).length}/{all.length}</span></h3>
-              : <h3 className="friend-chapter" data-locked={chapter}><Lock />{t.chapter(chapter)}<span>{t.locked(chapterEnds[chapter - 2])}</span></h3>}
+              : <h3 className="friend-chapter" data-locked={chapter}><Lock />{t.chapter(chapter)}<span>{opensAt(chapter)}</span></h3>}
             {shown.length > 0 && <div className="friend-grid">
               {shown.map((friend) => {
                 const hearts = heartsOf(save, friend.id)

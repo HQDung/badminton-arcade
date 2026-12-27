@@ -7,10 +7,10 @@ export const wide = 390
 /** The maps from the bottom up, each with a few of the friends its chặng brings, one beside a level. */
 export const levelMaps: readonly { levels: readonly number[]; friends: readonly FriendId[]; low: number; high: number }[] = [
   { levels: [1, 2, 3], friends: ['plant:duaHau', 'plant:chuoi', 'plant:sen'], low: 165, high: 95 },
-  { levels: [4, 5, 6, 7, 8], friends: ['plant:ot', 'plant:chomChom', 'animal:voi', 'animal:cong', 'ghost:den'], low: 120, high: 70 },
-  { levels: [9, 10, 11, 12], friends: ['plant:sauRieng', 'animal:honghac', 'animal:casau', 'ghost:do'], low: 120, high: 75 },
-  { levels: [13, 14, 15, 16], friends: ['animal:gautruc', 'animal:ho', 'ghost:domdom', 'ghost:trang'], low: 130, high: 80 },
-  { levels: [17, 18, 19, 20], friends: ['animal:canhcut', 'animal:baotuyet', 'animal:gautrang', 'ghost:ruoc'], low: 125, high: 190 },
+  { levels: [4, 5, 6, 7, 8], friends: ['plant:ot', 'plant:chomChom', 'animal:trau', 'animal:cay', 'ghost:nhai'], low: 120, high: 70 },
+  { levels: [9, 10, 11, 12], friends: ['plant:lau', 'plant:duoc', 'animal:hama', 'ghost:do'], low: 120, high: 75 },
+  { levels: [13, 14, 15, 16], friends: ['plant:nam', 'animal:tete', 'ghost:den', 'ghost:chuong'], low: 130, high: 80 },
+  { levels: [17, 18, 19, 20], friends: ['plant:acacia', 'animal:voi', 'animal:vang', 'ghost:luoi'], low: 125, high: 190 },
 ]
 const step = 116
 export const high = levelMaps.reduce((sum, map) => sum + map.low + map.high + (map.levels.length - 1) * step, 0)

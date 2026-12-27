@@ -5,7 +5,7 @@ import { levels } from '../gameplay/levels'
 import { along, bands, high, levelMaps, mapOf, openMaps, spots, walkOn, wide } from './levelPath'
 
 it('has the levels of every chặng on one map each, the first at the bottom', () => {
-  expect(levelMaps.slice(0, -1).map((map) => map.levels.at(-1))).toEqual([...chapterEnds])
+  expect(levelMaps.slice(0, -1).map((map) => map.levels.at(-1))).toEqual(chapterEnds.slice(0, 4))
   expect(levelMaps.flatMap((map) => map.levels)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
   for (let level = 2; level <= 20; level++) expect(spots[level][1]).toBeLessThan(spots[level - 1][1])
   expect([mapOf(3), mapOf(4), mapOf(20)]).toEqual([0, 1, 4])

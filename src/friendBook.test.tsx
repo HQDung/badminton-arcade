@@ -51,22 +51,24 @@ it('shows the three strengths of a friend, the reached ones lit, and what comes 
   for (const words of [friendCopyVi['plant:ot'].name, friendCopyVi['plant:ot'].skill, ...friendCopyVi['plant:ot'].levels, copyFor.vi.friends.please.ot]) expect(host.textContent).toContain(words)
 })
 
-it('gathers the friends by chặng, with a lock over those still shut', async () => {
+it('gathers the friends by map, with a lock over those still shut', async () => {
   await show(openHearts(emptyFriends()))
   expect(host.textContent).toContain('0/77')
-  expect(host.querySelectorAll('[data-friend]')).toHaveLength(3)
-  expect([...host.querySelectorAll<HTMLElement>('[data-locked]')].map((row) => row.dataset.locked)).toEqual(['2', '3', '4', '5'])
+  expect(host.querySelectorAll('[data-friend]')).toHaveLength(5)
+  expect([...host.querySelectorAll<HTMLElement>('[data-locked]')].map((row) => Number(row.dataset.locked))).toEqual(Array.from({ length: 15 }, (_, i) => i + 2))
+  // A map past the last level there is says so, instead of naming a level nobody can play.
+  expect(host.querySelector('[data-locked="7"]')!.textContent).toContain(copyFor.vi.friends.later)
   expect(host.querySelector('[data-locked="2"]')!.textContent).toContain(copyFor.vi.friends.locked(3))
   // One made before the lock stays in the book.
   await show(one)
   expect(host.textContent).toContain('1/77')
   expect(host.querySelector('[data-friend="plant:ot"]')).not.toBeNull()
   await show({ ...one, chapter: 2 })
-  expect(host.querySelectorAll('[data-friend]')).toHaveLength(26)
+  expect(host.querySelectorAll('[data-friend]')).toHaveLength(10)
 })
 
 it('leads the way only to the park for now', async () => {
-  await show({ ...one, chapter: 2 })
+  await show({ ...one, chapter: 16 })
   await click('[data-friend="plant:sen"]')
   await click('[data-way]')
   expect(onGo).toHaveBeenCalledWith('park', 'sen')
@@ -89,7 +91,7 @@ it('carries whatever it is given above the friends, as the tray beyond the gate'
 it('shows who has just opened as shadows, then where to find them on the map', async () => {
   await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
   expect(host.textContent).toContain(copyFor.vi.friends.opened(2))
-  expect(host.querySelectorAll('[data-new]')).toHaveLength(23)
+  expect(host.querySelectorAll('[data-new]')).toHaveLength(5)
   await click('[data-see]')
   const pin = host.querySelector('[data-find="park"]')!
   expect(pin.textContent).toContain('0/2')
