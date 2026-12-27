@@ -2820,7 +2820,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
             </button>
           )}
-          {walking && chrome.wallet && !raceRunning && (
+          {walking && chrome.wallet && !raceRunning && !overThere && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <CoinIcon />
@@ -3277,6 +3277,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
                 friends: friends.open ? { have: Object.keys(friends.hearts).length, onOpen: () => { closeMenuSheet(); setFriendsOpen(true) } } : undefined,
                 over: overThere ? {
+                  light: houseStore.get()?.light ?? 0,
                   spots: () => controller.current!.houseSpots(),
                   // Like a tap on the ground: the buttons of the fight stay, and the stick takes over at any time.
                   onGo: ({ x, z }, foe) => { closeMenuSheet(); controller.current?.walkToCity(x, z, foe) },

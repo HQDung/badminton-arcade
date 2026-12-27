@@ -70,11 +70,13 @@ it('lets a zombie be picked, to run after it', async () => {
 
 it('is the page of the menu over there, with the city map one tap away', async () => {
   const city = { player: () => me, quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onArcade: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn() }
-  const over = { spots: () => quiet, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
-  const menu = (there?: typeof over) => act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, over: there }} />))
+  const over = { light: 450, spots: () => quiet, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
+  const menu = (there?: typeof over) => act(async () => root.render(<MenuSheet open tabs xu={20} tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, over: there }} />))
   await menu(over)
   expect(host.querySelector('[data-place="hall"]')).not.toBeNull()
   expect(host.querySelector('.city-day-card')).toBeNull()
+  // The light, not the Xu: nothing over there is bought with Xu.
+  expect(document.body.querySelector('.sheet-coins')!.textContent).toBe('450')
   await click('[data-pin="levels"]')
   expect(over.onLevels).toHaveBeenCalledTimes(1)
   await click('[data-pin="friends"]')
@@ -93,7 +95,7 @@ it('is the page of the menu over there, with the city map one tap away', async (
 })
 
 it('has the levels only while it is quiet, as the table in the house does', async () => {
-  const over = { spots: () => fight, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
+  const over = { light: 0, spots: () => fight, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
   await act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ player: () => ({ x: otherX, z: -30 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onArcade: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn(), over }} />))
   expect(host.querySelector<HTMLButtonElement>('[data-pin="levels"]')!.disabled).toBe(true)
 })

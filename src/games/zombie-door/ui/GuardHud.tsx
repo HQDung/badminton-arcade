@@ -94,8 +94,8 @@ function Standing({ view, text }: { view: GuardView; text: Copy }) {
         {view.left > 0 && <b className="house-left" aria-label={text.house.left(view.left)}><ZombieMark />{view.left}</b>}
         {Array.from({ length: view.waves }, (_, i) => <i key={i} data-on={i < view.wave ? 'done' : i === view.wave && view.phase === 'wave' ? 'now' : undefined} />)}
       </div>
-      <div className="house-light" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
     </div>
+    <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
     </>
   )
 }

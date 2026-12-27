@@ -36,7 +36,9 @@
 .house-waves i[data-on="done"] { background: var(--w-gold); }
 .house-waves i[data-on="now"] { background: var(--w-coral); scale: 1.4; }
 .house-light { display: inline-flex; align-items: center; gap: 4px; color: #fff; font: 800 22px/1 var(--w-font); font-variant-numeric: tabular-nums; }
-.house-top .house-light { justify-self: end; }
+/* Where the Xu is in the city, beside the menu. */
+.house-purse { position: absolute; z-index: 6; top: calc(var(--hud-top) + 10px); right: calc(var(--w-edge) + 56px); font-size: 27px; pointer-events: none; }
+.house-purse svg, .arcade .sheet-coins > svg:not(.ui-icon) { width: 28px; height: 28px; }
 .house-light svg { width: 24px; height: 24px; }
 
 .house-acts {

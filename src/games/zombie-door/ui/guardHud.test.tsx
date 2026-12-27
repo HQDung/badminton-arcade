@@ -63,7 +63,7 @@ it('tells the lamps, the waves, the light and what strength is left', async () =
   expect(host.querySelectorAll('.house-waves i')).toHaveLength(3)
   expect(host.querySelectorAll('.house-waves [data-on="done"]')).toHaveLength(1)
   expect(host.querySelectorAll('.house-waves [data-on="now"]')).toHaveLength(1)
-  expect(one('.house-light').textContent).toBe('75')
+  expect(one('.house-purse').textContent).toBe('75')
   expect(host.querySelectorAll('.house-power [data-on]')).toHaveLength(1)
 })
 
@@ -163,4 +163,13 @@ it('leads from the friends at hand to the whole book, to see who is still missin
   expect(book.textContent).toContain(copyFor.vi.friends.title)
   await act(async () => book.click())
   expect(on.onBook).toHaveBeenCalledTimes(1)
+})
+
+// Xu buys nothing over there, so its place at the top right is the light's.
+it('shows the light where the coins are in the city, apart from the lamps and waves', async () => {
+  await show()
+  await set({ light: 450 })
+  expect(one('.house-purse').textContent).toBe('450')
+  expect(one('.house-purse').getAttribute('aria-label')).toBe(copyFor.vi.door.light(450))
+  expect(host.querySelector('.house-top .house-light')).toBeNull()
 })

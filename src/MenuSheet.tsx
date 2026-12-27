@@ -8,6 +8,7 @@ import { CityAtlas } from './CityAtlas'
 import { gateArrival } from './gateLayout'
 import { OverAtlas, type HouseSpots } from './OverAtlas'
 import { ChevronIcon, DiceIcon } from './icons'
+import { Light } from './games/zombie-door/ui/houseArt'
 import { CoinIcon, StampIcon } from './icons'
 import { MenuIcon, type MenuIconKind } from './menuIcons'
 import { ActionIcon, questAction } from './actionIcons'
@@ -24,7 +25,7 @@ import type { Copy, Locale } from './i18n'
 // keeps a failed download to a retryable notice instead of a blank sheet.
 const loadArcadeHome = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeHome }))
 
-type OverPane = { spots: () => HouseSpots; onGo: (to: Point, foe?: number) => void; onLevels: () => void; onFriends: () => void }
+type OverPane = { light: number; spots: () => HouseSpots; onGo: (to: Point, foe?: number) => void; onLevels: () => void; onFriends: () => void }
 
 export type MenuTab = 'play' | 'city' | 'arcade' | 'settings'
 
@@ -127,7 +128,9 @@ export function MenuSheet(p: MenuSheetProps) {
     <Sheet open={p.open} onClose={p.onClose} onCancel={p.onBack ?? p.onClose}
       onBack={childLayer ? (p.onBack ?? p.onClose) : undefined} title={title}
       badge={heading?.badge ?? (p.tabs && p.tab !== 'settings' && !subPage && p.xu !== undefined ? (
-        <span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span>
+        p.city?.over
+          ? <span className="sheet-coins" aria-label={text.door.light(p.city.over.light)}><Light />{p.city.over.light.toLocaleString()}</span>
+          : <span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span>
       ) : undefined)}
       backLabel={text.menu.back} closeLabel={p.tabs ? text.settings.close : text.menu.back}
       placement="center" className={p.tabs && p.tab === 'city' ? 'menu-sheet gta-pause-sheet city-atlas-open' : 'menu-sheet gta-pause-sheet'}
