@@ -63,8 +63,8 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
           ))}
           <path className="over-atlas-keep" aria-hidden="true" transform={`translate(${(overPlaces[0].mark.x + 56).toFixed(1)} ${(overPlaces[0].mark.y - 6).toFixed(1)}) scale(2.6)`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" />
           <g className="over-atlas-friends" aria-hidden="true">
-            {friends.map(({ id, x, z, asleep }) => (
-              <g key={id} className="over-atlas-friend" data-asleep={asleep || undefined} transform={spot({ x, z })}><circle r="30" /><image href={plantPictures[id]} x="-27" y="-27" width="54" height="54" /></g>
+            {friends.map(({ id, x, z, asleep }, n) => (
+              <g key={n} className="over-atlas-friend" data-asleep={asleep || undefined} transform={spot({ x, z })}><circle r="22" /><image href={plantPictures[id]} x="-20" y="-20" width="40" height="40" /></g>
             ))}
           </g>
           {foes.map(({ index, x, z }) => (
@@ -76,8 +76,8 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
                 setHunted(index)
               }}>
               {/* Far larger to the finger than to the eye. */}
-              <circle r="46" />
-              {head}
+              <circle r="66" />
+              <g transform="scale(1.6)">{head}</g>
             </g>
           ))}
           {phase === 'calm' && <path className="city-atlas-quest" transform={`translate(${bell.mark.x + 42} ${bell.mark.y - 44}) scale(1.7)`} d="M0-15L4.4-5.3 14.3-4.6 6.8 2.1 9 12.1 0 6.8-9 12.1-6.8 2.1-14.3-4.6-4.4-5.3Z" aria-hidden="true" />}
