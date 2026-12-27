@@ -72,7 +72,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const footShadowMaterial = paint('player foot contact', '#0b2224', 1)
   footShadowMaterial.disableLighting = true
   footShadowMaterial.disableDepthWrite = true
-  footShadowMaterial.alpha = blockFox ? 0.69 : 0.44
+  footShadowMaterial.alpha = blockFox ? 0.72 : 0.56
 
   const shadow = softShadow(shadowMaterial, 1.55, 1.12, baseZ)
   const pelvis = new TransformNode('pelvis', scene)

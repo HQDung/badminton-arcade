@@ -1,9 +1,9 @@
-import { CourtFinish } from './courtFinish'
+import { CourtFinish, NetWeave } from './courtFinish'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import type { Scene } from '@babylonjs/core/scene'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { color, vector, type makeGeometry } from '../../../../geometry'
+import type { makeGeometry } from '../../../../geometry'
 import { cutData, loftData, placed, roundedRect, turnedData, type Ring } from '../../../../roundShapes'
 import { archBay, lampBank, standSeat } from '../../../../stadiumShapes'
 import { baseline, singlesSideline } from '../../gameplay/rally'
@@ -36,7 +36,7 @@ export function makeCourtArchitecture({ box, shaped, surface, paint }: ReturnTyp
     new CourtFinish(rubber)
     add('court-platform', { position: [0, 0, 0] }, [
       box('court deck', 0, -0.047, 0, 8.88, 0.064, 18.3, paint('court deck', '#e5ddcb')),
-      box('court surround', 0, -0.033, 0, 8.6, 0.045, 16.35, paint('court surround', '#296779')),
+      box('court surround', 0, -0.033, 0, 8.6, 0.045, 16.35, paint('court surround', '#21475b')),
       box('court', 0, -0.025, 0, 6.1, 0.05, 13.4, rubber),
     ])
   }
@@ -119,18 +119,16 @@ export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnTyp
   for (const z of [-baseline, -5.94, -1.98, 1.98, 5.94, baseline]) box('baseline', 0, 0.003, z, 6.09, 0.007, 0.04, line)
   for (const z of [-4.34, 4.34]) box('center line', 0, 0.003, z, 0.04, 0.007, 4.7, line)
 
-  const netLines = []
-  for (let i = 0; i <= 54; i++) {
-    const x = (i / 54 - 0.5) * 6.09
-    netLines.push([vector(x, 0.79, 0), vector(x, 1.54, 0)])
-  }
-  for (let i = 0; i <= 7; i++) {
-    const y = 0.79 + i * 0.106
-    netLines.push([vector(-3.05, y, 0), vector(3.05, y, 0)])
-  }
-  const net = CreateLineSystem('net', { lines: netLines }, scene)
-  net.color = color('#254248')
-  net.alpha = 0.58
+  const cord = paint('braided cord', '#182738', 1)
+  cord.disableLighting = true
+  cord.disableDepthWrite = true
+  cord.backFaceCulling = false
+  cord.alpha = 0.9
+  new NetWeave(cord)
+  const net = CreatePlane('net', { width: 6.09, height: 0.75 }, scene)
+  net.position.y = 1.165
+  net.material = cord
+  net.isPickable = false
   box('net tape', 0, 1.55, 0, 6.12, 0.061, 0.036, line)
 
   return [-3.07, 3.07].map((x) => {
