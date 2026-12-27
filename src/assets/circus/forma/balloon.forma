@@ -1,0 +1,16 @@
+# "balloon" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+balloon_d9577e_0 = sphere(1, segs=12) | scale(0.206,0.206,0.251) | move(0,0,-0.011) | move(0,0,0)
+balloon_d9577e = balloon_d9577e_0
+  | mat("balloon #d9577e", color=(0.851,0.341,0.494), metallic=0, roughness=0.9)
+balloon_ae4665_0 = sphere(1, segs=13) | scale(0.036,0.031,0.022) | move(0,0,-0.274) | move(0.002,0.005,0.007)
+balloon_ae4665 = balloon_ae4665_0
+  | mat("balloon #ae4665", color=(0.682,0.275,0.396), metallic=0, roughness=0.9)
+balloon_f6b3c6_0 = tube([(0.07,-0.191,0.075), (0.066,-0.18,0.112), (0.061,-0.167,0.142), (0.054,-0.147,0.172)], r=0.02, segs=10) | move(0.005,0.001,0.006)
+balloon_f6b3c6 = balloon_f6b3c6_0
+  | mat("balloon #f6b3c6", color=(0.965,0.702,0.776), metallic=0, roughness=0.9)
+balloon_f2e4c4_0 = tube([(0.017,0.04,-0.8), (-0.008,0.005,-0.64), (-0.004,0.02,-0.503), (0.002,0.002,-0.33)], r=0.033, segs=7) | move(0.007,0.006,0.005)
+balloon_f2e4c4 = balloon_f2e4c4_0
+  | mat("balloon #f2e4c4", color=(0.949,0.894,0.769), metallic=0, roughness=0.9)
+model = balloon_d9577e | add(balloon_ae4665) | add(balloon_f6b3c6) | add(balloon_f2e4c4)

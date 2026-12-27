@@ -3,11 +3,12 @@
 // through onSheet(). Only the cemetery is drawn a little smaller than it is. The
 // safari, far bigger than the city, lies beyond the city's own part of the sheet
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
+import { circusTent } from './circusLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
 import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish'
-  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour'>
+  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec'>
 
 export type Place = {
   id: PlaceId
@@ -96,6 +97,7 @@ export const places: readonly Place[] = [
   place('nghia-trang', cityStops['nghia-trang'].x, -21.5, [688, 535]),
   // The concert stage on Lot 14, named Tuấn Tour on both maps.
   place('tuan-tour', -88.6, 63.3, [498, 108]),
+  place('rap-xiec', circusTent.x, circusTent.z, [624, 108]),
 ]
 
 export function placePoint(id: PlaceId | CityStop): Point {
@@ -127,7 +129,7 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151], ['fish', 436]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151], ['rap-xiec', 151], ['fish', 436]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]

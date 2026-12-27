@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.043217658996582,
+      -0.5210000276565552,
+      -1.1440000534057617
+    ],
+    "max": [
+      7.142000198364258,
+      0.5260000228881836,
+      1.1349999904632568
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 4580,
+  "materials": [
+    {
+      "name": "small #8d93a3",
+      "color": [
+        0.553,
+        0.576,
+        0.639
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "small #4a4f63",
+      "color": [
+        0.29,
+        0.31,
+        0.388
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "small #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "big #8d93a3",
+      "color": [
+        0.553,
+        0.576,
+        0.639
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "big #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "big #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #4f7fd0",
+      "color": [
+        0.31,
+        0.498,
+        0.816
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "board #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

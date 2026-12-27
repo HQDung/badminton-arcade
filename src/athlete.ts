@@ -508,6 +508,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   if (raisedFinger) exposed.push(raisedFinger)
   let cosmetics: ReturnType<typeof buildVoxelAppearance> | ReturnType<typeof buildFittedAppearance> | undefined
   let appearance: Appearance | undefined
+  let costumeKit: typeof import('./cityCostume') | undefined
   let gokuPlayer: GokuPlayer | undefined
   let gokuKit: typeof import('./gokuPlayer') | undefined
   let gokuLoading: Promise<void> | undefined
@@ -611,8 +612,13 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     cosmetics?.dispose()
     cosmetics = gokuActive ? undefined
       : !next || next.original ? undefined
-        : tun?.skin ? buildFittedAppearance(scene, geometry, next, tun)
+        : tun?.skin ? next.costume && costumeKit ? costumeKit.wearInCity(scene, geometry, next, next.costume, tun) : buildFittedAppearance(scene, geometry, next, tun)
           : buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, upper, lower, offSleeve, offElbow, offForearm, wrist, legs })
+    // The clothes of the circus come when they are first needed; until then the chosen ones are worn.
+    if (next?.costume && !costumeKit) void import('./cityCostume').then((kit) => {
+      costumeKit = kit
+      if (appearance === next && !awaiting && !scene.isDisposed) dress(next)
+    }).catch((error) => console.warn('The costume could not be put on.', error))
     setBuild?.(next?.build ?? 'classic')
     tallLook = cosmetics !== undefined && !cosmetics.fitted
     const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket

@@ -3410,7 +3410,7 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(questTargetStop(negative)).toBeUndefined()
   })
 
-  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery and the safari desk, and leaves exactly four stops to the App (CS1)', () => {
+  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery and the safari desk, and leaves exactly five stops to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
     // In the cemetery the things themselves are touched, so no pill goes there.
     const cemeteryStop: CityStop = 'nghia-trang'
@@ -3420,7 +3420,7 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
-    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['khu-dan-cu', 'nursing', 'race', 'tuan-tour'])
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour'])
     expect(cityStopHasAction(null)).toBe(false)
     for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
     for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])

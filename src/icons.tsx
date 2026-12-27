@@ -249,3 +249,17 @@ export function WindIcon() {
     </svg>
   )
 }
+
+// Camera controls of a model viewer: orbit, tilt and reset, drawn as curves.
+export function OrbitIcon({ kind }: { kind: 'left' | 'right' | 'up' | 'down' | 'reset' }) {
+  if (kind === 'up') return <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M4.6 6.4L8 3l3.4 3.4" /></svg>
+  if (kind === 'down') return <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M4.6 9.6L8 13l3.4-3.4" /></svg>
+  if (kind === 'reset') return <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.4 8a4.6 4.6 0 1 0 1.5-3.4M3 2.6v3.2h3.2" /></svg>
+  // Orbit left or right: a curved arrow round a pivot dot.
+  return (
+    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" />
+      <path d={kind === 'left' ? 'M12.6 5.2A5.6 5.6 0 1 0 13.4 10M13.4 5.6V10h-4.2' : 'M3.4 5.2A5.6 5.6 0 1 1 2.6 10M2.6 5.6V10h4.2'} />
+    </svg>
+  )
+}
