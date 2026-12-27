@@ -328,7 +328,7 @@ it('hangs a third rack after the second night, and puts on each of its acts', as
 it('hangs a fourth rack, puts on each of its acts, and shows each one its move', async () => {
   const { view, last } = await open({ levels: { ...thirdNight.levels, seesaw: 3, chest: 3, globe: 3 } })
   expect(last()).toMatchObject({ night: 3, open: 4 })
-  const lessons = { chest: ['follow'], globe: ['tap', 'wait'], hoops: ['here', 'null'] }
+  const lessons = { chest: ['follow'], globe: ['follow'], hoops: ['here', 'null'] }
   for (const id of ['chest', 'globe', 'hoops'] as const) {
     await enter(view, id, last)
     const hands = new Set<string>()

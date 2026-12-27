@@ -7,7 +7,7 @@ import { createChest, gapTo } from './chest'
 import { createDoves } from './doves'
 import { createElephant } from './elephant'
 import { createGiraffe } from './giraffe'
-import { createGlobe } from './globe'
+import { createGlobe, way } from './globe'
 import { createHats, hatX } from './hats'
 import { createHoops } from './hoops'
 import { createJuggling, nextBall } from './juggling'
@@ -91,15 +91,15 @@ const acts: Record<string, (level: Level) => Show> = {
     angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, Math.atan2(Math.sin(act.target - angle), Math.cos(act.target - angle))))
     send(Math.sin(angle) * 0.6, 'move', Math.cos(angle) * 0.6)
   } }),
-  globe: one(createGlobe, () => { let last = -9; return (act, send) => {
-    if (act.clock < last) last = -9
+  globe: one(() => createGlobe(1), () => { const due = every(late); return (act, send) => {
+    if (!due(act.clock)) return
     const wave = act.waves[0]
-    if (!wave || act.clock < last + 0.12) return
-    const safe = (dir: number) => [0, 0.13, 0.26].every((later) => {
-      const at = act.angle + dir * act.pace * Math.max(0, wave.at + later - act.clock - (dir === act.dir ? 0 : 0.22))
-      return wave.spots.every((p) => Math.abs(Math.atan2(Math.sin(at - p), Math.cos(at - p))) > act.zone + 0.08)
-    })
-    if (!safe(act.dir) && safe(-act.dir)) { send(0); last = act.clock }
+    let goal = act.star
+    if (wave && wave.at - act.clock < 1.1) {
+      const free = (a: number) => wave.spots.every((spot) => Math.abs(way(a, spot)) > act.zone + 0.12)
+      if (!free(goal)) for (let k = 1; k < 32; k++) { const a = act.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2; if (free(a)) { goal = a; break } }
+    }
+    send(Math.cos(goal) * 0.8, 'move', Math.sin(goal) * 0.8)
   } }),
   hoops: one(() => createHoops(1), () => { let last = -9; return (act, send) => {
     if (act.clock < last) last = -9

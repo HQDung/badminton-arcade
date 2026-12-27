@@ -12,7 +12,7 @@ import { createDoves } from '../gameplay/doves'
 import { createElephant } from '../gameplay/elephant'
 import { createGala, galaStars, programme, type Gala } from '../gameplay/gala'
 import { createGiraffe } from '../gameplay/giraffe'
-import { createGlobe, turnNow, type Globe } from '../gameplay/globe'
+import { createGlobe } from '../gameplay/globe'
 import { createHats, type Hats } from '../gameplay/hats'
 import { createHoops, type Hoops } from '../gameplay/hoops'
 import { createJuggling, nextBall, type Juggling } from '../gameplay/juggling'
@@ -23,6 +23,7 @@ import { createMonkey, jumpNow, type Monkey } from '../gameplay/monkey'
 import { createOstrich } from '../gameplay/ostrich'
 import { createPenguins } from '../gameplay/penguins'
 import { createPlates } from '../gameplay/plates'
+import { recallOf, type Recall } from '../gameplay/recall'
 import { createRabbits } from '../gameplay/rabbits'
 import { createRope } from '../gameplay/rope'
 import { createSeals, type Seals } from '../gameplay/seals'
@@ -80,6 +81,7 @@ export type Seen = {
   /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap, `hold` presses and stays, `follow` runs along what is to be followed. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | 'hold' | 'release' | 'follow' | typeof swipes[number] | null
   /** Where the hand lies on the screen, 0 to 1 from the left and the top, for a thing that is touched where it is seen. */ spot: { x: number; y: number } | null
   /** Drum beats left before the act goes on after a break. */ count: number
+  /** For an act to remember: whose turn it is, and how far along the pattern. */ recall: Recall | null
   /** The rack they stand before, from 0, and how many racks are open. */ night: number
   open: number
 }
@@ -114,7 +116,7 @@ export type CircusView = {
 }
 
 const chance = () => 1 + Math.floor(Math.random() * 1e6)
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong, doves: () => createDoves(chance()), mirror: () => createMirror(chance()), ostrich: () => createOstrich(chance()), bubble: () => createBubble(chance()), rabbits: () => createRabbits(chance()), giraffe: () => createGiraffe(chance()), gala: () => createGala(programme.map((id) => ({ id, make: () => rules[id]() }))) }
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: () => createGlobe(chance()), hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong, doves: () => createDoves(chance()), mirror: () => createMirror(chance()), ostrich: () => createOstrich(chance()), bubble: () => createBubble(chance()), rabbits: () => createRabbits(chance()), giraffe: () => createGiraffe(chance()), gala: () => createGala(programme.map((id) => ({ id, make: () => rules[id]() }))) }
 const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins, seals: makeSeals, lion: makeLion, strong: makeStrong, doves: makeDoves, mirror: makeMirror, ostrich: makeOstrich, bubble: makeBubble, rabbits: makeRabbits, giraffe: makeGiraffe, gala: (back) => makeGala(back, (id, on) => views[id](on)) }
 /** Shown through the whole first part: the right moment, or the thing that calls, takes more than one to learn. */
 const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong', 'doves', 'mirror', 'ostrich', 'bubble', 'rabbits', 'giraffe'])
@@ -160,7 +162,6 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'spinning') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'hats') return (now.show.act as Hats).stage === 'choose' ? 'pick' : null
     if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
-    if (now.id === 'globe') return turnNow(now.show.act as Globe) ? 'tap' : 'wait'
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
     if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'
@@ -171,7 +172,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'strong') { const { upAt, clock } = now.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
     if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
     if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
-    if (now.id === 'silks' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
+    if (now.id === 'silks' || now.id === 'globe' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
     if (now.id === 'seesaw') return swipes[calling(now.show.act as Seesaw)] ?? null
     const next = nextBall(now.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
@@ -180,8 +181,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   function tell() {
     const lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
-    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open) return
-    seen = { place, act: id, level, card: standing, over, lesson, spot: at && { x, y }, count, night, open }
+    const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
+    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
+    seen = { place, act: id, level, card: standing, over, lesson, spot: at && { x, y }, count, night, open, recall }
     options.onSeen(seen)
   }
 

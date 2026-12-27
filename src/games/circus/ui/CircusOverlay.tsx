@@ -21,14 +21,14 @@ export type CircusOverlayProps = {
   mount?: typeof mountCircus
 }
 /** Acts that are led up and down as well as across. */
-const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe'])
+const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe', 'globe'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
 const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion', 'bubble'])
 /** Acts where a touch the phone takes away is not the same as letting go. */
 const cancels: ReadonlySet<string> = new Set([...holding, 'giraffe'])
 /** Acts that a held arrow key leads. */
-const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe'])
-const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1 }
+const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe', 'globe'])
+const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
   <svg className="circus-hand" data-act={act ?? undefined} data-how={how} style={spot ? { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` } : undefined} viewBox="0 0 92 112" aria-hidden="true">
@@ -212,6 +212,17 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       {ring && !seen.card && seen.level !== null && (
         <div className="circus-level" role="img" aria-label={copy.level(seen.level)}>
           {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 24 24" data-on={n <= seen.level! || undefined} aria-hidden="true"><path d="M12 2.6l2.8 5.9 6.3.8-4.6 4.4 1.2 6.3L12 16.9 6.3 20l1.2-6.3-4.6-4.4 6.3-.8z" /></svg>)}
+        </div>
+      )}
+      {ring && seen.recall && (
+        // Look, or do it: an eye while the act shows, a hand on one's own turn, and the pattern counted out.
+        <div key={String(seen.recall.doing)} className="circus-recall" data-doing={seen.recall.doing || undefined} role="status" aria-label={seen.recall.doing ? copy.yourTurn : copy.watch}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {seen.recall.doing
+              ? <path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V8.8a1.4 1.4 0 0 1 2.8 0V10h.4V9.6a1.3 1.3 0 0 1 2.6 0v5.2c0 4-2.4 6.700-6 6.700-2.600 0-4-1-5.400-3.200L4.500 14.800c-.8-1.300.800-2.600 1.900-1.500L9 15.900z" />
+              : <path fillRule="evenodd" d="M12 5c5.200 0 8.900 4 10.200 7-1.300 3-5 7-10.200 7S3.100 15 1.800 12C3.100 9 6.800 5 12 5zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600z" />}
+          </svg>
+          {seen.recall.total > 0 && <span aria-hidden="true">{Array.from({ length: seen.recall.total }, (_, i) => <b key={i} data-on={i < seen.recall!.done || undefined}>{i + 1}</b>)}</span>}
         </div>
       )}
       {ring && seen.lesson && <Hand act={seen.act} how={seen.lesson} spot={seen.spot} />}

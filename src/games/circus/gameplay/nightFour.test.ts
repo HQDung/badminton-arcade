@@ -1,7 +1,7 @@
 // The rules of the fourth night: the chest with its locks, the ball of steel, the rings of light.
 import { describe, expect, it } from 'vitest'
 import { createChest, gapTo } from './chest'
-import { createGlobe, hitBy, type Globe } from './globe'
+import { createGlobe, way, type Globe } from './globe'
 import { createHoops } from './hoops'
 import { createShow, inputShow, stepShow, type Act, type Show, type Told } from './show'
 
@@ -66,45 +66,72 @@ describe('the chest', () => {
   })
 })
 
-/** Looks ahead along both ways, as an eye does. */
-const safe = (act: Globe, dir: number, margin = 0.08) => {
+/** The finger held out towards a place on the round. */
+const towards = (act: Globe, angle: number) => act.input({ kind: 'move', x: Math.cos(angle) * 0.8, y: Math.sin(angle) * 0.8 })
+/** Rides for the star, and gets out of the red when it is nearly time. */
+const drive = (act: Globe) => {
   const wave = act.waves[0]
-  if (!wave) return true
-  return [0, 0.13, 0.26].every((later) => {
-    const at = act.angle + dir * act.pace * Math.max(0, wave.at + later - act.clock - (dir === act.dir ? 0 : 0.22))
-    return wave.spots.every((spot) => Math.abs(Math.atan2(Math.sin(at - spot), Math.cos(at - spot))) > act.zone + margin)
-  })
+  let goal = act.star
+  if (wave && wave.at - act.clock < 1.1) {
+    const free = (a: number) => wave.spots.every((spot) => Math.abs(way(a, spot)) > act.zone + 0.12)
+    if (!free(goal)) for (let k = 1; k < 32; k++) { const a = act.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2; if (free(a)) { goal = a; break } }
+  }
+  towards(act, goal)
 }
 describe('the ball of steel', () => {
-  it('sends someone across just where one is heading, seen well before, and hits whoever only rides on', () => {
-    const act = createGlobe()
-    act.begin('learn', 1, 0)
-    let ahead = 0
-    for (let i = 0; i < 600 && !act.lost; i++) { if (act.waves.length && !ahead) ahead = act.waves[0].at - act.clock; act.step(dt, () => {}) }
-    expect(ahead).toBeGreaterThan(1.5)
-    expect(act.lost).not.toBeNull()
-  })
-  it('turns round at a tap and lets the other one pass', () => {
-    const act = createGlobe()
-    act.begin('learn', 1, 0)
-    const before = act.dir, all: Told[] = []
-    for (let i = 0; i < 600 && !all.length; i++) { if (act.waves[0] && act.waves[0].at - act.clock < 0.8 && act.dir === before) act.input({ kind: 'down', x: 0 }); act.step(dt, (t) => all.push(t)) }
-    expect(act.dir).toBe(-before)
-    expect(all).toEqual(['bulb'])
-  })
-  it('can be passed whoever comes, with the time a hand needs', () => {
-    // However quickly the hand answers.
-    for (const slow of [0.1, 0.2, 0.3, 0.4]) {
-      let wait = 0
-      const { s, time } = perform(createGlobe(), ({ act }) => { wait -= dt; if (wait < 0 && !safe(act, act.dir) && safe(act, -act.dir)) { act.input({ kind: 'down', x: 0 }); wait = slow } })
-      expect(s.phase).toBe('won'); expect(s.falls).toBeLessThan(2); expect(time).toBeGreaterThan(20); expect(time).toBeLessThan(90)
+  it('rides round after the finger, either way, and coasts to a stop when it is lifted', () => {
+    for (const side of [1, -1]) {
+      const act = createGlobe(3)
+      act.begin('learn', 1, 0)
+      const from = act.angle
+      towards(act, from + side * 1.5)
+      heard(act, 1.2)
+      expect(way(act.angle, from) * side).toBeGreaterThan(1.3)
+      act.input({ kind: 'up', x: 0 })
+      heard(act, 1.5)
+      expect(Math.abs(act.speed)).toBeLessThan(0.1)
     }
   })
-  it('is not passed by tapping all the time', () => {
-    let n = 0
-    const { s } = perform(createGlobe(), ({ act }) => { if (n++ % 12 === 0) act.input({ kind: 'down', x: 0 }) }, 60)
-    expect(s.falls).toBeGreaterThan(2)
-    expect(hitBy(s.act)).toBeTypeOf('boolean')
+  it('goes all the way round after a finger that circles', () => {
+    const act = createGlobe(3)
+    act.begin('learn', 1, 0)
+    let far = 0
+    for (let i = 0; i < 300; i++) { towards(act, act.angle + 1.5); const before = act.angle; act.step(dt, () => {}); far += act.angle - before }
+    expect(far).toBeGreaterThan(Math.PI * 2)
+  })
+  it('picks a star by riding through it, and hangs the next one well away', () => {
+    const act = createGlobe(3)
+    act.begin('learn', 1, 0)
+    const picked = act.star
+    towards(act, picked)
+    expect(heard(act, 1.5)).toEqual(['bulb'])
+    expect(act.gotAngle).toBe(picked)
+    expect(Math.abs(way(act.star, picked))).toBeGreaterThan(1)
+  })
+  it('is run into by whoever stays in the red: a bump while learning, a fall after', () => {
+    for (const [part, told] of [['learn', 'near'], ['rush', 'miss']] as const) {
+      const act = createGlobe(3)
+      act.begin(part, 1, 3)
+      expect(heard(act, 5.2)[0]).toBe(told)
+    }
+  })
+  it('lets one who rides out of the red go by', () => {
+    const act = createGlobe(3)
+    act.begin('rush', 1, 3)
+    while (!act.waves.length) act.step(dt, () => {})
+    towards(act, act.waves[0].spots[0] + Math.PI / 2)
+    expect(heard(act, 2.3)).not.toContain('miss')
+  })
+  it('is done at the tenth star for one who drives well, however slow the hand is to answer', () => {
+    for (const every of [1, 9]) {
+      let n = 0
+      const { s, time } = perform(createGlobe(3), ({ act }) => { if (n++ % every === 0) drive(act) })
+      expect(s.phase).toBe('won'); expect(s.falls).toBeLessThan(2); expect(time).toBeGreaterThan(8); expect(time).toBeLessThan(60)
+    }
+  })
+  it('is not passed by a finger left where it is', () => {
+    const { s } = perform(createGlobe(3), ({ act }) => towards(act, 1), 60)
+    expect(s.phase).not.toBe('won')
   })
 })
 

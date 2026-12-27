@@ -98,7 +98,7 @@ Mỗi trò có ba đoạn:
 
 **Mở khóa thoát rương.** Người diễn ở trong rương kính, thở thoải mái, không có nước. Xoay ngón tay quanh ổ khóa; gần đúng chỗ thì khóa sáng dần, đúng chỗ thì giữ yên để mở. Từ 1 đến 3 vòng khóa. *Cú nín thở:* ổ khóa cuối khi vệt đèn thu nhỏ dần. *Trượt:* rương tự bật mở, chỉ có đôi giày bên trong, người diễn đứng ở hàng ghế khán giả. *Đèn:* đỏ thu hẹp, bừng trắng khi thoát.
 
-**Mô tô lồng cầu.** Xe chạy vòng quanh trong quả cầu lưới. Chạm để đổi chiều, tránh các xe đi cắt qua. Từ 1 đến 3 xe khác. *Cú nín thở:* cả ba xe cùng lao tới, chạm đúng lúc để lướt qua khe. *Trượt:* xe chạm nhẹ, túi khí phồng lên như bóng bay. *Đèn:* vệt neon kéo sau mỗi xe.
+**Mô tô lồng cầu.** Người chơi tự lái: kéo ngón tay quanh quả cầu (hoặc giữ phím mũi tên) thì xe chạy theo, tới lui và chạy được cả vòng; nhấc tay thì xe trôi rồi dừng. Một luật: lao qua ngôi sao vàng, tránh vùng đỏ nơi xe gà sắp cắt ngang. Mười ô sao giữa lồng sáng dần, đủ mười là xong. Khi đang học, bị tông chỉ loạng choạng; sau đó là trượt (túi khí phồng lên). *Cú nín thở:* ba xe gà cùng cắt ngang trước ngôi sao cuối, to hơn. *Đèn:* vệt neon kéo sau xe, vòng sáng chỉ chỗ xe đang chạy tới.
 
 **Múa vòng sáng.** Bốn vòng ở bốn hướng quanh người diễn. Bạn diễn chạm sáng một chuỗi, người chơi chạm lại đúng thứ tự. Từ 3 đến 6 nhịp, mỗi vòng một nốt nhạc. *Cú nín thở:* đèn tắt hẳn, chuỗi 7 nhịp ghép từ các chuỗi vừa làm. *Trượt:* vòng rơi quanh người thành chiếc váy. *Đèn:* chỉ có các vòng phát sáng trong tối.
 

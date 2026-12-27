@@ -12,7 +12,7 @@ let host: HTMLDivElement, root: Root, told: CircusOptions
 const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), turn: vi.fn(), again: vi.fn(), home: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
 const text = copyFor.vi, copy = text.circus
 const props = (): CircusOverlayProps => ({ text, look: readAppearance(null), reduced: false, muted: false, save: { levels: {} }, onToggleAudio: vi.fn(), onPassed: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as CircusView } })
-const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, ...seen }))
+const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null, ...seen }))
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const key = (code: string, type = 'keydown', more = {}) => act(async () => { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...more })) })
 async function show(p: CircusOverlayProps) { await act(async () => root.render(<CircusOverlay {...p} />)) }
@@ -35,6 +35,17 @@ it('has a real button on each costume, named with its stars, and gives nothing a
   button(copy.closed).click()
   expect(host.innerHTML).not.toContain(copy.acts.chairs)
   expect(view.choose.mock.calls).toEqual([['juggling'], ['plates']])
+})
+
+it('says whether to look or to do it, and counts the pattern out', async () => {
+  await show(props()); await see({ place: 'ring', act: 'hoops', recall: { doing: false, total: 3, done: 1 } })
+  const badge = () => host.querySelector('.circus-recall')!
+  expect(badge().getAttribute('aria-label')).toBe(copy.watch)
+  expect([...badge().querySelectorAll('b')].map((b) => [b.textContent, b.hasAttribute('data-on')])).toEqual([['1', true], ['2', false], ['3', false]])
+  await see({ place: 'ring', act: 'hoops', recall: { doing: true, total: 3, done: 0 } })
+  expect(badge().getAttribute('aria-label')).toBe(copy.yourTurn)
+  await see({ place: 'ring', act: 'juggling' })
+  expect(badge()).toBeNull()
 })
 
 it('goes back one step at a time: from the ring to the room, from the room to the street', async () => {
