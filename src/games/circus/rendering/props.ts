@@ -4,7 +4,7 @@ import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusSha
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { eggData, placed, ringData, type Ring } from '../../../roundShapes'
-import { armchairSeat, barrelLong, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, cannonAxis, crankLength, dartWheelRadius, drumHigh, drumWide, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
+import { armchairSeat, barrelLong, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, cannonAxis, crankLength, dartWheelRadius, drumHigh, drumWide, hatBrim, hatHeight, mirrorFloor, mirrorHalf, mirrorTop, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
 const steel = '#c9ced6', rubber = '#3a3142'
@@ -406,6 +406,56 @@ const loadBoard = (): Piece[] => [
   ...count(12, (i) => { const a = i / 12 * tau; return [pebble(cream, Math.sin(a) * 1.08, -0.05, Math.cos(a) * 1.08, 0.12, 0.13, 0.12)] }),
 ]
 
+// --- The eighth night ---
+/** A bird in the air that looks along +z: a round breast, a small head, and a tail like a fan. */
+const birdBody = (coat: string, beak: string, eye: string, raven = false): Piece[] => [
+  bar(coat, [[0, 0.02, -0.24, 0.05, 0.036], [0, 0.0, -0.12, 0.105, 0.095], [0, -0.01, 0.02, 0.135, 0.13], [0, 0.02, 0.13, 0.115, 0.115], [0, 0.085, 0.2, 0.074, 0.074]], { sides: 20, ends: 0.7 }),
+  pebble(coat, 0, 0.13, 0.235, 0.16, 0.155, 0.17),
+  bar(beak, [[0, 0.122, 0.3, raven ? 0.034 : 0.022], [0, 0.112, raven ? 0.4 : 0.345, raven ? 0.018 : 0.012]], { sides: 12, ends: 0.8 }),
+  ...([-1, 1] as const).map((s) => pebble(eye, s * 0.066, 0.155, 0.27, 0.03, 0.036, 0.034)),
+  ...([-0.5, -0.25, 0, 0.25, 0.5] as const).map((a) => bar(shade(coat, raven ? 1.25 : 0.94), [[Math.sin(a) * 0.05, 0.022, -0.2, 0.03, 0.013], [Math.sin(a) * 0.2, 0.05, -0.2 - Math.cos(a) * 0.2, 0.05, 0.013]], { sides: 10, ends: 0.8 })),
+]
+/** One wing, spread out to its side from the shoulder: the arm in front, and five long feathers. */
+const wing = (coat: string, side: 1 | -1, raven = false): Piece[] => [
+  bar(coat, [[0, 0, 0.03, 0.05, 0.028], [side * 0.18, 0.03, 0.06, 0.055, 0.026], [side * 0.33, 0.03, 0.02, 0.036, 0.02]], { sides: 14, ends: 0.8 }),
+  ...count(5, (i) => { const t = i / 4, x = 0.07 + t * 0.27, lean = 0.1 + t * 0.62; return [bar(shade(coat, raven ? 1 + i % 2 * 0.3 : 1 - i % 2 * 0.07), [[side * x, 0.018, 0.02, 0.04, 0.013], [side * (x + Math.sin(lean) * 0.12), 0.012, 0.02 - Math.cos(lean) * 0.13, 0.05, 0.012], [side * (x + Math.sin(lean) * 0.24), 0.006, 0.02 - Math.cos(lean) * 0.25, 0.026, 0.01]], { sides: 10, ends: 0.8 })] }),
+]
+/** A tall mirror on two feet, round at the top. Whoever is in it stands between the rim and the glass. */
+const mirrorRim = (): Piece[] => {
+  const bend = mirrorTop - mirrorHalf, side = Array.from({ length: 6 }, (_, i) => mirrorFloor + i / 6 * (bend - mirrorFloor))
+  const path: [number, number][] = [...side.map((y): [number, number] => [-mirrorHalf, y]), ...Array.from({ length: 21 }, (_, i): [number, number] => { const a = Math.PI * (1 - i / 20); return [Math.cos(a) * mirrorHalf, bend + Math.sin(a) * mirrorHalf] }), ...[...side].reverse().map((y): [number, number] => [mirrorHalf, y])]
+  return [
+    bar(gold, path.map(([x, y]): Ring => [x, y, 0.2, 0.085, 0.075]), { sides: 12, ends: 0.8 }),
+    bar(gold, [[-mirrorHalf - 0.12, 0.09, 0.2, 0.09, 0.11], [mirrorHalf + 0.12, 0.09, 0.2, 0.09, 0.11]], { sides: 16, ends: 0.8 }),
+    ...([-1, 1] as const).flatMap((s) => [pebble(gold, s * (mirrorHalf + 0.06), 0.1, 0.2, 0.3, 0.2, 0.62), bar('#c98a2e', [[s * 0.1, mirrorTop + 0.09, 0.2, 0.05], [s * 0.26, mirrorTop + 0.15, 0.2, 0.06], [s * 0.36, mirrorTop + 0.04, 0.2, 0.034]], { sides: 12, ends: 0.8 })]),
+    pebble('#d9577e', 0, mirrorTop + 0.14, 0.22, 0.24, 0.3, 0.16),
+    ...count(10, (i) => { const [x, y] = path[Math.round(3 + i / 9 * (path.length - 7))]; return [pebble(cream, x, y, 0.285, 0.085, 0.085, 0.06)] }),
+  ]
+}
+const glass = (): Piece[] => {
+  const bend = mirrorTop - mirrorHalf, high = (x: number) => bend + Math.sqrt(Math.max(0, mirrorHalf ** 2 - x * x))
+  const plate = (hex: string, x0: number, x1: number, z: number, lean = 0) => sheet(hex, (u, v) => { const x = x0 + (x1 - x0) * u, top = high(x); const y = mirrorFloor + (top - mirrorFloor) * v; return [Math.max(-mirrorHalf, Math.min(mirrorHalf, x + lean * (v - 0.5))), Math.min(y, high(Math.min(mirrorHalf, Math.abs(x + lean * (v - 0.5))))), z] }, 24, 12, 0.03)
+  return [plate('#3f5f86', -mirrorHalf, mirrorHalf, -0.5), plate('#5f84ac', -0.62, -0.38, -0.46, 0.3), plate('#5f84ac', -0.28, -0.2, -0.46, 0.3)]
+}
+/** A cream pie in its tin, seen from below as it comes down as well as from the side. */
+const pie = (): Piece[] => [
+  lathe('#b9bfca', [[0, 0], [0.22, 0], [0.25, 0.012], [0.32, 0.1], [0.345, 0.11], [0.345, 0.128], [0, 0.128]], 0, 0, 0, 40),
+  ring('#e0a45c', 0.315, 0.036, [0, 0.135, 0], [0, 0, 0], 40),
+  lathe('#fff6e4', [[0, 0.32], [0.05, 0.3], [0.09, 0.24], [0.17, 0.22], [0.25, 0.18], [0.3, 0.13], [0, 0.13]], 0, 0, 0, 36),
+  ...count(8, (i) => { const a = i / 8 * tau; return [pebble('#ffffff', Math.sin(a) * 0.22, 0.2, Math.cos(a) * 0.22, 0.13, 0.12, 0.13)] }), pebble('#e0445c', 0, 0.35, 0, 0.12, 0.12, 0.12),
+]
+/** What is left of it, flat against whatever it hit; it looks along +z. */
+const splat = (): Piece[] => [
+  pebble('#fff6e4', 0, 0, 0, 0.5, 0.44, 0.14),
+  ...count(9, (i) => { const a = i / 9 * tau, r = 0.23 + i % 3 * 0.035; return [pebble(i % 2 ? '#ffffff' : '#fff6e4', Math.sin(a) * r, Math.cos(a) * r, 0, 0.17, 0.17, 0.09)] }),
+  pebble('#fff6e4', -0.09, -0.32, 0, 0.09, 0.22, 0.07), pebble('#fff6e4', 0.11, -0.29, 0, 0.08, 0.16, 0.07), pebble('#e0445c', 0.05, 0.05, 0.075, 0.11, 0.11, 0.1),
+]
+/** A round cushion to stand on, tied over a feathered back. */
+const cushion = (hex: string): Piece[] => [
+  lathe(hex, [[0, 0.09], [0.2, 0.088], [0.29, 0.07], [0.33, 0.03], [0.3, -0.01], [0, -0.02]], 0, 0, 0, 36), ring(gold, 0.325, 0.026, [0, 0.03, 0], [0, 0, 0], 36),
+  ...count(10, (i) => { const a = i / 10 * tau; return [pebble(gold, Math.sin(a) * 0.34, -0.03, Math.cos(a) * 0.34, 0.07, 0.11, 0.07)] }),
+]
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -437,6 +487,10 @@ const shapes = {
   seaband: { drum: drum(), red: noseBall('#ff5f7f'), gold: noseBall('#f2b632'), teal: noseBall('#2fb8a8') },
   crown: { crown: crown(), pink: bloom('#ff7fa8'), white: bloom('#ffffff'), blue: bloom('#8fd0ff') },
   barbell: { small: weight(0.34, 0.86, '#4a4f63'), big: weight(0.5, 1.05, '#c8503f'), board: loadBoard() },
+  dove: { body: birdBody('#ffffff', '#f0a35c', '#2b1f2c'), left: wing('#ffffff', -1), right: wing('#ffffff', 1) },
+  raven: { body: birdBody('#3a3350', '#5a5670', '#ffcf5a', true), left: wing('#3a3350', -1, true), right: wing('#3a3350', 1, true) },
+  mirror: { rim: mirrorRim(), glass: glass() },
+  pie: { pie: pie(), splat: splat(), red: cushion('#d9484f'), blue: cushion('#4f7fd0'), green: cushion('#3f9f78') },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes

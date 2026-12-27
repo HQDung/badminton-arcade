@@ -338,8 +338,12 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không
 | Trống và bóng của hải cẩu | `seaband` | 235.872 | 120.792 |
 | Vòng hoa và hoa cài bờm | `crown` | 145.164 | 44.024 |
 | Tạ và bàn nâng voi | `barbell` | 267.440 | 125.196 |
+| Bồ câu | `dove` | 96.032 | 64.516 |
+| Quạ | `raven` | 96.240 | 64.624 |
+| Gương ảo thuật | `mirror` | 58.936 | 110.276 |
+| Bánh kem, vết kem và đệm cưỡi | `pie` | 362.484 | 115.740 |
 
-Khỉ, voi, chim cánh cụt, hải cẩu và sư tử trong rạp là mô hình có sẵn của safari (`src/assets/safari/soft/khi.glb`, `voi.glb`, `canhcut.glb`, `haicau.glb`, `sutu.glb`), chỉ tải khi mở màn của chúng.
+Khỉ, voi, chim cánh cụt, hải cẩu, sư tử và đà điểu trong rạp là mô hình có sẵn của safari (`src/assets/safari/soft/khi.glb`, `voi.glb`, `canhcut.glb`, `haicau.glb`, `sutu.glb`, `dadieu.glb`), chỉ tải khi mở màn của chúng.
 
 - `node scripts/make-circus-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ hình trong `src/games/circus/rendering/props.ts`; bản mịn làm bằng `scripts/soft/circus.mjs`. Kiểm tra chung vẫn dùng `scripts/verify-forma-models.mjs`.
 - Thiếu hoặc lỗi model nào thì hình cùng dáng dựng bằng code trong `props.ts` ở lại thay chỗ.
