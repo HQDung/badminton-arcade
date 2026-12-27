@@ -43,7 +43,7 @@ describe('robot walker', () => {
     // for this slice, so narrowing a sweep has to change this test on purpose.
     expect(cityStopIds.length).toBeGreaterThanOrEqual(22)
     expect(anchorOrigins.length).toBeGreaterThanOrEqual(10)
-    expect(cityStopIds.length * (cityStopIds.length - 1)).toBe(462)
+    expect(cityStopIds.length * (cityStopIds.length - 1)).toBe(506)
     expect(cityEnterables.length).toBe(3)
   })
 

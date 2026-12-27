@@ -1,3 +1,4 @@
+import { CasiloRoomEngine } from '../server/casiloCore.ts'
 import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
 import { ClubRoomEngine } from '../server/clubCore.ts'
 import { handleFishingCloudRequest, type D1Database } from './fishingCloud.ts'
@@ -46,6 +47,7 @@ function wrapCfSocket(ws: CfWebSocket): PvpSocket {
 export class PvpLobbyDO {
   private readonly engine = new PvpRoomEngine()
   private readonly clubEngine = new ClubRoomEngine()
+  private readonly casiloEngine = new CasiloRoomEngine()
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
@@ -69,7 +71,7 @@ export class PvpLobbyDO {
     server.accept()
 
     const wrapped = wrapCfSocket(server)
-    const rooms = url.pathname === '/ws/club' ? this.clubEngine : this.engine
+    const rooms = url.pathname === '/ws/club' ? this.clubEngine : url.pathname === '/ws/casilo' ? this.casiloEngine : this.engine
 
     server.addEventListener('message', (event) => {
       const text = typeof event.data === 'string' ? event.data : String(event.data)
@@ -103,7 +105,7 @@ export default {
       return handleFishingCloudRequest(request, env)
     }
 
-    if (url.pathname === '/ws' || url.pathname === '/ws/club') {
+    if (url.pathname === '/ws' || url.pathname === '/ws/club' || url.pathname === '/ws/casilo') {
       const upgrade = request.headers.get('Upgrade')
       if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
         return new Response('Expected WebSocket upgrade', { status: 426 })
