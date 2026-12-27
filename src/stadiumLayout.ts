@@ -56,7 +56,7 @@ export function stadiumFoyerLimit(x: number, clearance: number) {
 }
 
 export const floodlightAnchors: readonly [number, number, number, number][] = [
-  [-5.14, 8.05, stadiumBack, 0], [0, 8.05, stadiumBack, 0], [5.14, 8.05, stadiumBack, 0],
+  [-5.14, 8.05, stadiumBack, 0], [5.14, 8.05, stadiumBack, 0],
   ...[-1, 1].flatMap((side): [number, number, number, number][] => [
     [side * (rearHalfWidth + stadiumHalfWidth) / 2, 8.05, (stadiumBack + stadiumSideStart) / 2, -side * Math.PI / 4],
     [side * stadiumHalfWidth, 8.05, -8.29, -side * Math.PI / 2],

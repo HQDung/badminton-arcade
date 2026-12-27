@@ -20,6 +20,14 @@ export function tintMesh(mesh: Mesh, hex: string) {
   return mesh
 }
 
+export const crowdPalette = ['#415770', '#997250', '#506e69', '#885c68', '#98918a', '#615977']
+
+// Stable across frames and independent of which sections are visible.
+function seatVariant(row: number, seat: number) {
+  const h = (row * 73856093) ^ (seat * 19349663)
+  return Math.imul(h ^ (h >>> 15), 2246822519) >>> 0
+}
+
 export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: ReturnType<typeof makeGeometry>,
   architecture: CourtArchitecture, withCrowd: boolean) {
   const existing = new Set(scene.meshes)
@@ -31,7 +39,6 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
   const upperSeats = [paint('arena coral seating', '#b98173', 0.08), paint('arena terracotta seating', '#a37165', 0.08)]
   const portalStone = paint('stadium portal recess', '#b7b6ae')
   const outerShell = paint('stadium lower wall', '#d3d2ca')
-  const crowdPalette = ['#63869c', '#bb995e', '#69957c', '#b77b86', '#c7c0b3', '#8b80a7']
   const crowdMaterial = paint('crowd', '#ffffff', 0.05)
   const crowdHair = ['#3a2a22', '#241d1f', '#6b4630', '#8a6a48', '#59504c']
   const crowdSize = 0.62
@@ -64,8 +71,8 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
     row.rotation.y = rotation
     if (!withCrowd) return
     for (let seat = 0; seat < seats; seat++) {
-      const variant = ((Math.round(Math.abs(x * 73 + z * 37)) + seat * 17) * 29) % 19
-      if (variant < 7) continue
+      const variant = seatVariant(Math.round(x * 73 + z * 37 + top * 101), seat)
+      if (variant % 19 < 7) continue
       const along = (seat - (seats - 1) / 2) * 0.41
       galleryAudience.push({ x: x + Math.cos(rotation) * along, y: top, z: z - Math.sin(rotation) * along, yaw: rotation, variant })
     }
@@ -98,12 +105,12 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
   const lookOf = (colorIndex: number, seed: number) =>
     fanPieces({ shirt: crowdPalette[colorIndex % crowdPalette.length], hair: crowdHair[Math.abs(Math.round(seed * 7)) % crowdHair.length] })
   function addSpectator(people: Mesh[], x: number, top: number, z: number, colorIndex: number) {
-    const { head, body, arm } = lookOf(colorIndex, x * 5 + z * 3 + colorIndex)
+    const { head, body, arm } = lookOf(colorIndex, x * 5 + z * 3 + colorIndex % 97)
     const reach = 0.1 * Math.sin(x * 9 + z * 5)
     people.push(figure('spectator', move([
       ...body, ...move(head, 0, 0.68, 0.01, reach * 2),
       ...move(arm(-1), -0.2, 0.42, 0), ...move(arm(1), 0.2, 0.42, 0),
-    ], x, top + 0.075, z - 0.08, reach, crowdSize), crowdMaterial))
+    ], x, top + 0.075, z - 0.08, reach, crowdSize * (0.91 + (colorIndex % 9) * 0.021)), crowdMaterial))
   }
 
   // Rear lower & upper stepped bowls (7 blocks across, pitch 2.57 m) + top arched facade.
@@ -122,7 +129,8 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
         const offset = 0.03 * ((seat + block + row) % 3)
         architecture.spectatorSeat(center + x, height + offset, z - 0.025)
         if (!pivot) continue
-        const shirtIndex = (block * 5 + seat * 3 + row * 2) % crowdPalette.length
+        const shirtIndex = seatVariant(block * 4 + row, seat)
+        if (row > 0 && shirtIndex % 11 === 0) continue
         if (row === 0 && seat === 1) {
           const top = height + offset + 0.075
           const look = lookOf(shirtIndex, block)
@@ -182,7 +190,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
           const y = top + (seat % 3) * 0.025
           const z = -4.3 + seat * 0.63 + row * 0.17
           architecture.spectatorSeat(x + side * 0.025, y, z - 0.08, rotation)
-          if (pivot) addSpectator(people, side * row * 0.82, y, z, seat * 3 + row * 2 + (side < 0 ? 1 : 4))
+          if (pivot) addSpectator(people, side * row * 0.82, y, z, seatVariant(side * row, seat))
         }
       }
       // 45°-chamfered lower corner steps bridging rear and side stands.

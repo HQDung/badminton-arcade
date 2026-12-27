@@ -418,6 +418,7 @@
 /* The masthead's sides differ by 6px; the score stays on the screen's middle. */
 .arcade .score .solo-points-col,
 .arcade .score .pvp-streak { top: -8px; left: calc(50% + 3px); translate: -50% 0; }
+.arcade .score .solo-points { text-shadow: 0 2px 0 #392839, 0 3px 10px #30203999; }
 .arcade .score .solo-points,
 .arcade .score.pvp-hud .pvp-streak b { font-size: 74px; line-height: 1; }
 .arcade .score .multiplier-chip {

@@ -14,7 +14,7 @@ import { isPressureRimActive, streakSignTier } from '../../gameplay/feel'
 import { sailboatX } from '../../../../outdoor'
 import { makeStadiumSky, sunDisc } from '../../../../sunsetSky'
 import { gymSign } from './gym'
-import { makeFloodlightBeams, makeStadiumBowl, tintMesh } from '../../../../stadiumBowl'
+import { crowdPalette, makeFloodlightBeams, makeStadiumBowl, tintMesh } from '../../../../stadiumBowl'
 import { color, vector } from '../../../../geometry'
 import type { Point } from '../../gameplay/game'
 import type { makeGeometry } from '../../../../geometry'
@@ -329,7 +329,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   galleryCrowd.isPickable = galleryHeads.isPickable = false
   const poses = new Float32Array(galleryAudience.length * 16)
   const tints = new Float32Array(galleryAudience.length * 4)
-  const palette = ['#63869c', '#bb995e', '#69957c', '#c7c0b3', '#b77b86', '#8b80a7'].map(color)
+  const palette = crowdPalette.map(color)
   const pose = Matrix.Identity()
   const rotation = Quaternion.Identity()
   const scale = Vector3.One()
