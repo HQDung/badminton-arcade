@@ -89,7 +89,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   }
   face([[0, 0.62], [0.3, 0.54], [0.55, 0.52], [0.52, 0.05], [0.36, -0.34], [0, -0.64], [-0.36, -0.34], [-0.52, 0.05], [-0.55, 0.52], [-0.3, 0.54]], 0, 0.94, 0.29, 0.23)
   for (const z of [0.04, -0.04]) face([[0, 0.22], [0.13, 0.34], [0.28, 0.24], [0.27, 0.05], [0, -0.3], [-0.27, 0.05], [-0.28, 0.24], [-0.13, 0.34]], z, 1, 0.96, 0.92)
-  const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.11, 0.07, 0.11, undefined, 7)], most, hex)
+  const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   return {
     all, plants: friends(false), held: friends(true), zombies: { thuong: zombie('zombie'), toc: zombie('zombie-toc') }, shade, zone, cover: ring('cover', '#fff4d0', mostPosts, 0.4),
     keep: ring('keep', '#ff5a47', 1, 0.9), call: ring('call', '#ffd45c', 1, 0.9),

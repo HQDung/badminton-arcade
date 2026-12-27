@@ -124,6 +124,8 @@ Các con số dưới đây là **[Đề xuất]**:
 - Thua vẫn là khi cả ba đèn của cổng đá tắt; sao vẫn tính theo đèn cổng.
 - Có năm đường tới cổng: qua sảnh, qua cánh trái, qua cánh phải, vòng vườn trái, vòng vườn phải. Level 1 dùng ba đường, từ level 2 dùng cả năm.
 - Khu còn sáng hay đã mất thấy ngay trên radar, không cần chữ.
+- **Nhìn là biết [Chủ]:** cổng phải giữ có vòng đỏ và khiên nổi (cùng khiên trên bản đồ, bản đồ tròn và cạnh ba vòm đèn); zombie lọt cổng thì viền màn hình đỏ, khiên chớp và một hàng mũi tên chạy về cổng. Lúc yên, chuông có vòng vàng lan ra. Trong đợt, lối chúng vào có dấu đỏ và góc trên ghi số còn lại. Mỗi bạn có vòng chấm đầy dần theo thời gian hồi, xanh là sẵn sàng, xám là ngủ; bảng Bạn bè ghi tầm và giây hồi.
+- **Chạy trên bản đồ [Chủ]:** bấm một nơi hoặc một con zombie rồi bấm mũi tên là chạy tới, nhanh 2,5 lần; chạy theo con đó tới khi sát hoặc nó ngã. Chạm cần điều khiển thì thôi.
 - **Vòng tầm đánh [Chủ]:** bạn đặt tự do nên tầm của mọi skill là một vòng tròn quanh bạn đó. Thứ ném đi tự nhắm con gần bạn đó nhất; chuối trúng rồi bay tiếp sang con kế bên, 2, 3 hoặc 4 con theo tim, xong bay về. Dưa hấu 7 m, chôm chôm 6 m, chuối 5 m, ớt 3 m, sầu riêng 2, 3 hoặc 4 m theo tim; sen chỉ làm ánh sáng. Lửa khó nhắm theo đường nên ớt đốt cả vòng quanh nó. Vòng hiện trên đất lúc đang đặt, và lúc đứng cạnh một bạn khi yên **[Số là đề xuất]**.
 - **Bản đồ khu nhà [Chủ]:** mở từ radar hoặc menu, dùng như bản đồ thành phố: chạm một nơi, thấy đường, bấm mũi tên là đi. Thấy khu nào sáng, khu nào đã mất, bạn đứng đâu, zombie ở đâu; lúc yên có ngôi sao ở chuông. Bản đồ thành phố cách một chạm.
 - Bước ra khỏi cổng giữa đợt thì chỉ bỏ đợt đó; level, các đợt đã giữ và bạn bè vẫn còn khi quay lại.

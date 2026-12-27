@@ -201,7 +201,9 @@ function drawCarried(art: GuardArt, g: Guard) {
 }
 
 const pipsRound = 12
-const shieldHigh = 5.6
+// The shield hangs before the arch, on the garden's side, clear of its stones.
+const shieldHigh = 5.4
+const shieldOut = 1.4
 
 /** A ring of dots round each friend that fills as it gets ready: green when it is, grey while it sleeps. */
 function drawReady(art: GuardArt, g: Guard) {
@@ -225,8 +227,8 @@ function drawSigns(art: GuardArt, g: Guard) {
   const beat = 1 + Math.sin(t * (struck ? 16 : 2.4)) * (struck ? 0.22 : 0.05)
   put(art.keep, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (struck ? beat : 1))
   // The shield turns towards whoever walks about, so it is never seen edge on.
-  const face = Math.atan2(g.me.x - gx, g.me.z - gz), size = 1.5 * beat
-  put(art.shield, gx, gy + shieldHigh, gz, face, 0, 0, size)
+  const face = Math.atan2(g.me.x - gx, g.me.z - gz + shieldOut), size = 1.7 * beat
+  put(art.shield, gx, gy + shieldHigh, gz - shieldOut, face, 0, 0, size)
   if (g.phase === 'calm') {
     const y = otherGround(bellAt.x, bellAt.z), wide = (art.time * 0.9) % 1
     put(art.call, bellAt.x, y + 0.08, bellAt.z, 0, 0, 0, 0.8 + (art.reduced ? 0.4 : wide * 1.4))
@@ -238,10 +240,10 @@ function drawSigns(art: GuardArt, g: Guard) {
     }
   }
   const dx = gx - g.me.x, dz = gz - g.me.z, far = Math.sqrt(dx * dx + dz * dz)
-  if (struck && far > 6) {
-    const x = g.me.x + dx / far * 2, z = g.me.z + dz / far * 2
-    // The same arrow as over the ways in, laid down to point there.
-    put(art.mark, x, otherGround(x, z) + 0.2, z, Math.atan2(dx, dz), -Math.PI / 2, 0, 1.5 * beat)
+  // A line of arrows that runs from one's feet towards the gate: the running tells the way, however one looks.
+  if (struck && far > 6) for (let k = 0; k < 3; k++) {
+    const on = (art.reduced ? k : k + (art.time * 3) % 1) + 1, x = g.me.x + dx / far * on, z = g.me.z + dz / far * on
+    put(art.mark, x, otherGround(x, z) + 0.2, z, Math.atan2(dx, dz), -Math.PI / 2, 0, 0.7)
   }
 }
 

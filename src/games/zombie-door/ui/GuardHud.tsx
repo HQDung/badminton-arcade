@@ -73,8 +73,10 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
 
 function Standing({ view, text }: { view: GuardView; text: Copy }) {
   return (
+    <>
+    {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
+    {view.struck && <div className="house-struck" aria-hidden="true" />}
     <div className="house-top">
-      {view.struck && <div className="house-struck" aria-hidden="true" />}
       <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)} data-struck={view.struck || undefined}>
         <Shield />
         {Array.from({ length: lampCount }, (_, i) => <svg key={i} viewBox="0 0 24 28" data-on={i < view.lamps || undefined}><path d="M3 27V12a9 9 0 0 1 18 0v15Z" /></svg>)}
@@ -85,6 +87,7 @@ function Standing({ view, text }: { view: GuardView; text: Copy }) {
       </div>
       <div className="house-light" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
     </div>
+    </>
   )
 }
 
