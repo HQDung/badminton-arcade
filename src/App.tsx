@@ -5,7 +5,7 @@ import { ActionIcon, RaceModeIcon, questAction, type ActionKind } from './action
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
-import { CemeteryOverlay } from './CemeteryOverlay'
+import { CemeteryOverlay } from './games/cemetery/ui/CemeteryOverlay'
 import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaFeed } from './GtaFeedHud'
 import { feedDurationMs, inferFeedTone, nextFeedExpiryMs, pruneExpiredFeed, pushFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'

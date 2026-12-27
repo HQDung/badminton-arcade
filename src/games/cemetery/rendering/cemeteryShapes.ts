@@ -1,10 +1,10 @@
 // The cemetery's things in their real shapes. Everything stands on y = 0 round x = z = 0 and
 // faces +z unless it says otherwise. Pure numbers.
-import { bar as tube, mirrored, pebble as egg, spun as turned } from './itemShapes'
-import { shade, type Piece } from './peopleShapes'
-import { coin, panel, layer } from './buildingShapes'
-import { flagstone, placed, ringData, roundedRect, tablet, type Ring } from './roundShapes'
-import { sheetData } from './sceneryShapes'
+import { bar as tube, pebble as egg, spun as turned } from '../../../itemShapes'
+import { shade, type Piece } from '../../../peopleShapes'
+import { coin, panel, layer } from '../../../buildingShapes'
+import { flagstone, placed, ringData, roundedRect, tablet, type Ring } from '../../../roundShapes'
+import { sheetData } from '../../../sceneryShapes'
 
 const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
 const spin = (n: number, make: (angle: number, i: number) => Piece[]) => Array.from({ length: n }, (_, i) => make(i / n * Math.PI * 2, i)).flat()
@@ -186,5 +186,5 @@ export const peepingChild = (hair: string, skin: string, dress: string, ink: str
     tube(dress, [[s * 0.11, 0.5, 0.02, 0.06], [s * 0.15, 0.56, 0.14, 0.055]], { sides: 12 }), tube(skin, [[s * 0.15, 0.56, 0.14, 0.04], [s * 0.13, 0.66, 0.24, 0.04]], { sides: 10 }), egg(skin, s * 0.13, 0.7, 0.25, 0.09, 0.1, 0.07, undefined, 12),
     egg(ink, s * 0.085, 0.77, 0.187, 0.05, 0.075, 0.03, undefined, 12), tube(skin, [[s * 0.07, 0, 0.02, 0.045], [s * 0.07, 0.16, 0, 0.045]], { sides: 7 })]),
 ]
-export { coin, columnFoot, columnHead, panel, shutters, layer } from './buildingShapes'
-export { flagstone, mirrored, roundedRect, tablet }
+export { coin, columnFoot, columnHead, panel, shutters, layer } from '../../../buildingShapes'
+export { flagstone, roundedRect, tablet }

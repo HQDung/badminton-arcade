@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import {
   cemeteryGateCrossed, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryMistAlpha,
   cemeteryMistFar, cemeteryMistNear, cemeteryShroudAlpha, cemeteryShroudFar, cemeteryShroudNear,
-} from './cemetery'
+} from '../gameplay/cemetery'
 import {
   cemeteryFences, cemeteryFogPools, cemeteryGate, cemeteryGateHalf, cemeteryGateIn, cemeteryGatePosts, cemeteryGateX,
   cemeteryGraveSolids, cemeteryGraves, cemeteryHall, cemeteryHallSolid, cemeteryIsland, cemeteryLand,
   cemeteryMistBanks, cemeteryPond, cemeteryPondSolids, cemeteryShroudClouds, cemeteryUrn, cemeteryZone, citySolids, nearbyCityStop, walkSpeed,
-} from './walkmap'
-import type { Rect } from './walkmap'
+} from '../../../walkmap'
+import type { Rect } from '../../../walkmap'
 
 const distTo = (x: number, z: number, rect: Rect) =>
   Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1))
@@ -206,9 +206,9 @@ describe('cemetery controls', () => {
   const source = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
 
   it('steers exactly as the rest of the city does: mouse look and click-to-walk stay on', () => {
-    const app = source('./App.tsx')
+    const app = source('../../../App.tsx')
     expect(app).not.toMatch(/haunted[^\n]*(requestLobbyLook|releaseLobbyLook)/)
     // A click that pokes a ghost still walks there.
-    expect(source('./lobby.ts')).not.toMatch(/cemetery\.tap\(x, y\)\) return/)
+    expect(source('../../../lobby.ts')).not.toMatch(/cemetery\.tap\(x, y\)\) return/)
   })
 })

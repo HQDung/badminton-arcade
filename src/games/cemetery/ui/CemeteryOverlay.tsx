@@ -2,11 +2,11 @@
 // book of ghosts met, a wordless hand button to poke the ghost in sight (for keyboards and screen
 // readers). Nothing else covers the view; the ghosts live in the scene.
 import { useEffect, useState } from 'react'
-import { ghostIds, type GhostEvent } from './cemeteryGhosts'
-import { spiritIds, type SpiritEvent } from './cemeterySpirits'
+import { ghostIds, type GhostEvent } from '../gameplay/cemeteryGhosts'
+import { spiritIds, type SpiritEvent } from '../gameplay/cemeterySpirits'
 import { GhostBook, type MetId } from './GhostBook'
-import type { GameController } from './court'
-import type { Copy } from './i18n'
+import type { GameController } from '../../../court'
+import type { Copy } from '../../../i18n'
 
 const metKey = 'badminton-arcade.ghosts-met'
 function readMet(): MetId[] {

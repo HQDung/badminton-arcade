@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cemeteryDeep, cemeteryDeepDress, cemeteryDeepSolids, cemeteryFences, cemeteryFerryLamp, cemeteryGateX,
   cemeteryGroveLamps, cemeteryIsland, cemeterySpots, cemeteryZone, citySolids, route,
-} from './walkmap'
+} from '../../../walkmap'
 
 const free = (x: number, z: number) => !citySolids.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)
 

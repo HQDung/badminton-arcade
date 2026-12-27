@@ -94,7 +94,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
 
 - Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
-- Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/cemeterySpiritParts.ts` và `src/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
+- Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/games/cemetery/rendering/cemeterySpiritParts.ts` và `src/games/cemetery/rendering/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
 - Tên vật liệu, nhóm chuyển động và vị trí khớp giữ như bản Forma. Thiếu GLB thì khối Babylon ở lại thay chỗ.
 - Cư dân, khán giả, cây, nhà và đồ vật nhỏ được dựng lúc chạy từ các hàm số trong `src/*Shapes.ts`; cách dùng ở `docs/LOOK.md`.
 
@@ -173,19 +173,19 @@ Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản n
 
 ### Đảo nghĩa trang · Đi dạo và bị hù
 
-Ngày 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Sáu con ma của đảo nghĩa trang; bố cục khối dùng chung ở `src/cemeteryGhostParts.ts`. Trong file Forma và GLB, mỗi nhóm cử động đặt cách nhau 2,5 m theo trục x để phép hợp khối không nuốt mặt; khi nạp game ghép lại.
+Ngày 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Sáu con ma của đảo nghĩa trang; bố cục khối dùng chung ở `src/games/cemetery/rendering/cemeteryGhostParts.ts`. Trong file Forma và GLB, mỗi nhóm cử động đặt cách nhau 2,5 m theo trục x để phép hợp khối không nuốt mặt; khi nạp game ghép lại.
 - [phong.forma](../src/assets/cemetery/forma/phong.forma) → [spec](../src/assets/cemetery/phong.json) → [phong.glb](../src/assets/cemetery/phong.glb): 103.500 byte, 1.790 tam giác, 14 vật liệu. Phồng, trắng: vươn cao rồi ngoạm đầu.
 - [dinh.forma](../src/assets/cemetery/forma/dinh.forma) → [spec](../src/assets/cemetery/dinh.json) → [dinh.glb](../src/assets/cemetery/dinh.glb): 108.204 byte, 1.872 tam giác, 15 vật liệu. Dính, hồng cam, có nơ: nhảy lên đầu bịt mắt.
 - [nhai.forma](../src/assets/cemetery/forma/nhai.forma) → [spec](../src/assets/cemetery/nhai.json) → [nhai.glb](../src/assets/cemetery/nhai.glb): 121.656 byte, 2.138 tam giác, 20 vật liệu. Nhái, tím, băng đô và vợt: bị nhìn thì hoá bia mộ.
 - [luoi.forma](../src/assets/cemetery/forma/luoi.forma) → [spec](../src/assets/cemetery/luoi.json) → [luoi.glb](../src/assets/cemetery/luoi.glb): 108.948 byte, 1.872 tam giác, 15 vật liệu. Lưỡi, xanh bạc hà: thè lưỡi liếm.
 - [chui.forma](../src/assets/cemetery/forma/chui.forma) → [spec](../src/assets/cemetery/chui.json) → [chui.glb](../src/assets/cemetery/chui.glb): 129.048 byte, 2.228 tam giác, 18 vật liệu. Chũi, vàng, có mầm lá: chui đất rồi đội người chơi lên.
 - [den.forma](../src/assets/cemetery/forma/den.forma) → [spec](../src/assets/cemetery/den.json) → [den.glb](../src/assets/cemetery/den.glb): 40.276 byte, 628 tam giác, 11 vật liệu. Đèn, lồng lụa trên cột: giả làm cột đèn rồi tắt, ló mặt.
-- `src/cemeteryModels.ts` nạp sáu GLB khi người chơi bước vào đảo lần đầu; khi tải lỗi trả về `null` và `src/cemeteryStage.ts` giữ thân dựng bằng khối Babylon.
-- Cảnh đảo (cổng tam quan, ao sen, mộ, từ đường, cây) sinh bằng mã trong `src/cemeteryScenery.ts`, không có file tải thêm.
+- `src/games/cemetery/rendering/cemeteryModels.ts` nạp sáu GLB khi người chơi bước vào đảo lần đầu; khi tải lỗi trả về `null` và `src/games/cemetery/rendering/cemeteryStage.ts` giữ thân dựng bằng khối Babylon.
+- Cảnh đảo (cổng tam quan, ao sen, mộ, từ đường, cây) sinh bằng mã trong `src/games/cemetery/rendering/cemeteryScenery.ts`, không có file tải thêm.
 
 #### Mười hai vong (sáu ở khu sâu, sáu ở khu trước)
 
-Cùng ngày, cùng công cụ, dựng nội bộ. Bố cục khối ở `src/cemeterySpiritParts.ts`; `src/cemeterySpiritStage.ts` giữ thân dựng bằng khối khi GLB không tải được. Kiến trúc và tiểu cảnh khu sâu (đình, gác chuông, giếng, rừng tre, bến đò, cây gạo, tháp mộ, cổng mặt trăng, bia rùa, miếu) sinh bằng mã trong `src/cemeteryScenery.ts` và `src/cemeteryDeepScenery.ts`.
+Cùng ngày, cùng công cụ, dựng nội bộ. Bố cục khối ở `src/games/cemetery/rendering/cemeterySpiritParts.ts`; `src/games/cemetery/rendering/cemeterySpiritStage.ts` giữ thân dựng bằng khối khi GLB không tải được. Kiến trúc và tiểu cảnh khu sâu (đình, gác chuông, giếng, rừng tre, bến đò, cây gạo, tháp mộ, cổng mặt trăng, bia rùa, miếu) sinh bằng mã trong `src/games/cemetery/rendering/cemeteryScenery.ts` và `src/games/cemetery/rendering/cemeteryDeepScenery.ts`.
 - [do.forma](../src/assets/cemetery/forma/do.forma) → [spec](../src/assets/cemetery/do.json) → [do.glb](../src/assets/cemetery/do.glb): 49.764 byte, 810 tam giác. Ông Lái Đò trên thuyền, nón rộng, sào dài.
 - [chuong.forma](../src/assets/cemetery/forma/chuong.forma) → [spec](../src/assets/cemetery/chuong.json) → [chuong.glb](../src/assets/cemetery/chuong.glb): 54.332 byte, 910 tam giác. Người Gác Chuông lùn, vai rộng, ôm chày.
 - [giay.forma](../src/assets/cemetery/forma/giay.forma) → [spec](../src/assets/cemetery/giay.json) → [giay.glb](../src/assets/cemetery/giay.glb): 56.736 byte, 964 tam giác. Người Giấy phẳng, tay dang ngang.

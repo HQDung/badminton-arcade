@@ -8,12 +8,12 @@ vi.mock('@babylonjs/core/Loading/sceneLoader', () => ({
   LoadAssetContainerAsync: vi.fn(async () => { throw new Error('GLB missing') }),
 }))
 
-import { ghostIds } from './cemeteryGhosts'
+import { ghostIds } from '../gameplay/cemeteryGhosts'
 import { makeCemeteryStage } from './cemeteryStage'
-import { spiritIds } from './cemeterySpirits'
-import { makeGeometry } from './geometry'
-import { makeSeeThrough } from './seeThrough'
-import { cemeteryGateX, cemeterySpots, cemeteryUrn } from './walkmap'
+import { spiritIds } from '../gameplay/cemeterySpirits'
+import { makeGeometry } from '../../../geometry'
+import { makeSeeThrough } from '../../../seeThrough'
+import { cemeteryGateX, cemeterySpots, cemeteryUrn } from '../../../walkmap'
 
 function walk() {
   const engine = new NullEngine()

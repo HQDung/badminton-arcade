@@ -7,7 +7,7 @@
 import type { GhostSound } from './cemeteryGhosts'
 import {
   cemeteryBanyan, cemeteryChild, cemeteryGateX, cemeteryGraveLamp, cemeteryPond, cemeterySpots, cemeteryUrn, cemeteryZone, type Point,
-} from './walkmap'
+} from '../../../walkmap'
 
 // Ferryman, bell keeper, paper people, the tall hat, the one in the well, the
 // fireflies; then the white dress on the pond, the visitor's own shadow, the

@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ghostGroups, ghostModels, ghostSpread } from './cemeteryGhostParts'
-import { ghostIds } from './cemeteryGhosts'
+import { ghostIds } from '../gameplay/cemeteryGhosts'
 import { cemeteryModelUrls } from './cemeteryModels'
 import { spiritGroups, spiritModels } from './cemeterySpiritParts'
-import { spiritIds } from './cemeterySpirits'
+import { spiritIds } from '../gameplay/cemeterySpirits'
 
-const assets = fileURLToPath(new URL('./assets/cemetery/', import.meta.url))
+const assets = fileURLToPath(new URL('../../../assets/cemetery/', import.meta.url))
 const size = (id: (typeof spiritIds)[number]) => {
   const reach = (axis: number) => {
     const ends = spiritModels[id].parts.flatMap((p) => [p[2 + axis] as number - (p[5 + axis] as number) / 2, p[2 + axis] as number + (p[5 + axis] as number) / 2])
