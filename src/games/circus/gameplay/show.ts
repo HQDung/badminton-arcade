@@ -32,7 +32,7 @@ export const allBulbs = 10, breathFrom = 9, rushFrom = 3
 export const fallTime = 2.4, longestStep = 0.05
 const helpAfter = 3, helped = 1.3
 /** How fast an act's own clock runs on each level, and how wide its margins are. */
-export const pace = { 1: 1, 2: 1.2, 3: 1.4 } as const, margin = { 1: 1, 2: 0.85, 3: 0.72 } as const
+export const pace = { 1: 1, 2: 1.15, 3: 1.3 } as const, margin = { 1: 1, 2: 0.9, 3: 0.8 } as const
 
 /** Only the first level is learnt: the others start in the rush, with what an act asks of one who knows it. */
 function begin(s: Show): void {

@@ -109,14 +109,14 @@ describe('the three levels of an act', () => {
       stepShow(s, 0.02)
       return [s.level, p.begun[0], Math.round(p.steps[0] * 1000)]
     })
-    expect(seen).toEqual([[1, ['learn', 1, 0], 20], [2, ['rush', 0.85, 3], 24], [3, ['rush', 0.72, 3], 28]])
+    expect(seen).toEqual([[1, ['learn', 1, 0], 20], [2, ['rush', 0.9, 3], 23], [3, ['rush', 0.8, 3], 26]])
   })
   it('still counts ten bulbs from the first on a higher level, and still helps after three falls', () => {
     const p = puppet(), s = createShow(p.act, 2)
     for (let i = 0; i < 3; i++) { p.say('miss'); stepShow(s, 0.02); run(s, fallTime + 0.1) }
-    expect([s.bulbs, p.begun.at(-1)]).toEqual([0, ['rush', 0.85 * 1.3, 3]])
+    expect([s.bulbs, p.begun.at(-1)]).toEqual([0, ['rush', 0.9 * 1.3, 3]])
     p.say('bulb', 'bulb', 'bulb')
     stepShow(s, 0.02)
-    expect([s.part, s.bulbs, p.begun.at(-1)]).toEqual(['rush', 3, ['rush', 0.85, 3]])
+    expect([s.part, s.bulbs, p.begun.at(-1)]).toEqual(['rush', 3, ['rush', 0.9, 3]])
   })
 })

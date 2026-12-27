@@ -138,7 +138,7 @@ Chơi "dò nóng lạnh" khó hiểu vì chỗ đúng bị giấu. Nay ổ khóa
 
 ### Ba level (2026-12-27)
 
-Mỗi trò có 3 level, mỗi level đủ 10 bóng đèn. Level 2 và 3 bỏ phần học, đồng hồ của trò chạy nhanh hơn (1,2 và 1,4 lần) và phải chính xác hơn (biên 0,85 và 0,72). Trước mỗi level có phông 1 2 3. Qua level 1, 2 thì tự sang level kế, chỉ xong level 3 mới chờ chạm. Số sao trên giá đồ là level đã qua; trò đã qua từ trước tính là qua level 1. Đêm diễn lớn không chia level.
+Mỗi trò có 3 level, mỗi level đủ 10 bóng đèn. Level 2 và 3 bỏ phần học, đồng hồ của trò chạy nhanh hơn (1,15 và 1,3 lần) và phải chính xác hơn (biên 0,9 và 0,8); `levels.test.ts` chơi mọi trò ở cả ba level. Trước mỗi level có phông 1 2 3. Qua level 1, 2 thì tự sang level kế, chỉ xong level 3 mới chờ chạm. Số sao trên giá đồ là level đã qua; trò đã qua từ trước tính là qua level 1. Đêm diễn lớn không chia level.
 
 ### Đêm diễn lớn
 
