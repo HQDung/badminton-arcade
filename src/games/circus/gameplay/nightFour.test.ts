@@ -17,7 +17,7 @@ const heard = (act: Act, seconds: number) => { const all: Told[] = []; for (let 
 
 describe('the chest', () => {
   const point = (angle: number) => ({ x: Math.sin(angle) * 0.6, y: Math.cos(angle) * 0.6 })
-  it('glows the more the nearer the finger is, and opens where it stays in the brightest place', () => {
+  it('glows the more the nearer the key is, and opens where it stays in the keyhole', () => {
     const act = createChest(3)
     act.begin('learn', 1, 0)
     act.input({ kind: 'down', ...point(act.target + 1.2) }); act.step(dt, () => {})
@@ -40,18 +40,26 @@ describe('the chest', () => {
     const all = heard(act, 40)
     expect(all.slice(0, 2)).toEqual(['near', 'miss'])
   })
-  it('is passed by a finger that feels its way round, and by the keys', () => {
+  it('shows its keyhole, which stands still to learn and then slides round, to and fro in the finale', () => {
+    const act = createChest(3), moved = (part: 'learn' | 'rush' | 'breath', bulbs: number) => {
+      act.begin(part, 1, bulbs)
+      const ways: number[] = []
+      for (let i = 0; i < 150; i++) { const was = act.target; act.step(dt, () => {}); ways.push(Math.round((act.target - was) * 1e4) / 1e4) }
+      return new Set(ways.map(Math.sign))
+    }
+    expect(moved('learn', 0)).toEqual(new Set([0]))
+    expect(moved('rush', 3).size).toBe(1)
+    expect(moved('rush', 3).has(0)).toBe(false)
+    expect(moved('breath', 9)).toEqual(new Set([1, -1]))
+  })
+  it('is passed by a finger that follows the keyhole, and by the keys', () => {
     for (const seed of [1, 2, 3, 4]) {
-      let angle = 0, best = 0, way = 1
+      let angle = 0
       const { s, time } = perform(createChest(seed), ({ act }) => {
-        // It only knows how bright the ring is: on while it grows, back when it fades.
-        if (act.close < best - 0.02) { way = -way; best = act.close }
-        best = Math.max(best, act.close)
-        if (act.close < 0.93) angle += way * 2.6 * dt
-        else best = act.close
+        angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, Math.atan2(Math.sin(act.target - angle), Math.cos(act.target - angle))))
         act.input({ kind: 'move', ...point(angle) })
       })
-      expect(s.phase).toBe('won'); expect(s.falls).toBeLessThan(3); expect(time).toBeGreaterThan(20); expect(time).toBeLessThan(110)
+      expect(s.phase).toBe('won'); expect(s.falls).toBe(0); expect(time).toBeGreaterThan(12); expect(time).toBeLessThan(80)
       const keys = perform(createChest(seed), ({ act }) => { const d = gapTo(act); act.input({ kind: 'key', x: Math.abs(d) < 0.06 ? 0 : d > 0 ? 1 : -1 }) })
       expect(keys.s.falls).toBe(0)
     }

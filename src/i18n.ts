@@ -261,7 +261,7 @@ const en = {
       trapeze: 'The flying trapeze. Hold anywhere, or hold the space bar, to swing higher. Let go when the way to the other bar shines gold.',
       silks: 'Dancing on silks. Draw the artist along the way of light before it goes out behind them, or steer with the arrow keys.',
       seesaw: 'The seesaw. In the air, swipe the way the bright arrow points, or press that arrow key.',
-      chest: 'The locked cabinet. Move a finger round the ring, or use the left and right arrow keys, and stay where it shines brightest.',
+      chest: 'The locked chest. Drag the golden key round the ring into the padlock and keep it there until it springs open. The arrow keys turn the key.',
       globe: 'The ball of steel. Tap or press the space bar to turn round when the track ahead glows red.',
       hoops: 'The rings of light. Watch the order they light up in, then tap them in the same order or use the four arrow keys.',
       monkey: 'The monkey and the rings. Tap or press the space bar when the ring turns to gold, and the monkey jumps through it.',

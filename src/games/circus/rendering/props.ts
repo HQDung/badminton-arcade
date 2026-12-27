@@ -258,6 +258,24 @@ function door(): Piece[] {
     ring(coral, 0.075, 0.018, [w - 0.1, 1.95, 0.05], [Math.PI / 2, 0, 0], 20),
   ]
 }
+/** The padlock on the ring, its keyhole in the middle of the plate; the shackle that springs open; and the key, with its bit at y = 0. */
+const lockBody = (): Piece[] => [
+  bar(gold, [[-0.2, 0, 0, 0.19, 0.075], [0.2, 0, 0, 0.19, 0.075]], { sides: 28, square: 5, ends: 0.16 }),
+  ring(shade(gold, 0.72), 0.135, 0.018, [0, 0.01, 0.078], [Math.PI / 2, 0, 0], 32),
+  pebble('#2a1c2c', 0, 0.04, 0.076, 0.095, 0.095, 0.03),
+  bar('#2a1c2c', [[0, 0.02, 0.078, 0.024, 0.012], [0, -0.085, 0.078, 0.044, 0.012]], { sides: 14, ends: 0.3 }),
+  ...([-1, 1] as const).flatMap((s) => ([-1, 1] as const).map((t) => pebble('#fff1b8', s * 0.155, t * 0.135, 0.07, 0.035, 0.035, 0.025))),
+]
+const shackle = (): Piece[] => [
+  bar(steel, Array.from({ length: 15 }, (_, i): Ring => { const a = i / 14 * Math.PI, leg = i === 0 || i === 14 ? -0.08 : 0; return [-Math.cos(a) * 0.125, 0.22 + Math.sin(a) * 0.14 + leg, 0, 0.036] }), { sides: 14, ends: 0.3 }),
+]
+const lockKey = (): Piece[] => [
+  ring('#ffe27a', 0.105, 0.036, [0, 0.4, 0], [Math.PI / 2, 0, 0], 32),
+  bar('#ffe27a', [[0, 0.3, 0, 0.035], [0, 0.0, 0, 0.035]], { sides: 14, ends: 0.5 }),
+  ...([0.025, 0.11] as const).map((y, i) => bar('#ffe27a', [[0.02, y, 0, 0.028], [0.12 - i * 0.025, y, 0, 0.028]], { sides: 10, ends: 0.3 })),
+  ring(coral, 0.042, 0.016, [0, 0.265, 0], [0, 0, 0], 20),
+]
+
 /** A small round motorbike that rides along +x, on y = 0. */
 function motorbike(): Piece[] {
   const r = bikeWheel, base = 0.46, dark = '#33303d', wheel = (x: number) => [ring(dark, r - 0.055, 0.055, [x, r, 0], [Math.PI / 2, 0, 0], 22), ring(gold, r - 0.115, 0.014, [x, r, 0], [Math.PI / 2, 0, 0], 16), pebble(gold, x, r, 0, 0.13, 0.13, 0.15), ...count(3, (i) => { const a = i / 3 * Math.PI; return [bar('#d9cdbb', [[x - Math.cos(a) * (r - 0.1), r - Math.sin(a) * (r - 0.1), 0, 0.011], [x + Math.cos(a) * (r - 0.1), r + Math.sin(a) * (r - 0.1), 0, 0.011]], { sides: 5 })] })]
@@ -474,6 +492,7 @@ const shapes = {
   seesaw: { board: board(), stand: stand() },
   armchair: { armchair: armchair() },
   cabinet: { frame: cabinet(), door: door() },
+  lock: { body: lockBody(), shackle: shackle(), key: lockKey() },
   motorbike: { motorbike: motorbike() },
   hoop: { hoop: hoop() },
   rollball: { ball: rollBall() },

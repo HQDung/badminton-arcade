@@ -1,0 +1,32 @@
+# "lock" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+body_e7b04e_0 = box(0.424,0.38,0.15) | bevel(all, 0.03) | move(0,0,0) | move(0,0,0)
+body_e7b04e = body_e7b04e_0
+  | mat("body #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+body_a67f38_0 = sphere(1, segs=13) | scale(0.153,0.018,0.153) | move(0,-0.078,0.01) | move(0.002,0.005,0.007)
+body_a67f38 = body_a67f38_0
+  | mat("body #a67f38", color=(0.651,0.498,0.22), metallic=0, roughness=0.9)
+body_2a1c2c_0 = box(0.095,0.03,0.095) | move(0,-0.076,0.04) | move(0.005,0.001,0.006)
+body_2a1c2c_1 = box(0.088,0.06,0.112) | move(0,-0.078,-0.033) | move(0.002,0.004,0.006)
+body_2a1c2c = body_2a1c2c_0 | add(body_2a1c2c_1)
+  | mat("body #2a1c2c", color=(0.165,0.11,0.173), metallic=0, roughness=0.9)
+body_fff1b8_0 = box(0.035,0.06,0.035) | move(-0.155,-0.07,-0.135) | move(0.007,0.006,0.005)
+body_fff1b8_1 = box(0.035,0.06,0.035) | move(-0.155,-0.07,0.135) | move(0.004,0,0.005)
+body_fff1b8_2 = box(0.035,0.06,0.035) | move(0.155,-0.07,-0.135) | move(0.001,0.003,0.004)
+body_fff1b8_3 = box(0.035,0.06,0.035) | move(0.155,-0.07,0.135) | move(0.007,0.005,0.004)
+body_fff1b8 = body_fff1b8_0 | add(body_fff1b8_1) | add(body_fff1b8_2) | add(body_fff1b8_3)
+  | mat("body #fff1b8", color=(1,0.945,0.722), metallic=0, roughness=0.9)
+shackle_c9ced6_0 = tube([(2.882,0,0.225), (2.954,0,0.338), (3.039,0,0.341), (3.118,0,0.225)], r=0.055, segs=8) | move(0.001,0.002,0.004)
+shackle_c9ced6 = shackle_c9ced6_0
+  | mat("shackle #c9ced6", color=(0.788,0.808,0.839), metallic=0, roughness=0.9)
+key_ffe27a_0 = sphere(1, segs=13) | scale(0.141,0.035,0.141) | move(6,0,0.4) | move(0.004,0.007,0.003)
+key_ffe27a_1 = box(0.07,0.068,0.335) | bevel(all, 0.014) | move(6,0,0.15) | move(0.001,0.002,0.002)
+key_ffe27a_2 = box(0.117,0.056,0.053) | move(6.07,0,0.025) | move(0.006,0.004,0.002)
+key_ffe27a_3 = box(0.092,0.056,0.053) | move(6.058,0,0.11) | move(0.003,0.007,0.002)
+key_ffe27a = key_ffe27a_0 | add(key_ffe27a_1) | add(key_ffe27a_2) | add(key_ffe27a_3)
+  | mat("key #ffe27a", color=(1,0.886,0.478), metallic=0, roughness=0.9)
+key_c8503f_0 = sphere(1, segs=14) | scale(0.058,0.058,0.016) | move(6,0,0.265) | move(0.006,0.004,0.001)
+key_c8503f = key_c8503f_0
+  | mat("key #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+model = body_e7b04e | add(body_a67f38) | add(body_2a1c2c) | add(body_fff1b8) | add(shackle_c9ced6) | add(key_ffe27a) | add(key_c8503f)

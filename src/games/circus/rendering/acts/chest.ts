@@ -1,3 +1,4 @@
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Chest } from '../../gameplay/chest'
 import { gapTo } from '../../gameplay/chest'
 import type { Show } from '../../gameplay/show'
@@ -16,8 +17,13 @@ export async function makeChest(back: Backstage): Promise<ActView> {
   const shoes = ([-1, 1] as const).map((s) => { const mesh = layShape(stage, 'left shoes', props.shoe.shoe, root, white); mesh.position.set(s * 0.17, cabinetFloor + 0.14, 0.1); mesh.rotation.y = s * 0.25; return mesh })
   const light = (hex: string, { points, triangles }: ReturnType<typeof patch>, living = false) => { const made = stage.light(hex, points, triangles, root, living); made.mesh.position.set(0, middle, cabinetDeep + 0.2); return made }
   const around = (r: number, wide: number) => arcBand(r, 0, turn, wide, 72)
+  const plate = new TransformNode('padlock', stage.scene), key = layShape(stage, 'key', props.lock.key, root, white)
+  plate.parent = root
+  layShape(stage, 'padlock', props.lock.body, plate, white)
+  const shackle = layShape(stage, 'shackle', props.lock.shackle, plate, white)
   const s: ChestScene = {
-    stage, who, door, shoes, cold: radii.map((r) => light('#8fa8ff', around(r, 0.09))), warm: radii.map((r) => light('#ffd45c', around(r, 0.15))), finger: light('#fff1d0', patch(0.3)),
+    plate, shackle, key, halo: light('#ffd45c', patch(0.55, 0.4)),
+    stage, who, door, shoes, cold: radii.map((r) => light('#8fa8ff', around(r, 0.07))), warm: radii.map((r) => light('#ffd45c', around(r, 0.13))), finger: light('#fff1d0', patch(0.34)),
     // Clockwise from the top, so that it runs out towards the top.
     clock: light('#ff6b4a', arcBand(1.56, Math.PI / 2, Math.PI / 2 - turn, 0.06, clockPieces), true), clockStrength: Float32Array.from({ length: (clockPieces + 1) * 16 }, (_, i) => i % 4 < 3 ? 1 : 0),
     time: 0, open: 0, z: 0, x: 0, hop: 0, flash: 0, rings: 0,
@@ -31,7 +37,7 @@ export async function makeChest(back: Backstage): Promise<ActView> {
     /** The hand feels its way round to the right place and stays there. */
     points(show) {
       const act = show.act as Chest
-      if (act.feeling || act.opened >= 0) return null
+      if (act.opened >= 0 || act.held > 0) return null
       const round = Math.floor(s.time * 10) / 10 % 2.6, angle = act.angle + gapTo(act) * Math.min(1, round / 1.3), r = radii[Math.min(2, act.ring)]
       shown[0] = Math.sin(angle) * r; shown[1] = middle + Math.cos(angle) * r
       return shown
