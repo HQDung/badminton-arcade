@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { ParkPlantId } from '../../../friends'
 import { areas, bedSide, inWater, layouts, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachNow, spawnGap, wayNow, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, type Foe, type Guard, type Post, type Shot } from './guard'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -155,7 +155,7 @@ function send(g: Guard, dt: number) {
     foe.far = togo[foe.way][foe.leg - 1]
     foe.best = Infinity
     g.sent++
-    g.wait += g.level.gap
+    g.wait += spawnGap(g)
     return
   }
   g.wait = 0
@@ -203,12 +203,12 @@ function light(g: Guard, post: Post) {
   fire.on = true
   fire.x = post.x
   fire.z = post.z
-  fire.wide = reachOf(post.id, post.hearts)
+  fire.wide = reachNow(g, post.id, post.hearts)
   fire.left = 2 + post.hearts
 }
 
 function stink(g: Guard, post: Post) {
-  const wide = reachOf(post.id, post.hearts)
+  const wide = reachNow(g, post.id, post.hearts)
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i]
     if (foe.on && foe.still < 2 && away(post.x, post.z, foe.x, foe.z) <= wide) foe.still = 2
@@ -230,7 +230,7 @@ function stepPosts(g: Guard, dt: number) {
       continue
     }
     post.wait -= dt
-    const found = aim(g, post, reachOf(post.id, post.hearts))
+    const found = aim(g, post, reachNow(g, post.id, post.hearts))
     if (found < 0) continue
     const foe = g.foes[found]
     post.yaw += turnTo(post.yaw, Math.atan2(post.x - foe.x, post.z - foe.z)) * (1 - Math.exp(-dt * 7))
@@ -247,7 +247,7 @@ function stepPosts(g: Guard, dt: number) {
 
 /** The nearest to a fruit that it has not touched yet, of those inside the circle of the friend who threw it. */
 function nearest(g: Guard, shot: Shot, within: number) {
-  const reach = reachOf(shot.id, shot.hearts)
+  const reach = reachNow(g, shot.id, shot.hearts)
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(shot.x, shot.z, foe.x, foe.z)

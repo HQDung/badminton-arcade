@@ -37,6 +37,12 @@ const circles: Record<ParkPlantId, number> = { duaHau: 7, chomChom: 6, chuoi: 5,
 /** Seconds a friend rests between two goes. */
 export const restOf = (id: ParkPlantId, level: Level) => id === 'duaHau' ? 0.8 : id === 'ot' ? 2 : id === 'sauRieng' ? 2.6 : id === 'chuoi' ? 1 : id === 'chomChom' ? 1.2 : level.lotus
 export const reachOf = (id: ParkPlantId, hearts: 1 | 2 | 3) => circles[id] + (id === 'sauRieng' ? hearts : 0)
+/** What a map does to a fight. On the meadow the wind carries throws further one wave and shorter the next. */
+export const reachNow = (g: Guard, id: ParkPlantId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (g.level.map !== 6 ? 1 : g.wave % 2 ? 0.75 : 1.25)
+/** In the school yard they come by fours, with a breath between. */
+export const spawnGap = (g: Guard) => g.level.gap * (g.level.map !== 7 ? 1 : g.sent % 4 ? 0.3 : 2.8)
+/** On the floating market the boats move: each wave comes by the next ways along. */
+export const wayNow = (g: Guard, way: number) => g.level.map === 8 ? (way + g.wave) % 3 : way
 
 /** What happened since `news` was last cleared, for the sounds, the sparks and the HUD. */
 export const news = { rung: 1, hit: 2, bite: 4, knocked: 8, woke: 16, lamp: 32, drop: 64, waveDone: 128, placed: 256, taken: 512, relit: 1024 } as const

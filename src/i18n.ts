@@ -115,7 +115,7 @@ const en = {
     cure: 'Go and help',
     throwAt: 'Throw',
     level: (n: number) => `Level ${n}`,
-    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari'],
+    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari', 'Windmill meadow', 'The old school yard', 'The floating market'],
     newFriends: (n: number) => n === 1 ? '+1 new friend' : `+${n} new friends`,
     play: 'Play',
     locked: 'not open yet',

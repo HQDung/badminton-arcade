@@ -29,7 +29,7 @@ export function readDoor(raw: string | null | undefined): DoorSave {
   const posts: Stood[] = []
   for (const post of Array.isArray(stood) ? stood as (Partial<Stood> | null)[] : []) {
     const id = parkPlantIds.find((known) => known === post?.id), { x, z, yaw, map } = post ?? {}
-    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...((map === 2 || map === 3 || map === 4 || map === 5) && { map }) })
+    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...(Number.isInteger(map) && map! >= 2 && map! <= 8 && { map }) })
   }
   return { stars, posts }
 }

@@ -36,8 +36,8 @@ export type OtherStage = {
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
-const land = (map: 3 | 4 | 5) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
-const makers = { 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5) } as const
+const land = (map: 3 | 4 | 5 | 6 | 7 | 8) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
+const makers = { 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8) } as const
 
 export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: Pause, first: MapId = mapNow()): Promise<OtherStage | null> {
   const root = new TransformNode('other side', scene)

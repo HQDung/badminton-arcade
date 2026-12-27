@@ -70,7 +70,7 @@ export const vi: Copy = {
     cure: 'Đi cứu',
     throwAt: 'Ném',
     level: (n: number) => `Level ${n}`,
-    maps: ['Ngôi nhà bên cổng', 'Phố phở', 'Công viên ngập nước', 'Nghĩa trang đảo', 'Safari khô'],
+    maps: ['Ngôi nhà bên cổng', 'Phố phở', 'Công viên ngập nước', 'Nghĩa trang đảo', 'Safari khô', 'Đồng hoa gió', 'Sân trường cũ', 'Chợ nổi'],
     newFriends: (n: number) => `+${n} bạn mới`,
     play: 'Chơi',
     locked: 'chưa mở',

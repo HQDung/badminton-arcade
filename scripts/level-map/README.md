@@ -1,7 +1,7 @@
 # Level map
 
 The pictures of the zombie game's level map (`src/assets/door/levels/*.webp`): one long scene with its
-five maps, the clouds, the three stones and the player. Babylon.js draws them from the game's own shapes.
+eight maps, the clouds, the three stones and the player. Babylon.js draws them from the game's own shapes.
 Every level, path and map edge comes from `src/games/zombie-door/ui/levelPath.ts`, so the
 picture and the buttons on it cannot drift apart: move something there, then draw again.
 

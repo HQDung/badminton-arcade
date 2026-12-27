@@ -31,6 +31,18 @@ export const levels: readonly Level[] = [
   { id: 18, map: 5, ways: [0, 1, 2], light: 650, gap: 1.8, lotus: 6, waves: [{ size: 10, tough: 2, big: 2 }, { size: 12, tough: 3, big: 2, hat: 3 }, { size: 14, tough: 3, big: 3, fast: 3 }] },
   { id: 19, map: 5, ways: [0, 1, 2], light: 600, gap: 1.7, lotus: 6, waves: [{ size: 12, tough: 3, big: 2, bucket: 2 }, { size: 14, tough: 4, big: 3, fast: 4 }, { size: 16, tough: 4, big: 4, bucket: 3 }] },
   { id: 20, map: 5, ways: [0, 1, 2], light: 700, gap: 1.6, lotus: 6, waves: [{ size: 12, tough: 3, big: 3 }, { size: 16, tough: 5, big: 3, bucket: 4 }, { size: 16, tough: 4, big: 3, boss: 1 }] },
+  // Map 6, the meadow of windmills: the wind turns between waves.
+  { id: 21, map: 6, ways: [0, 2], light: 650, gap: 1.9, lotus: 5, waves: [{ size: 10, tough: 2, fast: 3 }, { size: 12, tough: 3, hat: 3 }, { size: 14, tough: 3, fast: 4, hat: 3 }] },
+  { id: 22, map: 6, ways: [0, 1, 2], light: 650, gap: 1.8, lotus: 6, waves: [{ size: 12, tough: 3, big: 1 }, { size: 14, tough: 4, bucket: 3 }, { size: 16, tough: 4, fast: 6, hat: 3 }] },
+  { id: 23, map: 6, ways: [0, 1, 2], light: 700, gap: 1.6, lotus: 6, waves: [{ size: 12, tough: 3, big: 2 }, { size: 16, tough: 5, bucket: 3, fast: 4 }, { size: 18, tough: 5, big: 2, hat: 4 }] },
+  // Map 7, the old school yard: the bell, and they come by fours.
+  { id: 24, map: 7, ways: [0, 2], light: 650, gap: 1.9, lotus: 5, waves: [{ size: 8, tough: 2 }, { size: 12, tough: 3, fast: 4 }, { size: 16, tough: 3, hat: 4 }] },
+  { id: 25, map: 7, ways: [0, 1, 2], light: 700, gap: 1.8, lotus: 6, waves: [{ size: 12, tough: 3, hat: 3 }, { size: 16, tough: 4, fast: 6 }, { size: 16, tough: 4, bucket: 4 }] },
+  { id: 26, map: 7, ways: [0, 1, 2], light: 700, gap: 1.7, lotus: 6, waves: [{ size: 12, tough: 4, big: 1 }, { size: 16, tough: 5, bucket: 3 }, { size: 20, tough: 5, fast: 8, big: 2 }] },
+  // Map 8, the floating market: other ways open with every wave.
+  { id: 27, map: 8, ways: [0, 1], light: 700, gap: 1.9, lotus: 5, waves: [{ size: 10, tough: 2, hat: 3 }, { size: 12, tough: 3, fast: 4 }, { size: 14, tough: 4, bucket: 3 }] },
+  { id: 28, map: 8, ways: [0, 1], light: 700, gap: 1.7, lotus: 6, waves: [{ size: 12, tough: 3, big: 1 }, { size: 16, tough: 4, fast: 5 }, { size: 16, tough: 5, bucket: 4 }] },
+  { id: 29, map: 8, ways: [0, 1, 2], light: 750, gap: 1.6, lotus: 6, waves: [{ size: 14, tough: 4, big: 2 }, { size: 16, tough: 5, bucket: 4, fast: 4 }, { size: 20, tough: 5, big: 3, fast: 6 }] },
 ]
 
 const lentFirst: readonly ParkPlantId[] = ['chuoi', 'duaHau', 'ot']

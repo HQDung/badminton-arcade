@@ -8,8 +8,8 @@ import { levels, matesFor } from './levels'
 afterEach(() => useMap(1))
 const of = (map: number) => levels.filter((level) => level.map === map)
 
-it('has twenty levels, four on each of the last three maps', () => {
-  expect(levels.map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
+it('has four levels on each of the maps three to five', () => {
+  expect(levels.slice(0, 20).map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
   for (const map of [3, 4, 5]) expect(of(map)).toHaveLength(4)
   expect(of(3)[0].waves.some(({ fast }) => fast)).toBe(true)
   expect(of(5)[0].waves.some(({ big }) => big)).toBe(true)
