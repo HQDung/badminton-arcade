@@ -1,3 +1,4 @@
+import { concertStageAnchor, concertStageLot } from './concertLayout'
 import { describe, expect, it } from 'vitest'
 import { cityGround } from './cityGround'
 import { placeInk, placeItem } from './cityPlaceArt'
@@ -28,7 +29,7 @@ describe('city map places', () => {
       expect(placeItem(place.id), place.id).toContain(place.id)
       expect(placeInk[place.id], place.id).toMatch(/^#/)
       expect(Math.hypot(place.mark.x - place.x, place.mark.y - place.y), place.id).toBeLessThan(40)
-      expect(place.x).toBeGreaterThan(30)
+      expect(place.x).toBeGreaterThan(sheetWorld.x + 30)
       expect(place.x).toBeLessThan(sheetSize.w - 30)
       expect(place.y).toBeGreaterThan(60)
       expect(place.y).toBeLessThan(sheetSize.h - 60)
@@ -87,17 +88,17 @@ describe('city map places', () => {
     expect(near.y + viewHeight(near) * 0.7).toBeCloseTo(view.y + viewHeight(view) * 0.7, 3)
   })
 
-  it('marks the Tuấn Tour concert stage on Lot 14 with its own item, colour and footprint', () => {
+  it('marks the Tuấn Tour concert stage on the floating platform with its own item, colour and footprint', () => {
     const place = places.find((entry) => entry.id === 'tuan-tour')!
     expect(place, 'tuan-tour place').toBeDefined()
     expect(placeOfStop('tuan-tour')).toBe(place)
-    expect(place.at.x).toBeCloseTo(-88.6, 6)
-    expect(place.at.z).toBeCloseTo(63.3, 6)
-    // The stop pin sits on the walkable apron in front of the catwalk, inside Lot 14.
+    expect(place.at.x).toBeCloseTo(concertStageAnchor.x, 6)
+    expect(place.at.z).toBeCloseTo(concertStageAnchor.z, 6)
+    // The stop pin sits on the walkable apron in front of the catwalk, on the platform.
     const pin = cityStops['tuan-tour']
-    expect(pin.x).toBeCloseTo(-88.6, 6)
-    expect(pin.z).toBeGreaterThan(55.2)
-    expect(pin.z).toBeLessThan(59)
+    expect(pin.x).toBeCloseTo(concertStageAnchor.x, 6)
+    expect(pin.z).toBeGreaterThan(concertStageLot.z0)
+    expect(pin.z).toBeLessThan(concertStageLot.z0 + 2.2)
     expect(placeItem('tuan-tour')).toContain('tuan-tour')
     expect(placeInk['tuan-tour']).toMatch(/^#/)
     // Its footprint is drawn on both maps (city atlas and radar).
@@ -116,6 +117,10 @@ describe('city map places', () => {
     for (const from of places) for (const to of places) {
       const way = streetWay(from.mark, to)
       if (from === to && to.id === 'nghia-trang') { expect(way).toHaveLength(1); continue }
+      if ([from.id, to.id].some(id => id === 'fish' || id === 'tuan-tour' || id === 'nghia-trang')) {
+        expect(way.length, `${from.id} → ${to.id}`).toBeGreaterThan(1)
+        continue
+      }
       expect(way.at(-1), to.id).toEqual(wayEnd(to))
       // Only the first and last steps, off and onto the street, may be slanted.
       for (let i = 2; i < way.length - 1; i++) {

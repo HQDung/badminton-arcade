@@ -5,8 +5,10 @@
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
 import { circusTent } from './circusLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
+import { onWharf } from './wharfLayout'
+import { concertStageAnchor, concertStageLot } from './concertLayout'
 import { casiloCentre } from './casiloLayout'
-import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cemeteryIsland, cityArrival, cityStops, fishingSpot, route, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish'
   | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'casilo'>
@@ -53,14 +55,14 @@ export const onGround = ({ x, y }: { x: number; y: number }): Point => {
 const farCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z1 })
 const nearCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z0 })
 // With a strip of sea below the cemetery.
-export const sheetWorld = { x: 0, y: farCorner.y, w: farCorner.x, h: Math.max(sheetSize.h + 70, nearCorner.y) - farCorner.y }
+export const sheetWorld = { x: -42, y: farCorner.y, w: farCorner.x + 42, h: Math.max(sheetSize.h + 70, nearCorner.y) - farCorner.y }
 
 // The part of the sheet in the window, always in the window's own proportions.
 export type SheetView = { x: number; y: number; w: number }
 const windowShape = sheetSize.h / sheetSize.w
 export const viewHeight = (view: SheetView) => view.w * windowShape
 // The city, with the near shore of the safari at its edge.
-export const cityView: SheetView = { x: 0, y: -61, w: 1180 }
+export const cityView: SheetView = { x: -42, y: -84.6875, w: 1222 }
 export const worldView = (): SheetView => fitView({ x: 0, y: 0, w: Infinity })
 const hold = (from: number, size: number, start: number, length: number) => (
   size >= length ? start + (length - size) / 2 : Math.min(start + length - size, Math.max(start, from))
@@ -80,14 +82,17 @@ const place = (id: PlaceId, x: number, z: number, mark: readonly [x: number, y: 
 
 // Rows on the sheet: along the main street, and the lots above and below it.
 const [north, street, south] = [203, 258, 313]
+const markAt = (point: Point): [number, number] => {
+  const { x, y } = onSheet(point)
+  return [x, y]
+}
 export const places: readonly Place[] = [
   place('race', -53, 55, [367, 136]),
   place('garden', -156, 63, [748, 104]),
   place('khu-dan-cu', -122, 42, [624, north], ['co-lan', 'chu-bay']),
   place('bus', -41.5, 39, [326, north]),
   place('ship', 32.6, 31, [50, street]),
-  // The wharf, beyond the south end of the avenue.
-  place('fish', -71, -30, [433, 530]),
+  place('fish', fishingSpot.x, fishingSpot.z, markAt(fishingSpot)),
   place('square', -71, 30.2, [433, street], ['chi-che']),
   place('pho', -41, 18, [331, south]),
   place('grocery', -49.3, 18, [390, south]),
@@ -95,9 +100,9 @@ export const places: readonly Place[] = [
   place('park', -156, 11, [748, 350], ['bin', 'ong-tu']),
   place('court', 0, 2, [170, 400]),
   place('safari', cityStops.safari.x, cityStops.safari.z, [836, street]),
-  place('nghia-trang', cityStops['nghia-trang'].x, -21.5, [688, 535]),
+  place('nghia-trang', cityStops['nghia-trang'].x, -21.9, markAt({ x: cityStops['nghia-trang'].x, z: -33 })),
   // The concert stage on Lot 14, named Tuấn Tour on both maps.
-  place('tuan-tour', -88.6, 63.3, [498, 108]),
+  place('tuan-tour', concertStageAnchor.x, concertStageAnchor.z, markAt(concertStageAnchor)),
   place('rap-xiec', circusTent.x, circusTent.z, [624, 108]),
   // Casilô on its approved mainland parcel opposite the cemetery.
   place('casilo', casiloCentre.x, casiloCentre.z, [624, south]),
@@ -158,12 +163,23 @@ export const wayEnd = ({ id, mark }: Place): Spot => (
   id === 'nghia-trang' ? { x: mark.x, y: onSheet(cityArrival(id)).y } : { x: mark.x, y: mark.y + 13 }
 )
 
+const inCemetery = ({ x, z }: Point) => x >= cemeteryIsland.x0 && x <= cemeteryIsland.x1
+  && z >= cemeteryIsland.z0 && z <= cemeteryIsland.z1
+const movedPlace = (id: PlaceId) => id === 'fish' || id === 'tuan-tour' || id === 'nghia-trang'
+const needsBridge = (point: Point) => onWharf(point) || inCemetery(point)
+  || (point.z >= concertStageLot.z0 && point.z <= concertStageLot.z1
+    && point.x >= concertStageLot.x0 && point.x <= concertStageLot.x1)
+
 // The shortest way along the streets, from a point on the sheet to a place. None
 // is drawn for a visitor already at the cemetery.
 export function streetWay(from: Spot, to: Place): Spot[] {
   const goal = wayEnd(to)
-  // The fishing wharf is as far south, but across the water from it.
-  if (to.id === 'nghia-trang' && from.y > goal.y && from.x > onSheet({ x: cemeteryIsland.x1, z: 0 }).x) return [from]
+  const start = onGround(from)
+  if (to.id === 'nghia-trang' && inCemetery(start)) return [from]
+  if (needsBridge(start) || movedPlace(to.id)) {
+    const path = route(start, to.id === 'nghia-trang' ? cityArrival(to.id) : placePoint(to.id), true)
+    return [from, ...path.map(onSheet)]
+  }
   return [from, ...alongRoads(nearestOn(from), nearestOn(goal)), goal]
 }
 
@@ -217,10 +233,10 @@ const placeAt = ({ x, z }: Point) => {
 // streets its way is drawn along. None for a point that is on no map, or for a few steps.
 export function streetCorners(from: Point, to: Point): Point[] {
   const goal = placeAt(to)
-  if (!goal || Math.hypot(from.x - to.x, from.z - to.z) < 14 || (goal.id === 'court' && from.x > -18 && from.z < 20)) return []
+  if (!goal || movedPlace(goal.id) || needsBridge(from) || Math.hypot(from.x - to.x, from.z - to.z) < 14 || (goal.id === 'court' && from.x > -18 && from.z < 20)) return []
   const here = onSheet(from)
   const near = onGround(nearestOn(here, streets))
-  const start = from.x >= westEnd && Math.hypot(near.x - from.x, near.z - from.z) < 4 ? near : turnOff(nearestPlace(from), from)
+  const start = from.x >= westEnd && Math.hypot(near.x - from.x, near.z - from.z) < 4 ? near : movedPlace(nearestPlace(from).id) ? from : turnOff(nearestPlace(from), from)
   const end = turnOff(goal, to)
   // The turns of the very way the map draws, from crossing to crossing.
   const turns = streetWay(here, goal).slice(1, -1).filter(({ x, y }) => (

@@ -87,12 +87,16 @@ export function drawThief(ctx: CanvasRenderingContext2D, pass: Lagoon, width: nu
   ctx.drawImage(pass.canvas, 384, 384, 128, 128, -width / 2, -width / 2, width, width)
 }
 
+export function actorDrawWidth(slot: number) {
+  return slot < 3 ? 67 : slot < 7 ? 126 : 70
+}
+
 export function drawActor(ctx: CanvasRenderingContext2D, pass: Lagoon | null, run: FishingRun,
   fish: Fish, unit: number, time: number, lowQuality = false) {
   if (!pass) return false
   const slot = actorCell(run, fish)
   if (slot < 0 || (!pass.loaded && slot > 2)) return false
-  const width = unit * (slot < 3 ? 67 : slot < 7 ? 126 : 70)
+  const width = unit * actorDrawWidth(slot)
   ctx.save()
   ctx.imageSmoothingEnabled = true
   if (slot < 7) ctx.scale(fish.direction, 1)
@@ -164,6 +168,12 @@ function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boolean) {
   if (fish && cell>=0 && cell<7) {
     const toward=Math.atan2(run.hookY-fish.y,(run.hookX-fish.x)*fish.direction)/Math.PI
     stepFishMotion(runtime.active,fishMotionProfile(fish.kind,run.stage),run.motion,caught?'caught':'hooked',run.motion-runtime.activeStarted,lineLoad(run),run.seed,toward,reduced)
+    // Keep the exposed cheek joined to the torso under the carpet. The rig
+    // rotates triangle groups independently, which opens their shared edge.
+    if (run.gear?.rodId === 8 && run.caught === fish && fish.kind === 'minnow') {
+      runtime.active.headYaw = 0
+      runtime.active.bodyYaw = 0
+    }
     if (run.phase==='aim' && fish===runtime.heldFish) {runtime.active.roll=0;runtime.active.pitch=0;runtime.active.bounce=0}
   }
   writeRigAngles(runtime,false)

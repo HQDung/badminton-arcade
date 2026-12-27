@@ -148,7 +148,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   // The scene's sharpness is set by hand below (sharpSteps), so that slow devices can give it up. The DOM interface uses the device's native DPR.
   const engine = new Engine(canvas, true, {
-    powerPreference: 'high-performance', adaptToDeviceRatio: false, canvasTabIndex: -1,
+    powerPreference: 'high-performance', adaptToDeviceRatio: false, canvasTabIndex: -1, stencil: true,
   })
   flatWorld()
   const scene = new Scene(engine)

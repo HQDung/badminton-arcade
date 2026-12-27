@@ -1,4 +1,4 @@
-import type { catchPopupEn, endlessEn } from './fishingSharedCopy.en'
+import type { catchPopupEn, endlessEn, rodGuideEn } from './fishingSharedCopy.en'
 
 type Widen<T> =
   T extends string ? string :
@@ -10,6 +10,11 @@ type Widen<T> =
   T
 
 export const catchPopupVi: Widen<typeof catchPopupEn> = { record: 'Kỷ lục mới', cm: 'cm', kg: 'kg' }
+
+export const rodGuideVi: Widen<typeof rodGuideEn> = {
+  carpet: 'Giữ để khóa hướng tối đa 1 giây · Nhả để lao xuống',
+  holdRelease: 'Nhả để lao xuống',
+}
 
 export const endlessVi: Widen<typeof endlessEn> = {
   title: 'Vực vô tận',

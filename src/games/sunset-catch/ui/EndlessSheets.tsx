@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { endlessCopy } from '../i18n/fishingI18n'
 import { currentFishingLang } from '../gameplay/fishingPrompt'
-import { rodCells, rodPassiveInfo, rodRequirements, rods, type Gear } from '../gameplay/fishingRods'
+import { rodCells, rodPassiveInfo, rodRequirements, rodUnlockOrder, rods, type Gear } from '../gameplay/fishingRods'
 import { GearIcon } from './RodSheet'
 import { formatLocalResetTime, isoWeekInfo, isEndlessUnlocked } from '../modes/endless/endlessSchedule'
 import type { EndlessBestSave } from '../save/fishingSave'
@@ -96,7 +96,8 @@ export function EndlessPrepSheet({
           <div className="endless-prep-rods">
             <small className="endless-rod-heading">{t.rodHeading}</small>
             <div className="rod-grid endless-rod-grid">
-              {rods.map((name, i) => {
+              {rodUnlockOrder().map(i => {
+                const name = rods[i]
                 const rodUnlocked = equipped.count >= rodRequirements[i]
                 const info = rodPassiveInfo(i, lang)
                 return (

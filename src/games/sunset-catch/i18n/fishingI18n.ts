@@ -1,7 +1,7 @@
 import type { CatchKind, FishingEvent, Rod, Spot } from '../gameplay/fishing.hot'
 import type { Power } from '../gameplay/fishingPowers.hot'
-import { catchPopupEn, endlessEn } from './fishingSharedCopy.en'
-import { catchPopupVi, endlessVi } from './fishingSharedCopy.vi'
+import { catchPopupEn, endlessEn, rodGuideEn } from './fishingSharedCopy.en'
+import { catchPopupVi, endlessVi, rodGuideVi } from './fishingSharedCopy.vi'
 
 export type Locale = 'en' | 'vi'
 export const defaultLocale: Locale = 'en'
@@ -90,7 +90,7 @@ const en = {
     lookOnlyNote: 'Changes cast animation only — same aim & timing',
     unlockAtStage: (stage: number) => `Clear Stage ${stage}`,
     nextUnlock: (rod: string, stage: number) => `Next unlock: ${rod} · Stage ${stage}`,
-    allUnlocked: 'All 8 Adventure rods unlocked',
+    allUnlocked: 'All 9 Adventure rods unlocked',
     lockedAria: (index: number, stage: number) => `Locked rod ${index} — Clear Stage ${stage}`,
     confirmRestart: 'Restart to change rods?',
     unlockedBanner: (name: string) => `${name} unlocked!`,
@@ -479,7 +479,7 @@ const vi: typeof en = {
     lookOnlyNote: 'Chỉ đổi dáng cần & hiệu ứng thả — giữ nguyên lực ngắm và nhịp',
     unlockAtStage: (stage: number) => `Qua màn ${stage}`,
     nextUnlock: (rod: string, stage: number) => `Mở tiếp theo: ${rod} · Màn ${stage}`,
-    allUnlocked: 'Đã mở đủ 8 cần Phiêu lưu',
+    allUnlocked: 'Đã mở đủ 9 cần Phiêu lưu',
     lockedAria: (index: number, stage: number) => `Cần khóa ${index} — Qua màn ${stage}`,
     confirmRestart: 'Khởi động lại màn để đổi cần?',
     unlockedBanner: (name: string) => `Đã mở khóa ${name}!`,
@@ -819,6 +819,10 @@ export function catchPopupCopy(locale: Locale) {
 
 export function endlessCopy(locale: Locale) {
   return locale === 'vi' ? endlessVi : endlessEn
+}
+
+export function rodGuideCopy(locale: Locale) {
+  return locale === 'vi' ? rodGuideVi : rodGuideEn
 }
 
 export function landscapePanelCopy(lang: 'en' | 'vi') {

@@ -1,3 +1,4 @@
+import { concertCheerStencil, makeConcertExtras } from './concertExtras'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from './peopleShapes'
 import { eggData as squareEgg, loftData as squareLoft } from './squareShapes'
@@ -13,6 +14,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
+import { hasCrowdProp, makeConcertCrowdProps } from './concertCrowdProps'
 import { applyConcertPose } from './concert.hot'
 import { concertBeamFloorRadius, concertFireworkSparks, type ConcertMode } from './concertMath'
 import {
@@ -30,6 +32,7 @@ export type ConcertAudiencePart = {
   matrices: Float32Array
   members: readonly ConcertAudienceMember[]
   kind: 'body' | 'head' | 'stick'
+  lightstick?: { material: StandardMaterial; phase: number; base: Color3 }
 }
 export type ConcertFirework = {
   mesh: Mesh
@@ -206,6 +209,8 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   root.rotation.y = concertStageAnchor.yaw
   root.scaling.set(concertStageScale.x, concertStageScale.y, concertStageScale.z)
   const audienceRoot = new TransformNode('concert audience', scene)
+  const extras = makeConcertExtras(scene, audienceRoot, geometry)
+  const crowdProps = makeConcertCrowdProps(scene, audienceRoot, geometry)
   const fireworkRoot = new TransformNode('concert fireworks', scene)
   const stageFallback = fallbackStage(scene, geometry, root)
   const singerRoot = new TransformNode('concert singer', scene)
@@ -239,12 +244,13 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     audienceLayout.filter(member => member.body === 0), audienceLayout.filter(member => member.body === 1),
     audienceLayout.filter(member => member.body === 2),
   ]
-  const stickFilters: readonly ConcertAudienceMember[][] = [
-    audienceLayout.filter(member => member.stick === 0), audienceLayout.filter(member => member.stick === 1),
-    audienceLayout.filter(member => member.stick === 2),
-  ]
+  // Adjacent groups light up in order across the crowd, including across the aisle.
+  const stickFilters = Array.from({ length: 6 }, (_, band) =>
+    audienceLayout.filter(member => !hasCrowdProp(member) && Math.min(5, Math.max(0,
+      Math.floor((member.x - concertStageAnchor.x + 13) / (26 / 6)))) === band))
+
   const bodyColors = ['#c92f4c', '#2f7d88', '#d29b3c']
-  const stickColors = ['#ff5f88', '#ff3045', '#ffd35a']
+  const stickColors = ['#ff5f88', '#67efd5', '#ffd35a', '#ff5f88', '#67efd5', '#ffd35a']
   const bodyMaterials = bodyColors.map((hex, i) => {
     const material = new StandardMaterial(`concert crowd ${i}`, scene)
     material.diffuseColor = Color3.FromHexString(hex)
@@ -266,31 +272,41 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
 
   const audienceParts: ConcertAudiencePart[] = []
   function crowdPart(name: string, shape: (name: string, material: StandardMaterial) => Mesh, material: StandardMaterial,
-    members: readonly ConcertAudienceMember[], kind: ConcertAudiencePart['kind']) {
+    members: readonly ConcertAudienceMember[], kind: ConcertAudiencePart['kind'], lightstick?: ConcertAudiencePart['lightstick']) {
     const mesh = shape(name, material)
     mesh.isPickable = false
     mesh.alwaysSelectAsActiveMesh = true
     mesh.parent = audienceRoot
     const matrices = new Float32Array(members.length * 16)
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false)
-    audienceParts.push({ mesh, matrices, members, kind })
+    audienceParts.push({ mesh, matrices, members, kind, lightstick })
   }
   // One small mesh for all bodies of a colour: white takes the shirt's colour, grey a dark shade of it.
   // The crowd stands on y = -0.45 with its shoulders at 0.35; heads sit on their own, to nod and turn.
   const fan = { shirt: '#ffffff', pants: '#4a4a5c', skin: '#ffffff', hair: '#4a3230', shoes: '#33333f', far: true }
   const sized = (pieces: Piece[], size: number, y: number): Piece[] => pieces.map(({ hex, shape }) => (
     { hex, shape: { ...shape, positions: shape.positions.map((v, i) => v * size + (i % 3 === 1 ? y : 0)) } }))
-  const body = (name: string, material: StandardMaterial) => geometry.figure(name, sized([
+  const body = (raised: boolean) => (name: string, material: StandardMaterial) => geometry.figure(name, sized([
     ...legPieces(fan), ...torsoPieces(fan),
-    ...[-1, 1].flatMap((side) => movedPieces(armPieces(fan, side as 1 | -1, 0.2, 0.9), side * shoulder.x, shoulder.y, 0)),
+    ...(!raised ? [-1, 1] : []).flatMap((side) => movedPieces(armPieces(fan, side as 1 | -1, 0.2, 0.9), side * shoulder.x, shoulder.y, 0)),
   ], 0.72, -0.47), material)
   const head = (name: string, material: StandardMaterial) => geometry.figure(name, sized(headPieces(fan), 0.78, 0), material)
   const stick = (name: string, material: StandardMaterial) => {
     return geometry.shaped(name, 0, 0, 0, loftData([[0, -0.19, 0, 0.017], [0, 0.19, 0, 0.024]], { sides: 6 }), material)
   }
-  for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, body, bodyMaterials[i], bodyFilters[i]!, 'body')
+  for (let i = 0; i < bodyFilters.length; i++) {
+    const members = bodyFilters[i]!
+    crowdPart(`concert crowd body ${i}`, body(false), bodyMaterials[i]!, members.filter(member => !hasCrowdProp(member)), 'body')
+    const withProps = members.filter(hasCrowdProp)
+    if (withProps.length) crowdPart(`concert prop fan body ${i}`, body(true), bodyMaterials[i]!, withProps, 'body')
+  }
   crowdPart('concert crowd heads', head, headMaterial, audienceLayout, 'head')
-  for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, stick, stickMaterials[i], stickFilters[i]!, 'stick')
+  for (let i = 0; i < stickFilters.length; i++) {
+    const material = stickMaterials[i]!
+    crowdPart(`concert lightstick ${i}`, stick, material, stickFilters[i]!, 'stick', {
+      material, phase: i * 0.9, base: material.emissiveColor.clone(),
+    })
+  }
 
   // Cold spark fountains at the corners of the stage, drawn as one thin-instance mesh.
   const fireworkMaterial = new StandardMaterial('concert fireworks glow', scene)
@@ -301,6 +317,14 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   fireworkMaterial.alphaMode = Constants.ALPHA_ADD
   fireworkMaterial.backFaceCulling = false
   fireworkMaterial.disableDepthWrite = true
+  // Keep sparks off visible speech pixels, including while the camera turns.
+  const sparkStencil = fireworkMaterial.stencil
+  sparkStencil.enabled = true
+  sparkStencil.func = Constants.NOTEQUAL
+  sparkStencil.backFunc = Constants.NOTEQUAL
+  sparkStencil.funcRef = concertCheerStencil
+  sparkStencil.funcMask = concertCheerStencil
+  sparkStencil.mask = 0
   materials.push(fireworkMaterial)
   const fireworkMesh = CreatePolyhedron('concert fireworks', { type: 1, size: 0.07 }, scene)
   fireworkMesh.material = fireworkMaterial
@@ -416,18 +440,29 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     }
   }
 
+  if (typeof document !== 'undefined') {
+    void crowdProps.load(loadAsset, () => disposed || scene.isDisposed).catch(error => {
+      if (!disposed && !scene.isDisposed) console.warn('Concert crowd prop unavailable; keeping the fallback.', error)
+    })
+  }
   const ready = Promise.all([loadStage(), loadSinger()]).then(([stage, voice]) => ({ stage, singer: voice }))
   function update(now: number, x: number, z: number, isReduced: boolean) {
     if (!enabled || disposed) return false
     // From across the city a listener is a dozen pixels tall behind the houses.
     const far = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z)
     audienceRoot.setEnabled(far < 80)
-    if (x < concertStageReach.x0 || x > concertStageReach.x1 || z < concertStageReach.z0 || z > concertStageReach.z1) return false
+    if (x < concertStageReach.x0 || x > concertStageReach.x1 || z < concertStageReach.z0 || z > concertStageReach.z1) {
+      extras?.hide()
+      return false
+    }
     reduced = isReduced
     // Up at the stage the show keeps full energy even when the audio is idle or
     // muted; 'idle' only calms a distant stage down.
     const near = far <= concertStageShowRadius
-    applyConcertPose(singer, leds, beams, audienceParts, fireworks, now, mode === 'idle' && near ? 'show' : mode, reduced)
+    extras?.update(now, near, reduced)
+    const crowdMode = near ? 'show' : mode
+    crowdProps.update(now, crowdMode, mode === 'idle', reduced)
+    applyConcertPose(singer, leds, beams, audienceParts, fireworks, now, crowdMode, reduced)
     return true
   }
   return {
@@ -438,6 +473,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     setShowMode(next: ConcertMode) { mode = next },
     setEnabled(on: boolean) {
       enabled = on
+      if (!on) extras?.hide()
       root.setEnabled(on)
       audienceRoot.setEnabled(on)
       fireworkRoot.setEnabled(on)
@@ -449,6 +485,8 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     },
     dispose() {
       disposed = true
+      extras?.dispose()
+      crowdProps.dispose()
       for (const asset of assets) asset.dispose()
       for (const material of materials) material.dispose()
       audienceRoot.dispose(false, true)
