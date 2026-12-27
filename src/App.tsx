@@ -2856,7 +2856,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onPick={(id) => controller.current?.guardPick(id)} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel}
+              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
         )}

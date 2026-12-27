@@ -41,7 +41,7 @@ describe('the bell', () => {
     expect(out(g)).toBeGreaterThan(0)
   })
 
-  it('the next wave waits for the bell again', () => {
+  it('the next wave comes after a breather, or sooner by the bell', () => {
     const g = createGuard({ ...levels[0], gap: 0.1 }, lent)
     hide(g)
     ring(g)
@@ -50,7 +50,7 @@ describe('the bell', () => {
     run(g, 2)
     expect([g.phase, g.wave]).toEqual(['calm', 1])
     expect(g.news & news.waveDone).toBeTruthy()
-    run(g, 60)
+    run(g, 5)
     expect(out(g)).toBe(0)
     expect(ring(g)).toBe(true)
   })
@@ -96,7 +96,7 @@ describe('friends on guard', () => {
     expect(g.carrying).toBeNull()
   })
 
-  it('are one of each, twelve at most, and paid for', () => {
+  it('stand as many of a kind as one likes, twelve at most, and paid for', () => {
     const g = createGuard({ ...levels[0], light: 60 }, all)
     expect(pick(g, 'ot')).toBe(false)
     expect(pick(g, 'duaHau')).toBe(true)
@@ -104,7 +104,9 @@ describe('friends on guard', () => {
     putDown(g, otherX, -25, 0)
     expect(g.light).toBe(10)
     g.light = 500
-    expect(pick(g, 'duaHau')).toBe(false)
+    expect(pick(g, 'duaHau')).toBe(true)
+    expect(putDown(g, otherX + 3, -25, 0)).toBe(true)
+    expect(keep(g).map(({ id }) => id)).toEqual(['duaHau', 'duaHau'])
     g.posts.forEach((p, i) => Object.assign(p, { on: true, x: otherX - 20 + i * 1.3, z: -30, id: 'sen' }))
     expect(g.posts).toHaveLength(mostPosts)
     expect(pick(g, 'ot')).toBe(false)
@@ -266,6 +268,45 @@ describe('what each of them does', () => {
     putDown(calm, spot.x, spot.z, 0)
     run(calm, 30)
     expect(calm.drops.some((d) => d.on)).toBe(false)
+  })
+})
+
+describe('a level from its start to its end', () => {
+  it('gives more light to set up with at an easy level than at a hard one', () => {
+    expect(levels.map((level) => level.light)).toEqual([600, 500, 450])
+  })
+
+  it('is started once: the waves after the first come by themselves after a breather', () => {
+    const g = createGuard(levels[0], lent)
+    hide(g)
+    run(g, 40)
+    expect([g.phase, g.rest]).toEqual(['calm', 0])
+    ring(g)
+    for (const foe of g.foes) foe.hp = 0
+    g.sent = levels[0].waves[0].size
+    run(g, 0.1)
+    expect([g.phase, g.wave, Math.ceil(g.rest)]).toEqual(['calm', 1, 15])
+    run(g, 14)
+    expect(g.phase).toBe('calm')
+    run(g, 1.2)
+    expect([g.phase, g.rest]).toEqual(['wave', 0])
+  })
+
+  it('waits for whoever has a friend in hand, and forgets the count when one walks out', () => {
+    const g = createGuard(rich(), lent)
+    hide(g)
+    ring(g)
+    for (const foe of g.foes) foe.hp = 0
+    g.sent = levels[0].waves[0].size
+    run(g, 0.1)
+    pick(g, 'chuoi')
+    run(g, 30)
+    expect([g.phase, g.carrying]).toEqual(['calm', 'chuoi'])
+    drop(g)
+    callOff(g)
+    expect(g.rest).toBe(0)
+    run(g, 30)
+    expect(g.phase).toBe('calm')
   })
 })
 

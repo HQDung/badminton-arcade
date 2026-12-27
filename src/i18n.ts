@@ -102,6 +102,7 @@ const en = {
     acts: { ring: 'Ring the bell', swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends' },
     actions: 'What you can do here',
     drop: 'Put away',
+    start: 'Start',
     friends: 'Friends',
     levels: 'Levels',
     close: 'Close',

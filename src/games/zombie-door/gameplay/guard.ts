@@ -20,6 +20,8 @@ export const foeKinds: Record<FoeKind, { hp: number; speed: number }> = { thuong
 export const lampCount = 3
 export const mostPosts = 12
 export const mostFoes = 14
+/** Seconds to breathe and put more down, before the next wave comes by itself. */
+export const restBetween = 15
 export const fullPower = 3
 export const downFor = 4
 export const swingRest = 0.42
@@ -86,6 +88,8 @@ export type Me = {
   safe: number; mend: number; pushX: number; pushZ: number
 }
 export type Guard = {
+  // Seconds until the next wave comes by itself, or 0 while nothing is counting.
+  rest: number
   // Seconds since a zombie last got through the gate.
   struck: number
   level: Level; mates: readonly Mate[]; carrying: ParkPlantId | null; phase: Phase; wave: number; light: number; lamps: number
@@ -115,12 +119,12 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     level, mates, carrying: null, phase: 'calm', wave: 0, light: level.light, lamps: lampCount, sent: 0, wait: 0, fallen: 0,
     foes: many(mostFoes, (): Foe => ({ on: false, kind: 'thuong', x: 0, z: 0, yaw: 0, hp: 0, way: 0, leg: 0, side: 0, far: 0, bite: 0, still: 0, linked: 0, hurt: 9, pushX: 0, pushZ: 0, best: 0, stuck: 0 })),
     posts: many(mostPosts, (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0 })),
-    shots: many(12, (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })),
-    fires: many(3, (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })),
+    shots: many(24, (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })),
+    fires: many(6, (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })),
     drops: many(24, (): Drop => ({ on: false, x: 0, z: 0, t: 0 })),
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0 },
-    news: 0, struck: 9, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
+    news: 0, struck: 9, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) if (pick(g, id) && !putDown(g, x, z, Number.isFinite(yaw) ? yaw : 0)) drop(g)
   g.news = 0
@@ -133,6 +137,7 @@ export function ring(g: Guard): boolean {
   if (g.phase !== 'calm' || g.me.down) return false
   g.carrying = null
   g.phase = 'wave'
+  g.rest = 0
   g.sent = 0
   g.wait = 0.6
   g.before.lamps = g.lamps
@@ -143,7 +148,7 @@ export function ring(g: Guard): boolean {
 
 /** Whether this one can be taken in hand now. */
 export const canPick = (g: Guard, id: ParkPlantId): boolean => (g.phase === 'calm' || g.phase === 'wave') && !g.me.down && g.light >= prices[id]
-  && g.mates.some((mate) => mate.id === id) && !g.posts.some((p) => p.on && p.id === id) && g.posts.some((p) => !p.on)
+  && g.mates.some((mate) => mate.id === id) && g.posts.some((p) => !p.on)
 
 export function pick(g: Guard, id: ParkPlantId): boolean {
   if (!canPick(g, id)) return false
@@ -188,6 +193,7 @@ export function tidy(g: Guard): void {
 
 /** Leaving in the middle of a wave: it can be tried again with the friends it began with, less those only its own light could pay for. */
 export function callOff(g: Guard): void {
+  g.rest = 0
   g.carrying = null
   if (g.phase !== 'wave') return
   tidy(g)

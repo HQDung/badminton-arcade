@@ -36,10 +36,11 @@ describe('what the door remembers', () => {
     expect(readDoor(writeDoor({ stars: [2], posts }))).toEqual({ stars: [2], posts })
     expect(finishLevel({ stars: [2], posts }, 2, 3).save).toEqual({ stars: [2, 3], posts })
   })
-  it('drops whoever is unknown, twice there or nowhere', () => {
+  it('drops whoever is unknown or nowhere, and keeps a dozen at most', () => {
     const at = { x: 400, z: -26, yaw: 0 }
     const raw = JSON.stringify({ stars: [1], posts: [{ id: 'nobody', ...at }, { id: 'ot', x: '4', z: 1, yaw: 0 }, null, 7, { id: 'ot', ...at, more: 1 }, { id: 'ot', ...at }, { id: 'sen', x: 1, z: 2 }] })
-    expect(readDoor(raw)).toEqual({ stars: [1], posts: [{ id: 'ot', ...at }] })
+    expect(readDoor(raw)).toEqual({ stars: [1], posts: [{ id: 'ot', ...at }, { id: 'ot', ...at }] })
+    expect(readDoor(JSON.stringify({ stars: [1], posts: Array(20).fill({ id: 'ot', ...at }) })).posts).toHaveLength(12)
     expect(readDoor('{"stars":[1],"posts":"x"}')).toEqual({ stars: [1], posts: [] })
   })
 })

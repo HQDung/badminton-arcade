@@ -13,7 +13,7 @@ import { mostFoes, mostPosts } from '../gameplay/guard'
 import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
 
 type Geometry = ReturnType<typeof makeGeometry>
-const flying = 12
+const flying = 24
 
 export async function makeGuardArt(scene: Scene, geometry: Geometry, root: TransformNode): Promise<GuardArt> {
   const models = await loadDoorModels(scene), all: Layer[] = [], white = geometry.paint('guard friends', '#ffffff')
@@ -98,7 +98,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     pips: dot('pips', mostPosts * 12, '#ffd45c'), ready: dot('ready', mostPosts * 12, '#8fe07a'), dozing: dot('dozing', mostPosts * 12, '#8b93a3'),
     drop: glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 24, '#ffd45c'),
     free: ring('free', '#9fe08a'), taken: ring('taken', '#ff7a5c'),
-    flame: glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], 3 * (ringFlames + innerFlames), '#ff8a3d'),
+    flame: glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], 6 * (ringFlames + innerFlames), '#ff8a3d'),
     puff: glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + 36, '#c9cf5a'),
     knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
     leaves: bits('leaves', [bar('#8fae4a', [[0, 0, -0.13, 0.01, 0.01], [0, 0.03, 0, 0.075, 0.015], [0, 0, 0.13, 0.01, 0.01]], { sides: 6 })], 96, 6),

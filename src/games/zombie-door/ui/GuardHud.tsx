@@ -9,7 +9,7 @@ import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
+import { fullPower, lampCount, mostPosts, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { plantPictures } from './doorPictures'
@@ -30,6 +30,7 @@ export type GuardHudProps = {
   door: DoorSave
   won: HouseWon | null
   onDo: () => void
+  onStart: () => void
   onPick: (id: ParkPlantId) => void
   onDrop: () => void
   onPanel: (panel: HousePanel) => void
@@ -37,7 +38,7 @@ export type GuardHudProps = {
   onPark: () => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onPick, onDrop, onPanel, onLevel, onPark }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
   const copy = text.house, close = () => onPanel(null)
@@ -45,6 +46,12 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
     <>
       {hud && !panel && <>
         <Standing view={view} text={text} />
+        {view.phase === 'calm' && !view.down && !view.carrying && (
+          <button type="button" className="house-start" data-start onClick={onStart}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+            <span>{copy.start}</span>{view.rest > 0 && <b>{view.rest}</b>}
+          </button>
+        )}
         {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onDrop={onDrop} onPanel={onPanel} />}
       </>}
       {panel === 'friends' && (
@@ -141,7 +148,7 @@ function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; loc
       {view.mates.map(({ id, hearts, lent }) => {
         const { name, effect } = names[plantFriend(id)]
         return (
-          <button key={id} type="button" data-pick={id} disabled={view.placed.includes(id) || view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
+          <button key={id} type="button" data-pick={id} disabled={view.light < prices[id] || view.placed.length >= mostPosts} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
             <img src={plantPictures[id]} alt="" draggable={false} />
             {!lent && <Hearts count={hearts} />}
             <b>{name}</b><small>{effect}</small>

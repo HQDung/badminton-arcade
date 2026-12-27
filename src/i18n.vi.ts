@@ -56,6 +56,7 @@ export const vi: Copy = {
     acts: { ring: 'Rung chuông', swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Chọn level', book: 'Sổ bạn' },
     actions: 'Việc làm được ở đây',
     drop: 'Cất lại',
+    start: 'Bắt đầu',
     friends: 'Bạn bè',
     levels: 'Level',
     close: 'Đóng',

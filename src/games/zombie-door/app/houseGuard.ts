@@ -15,6 +15,8 @@ export type GuardView = {
   dark: readonly number[]
   /** Zombies of the wave still to fall, and whether one has just got through the gate. */
   left: number; struck: boolean
+  /** Whole seconds until the next wave comes by itself, or 0. */
+  rest: number
   placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
 }
 /** Where everything is at one moment, for the map. */
@@ -44,7 +46,7 @@ export function makeHouseGuard(on: HouseEvents) {
     told = now
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g),
+      left: leftOf(g), struck: struckNow(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
@@ -134,6 +136,14 @@ export function makeHouseGuard(on: HouseEvents) {
       hear(g)
       tell()
       return what
+    },
+    /** Sends the wave now, from wherever one stands. */
+    begin() {
+      const g = guard
+      if (!g || !inside || paused) return
+      ring(g)
+      hear(g)
+      tell()
     },
     pick(id: ParkPlantId) {
       const picked = !!guard && inside && pick(guard, id)

@@ -7,9 +7,9 @@ export const prices: Record<ParkPlantId, number> = { chuoi: 25, sen: 25, duaHau:
 
 /** `light` to begin with, seconds between two zombies, and the waves with how many of each are strong. */
 export const levels: readonly Level[] = [
-  { id: 1, ways: [0, 3, 4], light: 150, gap: 2.4, lotus: 4, waves: [{ size: 4, tough: 0 }, { size: 6, tough: 0 }, { size: 8, tough: 0 }] },
-  { id: 2, ways: [0, 1, 2, 3, 4], light: 150, gap: 2, lotus: 5, waves: [{ size: 6, tough: 0 }, { size: 8, tough: 0 }, { size: 10, tough: 0 }] },
-  { id: 3, ways: [0, 1, 2, 3, 4], light: 200, gap: 1.7, lotus: 6, waves: [{ size: 8, tough: 2 }, { size: 10, tough: 3 }, { size: 12, tough: 4 }] },
+  { id: 1, ways: [0, 3, 4], light: 600, gap: 2.4, lotus: 4, waves: [{ size: 4, tough: 0 }, { size: 6, tough: 0 }, { size: 8, tough: 0 }] },
+  { id: 2, ways: [0, 1, 2, 3, 4], light: 500, gap: 2, lotus: 5, waves: [{ size: 6, tough: 0 }, { size: 8, tough: 0 }, { size: 10, tough: 0 }] },
+  { id: 3, ways: [0, 1, 2, 3, 4], light: 450, gap: 1.7, lotus: 6, waves: [{ size: 8, tough: 2 }, { size: 10, tough: 3 }, { size: 12, tough: 4 }] },
 ]
 
 const lentFirst: readonly ParkPlantId[] = ['chuoi', 'duaHau', 'ot']

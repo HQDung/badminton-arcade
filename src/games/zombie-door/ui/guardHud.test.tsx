@@ -11,9 +11,9 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -85,14 +85,25 @@ it('the tray shows every friend one has, with its price', async () => {
   // One's own friends show their hearts; a lent one has none yet.
   expect(melon.querySelectorAll('[data-heart][data-on]')).toHaveLength(2)
   expect(lotus.querySelectorAll('[data-heart]')).toHaveLength(0)
-  // Already out there.
-  expect(chilli.disabled).toBe(true)
+  // One out there already may have a second.
+  expect(chilli.disabled).toBe(false)
   await set({ light: prices.duaHau - 1 })
   expect(one('[data-pick="duaHau"]').disabled).toBe(true)
   await set({ light: 100 })
   await act(async () => one('[data-pick="duaHau"]').click())
   expect(on.onPick).toHaveBeenCalledWith('duaHau')
   expect(on.onPanel).toHaveBeenLastCalledWith(null)
+})
+
+it('one press starts the level, and counts down to the next wave', async () => {
+  await show()
+  expect(one('[data-start]').textContent).toBe('Bắt đầu')
+  await act(async () => one('[data-start]').click())
+  expect(on.onStart).toHaveBeenCalledTimes(1)
+  await set({ rest: 12, wave: 1 })
+  expect(one('[data-start]').textContent).toBe('Bắt đầu12')
+  await set({ phase: 'wave', rest: 0 })
+  expect(one('[data-start]')).toBeNull()
 })
 
 it('the cross puts the friend back', async () => {

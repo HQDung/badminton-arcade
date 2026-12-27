@@ -1,6 +1,6 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import { areas, bedSide, insideHouse, otherSolids, ways } from '../../../otherSide'
-import { downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restOf, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
+import { downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, type Foe, type Guard, type Post, type Shot } from './guard'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -554,6 +554,11 @@ export function stepGuard(g: Guard, dt: number): void {
   stepMe(g, dt)
   g.struck += dt
   if (g.phase !== 'wave') {
+    // Whoever is lying down or carrying is waited for.
+    if (g.phase === 'calm' && g.rest > 0) {
+      g.rest = Math.max(0.001, g.rest - dt)
+      if (g.rest <= 0.001 && !g.carrying) ring(g)
+    }
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) g.posts[i].act += dt
     return
   }
@@ -577,5 +582,6 @@ export function stepGuard(g: Guard, dt: number): void {
   tidy(g)
   g.wave++
   g.phase = g.wave < g.level.waves.length ? 'calm' : 'won'
+  g.rest = g.phase === 'calm' ? restBetween : 0
   g.news |= news.waveDone
 }
