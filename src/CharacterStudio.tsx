@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import {
-  allowsHairAccessory, availableStyles, builds, changeGender, customLook, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
+  allowsHairAccessory, availableStyles, builds, changed, changeGender, customLook, selectClothingStyle, wearCostume, colorPalettes, defaults, genders, randomAppearance, styleId,
   type Appearance, type ColorField, type Gender, type StyleField, type ToggleField,
 } from './characterAppearance'
 import { thumbnails, thumbnailSheet } from './characterThumbnails'
 import stylesUrl from './assets/studio/styles.webp'
 import type { mountCharacterPreview } from './characterPreview'
+import type { ActId } from './games/circus/save/circusSave'
 import type { Copy } from './i18n'
 import { CloseIcon } from './icons'
 import './characterStudio.css'
 
 const categories = [
   'Face', 'Skin', 'Hair', 'Top',
-  'Bottom', 'Shoes', 'Dresses', 'Accessories',
+  'Bottom', 'Shoes', 'Dresses', 'Accessories', 'Circus',
 ] as const
 
 type Category = typeof categories[number]
@@ -23,9 +24,10 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return <fieldset className="studio-group"><legend>{label}</legend>{children}</fieldset>
 }
 
-export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
+export function CharacterStudio({ saved, reduced, costumes = [], onSave, onCancel, text }: {
   saved: Appearance
   reduced: boolean
+  /** The costumes earned in the circus. */ costumes?: readonly ActId[]
   onSave: (appearance: Appearance) => void
   onCancel: () => void
   text: Copy
@@ -73,7 +75,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
   function edit<K extends keyof Appearance>(field: K, value: Appearance[K]) {
     setDraft(current => {
-      const next = { ...customLook(current), [field]: value }
+      const next = { ...changed(customLook(current), field), [field]: value }
       return field === 'hair' || field === 'headwear' ? clearIncompatibleDraftAccessory(next) : next
     })
   }
@@ -157,7 +159,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
     <div className="studio-body">
       <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
-        {categories.map((name) => <button type="button" key={name} aria-pressed={category === name}
+        {categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
           {text.studio.categories[name]}
         </button>)}
@@ -225,6 +227,11 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
           {style('eyewear', text.studio.eyewear)}{style('headwear', text.studio.headwear)}{style('hairAccessory', text.studio.hairAccessories)}
           <Group label={text.studio.carry}><div className="studio-choices">{toggle('backpack', text.studio.backpack)}</div></Group>
         </>}
+        {category === 'Circus' && <Group label={text.studio.costume}><div className="studio-choices">
+          <button type="button" aria-pressed={!draft.costume} onClick={() => setDraft(current => current.costume ? wearCostume(current, null) : current)}>{text.studio.noCostume}</button>
+          {costumes.map(id => <button type="button" key={id} aria-pressed={draft.costume === id}
+            onClick={() => setDraft(current => wearCostume(current, id))}>{text.circus.acts[id]}</button>)}
+        </div></Group>}
       </section>
     </div>
 

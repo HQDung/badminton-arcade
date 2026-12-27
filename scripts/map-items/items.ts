@@ -180,6 +180,24 @@ export const items: Record<string, () => void> = {
     ball([.72, .82, .72], '#ff5a3c', [1.75, -.6, .5])
     for (const y of [-.2, -1]) turned([[0, -.06], [.22, -.06], [.22, .06], [0, .06]], gold, [1.75, y, .5])
   },
+  // The circus tent: striped cloth up to one pole, a row of bulbs at the eaves, a velvet door and a flag.
+  'rap-xiec'() {
+    const n = 12, share = PI * 2 / n, velvet = '#8f2f3a'
+    const cloth = (i: number, colour: string, wide: number, at: (v: number) => readonly [r: number, y: number], thick = .06) =>
+      block([1, 1, thick], colour, [0, 0, 0], undefined, .02, (p) => { const a = (i + p.x * wide) * share, [r, y] = at(p.y + .5); const out = r + p.z; p.x = sin(a) * out; p.z = cos(a) * out; p.y = y })
+    for (let i = 0; i < n; i++) {
+      const colour = i % 2 ? white : red
+      if (i) cloth(i, colour, 1, (v) => [1.22, -1.05 + v])
+      cloth(i, colour, 1, (v) => [1.42 * (1 - v) + .05 * v, -.02 + 1.42 * v ** 1.5])
+      cloth(i, i % 2 ? red : white, 1, (v) => [1.45, -.2 + v * .2])
+      for (const half of [-.25, .25]) ball(.13, gold, [sin((i + half) * share) * 1.52, -.21, cos((i + half) * share) * 1.52])
+    }
+    // Two halves of the curtain, a little open on the dark inside.
+    turned([[0, -1.05], [1.02, -1.05], [1.02, -.1], [0, -.1]], '#3a1c2c')
+    for (const s of [-1, 1]) { cloth(0, velvet, .3, (v) => [1.2, -1.05 + v * .95]).rotation.y = s * share * .37; rod([[s * .42, -1.05, 1.42], [s * .42, -.12, 1.42]], .06, gold); ball(.2, gold, [s * .42, -.06, 1.42]) }
+    rod([[0, 1.3, 0], [0, 2, 0]], .04, gold); ball(.15, gold, [0, 2.05, 0])
+    block([.72, .4, .07], red, [.4, 1.78, 0], undefined, .035, (p) => { const t = p.x / .72 + .5; p.y *= 1 - .75 * t; p.z += .07 * sin(t * 5) })
+  },
   // A concert stage: a round-nosed deck, a bright wall between two towers, a singer and the first row.
   'tuan-tour'() {
     const deck = '#8b5cf6', iron = '#3a3350', cyan = '#4fd8f0', pink = '#ff5f9e', steel = '#9aa2b8'

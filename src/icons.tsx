@@ -272,7 +272,7 @@ export function ChevronIcon() {
   )
 }
 
-// Camera controls of the Casilô viewer: orbit, tilt and reset, drawn as curves.
+// Camera controls of a model viewer: orbit, tilt and reset, drawn as curves.
 export function OrbitIcon({ kind }: { kind: 'left' | 'right' | 'up' | 'down' | 'reset' }) {
   if (kind === 'up') return <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M4.6 6.4L8 3l3.4 3.4" /></svg>
   if (kind === 'down') return <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M4.6 9.6L8 13l3.4-3.4" /></svg>

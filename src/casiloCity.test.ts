@@ -7,7 +7,7 @@ import { cityGround } from './cityGround'
 import { cityMapGroups, cityMapRows } from './cityMap'
 import { placeInk, placeItem } from './cityPlaceArt'
 import { placeOfStop } from './cityPlaces'
-import { cityAvenue, cityAvenues, cityLanes, cityRoundabout, clubLink, clubSpine, concertLot, freeLots, cityLots } from './cityPlan'
+import { circusLot, cityAvenue, cityAvenues, cityLanes, cityRoundabout, clubLink, clubSpine, concertLot, freeLots, cityLots, lakeLot } from './cityPlan'
 import {
   cemeteryBridge, cemeteryIsland, cityArrival, cityBuildingFootprints, cityHomesLot, cityKitePark, citySolids,
   cityStops, constrain, festivalZ, nearbyCityStop, nursingHome, route, type Point, type Rect,
@@ -37,12 +37,12 @@ describe('Casilô city parcel', () => {
     expect(casiloSize).toEqual({ width: 28, depth: 14 })
     expect(casiloSize.width * casiloSize.depth).toBe(392)
     expect(casiloCentre).toEqual({ x: -122.5, z: 19 })
-    // Numbered Lot 6 stays where it was, north-east of the parcel; Casilô keeps
-    // its own unnumbered parcel and does not take any free lot.
+    // The circus tent and the lake sit on their own lots (the lake keeps the
+    // number 6); Casilô keeps its own unnumbered parcel and takes no free lot.
     expect(overlaps(casiloSite, concertLot)).toBe(false)
-    const lot6 = freeLots.find((lot) => lot.free === 6)
-    expect(lot6).toBeDefined()
-    expect(overlaps(lot6!.rect, casiloSite)).toBe(false)
+    expect(overlaps(casiloSite, circusLot)).toBe(false)
+    expect(overlaps(lakeLot, casiloSite)).toBe(false)
+    expect(overlaps(circusLot, casiloSite)).toBe(false)
   })
 
   it('stands clear of every street, avenue, lane and the roundabout', () => {
@@ -73,7 +73,7 @@ describe('Casilô city parcel', () => {
     expect(freeLots.some((lot) => overlaps(lot.rect, casiloSite))).toBe(false)
     expect(cityLots.filter((lot) => lot.free !== undefined && overlaps(lot.rect, casiloSite))).toEqual([])
     // Lots 10 and 11 were the two column-C south lots; the rest keep their numbers.
-    expect(freeLots.map((lot) => lot.free)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13])
+    expect(freeLots.map((lot) => lot.free)).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 12, 13])
   })
 
   it('shows on both maps with its own item, colour, ground footprint and stop', () => {
