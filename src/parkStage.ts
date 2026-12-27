@@ -6,12 +6,13 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import { doorShapes, headAt, heart, plantPieces } from './doorShapes'
+import { heart } from './doorShapes'
 import { inReach, stepBurst } from './folkStage.hot'
 import { emptyFriends, heartsOf, parkPlantIds, plantFriend, plantStep, type FriendsSave, type ParkPlantId, type PlantStep } from './friends'
 import type { makeGeometry } from './geometry'
 import { bar, move, pebble, spun } from './itemShapes'
 import type { ParkLayout } from './parkLayout'
+import { parkPlants, wholeParkPlant } from './parkPlantShapes'
 import { carryCan, fan, fillRing, rain, stepPlant, toBed, type ParkPlay, type PlantRig } from './parkStage.hot'
 import type { Piece } from './peopleShapes'
 import { cutData, forTheWorld, placed } from './roundShapes'
@@ -34,7 +35,7 @@ export type ParkStage = {
 type Vec = { x: number; y: number; z: number }
 
 export const nearBed = 2.4
-const nearPump = 1.9, plantSize = 1.6
+const nearPump = 1.9
 const longs = { shake: 0.9, water: 1.6 }, wishLong: Record<ParkPlantId, number> = { duaHau: 0.8, ot: 2.6, chuoi: 1.1, chomChom: 0.8, sen: 0.7, sauRieng: 0.6 }
 
 const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
@@ -76,28 +77,27 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
   const middle = { x: plan.path.reduce((sum, p) => sum + p.x, 0) / plan.path.length, z: plan.path.reduce((sum, p) => sum + p.z, 0) / plan.path.length }
 
   const rigs = forTheWorld(() => parkPlantIds.map((id): PlantRig => {
-    const { x, z, rx, rz } = plan.beds[id], { y, z: out, size } = headAt[id], parts = doorShapes[id]
+    const { x, z, rx, rz } = plan.beds[id], plant = parkPlants[id]
     const root = new TransformNode(`plant ${id}`, scene)
     root.parent = all
     root.position.set(x, 0.1, z)
-    root.scaling.setAll(plantSize)
     const home = Math.atan2(middle.x - x, middle.z - z)
     root.rotation.y = home
-    piece(`plant ${id} stem`, parts.plant.slice(id === 'sen' ? 0 : 2), root)
+    piece(`plant ${id} stem`, plant.stem(), root)
     const head = new TransformNode(`plant ${id} head`, scene)
     head.parent = root
-    head.position.set(0, y, out)
+    head.position.set(plant.head.x, plant.head.y, plant.head.z)
     // The height it rests at.
-    head.metadata = y
-    if (parts.fruit) piece(`plant ${id} fruit`, move([...parts.fruit], 0, 0, 0, 0, size), head)
-    const eyes = piece(`plant ${id} eyes`, move([...parts.eyes], 0, 0, 0, 0, size), head)
-    return { id, root, head, eyes, eyeLine: id === 'ot' ? 0.15 : id === 'chuoi' ? 0.09 : 0.04, x, z, rx, rz, home, spun: 0, awake: 0 }
+    head.metadata = plant.head.y
+    if (plant.fruit.length) piece(`plant ${id} fruit`, plant.fruit, head)
+    const eyes = piece(`plant ${id} eyes`, plant.eyes, head)
+    return { id, root, head, eyes, eyeLine: 0, x, z, rx, rz, home, spun: 0, awake: 0 }
   }))
-  // Smaller ones of the same kind keep them company.
-  piece('park seedlings', forTheWorld(() => rigs.flatMap(({ id, x, z, rx, rz, home }) => id === 'sen' ? [] : [-1, 1].flatMap((side) => {
+  // The low ones grow in a clump.
+  piece('park clumps', forTheWorld(() => rigs.flatMap(({ id, x, z, rx, rz, home }) => id === 'duaHau' || id === 'ot' || id === 'sen' ? [-1, 1].flatMap((side) => {
     const a = home + side * 1.45
-    return move(plantPieces(id, false), x + Math.sin(a) * rx * 0.72, 0.1, z + Math.cos(a) * rz * 0.72, home + side * 0.4, id === 'duaHau' ? 0.62 : 0.72)
-  })), true))
+    return move(wholeParkPlant(id), x + Math.sin(a) * rx * 0.62, 0.1, z + Math.cos(a) * rz * 0.62, home + side * 0.4, 0.75)
+  }) : []), true))
 
   const can = piece('watering can', forTheWorld(wateringCan))
   can.scaling.setAll(1.15)
@@ -298,7 +298,7 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       rain(drops, can, play)
       if (burst < 2) stepBurst(seeds, love, burst += dt, burstRig.x, 1.9, burstRig.z, loved)
       if (near) {
-        sign.position.set(near.x, (near.id === 'duaHau' ? 2.15 : near.id === 'sen' ? 2.2 : near.id === 'chuoi' ? 3.5 : 2.95) + Math.sin(time * 2.4) * 0.05, near.z)
+        sign.position.set(near.x, parkPlants[near.id].signAt + Math.sin(time * 2.4) * 0.05, near.z)
         sign.rotation.y = Math.atan2(x - near.x, z - near.z)
       }
       return true

@@ -50,7 +50,7 @@ it('tells of a finished match, race, catch and kite, never of the door', () => {
 })
 
 it('lets a watered plant ask for what it likes after one game, and counts nothing before the first win', () => {
-  const save = waterPlant(shakePlant(openHearts(emptyFriends()), 'ot'), 'ot')
+  const save = waterPlant(shakePlant({ ...openHearts(emptyFriends()), chapter: 2 }, 'ot'), 'ot')
   expect(plantStep(save, 'ot')).toBe('wait')
   expect(plantStep(countPlay(save), 'ot')).toBe('please')
   expect(countPlay(emptyFriends()).plays).toBe(0)

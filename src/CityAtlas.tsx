@@ -105,7 +105,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
           </g>
         ))}
         {finds?.map(({ place: id, face, got, of }) => (
-          <g key={id} className="city-atlas-find" data-find={id} transform={`translate(${at(id).mark.x} ${at(id).mark.y - 52 * grown}) scale(${grown.toFixed(2)})`} aria-hidden="true">
+          <g key={id} className="city-atlas-find" data-find={id} transform={`translate(${at(id).mark.x} ${at(id).mark.y - 96 * grown}) scale(${(grown * 2).toFixed(2)})`} aria-hidden="true">
             <circle r="30" />
             <image href={face} x="-26" y="-28" width="52" height="52" />
             <rect x="-24" y="20" width="48" height="24" rx="12" />

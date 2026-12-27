@@ -335,6 +335,8 @@ export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
 ]
 // The green field for kites in the city's south-west corner.
 export const cityKitePark: Rect = { x0: -168.8, x1: -143.6, z0: -3.6, z1: 25.6 }
+// The park's new half, won from the sea south of the west land, clear of the gate's bridge.
+export const parkSouth: Rect = { x0: -170, x1: -147.6, z0: -35, z1: -9.9 }
 // Two storeys, a wide east facade toward the avenue, and a tall, bright lobby
 // where the elders spend the day.
 export const nursingHome = {
@@ -578,7 +580,11 @@ const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
 })
 
 /** The garden round the kite field: beds of six plants, a pump, a path. */
-export const parkPlan = parkLayout(cityKitePark)
+// Nothing new grows on a person, on Bin's run or on the four trees already there.
+export const parkPlan = parkLayout(cityKitePark, parkSouth, [
+  ...(['bin', 'ong-tu', 'park'] as const).map((id) => cityStops[id]), ...cityProps.trees,
+  ...[0, 0.25, 0.5, 0.75, 1].map((k) => ({ x: binPatrol.x0 + (binPatrol.x1 - binPatrol.x0) * k, z: binPatrol.z0 + (binPatrol.z1 - binPatrol.z0) * k })),
+])
 
 export const citySolids: Rect[] = [
   ...gateSolids, ...parkPlan.solids,
@@ -668,7 +674,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, concertBridge, concertStageLot, wharfBridge, wharfDeck, wharfJetty, gateBridge, gateFloor, gateThrough, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, parkSouth, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, concertBridge, concertStageLot, wharfBridge, wharfDeck, wharfJetty, gateBridge, gateFloor, gateThrough, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {

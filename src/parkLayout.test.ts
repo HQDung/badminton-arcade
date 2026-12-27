@@ -3,7 +3,7 @@ import { cityGround } from './cityGround'
 import { parkPlantIds } from './friends'
 import { makeParkGarden } from './parkGarden'
 import { onParkPath, parkLayout } from './parkLayout'
-import { binPatrol, cityKitePark, cityProps, citySolids, cityStops, nearbyCityStop, parkPlan, route, advanceWalkRoute, startOutside, type Point, type Rect } from './walkmap'
+import { binPatrol, cityKitePark, parkSouth, cityProps, citySolids, cityStops, nearbyCityStop, parkPlan, route, advanceWalkRoute, startOutside, type Point, type Rect } from './walkmap'
 
 const touch = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
 const round = (x: number, z: number, r: number): Rect => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r })
@@ -18,7 +18,7 @@ describe('the garden in the kite park', () => {
     for (const rect of parkPlan.solids) {
       expect(rect.x0).toBeGreaterThan(cityKitePark.x0)
       expect(rect.x1).toBeLessThan(cityKitePark.x1)
-      expect(rect.z0).toBeGreaterThan(cityKitePark.z0)
+      expect(rect.z0).toBeGreaterThan(parkSouth.z0)
       expect(rect.z1).toBeLessThan(cityKitePark.z1)
       expect(citySolids).toContain(rect)
       expect(citySolids.filter((other) => other !== rect && touch(other, rect))).toEqual([])

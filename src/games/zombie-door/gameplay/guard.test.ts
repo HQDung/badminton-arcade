@@ -624,7 +624,7 @@ describe('a whole level', () => {
 describe('who may come along', () => {
   it('lends three at level 1, and a melon to whoever has nobody that fights', () => {
     expect(matesFor(emptyFriends(), 2)).toEqual([{ id: 'duaHau', hearts: 1, lent: true }])
-    const won = openHearts(emptyFriends())
+    const won = { ...openHearts(emptyFriends()), chapter: 2 as const }
     const withChilli = shakePlant(won, 'ot')
     expect(matesFor(withChilli, 2)).toEqual([{ id: 'ot', hearts: 1, lent: false }])
     expect(matesFor(withChilli, 1).map(({ id, lent: l }) => [id, l])).toEqual([['ot', false], ['chuoi', true], ['duaHau', true]])

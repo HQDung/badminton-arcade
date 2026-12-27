@@ -100,6 +100,11 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Losing is watched, not played:** zombies come into the city and bite a few people and animals, random areas, victims and number each time, always at least one person (`src/bitten.ts`), never the whole map. A thrown fruit cures one; that never helps to pass the level. Whoever is left stays bitten until that same level is won; another level lost or won changes nothing for them.
 - **New people or animals of the city** go into `src/cityFolk.ts` so they can be bitten too. Whoever gives a quest or sells something is never bitten.
 
+### Friends and the Park
+- **Friends open a chặng (stage) at a time** (`src/friends.ts`: `chapterOfFriend`): a stage opens when the last level of the one before is beaten. A locked park plant shows a padlock; the book of friends groups by stage; a newly opened stage is announced with shadows and then a map pin. A new friend always gets a stage.
+- **Plants in the park are their true size** (`src/parkPlantShapes.ts`, as approved). The giant fruit with a face stays on the zombie side (`src/doorShapes.ts`).
+- **The park is lush and twice the old size:** `cityKitePark` plus `parkSouth`. Trees and bushes come from `parkLayout` and keep off beds, the path, benches, people and the kite lawn.
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.

@@ -45,11 +45,11 @@ import * as street from './cityShapes'
 import { awning, pile, railing } from './clubShapes'
 import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
 import { move } from './itemShapes'
-import { flagstone, forTheWorld, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
+import { flagstone, forTheWorld, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, slabData, turnedData } from './roundShapes'
 import { sheetData } from './sceneryShapes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
-  parkPlan, cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
+  parkPlan, cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand, parkSouth,
   arenaGap, cityKitePark, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, houseSolids, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
@@ -301,7 +301,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // Expansion shell (P2a): pavement plates for the new west and north land,
   // plus the cemetery island plate south across the sea channel.
-  for (const rect of [cityWestLand, cityNorthLand, cemeteryIsland]) {
+  for (const rect of [cityWestLand, parkSouth, cityNorthLand, cemeteryIsland]) {
     const width = rect.x1 - rect.x0
     const depth = rect.z1 - rect.z0
     const cx = (rect.x0 + rect.x1) / 2
@@ -1756,11 +1756,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const z = (z0 + z1) / 2
     block('#7fa862', x, 0.006, z, x1 - x0, 0.012, z1 - z0)
     block('#8fb872', x, 0.01, z, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
+    // The new half joins it, over the paving between.
+    const low = parkSouth.z0 + 0.6, wide = parkSouth.x1 - x0, mid = (x0 + parkSouth.x1) / 2
+    put([{ hex: '#7fa862', shape: slabData(roundedRect(wide, z0 - low, 0.3), 0.012) }], mid, 0.012, (low + z0) / 2)
+    put([{ hex: '#8fb872', shape: slabData(roundedRect(wide - 0.4, z0 - low, 0.2), 0.008) }], mid, 0.016, (low + z0) / 2 + 0.2)
     for (let i = 0; i < 40; i++) {
       const [fx, fz] = [x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6))]
       const [tx, tz] = [x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6))]
       if (!onParkPath(parkPlan, fx, fz)) put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), fx, 0.01, fz, i)
       if (!onParkPath(parkPlan, tx, tz)) put(tuft(), tx, 0.01, tz, i, 1.5)
+    }
+    // The new half is scattered the same way, a little thicker.
+    for (let i = 0; i < 90; i++) {
+      const fx = x0 + 0.8 + ((i * i * 0.91 + i * 3.3) % (wide - 1.6)), fz = parkSouth.z0 + 1 + ((i * 7.31) % (z0 - parkSouth.z0 - 1))
+      put(i % 3 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#f4efe3', '#ff8a6a'][i % 4], 0.22 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.4), fx, 0.01, fz, i, i % 3 ? 1.7 : 1)
     }
     makeParkGarden(put, parkPlan)
   }

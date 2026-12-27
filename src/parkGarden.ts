@@ -1,6 +1,7 @@
 // The garden round the kite field: stone path, leaf arch, beds, lotus pond, pump and
 // benches, as in the approved sample. The plants themselves live in ./parkStage.
 import { parkBench } from './cityShapes'
+import { roundTree, slenderTree, tuft, flower } from './sceneryShapes'
 import { bar, pebble, spun } from './itemShapes'
 import type { ParkLayout } from './parkLayout'
 import type { Piece } from './peopleShapes'
@@ -54,7 +55,18 @@ const lotus = (): Piece[] => [
   })), pebble('#ffd45c', 0, 0.76, 0, 0.26, 0.2, 0.26),
 ]
 
-export function makeParkGarden(put: Put, { beds, pump: well, arch, gate, benches, path }: ParkLayout): void {
+/** A round bush, with a few flowers on every other one. */
+const bush = (seed: number): Piece[] => [
+  ...[[0, 0.28, 0, 0.72], [0.3, 0.2, 0.12, 0.5], [-0.28, 0.2, -0.08, 0.54], [0.04, 0.18, -0.3, 0.46]].map(([x, y, z, s], i) => pebble(greens[(seed + i) % 3], x, y, z, s, s * 0.8, s)),
+  ...(seed % 2 ? [0, 1, 2, 3, 4].map((i) => pebble(['#f2a7c3', '#ffe08a', '#f4efe3', '#ff8a6a'][seed % 4], Math.sin(i * 2.4) * 0.3, 0.42 + (i % 2) * 0.08, Math.cos(i * 2.4) * 0.26, 0.11, 0.09, 0.11)) : []),
+]
+
+export function makeParkGarden(put: Put, { beds, pump: well, arch, gate, benches, path, trees, bushes }: ParkLayout): void {
+  for (const { x, z, seed } of trees) put(seed % 4 ? roundTree() : slenderTree(), x, 0, z, seed * 2.4, 0.85 + rand(seed) * 0.4)
+  for (const { x, z, seed } of bushes) {
+    put(bush(seed), x, 0, z, seed, 0.75 + rand(seed + 9) * 0.6)
+    put(seed % 3 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#f4efe3'][seed % 3], 0.26, '#e5a341', 0, 0, 1.3), x + 0.7, 0.01, z + 0.4, seed, 1.6)
+  }
   const flag = (x: number, z: number, seed: number) => put([{ hex: paving[Math.floor(rand(seed) * 3)], shape: slabData(flagstone(0.72, 0.66, seed), 0.05) }], x, 0.03 + rand(seed + 3) * 0.006, z)
   const middle = { x: path.reduce((sum, p) => sum + p.x, 0) / path.length, z: path.reduce((sum, p) => sum + p.z, 0) / path.length }
   path.forEach(({ x, z }, i) => {

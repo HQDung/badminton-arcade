@@ -10,7 +10,7 @@ import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from
 import {
   aisleEndZ, cemeteryBamboo, cemeteryBanyan, cemeteryBridge, cemeteryGateX, cemeteryGraves, cemeteryHallSolid,
   cemeteryIsland, cemeteryPond, cemeterySpots, cityBridge, cityBuildings, cityLand, cityNorthLand, cityPlayground,
-  cityWestLand, coastalBalcony, houseSolids, nursingHome, parkLake, parkPlan, pierDeck,
+  cityWestLand, parkSouth, cityKitePark, coastalBalcony, houseSolids, nursingHome, parkLake, parkPlan, pierDeck,
   plaza, shipDeck, shipGangway, type Point, type Rect,
 } from './walkmap'
 
@@ -78,6 +78,8 @@ export const cityGround: readonly Ground[] = [
   ...of('paving', box(cityLand), box(cityNorthLand), box(cityWestLand), box(cityPlayground), box({ ...plaza, z0: aisleEndZ })),
   // The lots, each in the colour of its area; the free ones stay blank.
   ...cityLots.map(({ rect, area, free }): Ground => ({ kind: free ? 'free' : areaKind[area], shape: box(rect) })),
+  // The park's new half.
+  ...of('grass', [{ x: parkSouth.x0, z: parkSouth.z0 }, { x: parkSouth.x1, z: parkSouth.z0 }, { x: parkSouth.x1, z: cityKitePark.z0 }, { x: parkSouth.x0, z: cityKitePark.z0 }]),
   ...of('beach', box({ ...cityBeach, x0: -170 })),
   ...of('building', tentOutline()),
   ...of('street', ...cityLanes.map(box), ...cityAvenues.map(box), oval(cityRoundabout.x, cityRoundabout.z, cityRoundabout.r, cityRoundabout.r)),
