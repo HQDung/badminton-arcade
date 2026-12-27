@@ -33,6 +33,7 @@ export type GuardHudProps = {
   onDo: () => void
   onStart: () => void
   onPick: (id: ParkPlantId) => void
+  onPull: () => void
   onDrop: () => void
   onPanel: (panel: HousePanel) => void
   /** Who has been befriended: once the book is open, it and the tray are one screen. */
@@ -42,7 +43,7 @@ export type GuardHudProps = {
   onPark: () => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
   const copy = text.house, close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
@@ -58,7 +59,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
             <span>{copy.start}</span>
           </button>
         )}
-        {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onDrop={onDrop} onPanel={onPanel} />}
+        {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} />}
       </>}
       {panel === 'friends' && (mine.open
         ? <FriendBook save={mine} locale={locale} text={text} onClose={close} onGo={onGo} badge={<span className="house-light"><Light />{view.light}</span>}
@@ -107,7 +108,7 @@ const ZombieMark = () => (
   <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
 )
 
-function Buttons({ view, text, desktop, onDo, onDrop, onPanel }: { view: GuardView; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onDrop' | 'onPanel'>) {
+function Buttons({ view, text, desktop, onDo, onPull, onDrop, onPanel }: { view: GuardView; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel'>) {
   const copy = text.house, pressed = useRef(false), stuck = view.act === 'put' && !view.room
   // Space does what E does; E itself is looked after by the app, like every action button.
   const act = useRef(onDo)
@@ -128,6 +129,7 @@ function Buttons({ view, text, desktop, onDo, onDrop, onPanel }: { view: GuardVi
       {view.carrying
         ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
         : <button type="button" data-open="friends" aria-haspopup="dialog" aria-label={text.house.friends} onClick={() => onPanel('friends')}><Art kind="friends" /></button>}
+      {view.pullable && <button type="button" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. */}
       <button type="button" id="house-act" data-main data-act={view.act} aria-label={copy.acts[view.act]} aria-disabled={stuck || undefined}
         onPointerDown={(event) => { if (event.button) return; pressed.current = true; onDo() }}

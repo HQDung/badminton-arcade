@@ -216,6 +216,15 @@ export function lift(g: Guard, index: number): boolean {
 
 export const drop = (g: Guard): void => { g.carrying = null }
 
+/** Takes one away for good, for all its light, whether or not they are coming. */
+export function pull(g: Guard, index: number): boolean {
+  const post = g.posts[index]
+  if ((g.phase !== 'calm' && g.phase !== 'wave') || g.me.down || !post?.on) return false
+  post.on = false
+  g.light += prices[post.id]
+  return true
+}
+
 export function swing(g: Guard): boolean {
   if (g.me.down || g.carrying || g.me.swing < swingRest) return false
   g.me.swing = 0

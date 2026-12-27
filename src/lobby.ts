@@ -2037,6 +2037,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     /** Lays this level out now, for the visitor who is over there. */
     startLevel(level: number) {
       const map = mapOf(level), lay = () => {
+        // A level that is chosen is played from the start: nobody is left standing on its map.
+        houseKept = standOn(houseKept, map, [])
+        houseEvents?.kept([...houseKept])
         layLevel(level)
         dirty = true
       }
@@ -2046,6 +2049,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     guardDo: (): GuardAct | null => house.act(),
     guardPick: (id: ParkPlantId) => house.pick(id),
+    guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),
     houseSpots: () => house.spots(),

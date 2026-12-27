@@ -128,6 +128,7 @@ const en = {
   house: {
     acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern' },
     actions: 'What you can do here',
+    pull: 'Take it away and get its light back',
     drop: 'Put away',
     start: 'Start',
     friends: 'Friends',

@@ -12,9 +12,9 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -211,4 +211,13 @@ it('shows the light where the coins are in the city, apart from the lamps and wa
   expect(one('.house-purse').textContent).toBe('450')
   expect(one('.house-purse').getAttribute('aria-label')).toBe(copyFor.vi.door.light(450))
   expect(host.querySelector('.house-top .house-light')).toBeNull()
+})
+
+it('offers to take away whoever one stands beside, and only then', async () => {
+  await show()
+  await set({})
+  expect(one('[data-pull]')).toBeNull()
+  await set({ pullable: true, phase: 'wave' })
+  await act(async () => one('[data-pull]').click())
+  expect(on.onPull).toHaveBeenCalledTimes(1)
 })

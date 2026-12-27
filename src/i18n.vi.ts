@@ -82,6 +82,7 @@ export const vi: Copy = {
   house: {
     acts: { swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Chọn level', book: 'Sổ bạn', pour: 'Đổ nồi nước lèo', pad: 'Thả lá sen', kindle: 'Thắp đèn đá' },
     actions: 'Việc làm được ở đây',
+    pull: 'Nhổ đi và lấy lại giọt nắng',
     drop: 'Cất lại',
     start: 'Bắt đầu',
     friends: 'Bạn bè',
