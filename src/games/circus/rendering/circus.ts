@@ -10,7 +10,7 @@ import { createBeams } from '../gameplay/beams'
 import { createCannon, fireNow, type Cannon } from '../gameplay/cannon'
 import { createChest } from '../gameplay/chest'
 import { createDoves } from '../gameplay/doves'
-import { createDrums } from '../gameplay/drums'
+import { createDrums, type Drums } from '../gameplay/drums'
 import { createElephant } from '../gameplay/elephant'
 import { createGala, galaStars, programme, type Gala } from '../gameplay/gala'
 import { createGiraffe } from '../gameplay/giraffe'
@@ -126,6 +126,7 @@ const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () =
 const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins, seals: makeSeals, lion: makeLion, strong: makeStrong, doves: makeDoves, mirror: makeMirror, ostrich: makeOstrich, bubble: makeBubble, rabbits: makeRabbits, giraffe: makeGiraffe, pairs: makePairs, drums: makeDrums, beams: makeBeams, gala: (back) => makeGala(back, (id, on) => views[id](on)) }
 /** Shown through the whole first part: the right moment, or the thing that calls, takes more than one to learn. */
 const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong', 'doves', 'mirror', 'ostrich', 'bubble', 'rabbits', 'giraffe', 'pairs', 'drums', 'beams'])
+const listening: ReadonlySet<ActId> = new Set(['hoops', 'seals', 'drums'])
 const beatOfCount = 0.5
 /** How long the card of a level stands, and how long a passed level is cheered before the next one. */
 const cardTime = 1.6, cheerTime = 3.8
@@ -139,6 +140,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; level: Level; show: Show } | null = null
   let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
+  const hit = [-9, -9]
   let seen: Seen | null = null, leaving = false
 
   const ready = (async () => {
@@ -197,6 +199,8 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (!act) return
     act.show = createShow(rules[act.id](), act.level)
     told = applause = still = belled = knocks = 0
+    hit[0] = hit[1] = -9
+    sound.greet()
     over = false
     stuck = -1
     card = act.id === 'gala' ? 0 : cardTime
@@ -209,6 +213,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     // Every ring has a note of its own, in the song and under the finger.
     if (id === 'hoops') { const { lit, litAt } = now.show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
     if (id === 'seals') { const { lit, litAt } = now.show.act as Seals; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
+    if (id === 'drums') { const { struck } = now.show.act as Drums; for (let side = 0; side < 2; side++) if (struck[side] !== hit[side]) { if (struck[side] > hit[side]) sound.strike(side); hit[side] = struck[side] } }
     if (told !== show.beats) {
       const beat = show.beat
       told = show.beats
@@ -277,10 +282,18 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (stage.view === 'wings') wings?.draw(seconds)
     else if (act && still <= 0) act.view.draw(act.show, seconds)
     stage.update(seconds)
+    music()
     sound.step(seconds, stage.clock)
     tell()
   }
   const between = () => { place = 'between'; tell() }
+  /** The night of the act that is on, or of the rack one is looking at. In the grand show it is the last. */
+  function music() {
+    const inRing = stage.view !== 'wings' && act
+    const index = inRing ? nights.findIndex((acts) => (acts as readonly ActId[]).includes(act!.id)) : wings?.night
+    // Where a player listens for notes or for the beat, no tune plays over them.
+    if (index !== undefined) sound.night(index, !inRing || !listening.has(on().id))
+  }
   function home() {
     if (place !== 'ring') return
     // Between two acts of the grand show the velvet has to open first.
