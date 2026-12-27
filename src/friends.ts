@@ -1,7 +1,7 @@
 // Everyone who can be befriended in the city and taken through the door, and how
 // near they are to the player. Pure rules: no DOM, no Babylon.
-import { ghostIds } from './cemeteryGhosts'
-import { spiritIds } from './cemeterySpirits'
+import { ghostIds } from './games/cemetery/gameplay/cemeteryGhosts'
+import { spiritIds } from './games/cemetery/gameplay/cemeterySpirits'
 import { animalIds, animalKinds } from './safariKinds'
 import type { HabitatId } from './safariLand'
 

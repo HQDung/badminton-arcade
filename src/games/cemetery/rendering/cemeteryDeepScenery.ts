@@ -3,11 +3,11 @@
 // place, and the litter on the grass. Drawn with the island's own pens.
 import { cemeteryColors as C, silks } from './cemeteryColors'
 import { altar, blossom, censer, coin, columnFoot, crow, drum as drumPieces, guardian, flagstone, jar as jarPieces, lotus, lotusBud, mushroom, pad, panel, paperHorse, rootedTrunk, roundedRect, layer, stoneLamp, stupa, tablet, tortoise, upturnedHull } from './cemeteryShapes'
-import { bar as limb, boulder, bucket, pebble, spun } from './itemShapes'
-import type { Piece } from './peopleShapes'
-import type { Ring } from './roundShapes'
-import { sheetData } from './sceneryShapes'
-import { cemeteryDeep, cemeteryDeepDress as at, cemeteryDeepSolids, cemeteryGateX, cemeteryGroveLamps, cemeterySpots, type Point } from './walkmap'
+import { bar as limb, boulder, bucket, pebble, spun } from '../../../itemShapes'
+import type { Piece } from '../../../peopleShapes'
+import type { Ring } from '../../../roundShapes'
+import { sheetData } from '../../../sceneryShapes'
+import { cemeteryDeep, cemeteryDeepDress as at, cemeteryDeepSolids, cemeteryGateX, cemeteryGroveLamps, cemeterySpots, type Point } from '../../../walkmap'
 
 type Vec = readonly [number, number, number]
 type Look = { rz?: number; rx?: number; soft?: number; light?: boolean }
@@ -32,7 +32,6 @@ const paper = '#eee6d2'
 const pillar = '#7a2f26'
 const bronze = '#7d6a45'
 const flat = { soft: 0 } as const
-const lit = { soft: 0, light: true } as const
 
 export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: Brush<P>) {
   const { ferry, bell, pavilion, grove, well } = cemeterySpots

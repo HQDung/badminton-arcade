@@ -1,7 +1,7 @@
 // Per frame: how each quiet spirit holds itself through its visit. Where it
 // stands comes from the rules; this gives it its own way of moving. No allocations.
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { EMERGE, FOLLOWING, LEAVING, spiritFade, TRICK, type SpiritVisit } from './cemeterySpirits'
+import { EMERGE, FOLLOWING, LEAVING, spiritFade, TRICK, type SpiritVisit } from '../gameplay/cemeterySpirits'
 
 export type SpiritRig = { kind: number; emerge: number; trick: number; startle: boolean; root: TransformNode; arms: TransformNode; head: TransformNode }
 

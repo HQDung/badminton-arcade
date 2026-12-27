@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as build from './buildingShapes'
-import * as graves from './cemeteryShapes'
+import * as graves from './games/cemetery/rendering/cemeteryShapes'
 import * as club from './clubShapes'
 import * as door from './doorShapes'
 import * as gate from './gateShapes'
@@ -39,10 +39,10 @@ const boxCalls = (text: string) => {
 const people = ['blockShapes.ts', 'squareShapes.ts', 'peopleShapes.ts', 'playerShapes.ts', 'games/wheelchair-race/rendering/racers/raceRacerArt.ts']
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
 const boxes: Record<string, number> = {
-  'cemeteryDeepScenery.ts': 15,
-  'cemeteryGhostParts.ts': 53,
-  'cemeteryScenery.ts': 40,
-  'cemeterySpiritParts.ts': 151,
+  'games/cemetery/rendering/cemeteryDeepScenery.ts': 15,
+  'games/cemetery/rendering/cemeteryGhostParts.ts': 53,
+  'games/cemetery/rendering/cemeteryScenery.ts': 40,
+  'games/cemetery/rendering/cemeterySpiritParts.ts': 151,
   'city.ts': 50,
   'cityGround.ts': 36,
   'cityPlan.ts': 5,

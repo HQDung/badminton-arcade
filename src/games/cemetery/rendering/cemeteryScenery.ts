@@ -3,16 +3,16 @@
 // and glowing) with a colour per vertex. Pure geometry: no Babylon or DOM.
 import { cemeteryColors as C, silks } from './cemeteryColors'
 import { altar, blossom, censer, coin, columnFoot, columnHead, flagstone, grave, guardian, lotus, lotusBud, pad, panel, rootedTrunk, roundedRect, shutters, silkLantern, layer } from './cemeteryShapes'
-import { bar as limb, boulder, pebble, spun } from './itemShapes'
-import type { Piece } from './peopleShapes'
-import { loftData, sidesFor, turnedData, type Ring, type Shape } from './roundShapes'
+import { bar as limb, pebble, spun } from '../../../itemShapes'
+import type { Piece } from '../../../peopleShapes'
+import { loftData, sidesFor, turnedData, type Ring, type Shape } from '../../../roundShapes'
 import { dressDeepYard } from './cemeteryDeepScenery'
-import { sheetData } from './sceneryShapes'
+import { sheetData } from '../../../sceneryShapes'
 import {
   cemeteryBamboo, cemeteryBananas, cemeteryDeep, cemeteryDeepDress, cemeterySpots, cemeteryBanyan, cemeteryBridge, cemeteryBridgeRails, cemeteryFences,
   cemeteryFrangipani, cemeteryGate, cemeteryGateX, cemeteryGraves, cemeteryHall, cemeteryLand, cemeteryLanterns,
   cemeteryPalms, cemeteryPond, cemeteryShrine, cemeteryUrn,
-} from './walkmap'
+} from '../../../walkmap'
 
 // `blocks` holds the world box of every shape drawn, six numbers each (sceneObjects.ts).
 export type Soup = { positions: number[]; normals: number[]; colors: number[]; indices: number[]; blocks: number[]; about?: Vec }

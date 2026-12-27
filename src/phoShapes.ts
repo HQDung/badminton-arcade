@@ -1,7 +1,7 @@
 // The pho street of the other world: narrow shop houses, strings of silk lanterns and the
 // broth cart, at their real size. A house has its front at z = 0 and looks to +z. Pure numbers.
 import { balcony, cornice, doorLeaf, downpipe, pane, sash, shutters } from './buildingShapes'
-import { silkLantern } from './cemeteryShapes'
+import { silkLantern } from './games/cemetery/rendering/cemeteryShapes'
 import { awning } from './clubShapes'
 import { bar, move, pebble, phoBowl, plate, pot, pottedPlant, spun } from './itemShapes'
 import { shade, type Piece } from './peopleShapes'

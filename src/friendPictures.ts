@@ -2,7 +2,7 @@
 // with scripts/model-pictures/door.html; ghosts and animals share theirs with their own books.
 import type { FriendId } from './friends'
 import { plantPictures } from './games/zombie-door/ui/doorPictures'
-import { ghostPictures } from './GhostBook'
+import { ghostPictures } from './games/cemetery/ui/GhostBook'
 
 const from = <K extends string>(kind: string, pictures: Record<K, string>) =>
   Object.fromEntries(Object.entries(pictures).map(([id, url]) => [`${kind}:${id}`, url as string]))

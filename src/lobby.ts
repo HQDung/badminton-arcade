@@ -35,7 +35,7 @@ import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSp
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
-import { cemeteryGloom } from './cemetery'
+import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
 import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
 import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'

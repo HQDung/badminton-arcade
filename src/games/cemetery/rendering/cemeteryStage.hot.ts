@@ -3,7 +3,7 @@
 // inside functions (see docs/HOT-PATH.md).
 import type { Color3 } from '@babylonjs/core/Maths/math.color'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { APPEAR, poseGhost, restPose, restVisitor, type GhostPose, type VisitorPose } from './cemeteryGhosts.hot'
+import { APPEAR, poseGhost, restPose, restVisitor, type GhostPose, type VisitorPose } from '../gameplay/cemeteryGhosts.hot'
 
 export type GhostRig = {
   // Place in the cast.
