@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { concertBridge, concertStageLot } from './concertLayout'
+import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
 import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 import { cityLanes, cityLots } from './cityPlan'

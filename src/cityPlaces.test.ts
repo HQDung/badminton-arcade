@@ -1,4 +1,4 @@
-import { concertStageAnchor, concertStageLot } from './concertLayout'
+import { concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { describe, expect, it } from 'vitest'
 import { cityGround } from './cityGround'
 import { placeInk, placeItem } from './cityPlaceArt'

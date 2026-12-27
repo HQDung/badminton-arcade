@@ -5,8 +5,8 @@ import { Material } from '@babylonjs/core/Materials/material'
 import { Scene } from '@babylonjs/core/scene'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
-import { makeConcertExtras } from './concertExtras'
-import { makeGeometry } from './geometry'
+import { makeConcertExtras } from './extras'
+import { makeGeometry } from '../../../geometry'
 
 it('uploads the cheer texture on creation, before the first scene update', () => {
   const engine = new NullEngine()

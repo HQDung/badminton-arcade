@@ -1,4 +1,4 @@
-import { concertBeat, concertBpm } from './concertMath'
+import { concertBeat, concertBpm } from './math'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 
 const beatMs = 60000 / concertBpm

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { nextCheer, potatoRainSeconds } from './concertExtras.hot'
-import { concertBpm } from './concertMath'
+import { nextCheer, potatoRainSeconds } from './extras.hot'
+import { concertBpm } from './math'
 
 it('excludes the previous cheer at every random choice', () => {
   expect(nextCheer(-1, 3, 0.99)).toBe(2)

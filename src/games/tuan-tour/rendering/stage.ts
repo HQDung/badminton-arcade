@@ -1,8 +1,8 @@
-import { concertCheerStencil, makeConcertExtras } from './concertExtras'
+import { concertCheerStencil, makeConcertExtras } from './extras'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from './peopleShapes'
-import { eggData as squareEgg, loftData as squareLoft } from './squareShapes'
-import { cutData, drumData, eggData, loftData, placed, roundedRect, slabData, type Shape } from './roundShapes'
+import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from '../../../peopleShapes'
+import { eggData as squareEgg, loftData as squareLoft } from '../../../squareShapes'
+import { cutData, drumData, eggData, loftData, placed, roundedRect, slabData, type Shape } from '../../../roundShapes'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
@@ -14,15 +14,15 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
-import { hasCrowdProp, makeConcertCrowdProps } from './concertCrowdProps'
-import { applyConcertPose } from './concert.hot'
-import { concertBeamFloorRadius, concertFireworkSparks, type ConcertMode } from './concertMath'
+import { hasCrowdProp, makeConcertCrowdProps } from './crowdProps'
+import { applyConcertPose } from './animation.hot'
+import { concertBeamFloorRadius, concertFireworkSparks, type ConcertMode } from './math'
 import {
   concertAudience as audienceLayout, concertBeamFixtures, concertSinger, concertStageAnchor, concertStageReach,
   concertStageScale, concertStageShowRadius, concertThings, type ConcertAudienceMember,
-} from './concertLayout'
-import type { makeGeometry } from './geometry'
-import { adoptThings, refreshThings, setGhostMaker } from './seeThrough'
+} from '../layout'
+import type { makeGeometry } from '../../../geometry'
+import { adoptThings, refreshThings, setGhostMaker } from '../../../seeThrough'
 
 export type ConcertSingerRig = { root: TransformNode; joints: Record<string, TransformNode | undefined> }
 export type ConcertLed = { node: TransformNode; material: StandardMaterial; channel: number }
@@ -58,8 +58,8 @@ export type ConcertHandle = {
   dispose: () => void
 }
 
-const stageUrl = new URL('./assets/concert/soft/stage.glb', import.meta.url).href
-const singerUrl = new URL('./assets/concert/soft/singer.glb', import.meta.url).href
+const stageUrl = new URL('../../../assets/concert/soft/stage.glb', import.meta.url).href
+const singerUrl = new URL('../../../assets/concert/soft/singer.glb', import.meta.url).href
 const singerNodes = ['Pelvis', 'Torso', 'Head', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
 const ledNames = ['LedCenter', 'LedLeft', 'LedRight', 'LedLower', 'LedHeader', 'DeckTrimLed']
 
@@ -342,7 +342,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   let disposed = false
   const assets: AssetContainer[] = []
   const loadAsset: ConcertAssetLoader = options.loader ?? (async (target, url, bytes) => {
-    const { loadGlb } = await import('./loadGlb')
+    const { loadGlb } = await import('../../../loadGlb')
     return loadGlb(target, url, undefined, bytes)
   })
 
