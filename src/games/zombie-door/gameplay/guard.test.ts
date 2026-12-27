@@ -268,20 +268,26 @@ describe('what each of them does', () => {
 })
 
 describe('light', () => {
-  it('one in every two zombies leaves a drop, picked up by walking near', () => {
+  it('one in every two zombies leaves a drop, which comes by itself from anywhere', () => {
     const { g, foes } = range('sen', 1, [[3, 0], [4, 1], [5, 2], [6, 3]])
     const light = g.light
     foes.forEach((f) => { f.hp = 0 })
     run(g, 0.1)
     const drops = g.drops.filter((d) => d.on)
     expect(drops).toHaveLength(2)
-    Object.assign(g.me, { x: drops[0].x + 1.1, z: drops[0].z })
-    run(g, 0.05)
-    expect(g.light).toBe(light + 25)
+    // Far off in the garden, even knocked down: it lies a moment to be seen, then flies over.
+    Object.assign(g.me, { x: otherX - 25, z: -55, down: 4 })
+    const from = drops.map(({ x, z }) => [x, z])
+    run(g, 0.3)
+    expect(drops.map(({ x, z }) => [x, z])).toEqual(from)
+    expect(g.light).toBe(light)
+    run(g, 2.5)
+    expect(g.light).toBe(light + 50)
     expect(g.news & news.drop).toBeTruthy()
+    expect(drops.some((d) => d.on)).toBe(false)
   })
 
-  it('left on the ground is gathered when the wave is over', () => {
+  it('still on its way is gathered when the wave is over', () => {
     const { g, foes } = range('sen', 1, [[3, 0], [4, 1]]), light = g.light
     foes.forEach((f) => { f.hp = 0 })
     run(g, 0.1)

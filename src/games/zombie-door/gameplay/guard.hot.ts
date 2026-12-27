@@ -15,7 +15,10 @@ const elbow = 0.7
 const foeWide = 0.28
 const racketFar = 1.6
 const dropLight = 25
-const takeDrop = 1.2
+// It lies a moment to be seen, then comes to the player by itself, faster and faster.
+const dropLies = 0.5
+const dropGains = 30
+const takeDrop = 0.5
 const everyOther = 2
 const tired = 3
 // A push of one metre, as the speed it starts with: it wears off by e^-7t.
@@ -72,6 +75,7 @@ function dropAt(g: Guard, x: number, z: number) {
     drop.on = true
     drop.x = x
     drop.z = z
+    drop.t = 0
     return
   }
   g.light += dropLight
@@ -523,10 +527,21 @@ function stepFoes(g: Guard, dt: number) {
   }
 }
 
-function gather(g: Guard, all: boolean) {
+/** Light comes to the player from wherever it fell; whatever is still on its way when a wave ends counts at once. */
+function gather(g: Guard, dt: number, all: boolean) {
   for (let i = 0; i < g.drops.length; i++) {
     const drop = g.drops[i]
-    if (!drop.on || (!all && (g.me.down || away(drop.x, drop.z, g.me.x, g.me.z) > takeDrop))) continue
+    if (!drop.on) continue
+    drop.t += dt
+    if (!all) {
+      if (drop.t < dropLies) continue
+      const x = g.me.x - drop.x, z = g.me.z - drop.z, d = Math.sqrt(x * x + z * z), step = (2 + (drop.t - dropLies) * dropGains) * dt
+      if (d - step > takeDrop) {
+        drop.x += x / d * step
+        drop.z += z / d * step
+        continue
+      }
+    }
     drop.on = false
     g.light += dropLight
     g.news |= news.drop
@@ -550,7 +565,7 @@ export function stepGuard(g: Guard, dt: number): void {
   burn(g, dt)
   stepFoes(g, dt)
   stepAreas(g, dt)
-  gather(g, false)
+  gather(g, dt, false)
   if (g.lamps <= 0) {
     g.lamps = 0
     g.phase = 'lost'
@@ -559,7 +574,7 @@ export function stepGuard(g: Guard, dt: number): void {
   }
   if (g.sent < g.level.waves[g.wave].size) return
   for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on) return
-  gather(g, true)
+  gather(g, 0, true)
   for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold > 0) g.light += heldLight
   tidy(g)
   g.wave++

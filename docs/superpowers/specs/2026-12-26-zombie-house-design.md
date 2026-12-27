@@ -48,7 +48,7 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 1. Bước qua cổng. Bên kia yên tĩnh, không có zombie nào.
 2. Đi quanh nhà, đặt bạn bè ở nơi muốn. Không giới hạn thời gian.
 3. Rung chuông ở hiên. Góc nhìn quay ra phố một nhịp, zombie bắt đầu kéo đến **[Chủ: tôi bấm bắt đầu; quay góc nhìn là Đề xuất]**.
-4. Bạn bè tự đánh. Người chơi đi lại, đánh giáp lá cà, nhặt ánh sáng, đặt thêm bạn.
+4. Bạn bè tự đánh. Người chơi đi lại, đánh giáp lá cà, đặt thêm bạn.
 5. Hết đợt thì yên tĩnh trở lại. Đợt sau chỉ tới khi rung chuông lần nữa **[Đề xuất]**.
 6. Qua hết các đợt của level thì thắng: sao, Xu và khu phố quanh đó sáng đèn dần như thiết kế cũ.
 
@@ -58,7 +58,7 @@ Thế giới bên kia phải là một nơi để *sống và đi lại*, không
 - Bấm nút "bạn" rồi chọn hình một bạn. Bạn đó hiện mờ ngay trước mặt, có vòng tròn dưới chân cho biết đặt được hay không và tầm đánh tới đâu. Đi tới chỗ muốn đặt, bấm nút để đặt xuống **[Đề xuất]**. Nhờ vậy không cần nhìn từ trên xuống, và vẫn dùng một tay.
 - Đứng cạnh một bạn đã đặt thì nút đổi thành "nhấc lên" để dời chỗ. Dời không mất gì.
 - Không có màn chọn đội. Mọi bạn từ 1 tim đều dùng được, mỗi bạn đặt một lần **[Đề xuất]**.
-- Mỗi level cho sẵn một lượng ánh sáng; mỗi bạn tốn 25 đến 100. Zombie tan ra thì rơi giọt sáng, đi qua là nhặt. Nhấc bạn lên được hoàn đủ.
+- Mỗi level cho sẵn một lượng ánh sáng; mỗi bạn tốn 25 đến 100. Zombie tan ra thì rơi giọt sáng, nằm nửa giây rồi tự bay về người chơi dù ở đâu **[Chủ]**. Nhấc bạn lên được hoàn đủ.
 
 ## 7. Bạn bè tự đánh [Chủ]
 

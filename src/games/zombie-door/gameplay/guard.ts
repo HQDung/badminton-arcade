@@ -74,7 +74,8 @@ export type Post = {
 export type Shot = { on: boolean; id: ParkPlantId; hearts: 1 | 2 | 3; x0: number; z0: number; x1: number; z1: number; x: number; z: number; t: number; long: number; back: boolean; left: number; met: number }
 /** A ring of fire round its friend. */
 export type Fire = { on: boolean; x: number; z: number; wide: number; left: number }
-export type Drop = { on: boolean; x: number; z: number }
+/** A drop of light, `t` seconds after it fell. */
+export type Drop = { on: boolean; x: number; z: number; t: number }
 export type Me = {
   x: number; z: number; yaw: number; power: number
   // Seconds left lying down, and since the last swing.
@@ -112,7 +113,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     posts: many(mostPosts, (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0 })),
     shots: many(12, (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })),
     fires: many(3, (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })),
-    drops: many(24, (): Drop => ({ on: false, x: 0, z: 0 })),
+    drops: many(24, (): Drop => ({ on: false, x: 0, z: 0, t: 0 })),
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0 },
     news: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
