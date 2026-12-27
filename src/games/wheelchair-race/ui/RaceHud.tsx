@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { CoinIcon, MirrorIcon, PauseIcon, WindIcon } from '../../../icons'
 import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
@@ -7,11 +8,29 @@ import { formatRaceClock } from '../track/grandPrix'
 
 export type RaceHudState = CityRaceHudState
 
+export type RaceControlHintMode = 'none' | 'start' | 'item' | 'glide' | 'steer'
+
+export function resolveRaceControlHint(params: {
+  hud: RaceHudState | null
+  hint: boolean
+  elapsedSec: number
+  hasUsedItem: boolean
+}): RaceControlHintMode {
+  const { hud, hint, elapsedSec, hasUsedItem } = params
+  if (!hud || hud.flyover || hud.podium || !hint) return 'none'
+  if (hud.countdown || elapsedSec < 4) return 'start'
+  if (hud.item && !hud.itemSpinning && !hasUsedItem) return 'item'
+  if (hud.glideCue && hud.glideCue !== 'none') return 'glide'
+  if (elapsedSec < 9) return 'steer'
+  return 'none'
+}
+
 type RaceHudProps = {
   text: Copy
   hud: RaceHudState | null
-  /** Touch players see how to steer and push-off until the first joystick touch. */
+  /** Players see context-sensitive control hints until completed or faded out. */
   hint?: boolean
+  desktop?: boolean
   xu: number
   delta: { value: number; id: number } | null
   playerColor?: string
@@ -28,6 +47,7 @@ export function RaceHud({
   text,
   hud,
   hint = false,
+  desktop = false,
   xu,
   delta,
   playerColor = '#cbe86b',
@@ -36,6 +56,21 @@ export function RaceHud({
   onSkipFlyover,
   onRearView,
 }: RaceHudProps) {
+  const [hasUsedItem, setHasUsedItem] = useState(false)
+  useEffect(() => {
+    if (hud?.countdown) setHasUsedItem(false)
+  }, [hud?.countdown])
+  const elapsedSec = hud?.elapsedSec ?? 0
+  const hintMode = resolveRaceControlHint({ hud, hint, elapsedSec, hasUsedItem })
+  const hintText = hintMode === 'start'
+    ? (desktop ? text.race.hintStartDesk : text.race.hintStartTouch)
+    : hintMode === 'item'
+      ? (desktop ? text.race.hintItemDesk : text.race.hintItemTouch)
+      : hintMode === 'glide'
+        ? (desktop ? text.race.hintGlideDesk : text.race.hintGlideTouch)
+        : hintMode === 'steer'
+          ? (desktop ? text.race.hintSteerDesk : text.race.hintSteerTouch)
+          : ''
   const boost = hud?.boost === true
   const boostLabel = boost ? text.race.boost : text.race.boostReady
   const xuPips = Math.min(10, Math.max(0, hud?.xuCount ?? 0))
@@ -49,6 +84,8 @@ export function RaceHud({
       ? text.race.overtake
       : hud?.callout === 'pushOff'
         ? text.race.pushOffGo
+        : hud?.callout === 'rescue'
+          ? text.race.glideRescue
         : hud?.callout
           ? text.race.elders[hud.callout] ?? hud.callout
           : ''
@@ -117,9 +154,19 @@ export function RaceHud({
           </div>
         </div>
 
-        {(hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || calloutLabel || hud?.podium) && (
+        {(hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
           <div className="race-pills gta-race-pills">
             {hud?.podium && <span className="race-pill" data-kind="podium">{text.race.podiumTitle}</span>}
+            {hud?.glideCue === 'ready' && (
+              <span className="race-pill" data-kind="glide-ready" role="status">
+                {text.race.glideReady} ({hud.glideSpeedPct}%)
+              </span>
+            )}
+            {hud?.glideCue === 'low' && (
+              <span className="race-pill" data-kind="glide-low" role="alert">
+                {text.race.glideLow} ({hud.glideSpeedPct}%)
+              </span>
+            )}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
             {hud?.trickOpen && <span className="race-pill" data-kind="trick">{text.race.trickPrompt}</span>}
             {hud?.drafting && <span className="race-pill" data-kind="draft"><WindIcon /><span className="visually-hidden">{text.race.drafting}</span></span>}
@@ -162,7 +209,7 @@ export function RaceHud({
               className="race-item-slot gta-race-item"
               data-ready={Boolean(item && !hud?.itemSpinning)}
               data-spin={hud?.itemSpinning === true}
-              onClick={onUseItem}
+              onClick={() => { setHasUsedItem(true); onUseItem() }}
               disabled={!item}
               aria-label={itemTitle}
               title={itemTitle}
@@ -193,9 +240,9 @@ export function RaceHud({
         </div>
       )}
 
-      {hint && (
-        <div className="race-stick-hint gta-race-hint" role="note">
-          {text.race.hintSteer} · {text.race.hintBoost}
+      {hintText && (
+        <div className="race-stick-hint gta-race-hint" data-hint-mode={hintMode} role="note">
+          {hintText}
         </div>
       )}
     </>

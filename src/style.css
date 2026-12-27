@@ -640,10 +640,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 [data-reduced="true"] .race-item-slot[data-spin="true"] .race-item-icon,
 [data-reduced="true"] .race-big-place { animation: none; }
-/* Stick hint during a race: only where the thumbstick itself shows
-   (coarse pointers), floating just above it at the bottom-left. */
+/* Context-sensitive control hint during a race (touch & desktop). */
 .race-stick-hint {
-  display: none;
+  display: block;
   position: absolute;
   left: 14px;
   bottom: 134px;
@@ -656,9 +655,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12px;
   font-weight: 700;
   pointer-events: none;
-}
-@media (pointer: coarse) {
-  .race-stick-hint { display: block; }
 }
 .arena-header {
   position: absolute;

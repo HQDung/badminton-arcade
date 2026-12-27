@@ -23,6 +23,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { pointAt, rockObstacles, rollAt, SEA_Y, streetHalfWidth, trackCuts, trackLength } from '../../track/grandPrix'
+import { computeKiteSegment, isInKiteFlightGap, kiteFlightLift } from '../../gameplay/raceKite'
 import type { CupRaceVariant } from '../../modes/raceModes'
 import { DRIFT_TIERS, NEON, type NeonFx, type NeonQuality, neonFx as neonFxFor } from './raceNeon'
 import { tailwindStrips } from '../../gameplay/raceRules'
@@ -192,7 +193,7 @@ function addPost(b: Batch, s: number, lat: number, h0: number, h1: number, halfL
 // vectors, used for loop rings, the dive portal and the helix pillar.
 function addRing(b: Batch, cx: number, cy: number, cz: number,
   rx: number, ry: number, rz: number, nx: number, ny: number, nz: number,
-  radius: number, thickness: number, segments: number, v0: number, v1: number) {
+  radius: number, thickness: number, segments: number, v0: number, v1: number, upperOnly = false) {
   const inner = radius - thickness
   const outer = radius + thickness
   for (let i = 0; i < segments; i++) {
@@ -202,6 +203,7 @@ function addRing(b: Batch, cx: number, cy: number, cz: number,
     const s0 = Math.sin(a0)
     const c1 = Math.cos(a1)
     const s1 = Math.sin(a1)
+    if (upperOnly && (s0 + s1) * 0.5 < -0.25) continue
     const ox0 = cx + (rx * c0 + nx * s0) * outer
     const oy0 = cy + (ry * c0 + ny * s0) * outer
     const oz0 = cz + (rz * c0 + nz * s0) * outer
@@ -226,7 +228,7 @@ function addRing(b: Batch, cx: number, cy: number, cz: number,
 }
 
 // Finish / start arch frame: right and normal from the track yaw at s.
-function addTrackRing(b: Batch, s: number, radius: number, thickness: number, segments: number) {
+function addTrackRing(b: Batch, s: number, radius: number, thickness: number, segments: number, upperOnly = false) {
   const p0 = pointAt(s - 1)
   const p1 = pointAt(s + 1)
   const p = pointAt(s)
@@ -247,7 +249,7 @@ function addTrackRing(b: Batch, s: number, radius: number, thickness: number, se
   nx /= nl
   ny /= nl
   nz /= nl
-  addRing(b, p.x, p.y + 0.1, p.z, rxx, 0, rzz, nx, ny, nz, radius, thickness, segments, 0, 0)
+  addRing(b, p.x, p.y + 0.1, p.z, rxx, 0, rzz, nx, ny, nz, radius, thickness, segments, 0, 0, upperOnly)
 }
 
 function addFlatRing(b: Batch, cx: number, y: number, cz: number, radius: number, thickness: number, segments: number) {
@@ -755,10 +757,13 @@ export function createNeonTrackLayer(
 
   // The road is cut into slabs; the last slab ends exactly at the seam so the
   // texture and edge lines join without a gap.
+  const kiteSeg = computeKiteSegment()
   const cuts = trackCuts(lap)
   for (let i = 0; i < cuts.length - 1; i++) {
     const s0 = cuts[i]
     const s1 = cuts[i + 1]
+    // Open-air flight gap: omit road surface, kerbs, rails, and energy strips from launch lip to water entry.
+    if (isInKiteFlightGap((s0 + s1) * 0.5, kiteSeg)) continue
     const v0 = s0 / roadTile
     const v1 = s1 / roadTile
     addStrip(roadBatch, s0, s1, -ROAD_HALF, ROAD_HALF, ROAD_H, 0, (ROAD_HALF * 2) / roadTile, v0, v1)
@@ -840,26 +845,121 @@ export function createNeonTrackLayer(
     }
   }
 
-  // --- Gravity Tunnel: concentric rings leading to the loop exit ----------
+  // --- Gravity Tunnel: concentric rings ending bright at 512..520m (before 526m) ---
   const ringBatch = newBatch()
-  for (let s = landmarks.loopStart; s <= landmarks.loopEnd; s += 10) {
+  const tunnelCap = Math.min(landmarks.loopEnd, 510)
+  for (let s = landmarks.loopStart; s <= tunnelCap; s += 10) {
     addTrackRing(ringBatch, s, ROAD_HALF + 0.95, 0.075, 20)
   }
   for (let k = 0; k < 3; k++) {
-    addTrackRing(ringBatch, landmarks.loopEnd - 5 + k * 1.8, ROAD_HALF + 0.7 + k * 0.45, 0.07, 22)
+    addTrackRing(ringBatch, 512 + k * 4, ROAD_HALF + 0.7 + k * 0.45, 0.07, 22)
   }
 
-  // --- Dive Portal: hoops across the water crossing ------------------------
+  // --- Dive Portal: massive launch gate at the broken ramp lip + mid-air arc hoops + splashdown portal ---
   const portalBatch = newBatch()
-  addTrackRing(portalBatch, landmarks.diveS, ROAD_HALF + 1.4, 0.17, 26)
-  addTrackRing(portalBatch, landmarks.diveS - 3, ROAD_HALF + 1.9, 0.08, 26)
-  addTrackRing(portalBatch, landmarks.diveS + 2.5, ROAD_HALF + 1.1, 0.09, 26)
+  const ruinBatch = newBatch()
+  {
+    const gStart = kiteSeg.gapStartS
+    const gp = pointAt(gStart)
+    const rx = Math.cos(gp.yaw)
+    const rz = -Math.sin(gp.yaw)
+    const fx = Math.sin(gp.yaw)
+    const fz = Math.cos(gp.yaw)
+    const pHalf = ROAD_HALF + 0.65
+    const baseSeaY = SEA_Y - 3.6
+    const archTopY = gp.y + 5.6
+    // Twin tall architectural launch pylons rising from the sea past the broken ramp lip.
+    for (const side of [-1, 1]) {
+      const px = gp.x + rx * side * pHalf
+      const pz = gp.z + rz * side * pHalf
+      const w = 0.55
+      pushQuad(ruinBatch, px - fx * w, baseSeaY, pz - fz * w, px + fx * w, baseSeaY, pz + fz * w, px - fx * w, archTopY, pz - fz * w, px + fx * w, archTopY, pz + fz * w, 0, 0, 1, 1)
+      pushQuad(ruinBatch, px - rx * w, baseSeaY, pz - rz * w, px + rx * w, baseSeaY, pz + rz * w, px - rx * w, archTopY, pz - rz * w, px + rx * w, archTopY, pz + rz * w, 0, 0, 1, 1)
+      // Glowing edge beacon strip facing the approaching racer.
+      const bx = px - fx * 0.58
+      const bz = pz - fz * 0.58
+      pushQuad(portalBatch, bx - rx * 0.14, gp.y - 1.2, bz - rz * 0.14, bx + rx * 0.14, gp.y - 1.2, bz + rz * 0.14, bx - rx * 0.14, archTopY, bz - rz * 0.14, bx + rx * 0.14, archTopY, bz + rz * 0.14, 0, 0, 1, 1)
+    }
+    // Sweeping curved glowing launch arch spanning the pylons, crowned at gp.y + 4.25m so it
+    // stays clearly inside the portrait 375x844 FOV when approaching s=522..526.9m.
+    const archSegs = 16
+    const archSpringY = gp.y + 2.0
+    const archPeakY = gp.y + 4.25
+    const archThick = 0.28
+    const axOff = -fx * 0.22
+    const azOff = -fz * 0.22
+    for (let k = 0; k < archSegs; k++) {
+      const t0 = k / archSegs
+      const t1 = (k + 1) / archSegs
+      const u0 = -1 + t0 * 2
+      const u1 = -1 + t1 * 2
+      const x0 = gp.x + rx * u0 * pHalf + axOff, z0 = gp.z + rz * u0 * pHalf + azOff
+      const x1 = gp.x + rx * u1 * pHalf + axOff, z1 = gp.z + rz * u1 * pHalf + azOff
+      const y0 = archSpringY + (archPeakY - archSpringY) * (1 - u0 * u0)
+      const y1 = archSpringY + (archPeakY - archSpringY) * (1 - u1 * u1)
+      pushQuad(portalBatch, x0, y0 - archThick, z0, x1, y1 - archThick, z1, x0, y0 + archThick, z0, x1, y1 + archThick, z1, 0, 0, 1, 1)
+    }
+    // Inner glowing portal shoulder fins framing the center lane for portrait readability.
+    for (const side of [-1, 1]) {
+      const fLat = side * 1.45
+      const u = fLat / pHalf
+      const finTop = archSpringY + (archPeakY - archSpringY) * (1 - u * u) - 0.1
+      const finBot = gp.y + 2.6
+      const bx = gp.x + rx * fLat + axOff
+      const bz = gp.z + rz * fLat + azOff
+      pushQuad(portalBatch, bx - rx * 0.11, finBot, bz - rz * 0.11, bx + rx * 0.11, finBot, bz + rz * 0.11, bx - rx * 0.11, finTop, bz - rz * 0.11, bx + rx * 0.11, finTop, bz + rz * 0.11, 0, 0, 1, 1)
+    }
+    // Crisp glowing launch-lip threshold bar marking the exact break in the road deck.
+    const lipY = gp.y + ROAD_H + 0.08
+    pushQuad(chevronBatch, gp.x - rx * ROAD_HALF, lipY, gp.z - rz * ROAD_HALF, gp.x + rx * ROAD_HALF, lipY, gp.z + rz * ROAD_HALF, gp.x - rx * ROAD_HALF - fx * 0.75, lipY, gp.z - rz * ROAD_HALF - fz * 0.75, gp.x + rx * ROAD_HALF - fx * 0.75, lipY, gp.z + rz * ROAD_HALF - fz * 0.75, 0, 0, 1, 1)
+    // Grounded cantilevered support piers just before the ramp break (s = gapStartS - 2.2m).
+    const sp = pointAt(gStart - 2.2)
+    const srx = Math.cos(sp.yaw), srz = -Math.sin(sp.yaw)
+    const sfx = Math.sin(sp.yaw), sfz = Math.cos(sp.yaw)
+    for (const side of [-1, 1]) {
+      const px = sp.x + srx * side * (ROAD_HALF - 0.35)
+      const pz = sp.z + srz * side * (ROAD_HALF - 0.35)
+      pushQuad(ruinBatch, px - sfx * 0.42, baseSeaY, pz - sfz * 0.42, px + sfx * 0.42, baseSeaY, pz + sfz * 0.42, px - sfx * 0.42, sp.y - 0.15, pz - sfz * 0.42, px + sfx * 0.42, sp.y - 0.15, pz + sfz * 0.42, 0, 0, 1, 1)
+      pushQuad(ruinBatch, px - srx * 0.42, baseSeaY, pz - srz * 0.42, px + srx * 0.42, baseSeaY, pz + srz * 0.42, px - srx * 0.42, sp.y - 0.15, pz - srz * 0.42, px + srx * 0.42, sp.y - 0.15, pz + srz * 0.42, 0, 0, 1, 1)
+    }
+    // Three elevated mid-air sky hoops framing the actual soaring flight arc over open water.
+    const arcSpan = kiteSeg.gapEndS - kiteSeg.gapStartS
+    for (const frac of [0.22, 0.48, 0.74]) {
+      const hs = kiteSeg.gapStartS + arcSpan * frac
+      const hp = pointAt(hs)
+      const hLift = kiteFlightLift(hs, kiteSeg)
+      const hrx = Math.cos(hp.yaw), hrz = -Math.sin(hp.yaw)
+      const radius = ROAD_HALF + 1.55
+      const segs = 22
+      const cy = hp.y + hLift + 0.95
+      const hw = 0.09
+      for (let k = 0; k < segs; k++) {
+        const a0 = (k / segs) * Math.PI * 2
+        const a1 = ((k + 1) / segs) * Math.PI * 2
+        // Dim lower arc so the ocean splashdown stays clear.
+        const x0 = hp.x + hrx * Math.cos(a0) * radius, y0 = cy + Math.sin(a0) * radius, z0 = hp.z + hrz * Math.cos(a0) * radius
+        const x1 = hp.x + hrx * Math.cos(a1) * radius, y1 = cy + Math.sin(a1) * radius, z1 = hp.z + hrz * Math.cos(a1) * radius
+        const rIn = radius - hw
+        const xi0 = hp.x + hrx * Math.cos(a0) * rIn, yi0 = cy + Math.sin(a0) * rIn, zi0 = hp.z + hrz * Math.cos(a0) * rIn
+        const xi1 = hp.x + hrx * Math.cos(a1) * rIn, yi1 = cy + Math.sin(a1) * rIn, zi1 = hp.z + hrz * Math.cos(a1) * rIn
+        pushQuad(portalBatch, xi0, yi0, zi0, xi1, yi1, zi1, x0, y0, z0, x1, y1, z1, 0, 0, 1, 1)
+      }
+    }
+    // Crisp landing threshold bar at the touchdown deck edge (gapEndS).
+    const lp = pointAt(kiteSeg.gapEndS)
+    const lrx = Math.cos(lp.yaw), lrz = -Math.sin(lp.yaw)
+    const lfx = Math.sin(lp.yaw), lfz = Math.cos(lp.yaw)
+    const landY = lp.y + ROAD_H + 0.08
+    pushQuad(chevronBatch, lp.x - lrx * ROAD_HALF, landY, lp.z - lrz * ROAD_HALF, lp.x + lrx * ROAD_HALF, landY, lp.z + lrz * ROAD_HALF, lp.x - lrx * ROAD_HALF + lfx * 0.9, landY, lp.z - lrz * ROAD_HALF + lfz * 0.9, lp.x + lrx * ROAD_HALF + lfx * 0.9, landY, lp.z + lrz * ROAD_HALF + lfz * 0.9, 0, 0, 1, 1)
+  }
+  addTrackRing(portalBatch, landmarks.diveS, ROAD_HALF + 1.4, 0.17, 26, true)
+  addTrackRing(portalBatch, landmarks.diveS - 3, ROAD_HALF + 1.9, 0.08, 26, true)
+  addTrackRing(portalBatch, landmarks.diveS + 2.5, ROAD_HALF + 1.1, 0.09, 26, true)
 
   // --- Abyss Circuit: glowing coral, fish and tech ruins -------------------
   const coralCyanBatch = newBatch()
   const coralVioletBatch = newBatch()
   const coralGoldBatch = newBatch()
-  const ruinBatch = newBatch()
   {
     const rnd = makeRng(0x5eed1234)
     let step = 0
@@ -871,7 +971,9 @@ export function createNeonTrackLayer(
       const fx = Math.sin(yaw)
       const fz = Math.cos(yaw)
       const side = step % 2 === 0 ? 1 : -1
-      // Coral cluster: three crossed glowing fronds.
+      // Keep +lat 643..686 clear for the seabed shortcut approach.
+      if (side > 0 && s >= 643 && s <= 686) continue
+      // Coral cluster: three crossed low glowing fronds.
       const lat = side * (ROAD_HALF + 1.0 + rnd() * 2.8)
       const hBase = -1.7 + rnd() * 1.5
       const base = deckPoint(s, lat, hBase, pA)
@@ -882,7 +984,7 @@ export function createNeonTrackLayer(
       const batch = pick < 0.5 ? coralCyanBatch : pick < 0.78 ? coralVioletBatch : coralGoldBatch
       for (let k = 0; k < 3; k++) {
         const w = 0.07 + rnd() * 0.07
-        const h = 0.7 + rnd() * 1.1
+        const h = 0.42 + rnd() * 0.55
         const lean = (rnd() - 0.5) * 0.5
         // Frond along the road direction and across it.
         pushQuad(batch, bx - rx * w, by, bz - rz * w, bx + rx * w, by, bz + rz * w,
@@ -890,8 +992,8 @@ export function createNeonTrackLayer(
         pushQuad(batch, bx - fx * w, by, bz - fz * w, bx + fx * w, by, bz + fz * w,
           bx + fx * lean, by + h, bz + fz * lean, bx + fx * w * 0.4 + rx * w * 0.2, by + h, bz + fx * w * 0.4 + rz * w * 0.2, 0, 0, 1, 1)
       }
-      // Fish school: two small dart shapes hovering above the track side.
-      if (step % 2 === 1) {
+      // Fish school: two small dart shapes (skip 575..620 where 3D uwFish school swims).
+      if (step % 2 === 1 && (s < 575 || s > 620)) {
         const fishBatch = rnd() < 0.5 ? coralCyanBatch : coralGoldBatch
         for (let k = 0; k < 2; k++) {
           const flat = side * (ROAD_HALF + 0.6 + rnd() * 1.8)
@@ -940,6 +1042,8 @@ export function createNeonTrackLayer(
     const rnd = makeRng(0x0f1e2d3c)
     for (let i = 0; i < 70; i++) {
       const s = (i / 70) * lap + rnd() * 6
+      // Clear ambient background motes through 520..548m so wind cues stay crisp.
+      if (s >= 520 && s <= 548) continue
       const lat = (rnd() * 2 - 1) * (ROAD_HALF + 2.1)
       const h = 0.7 + rnd() * 2.8
       const p = deckPoint(s, lat, h, pA)
@@ -1007,6 +1111,7 @@ export function createNeonTrackLayer(
 
   // --- Hologram signs, countdown and gate window ---------------------------
   const signMeshes: Mesh[] = []
+  const signMats: StandardMaterial[] = []
   const signTextures: DynamicTexture[] = []
   for (const sign of trackSigns(lap)) {
     const p = pointAt(sign.s)
@@ -1019,16 +1124,17 @@ export function createNeonTrackLayer(
     mat.disableDepthWrite = true
     mat.backFaceCulling = false
     mat.alphaMode = Constants.ALPHA_ADD
-    mat.alpha = 0.95
+    mat.alpha = 0.9
     const plane = CreatePlane(`neon track sign ${sign.id}`, { width: 3.4, height: 0.74 }, scene)
     plane.parent = root
-    const at = deckPoint(sign.s, 0, 3.7, pD)
+    const at = deckPoint(sign.s, 0, 4.35, pD)
     plane.position.set(at.x, at.y, at.z)
     plane.rotation.y = p.yaw + Math.PI
     plane.material = mat
     plane.isPickable = false
     plane.setEnabled(false)
     signMeshes.push(plane)
+    signMats.push(mat)
     signTextures.push(tex)
   }
   const countTex = countdownTexture(scene)
@@ -1041,11 +1147,15 @@ export function createNeonTrackLayer(
   countMat.backFaceCulling = false
   countMat.alphaMode = Constants.ALPHA_ADD
   countMat.alpha = 0
-  const countPlane = CreatePlane('neon track countdown', { width: 2.5, height: 1.25 }, scene)
+  const countWidth = 2.5
+  const countHeight = 1.25
+  const countPlane = CreatePlane('neon track countdown', { width: countWidth, height: countHeight }, scene)
   countPlane.parent = root
   {
-    const at = deckPoint(0, 0, 4.95, pD)
-    countPlane.position.set(at.x, at.y, at.z)
+    // Clear the start gantry crossbeam (top 5.02), pink trim (top 5.095), and chequered board (top 4.84)
+    // while sitting slightly camera-side so 3/2/1/GO! read cleanly in both portrait and landscape.
+    const at = deckPoint(-0.25, 0, 5.85, pD)
+    countPlane.position.set(at.x, gateP.y + 5.85, at.z)
     countPlane.rotation.y = gateP.yaw + Math.PI
     countPlane.material = countMat
     countPlane.isPickable = false
@@ -1499,6 +1609,31 @@ export function createNeonTrackLayer(
           countPlane.setEnabled(false)
         } else if (visible && fx.hologram) {
           countMat.alpha = Math.min(0.95, left / 260)
+        }
+      }
+
+      // Fade and shrink overhead zone signs (ABYSS CIRCUIT, etc.) as the camera
+      // gets close so they never block the driving lane on portrait screens.
+      const cam = scene.activeCamera
+      if (cam && visible && fx.hologram) {
+        const cx = cam.globalPosition.x
+        const cy = cam.globalPosition.y
+        const cz = cam.globalPosition.z
+        const eng = scene.getEngine()
+        const portraitScale = eng.getRenderWidth() / Math.max(1, eng.getRenderHeight()) < 0.85 ? 0.68 : 1
+        for (let i = 0; i < signMeshes.length; i++) {
+          const plane = signMeshes[i]
+          const mat = signMats[i]
+          const dx = plane.position.x - cx
+          const dy = plane.position.y - cy
+          const dz = plane.position.z - cz
+          const dist = Math.hypot(dx, dy, dz)
+          const t = Math.max(0, Math.min(1, (dist - 6) / 10))
+          mat.alpha = 0.88 * t * t
+          const sc = portraitScale * (0.55 + 0.45 * t)
+          plane.scaling.set(sc, sc, 1)
+          const show = mat.alpha > 0.01
+          if (plane.isEnabled() !== show) plane.setEnabled(show)
         }
       }
 

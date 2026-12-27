@@ -310,6 +310,59 @@ export function stepRaceFx(
 }
 
 // Drop every particle (start of a race, reduced motion, or leaving the lobby).
+export function emitDriftRelease(level: number) {
+  const count = level >= 3 ? 10 : level === 2 ? 7 : 5
+  const crv = level >= 3 ? 1.0 : level === 2 ? 1.0 : 0.26
+  const cgv = level >= 3 ? 0.28 : level === 2 ? 0.62 : 0.78
+  const cbv = level >= 3 ? 0.74 : level === 2 ? 0.16 : 1.0
+  const cy = Math.cos(raceFxOrigin.yaw)
+  const sy = Math.sin(raceFxOrigin.yaw)
+  for (let n = 0; n < count; n++) {
+    const side = n % 2 === 0 ? -1 : 1
+    const spread = (0.38 + rnd() * 0.28) * side
+    const back = -0.35 - rnd() * 0.25
+    const x = raceFxOrigin.x + cy * spread + sy * back
+    const y = raceFxOrigin.y + 0.14 + rnd() * 0.18
+    const z = raceFxOrigin.z - sy * spread + cy * back
+    const speed = 1.6 + rnd() * 2.1
+    write(raceCursor, x, y, z, cy * side * speed * 0.7 - sy * speed, 1.2 + rnd() * 1.4, -sy * side * speed * 0.7 - cy * speed, 6.2, 0.09 + rnd() * 0.05, 0.28 + rnd() * 0.16, crv, cgv, cbv)
+    raceCursor = (raceCursor + 1) % raceFxRaceSlots
+  }
+}
+
+// Two wingtip streaks emitted when passing through the Diều Én wind gate.
+export function emitKiteWingBurst() {
+  const o = raceFxOrigin
+  const cy = Math.cos(o.yaw)
+  const sy = Math.sin(o.yaw)
+  for (let side = -1; side <= 1; side += 2) {
+    for (let k = 0; k < 5; k++) {
+      const t = k / 4
+      const lat = side * (0.42 + t * 0.68)
+      const back = -0.34 - t * 0.28
+      const x = o.x + cy * lat + sy * back
+      const y = o.y + 1.32 + t * 0.06
+      const z = o.z - sy * lat + cy * back
+      const spd = 2.4 + t * 1.6
+      const slot = raceCursor
+      spawnRace(
+        x, y, z,
+        cy * side * spd * 0.85 - sy * 1.1,
+        0.35 + t * 0.25,
+        -sy * side * spd * 0.85 - cy * 1.1,
+        0.6,
+        0.055 + (1 - t) * 0.03,
+        0.26 + t * 0.14,
+        k < 3 ? 0.17 : 0.97,
+        k < 3 ? 0.91 : 0.61,
+        k < 3 ? 0.88 : 0.09,
+      )
+      trailYaw[slot] = o.yaw
+      trailPitch[slot] = o.pitch
+    }
+  }
+}
+
 export function clearRaceFx() {
   for (let i = 0; i < raceFxCapacity; i++) {
     life[i] = 0

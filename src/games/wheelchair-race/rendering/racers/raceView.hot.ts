@@ -1,18 +1,52 @@
 import { grandPrixPath, pointAt, turnDelta } from '../../track/grandPrix'
 
 const ahead = { x: 0, y: 0, z: 0, yaw: 0 }
+const farAhead = { x: 0, y: 0, z: 0, yaw: 0 }
 const here = { x: 0, y: 0, z: 0, yaw: 0 }
 export const raceView = { yaw: 0, lift: 0 }
 
+/**
+ * Computes podium camera distance & look target so all 3 racers (-1.48..+1.48m + chair width)
+ * and raised 1st-place hands fit inside the HUD-free frame with >=8% horizontal margin per side
+ * and >=16px vertical clearance top and bottom across portrait and landscape viewports.
+ */
+export const podiumCamera = { distance: 6.2, targetY: 1.92, camY: 2.55 }
+export function computePodiumCameraDistance(
+  aspect: number,
+  fovRad: number,
+  viewportH = 390,
+) {
+  const safeAspect = Math.max(0.35, aspect)
+  const safeH = Math.max(120, viewportH)
+  const halfBoxW = 2.08 // +/-1.48m spots + ~0.6m chair/arm half-width
+  const halfBoxH = 1.95 // base to raised 1st-place hands + HUD pill headroom
+  const horizUsable = 0.84 // 8% padding each side
+  const vertPadRatio = Math.min(0.28, Math.max(0.10, 44 / safeH))
+  const vertUsable = Math.max(0.44, 1 - vertPadRatio * 2)
+  const tanHalfV = Math.tan(Math.max(0.2, fovRad * 0.5))
+  const tanHalfH = tanHalfV * safeAspect
+  const distV = halfBoxH / (tanHalfV * vertUsable)
+  const distH = halfBoxW / (tanHalfH * horizUsable)
+  podiumCamera.distance = Math.max(6.2, distV, distH)
+  podiumCamera.targetY = 1.92
+  podiumCamera.camY = 2.55
+  return podiumCamera
+}
+
 // Blend toward the chord rather than the instantaneous steering angle.
 // Bound the correction so a hairpin never swings the camera across the deck.
+// Sample slightly further ahead to peek over crests before steering is needed.
 export function aimRaceView(s: number, yaw: number, reduced: boolean) {
   pointAt(s, grandPrixPath, here)
   pointAt(s + 8, grandPrixPath, ahead)
+  pointAt(s + 14, grandPrixPath, farAhead)
   const heading = Math.atan2(ahead.x - here.x, ahead.z - here.z)
   const delta = turnDelta(yaw, heading)
   raceView.yaw = yaw + Math.max(-0.32, Math.min(0.32, delta)) * (reduced ? 0.85 : 0.65)
-  raceView.lift = Math.max(-1.35, Math.min(0.65, (ahead.y - here.y) * 0.45))
+  const nearRise = ahead.y - here.y
+  const farRise = (farAhead.y - here.y) * 0.6
+  const blendRise = farRise < nearRise ? nearRise * 0.5 + farRise * 0.5 : nearRise * 0.75 + farRise * 0.25
+  raceView.lift = Math.max(-1.35, Math.min(0.95, blendRise * 0.52))
 }
 
 export function bubbleInterval(speed: number, quality: number) {
@@ -73,6 +107,8 @@ export function sampleRacerRig(
   trickLeftSec: number,
   pushOffLeftSec: number,
   finishPlace: number,
+  readyGrid = false,
+  pushOffOpen = false,
 ) {
   samplePush(distance, speed, boost, reduced)
   racerRigPose.leanX = pushPose.lean
@@ -85,6 +121,17 @@ export function sampleRacerRig(
   racerRigPose.leftElbow = pushPose.elbow
   racerRigPose.rightShoulder = baseShoulder
   racerRigPose.rightElbow = pushPose.elbow
+
+  // Grid Terminal ready stance: hands poised solidly on upper push-rims before GO.
+  if (readyGrid && speed < 0.2 && finishPlace <= 0) {
+    const coil = !reduced && pushOffOpen ? 1 : 0
+    racerRigPose.leanX = 0.14 + coil * 0.04
+    racerRigPose.leftShoulder = 0.22 + coil * 0.08
+    racerRigPose.rightShoulder = 0.22 + coil * 0.08
+    racerRigPose.leftElbow = -0.78 - coil * 0.06
+    racerRigPose.rightElbow = -0.78 - coil * 0.06
+    return
+  }
 
   if (reduced) return
 
@@ -115,14 +162,16 @@ export function sampleRacerRig(
   }
 
   if (carveActive && carveSign !== 0) {
-    // Lean 15 deg into the turn; inside arm drags on the rim, outside arm pushes.
-    racerRigPose.leanZ = carveSign * 0.26
+    // Lean ~16 deg into the turn; inside arm tracks the rim, outside arm pushes.
+    racerRigPose.leanZ = carveSign * 0.28
     if (carveSign > 0) {
-      racerRigPose.rightShoulder = 0.25
-      racerRigPose.rightElbow = -0.45
+      racerRigPose.rightShoulder = 0.26
+      racerRigPose.rightElbow = -0.48
+      racerRigPose.leftShoulder = Math.min(racerRigPose.leftShoulder, -0.18)
     } else {
-      racerRigPose.leftShoulder = 0.25
-      racerRigPose.leftElbow = -0.45
+      racerRigPose.leftShoulder = 0.26
+      racerRigPose.leftElbow = -0.48
+      racerRigPose.rightShoulder = Math.min(racerRigPose.rightShoulder, -0.18)
     }
   }
 

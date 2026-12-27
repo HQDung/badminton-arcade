@@ -50,6 +50,15 @@ export function isPushOffWindowOpen(remainingMs: number): boolean {
   return remainingMs >= PUSH_OFF_WINDOW.minMs && remainingMs <= PUSH_OFF_WINDOW.maxMs
 }
 
+/**
+ * Start-gate light state synced to the countdown and push-off window:
+ * 1 = amber wait, 3 = cyan push-off window (1350..1600 ms remaining), 2 = green go.
+ */
+export function startLightStateForCountdown(remainingMs: number, countdownActive: boolean): 1 | 2 | 3 {
+  if (!countdownActive || remainingMs <= 0) return 2
+  return isPushOffWindowOpen(remainingMs) ? 3 : 1
+}
+
 // All timed boosts stack by extending the active deadline (capped so boosts
 // never multiply or stack indefinitely).
 export function extendBoostUntil(currentUntil: number, now: number, durationMs: number, maxAheadMs = 4500): number {
@@ -303,6 +312,20 @@ export function inSeabedShortcut(
   return boosting && wrappedS >= range.startS && wrappedS <= range.endS && lat >= range.minLat
 }
 
+/**
+ * Cue state for the seabed shortcut lead-in markers at 16m and 6m before startS.
+ * Returns hollow (filled: false) when lacking boost/kiteActive, solid when ready.
+ */
+export function shortcutCueState(
+  wrappedS: number,
+  hasBoostOrKite: boolean,
+  range: { startS: number; endS: number; minLat: number },
+): { active: boolean; filled: boolean; distanceToStart: number } {
+  const distanceToStart = range.startS - wrappedS
+  const active = distanceToStart >= 0 && distanceToStart <= 20
+  return { active, filled: active && hasBoostOrKite, distanceToStart }
+}
+
 // --- Rivals, Rubber-banding, Contact & Drafting (K2) ---------------------
 export type RacerTrait = 'player' | 'steady' | 'lateBraker' | 'itemLover' | 'drafter' | 'rookie'
 
@@ -340,20 +363,49 @@ const DRAFT_MIN_GAP_M = 1.5
 const DRAFT_MAX_GAP_M = 8.0
 const DRAFT_LAT_TOLERANCE = 0.75
 
+/**
+ * Returns the index of the closest rival ahead satisfying the drafting cone
+ * (1.5..8.0 m ahead, |lat diff| <= 0.75 m), or -1 if none. Zero-allocation.
+ */
+export function closestDraftTarget(
+  selfTotal: number,
+  selfLat: number,
+  racers: readonly { total: number; lat: number }[],
+  selfIndex: number,
+  activeCount = racers.length,
+): number {
+  let bestIdx = -1
+  let bestGap = Infinity
+  const count = Math.min(racers.length, activeCount)
+  for (let i = 0; i < count; i++) {
+    if (i === selfIndex) continue
+    const gap = racers[i].total - selfTotal
+    if (gap >= DRAFT_MIN_GAP_M && gap <= DRAFT_MAX_GAP_M && Math.abs(racers[i].lat - selfLat) <= DRAFT_LAT_TOLERANCE) {
+      if (gap < bestGap) {
+        bestGap = gap
+        bestIdx = i
+      }
+    }
+  }
+  return bestIdx
+}
+
 export function isDraftingBehind(
   selfTotal: number,
   selfLat: number,
   racers: readonly { total: number; lat: number }[],
   selfIndex: number,
+  activeCount = racers.length,
 ): boolean {
-  for (let i = 0; i < racers.length; i++) {
-    if (i === selfIndex) continue
-    const gap = racers[i].total - selfTotal
-    if (gap >= DRAFT_MIN_GAP_M && gap <= DRAFT_MAX_GAP_M && Math.abs(racers[i].lat - selfLat) <= DRAFT_LAT_TOLERANCE) {
-      return true
-    }
-  }
-  return false
+  return closestDraftTarget(selfTotal, selfLat, racers, selfIndex, activeCount) >= 0
+}
+
+/** Number of rim spark branches for a carve/drift tier (0..3). */
+export function driftBranchCount(level: number): 0 | 1 | 2 | 3 {
+  if (level >= 3) return 3
+  if (level === 2) return 2
+  if (level === 1) return 1
+  return 0
 }
 
 export function stepDraft(
@@ -367,34 +419,339 @@ export function stepDraft(
   return { nextTimer: next, triggered: false }
 }
 
+export const CONTACT_COOLDOWN_MS = 220
+export const CONTACT_DAMPING = 7.5
+export const CONTACT_LEAN_DAMPING = 10.0
+export const CONTACT_YIELD_MS = 650
+export const CONTACT_YIELD_OFFSET_M = 0.9
+export const CONTACT_MAX_BUMP_VEL = 3.8
+
 export type ContactState = {
   total: number
   lat: number
   speed: number
   weight?: number
+  /** Smooth lateral bump velocity (m/s) applied with exponential damping. */
+  bumpVel?: number
+  /** Short visual roll/lean impulse (rad, decays toward 0). */
+  bumpLean?: number
+  /** Temporary AI lane yield offset (m) after contact so bots don't immediately re-press into the player. */
+  yieldLat?: number
+  /** Monotonic timestamp (ms) until which AI keeps yielding its lane after contact. */
+  yieldUntil?: number
 }
 
-export function resolveChairContact(racers: ContactState[], halfWidth = streetHalfWidth): boolean {
+export type ContactOptions = {
+  dt?: number
+  nowMs?: number
+  pairCooldowns?: Map<number, number>
+}
+
+export function resolveChairContact(
+  racers: ContactState[],
+  halfWidth = streetHalfWidth,
+  opts?: ContactOptions,
+): boolean {
   let bumped = false
+  const smooth = opts !== undefined
+  const dt = smooth ? Math.max(0.001, Math.min(0.05, opts.dt ?? 1 / 60)) : 0
+  const nowMs = opts?.nowMs ?? 0
+  const cooldowns = opts?.pairCooldowns
+
   for (let i = 0; i < racers.length; i++) {
     for (let j = i + 1; j < racers.length; j++) {
       const a = racers[i]
       const b = racers[j]
-      if (Math.abs(a.total - b.total) < 1.1 && Math.abs(a.lat - b.lat) < 0.7) {
+      const dx = a.lat - b.lat
+      if (Math.abs(a.total - b.total) < 1.1 && Math.abs(dx) < 0.7) {
         bumped = true
         const wa = a.weight ?? 1
         const wb = b.weight ?? 1
         const totalW = wa + wb
+        const shareA = wb / totalW
+        const shareB = wa / totalW
         const speedScale = 1 + Math.min(0.6, Math.abs(a.speed - b.speed) / 10)
-        const push = 0.25 * speedScale
         // If exactly aligned laterally, push apart deterministically by index.
-        const sign = a.lat === b.lat ? (i < j ? -1 : 1) : Math.sign(a.lat - b.lat)
-        a.lat = Math.max(-halfWidth, Math.min(halfWidth, a.lat + sign * push * (wb / totalW)))
-        b.lat = Math.max(-halfWidth, Math.min(halfWidth, b.lat - sign * push * (wa / totalW)))
+        const sign = dx === 0 ? (i < j ? -1 : 1) : Math.sign(dx)
+
+        if (!smooth) {
+          // Legacy instant separation kept for stateless unit tests.
+          const push = 0.25 * speedScale
+          a.lat = Math.max(-halfWidth, Math.min(halfWidth, a.lat + sign * push * shareA))
+          b.lat = Math.max(-halfWidth, Math.min(halfWidth, b.lat - sign * push * shareB))
+          continue
+        }
+
+        const key = i * 64 + j
+        const coolUntil = cooldowns?.get(key) ?? 0
+        const overlap = 0.7 - Math.abs(dx)
+
+        if (nowMs >= coolUntil) {
+          // Fresh contact: apply damped lateral impulse + brief lean + AI lane yield.
+          const impulse = 2.6 * speedScale
+          a.bumpVel = Math.max(-CONTACT_MAX_BUMP_VEL, Math.min(CONTACT_MAX_BUMP_VEL, (a.bumpVel ?? 0) + sign * impulse * shareA))
+          b.bumpVel = Math.max(-CONTACT_MAX_BUMP_VEL, Math.min(CONTACT_MAX_BUMP_VEL, (b.bumpVel ?? 0) - sign * impulse * shareB))
+          a.bumpLean = Math.max(-0.16, Math.min(0.16, (a.bumpLean ?? 0) - sign * 0.11 * shareA))
+          b.bumpLean = Math.max(-0.16, Math.min(0.16, (b.bumpLean ?? 0) + sign * 0.11 * shareB))
+          a.yieldLat = sign * CONTACT_YIELD_OFFSET_M
+          a.yieldUntil = nowMs + CONTACT_YIELD_MS
+          b.yieldLat = -sign * CONTACT_YIELD_OFFSET_M
+          b.yieldUntil = nowMs + CONTACT_YIELD_MS
+          cooldowns?.set(key, nowMs + CONTACT_COOLDOWN_MS)
+        }
+
+        // Gentle proportional overlap separation (no hard teleport or wall ping-pong).
+        const sep = Math.min(0.06, overlap * 0.22 * Math.min(1, dt * 20))
+        a.lat = Math.max(-halfWidth, Math.min(halfWidth, a.lat + sign * sep * shareA))
+        b.lat = Math.max(-halfWidth, Math.min(halfWidth, b.lat - sign * sep * shareB))
       }
     }
   }
   return bumped
+}
+
+/** Integrate damped lateral bump velocity and visual lean without bouncing off road edges. */
+export function stepChairContactMotion(
+  state: ContactState,
+  dt: number,
+  halfWidth = streetHalfWidth,
+): void {
+  const safeDt = Math.max(0, Math.min(0.05, dt))
+  const vel = state.bumpVel ?? 0
+  if (vel !== 0) {
+    const nextLat = state.lat + vel * safeDt
+    if (nextLat >= halfWidth) {
+      state.lat = halfWidth
+      state.bumpVel = 0
+    } else if (nextLat <= -halfWidth) {
+      state.lat = -halfWidth
+      state.bumpVel = 0
+    } else {
+      state.lat = nextLat
+      const damped = vel * Math.exp(-CONTACT_DAMPING * safeDt)
+      state.bumpVel = Math.abs(damped) < 0.02 ? 0 : damped
+    }
+  }
+  const lean = state.bumpLean ?? 0
+  if (lean !== 0) {
+    const dampedLean = lean * Math.exp(-CONTACT_LEAN_DAMPING * safeDt)
+    state.bumpLean = Math.abs(dampedLean) < 0.002 ? 0 : dampedLean
+  }
+}
+
+export type BotAction = 'cruise' | 'draft' | 'overtake' | 'driftCharge' | 'driftRelease' | 'avoid'
+
+export type BotDecision = {
+  targetLat: number
+  carveSteer: number
+  action: BotAction
+}
+
+export type BotDecisionContext = {
+  activeCount?: number
+  draftBoosting?: boolean
+  carveActive?: boolean
+  turnNow?: number
+  turnAhead?: number
+  seed?: number
+  halfWidth?: number
+}
+
+const DEFAULT_BOT_DECISION: BotDecision = { targetLat: 0, carveSteer: 0, action: 'cruise' }
+const DRAFT_OVERTAKE_GAP_M = 2.6
+const DRAFT_SEEK_MAX_GAP_M = 11.0
+const DRAFT_PASS_OFFSET_M = 1.35
+const DRIFT_ENTER_TURN_NOW = 0.08
+const DRIFT_ENTER_TURN_AHEAD = 0.11
+const DRIFT_EXIT_TURN_NOW = 0.055
+const DRIFT_EXIT_TURN_AHEAD = 0.08
+
+function isPassingLaneClear(
+  candidateLat: number,
+  wrappedS: number,
+  selfTotal: number,
+  lapLength: number,
+  rocks: readonly RockObstacle[],
+  racers: readonly { total: number; lat: number }[],
+  selfIndex: number,
+  activeCount: number,
+  safeHalf: number,
+): boolean {
+  if (Math.abs(candidateLat) > safeHalf) return false
+  for (let i = 0; i < rocks.length; i++) {
+    const rock = rocks[i]
+    const ahead = wrappedDist(rock.s, wrappedS, lapLength)
+    if (ahead > -0.5 && ahead < 9.0 && Math.abs(candidateLat - rock.lat) < 1.15) return false
+  }
+  for (let i = 0; i < activeCount; i++) {
+    if (i === selfIndex) continue
+    const other = racers[i]
+    if (Math.abs(other.total - selfTotal) < 2.2 && Math.abs(candidateLat - other.lat) < 0.85) return false
+  }
+  return true
+}
+
+/**
+ * Zero-allocation rival AI decision step.
+ * - 'drafter': seeks slipstream behind the closest rival ahead, then pulls out
+ *   to overtake on a clear lane once drafting boost is active or close behind.
+ * - 'lateBraker': charges carve drift into corners (using turnNow/turnAhead)
+ *   and releases on corner exit for real stepCarve mini-turbo boosts.
+ * Rock and edge avoidance always take priority. No free speed is granted.
+ */
+export function stepBotDecisionInto(
+  out: BotDecision,
+  profile: RacerProfile,
+  wrappedS: number,
+  currentLat: number,
+  lapLength: number,
+  rocks: readonly RockObstacle[],
+  racers: readonly { total: number; lat: number }[],
+  selfIndex: number,
+  elapsedMs: number,
+  rows: readonly LanternRow[],
+  ctx?: BotDecisionContext,
+): BotDecision {
+  const activeCount = Math.min(racers.length, ctx?.activeCount ?? racers.length)
+  const halfWidth = ctx?.halfWidth ?? streetHalfWidth
+  const safeHalf = halfWidth - 0.35
+  const passSafeHalf = Math.max(0.5, halfWidth - 0.45)
+  const seed = ctx?.seed ?? 0
+  const phase = profile.index * 1.37 + 0.7
+  const selfTotal = racers[selfIndex]?.total ?? wrappedS
+
+  let target = profile.preferredLat + 0.35 * Math.sin(elapsedMs / 2400 + phase)
+  let action: BotAction = 'cruise'
+  let carveSteer = 0
+
+  // Drafter: tuck into slipstream cone, then overtake on a clear lane once boost triggers or close.
+  if (profile.trait === 'drafter') {
+    let leadIdx = -1
+    let leadGap = Infinity
+    for (let i = 0; i < activeCount; i++) {
+      if (i === selfIndex) continue
+      const gap = racers[i].total - selfTotal
+      if (gap >= 1.4 && gap <= DRAFT_SEEK_MAX_GAP_M && gap < leadGap) {
+        leadGap = gap
+        leadIdx = i
+      }
+    }
+    if (leadIdx >= 0) {
+      const leadLat = racers[leadIdx].lat
+      const shouldOvertake = Boolean(ctx?.draftBoosting) || leadGap <= DRAFT_OVERTAKE_GAP_M
+      if (shouldOvertake) {
+        const leftCand = Math.max(-passSafeHalf, Math.min(passSafeHalf, leadLat + DRAFT_PASS_OFFSET_M))
+        const rightCand = Math.max(-passSafeHalf, Math.min(passSafeHalf, leadLat - DRAFT_PASS_OFFSET_M))
+        const leftOk = Math.abs(leftCand - leadLat) >= 0.9 &&
+          isPassingLaneClear(leftCand, wrappedS, selfTotal, lapLength, rocks, racers, selfIndex, activeCount, passSafeHalf)
+        const rightOk = Math.abs(rightCand - leadLat) >= 0.9 &&
+          isPassingLaneClear(rightCand, wrappedS, selfTotal, lapLength, rocks, racers, selfIndex, activeCount, passSafeHalf)
+        if (leftOk && rightOk) {
+          const leftRoom = passSafeHalf - Math.abs(leftCand)
+          const rightRoom = passSafeHalf - Math.abs(rightCand)
+          if (Math.abs(leftRoom - rightRoom) > 0.15) {
+            target = leftRoom >= rightRoom ? leftCand : rightCand
+          } else {
+            // Seeded deterministic tie-break so identical seeds reproduce the exact passing choice.
+            const tieLeft = (((seed >>> 0) ^ Math.imul(profile.index + 1, 2654435761)) & 1) === 0
+            target = tieLeft ? leftCand : rightCand
+          }
+          action = 'overtake'
+        } else if (leftOk) {
+          target = leftCand
+          action = 'overtake'
+        } else if (rightOk) {
+          target = rightCand
+          action = 'overtake'
+        } else {
+          // Neither passing lane is clear: stay safely tucked behind.
+          target = leadLat
+          action = 'draft'
+        }
+      } else {
+        target = leadLat
+        action = 'draft'
+      }
+    }
+  }
+
+  // Item lover steers toward upcoming gift lanterns.
+  if (profile.trait === 'itemLover') {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]
+      const ahead = wrappedDist(row.s, wrappedS, lapLength)
+      if (ahead > 1 && ahead < 12 && row.lats.length > 0) {
+        let nearest = row.lats[0]
+        for (let j = 1; j < row.lats.length; j++) {
+          const l = row.lats[j]
+          if (Math.abs(l - currentLat) < Math.abs(nearest - currentLat)) nearest = l
+        }
+        target = nearest
+        break
+      }
+    }
+  }
+
+  // Avoid rocks ahead (always overrides drafting/overtaking/drifting).
+  let avoidingRock = false
+  for (let i = 0; i < rocks.length; i++) {
+    const rock = rocks[i]
+    const ahead = wrappedDist(rock.s, wrappedS, lapLength)
+    if (ahead > -0.5 && ahead < 8 && Math.abs(target - rock.lat) < 1.1) {
+      target = rock.lat >= 0 ? -1.45 : 1.45
+      avoidingRock = true
+      action = 'avoid'
+    }
+  }
+
+  // Late braker: charge drift through corners and release cleanly on exit.
+  if (profile.trait === 'lateBraker') {
+    const turnNow = ctx?.turnNow ?? 0
+    const turnAhead = ctx?.turnAhead ?? 0
+    const absNow = Math.abs(turnNow)
+    const absAhead = Math.abs(turnAhead)
+    const carving = Boolean(ctx?.carveActive)
+    const nearEdge = Math.abs(currentLat) > halfWidth - 0.55
+    if (avoidingRock || nearEdge) {
+      carveSteer = 0
+    } else if (absNow >= DRIFT_ENTER_TURN_NOW || absAhead >= DRIFT_ENTER_TURN_AHEAD) {
+      const turn = absNow >= DRIFT_ENTER_TURN_NOW ? turnNow : turnAhead
+      const sign = turn >= 0 ? 1 : -1
+      const apexLat = sign * Math.min(1.05, halfWidth - 0.7)
+      // Only hug the apex if the inside line does not head into a rock.
+      let apexBlocked = false
+      for (let i = 0; i < rocks.length; i++) {
+        const rock = rocks[i]
+        const ahead = wrappedDist(rock.s, wrappedS, lapLength)
+        if (ahead > -0.5 && ahead < 8 && Math.abs(apexLat - rock.lat) < 1.1) {
+          apexBlocked = true
+          break
+        }
+      }
+      if (!apexBlocked) target = apexLat
+      carveSteer = sign * 0.9
+      action = 'driftCharge'
+    } else if (carving && absNow < DRIFT_EXIT_TURN_NOW && absAhead < DRIFT_EXIT_TURN_AHEAD) {
+      // Corner exit: drop steer below CARVE_RELEASE_THRESHOLD to trigger real boost.
+      carveSteer = 0
+      action = 'driftRelease'
+    } else {
+      carveSteer = Math.max(-0.4, Math.min(0.4, (target - currentLat) * 1.4))
+    }
+  }
+
+  // Rookie wanders slightly more; steady stays closer to center.
+  if (profile.trait === 'rookie') target += 0.25 * Math.sin(elapsedMs / 1100 + phase)
+  target = Math.max(-safeHalf, Math.min(safeHalf, target))
+
+  if (profile.trait !== 'lateBraker') {
+    carveSteer = Math.max(-1, Math.min(1, (target - currentLat) * 2.2))
+  }
+
+  out.targetLat = target
+  out.carveSteer = carveSteer
+  out.action = action
+  return out
 }
 
 export function botDesiredLat(
@@ -408,45 +765,18 @@ export function botDesiredLat(
   elapsedMs: number,
   rows: readonly LanternRow[],
 ): number {
-  const phase = profile.index * 1.37 + 0.7
-  let target = profile.preferredLat + 0.35 * Math.sin(elapsedMs / 2400 + phase)
-
-  // Drafter seeks the closest rival slightly ahead.
-  if (profile.trait === 'drafter') {
-    for (let i = 0; i < racers.length; i++) {
-      if (i === selfIndex) continue
-      const gap = racers[i].total - racers[selfIndex].total
-      if (gap > 2 && gap < 11) {
-        target = racers[i].lat
-        break
-      }
-    }
-  }
-
-  // Item lover steers toward upcoming gift lanterns.
-  if (profile.trait === 'itemLover') {
-    for (const row of rows) {
-      const ahead = wrappedDist(row.s, wrappedS, lapLength)
-      if (ahead > 1 && ahead < 12 && row.lats.length > 0) {
-        let nearest = row.lats[0]
-        for (const l of row.lats) if (Math.abs(l - currentLat) < Math.abs(nearest - currentLat)) nearest = l
-        target = nearest
-        break
-      }
-    }
-  }
-
-  // Avoid rocks ahead.
-  for (const rock of rocks) {
-    const ahead = wrappedDist(rock.s, wrappedS, lapLength)
-    if (ahead > -0.5 && ahead < 8 && Math.abs(target - rock.lat) < 1.1) {
-      target = rock.lat >= 0 ? -1.45 : 1.45
-    }
-  }
-
-  // Rookie wanders slightly more; steady stays closer to center.
-  if (profile.trait === 'rookie') target += 0.25 * Math.sin(elapsedMs / 1100 + phase)
-  return Math.max(-streetHalfWidth + 0.35, Math.min(streetHalfWidth - 0.35, target))
+  return stepBotDecisionInto(
+    DEFAULT_BOT_DECISION,
+    profile,
+    wrappedS,
+    currentLat,
+    lapLength,
+    rocks,
+    racers,
+    selfIndex,
+    elapsedMs,
+    rows,
+  ).targetLat
 }
 
 // --- Items & Seeded Position-Weighted Rolls (K3) -------------------------

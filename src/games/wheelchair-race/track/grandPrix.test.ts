@@ -232,6 +232,27 @@ describe('grand prix track', () => {
     }
   })
 
+  it('keeps both wind lanes and center clear of boulders across the kite glide corridor to water', () => {
+    const rocks = rockObstacles()
+    const length = trackLength()
+    let seaEntryS = -1
+    for (let s = 480; s <= 600; s += 0.25) {
+      if (pointAt(s).y < SEA_Y) {
+        seaEntryS = s
+        break
+      }
+    }
+    expect(seaEntryS).toBeGreaterThan(520)
+    const startS = Math.max(0, seaEntryS - 23)
+    for (let s = startS; s <= seaEntryS; s += 0.5) {
+      for (const lat of [-1.4, 0, 1.4]) {
+        expect(rockBlocks(s, lat, rocks, length), `blocked at s=${s.toFixed(2)} lat=${lat}`).toBe(false)
+      }
+    }
+    // Specifically verify the old conflicting spot (546.28m, lat -1.25) is clear.
+    expect(rockBlocks(546.28, -1.25, rocks, length)).toBe(false)
+  })
+
   it('scatters boulders along the lap and stops the chair that hits one', () => {
     const rocks = rockObstacles()
     const length = trackLength()
