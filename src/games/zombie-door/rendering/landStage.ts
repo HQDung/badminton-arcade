@@ -35,7 +35,7 @@ function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece
 }
 
 export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
-  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, light, pool, hides, finish } = kit
+  const { areas, ways, things, water, stones, bed, roads } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, light, pool, hides, finish } = kit
 
   // --- the ground, the water on it and the ways across ---
   put(() => ground(look.earth, -70, 70, -125, 45))
@@ -57,6 +57,12 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
       if (water.some((r) => (a.x + b.x) / 2 > r.x0 && (a.x + b.x) / 2 < r.x1 && mid > r.z0 && mid < r.z1)) continue
       put(() => flagstones(-1.6, 1.6, -0.3, long + 0.3, look.way as string[], 1.1, 0.03), a.x - otherX, 0.014 + w * 0.002 + i * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
     }
+    yield
+  }
+  // The road that joins their far ends.
+  for (const road of roads) for (let i = 1; i < road.length; i++) {
+    const a = road[i - 1], b = road[i], long = Math.hypot(b.x - a.x, b.z - a.z)
+    put(() => flagstones(-2.2, 2.2, -0.3, long + 0.3, look.way as string[], 1.3, 0.03), a.x - otherX, 0.012 + i * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
     yield
   }
   finish(`land${map} ground`)

@@ -21,14 +21,16 @@ export type LaterLayout = {
   stand: Rect; bed: Point; things: readonly Thing[]
   /** Water one wades through, stone lanterns that may be lit, and where zombie nests lie. */
   water: readonly Rect[]; stones: readonly Point[]; nests: readonly Point[]
+  /** Paths that join the ways' far ends, so that none of them stops at nothing. */
+  roads: readonly (readonly Point[])[]
 }
-function layout(parts: { ways: (readonly (readonly [number, number])[])[]; lamps: (readonly ['left' | 'right' | 'hall', readonly [number, number], readonly [number, number, number, number]])[]; things: Thing[]; water?: Rect[]; stones?: (readonly [number, number])[]; nests?: (readonly [number, number])[] }): LaterLayout {
+function layout(parts: { ways: (readonly (readonly [number, number])[])[]; lamps: (readonly ['left' | 'right' | 'hall', readonly [number, number], readonly [number, number, number, number]])[]; things: Thing[]; water?: Rect[]; stones?: (readonly [number, number])[]; nests?: (readonly [number, number])[]; roads: (readonly (readonly [number, number])[])[] }): LaterLayout {
   const stones = (parts.stones ?? []).map(at)
   return {
     ways: parts.ways.map(way),
     areas: parts.lamps.map(([id, lamp, [x0, x1, z0, z1]]) => ({ id, lamp: at(lamp), land: [span(x0, x1, z0, z1)] })),
     solids: [...gate(), ...parts.lamps.map(([, [dx, z]]) => around(dx, z, 0.3)), ...stones.map(({ x, z }) => around(x - X, z, 0.35)), ...parts.things.map(({ x, z, half }) => around(x - X, z, half))],
-    stand: span(-34, 34, -61.5, -1.6), bed: at([9, -5]), things: parts.things, water: parts.water ?? [], stones, nests: (parts.nests ?? []).map(at),
+    stand: span(-34, 34, -61.5, -1.6), bed: at([9, -5]), things: parts.things, water: parts.water ?? [], stones, nests: (parts.nests ?? []).map(at), roads: parts.roads.map((road) => road.map(at)),
   }
 }
 const both = (spots: readonly (readonly [number, number])[]) => spots.flatMap(([dx, z]) => [[-dx, z], [dx, z]] as const)
@@ -46,6 +48,7 @@ const park = layout({
     ...stand('rock', 0.7, both([[20, -52], [20, -24], [16, -18]])),
   ],
   water: [span(-18, 18, -52, -24)],
+  roads: [[[-38, -75], [38, -75]]],
 })
 
 /** The cemetery island: graves all round, a red arch, and zombies from three sides in the dark. */
@@ -61,6 +64,7 @@ const grave = layout({
     ...stand('post', 0.3, both([[3.4, -36]])),
     ...stand('tree', 0.45, both([[34, -62], [34, -18], [31, -4], [16, -66], [28, -46]])),
   ],
+  roads: [[[-33, -30], [-38, -34], [-38, -75], [38, -75], [38, -34], [33, -30]]],
   stones: [[-22, -34], [22, -34], [-5, -44], [6, -57], [-8, -16], [9, -14]],
 })
 
@@ -77,6 +81,7 @@ const savanna = layout({
     ...stand('rock', 0.8, [[-9, -24], [15, -42], [-20, -8], [22, -58], [-34, -62], [35, -22]]),
   ],
   nests: [[-30, -62], [30, -62], [0, -64]],
+  roads: [[[-38, -68], [-30, -68], [0, -73], [30, -68], [38, -68]]],
 })
 
 export const laterMaps = { 3: park, 4: grave, 5: savanna } as const

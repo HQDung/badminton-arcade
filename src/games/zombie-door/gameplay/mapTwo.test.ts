@@ -57,7 +57,7 @@ it('lets a hat take the falling melon twice, and a bucket take every blow until 
   expect(foe.armor).toBe(0)
 })
 
-it('shuts the streets in, so that nobody walks round the shop houses', () => {
+it('lies open like the house: a street right across the bottom, and ways between the shop houses', () => {
   createGuard(levels[3], [])
   const seen = new Set(['0,-7']), todo = [[0, -7]]
   while (todo.length) {
@@ -69,12 +69,10 @@ it('shuts the streets in, so that nobody walks round the shop houses', () => {
       todo.push([a, b])
     }
   }
-  const all = [...seen].map((s) => s.split(',').map(Number))
-  expect(Math.max(...all.map(([x]) => x))).toBeLessThan(14)
-  expect(Math.min(...all.map(([x]) => x))).toBeGreaterThan(-31)
-  expect(all.length).toBeGreaterThan(600)
+  // Both ends of the bottom street, the far side of either row and the end of the side alley.
+  for (const [x, z] of [[-36, -70], [36, -70], [-24, -44], [24, -44], [24, -21], [-36, -17]]) expect(seen.has(`${x},${z}`), `${x},${z}`).toBe(true)
   // Whatever stands there leaves the ways open, and a friend finds room beside every lamp.
-  for (const { lamp } of areas) expect(all.some(([x, z]) => Math.hypot(x + otherX - lamp.x, z - lamp.z) < 1.6)).toBe(true)
+  for (const { lamp } of areas) expect([...seen].map((s) => s.split(',').map(Number)).some(([x, z]) => Math.hypot(x + otherX - lamp.x, z - lamp.z) < 1.6)).toBe(true)
   expect(settleOver({ ...layouts[2].bed })).toEqual(layouts[2].bed)
 })
 

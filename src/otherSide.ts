@@ -126,14 +126,15 @@ export let ways: readonly (readonly Point[])[] = lanes.map((x) => way([
 
 // --- Map 2, the pho street: two alleys that meet before the gate, and a side alley that comes in below them ---
 export type MapId = 1 | 2 | 3 | 4 | 5
-/** Shut in on every side by shop houses `deep` metres deep: which way each row faces, along what line, and from where to where. */
+/** Shop houses `deep` metres deep, standing free with lanes between them: which way each row faces, along what line, and from where to where.
+ *  As round the house, a street runs right across the bottom and nothing shuts the sides. */
 export const shopRows: readonly { faces: 'east' | 'west' | 'north' | 'south'; at: number; from: number; to: number; deep: number }[] = [
-  // The two alleys with the block between them, and the street they come from.
-  { faces: 'east', at: -14, from: -80, to: -30, deep: 6 }, { faces: 'west', at: 14, from: -80, to: 0, deep: 6 },
-  { faces: 'west', at: -6, from: -69, to: -45, deep: 6 }, { faces: 'east', at: 6, from: -69, to: -45, deep: 6 }, { faces: 'north', at: -40, from: -6, to: 6, deep: 5 }, { faces: 'south', at: -74, from: -6, to: 6, deep: 5 },
-  { faces: 'north', at: -78, from: -14, to: 14, deep: 6 },
-  // The side alley, shut at its far end, and the square with the gate.
-  { faces: 'north', at: -24, from: -36, to: -14, deep: 6 }, { faces: 'south', at: -10, from: -36, to: -5, deep: 5 }, { faces: 'east', at: -30.6, from: -24, to: -10, deep: 6 },
+  // The two alleys with the block between them.
+  { faces: 'east', at: -14, from: -61, to: -49, deep: 6 }, { faces: 'east', at: -14, from: -40, to: -29, deep: 6 },
+  { faces: 'west', at: 14, from: -61, to: -49, deep: 6 }, { faces: 'west', at: 14, from: -40, to: -27, deep: 6 }, { faces: 'west', at: 14, from: -18, to: -6, deep: 6 },
+  { faces: 'west', at: -6, from: -57, to: -45, deep: 6 }, { faces: 'east', at: 6, from: -57, to: -45, deep: 6 }, { faces: 'north', at: -40, from: -6, to: 6, deep: 5 }, { faces: 'south', at: -62, from: -6, to: 6, deep: 5 },
+  // The side alley, open at its far end, and the square with the gate.
+  { faces: 'north', at: -24, from: -28, to: -14, deep: 6 }, { faces: 'south', at: -10, from: -28, to: -5, deep: 5 },
   { faces: 'east', at: -5, from: -5, to: 0, deep: 6 }, { faces: 'south', at: 1.8, from: -11, to: 20, deep: 6 },
 ]
 const rowBox = ({ faces, at, from, to, deep }: (typeof shopRows)[number]): Rect => faces === 'east' ? land0(at - deep, at, from, to) : faces === 'west' ? land0(at, at + deep, from, to) : faces === 'north' ? land0(from, to, at - deep, at) : land0(from, to, at, at + deep)
@@ -153,7 +154,7 @@ export const phoThings: readonly PhoThing[] = ([
 ] as const).map(([kind, dx, z, yaw, half]) => ({ kind, x: X + dx, z, yaw, half }))
 /** Strings of silk lanterns from wall to wall. */
 export const lanternStrings: readonly { from: Point; to: Point }[] = [
-  ...[-70, -60, -50].flatMap((z) => [[-14, -6], [6, 14]].map(([a, b]) => ({ from: { x: X + a, z }, to: { x: X + b, z } }))),
+  ...[-60, -51].flatMap((z) => [[-14, -6], [6, 14]].map(([a, b]) => ({ from: { x: X + a, z }, to: { x: X + b, z } }))),
   { from: { x: X - 14, z: -38 }, to: { x: X - 1, z: -40 } }, { from: { x: X + 1, z: -40 }, to: { x: X + 14, z: -38 } },
   { from: { x: X - 14, z: -30 }, to: { x: X + 14, z: -30 } }, { from: { x: X - 5, z: -9 }, to: { x: X + 14, z: -16 } }, { from: { x: X - 20, z: -24 }, to: { x: X - 20, z: -10 } },
 ]
@@ -166,9 +167,9 @@ const mapTwo = {
     way([[10, -75], [10, -60], [10, -44], [8, -34], ...junction]),
     way([[-28, -17], [-20, -17], [-12, -16], [-4, -13], [0, -9], [0, -7], [0, -2.6], [0, -0.2]]),
   ],
-  areas: ([['left', 0, [-14, 0, -74, -24]], ['right', 1, [0, 14, -74, -24]], ['hall', 2, [-30, 14, -24, -6]]] as const)
+  areas: ([['left', 0, [-38, 0, -78, -24]], ['right', 1, [0, 38, -78, -24]], ['hall', 2, [-38, 38, -24, -6]]] as const)
     .map(([id, n, [x0, x1, z0, z1]]): Area => ({ id, lamp: { x: X + lampSpots[n][0], z: lampSpots[n][1] }, land: [land0(x0, x1, z0, z1)] })),
-  stand: { x0: X - 29.5, x1: X + 13.6, z0: -61.5, z1: -1.6 } as Rect,
+  stand: { x0: X - 34, x1: X + 34, z0: -61.5, z1: -1.6 } as Rect,
   bed: { x: X + 9, z: -5 } as Point,
 }
 const mapOne = { solids: otherSolids, ways, areas, stand: standGround, bed: bedSide }

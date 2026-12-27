@@ -31,9 +31,11 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   // --- the ground: warm paving, and dark flags along the ways they take ---
   put(() => ground('#a68a6c', -60, 60, -120, 40))
   const warm = ['#b0937a', '#a48870', '#b89d80'], dark = ['#6a5f66', '#5f555d', '#756a70']
-  for (const [x0, x1, z0, z1] of [[-14, 14, -78, -73.5], [-14, -6, -73.5, -40], [6, 14, -73.5, -40], [-14, 14, -40, -24], [-30.6, 14, -24, -10], [-5, 14, -10, 1.8]]) {
+  for (const [x0, x1, z0, z1] of [[-38, 38, -78, -40], [-38, 38, -40, -10], [-38, 38, -10, 1.8]]) {
     for (let z = z0; z < z1; z += 8) { put(() => flagstones(x0, x1, z, Math.min(z1, z + 8), warm, 1.5, 0.05), 0, -0.012); yield }
   }
+  // The street across the bottom, as before the house.
+  for (let x = -38; x < 38; x += 8) { put(() => flagstones(x, Math.min(38, x + 8), -73, -67, dark, 1.3, 0.03), 0, 0.001); yield }
   const drawn = new Set<string>()
   for (const way of ways) for (let i = 1; i < way.length - 2; i++) {
     const a = way[i - 1], b = way[i], long = Math.hypot(b.x - a.x, b.z - a.z), key = `${a.x} ${a.z} ${b.x} ${b.z}`
@@ -106,7 +108,7 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
 
   // --- roofs in the haze behind the first rows ---
   const far = ['#9a6a64', '#a5746a', '#8f625f']
-  for (const [i, [x, z, yaw]] of ([[-34, -84, 0.6], [-18, -92, 0.2], [2, -94, 0], [20, -91, -0.2], [30, -72, -1.6], [31, -50, -1.5], [30, -28, -1.6], [30, -8, -1.7], [-30, -62, 1.5], [-29, -42, 1.6], [-44, -17, 1.6], [-26, 12, Math.PI], [-8, 16, 3], [10, 15, 3.2], [26, 13, 3.3]] as const).entries()) {
+  for (const [i, [x, z, yaw]] of ([[-34, -88, 0.6], [-18, -92, 0.2], [2, -94, 0], [20, -91, -0.2], [46, -74, -1.6], [47, -50, -1.5], [46, -28, -1.6], [46, -8, -1.7], [-46, -62, 1.5], [-45, -42, 1.6], [-46, -17, 1.6], [-26, 12, Math.PI], [-8, 16, 3], [10, 15, 3.2], [26, 13, 3.3]] as const).entries()) {
     put(() => cottage(7.5, 7, far[i % 3], '#7d4a50', '#5d4048', '#7a5450', '#ffcf82'), x, 0, z, yaw, 1.7 + i % 3 * 0.25)
     yield
   }
