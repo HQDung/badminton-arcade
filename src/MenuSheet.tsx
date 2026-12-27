@@ -119,7 +119,7 @@ export function MenuSheet(p: MenuSheetProps) {
         <span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span>
       ) : undefined)}
       backLabel={text.menu.back} closeLabel={p.tabs ? text.settings.close : text.menu.back}
-      placement="center" className="menu-sheet gta-pause-sheet"
+      placement="center" className={p.tabs && p.tab === 'city' ? 'menu-sheet gta-pause-sheet city-atlas-open' : 'menu-sheet gta-pause-sheet'}
       footer={p.tabs && (
         <>
           {canResume && roomLive && (

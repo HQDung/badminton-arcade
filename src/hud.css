@@ -934,6 +934,9 @@
 .arcade .sheet :is(.mode-tile, .city-map-pin):not(:disabled):active { background: var(--m-fill); }
 
 /* The map. */
+.arcade .sheet.menu-sheet.city-atlas-open { width: min(100%, 1080px); }
+.arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 110dvh - 110px)); }
+.arcade .sheet.city-atlas-open .sheet-scroll { padding-inline: clamp(8px, 2vw, 24px); }
 .arcade .sheet .city-map { gap: 24px; }
 .arcade .sheet .city-atlas { flex-direction: column; background: none; }
 .arcade .sheet .city-atlas-sheet { width: 100%; border-radius: 32px; }

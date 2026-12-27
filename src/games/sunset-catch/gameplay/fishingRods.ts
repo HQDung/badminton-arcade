@@ -1,9 +1,10 @@
 import { rewardStages, stageNumber } from '../modes/pond/adventure'
 
-export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine', 'Pirate Cannon', 'Seagull Squadron'] as const
-export const rodCells = [6, 7, 8, 9, 10, 11, 25, 26] as const
+export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine', 'Pirate Cannon', 'Seagull Squadron', 'Hover Carpet'] as const
+export const rodCells = [6, 7, 8, 9, 10, 11, 25, 26, 39] as const
 // Distinct boss milestones (30 across 120 stages). Star upgrades never count twice.
-export const rodRequirements = [0, 1, 5, 8, 12, 15, 20, 25] as const
+// Hover Carpet (8) sits at 22 reward stages, between Pirate Cannon (20) and Seagull Squadron (25).
+export const rodRequirements = [0, 1, 5, 8, 12, 15, 20, 25, 22] as const
 
 type RodPassiveMeta = {
   readonly id: number
@@ -52,6 +53,11 @@ const rodPassives: readonly RodPassiveMeta[] = [
     en: { name: 'Seagull Squadron', short: 'Gulls', role: 'Rescue Dive', summary: 'U-turn scoop on miss (80% pts) · No line' },
     vi: { name: 'Seagull Squadron', short: 'Hải âu', role: 'Quắp bù', summary: 'Hụt ngoặt U vớt 1 cá (80% điểm) · Không dây' },
   },
+  {
+    id: 8,
+    en: { name: 'Hover Carpet', short: 'Carpet', role: 'Aim Hold', summary: 'Hold aim up to 1s to lock direction · Release to dive' },
+    vi: { name: 'Hover Carpet', short: 'Thảm bay', role: 'Giữ hướng', summary: 'Giữ để khóa hướng tối đa 1 giây · Nhả để lao xuống' },
+  },
 ] as const
 
 export function rodPassiveInfo(rodId: number, lang: 'en' | 'vi' = 'en') {
@@ -71,8 +77,27 @@ export function gear(count: number, skin = 0) {
 }
 export type Gear = ReturnType<typeof gear>
 
+// Requirements are not sorted by rod id: pick the closest milestone above the count.
+export function nextRodIndex(count: number) {
+  let best = -1
+  let needed = Infinity
+  for (let i = 0; i < rodRequirements.length; i++) {
+    const req = rodRequirements[i]
+    if (req > count && req < needed) {
+      needed = req
+      best = i
+    }
+  }
+  return best
+}
+
+// Grids show rods in unlock order while keeping each rod's own id (saves store ids).
+export function rodUnlockOrder() {
+  return rods.map((_, i) => i).sort((a, b) => rodRequirements[a] - rodRequirements[b] || a - b)
+}
+
 export function nextRod(pond: readonly number[], count: number, lang: 'en' | 'vi' = 'en') {
-  const i = rodRequirements.findIndex(n => n > count)
+  const i = nextRodIndex(count)
   if (i < 0) return lang === 'vi' ? 'Đã mở toàn bộ cần Phiêu lưu' : 'All Adventure styles unlocked'
   const needed = rodRequirements[i]
   const remaining = rewardStages.filter(id => !pond[id - 1])

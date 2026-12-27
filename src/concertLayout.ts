@@ -1,9 +1,9 @@
 import type { Rect } from './walkmap'
 
-// Lot 14 (column B, row N2 in cityPlan.ts): reserved for the T-shaped concert
-// stage, facing south toward the lane. Local +Z is the catwalk; rotated 180°
+// Floating concert platform off the club plaza, facing the bridge. Local +Z is the catwalk; rotated 180°
 // so the catwalk points south toward the crowd.
-export const concertStageLot: Rect = { x0: -102.6, x1: -74.6, z0: 55.2, z1: 71.4 }
+export const concertStageLot: Rect = { x0: -14, x1: 14, z0: 47, z1: 63.2 }
+export const concertBridge: Rect = { x0: -2.2, x1: 2.2, z0: 38.7, z1: concertStageLot.z0 + 0.15 }
 // The stage wants ×1.5 on every axis. Its model is ~12.7 m wide and ~9.8 m deep
 // before scaling, so 1.5× would spill out of the 28 m × 16.2 m lot. Height keeps
 // the full ×1.5; width and depth grow as far as the lot allows while keeping a
@@ -88,7 +88,7 @@ function member(x: number, z: number, seed: number, row: number, spread: number)
 }
 const side = [-1, 1] as const
 // Crowd in front of the catwalk tip (leaving the centre aisle open), along both
-// wings beside the catwalk, and beside the main deck: all inside Lot 14, clear
+// wings beside the catwalk, and beside the main deck: all on the platform, clear
 // of the stage solids and of the walkable lane.
 const frontRows = [concertStageLot.z0 + 0.75, concertStageLot.z0 + 1.6]
 const frontOffsets = [3.3, 4.5, 5.7, 6.9, 8.1, 9.3, 10.5, 11.7]

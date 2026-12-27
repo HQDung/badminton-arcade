@@ -38,7 +38,8 @@ def pack(source: Path, output: Path, spec=None, forma=None):
             packed_positions.append(position)
             packed_normals.append(normal)
         remap.append(unique[key])
-    assert len(packed_positions) < 65536
+    assert len(packed_positions) < 4294967296
+    wide = len(packed_positions) > 65535
 
     model['accessors'], model['bufferViews'] = [], []
     data = bytearray()
@@ -60,11 +61,25 @@ def pack(source: Path, output: Path, spec=None, forma=None):
     position_id = write(packed_positions, '<3f', 5126, 'VEC3',
                         {'min': list(map(min, axes)), 'max': list(map(max, axes))})
     normal_id = write(packed_normals, '<3f', 5126, 'VEC3')
+    # Materials that share a name are drawn as one primitive, using the first colour of that name.
+    merged = {}
+    order = []
     for primitive in primitives:
         assert primitive['attributes'] == attributes and primitive['mode'] == 4
-        indices = [(remap[index],) for index, in read(primitive['indices'], '<I', 5125, 'SCALAR')]
-        primitive['indices'] = write(indices, '<H', 5123, 'SCALAR')
-        primitive['attributes'] = {'POSITION': position_id, 'NORMAL': normal_id}
+        name = model['materials'][primitive['material']]['name']
+        entry = merged.get(name)
+        if entry is None:
+            entry = {'material': primitive['material'], 'indices': []}
+            merged[name] = entry
+            order.append(entry)
+        for index, in read(primitive['indices'], '<I', 5125, 'SCALAR'):
+            entry['indices'].append((remap[index],))
+    model['meshes'][0]['primitives'] = []
+    for entry in order:
+        indices = entry['indices']
+        idx_id = write(indices, '<I' if wide else '<H', 5125 if wide else 5123, 'SCALAR')
+        model['meshes'][0]['primitives'].append({'attributes': {'POSITION': position_id, 'NORMAL': normal_id},
+                                                 'indices': idx_id, 'material': entry['material'], 'mode': 4})
     model['buffers'] = [{'byteLength': len(data)}]
     if forma:
         model['asset']['extras'] = {'formaSha256': hashlib.sha256(forma.read_bytes()).hexdigest(),

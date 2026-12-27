@@ -2,13 +2,14 @@ import { previewRod } from '../rendering/art/rodArt.hot'
 import { rewardStages, stageNumber } from '../modes/pond/adventure'
 import { fishingCopy, type Locale } from '../i18n/fishingI18n'
 import { useEffect, useRef, useState } from 'react'
-import { nextRod, rodUnlockStage, rods, rodCells, rodPassiveInfo, rodRequirements, type Gear } from '../gameplay/fishingRods'
+import { gearAtlasRows } from '../rendering/gearAtlas'
+import { nextRod, nextRodIndex, rodUnlockOrder, rodUnlockStage, rods, rodCells, rodPassiveInfo, rodRequirements, type Gear } from '../gameplay/fishingRods'
 
 export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: string, fallback: string }) {
   return <i aria-hidden="true" className="gear-icon"
     style={atlas ? {
       backgroundImage: 'url(' + atlas + ')',
-      backgroundPosition: (i % 4 * 100 / 3) + '% ' + Math.floor(i / 4) * 100 / 9 + '%',
+      backgroundPosition: (i % 4 * 100 / 3) + '% ' + Math.floor(i / 4) * 100 / (gearAtlasRows - 1) + '%',
       ...(i === 26 ? { transform: 'translateX(11.7%)' } : {}),
     } : {}}>
     {!atlas && fallback}
@@ -24,7 +25,7 @@ export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, 
   const [skin, choose] = useState(initialSkin ?? equipped.rodId)
   const canvas = useRef<HTMLCanvasElement>(null)
   const activeInfo = rodPassiveInfo(skin, locale)
-  const nextIdx = rodRequirements.findIndex(req => equipped.count < req)
+  const nextIdx = nextRodIndex(equipped.count)
   const nextStage = nextIdx >= 0 ? rodUnlockStage(badges, equipped.count, nextIdx) : 0
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -55,12 +56,13 @@ export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, 
     </header>
     <div className="rod-display">
       {image ? <canvas width="600" height="416" ref={canvas} aria-label={rods[skin]}/> :
-        <span aria-hidden="true" style={{ fontSize: 64 }}>{['🎣', '🏗️', '🖐️', '🐸', '🛸', '🕹️', '💣', '🕊️'][skin]}</span>}
+        <span aria-hidden="true" style={{ fontSize: 64 }}>{['🎣', '🏗️', '🖐️', '🐸', '🛸', '🕹️', '💣', '🕊️'][skin] ?? rods[skin][0]}</span>}
       <strong>{rods[skin]}</strong>
       <span className="rod-passive-role">{activeInfo.role}</span>
       <small className="rod-passive-summary">{activeInfo.summary}</small>
     </div>
-    <div className="rod-grid">{rods.map((name, i) => {
+    <div className="rod-grid">{rodUnlockOrder().map(i => {
+      const name = rods[i]
       const unlocked = equipped.count >= rodRequirements[i]
       const unlockStage = i > 0 ? rodUnlockStage(badges, equipped.count, i) : 1
       const info = rodPassiveInfo(i, locale)

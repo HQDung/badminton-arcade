@@ -12,16 +12,16 @@
   "bounds": {
     "min": [
       -1.8125,
-      -37.43754959106445,
-      -0.9643481373786926
+      -41.22961044,
+      -0.96434814
     ],
     "max": [
-      13.845419883728027,
-      1.565000057220459,
-      1.1774221658706665
+      13.84541988,
+      1.56500006,
+      1.17742217
     ]
   },
-  "triangles": 38478,
+  "triangles": 41924,
   "cells": [
     "extraTime",
     "shield",
@@ -60,7 +60,13 @@
     "Seagull dive",
     "",
     "Pirate Cannon Barrel",
-    "Pirate Cannon Mount"
+    "Pirate Cannon Mount",
+    "",
+    "Hover Carpet",
+    "Carpet Flat",
+    "Carpet Scoop",
+    "Carpet Roll",
+    "Flying Fringe"
   ],
   "materials": [
     {
@@ -722,6 +728,36 @@
       ],
       "metallic": 0,
       "roughness": 0.8
+    },
+    {
+      "name": "carpetBlue",
+      "color": [
+        0.018,
+        0.045,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "carpetIndigo",
+      "color": [
+        0.065,
+        0.012,
+        0.16
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "carpetWine",
+      "color": [
+        0.29,
+        0.012,
+        0.038
+      ],
+      "metallic": 0,
+      "roughness": 0.8
     }
   ],
   "anchors": {
@@ -744,10 +780,10 @@
     }
   ],
   "reservedEffectCells": [
-    28,
-    29,
-    30,
-    31
+    44,
+    45,
+    46,
+    47
   ],
   "machineAnchors": {
     "pirateCannon": {
@@ -829,6 +865,57 @@
       "wandWidthPx": "4-5",
       "jointSeparation": {
         "wingsFilter": "cells [32,33,34] approved from v2, legs fixed at (55,94)/(73,94)"
+      }
+    },
+    "hoverCarpet": {
+      "cell": 39,
+      "poolCell": 39,
+      "flatCell": 40,
+      "scoopCell": 41,
+      "rollCell": 42,
+      "fringeCell": 43,
+      "size": 128,
+      "head": 46,
+      "seated": false,
+      "tilt": 0,
+      "tipX": 1.55,
+      "tipZ": 0.5,
+      "originY": 52,
+      "gripX": 232,
+      "shoreWidthPx": 105,
+      "diveWidthPx": 46,
+      "diamondShadowGapPx": [
+        8,
+        14
+      ],
+      "fringeLengthPx": 18,
+      "angler": "standard V7 angler stands on shore; carpet flies solo; no rod; no hanging line",
+      "layerOrder": [
+        "inkRim",
+        "navyUnderside",
+        "carpetBlue",
+        "carpetIndigo",
+        "goldBorder",
+        "carpetWineCorners",
+        "goldLampAndSwirls",
+        "fringes"
+      ],
+      "palette": [
+        "carpetBlue",
+        "carpetIndigo",
+        "carpetWine",
+        "gold",
+        "cream",
+        "ink",
+        "navy"
+      ],
+      "centerMotif": "solid golden genie lamp (~30px wide, spout +X right) + two symmetric swirls + wine corner triangles",
+      "cells": {
+        "39": "Hover Carpet icon (3/4, right nose lifted, mid sag, 4 golden tassels)",
+        "40": "Carpet Flat / Wave (~96x48px, anchor (64,64), S-wave ±7px ends, tassels attached at runtime via cell 43)",
+        "41": "Carpet Scoop (deep U ~22px, higher rear edge, lower front edge)",
+        "42": "Carpet Roll (1.25 turns exposing dark inner core + trailing curled tail)",
+        "43": "Flying Fringe (single golden tassel ~18x10 ratio, cream collar, 3 flared tufts, knot anchored at neck)"
       }
     }
   },
