@@ -1,6 +1,6 @@
 import { createAudioCore } from './audioEngine'
 import { createFishingPlayer, type AudioTimbre, type FishingSound } from './games/sunset-catch'
-import type { GhostSound } from './cemeteryGhosts'
+import type { GhostSound } from './games/cemetery/gameplay/cemeteryGhosts'
 import type { SafariSound } from './safariSim'
 
 export type { FishingSound }

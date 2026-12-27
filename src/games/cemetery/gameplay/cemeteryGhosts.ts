@@ -3,7 +3,7 @@
 // no score, no goal and no ending. Poses live in ./cemeteryGhosts.hot.
 import { cemeteryGateCrossed } from './cemetery'
 import { APPEAR, FOLLOW, LEAVE, restPose, restVisitor, type GhostPose, type VisitorPose } from './cemeteryGhosts.hot'
-import { cemeteryLand, cemeteryStopZone } from './walkmap'
+import { cemeteryLand, cemeteryStopZone } from '../../../walkmap'
 
 export type GhostSound = 'sting' | 'heart' | 'creak' | 'mumble' | 'giggle' | 'drip' | 'knock' | 'call' | 'rustle'
   | 'snuff' | 'flame' | 'bell' | 'clink' | 'wipe' | 'splash'
@@ -167,4 +167,3 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
     },
   }
 }
-export type Ghosts = ReturnType<typeof makeGhosts>

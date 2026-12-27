@@ -1,7 +1,7 @@
 // The six ghosts as soft-edged blocks, in metres at rest: feet at y = 0, front
 // toward +z. One layout for the Forma sources in assets/cemetery and for the
 // stand-ins used until a GLB arrives. Pure data: no Babylon or DOM imports.
-import type { GhostId } from './cemeteryGhosts'
+import type { GhostId } from '../gameplay/cemeteryGhosts'
 
 // Each part moves with its group; a group's pivot is where it turns or grows.
 export const ghostGroups = [

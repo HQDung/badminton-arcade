@@ -2,7 +2,7 @@
 // front toward +z. Each has a silhouette of its own, so even as a black shape
 // none is taken for another. One layout for the Forma sources in
 // assets/cemetery, the stand-ins and the book. No Babylon or DOM imports.
-import type { SpiritId } from './cemeterySpirits'
+import type { SpiritId } from '../gameplay/cemeterySpirits'
 
 export const spiritGroups = ['body', 'arms', 'head'] as const
 export type SpiritGroup = (typeof spiritGroups)[number]

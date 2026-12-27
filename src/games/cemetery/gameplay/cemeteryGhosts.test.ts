@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { APPEAR, FOLLOW, poseGhost } from './cemeteryGhosts.hot'
 import { blankPose, blankVisitor, ghostCast, ghostIds, makeGhosts, paradeSeconds, visitLength, type GhostEvent } from './cemeteryGhosts'
-import { cemeteryGateX, cemeteryLand } from './walkmap'
+import { cemeteryGateX, cemeteryLand } from '../../../walkmap'
 
 const inside = { x: cemeteryGateX, z: cemeteryLand.z1 - 6 }
 

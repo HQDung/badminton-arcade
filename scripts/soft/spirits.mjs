@@ -1,8 +1,8 @@
 // The cemetery's spirits and little ghosts: square, joined figures (docs/LOOK.md, People) with what they carry in its real shape: node scripts/soft/spirits.mjs [name ...]
-// Sizes, joints, moving groups and colour names are those of src/cemeterySpiritParts.ts and src/cemeteryGhostParts.ts.
+// Sizes, joints, moving groups and colour names are those of src/games/cemetery/rendering/cemeterySpiritParts.ts and src/games/cemetery/rendering/cemeteryGhostParts.ts.
 // Every surface is named "<group> <colour>", the groups stand 2.5 m apart along x, and all of them face +z.
-import { spiritGroups, spiritModels } from '../../src/cemeterySpiritParts.ts'
-import { ghostGroups, ghostModels } from '../../src/cemeteryGhostParts.ts'
+import { spiritGroups, spiritModels } from '../../src/games/cemetery/rendering/cemeterySpiritParts.ts'
+import { ghostGroups, ghostModels } from '../../src/games/cemetery/rendering/cemeteryGhostParts.ts'
 import { eggData, loftData, placed, ringData, turnedData } from '../../src/roundShapes.ts'
 import * as squared from '../../src/squareShapes.ts'
 import { across, block, cuts, solid } from '../../src/blockShapes.ts'

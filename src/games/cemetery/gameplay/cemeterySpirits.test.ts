@@ -1,7 +1,7 @@
-import { cemeteryGateX } from './walkmap'
+import { cemeteryGateX } from '../../../walkmap'
 import { describe, expect, it } from 'vitest'
 import { EMERGE, LEAVING, makeSpirits, spiritCast, spiritIds, spiritTricks, TRICK, type SpiritEvent, type SpiritId } from './cemeterySpirits'
-import { cemeteryPond, cemeteryStopZone } from './walkmap'
+import { cemeteryPond, cemeteryStopZone } from '../../../walkmap'
 
 function game() {
   const events: SpiritEvent[] = []

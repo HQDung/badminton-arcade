@@ -1,7 +1,7 @@
 // Pure rules for the cemetery's air: how the mist parts, how the gloom settles
 // over the bridge and when the visitor steps through the gate. No Babylon or
 // DOM imports. The ghosts themselves live in ./cemeteryGhosts.
-import { cemeteryBridge, cemeteryGateHalf, cemeteryGateX, cemeteryLand, cemeteryZone } from './walkmap'
+import { cemeteryBridge, cemeteryGateHalf, cemeteryGateX, cemeteryLand, cemeteryZone } from '../../../walkmap'
 
 // How much of a mist bank is drawn at `distance` metres: nothing within
 // `near`, all of it beyond `far`, a smooth ramp between. The fade is what

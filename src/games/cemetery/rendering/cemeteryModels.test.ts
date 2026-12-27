@@ -10,10 +10,10 @@ vi.mock('@babylonjs/core/Loading/sceneLoader', () => ({
 }))
 
 import { ghostModels } from './cemeteryGhostParts'
-import { ghostIds } from './cemeteryGhosts'
-import { cemeteryModelNames, cemeteryModelUrls, loadCemeteryModel } from './cemeteryModels'
+import { ghostIds } from '../gameplay/cemeteryGhosts'
+import { cemeteryModelUrls, loadCemeteryModel } from './cemeteryModels'
 
-const assets = fileURLToPath(new URL('./assets/cemetery/', import.meta.url))
+const assets = fileURLToPath(new URL('../../../assets/cemetery/', import.meta.url))
 
 function glbJson(path: string) {
   const bytes = readFileSync(path)
@@ -23,9 +23,8 @@ function glbJson(path: string) {
 
 describe('cemetery ghost models', () => {
   it('ships an editable source, a model spec and an exported GLB for every ghost', () => {
-    expect(cemeteryModelNames).toEqual(ghostIds)
     expect(Object.keys(ghostModels)).toEqual([...ghostIds])
-    for (const name of cemeteryModelNames) {
+    for (const name of ghostIds) {
       for (const file of [`forma/${name}.forma`, `${name}.json`, `${name}.glb`]) {
         expect(existsSync(join(assets, file)), `${name}: ${file}`).toBe(true)
       }
@@ -34,7 +33,7 @@ describe('cemetery ghost models', () => {
   })
 
   it('names every GLB material after the moving group and colour of the layout', () => {
-    for (const name of cemeteryModelNames) {
+    for (const name of ghostIds) {
       const layout = [...new Set(ghostModels[name].parts.map((part) => `${part[0]} ${part[1]}`))].sort()
       const model = glbJson(join(assets, `${name}.glb`))
       expect(model.materials.map((m: { name: string }) => m.name).sort(), name).toEqual(layout)
