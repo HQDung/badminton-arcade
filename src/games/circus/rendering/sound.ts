@@ -1,6 +1,7 @@
-// What one hears in the tent, made with the game's own sound engine: murmur, clapping in time, drum roll, cheers.
+// What one hears in the tent, made with the game's own sound engine: each night's tune and voice, murmur, clapping in time, drum roll, cheers.
 import { createAudioCore } from '../../../audioEngine'
 import type { ActId } from '../save/circusSave'
+import { notes, tunes, voices, type Note } from './music'
 import { clapsPerSecond, type Mood } from './stage.hot'
 
 export type Sound = {
@@ -13,6 +14,9 @@ export type Sound = {
   /** One beat of the drum that counts a player in. */ count(): void
   gasp(): void
   tumble(act: ActId): void
+  /** Which night is on the rack or in the ring, and whether its tune plays; a new night is greeted with its voice. */ night(index: number, music: boolean): void
+  /** The voice of the night: an act of it begins. */ greet(): void
+  /** One of the panda's drums is struck. */ strike(side: number): void
   /** A bell for each star. */ star(index: number): void
   /** `beat` is the crowd's own clock, so that hands and sound meet. */ step(seconds: number, beat: number): void
 }
@@ -25,6 +29,10 @@ export function makeSound(): Sound {
   let mood: Mood = 'watch', since = 0, nextMurmur = 0, nextRoll = 0, nextCheer = 0, claps = -1
   const now = () => core.getContext()?.currentTime ?? 0
   const drum = (at: number, volume: number) => { core.layer('tone', at, 0.5, 118, 46, volume); core.layer('noise', at, 0.16, 210, 90, volume * 0.7) }
+  // The tune keeps its own clock, so that it goes on where it was after a silence.
+  let night = -1, playing = false, clock = 0, written = 0
+  const sing = (note: Note, at: number) => core.layer(note.clip, at, note.long, note.from, note.to, note.loud, note.attack)
+  const greet = () => { const at = now(); for (const note of voices[night] ?? []) sing(note, at + 0.05 + note.at) }
 
   return {
     unlock: core.unlock,
@@ -46,6 +54,20 @@ export function makeSound(): Sound {
       const at = now(), note = 330 * 2 ** ((step % 8) / 12)
       core.layer('tone', at, 0.16, note * 2, note, 0.16, 0.003)
       core.layer('noise', at, 0.05, 1500, 700, 0.07, 0.002)
+    },
+    night(index, music) {
+      playing = music
+      if (index === night) return
+      const first = night < 0
+      night = index
+      clock = written = 0
+      if (!first) greet()
+    },
+    greet,
+    strike(side) {
+      const at = now(), deep = side ? 190 : 120
+      core.layer('tone', at, 0.34, deep, deep * 0.45, 0.34, 0.003)
+      core.layer('noise', at, 0.09, deep * 6, deep * 2, 0.18, 0.002)
     },
     count() { drum(now(), 0.5) },
     gasp() {
@@ -208,6 +230,14 @@ export function makeSound(): Sound {
       const at = now()
       if (!at) return
       since += seconds
+      clock += seconds
+      // The tune makes way for the drum roll and for the horns.
+      const tune = tunes[night]
+      if (tune && playing && mood !== 'hush' && mood !== 'burst') {
+        const from = Math.max(written, clock - seconds)
+        for (const note of notes(tune, from, clock + ahead)) sing(note, at + Math.max(0, note.at - clock))
+        written = Math.max(from, clock + ahead)
+      }
       if (mood === 'watch' && since >= nextMurmur) {
         nextMurmur = since + 0.8
         core.layer('noise', at, 1.5, 480 + Math.random() * 120, 420, 0.03, 0.5)
