@@ -492,7 +492,7 @@ export const costumes: Record<ActId, Costume> = {
 }
 
 /** Hair that would stand out through a hat is worn flat under it. */
-const underHat: Record<string, string> = { spiky: 'short', 'short-curly': 'short', 'long-curly': 'long', bun: 'ponytail' }
+const underHat: Record<string, string> = { original: 'short', spiky: 'short', 'short-curly': 'short', 'long-curly': 'long', bun: 'ponytail' }
 
 /** This person in the clothes of an act: the face, hair, skin and build stay their own. Stage clothes have their own colours, outside the wardrobe's palette. */
 export function inCostume(look: Appearance, id: ActId): Appearance {

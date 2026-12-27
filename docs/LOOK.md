@@ -103,6 +103,7 @@ the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scener
 - **Style pictures are photographs of the real pieces** (`scripts/model-pictures/styles.html`), never drawn pixel icons. Retake the sheet when a piece changes.
 - **Legs move whole.** Each leg is its own block that turns at the hip, with its round top hidden inside the hips. Never blend trouser skin between hips and leg: a long step pulls it into a wedge. Check every figure in its widest stroke and step, not only standing.
 - **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
+- **The character studio changes only what was chosen.** The club player is made of `original` pieces (shirt, trousers, shoes, hair, headband, eyes, brows, mouth), each a mesh of its own in `tun.glb`. A choice replaces its own piece and nothing else; a new colour repaints the club player's piece and keeps its shape (`src/fittedAppearance.ts`). A new piece of the model needs its own mesh in `scripts/build-tun.mjs`.
 - **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.
 - A stand-in shown until a model file arrives is square as well.
 

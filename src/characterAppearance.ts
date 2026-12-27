@@ -3,16 +3,16 @@ import { actIds, type ActId } from './games/circus/save/circusSave.ts'
 export const appearanceKey = 'badminton-arcade.character.v1'
 
 export const styles = {
-  eyes: ['Classic', 'Bright', 'Wide', 'Sleepy', 'Wink', 'Happy'],
-  mouth: ['Smile', 'Neutral', 'Grin', 'Open', 'Smirk'],
-  eyebrows: ['Straight', 'Arched', 'Angled', 'Soft'],
-  hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly', 'Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'],
-  top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear', 'Puff Sleeve', 'Off Shoulder', 'Camisole', 'Sailor Blouse', 'Bow Blouse', 'Cropped Cardigan', 'Peplum Top', 'Halter Top', 'Cute Sweater'],
-  bottom: ['Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt', 'Cargo Pants', 'Flared Trousers', 'Leggings'],
-  shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats', 'Boots', 'Heels'],
+  eyes: ['Original', 'Classic', 'Bright', 'Wide', 'Sleepy', 'Wink', 'Happy'],
+  mouth: ['Original', 'Smile', 'Neutral', 'Grin', 'Open', 'Smirk'],
+  eyebrows: ['Original', 'Straight', 'Arched', 'Angled', 'Soft'],
+  hair: ['Original', 'Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly', 'Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'],
+  top: ['Original', 'Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear', 'Puff Sleeve', 'Off Shoulder', 'Camisole', 'Sailor Blouse', 'Bow Blouse', 'Cropped Cardigan', 'Peplum Top', 'Halter Top', 'Cute Sweater'],
+  bottom: ['Original', 'Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt', 'Cargo Pants', 'Flared Trousers', 'Leggings'],
+  shoes: ['Original', 'Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats', 'Boots', 'Heels'],
   dress: ['None', 'Casual Dress', 'Summer Dress', 'Elegant Dress', 'Sports Dress'],
   eyewear: ['None', 'Glasses', 'Sunglasses'],
-  headwear: ['None', 'Cap', 'Sports Headband', 'Headphones'],
+  headwear: ['None', 'Original', 'Cap', 'Sports Headband', 'Headphones'],
   hairAccessory: ['None', 'Ribbon', 'Hair Clip', 'Earrings'],
 } as const
 
@@ -103,11 +103,12 @@ export function availableStyles(field: StyleField, gender: Gender): readonly str
 
 export function changeGender(appearance: Appearance, gender: Gender): Appearance {
   if (appearance.gender === gender) return appearance
-  const next = { ...appearance, original: false, gender }
+  // The face of the club player stays; only clothes and hair that do not fit are changed.
+  const next = { ...customLook(appearance), gender }
   for (const field of clothingFields) {
     if (appearance.original || !allowsStyle(next[field], gender)) next[field] = genderOutfits[gender][field]
   }
-  next.hair = compatibleHair(next.hair, gender)
+  next.hair = compatibleHair(appearance.original ? undefined : next.hair, gender)
   if (gender === 'male') next.dress = 'none'
   return clearIncompatibleHairAccessory(next)
 }
@@ -133,12 +134,23 @@ export const defaults: Appearance = Object.freeze({
   freckles: false, moustache: false, beard: false, backpack: false,
 })
 
-/** The club player in wardrobe pieces: the first change keeps the look one started from. */
-const clubLook: Partial<Appearance> = {
-  top: 'plain-tee', bottom: 'trousers', shoes: 'sneakers', headwear: 'sports-headband', mouth: 'open',
-  skin: '#f8bc95', hairColor: '#674137', topColor: '#507d75', trimColor: '#c45054', bottomColor: '#212b45', shoeColor: '#eee3cd',
-}
+/** The club player as separate choices: each `original` piece is its own, so changing one thing leaves the rest. */
+export const clubLook = {
+  eyes: 'original', mouth: 'original', eyebrows: 'original', hair: 'original', top: 'original', bottom: 'original', shoes: 'original', headwear: 'original',
+  skin: '#f8bc95', hairColor: '#674137', eyeColor: '#36252d', topColor: '#507d75', trimColor: '#c45054', bottomColor: '#212b45', shoeColor: '#eee3cd',
+} as const
 export const customLook = (appearance: Appearance): Appearance => appearance.original ? { ...appearance, ...clubLook, original: false } : appearance
+
+/** The nearest wardrobe pieces, for a body that has none of the club player's own. */
+export function plainLook(a: Appearance): Appearance {
+  const plain = { eyes: 'classic', mouth: 'open', eyebrows: 'straight', hair: 'short', top: 'plain-tee', bottom: 'trousers', shoes: 'sneakers', headwear: 'sports-headband' } as const
+  const next = { ...a }
+  for (const field of Object.keys(plain) as (keyof typeof plain)[]) if (next[field] === 'original') next[field] = plain[field]
+  return next
+}
+
+/** Still in the club shirt: races keep their own colour for it. */
+export const wearsClubShirt = (a: Appearance) => a.original || (a.dress === 'none' && a.top === 'original' && a.topColor === clubLook.topColor)
 
 const worn: ReadonlySet<string> = new Set(['top', 'bottom', 'shoes', 'dress', 'headwear', 'hairAccessory', 'backpack', 'topColor', 'trimColor', 'bottomColor', 'shoeColor', 'dressColor', 'dressTrimColor'])
 /** Puts a costume on, or takes it off again. */

@@ -36,6 +36,8 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   text: Copy
 }) {
   const [draft, setDraft] = useState(saved)
+  // The club player is shown as the choices it is made of.
+  const shown = customLook(draft)
   const [devicesOpen, setDevicesOpen] = useState(false)
   const [name, setName] = useState(() => {
     try { return profileName(localStorage.getItem(playerNameKey) ?? '') ?? '' }
@@ -93,9 +95,9 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   }
 
   function optionsFor(field: StyleField) {
-    const options = availableStyles(field, draft.gender)
+    const options = availableStyles(field, shown.gender)
     return field === 'hairAccessory'
-      ? options.filter(label => allowsHairAccessory(styleId(label), draft))
+      ? options.filter(label => allowsHairAccessory(styleId(label), shown))
       : options
   }
 
@@ -104,7 +106,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
       <div className="studio-choices">
         {optionsFor(field).map(name => {
           const id = styleId(name)
-          return <button className="studio-style" type="button" key={id} aria-pressed={draft[field] === id}
+          return <button className="studio-style" type="button" key={id} aria-pressed={shown[field] === id}
             onClick={() => {
               if ((field === 'top' || field === 'bottom') && draft.dress !== 'none') {
                 setDraft(current => selectClothingStyle(current, field, id))
@@ -123,7 +125,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     return <Group label={label}>
       <div className="studio-swatches">
         {colorPalettes[field].map(([name, hex]) => <button type="button" key={hex} title={name} aria-label={name}
-          aria-pressed={draft[field] === hex} onClick={() => edit(field, hex)}>
+          aria-pressed={shown[field] === hex} onClick={() => edit(field, hex)}>
           <span style={{ backgroundColor: hex }} />
         </button>)}
       </div>
@@ -131,7 +133,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   }
 
   function toggle(field: ToggleField, label: string) {
-    return <button type="button" aria-pressed={draft[field]} onClick={() => edit(field, !draft[field])}>{label}</button>
+    return <button type="button" aria-pressed={shown[field]} onClick={() => edit(field, !shown[field])}>{label}</button>
   }
 
   function startDrag(event: PointerEvent<HTMLCanvasElement>) {
@@ -176,7 +178,9 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
         ? <p className="studio-park-disclosure">{text.parkOnline.disclosure}</p>
         : <button type="button" aria-expanded={devicesOpen} onClick={() => setDevicesOpen(value => !value)}>{text.arcadeCloud.devices}</button>}
     </div>
-    {devicesOpen ? <DevicePanel text={text.arcadeCloud} initialCode="" /> : <div className="studio-body">
+    {devicesOpen && <DevicePanel text={text.arcadeCloud} initialCode="" />}
+    {/* Hidden, not removed: the preview stays on its canvas. */}
+    <div className="studio-body" hidden={devicesOpen}>
       <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
         {categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
@@ -230,10 +234,10 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
           </div></Group>
         </>}
         {category === 'Skin' && swatches('skin', text.studio.skinTone)}
-        {category === 'Hair' && <>{style('hair', text.studio.style)}{draft.hair !== 'bald' && swatches('hairColor', text.studio.hairColor)}</>}
+        {category === 'Hair' && <>{style('hair', text.studio.style)}{shown.hair !== 'bald' && swatches('hairColor', text.studio.hairColor)}</>}
         {category === 'Top' && <>
           {style('top', text.studio.style)}{swatches('topColor', text.studio.primaryColor)}
-          {draft.top !== 'plain-tee' && swatches('trimColor', text.studio.accentColor)}
+          {shown.top !== 'plain-tee' && swatches('trimColor', text.studio.accentColor)}
         </>}
         {category === 'Bottom' && <>{style('bottom', text.studio.style)}{swatches('bottomColor', text.studio.color)}</>}
         {category === 'Shoes' && <>{style('shoes', text.studio.style)}{swatches('shoeColor', text.studio.color)}</>}
@@ -252,7 +256,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
             onClick={() => setDraft(current => wearCostume(current, id))}>{text.circus.acts[id]}</button>)}
         </div></Group>}
       </section>
-    </div>}
+    </div>
 
     <footer className="studio-footer">
       <div>
