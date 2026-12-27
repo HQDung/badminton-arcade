@@ -973,7 +973,20 @@
 .arcade .sheet .city-stamps-icon .ui-icon { width: 36px; height: 36px; }
 .arcade .sheet .city-stamps-label strong { font: 600 20px/1.15 var(--w-font); }
 .arcade .sheet :is(.city-stamps-tally, .city-stamps-link b) { color: #fff; font: 700 18px/1 var(--w-font); }
-.arcade .sheet .city-map > .city-stamps-entry { margin-top: -8px; }
+
+/* Play: the games on the map in three columns; the court page lies as rows. */
+.arcade .sheet .menu-play { display: grid; gap: 16px; }
+.arcade .sheet .menu-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
+.arcade .sheet .menu-games button { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 96px; padding: 0; border: 0; border-radius: 24px; background: none; color: #fff; font: 700 16px/1.1 var(--w-font); }
+.arcade .sheet .menu-games img { width: 76px; height: 68px; object-fit: contain; }
+.arcade .sheet .menu-games button:active { background: var(--m-fill); }
+.arcade .sheet .setting-list button > span > small { display: block; margin-top: 4px; color: var(--m-ink-2); font: 600 14px/1.2 var(--w-font); }
+.arcade .sheet .setting-list button > .ui-icon { flex: none; width: 24px; height: 24px; }
+.arcade .sheet .court-mode[data-rows] .mode-tiles { grid-template-columns: 1fr; gap: 0; margin-top: 16px; }
+.arcade .sheet .court-mode[data-rows] .mode-tile { display: flex; align-items: center; align-content: center; background: none; justify-content: flex-start; gap: 16px; min-height: 64px; padding: 0; border-radius: 16px; font-size: 20px; text-align: left; }
+.arcade .sheet .court-mode[data-rows] .mode-tile > .menu-icon { width: 32px; height: 32px; margin: 0 4px; }
+.arcade .sheet .court-mode[data-rows] .mode-tile small { margin: 0 0 0 auto; }
+.arcade .sheet .menu-book { display: grid; gap: 8px; }
 
 /* The arcade list and its games. */
 .arcade .sheet .arcade-page { gap: 16px; }

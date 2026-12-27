@@ -211,6 +211,7 @@ The owner chose "no frames" for the HUD and for every popup. The code is `src/hu
 - **Even spacing:** steps of 8, 16, 24 and 32, side margin 24, a row 64 tall, anything to press at least 44 by 44. A new arrangement needs its spacing thought through, not only its colours.
 - **Little text.** A picture, a movement or a light says it first. Words for screen readers stay in `aria-label`. Every word is in `src/i18n.ts` and `src/i18n.vi.ts`.
 - **Icons are curves** from `src/icons.tsx` and `src/actionIcons.tsx`, never emoji or font characters.
+- **The menu has four tabs** (Map, Play, Book, Me) and its Play tab follows the map: see "The Menu" in `AGENTS.md`.
 - **Adding never takes away.** Keep every control, the joystick, the map, the wallet and mouse look as they are. If a mode seems to need a cleaner screen, ask the owner first. Small round buttons carry no key letters.
 - **No blur over the running game.** `backdrop-filter` only on an open popup: on the HUD it would blur the canvas in every frame.
 - **Show a mock-up first** when a screen changes its arrangement, then build exactly what was approved.

@@ -552,9 +552,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One rule set decides which overlay owns the screen and which lobby
   // controls may show; nothing below keeps its own visibility formula.
   // An Arcade session page (a looked-for room, Shared City) keeps the Menu
-  // up by itself on the Arcade tab, so a remote join always lands there.
+  // up by itself on the Play tab, so a remote join always lands there.
   const menuRequested = phase !== 'finished' && phase !== 'failed' && ((gameMenuOpen && !inRace) || (hubOpen && !inRace))
-  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'arcade' : menuTab
+  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'play' : menuTab
   const chrome = shellChrome({
     walking,
     raceRunning,
@@ -2158,10 +2158,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const wanted = tab ?? lastMenuTab.current
     setMenuTab(wanted)
     setGameMenuOpen(true)
-    if (wanted === 'arcade') {
-      // Nothing to show yet: the Arcade tab is the list; a live room's page
-      // reopens itself from the hub state.
-    } else if (hubOpen) {
+    // On Play a live room's page reopens itself from the hub state.
+    if (wanted !== 'play' && hubOpen) {
       arcade?.reset()
     }
   }
@@ -2221,7 +2219,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (chrome.overlay === 'menu') {
-      if (menuTabShown === 'arcade' && arcade && arcade.page) { arcade.back(); return }
+      if (menuTabShown === 'play' && arcade && arcade.page) { arcade.back(); return }
       if (menuTabs && menuTabShown === 'play' && courtMenu.step === 'pvp') { leavePvpRoom(); return }
     }
     closeMenuSheet()
@@ -2245,9 +2243,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function pickMenuTab(tab: MenuTab) {
     setMenuTab(tab)
     lastMenuTab.current = tab
-    if (tab !== 'arcade' && hubOpen) {
+    if (tab !== 'play' && hubOpen) {
       // Leave an Arcade game page behind; a live room keeps syncing in the
-      // background and its card stays at the top of the Arcade tab.
+      // background and its card stays on the Play tab.
       arcade?.reset()
       setHubOpen(false)
     }
@@ -2664,8 +2662,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   arcadeCallbacks.current = {
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
-      lastMenuTab.current = 'arcade'
-      setMenuTab('arcade')
+      lastMenuTab.current = 'play'
+      setMenuTab('play')
       setGameMenuOpen(true)
     },
   }
@@ -2720,7 +2718,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind={arcadeRoom.kind}
           aria-label={text.arcade.chipAria(arcadeRoom.code)} onClick={() => {
-            openMenu('arcade')
+            openMenu('play')
             setHubOpen(true)
             const roomPage = arcadeRoom.kind === 'city' ? 'city' : 'match'
             if (arcade?.page !== roomPage) arcade?.open(roomPage)
@@ -3309,8 +3307,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onQuickPlay: quickPlayFromSheet,
                 onChallenge: challengeAtGate,
                 onBruno: () => playAtCourt('bruno'),
-                onEnterCourt: goToCourtGate,
-                onShipCourt: goToShipCourt,
                 onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
                 onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
                 onLeaveRoom: leavePvpRoom,
@@ -3341,7 +3337,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   if (trip) cancelTravel()
                   walkToFishingSpot(() => {})
                 },
-                onArcade: () => { pickMenuTab('arcade') },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 onCasilo: openCasilo,
                 stamps: stampBook,
@@ -3356,11 +3351,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   onFriends: () => { closeMenuSheet(); showHousePanel('friends') },
                 } : undefined,
               }}
-              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage,
-                onCourtPvp: () => {
-                  pickMenuTab('play')
-                  setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' }))
-                } } : undefined}
+              arcade={arcade ? { view: arcade, onOpen: openArcadePage } : undefined}
               settings={{
                 onlineNote: pvp.active && phase === 'playing',
                 movement,

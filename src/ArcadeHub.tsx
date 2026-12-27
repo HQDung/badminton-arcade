@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { MenuIcon } from './menuIcons'
 import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
 import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
@@ -374,59 +373,19 @@ export function useArcadeHub({
   }
 }
 
-// The Arcade tab of the Menu when no game page is open: the game list, the
-// live Shared City room (if any) and the gesture shortcuts.
-export function ArcadeHome({ arcade, keys, text, onOpen, onCourtPvp }: {
-  arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void
-  /** The walking Club Room sheet. */
-  /** The badminton 1v1 room form in the Play tab. */
-  onCourtPvp?: () => void
-}) {
-  if (arcade.page) {
-    return (
-      <>
-        {arcade.page === 'solo' || arcade.page === 'board' ? arcade.sessionCard : null}
-        {arcade.page === 'match' && arcade.canInviteDuel && (
-          <div className="arcade-row">
-            <button type="button" onClick={arcade.sendReady}>{text.arcade.inviteDuel}</button>
-          </div>
-        )}
-        {arcade.pageBody}
-      </>
-    )
-  }
+// The arcade game page that is open inside the Menu's Play tab; the Menu lists
+// the games itself.
+export function ArcadeGamePage({ arcade, text }: { arcade: ArcadeHubView; text: Copy }) {
   return (
-    <div className="arcade-page arcade-home">
-      {arcade.sessionCard}
-      {/* Solo games, then every way to play with a friend in one place. */}
-      <h3>{text.arcade.soloHeading}</h3>
-      <div className="arcade-list">
-        {arcadeGames.filter(({ mode }) => mode !== 'duel').map(({ mode }) => (
-          <button key={mode} type="button" onClick={() => onOpen(mode)}><MenuIcon kind={mode === 'board' ? 'blocks' : 'towers'} />{text.arcade.games[mode]}</button>
-        ))}
-      </div>
-      <h3>{text.arcade.friendsHeading}</h3>
-      <div className="arcade-list arcade-friends">
-        {onCourtPvp && <button type="button" onClick={onCourtPvp}>
-          <MenuIcon kind="friends" /><span>{text.menu.playPvp}<small>{text.arcade.friendHints.court}</small></span>
-        </button>}
-        <button type="button" onClick={() => onOpen('duel')}>
-          <MenuIcon kind="towers" /><span>{text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small></span>
-        </button>
-        <button type="button" onClick={() => onOpen('city')}>
-          <MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span>
-        </button>
-
-      </div>
-      <h3>{text.arcade.actions}</h3>
-      <div className="arcade-gestures">
-        {gestures.map((a) => (
-          <button key={a} type="button" onClick={() => arcade.perform(a)}>
-            {text.arcade.gestures[a] ?? a} · {keys.City[a].replace('Key', '')}
-          </button>
-        ))}
-      </div>
-    </div>
+    <>
+      {arcade.page === 'solo' || arcade.page === 'board' ? arcade.sessionCard : null}
+      {arcade.page === 'match' && arcade.canInviteDuel && (
+        <div className="arcade-row">
+          <button type="button" onClick={arcade.sendReady}>{text.arcade.inviteDuel}</button>
+        </div>
+      )}
+      {arcade.pageBody}
+    </>
   )
 }
 
