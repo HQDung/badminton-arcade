@@ -42,7 +42,7 @@ import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
-import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
+import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
 import { chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant, type ParkPlantId } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
@@ -2448,12 +2448,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     window.setTimeout(() => {
       controller.current?.stingerSound(view.stars ? 'pass' : 'fail')
       if (!view.stars) return loseDoor(view.level)
-      const first = !doorRef.current.stars.length, { save, xu } = finishLevel(doorRef.current, view.level, view.stars)
+      const first = !doorRef.current.stars.length, walk = walkOn(doorRef.current.stars, view.level, doorLevels.length), { save, xu } = finishLevel(doorRef.current, view.level, view.stars)
       keepDoor(save)
       earnXu(xu)
       keepBites(biteAfterWin(bitesRef.current, view.level))
       if (view.level === 1) updateFriends(openHearts)
-      setHouseWon({ stars: view.stars, xu, first })
+      setHouseWon({ stars: view.stars, xu, first, walk })
       // Whoever has walked out by now keeps the stars and is shown no card.
       if (houseStore.get()) setHousePanel('won')
     }, 900)
@@ -2469,6 +2469,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function showHousePanel(panel: HousePanel) {
     // Past the stars the next open level waits, and everybody stands where they stood.
     if (housePanel === 'won' && panel !== 'won') controller.current?.startLevel(currentLevel(doorRef.current))
+    // The way on is drawn once, straight after the stars.
+    if (housePanel !== 'won') setHouseWon(null)
     setHousePanel(panel)
   }
 
@@ -3348,7 +3350,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}
-      {chapterNews && housePanel !== 'won' && (
+      {chapterNews && housePanel === null && (
         <LazyChunk load={loadChapterSheet} text={text} onDismiss={() => setChapterNews(null)}>
           {(News) => <News chapter={chapterNews} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
             onClose={() => setChapterNews(null)} onGo={(place) => { setChapterNews(null); goToPlace(place) }} />}

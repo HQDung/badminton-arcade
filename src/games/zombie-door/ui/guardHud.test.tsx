@@ -117,25 +117,52 @@ it('the cross puts the friend back', async () => {
   expect(on.onDrop).toHaveBeenCalledTimes(1)
 })
 
-it('the table lists levels and their stars', async () => {
+it('the map shows every level with its stars, and a card before one is played', async () => {
   await show({ panel: 'levels' })
   const [first, second, third] = [1, 2, 3].map((n) => one(`[data-level="${n}"]`))
-  expect(first.querySelectorAll('.house-star[data-on]')).toHaveLength(2)
+  expect(first.querySelectorAll('.level-stars [data-on]')).toHaveLength(2)
   expect(first.getAttribute('aria-label')).toContain(copyFor.vi.door.stars(2))
+  expect([first, second, third].map((level) => level.dataset.state)).toEqual(['done', 'now', 'shut'])
   expect([first.disabled, second.disabled, third.disabled]).toEqual([false, false, true])
   await act(async () => second.click())
+  expect(on.onLevel).not.toHaveBeenCalled()
+  expect(host.querySelectorAll('.level-card .primary')).toHaveLength(1)
+  await act(async () => one('.level-card [data-play]').click())
   expect(on.onLevel).toHaveBeenCalledWith(2)
   expect(on.onPanel).toHaveBeenLastCalledWith(null)
 })
 
+it('clouds lie over every map that cannot be played yet', async () => {
+  await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['1', '2', '3', '4'])
+  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(3)
+})
+
+it('tapping a friend shows whom its map brings', async () => {
+  await show({ panel: 'levels' })
+  await act(async () => one('.level-friend').click())
+  expect(one('.level-card').textContent).toContain(copyFor.vi.door.maps[0])
+  expect(one('.level-card').textContent).toContain(copyFor.vi.door.newFriends(3))
+  expect(host.querySelectorAll('.level-card img')).toHaveLength(3)
+})
+
+it('a level held for the first time leads on to the map, any other straight back', async () => {
+  await show({ panel: 'won', won: { stars: 2, xu: 15, first: false, walk: 2 } })
+  await act(async () => one('[data-go]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('levels')
+  await show({ panel: 'won', won: { stars: 2, xu: 5, first: false, walk: null } })
+  await act(async () => one('[data-go]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith(null)
+})
+
 it('a held level ends in stars and one way on; the first of all leads to the park', async () => {
-  await show({ panel: 'won', won: { stars: 2, xu: 15, first: false } })
+  await show({ panel: 'won', won: { stars: 2, xu: 15, first: false, walk: null } })
   expect(host.querySelectorAll('.house-star[data-on]')).toHaveLength(2)
   expect(host.textContent).toContain('15')
   await act(async () => one('[data-go]').click())
   expect(on.onPanel).toHaveBeenLastCalledWith(null)
   expect(on.onPark).not.toHaveBeenCalled()
-  await show({ panel: 'won', won: { stars: 3, xu: 20, first: true } })
+  await show({ panel: 'won', won: { stars: 3, xu: 20, first: true, walk: 1 } })
   await act(async () => one('[data-go]').click())
   expect(on.onPark).toHaveBeenCalledTimes(1)
 })

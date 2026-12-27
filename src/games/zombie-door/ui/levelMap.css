@@ -1,0 +1,63 @@
+/* The map of levels. Everything is measured in points of its picture (levelPath.ts), --u wide each. */
+.arcade .level-sheet .sheet-frame { position: relative; width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; }
+.arcade .level-sheet > .sheet-frame > .sheet-top { position: absolute; z-index: 5; inset: 0 0 auto; margin: 0; padding: calc(var(--safe-top) + 16px) 16px 32px 24px; background: linear-gradient(#40244fd9, #40244f00); pointer-events: none; }
+.arcade .level-sheet > .sheet-frame > .sheet-top .sheet-x { pointer-events: auto; }
+.arcade .level-sheet > .sheet-frame > .sheet-top .sheet-name { display: flex; align-items: center; gap: 8px; font-size: 24px; }
+.level-sheet .sheet-name svg { width: 26px; height: 26px; fill: var(--m-gold); }
+.arcade .level-sheet > .sheet-frame > .sheet-scroll { display: block; height: 100%; max-height: none; padding: 0; overflow: hidden auto; -webkit-mask: none; mask: none; }
+.level-map { --u: calc(min(100vw, 480px) / var(--wide)); position: relative; width: calc(var(--u) * var(--wide)); height: calc(var(--u) * var(--high)); margin: 0 auto; overflow: hidden; }
+.level-scene, .level-way { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.level-way path { fill: none; stroke-linecap: round; }
+.level-way [data-part='glow'] { stroke: #ffcf4a; stroke-width: 20px; opacity: 0.4; filter: blur(5px); }
+.level-way [data-part='gold'] { stroke: #ffc93f; stroke-width: 11px; }
+.level-way [data-part='light'] { stroke: #fff4c9; stroke-width: 4px; }
+.level-way [data-coming] path { stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--drawn, 0)); }
+
+.arcade .level-sheet :is(.level-stone, .level-friend) { position: absolute; left: calc(var(--u) * var(--x)); top: calc(var(--u) * var(--y)); min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: #fff; touch-action: manipulation; }
+.arcade .level-sheet :is(.level-stone, .level-friend):disabled { opacity: 1; }
+.arcade .level-sheet .level-stone { width: calc(var(--u) * 78); height: calc(var(--u) * 73); translate: -50% -57.5%; font: 800 calc(var(--u) * 27)/1 var(--w-font); }
+.level-stone > img { position: absolute; inset: 0; width: 100%; filter: drop-shadow(0 5px 3px #2b173555); }
+.level-stone b { position: absolute; inset: calc(var(--u) * 19) 0 auto; text-align: center; }
+.level-stone[data-state='done'] b { color: #6b3a12; }
+.level-stone[data-state='shut'] b { color: #5c4b70; }
+.level-stone .level-stars { position: absolute; left: calc(var(--u) * 12); top: calc(var(--u) * 49); width: calc(var(--u) * 54); }
+.level-stone[data-state='now']::before { content: ''; position: absolute; left: calc(var(--u) * -13); top: calc(var(--u) * -16); width: calc(var(--u) * 104); height: calc(var(--u) * 104); border-radius: 50%; background: radial-gradient(#ffd45ccc, #ffd45c00 68%); animation: level-beat 1.5s infinite; }
+.level-stars path { fill: #8d7f9c; stroke: #5a3014; stroke-width: 2.4px; stroke-linejoin: round; }
+.level-stars [data-on] { fill: var(--m-gold); }
+
+.arcade .level-sheet .level-friend { width: calc(var(--u) * 76); translate: -50% calc(var(--u) * -66); }
+.level-friend::before { content: ''; position: absolute; left: 16%; right: 16%; bottom: 2px; height: 20%; border-radius: 50%; background: #2b173544; filter: blur(2px); }
+.level-friend img { position: relative; display: block; width: 100%; transform-origin: 50% 95%; transition: filter 0.8s; animation: level-breathe 3s ease-in-out infinite; }
+.level-friend:disabled img { filter: brightness(0) opacity(0.42); animation: none; }
+.level-me { position: absolute; left: calc(var(--u) * var(--x)); top: calc(var(--u) * var(--y)); width: calc(var(--u) * 60); translate: -50% calc(var(--u) * -70); pointer-events: none; filter: drop-shadow(0 3px 2px #2b173555); }
+.level-me img { display: block; width: 100%; }
+.level-me[data-walking] img { animation: level-step 0.28s infinite alternate; }
+
+.level-fog { position: absolute; left: 0; right: 0; top: calc(var(--u) * var(--y)); height: calc(var(--u) * var(--tall)); transition: opacity 1.8s 0.2s; }
+.level-fog i { position: absolute; inset: 0; background: linear-gradient(#efe6f7e0, #efe6f7d0 80%, #efe6f700); }
+.level-fog img { position: absolute; left: calc(var(--u) * var(--x)); top: calc(var(--u) * var(--y)); width: calc(var(--u) * var(--size)); max-width: none; animation: level-drift 9s ease-in-out infinite alternate; }
+.level-lock { position: absolute; left: 50%; top: calc(var(--u) * var(--y)); width: 58px; translate: -50% 0; fill: #5b2e63; }
+.level-lock [data-bow] { fill: none; stroke: #5b2e63; stroke-width: 8px; }
+.level-lock [data-key] { fill: var(--m-gold); stroke: var(--m-gold); stroke-width: 4px; stroke-linecap: round; }
+.level-fog[data-leaving] { pointer-events: none; animation: level-clear 1.8s 0.5s forwards; }
+.level-fog[data-leaving] img { animation: level-part 2.2s 0.3s cubic-bezier(0.5, 0, 0.6, 1) forwards; }
+
+.arcade .level-card .sheet-scroll { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.arcade .level-card .sheet-top { position: absolute; z-index: 1; inset: 0 0 auto; padding-top: calc(var(--safe-top) + 16px); pointer-events: none; }
+.level-card .sheet-frame { position: relative; }
+.level-name { color: #fff; font: 800 34px/1.1 var(--w-font); text-align: center; text-wrap: balance; }
+.level-card .level-stars { width: 150px; }
+.level-friends { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 342px; }
+.level-friends img { width: 98px; animation: level-rise 0.5s backwards; }
+.arcade .level-card p { color: var(--m-gold); font-size: 20px; }
+.arcade .sheet.level-card .sheet-scroll > .primary { width: 100%; max-width: 420px; min-height: 64px; margin: 8px 0 0; }
+.level-card .primary svg { width: 30px; height: 30px; fill: currentColor; }
+
+@keyframes level-beat { 50% { transform: scale(1.28); opacity: 0.55; } }
+@keyframes level-breathe { 50% { transform: scaleY(1.035); } }
+@keyframes level-step { to { transform: translateY(-6px) rotate(3deg); } }
+@keyframes level-drift { to { transform: translate(14px, 3px); } }
+@keyframes level-clear { to { opacity: 0; } }
+@keyframes level-part { to { transform: translateX(calc(var(--u) * var(--go))); opacity: 0; } }
+@keyframes level-rise { from { transform: translateY(30px) scale(0.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .level-map *, .level-map *::before, .level-friends img { animation: none !important; } }

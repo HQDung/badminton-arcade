@@ -172,6 +172,8 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 
 Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản ngoài. 23 ảnh WebP 192 × 192 ở `src/assets/map/`, tổng 156.634 byte (bảy ảnh `over-*` của bản đồ khu nhà bên kia cổng thêm ngày 26/12/2026, 45.674 byte), mỗi nơi trên bản đồ một tiểu cảnh trên cùng một kiểu đế, cùng góc máy và ánh sáng. Nguồn và cách vẽ lại: [scripts/map-items](../scripts/map-items/README.md).
 
+Bản đồ level của game zombie: 9 ảnh WebP ở `src/assets/door/levels/`, tổng 329.122 byte, thêm ngày 27/12/2026, dựng nội bộ từ chính các hình của game, không dùng tài sản ngoài. Nguồn và cách vẽ lại: [scripts/level-map](../scripts/level-map/README.md).
+
 ### Đảo nghĩa trang · Đi dạo và bị hù
 
 Ngày 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Sáu con ma của đảo nghĩa trang; bố cục khối dùng chung ở `src/cemeteryGhostParts.ts`. Trong file Forma và GLB, mỗi nhóm cử động đặt cách nhau 2,5 m theo trục x để phép hợp khối không nuốt mặt; khi nạp game ghép lại.

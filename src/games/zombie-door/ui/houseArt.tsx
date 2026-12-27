@@ -25,12 +25,3 @@ export const Hearts = ({ count }: { count: number }) => (
     {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 32 32" data-heart data-on={n <= count || undefined}><path d="M16 28C5 20 3 14 3 10a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2c0 4-2 10-13 18z" /></svg>)}
   </span>
 )
-/** A house of the grey street; its windows are lit once its level is held. */
-export const StreetHouse = ({ lit }: { lit: boolean }) => (
-  <svg className="house-home" viewBox="0 0 120 96" aria-hidden="true">
-    <path d="M20 42h80v46H20z" fill={lit ? '#e8dcc6' : '#667286'} />
-    <path d="M8 44L28 16h64l20 28z" fill={lit ? '#a24b3c' : '#46505f'} strokeLinejoin="round" />
-    <path d="M52 88V60a8 8 0 0 1 16 0v28z" fill={lit ? '#7a4a35' : '#3a4252'} />
-    <path d="M28 54h16v15H28zM76 54h16v15H76z" fill={lit ? '#ffd45c' : '#313a4b'} />
-  </svg>
-)

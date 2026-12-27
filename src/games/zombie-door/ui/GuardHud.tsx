@@ -14,11 +14,11 @@ import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { plantPictures } from './doorPictures'
 import { Art, Hearts, Light, Stars } from './houseArt'
-import { LevelTable } from './LevelTable'
+import { LevelMap } from './LevelMap'
 import './guardHud.css'
 
 export type HousePanel = 'friends' | 'levels' | 'won' | null
-export type HouseWon = { stars: 0 | 1 | 2 | 3; xu: number; first: boolean }
+export type HouseWon = { stars: 0 | 1 | 2 | 3; xu: number; first: boolean; /** The level, when the map shows the way on from it. */ walk: number | null }
 export type GuardHudProps = {
   text: Copy
   locale: Locale
@@ -42,7 +42,7 @@ export type GuardHudProps = {
 export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPanel, onBook, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
-  const copy = text.house, close = () => onPanel(null)
+  const copy = text.house, close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
   return (
     <>
       {hud && !panel && <>
@@ -62,15 +62,13 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         </Sheet>
       )}
       {panel === 'levels' && (
-        <Sheet open onClose={close} className="house-sheet" title={copy.levels} closeLabel={copy.close}>
-          <LevelTable text={text} door={door} now={view.level} onLevel={(level) => { onLevel(level); close() }} />
-        </Sheet>
+        <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} />
       )}
       {panel === 'won' && won && (
         <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
           footer={<>
-            <button type="button" className="primary" data-go onClick={won.first ? onPark : close}>{won.first ? text.door.park : text.door.next}</button>
-            {won.first && <button type="button" className="mode-secondary" onClick={close}>{text.door.next}</button>}
+            <button type="button" className="primary" data-go onClick={won.first ? onPark : goOn}>{won.first ? text.door.park : text.door.next}</button>
+            {won.first && <button type="button" className="mode-secondary" onClick={goOn}>{text.door.next}</button>}
           </>}>
           <div role="img" aria-label={text.door.stars(won.stars)}><Stars count={won.stars} /></div>
           <p role="img" aria-label={text.city.xuBalance(won.xu)}><CoinIcon /><b aria-hidden="true">{won.xu}</b></p>

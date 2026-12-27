@@ -76,17 +76,6 @@
 .house-hearts svg { width: 14px; height: 14px; fill: #ffffff4a; }
 .house-hearts svg[data-on] { fill: var(--w-coral); }
 
-.house-levels { position: relative; display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
-.house-road { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.house-road path { fill: none; stroke: #ffffff4d; stroke-width: 7px; stroke-linecap: round; stroke-dasharray: 1 17; }
-.house-levels li { position: relative; display: flex; }
-.house-levels li:nth-child(odd) { justify-content: flex-start; padding-left: 6%; }
-.house-levels li:nth-child(even) { justify-content: flex-end; padding-right: 6%; }
-.arcade .house-sheet .house-levels button { position: relative; display: grid; justify-items: center; width: 156px; min-height: 44px; margin: 0; padding: 8px 0; border: 0; border-radius: 28px; background: none; box-shadow: none; color: #fff; }
-.house-home { width: 132px; }
-.house-levels b { display: grid; place-items: center; width: 44px; height: 44px; margin-top: -20px; border-radius: 50%; background: #3a2a55; color: #fff; font: 800 24px/1 var(--w-font); }
-.house-levels button[data-now] b { background: var(--m-go, #f2583c); }
-.arcade .house-sheet .house-levels button:disabled { opacity: 0.6; }
 .house-stars { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
 .house-star { width: 20px; height: 20px; fill: #ffffff40; }
 .house-star[data-on] { fill: var(--w-gold); }
