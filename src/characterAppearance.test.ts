@@ -51,8 +51,8 @@ describe('Character Studio appearance', () => {
   })
 
   it('exposes exact gender hairstyle catalogs and normalizes legacy curl saves', () => {
-    expect(availableStyles('hair', 'male')).toEqual(['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly'])
-    expect(availableStyles('hair', 'female')).toEqual(['Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'])
+    expect(availableStyles('hair', 'male')).toEqual(['Original', 'Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly'])
+    expect(availableStyles('hair', 'female')).toEqual(['Original', 'Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'])
     const hairColor = '#a55239' as const
     const male = { ...defaults, original: false as const, hairColor, hair: 'short-curly' }
     const female = changeGender(male, 'female')
@@ -69,9 +69,9 @@ describe('Character Studio appearance', () => {
   })
 
   it('keeps the exact compatible top lists and round-trips hidden legacy styles', () => {
-    const femaleList = ['Plain Tee', 'Hoodie', 'Badminton Jersey', 'Blouse', 'Crop Top', 'Puff Sleeve',
+    const femaleList = ['Original', 'Plain Tee', 'Hoodie', 'Badminton Jersey', 'Blouse', 'Crop Top', 'Puff Sleeve',
       'Off Shoulder', 'Camisole', 'Bow Blouse', 'Cropped Cardigan', 'Peplum Top', 'Cute Sweater']
-    const maleList = ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket',
+    const maleList = ['Original', 'Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket',
       'Badminton Jersey', 'Tank', 'Varsity Jacket', 'T-Shirt']
     expect(availableStyles('top', 'female')).toEqual(femaleList)
     expect(availableStyles('top', 'male')).toEqual(maleList)

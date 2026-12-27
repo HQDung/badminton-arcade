@@ -56,11 +56,14 @@ function readRig(asset: AssetContainer): TunRig {
   setMood('normal')
 
   const names = ['pelvis', 'torso', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR']
-  const mesh = asset.meshes.find(item => item.skeleton)
+  // The body and each garment are skinned apart, over the same bones.
+  const skinned = asset.meshes.filter(item => item.skeleton), mesh = skinned[0]
   if (!mesh) throw new Error('Missing Tũn skin')
-  mesh.alwaysSelectAsActiveMesh = true
   // The loader leaves a skinned mesh at the scene root; the bones are posed beside the player.
-  mesh.parent = node('tun_skin')
+  for (const part of skinned) {
+    part.alwaysSelectAsActiveMesh = true
+    part.parent = node('tun_skin')
+  }
   const skin: TunSkin = {
     root: node('tun_skin'), mesh, bones: names.map(name => node(`bone_${name}`)),
     joints: [node('pelvis'), node('torso'), offArm, offLower, arm.upper, arm.lower, legL.leg, legR.leg],
