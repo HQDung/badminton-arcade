@@ -1,6 +1,7 @@
 // The plants of the safari as friends: where the mother tree of each stands, and
 // what is to be done there. Pure rules: no DOM, no Babylon.
-import { chapterOfFriend, friends, heartsOf, type FriendId, type FriendsSave } from './friends'
+import { canBefriend, chapterOfFriend, friends, heartsOf, type FriendId, type FriendsSave } from './friends'
+import { animalKinds, type AnimalId } from './safariKinds'
 import { habitats, type FloraId, type Land } from './safariLand'
 
 // Their friend's name, and the plant of the island that it is.
@@ -27,28 +28,25 @@ export function mothers(land: Land): Mothers {
   })) as Mothers
 }
 
-/** How close one has to stand to pick, and how close food has to fall to call a helper. */
-export const pickReach = 3.5, callReach = 8
+/** How close one has to stand. */
+export const pickReach = 3.5, animalReach = 4.5
 export function nearMother(all: Mothers, x: number, z: number, wanted: (id: SafariPlantId) => boolean, reach = pickReach): SafariPlantId | null {
   return safariPlantIds.find((id) => Math.hypot(all[id].x - x, all[id].z - z) <= reach && wanted(id)) ?? null
 }
 
-export type SeedStep = 'locked' | 'pick' | 'call' | 'wait' | 'gold' | 'done'
-export function seedStep(save: FriendsSave, id: SafariPlantId): SeedStep {
-  const friend = friendOf(id), hearts = heartsOf(save, friend)
-  if (!save.open || (!hearts && chapterOfFriend({ id: friend }) > save.chapter)) return 'locked'
-  if (hearts === 3) return 'done'
-  if (hearts === 2) return save.plays > (save.watered[friend] ?? 0) ? 'gold' : 'wait'
-  return hearts ? 'call' : 'pick'
+export type Beast = { id: AnimalId; x: number; z: number; tame: number }
+/** The nearest animal that can be befriended just now: a fierce one only once it has eaten. */
+export function nearAnimal<T extends Beast>(save: FriendsSave, animals: readonly T[], me: { x: number; z: number }): T | null {
+  let best: T | null = null, near = animalReach
+  for (const animal of animals) {
+    const far = Math.hypot(animal.x - me.x, animal.z - me.z)
+    if (far > near || (animalKinds[animal.id].fierce && animal.tame <= 0) || !canBefriend(save, `animal:${animal.id}`)) continue
+    near = far
+    best = animal
+  }
+  return best
 }
 
-/** One heart more, if there is something to be had just now. */
-export function takeSeed(save: FriendsSave, id: SafariPlantId): FriendsSave {
-  const step = seedStep(save, id), friend = friendOf(id)
-  if (step !== 'pick' && step !== 'call' && step !== 'gold') return save
-  const hearts = step === 'pick' ? 1 : step === 'call' ? 2 : 3
-  return { ...save, hearts: { ...save.hearts, [friend]: hearts }, watered: hearts === 2 ? { ...save.watered, [friend]: save.plays } : save.watered }
-}
-
-/** Where a golden seed hangs: over every mother that has something to give now or later. */
-export const seedMarks = (all: Mothers, save: FriendsSave) => safariPlantIds.filter((id) => { const step = seedStep(save, id); return step !== 'locked' && step !== 'done' }).map((id) => all[id])
+/** Where a golden mark hangs: over every mother that still has a heart to give. */
+export const seedMarks = (all: Mothers, save: FriendsSave) => safariPlantIds
+  .filter((id) => { const friend = friendOf(id), hearts = heartsOf(save, friend); return save.open && hearts < 3 && (hearts > 0 || chapterOfFriend({ id: friend }) <= save.chapter) }).map((id) => all[id])

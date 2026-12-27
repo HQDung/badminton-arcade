@@ -79,7 +79,7 @@ it('leads the way only to the park for now', async () => {
   await click('[data-friend="animal:voi"]')
   expect(host.querySelector('[data-way]')).toBeNull()
   // Everyone else says what is to be done.
-  expect(host.textContent).toContain(copyFor.vi.friends.gentle[0])
+  expect(host.textContent).toContain(copyFor.vi.friends.meet.gentle)
 })
 
 it('carries whatever it is given above the friends, as the tray beyond the gate', async () => {

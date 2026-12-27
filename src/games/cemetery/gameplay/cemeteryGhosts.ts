@@ -12,7 +12,6 @@ export type GhostEvent =
   | { type: 'ambience'; level: number }
   // A ghost has come into sight.
   | { type: 'met'; id: GhostId }
-  | { type: 'tricked'; id: GhostId }
 
 export const ghostIds = ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den'] as const
 export type GhostId = (typeof ghostIds)[number]
@@ -122,7 +121,6 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
     }
     if (state.t >= visitLength(id)) {
       seen++
-      emit({ type: 'tricked', id })
       leave()
     }
   }

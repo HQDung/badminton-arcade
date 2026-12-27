@@ -55,7 +55,6 @@ export const spiritCast: Record<SpiritId, SpiritCast> = {
 export type SpiritEvent =
   | { type: 'sound'; name: GhostSound }
   | { type: 'met'; id: SpiritId }
-  | { type: 'tricked'; id: SpiritId; n: number }
 
 export const EMERGE = 0
 export const FOLLOWING = 1
@@ -232,10 +231,7 @@ export function makeSpirits(emit: (event: SpiritEvent) => void) {
           // One trick at a time, so that each can be seen; a poke does not wait.
           if (visit.asked || (visit.p >= company && !visits.some((v) => v.on && v.phase === TRICK))) trick(visit, x, z, vx, vz)
         } else if (visit.phase === TRICK) {
-          if (visit.p >= long) {
-            emit({ type: 'tricked', id: spiritIds[i], n: visit.tricks })
-            enter(visit, visit.tricks < spiritTricks ? FOLLOWING : LEAVING)
-          }
+          if (visit.p >= long) enter(visit, visit.tricks < spiritTricks ? FOLLOWING : LEAVING)
         } else if (visit.p >= spiritFade) {
           cooling[i] = cast[i].rest ?? rest
           visit.resting = true

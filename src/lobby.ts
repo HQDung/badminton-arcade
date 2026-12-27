@@ -5,6 +5,8 @@ import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
+import { befriendAt, makeBefriendFx } from './befriendFx'
+import { playBefriend, type BefriendFx, type Befriending } from './befriendFx.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
 import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
@@ -1545,6 +1547,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
       if (!lite) dirty = true
     }
+    if (friendFx && playBefriend(friendFx, frameDt)) dirty = true
     // Non-blocking voxel orange juice sip animation + orange voxel bubble burst.
     if (sipStartedAt !== undefined) {
       const sip = juiceSipProgress(sipStartedAt, now)
@@ -1785,6 +1788,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  let friendFx: BefriendFx | null = null
+  function befriend(kind: Befriending, x: number, y: number, z: number) {
+    friendFx ??= makeBefriendFx(geometry, player)
+    // The cemetery's ground is the city's.
+    befriendAt(friendFx, kind, x, y || walkSurfaceY(x, z), z)
+    dirty = true
+  }
+
   function dispose() {
     disposed = true
   }
@@ -1831,7 +1842,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
-  return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
+  return { befriend, social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     getCameraHeading: (): number => cameraHeading,

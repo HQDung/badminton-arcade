@@ -7,7 +7,6 @@ import { friendPictures } from './friendPictures'
 import { chapterEnds, chapterOfFriend, friends, heartsOf, mapFriends, parkPlantIds, plantFriend, plantStep, type Friend, type FriendsSave, type ParkPlantId } from './friends'
 import { levels } from './games/zombie-door/gameplay/levels'
 import type { Copy, Locale } from './i18n'
-import { seedStep, type SafariPlantId } from './safariFriends'
 import { animalKinds, type AnimalId } from './safariKinds'
 import { Sheet } from './Sheet'
 
@@ -41,11 +40,11 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
   if (picked) {
     const { id, home, kind } = picked, hearts = heartsOf(save, id), words = copy[id], plant = parkPlantIds.find((one) => plantFriend(one) === id)
     const step = plant && plantStep(save, plant), ghost = id.startsWith('ghost:') ? id.slice(6) : ''
-    const green = kind === 'plant' && !plant ? id.slice(6) as SafariPlantId : null, seedNow = green && seedStep(save, green)
-    const next = seedNow && seedNow !== 'locked' && seedNow !== 'done' ? t.seed[seedNow] : seedNow === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'please' ? t.please[plant!] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step]
-      : !hearts && chapterOfFriend(picked) > save.chapter && kind !== 'plant' ? opensAt(chapterOfFriend(picked))
-      : hearts === 3 ? '' : ghost ? [!hearts && ((text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how), t.ghost].filter(Boolean).join(' ')
-        : kind === 'animal' ? (animalKinds[id.slice(7) as AnimalId].fierce ? t.fierce : t.gentle)[hearts] : ''
+    const shut = !hearts && chapterOfFriend(picked) > save.chapter
+    // A park plant has its own steps; everyone else is befriended with the one button.
+    const next = plant ? step === 'please' ? t.please[plant] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step] : ''
+      : shut ? opensAt(chapterOfFriend(picked)) : hearts === 3 ? '' : hearts ? t.again
+        : ghost ? `${(text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how} ${t.meet.ghost}` : t.meet[kind === 'animal' ? animalKinds[id.slice(7) as AnimalId].fierce ? 'fierce' : 'gentle' : 'plant']
     return (
       <Sheet key="one" open onClose={onClose} onBack={() => setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
         placement="center" className="friend-sheet" footer={plant && step !== 'locked' && <button type="button" className="primary" data-way onClick={() => onGo('park', plant)}>{t.run}</button>}>

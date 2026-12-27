@@ -1,3 +1,4 @@
+import { spiritIds } from '../gameplay/cemeterySpirits'
 // The cemetery island in 3D: the Đông Dương scenery, the six ghosts that
 // wander out to follow and tease the visitor, and the quiet spirits of the
 // deep yard. ./cemeteryGhosts and ./cemeterySpirits decide who comes when; this module only gives them bodies. Nothing here loads React.
@@ -213,6 +214,13 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     },
     // Whether there is anyone to poke, and poking them.
     offer: (): boolean => spirits.offers() || ghosts.offers(),
+    /** The ghost that is with the visitor now, and where it stands. */
+    near(): { id: string; x: number; z: number } | null {
+      const visit = spirits.visits.find((one) => one.on)
+      if (visit) return { id: spiritIds[visit.who], x: visit.x, z: visit.z }
+      const rig = state.inside && state.who >= 0 ? rigs[state.who] : null
+      return rig ? { id: ghostIds[state.who], x: rig.root.position.x, z: rig.root.position.z } : null
+    },
     act: () => { if (!spirits.poke()) ghosts.poke() },
     // `near` is false when the island is out of sight. Returns whether anything moves.
     animate(now: number, x: number, z: number, near: boolean): boolean {

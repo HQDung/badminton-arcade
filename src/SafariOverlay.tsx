@@ -1,6 +1,6 @@
-import { animalDeed } from './friendDeeds'
-import { giveHeart, type FriendsSave } from './friends'
-import { callReach, mothers, nearMother, seedStep, takeSeed, type SafariPlantId } from './safariFriends'
+import { CareIcon, careOf } from './careArt'
+import { befriend, canBefriend, heartsOf, type FriendsSave } from './friends'
+import { mothers, nearAnimal, nearMother, type SafariPlantId } from './safariFriends'
 // The safari's screen layer: the ticket desk, and picture buttons for whatever can
 // be done right now. The safari itself runs in the scene; this only looks at it a
 // few times a second.
@@ -11,8 +11,8 @@ import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { ActionIcon } from './actionIcons'
 import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, owedForOldCars, passStorageKey, readMet, readPass, rideBars, rideTraits, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId, type RideTrait } from './safariKinds'
-import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
-import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
+import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen , groundY } from './safariLand'
+import { type Animal, answerOffer, endTrip, giveRide, headHome, honk, nearCar, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
 import { animalPictures } from './safariPictures'
 import { Sheet } from './Sheet'
@@ -35,8 +35,6 @@ const line = (path: ReactNode) => (
 const speedArt = line(<path d="M3 18a9 9 0 1 1 18 0M12 18l5-7" />)
 const shieldArt = line(<path d="M12 3l8 3c0 8-3 12-8 15-5-3-8-7-8-15z" />)
 const carBody = 'M3 16v-4l2.5-1L8 6h7l3.5 5 2.5 1v4zM8 6v5h10.5'
-const handArt = <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v6-2a1.5 1.5 0 0 1 3 0v4c0 4-2.5 6-6 6s-5-1.5-6.5-4L4.5 14a1.6 1.6 0 0 1 2.6-1.8Z" /></svg>
-const seedArt = <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3c5 3 7 7 7 11a7 7 0 0 1-14 0c0-4 2-8 7-11Z" fill="#ffd45c" /></svg>
 const art = {
   getIn: line(<><path d={carBody} /><circle cx="7.5" cy="17" r="1.8" /><circle cx="16.5" cy="17" r="1.8" /></>),
   getOut: line(<><circle cx="14" cy="4.5" r="1.8" /><path d="M13.5 8l-3 5 3.5 2.5V21M10.5 13l-1.5 4-3 2M10 9.5l3.5-1.5 2 3 3 1M3 7h4M3 11h3" /></>),
@@ -161,12 +159,10 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   text: Copy
 }) {
   const copy = text.city.safari
-  const befriend = useRef({ friends, onFriend })
-  befriend.current = { friends, onFriend }
+  const held = useRef({ friends, onFriend })
+  held.current = { friends, onFriend }
   const [seed, setSeed] = useState<SafariPlantId | null>(null)
-  // An animal within a hand's reach, seconds walked beside a fierce one, and the rare ones that gave their heart this trip.
-  const [stroke, setStroke] = useState<{ id: AnimalId; heart: 2; how: 'pet' | 'rub' } | null>(null)
-  const beside = useRef(0), had = useRef(new Set<AnimalId>())
+  const [beast, setBeast] = useState<Animal | null>(null)
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
@@ -236,7 +232,6 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
         // The trip is over: ticket and goods are used up, the cars are kept. The visitor is put at the
         // desk, which opens by itself and offers the next.
         roamed.current.clear()
-        had.current.clear()
         last.current = null
         keep(afterTrip(passNow.current))
         Object.assign(safari.bag, emptyBag())
@@ -251,28 +246,9 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       if (visitor.car) last.current = visitor.car
       // The plants to befriend: a seed is picked on foot, and food thrown by the mother calls a helper.
-      const all = mothers(safariLand()), { friends: known, onFriend: keepFriend } = befriend.current
-      setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => ['pick', 'gold'].includes(seedStep(known, id))) : null)
-      let near: typeof stroke = null, walking = false
-      for (const animal of active && !visitor.car ? safari.animals : []) {
-        if (had.current.has(animal.id)) continue
-        const deed = animalDeed(befriend.current.friends, animal, visitor)
-        if (!deed) continue
-        if (deed.how === 'pet' || deed.how === 'rub') near = { id: animal.id, heart: 2, how: deed.how }
-        else if (deed.how === 'walk' && (walking = true, beside.current += 0.2) < 4) continue
-        else {
-          if (animalKinds[animal.id].rare) had.current.add(animal.id)
-          keepFriend((save) => giveHeart(save, `animal:${animal.id}`, deed.heart))
-          break
-        }
-      }
-      if (!walking) beside.current = 0
-      setStroke((now) => now?.id === near?.id ? now : near)
-      for (const morsel of safari.food) {
-        if (!morsel.on || !morsel.down) continue
-        const called = nearMother(all, morsel.x, morsel.z, (id) => seedStep(known, id) === 'call', callReach)
-        if (called) keepFriend((save) => takeSeed(save, called))
-      }
+      const all = mothers(safariLand()), { friends: known } = held.current
+      setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => canBefriend(known, `plant:${id}`)) : null)
+      setBeast(active && !visitor.car ? nearAnimal(known, safari.animals, visitor) : null)
       const next = {
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
@@ -439,9 +415,17 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
             </button>
           )}
           {now && button(now)}
-          {stroke && <button type="button" data-stroke aria-label={text.friends[stroke.how]} title={text.friends[stroke.how]}
-            onClick={() => { if (animalKinds[stroke.id].rare) had.current.add(stroke.id); onFriend((save) => giveHeart(save, `animal:${stroke.id}`, stroke.heart)); setStroke(null) }}>{handArt}</button>}
-          {seed && <button type="button" data-seed aria-label={text.friends.pick} title={text.friends.pick} onClick={() => { onFriend((save) => takeSeed(save, seed)); setSeed(null) }}>{seedArt}</button>}
+          {(beast || seed) && (() => {
+            const id = beast ? `animal:${beast.id}` as const : `plant:${seed!}` as const, care = careOf(friends, id), first = !heartsOf(friends, id)
+            return <button type="button" data-befriend aria-label={first ? text.friends.befriend : text.friends.care[care]} title={first ? text.friends.befriend : text.friends.care[care]} onClick={() => {
+            const game = controller.current, mother = seed && mothers(safariLand())[seed]
+            if (beast) game?.befriend?.(care, beast.x, beast.y, beast.z)
+            else if (mother) game?.befriend?.(care, mother.x, groundY(mother.x, mother.z), mother.z)
+            onFriend((save) => befriend(save, id))
+            setBeast(null)
+            setSeed(null)
+          }}><CareIcon care={care} first={first} /></button>
+          })()}
           {acts.includes('shoes') && button('shoes')}
           <button type="button" data-bag aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
           {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}

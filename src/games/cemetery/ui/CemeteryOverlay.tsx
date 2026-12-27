@@ -2,6 +2,8 @@
 // book of ghosts met, a wordless hand button to poke the ghost in sight (for keyboards and screen
 // readers). Nothing else covers the view; the ghosts live in the scene.
 import { useEffect, useRef, useState } from 'react'
+import { CareIcon, careOf } from '../../../careArt'
+import { befriend, canBefriend, heartsOf, type FriendsSave } from '../../../friends'
 import { ghostIds, type GhostEvent } from '../gameplay/cemeteryGhosts'
 import { spiritIds, type SpiritEvent } from '../gameplay/cemeterySpirits'
 import { GhostBook, type MetId } from './GhostBook'
@@ -16,7 +18,7 @@ function readMet(): MetId[] {
   } catch { return [] }
 }
 
-export function CemeteryOverlay({ controller, inside, active, paused, soft, desktop, onWatched, text }: {
+export function CemeteryOverlay({ controller, inside, active, paused, soft, desktop, friends, onFriend, text }: {
   controller: { readonly current: GameController | null }
   inside: boolean
   // False while a trip or a sheet owns the action button.
@@ -24,12 +26,13 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
   paused: boolean
   soft: boolean
   desktop: boolean
-  /** A ghost has played a trick to its end. */
-  onWatched?: (ghost: string, nth?: number) => void
+  friends: FriendsSave
+  onFriend: (change: (save: FriendsSave) => FriendsSave) => void
   text: Copy
 }) {
-  const watched = useRef(onWatched)
-  watched.current = onWatched
+  const [ghost, setGhost] = useState<{ id: string; x: number; z: number } | null>(null)
+  const known = useRef(friends)
+  known.current = friends
   const [offer, setOffer] = useState(false)
   const [met, setMet] = useState(readMet)
   const [bookOpen, setBookOpen] = useState(false)
@@ -43,7 +46,6 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
     const listener = (event: GhostEvent | SpiritEvent) => {
       if (event.type === 'sound') controller.current?.nightSound?.(event.name)
       else if (event.type === 'ambience') controller.current?.nightAmbience?.(event.level)
-      else if (event.type === 'tricked') watched.current?.(event.id, 'n' in event ? event.n : undefined)
       else setMet((known) => known.includes(event.id) ? known : [...known, event.id])
     }
     const look = () => {
@@ -52,6 +54,8 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
       // Ghosts wait while their book is being read.
       stage?.setOptions({ soft, paused: paused || bookOpen })
       setOffer(inside && active && !paused && !bookOpen && !!stage?.offer())
+      const near = inside && active && !paused && !bookOpen ? stage?.near?.() ?? null : null
+      setGhost(near && canBefriend(known.current, `ghost:${near.id}`) ? near : null)
     }
     look()
     const id = window.setInterval(look, 250)
@@ -66,7 +70,15 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
     <>
       {inside && <div className="haunt-vignette" aria-hidden="true" />}
       {inside && !paused && <GhostBook met={met} open={bookOpen} onOpen={setBookOpen} text={text} />}
-      {offer && (
+      {ghost && (() => {
+        const id = `ghost:${ghost.id}` as const, care = careOf(friends, id), first = !heartsOf(friends, id)
+        return <button id="city-action-pill" className="haunt-touch gta-sq-btn" data-befriend type="button" aria-label={first ? text.friends.befriend : text.friends.care[care]} onClick={() => {
+          controller.current?.befriend?.(care, ghost.x, 0, ghost.z)
+          onFriend((save) => befriend(save, id))
+          setGhost(null)
+        }}><CareIcon care={care} first={first} /></button>
+      })()}
+      {offer && !ghost && (
         <button id="city-action-pill" className="haunt-touch gta-sq-btn" data-quiet={!desktop || undefined} type="button"
           aria-label={text.city.pokeGhost} onClick={() => controller.current?.cemetery?.()?.act()}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
