@@ -285,6 +285,7 @@ const en = {
     before: 'The rack before',
     after: 'The next rack',
     level: (n: number) => `Level ${n} of 3`,
+    watch: 'Watch', yourTurn: 'Your turn',
     stars: (count: number) => `${count} of 3 stars`,
     leave: 'Leave the circus',
     toWings: 'Back to the dressing room',

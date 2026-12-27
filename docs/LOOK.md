@@ -315,6 +315,7 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - **The grand show reuses, it adds no rule** (`src/games/circus/gameplay/gala.ts`): ten held breaths from all the nights, never the same move twice running, one bulb each. The next act is made while the tent cheers, and the velvet hides the change.
 - **Levels run on into each other.** Each level opens with the 1 2 3 backdrop and nothing is tapped between them; a tap is asked for only when the whole act is done.
 - **Show where to go.** An act never hides the right place and asks the player to search for it: the target is a thing one can see, like the padlock of the chest, and what is moved into it too.
+- **Acts to remember say whose turn it is.** An eye while the act shows and a hand on the player's turn, the length of the pattern counted out in numbers, and on the first level the pointing hand does it once while it is shown.
 - **How far it is to the end is seen.** What has to be done is counted where the player looks, like the ten stars in the middle of the ball of steel: an act whose goal cannot be seen reads as one that never ends.
 - **The whole of the performer and of the animal is seen.** The player does not stand in front of what is to be hit or tapped: move them to a side, make them smaller or lift the things above them.
 - **A load never hides the face.** What is lifted comes up behind the performer and goes over the head at the very end; what is thrown up in front passes beside or above the face. What is held out, like the hat of the doves, stays at the chest.

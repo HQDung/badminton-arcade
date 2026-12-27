@@ -34,11 +34,12 @@ export async function makeHoops(back: Backstage): Promise<ActView> {
     who, root, width: 5.6, half, middle, lower: 0.25,
     tint: [0.72, 0.6, 1.05],
     hues: ['#a98bff', '#5fe0d0', '#ff7fa8', '#a98bff', '#ffd45c', '#5fe0d0'],
-    /** The hand taps on the ring whose turn it is, once the song has been shown. */
+    /** The hand does it first: it taps each ring as the song shows it, and then the one whose turn it is. */
     points(show) {
-      const { phase, song, done } = show.act as Hoops
-      if (phase !== 'play' || done >= song.length) return null
-      const [x, y] = ways[song[done]]
+      const { phase, song, done, lit } = show.act as Hoops
+      const ring = phase === 'show' ? lit : phase === 'play' && done < song.length ? song[done] : -1
+      if (ring < 0) return null
+      const [x, y] = ways[ring]
       shown[0] = x * half; shown[1] = middle + y * half
       return shown
     },

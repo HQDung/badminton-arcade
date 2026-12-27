@@ -233,6 +233,7 @@ export const vi: Copy = {
     before: 'Giá đồ trước',
     after: 'Giá đồ sau',
     level: (n) => `Level ${n} trên 3`,
+    watch: 'Xem', yourTurn: 'Đến lượt bạn',
     stars: (count) => `${count} trên 3 sao`,
     leave: 'Rời rạp xiếc',
     toWings: 'Về cánh gà',

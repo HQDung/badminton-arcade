@@ -23,6 +23,7 @@ import { createMonkey, jumpNow, type Monkey } from '../gameplay/monkey'
 import { createOstrich } from '../gameplay/ostrich'
 import { createPenguins } from '../gameplay/penguins'
 import { createPlates } from '../gameplay/plates'
+import { recallOf, type Recall } from '../gameplay/recall'
 import { createRabbits } from '../gameplay/rabbits'
 import { createRope } from '../gameplay/rope'
 import { createSeals, type Seals } from '../gameplay/seals'
@@ -80,6 +81,7 @@ export type Seen = {
   /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap, `hold` presses and stays, `follow` runs along what is to be followed. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | 'hold' | 'release' | 'follow' | typeof swipes[number] | null
   /** Where the hand lies on the screen, 0 to 1 from the left and the top, for a thing that is touched where it is seen. */ spot: { x: number; y: number } | null
   /** Drum beats left before the act goes on after a break. */ count: number
+  /** For an act to remember: whose turn it is, and how far along the pattern. */ recall: Recall | null
   /** The rack they stand before, from 0, and how many racks are open. */ night: number
   open: number
 }
@@ -179,8 +181,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   function tell() {
     const lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
-    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open) return
-    seen = { place, act: id, level, card: standing, over, lesson, spot: at && { x, y }, count, night, open }
+    const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
+    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
+    seen = { place, act: id, level, card: standing, over, lesson, spot: at && { x, y }, count, night, open, recall }
     options.onSeen(seen)
   }
 
