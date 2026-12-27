@@ -2943,7 +2943,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
-          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} friends={friends} onFriend={updateFriends} text={text} />}
+          paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}

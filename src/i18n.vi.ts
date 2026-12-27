@@ -1263,7 +1263,6 @@ export const vi: Copy = {
     questDone: 'Đã xong Một ngày ở Bình Minh',
     questIdle: 'Một ngày ở Bình Minh',
     // Spoken names only: nothing in the cemetery is written on screen.
-    pokeGhost: 'Chọc con ma',
     safari: {
       desk: 'Quầy vé',
       close: 'Đóng',

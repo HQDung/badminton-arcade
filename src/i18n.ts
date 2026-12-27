@@ -1327,7 +1327,6 @@ const en = {
     questDone: 'A day in Bình Minh complete',
     questIdle: 'A day in Bình Minh',
     // Spoken names only: nothing in the cemetery is written on screen.
-    pokeGhost: 'Poke the ghost',
     safari: {
       desk: 'Ticket desk',
       close: 'Close',
