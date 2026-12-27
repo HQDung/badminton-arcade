@@ -1,6 +1,6 @@
 // Everyone who can be taken through the door: who is with you and how strong, and
 // where the others live. The missing ones are black shapes without a name.
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
 import { friendPictures } from './friendPictures'
@@ -20,16 +20,13 @@ const Hearts = ({ have, of = 3 }: { have: number; of?: number }) => (
   </span>
 )
 
-export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
+export function FriendBook({ save, locale, text, onGo, onClose }: {
   save: FriendsSave
   locale: Locale
   text: Copy
   /** To the park, and on to the bed of one of its plants. */
   onGo: (place: 'park', plant?: ParkPlantId) => void
   onClose: () => void
-  /** What stands above the book: beyond the gate, the friends one can put down now. */
-  tray?: ReactNode
-  badge?: ReactNode
 }) {
   const [picked, setPicked] = useState<Friend | null>(null)
   const t = text.friends, copy = locale === 'vi' ? friendCopyVi : friendCopyEn
@@ -64,8 +61,7 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
 
   return (
     <Sheet key="all" open onClose={onClose} title={t.title} closeLabel={text.city.close} placement="center" className="friend-sheet"
-      badge={<>{badge}<span className="sheet-coins" aria-label={t.count(have, friends.length)}>{have}/{friends.length}</span></>}>
-      {tray}
+      badge={<span className="sheet-coins" aria-label={t.count(have, friends.length)}>{have}/{friends.length}</span>}>
       <div className="friend-bar" aria-hidden="true"><i style={{ width: `${have / friends.length * 100}%` }} /></div>
       {chapters.map((chapter) => {
         const open = chapter <= save.chapter, all = friends.filter((friend) => chapterOfFriend(friend) === chapter)
@@ -84,6 +80,7 @@ export function FriendBook({ save, locale, text, onGo, onClose, tray, badge }: {
                     aria-label={hearts ? `${copy[friend.id].name}, ${t.hearts(hearts)}` : t.unknown} onClick={() => setPicked(friend)}>
                     <Picture id={friend.id} />
                     {hearts > 0 && <Hearts have={hearts} />}
+                    {hearts > 0 && <small>{copy[friend.id].skill}</small>}
                   </button>
                 )
               })}

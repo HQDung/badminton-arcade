@@ -1,6 +1,6 @@
 // The screen over the walk in the other world: how the fight stands, one button for whatever
 // can be done where one stands, the tray of friends, the levels and the stars of a held one.
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
 import { friendOf, type FighterId, type FriendsSave, type ParkPlantId } from '../../../friends'
@@ -61,13 +61,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         )}
         {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} />}
       </>}
-      {panel === 'friends' && (mine.open
-        ? <FriendBook save={mine} locale={locale} text={text} onClose={close} onGo={onGo} badge={<span className="house-light"><Light />{view.light}</span>}
-            tray={<div className="house-sheet"><Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} /></div>} />
-        : <Sheet open onClose={close} className="house-sheet" title={text.house.friends} closeLabel={copy.close} badge={<span className="house-light"><Light />{view.light}</span>}>
-            <Tray view={view} text={text} locale={locale} onPick={(id) => { onPick(id); close() }} />
-          </Sheet>
-      )}
+      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} />}
       {panel === 'levels' && (
         <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} />
       )}
@@ -82,6 +76,18 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         </Sheet>
       )}
     </>
+  )
+}
+
+/** Who can be put down now; the whole book is a button away. */
+function Friends({ view, text, locale, mine, onClose, onPick, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
+  const [book, setBook] = useState(false)
+  if (book) return <FriendBook save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
+  return (
+    <Sheet open onClose={onClose} className="house-sheet" title={text.house.friends} closeLabel={text.house.close} badge={<span className="house-light"><Light />{view.light}</span>}
+      footer={mine.open && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
+      <Tray view={view} text={text} locale={locale} onPick={onPick} />
+    </Sheet>
   )
 }
 
