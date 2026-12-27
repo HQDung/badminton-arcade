@@ -1,5 +1,6 @@
 // Every act can be won on every one of its levels, by a player who is a tenth of a second late.
 import { describe, expect, it } from 'vitest'
+import { createBeams } from './beams'
 import { createBubble } from './bubble'
 import { createCannon, fireNow } from './cannon'
 import { createChairs, hangingX, nearWidth } from './chairs'
@@ -7,6 +8,7 @@ import { createChest, gapTo } from './chest'
 import { createDoves } from './doves'
 import { createElephant } from './elephant'
 import { createGiraffe } from './giraffe'
+import { createDrums, sides } from './drums'
 import { createGlobe, way } from './globe'
 import { createHats, hatX } from './hats'
 import { createHoops } from './hoops'
@@ -17,6 +19,7 @@ import { createMirror, slots } from './mirror'
 import { createMonkey, jumpNow } from './monkey'
 import { createOstrich, laneAt } from './ostrich'
 import { createPenguins, nextLanding } from './penguins'
+import { createPairs, spotOf } from './pairs'
 import { createPlates } from './plates'
 import { createRabbits, holes } from './rabbits'
 import { createRope } from './rope'
@@ -163,6 +166,20 @@ const acts: Record<string, (level: Level) => Show> = {
     next = act.clock + 0.6
     const [x, y] = act.where(act.flight + late * 1.2)
     send(x, 'down', y); send(x, 'up', y)
+  } }),
+  pairs: one(() => createPairs(1), () => { const due = every(0.45); return (act, send) => {
+    if (act.stage !== 'pick' || !due(act.clock)) return
+    const card = act.open.length ? act.cards.findIndex((c, i) => i !== act.open[0] && c.face === act.cards[act.open[0]].face) : act.cards.findIndex((c) => !c.got)
+    const [x, y] = spotOf(act, card)
+    send(x, 'down', y)
+  } }),
+  drums: one(() => createDrums(1), () => { const done = new WeakSet<object>(); return (act, send) => { const n = act.notes.find((note) => !done.has(note) && note.hit < 0 && act.clock > note.at - 0.1 && act.clock < note.at); if (n) { done.add(n); send(sides[n.side]) } } }),
+  beams: one(() => createBeams(1), () => { const due = every(0.8); return (act, send) => {
+    if (act.solvedAt >= 0 || !due(act.clock)) return
+    const m = act.mirrors.find((one) => one.need !== null && one.lean !== one.need)
+    if (!m) return
+    const [x, y] = act.spot(m.cell)
+    send(x, 'down', y)
   } }),
 }
 
