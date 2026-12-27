@@ -98,6 +98,7 @@ export const vi: Copy = {
     seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Tầm ${m} mét`,
     rest: (s: string) => `Hồi sau ${s} giây`,
+    suits: 'Hợp map · hồi ×2',
     places: { gate: 'Cổng', hall: 'Làn giữa', left: 'Làn trái', right: 'Làn phải' },
     street: { gate: 'Cổng', left: 'Hẻm trái', right: 'Hẻm phải', hall: 'Ngõ ngang' },
     open: { gate: 'Cổng', left: 'Đèn trái', right: 'Đèn phải', hall: 'Đèn giữa' },

@@ -1,6 +1,6 @@
 // Guarding the house while one walks about in it: takes the walker's place each frame,
 // says what the one button does there, and tells the HUD only when something has changed.
-import type { ParkPlantId } from '../../../friends'
+import type { FighterId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, keep, kindle, lift, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
@@ -10,17 +10,17 @@ export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'p
 export type GuardView = {
   act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
-  carrying: ParkPlantId | null; room: boolean; pullable: boolean
+  carrying: FighterId | null; room: boolean; pullable: boolean
   /** The places that have been taken, by their order in `areas` of otherSide.ts. */
   dark: readonly number[]
   /** Zombies of the wave still to fall, and whether one has just got through the gate. */
   left: number; struck: boolean
   /** Whole seconds until the next wave comes by itself, or 0. */
   rest: number
-  placed: readonly ParkPlantId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
+  placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
 }
 /** Where everything is at one moment, for the map. */
-export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: ParkPlantId; x: number; z: number; asleep: boolean }[]; foes: { index: number; x: number; z: number }[] }
+export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: FighterId; x: number; z: number; asleep: boolean }[]; foes: { index: number; x: number; z: number }[] }
 export type Walker = { x: number; z: number; yaw: number }
 export type HouseEvents = {
   view(view: GuardView | null): void
@@ -102,6 +102,8 @@ export function makeHouseGuard(on: HouseEvents) {
     }),
     /** Where a zombie that is being run after is now, or nothing once it has fallen. */
     foe: (index: number) => { const f = guard?.foes[index]; return inside && f && f.on && f.hp > 0 ? f : null },
+    /** How much faster the walker goes while an ostrich carries them. */
+    boost: () => inside && guard && guard.me.fast > 0 ? 2 : 1,
     down: () => inside && !!guard && guard.me.down > 0,
     /** One frame. Writes the walker's place back when a bite shoves them or they wake in bed. */
     step(dt: number, walker: Walker) {
@@ -152,12 +154,12 @@ export function makeHouseGuard(on: HouseEvents) {
       hear(g)
       tell()
     },
-    pick(id: ParkPlantId) {
+    pick(id: FighterId) {
       const picked = !!guard && inside && pick(guard, id)
       tell()
       return picked
     },
-    canPick: (id: ParkPlantId) => !!guard && canPick(guard, id),
+    canPick: (id: FighterId) => !!guard && canPick(guard, id),
     /** Takes away whoever stands beside one, and gives its light back. */
     pull() {
       if (guard && inside && !paused && pull(guard, nearestPost(guard))) on.kept(keep(guard))

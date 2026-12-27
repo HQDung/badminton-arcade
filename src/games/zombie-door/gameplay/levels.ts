@@ -1,9 +1,11 @@
+import { atHome } from './guard'
 // The levels that are open so far, and who may come along to guard the house.
-import { heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from '../../../friends'
+import { chapterOfFriend, fighterOf, friends, heartsOf, type FighterId, type FriendsSave } from '../../../friends'
+import { skills } from './skills'
 import type { Level, Mate } from './guard'
 
 /** Light it takes to put a friend down. */
-export const prices: Record<ParkPlantId, number> = { chuoi: 25, sen: 25, duaHau: 50, chomChom: 50, ot: 75, sauRieng: 75 }
+export const prices = Object.fromEntries(Object.entries(skills).map(([id, { price }]) => [id, price])) as Record<FighterId, number>
 
 /** `light` to begin with, seconds between two zombies, and the waves with how many of each are strong. */
 export const levels: readonly Level[] = [
@@ -45,14 +47,16 @@ export const levels: readonly Level[] = [
   { id: 29, map: 8, ways: [0, 1, 2], light: 575, gap: 1.6, lotus: 6, waves: [{ size: 14, tough: 4, big: 2 }, { size: 16, tough: 5, bucket: 4, fast: 4 }, { size: 20, tough: 5, big: 3, fast: 6 }] },
 ]
 
-const lentFirst: readonly ParkPlantId[] = ['chuoi', 'duaHau', 'ot']
-/** One's own friends, three on loan for level 1, and a melon for whoever has nobody that fights. */
+const lentFirst: readonly FighterId[] = ['chuoi', 'duaHau', 'ot']
+const fighters: readonly FighterId[] = ['duaHau', 'chuoi', 'ot', 'sauRieng', 'chomChom']
+/** One's own friends met on this level's map or before it, three on loan for level 1, and a melon for whoever has nobody that fights. */
 export function matesFor(save: FriendsSave, level: number): Mate[] {
-  const mates: Mate[] = []
-  for (const id of parkPlantIds) {
-    const hearts = heartsOf(save, plantFriend(id))
-    if (hearts) mates.push({ id, hearts, lent: false })
+  const map = levels.find((one) => one.id === level)?.map ?? 1, mates: Mate[] = []
+  for (const friend of friends) {
+    const hearts = heartsOf(save, friend.id)
+    if (hearts && chapterOfFriend(friend) <= map) mates.push({ id: fighterOf(friend.id), hearts, lent: false })
   }
-  for (const id of level === 1 ? lentFirst : mates.some(({ id }) => id !== 'sen') ? [] : ['duaHau'] as const) if (!mates.some((mate) => mate.id === id)) mates.push({ id, hearts: 1, lent: true })
-  return mates
+  for (const id of level === 1 ? lentFirst : mates.some((mate) => fighters.includes(mate.id)) ? [] : ['duaHau'] as const) if (!mates.some((mate) => mate.id === id)) mates.push({ id, hearts: 1, lent: true })
+  const here = levels.find((one) => one.id === level) ?? levels[0]
+  return mates.sort((a, b) => Number(atHome(b.id, here)) - Number(atHome(a.id, here)))
 }

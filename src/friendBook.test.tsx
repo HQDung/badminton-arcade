@@ -82,11 +82,6 @@ it('leads the way only to the park for now', async () => {
   expect(host.textContent).toContain(copyFor.vi.friends.meet.gentle)
 })
 
-it('carries whatever it is given above the friends, as the tray beyond the gate', async () => {
-  await act(async () => root.render(<FriendBook save={one} locale="vi" text={copyFor.vi} onGo={onGo} onClose={onClose} tray={<i data-tray />} />))
-  expect(host.querySelector('[data-tray]')).not.toBeNull()
-  expect(host.querySelector('[data-friend="plant:ot"]')).not.toBeNull()
-})
 
 it('shows who has just opened as shadows, then where to find them on the map', async () => {
   await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))

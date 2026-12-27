@@ -144,6 +144,7 @@ const en = {
     seconds: (s: string) => `${s} s`,
     reach: (m: string) => `Reaches ${m} metres`,
     rest: (s: string) => `Ready again after ${s} seconds`,
+    suits: 'Suits this map · double speed',
     places: { gate: 'Gate', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
     street: { gate: 'Gate', left: 'Left alley', right: 'Right alley', hall: 'Side alley' },
     open: { gate: 'Gate', left: 'Left lamp', right: 'Right lamp', hall: 'Middle lamp' },

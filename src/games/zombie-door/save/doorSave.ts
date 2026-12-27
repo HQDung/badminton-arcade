@@ -1,5 +1,6 @@
 // Which levels were held, how well, what that pays, and who stands where round the house.
-import { parkPlantIds } from '../../../friends'
+import type { FighterId } from '../../../friends'
+import { skills } from '../gameplay/skills'
 import { levels } from '../gameplay/levels'
 import type { Kept } from '../gameplay/guard'
 import type { MapId } from '../../../otherSide'
@@ -28,7 +29,7 @@ export function readDoor(raw: string | null | undefined): DoorSave {
   }
   const posts: Stood[] = []
   for (const post of Array.isArray(stood) ? stood as (Partial<Stood> | null)[] : []) {
-    const id = parkPlantIds.find((known) => known === post?.id), { x, z, yaw, map } = post ?? {}
+    const id = typeof post?.id === 'string' && Object.hasOwn(skills, post.id) ? post.id as FighterId : undefined, { x, z, yaw, map } = post ?? {}
     if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...(Number.isInteger(map) && map! >= 2 && map! <= 8 && { map }) })
   }
   return { stars, posts }

@@ -5,7 +5,7 @@ import { animalKinds, type AnimalId } from './safariKinds'
 import { habitats, type FloraId, type Land } from './safariLand'
 
 // Their friend's name, and the plant of the island that it is.
-const flora = {
+export const flora = {
   acacia: 'acacia', co: 'co', baobab: 'baobab', hoa: 'hoa', oaihuong: 'oaihuong', anhdao: 'anhdao', xrong: 'xrong', bui: 'bui', lau: 'lau', duoc: 'duoc',
   rung: 'rung', duongxi: 'duongxi', tre: 'tre', mo: 'mo', nam: 'nam', thong: 'thong', dua: 'cau', chay: 'chay',
 } as const satisfies Record<string, FloraId>

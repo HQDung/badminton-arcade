@@ -195,13 +195,19 @@ it('has no frames, and nothing too small for a thumb', () => {
   for (const [, size] of css.matchAll(/button(?:\[[^\]]*\])*\s*\{[^}]*?[ ;](?:min-)?height:\s*([1-9]\d*)px/g)) expect(Number(size)).toBeGreaterThanOrEqual(44)
 })
 
-it('shows the friends at hand and the whole book on one screen, once the book is open', async () => {
+it('shows only who can be put down, with the book behind a button of its own', async () => {
+  const root = host.ownerDocument
   await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
-  expect(host.ownerDocument.querySelector('[data-pick]')).not.toBeNull()
-  expect(host.ownerDocument.querySelector('[data-friend][data-missing]')).not.toBeNull()
-  expect(host.ownerDocument.querySelectorAll('dialog')).toHaveLength(1)
-  await show({ panel: 'friends' })
-  expect(host.ownerDocument.querySelector('[data-friend]')).toBeNull()
+  expect(root.querySelector('[data-pick]')).not.toBeNull()
+  expect(root.querySelector('[data-friend]')).toBeNull()
+  await act(async () => root.querySelector<HTMLButtonElement>('[data-book]')!.click())
+  expect(root.querySelector('[data-friend][data-missing]')).not.toBeNull()
+  expect(root.querySelector('[data-pick]')).toBeNull()
+  // Each one that is with you says in a word or two what it does.
+  expect(root.querySelector('[data-friend] small')).toBeNull()
+  await show({ panel: 'friends', mine: { ...openHearts(emptyFriends()), hearts: { 'plant:duaHau': 1 } } })
+  expect(root.querySelector('[data-friend="plant:duaHau"] small')!.textContent!.length).toBeGreaterThan(2)
+  expect(root.querySelectorAll('dialog')).toHaveLength(1)
 })
 
 // Xu buys nothing over there, so its place at the top right is the light's.
