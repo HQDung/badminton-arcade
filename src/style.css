@@ -3786,7 +3786,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .arcade .haunt-touch.gta-sq-btn { position: absolute; z-index: 9; right: max(16px, var(--safe-right, 0px)); bottom: max(16px, var(--safe-bottom)); width: 52px; height: 52px; padding: 0; pointer-events: auto; }
 /* On touch screens the ghost itself is tapped; the button stays for screen readers. */
-.arcade .haunt-touch.gta-sq-btn[data-quiet]:not(:focus-visible) { opacity: 0; pointer-events: none; }
 
 /* The ghost book: a tab on the right edge of the cemetery, a small card when open. */
 .arcade .ghost-book-tab {

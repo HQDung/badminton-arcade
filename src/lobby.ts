@@ -5,6 +5,8 @@ import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
+import { befriendAt, makeBefriendFx } from './befriendFx'
+import { playBefriend, type BefriendFx, type Befriending } from './befriendFx.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
 import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
@@ -37,7 +39,7 @@ import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSp
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
-import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type ParkPlantId } from './friends'
+import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
 import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
@@ -53,7 +55,8 @@ import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
 import { tripRoute } from './streetTrip'
-import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
+import { mothers, seedMarks } from './safariFriends'
+import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from './safariLand'
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
@@ -1243,6 +1246,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       island.setStill(reduceShipMotion)
       // No animal is drawn as blocks on the way to its model.
       island.awaitModels()
+      island.setSeeds(seedMarks(mothers(safariLand()), friendsNow ?? emptyFriends()))
       dirty = true
       await stage.warm()
       const { dressSafari } = await import('./safariModels')
@@ -1432,7 +1436,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const overRun = 2.2
   // Longer strides on the island, and a run when something is after the visitor.
   function pace() {
-    if (onOtherSide(player.position.x)) return overRun
+    if (onOtherSide(player.position.x)) return overRun * house.boost()
     if (!island) return 1
     return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
   }
@@ -1556,6 +1560,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
       if (!lite) dirty = true
     }
+    if (friendFx && playBefriend(friendFx, frameDt)) dirty = true
     // Non-blocking voxel orange juice sip animation + orange voxel bubble burst.
     if (sipStartedAt !== undefined) {
       const sip = juiceSipProgress(sipStartedAt, now)
@@ -1796,6 +1801,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  let friendFx: BefriendFx | null = null
+  function befriend(kind: Befriending, x: number, y: number, z: number) {
+    friendFx ??= makeBefriendFx(geometry, player)
+    // The cemetery's ground is the city's.
+    befriendAt(friendFx, kind, x, y || walkSurfaceY(x, z), z)
+    dirty = true
+  }
+
   function dispose() {
     disposed = true
   }
@@ -1842,7 +1855,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
-  return { social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
+  return { befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     getCameraHeading: (): number => cameraHeading,
@@ -1964,6 +1977,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       friendsNow = save
       house.setBook(save.open)
       walkway?.park.setFriends(save)
+      island?.setSeeds(seedMarks(mothers(safariLand()), save))
       doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
       walkway?.gateThings.setPots(doorPots)
       dirty = true
@@ -2036,6 +2050,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     /** Lays this level out now, for the visitor who is over there. */
     startLevel(level: number) {
       const map = mapOf(level), lay = () => {
+        // A level that is chosen is played from the start: nobody is left standing on its map.
+        houseKept = standOn(houseKept, map, [])
+        houseEvents?.kept([...houseKept])
         layLevel(level)
         dirty = true
       }
@@ -2044,7 +2061,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
     guardDo: (): GuardAct | null => house.act(),
-    guardPick: (id: ParkPlantId) => house.pick(id),
+    guardPick: (id: FighterId) => house.pick(id),
+    guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),
     houseSpots: () => house.spots(),

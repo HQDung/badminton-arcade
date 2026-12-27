@@ -1,3 +1,6 @@
+import { CareIcon, careOf } from './careArt'
+import { befriend, canBefriend, heartsOf, type FriendsSave } from './friends'
+import { mothers, nearAnimal, nearMother, type SafariPlantId } from './safariFriends'
 // The safari's screen layer: the ticket desk, and picture buttons for whatever can
 // be done right now. The safari itself runs in the scene; this only looks at it a
 // few times a second.
@@ -8,8 +11,8 @@ import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { ActionIcon } from './actionIcons'
 import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, owedForOldCars, passStorageKey, readMet, readPass, rideBars, rideTraits, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId, type RideTrait } from './safariKinds'
-import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
-import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
+import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen , groundY } from './safariLand'
+import { type Animal, answerOffer, endTrip, giveRide, headHome, honk, nearCar, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
 import { animalPictures } from './safariPictures'
 import { Sheet } from './Sheet'
@@ -137,7 +140,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -150,9 +153,16 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   onPill: (taken: boolean) => void
   // Keys the player has given to walking or the city's own actions.
   keyTaken: (code: string) => boolean
+  /** Who has been befriended, and where a new heart is kept. */
+  friends: FriendsSave
+  onFriend: (change: (save: FriendsSave) => FriendsSave) => void
   text: Copy
 }) {
   const copy = text.city.safari
+  const held = useRef({ friends, onFriend })
+  held.current = { friends, onFriend }
+  const [seed, setSeed] = useState<SafariPlantId | null>(null)
+  const [beast, setBeast] = useState<Animal | null>(null)
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
@@ -235,6 +245,10 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       if (active) stepOffer(safari)
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       if (visitor.car) last.current = visitor.car
+      // The plants to befriend: a seed is picked on foot, and food thrown by the mother calls a helper.
+      const all = mothers(safariLand()), { friends: known } = held.current
+      setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => canBefriend(known, `plant:${id}`)) : null)
+      setBeast(active && !visitor.car ? nearAnimal(known, safari.animals, visitor) : null)
       const next = {
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
@@ -401,6 +415,17 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
             </button>
           )}
           {now && button(now)}
+          {(beast || seed) && (() => {
+            const id = beast ? `animal:${beast.id}` as const : `plant:${seed!}` as const, care = careOf(friends, id), first = !heartsOf(friends, id)
+            return <button type="button" data-befriend aria-label={first ? text.friends.befriend : text.friends.care[care]} title={first ? text.friends.befriend : text.friends.care[care]} onClick={() => {
+            const game = controller.current, mother = seed && mothers(safariLand())[seed]
+            if (beast) game?.befriend?.(care, beast.x, beast.y, beast.z)
+            else if (mother) game?.befriend?.(care, mother.x, groundY(mother.x, mother.z), mother.z)
+            onFriend((save) => befriend(save, id))
+            setBeast(null)
+            setSeed(null)
+          }}><CareIcon care={care} first={first} /></button>
+          })()}
           {acts.includes('shoes') && button('shoes')}
           <button type="button" data-bag aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
           {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}

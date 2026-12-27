@@ -36,8 +36,8 @@ export type OtherStage = {
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
-const land = (map: 3 | 4 | 5) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
-const makers = { 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5) } as const
+const land = (map: 3 | 4 | 5 | 6 | 7 | 8) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
+const makers = { 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8) } as const
 
 export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: Pause, first: MapId = mapNow()): Promise<OtherStage | null> {
   const root = new TransformNode('other side', scene)
@@ -114,7 +114,10 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         now!.setPlace(i, burns[i] = on)
         moved = true
       }
-      if (guard) holdCrowd(art, guard.posts.length)
+      if (guard) {
+        holdCrowd(art, guard.posts.length)
+        for (let i = 0; i < guard.mates.length; i++) art.need(guard.mates[i].id)
+      }
       writeGuard(art, guard, dt)
       return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },

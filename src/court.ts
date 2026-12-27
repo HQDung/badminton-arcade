@@ -104,7 +104,8 @@ export type GameController = {
   enterHouse: (level: number) => boolean
   guardDo: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
   houseSpots: () => import('./games/zombie-door/app/houseGuard').HouseSpots
-  guardPick: (id: import('./friends').ParkPlantId) => boolean
+  guardPick: (id: import('./friends').FighterId) => boolean
+  guardPull: () => void
   guardDrop: () => void
   guardStart: () => void
   setHousePaused: (paused: boolean) => void
@@ -122,6 +123,8 @@ export type GameController = {
   /** The safari's animals, cars and visitor, once someone has walked near it. */
   safari?: () => Safari | undefined
   safariSound?: (name: SafariSound) => void
+  /** The walker does what it takes to befriend whatever stands there. */
+  befriend?: (kind: import('./befriendFx.hot').Befriending, x: number, y: number, z: number) => void
   stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -473,6 +476,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     guardDo: lobby.guardDo,
     houseSpots: lobby.houseSpots,
     guardPick: lobby.guardPick,
+    guardPull: lobby.guardPull,
     guardDrop: lobby.guardDrop,
     guardStart: lobby.guardStart,
     setHousePaused: lobby.setHousePaused,
@@ -599,6 +603,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     cemetery: lobby.cemetery,
     safari: lobby.safari,
     safariSound: audio.safari,
+    befriend: lobby.befriend,
     getCameraHeading: lobby.getCameraHeading,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,

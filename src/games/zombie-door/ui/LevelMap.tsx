@@ -3,7 +3,7 @@
 // over every map that is not open yet. Holding a level draws the way on to the next.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { friendPictures } from '../../../friendPictures'
-import { chapterOfFriend, friends } from '../../../friends'
+import { mapFriends } from '../../../friends'
 import type { Copy } from '../../../i18n'
 import { Sheet } from '../../../Sheet'
 import { levels } from '../gameplay/levels'
@@ -151,8 +151,8 @@ export function LevelMap({ text, door, now, walk, built = levels.length, onLevel
         <Sheet open onClose={() => setCard(null)} className="house-sheet level-card" title={<ReadOut name={name} />} closeLabel={text.house.close}>
           <b className="level-name" aria-hidden="true">{card.level ?? name}</b>
           {card.level !== undefined && <Stars count={door.stars[card.level - 1] ?? 0} />}
-          <div className="level-friends">{levelMaps[card.map].friends.map((id, i) => <img key={id} src={friendPictures[id]} alt="" draggable={false} style={{ animationDelay: `${i * 90}ms` }} />)}</div>
-          {card.level === undefined && <p>{text.door.newFriends(friends.filter((friend) => chapterOfFriend(friend) === card.map + 1).length)}</p>}
+          <div className="level-friends">{mapFriends[card.map].map((id, i) => <img key={id} src={friendPictures[id]} alt="" draggable={false} style={{ animationDelay: `${i * 90}ms` }} />)}</div>
+          {card.level === undefined && <p>{text.door.newFriends(mapFriends[card.map].length)}</p>}
           <button type="button" className="primary" data-play aria-label={text.door.play} onClick={() => onLevel(card.level ?? first(card.map))}><Play /></button>
         </Sheet>
       )}
