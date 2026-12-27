@@ -132,6 +132,24 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 - **Chiếc gương bướng bỉnh**: người trong gương tự đổi mũ, mặt, áo. Chạm vào mũ, mặt hoặc áo để đổi đúng món đó cho đến khi giống hệt. Chậm thì gương cười, mũ sụp xuống mắt.
 - **Cưỡi đà điểu**: ba con chạy song song. Vùng đèn đỏ là nơi bánh kem rơi, chạm con khác để nhảy sang. Không kịp thì bánh vào mặt.
 
+### Đêm 9
+
+| Trò | Một luật | Thao tác |
+|---|---|---|
+| `bubble` — Bong bóng khổng lồ | Giữ để thổi, thả khi bóng vừa khít vòng vàng. Non quá thì bóng xẹp lại, quá vòng thì vỡ. | Giữ rồi thả |
+| `rabbits` — Thỏ trong mũ | Chạm mọi chú thỏ ló ra khỏi mũ, đừng chạm quạ. Thỏ tụt vào mà chưa chạm là hụt. | Chạm |
+| `giraffe` — Vòng cho hươu cao cổ | Giữ ở chỗ muốn vòng bay tới rồi thả; đầu hươu lắc lư nên phải ngắm đón. | Kéo ngắm rồi thả |
+
+Đồ mới: `wand`, `rabbit`, `quoit`; hươu dùng lại `huou` của safari, mũ và quạ dùng lại đồ của rạp.
+
+### Sửa trò rương (2026-12-27)
+
+Chơi "dò nóng lạnh" khó hiểu vì chỗ đúng bị giấu. Nay ổ khóa hiện rõ trên vòng: kéo chìa vàng vào ổ và giữ. Học thì ổ đứng yên, sau đó ổ trượt, màn kết ổ trượt qua lại.
+
+### Ba level (2026-12-27)
+
+Mỗi trò có 3 level, mỗi level đủ 10 bóng đèn. Level 2 và 3 bỏ phần học, đồng hồ của trò chạy nhanh hơn (1,15 và 1,3 lần) và phải chính xác hơn (biên 0,9 và 0,8); `levels.test.ts` chơi mọi trò ở cả ba level. Trước mỗi level có phông 1 2 3. Qua level 1, 2 thì tự sang level kế, chỉ xong level 3 mới chờ chạm. Số sao trên giá đồ là level đã qua; trò đã qua từ trước tính là qua level 1. Đêm diễn lớn không chia level.
+
 ### Đêm diễn lớn
 
 Mở khi đã qua mọi trò, trên giá đồ cuối cùng với bộ đồ trắng vàng. 10 cú nín thở lấy từ cả bảy đêm nối liền, mỗi cú một bóng đèn (bản đầu ghi 12, đổi thành 10 cho khớp số bóng đèn). Giữa hai cú, cả rạp vỡ òa rồi màn nhung khép lại để đổi đồ. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.

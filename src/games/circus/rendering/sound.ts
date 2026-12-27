@@ -106,6 +106,22 @@ export function makeSound(): Sound {
         for (const wait of [0.5, 0.8, 1.2]) core.layer('tone', at + wait, 0.07, 520, 900, 0.05, 0.004)
         return
       }
+      if (act === 'bubble') {
+        // Pop, and a shower of drops.
+        core.layer('tone', at, 0.08, 900, 180, 0.3, 0.002)
+        for (let i = 0; i < 6; i++) core.layer('tone', at + 0.08 + i * 0.05, 0.05, 1400 - i * 110, 900 - i * 90, 0.06, 0.003)
+        return
+      }
+      if (act === 'rabbits') {
+        // A raven that croaks.
+        for (const wait of [0.05, 0.35, 0.65]) { core.layer('noise', at + wait, 0.18, 1100, 620, 0.2, 0.01); core.layer('tone', at + wait, 0.18, 330, 240, 0.08, 0.01) }
+        return
+      }
+      if (act === 'giraffe') {
+        // The ring rings on the floor.
+        for (let i = 0; i < 6; i++) core.layer('tone', at + i * i * 0.025, 0.08, 760 - i * 40, 700 - i * 40, 0.14 - i * 0.018, 0.002)
+        return
+      }
       if (act === 'strong') {
         // Down with a bang that rings on.
         core.layer('noise', at + 0.3, 0.3, 300, 90, 0.36, 0.002)

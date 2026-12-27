@@ -1,0 +1,71 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.17002514004707336,
+      -0.2590000033378601,
+      -0.052836790680885315
+    ],
+    "max": [
+      0.17396694421768188,
+      0.557977020740509,
+      0.04450418800115585
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1752,
+  "materials": [
+    {
+      "name": "wand #8a5bc0",
+      "color": [
+        0.541,
+        0.357,
+        0.753
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "wand #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "wand #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

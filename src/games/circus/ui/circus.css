@@ -7,6 +7,18 @@
 .circus .circus-round svg { width: 24px; height: 24px; }
 .circus-back { left: calc(12px + env(safe-area-inset-left)); }
 .circus-sound { right: calc(12px + env(safe-area-inset-right)); }
+/* Which of the three levels is on: that many stars are lit, between the two buttons. */
+.circus-level { position: absolute; top: calc(24px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; gap: 6px; pointer-events: none; }
+.circus-level svg { width: 24px; height: 24px; fill: rgba(255, 250, 240, 0.22); }
+.circus-level svg[data-on] { fill: #ffd45c; filter: drop-shadow(0 1px 3px rgba(26, 31, 68, 0.75)); }
+/* The backdrop before each level: 1, 2, 3 across the tent, the one that comes large and lit. */
+.circus-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 20px; background: rgba(38, 14, 40, 0.82); pointer-events: none; animation: circus-card 1.6s ease-in-out both; }
+.circus-card span { display: grid; justify-items: center; gap: 8px; color: rgba(255, 250, 240, 0.28); }
+.circus-card svg { width: 40px; height: 40px; fill: currentColor; }
+.circus-card b { font-size: 72px; font-weight: 800; line-height: 1; }
+.circus-card [data-state="done"] { color: #c79b4e; }
+.circus-card [data-state="now"] { color: #ffd45c; scale: 1.35; margin: 0 12px; text-shadow: 0 3px 12px rgba(255, 190, 70, 0.6); }
+@keyframes circus-card { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 /* To the next rack: at the sides, under the costumes. */
 .circus .circus-before, .circus .circus-after { top: auto; bottom: calc(6vh + env(safe-area-inset-bottom)); }
 .circus-before { left: calc(12px + env(safe-area-inset-left)); }

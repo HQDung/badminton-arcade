@@ -84,6 +84,19 @@ export const turban = (): Piece[] => [
   pebble(gold, 0, 0.19, -0.29, 0.13, 0.13, 0.06), pebble('#5fe0d0', 0, 0.19, -0.318, 0.08, 0.08, 0.04),
   sheet('#ff7fa8', (u, v) => [(u - 0.5) * 0.12 * Math.sin(0.35 + v * 2.6), 0.24 + v * 0.3, -0.29 + v * v * 0.1], 3, 8, 0.014),
 ]
+/** Two long ears on a band. */
+export const bunnyEars = (): Piece[] => [
+  solid('#f6f2ea', block, [[0.31, 0.52, 0.11], [0.375, 0.48, 0.1]], 0.045, [0.01, 0.01]),
+  ...([-1, 1] as const).flatMap((s) => [
+    bar('#f6f2ea', [[s * 0.11, 0.39, 0, 0.04, 0.03], [s * 0.15, 0.55, 0, 0.065, 0.034], [s * 0.18, 0.7, 0, 0.024, 0.018]], { sides: 14, ends: 0.9 }),
+    bar('#f29ab0', [[s * 0.118, 0.44, -0.033, 0.018, 0.006], [s * 0.15, 0.55, -0.034, 0.034, 0.007], [s * 0.173, 0.66, -0.02, 0.012, 0.006]], { sides: 12, ends: 0.9 }),
+  ]),
+]
+/** A band with the two little horns of a giraffe. */
+export const giraffeHorns = (): Piece[] => [
+  solid('#f2bc45', block, [[0.31, 0.52, 0.15], [0.38, 0.48, 0.13]], 0.055, [0.01, 0.01]),
+  ...([-1, 1] as const).flatMap((s) => [bar('#f2bc45', [[s * 0.1, 0.4, 0, 0.028], [s * 0.125, 0.56, 0, 0.024]], { sides: 12, ends: 0.3 }), pebble('#8a5a2c', s * 0.128, 0.575, 0, 0.085, 0.075, 0.085)]),
+]
 /** A pointed hat with a bobble on it. */
 export const partyHat = (): Piece[] => [
   solid('#e0669c', block, [[0.15, 0.5, 0.48], [0.4, 0.29, 0.28], [0.64, 0.07, 0.07]], 0.12, [0.012, 0.02]), solid(cream, block, [[0.142, 0.53, 0.51], [0.19, 0.51, 0.49]], 0.13, [0.01, 0.01]),
@@ -417,6 +430,33 @@ export const costumes: Record<ActId, Costume> = {
       ],
       head: jockeyCap(),
       cuffs: [cuff(gold, 1.02)],
+    },
+  },
+  bubble: {
+    look: { top: 'long-sleeve', topColor: '#7fc8f0', trimColor: cream, bottom: 'trousers', bottomColor: '#4f7fd0', shoes: 'sneakers', shoeColor: cream },
+    trimmings: {
+      torso: [
+        belt('#4f7fd0'), ...bow('#ff7fa8', 0.41, -0.152, 1.3),
+        // Bubbles all over the shirt.
+        ...([[-0.12, 0.09, 0.085], [0.09, 0.17, 0.11], [-0.07, 0.29, 0.065], [0.13, 0.33, 0.07], [0.02, 0.06, 0.05]] as const).flatMap(([x, y, r]) => [pebble('#e6f7ff', x, y, -0.156, r, r, 0.024), pebble('#ffffff', x - r * 0.2, y + r * 0.2, -0.17, r * 0.3, r * 0.3, 0.012)]),
+      ],
+      cuffs: [cuff(cream, 1.03)],
+    },
+  },
+  rabbits: {
+    look: { top: 'long-sleeve', topColor: '#6a4a9c', trimColor: gold, bottom: 'trousers', bottomColor: '#3a2a55', shoes: 'sneakers', shoeColor: '#f6f2ea' },
+    trimmings: {
+      torso: [solid('#f6f2ea', block, [[0.0, 0.18, 0.02, 0, -0.146], [0.3, 0.15, 0.02, 0, -0.142], [0.42, 0.11, 0.02, 0, -0.124]], 0.008, [0.006, 0.006]), ...bow(coral, 0.4, -0.152, 1.2), ...[0.08, 0.2].map((y) => pebble(gold, 0, y, -0.16, 0.035, 0.035, 0.02))],
+      head: bunnyEars(),
+      cuffs: [cuff('#f6f2ea', 1.03)],
+    },
+  },
+  giraffe: {
+    look: { top: 'long-sleeve', topColor: '#f2bc45', trimColor: '#8a5a2c', bottom: 'trousers', bottomColor: '#8a5a2c', shoes: 'sneakers', shoeColor: '#f6ead2' },
+    trimmings: {
+      torso: [belt('#8a5a2c'), ...([[-0.13, 0.11, 0.09], [0.08, 0.1, 0.075], [-0.02, 0.23, 0.11], [0.13, 0.27, 0.08], [-0.12, 0.33, 0.07], [0.04, 0.37, 0.055]] as const).map(([x, y, r]) => pebble('#8a5a2c', x, y, -0.152, r, r * 0.85, 0.022))],
+      head: giraffeHorns(),
+      cuffs: [cuff('#8a5a2c', 1.03)],
     },
   },
   gala: {

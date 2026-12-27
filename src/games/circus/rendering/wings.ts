@@ -10,7 +10,7 @@ import { movedPieces, shade, type Piece } from '../../../peopleShapes'
 import { forTheWorld, ringData, type Ring } from '../../../roundShapes'
 import { cutData } from '../../../squareShapes'
 import { isOpen, nextNight, nights, nightsOpen, type ActId, type CircusSave } from '../save/circusSave'
-import { bowlerHat, boxCap, costumes, crashHelmet, fireHelmet, helmet, jockeyCap, partyHat, tallHat, turban } from './acts/costumes'
+import { bowlerHat, boxCap, bunnyEars, costumes, crashHelmet, fireHelmet, giraffeHorns, helmet, jockeyCap, partyHat, tallHat, turban } from './acts/costumes'
 import type { ActView, Backstage } from './acts/view'
 import { makePerformer } from './performer'
 import { drawWings, type WingsState } from './wings.hot'
@@ -83,6 +83,9 @@ const hats: Record<ActId, () => Piece[]> = {
   lion: () => [],
   strong: () => [],
   doves: () => [],
+  bubble: () => [],
+  rabbits: () => bunnyEars(),
+  giraffe: () => giraffeHorns(),
   mirror: () => partyHat(),
   ostrich: () => jockeyCap(),
   gala: () => tallHat(),
@@ -204,14 +207,14 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
         // A rack that is not open yet is not there to be seen.
         stand.setEnabled(i < open)
         for (const { id, cloth: meshes, stars } of hung) {
-          const got = save.stars[id] ?? 0
+          const got = save.levels[id] ?? 0
           for (const mesh of meshes) mesh.material = isOpen(save, id) ? white : dark
           stars.forEach((mesh, k) => { mesh.setEnabled(got > 0); mesh.material = k < got ? goldStar : dimStar })
         }
       })
       // The next costume to try glows, wherever it hangs.
       const here = nextNight(save)
-      s.next = idOf.findIndex((id) => !save.stars[id] && (nights[here] as readonly ActId[]).includes(id))
+      s.next = idOf.findIndex((id) => !save.levels[id] && (nights[here] as readonly ActId[]).includes(id))
     },
     change(id, view, done) {
       s.chosen = idOf.indexOf(id)

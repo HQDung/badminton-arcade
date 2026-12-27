@@ -1,4 +1,4 @@
-// The frame every act shares: learn, rush, held breath, ten bulbs, falls and stars.
+// The frame every act shares: three levels, each learn or rush, held breath, ten bulbs and falls.
 // An act knows nothing of it; it only tells what has just happened.
 export type Part = 'learn' | 'rush' | 'breath'
 export type Told = 'good' | 'near' | 'miss' | 'bulb' | 'won'
@@ -12,8 +12,10 @@ export type Act = {
   step(seconds: number, tell: (told: Told) => void): void
 }
 export type Beat = Told | 'fall' | 'hush'
+export type Level = 1 | 2 | 3
 export type Show<A extends Act = Act> = {
   act: A
+  level: Level
   part: Part
   phase: 'play' | 'fall' | 'won'
   /** Seconds since the phase began. */
@@ -29,10 +31,20 @@ export type Show<A extends Act = Act> = {
 export const allBulbs = 10, breathFrom = 9, rushFrom = 3
 export const fallTime = 2.4, longestStep = 0.05
 const helpAfter = 3, helped = 1.3
+/** How fast an act's own clock runs on each level, and how wide its margins are. */
+export const pace = { 1: 1, 2: 1.15, 3: 1.3 } as const, margin = { 1: 1, 2: 0.9, 3: 0.8 } as const
 
-export function createShow<A extends Act>(act: A): Show<A> {
-  act.begin('learn', 1, 0)
-  return { act, part: 'learn', phase: 'play', at: 0, bulbs: 0, falls: 0, fallsHere: 0, beat: null, beats: 0 }
+/** Only the first level is learnt: the others start in the rush, with what an act asks of one who knows it. */
+function begin(s: Show): void {
+  const ease = margin[s.level] * (s.fallsHere >= helpAfter ? helped : 1)
+  if (s.level > 1 && s.part === 'learn') s.act.begin('rush', ease, rushFrom)
+  else s.act.begin(s.part, ease, s.bulbs)
+}
+
+export function createShow<A extends Act>(act: A, level: Level = 1): Show<A> {
+  const s: Show<A> = { act, level, part: 'learn', phase: 'play', at: 0, bulbs: 0, falls: 0, fallsHere: 0, beat: null, beats: 0 }
+  begin(s)
+  return s
 }
 
 function mark(s: Show, beat: Beat) {
@@ -43,7 +55,6 @@ function enter(s: Show, phase: Show['phase']) {
   s.phase = phase
   s.at = 0
 }
-const begin = (s: Show) => s.act.begin(s.part, s.fallsHere >= helpAfter ? helped : 1, s.bulbs)
 
 export function stepShow(s: Show, seconds: number): void {
   if (!(seconds > 0)) return
@@ -58,7 +69,7 @@ export function stepShow(s: Show, seconds: number): void {
   }
   // The next part begins once the act has finished its step.
   let turned = false
-  s.act.step(dt, (told) => {
+  s.act.step(dt * pace[s.level], (told) => {
     if (s.phase !== 'play') return
     if (told === 'miss') {
       s.falls++
@@ -87,5 +98,3 @@ export function stepShow(s: Show, seconds: number): void {
 export function inputShow(s: Show, i: Input): void {
   if (s.phase === 'play') s.act.input(i)
 }
-
-export const starsOf = (falls: number): 1 | 2 | 3 => falls === 0 ? 3 : falls <= 2 ? 2 : 1

@@ -1,0 +1,17 @@
+# "quoit" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+quoit_c8503f_0 = sphere(1, segs=12) | scale(0.24,0.24,0.039) | move(0,0,0) | move(0,0,0)
+quoit_c8503f = quoit_c8503f_0
+  | mat("quoit #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+quoit_e7b04e_0 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(0,-0.2,0) | move(0.002,0.005,0.007)
+quoit_e7b04e_1 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(0.141,-0.141,0) | move(0.008,0.007,0.007)
+quoit_e7b04e_2 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(0.2,0,0) | move(0.005,0.002,0.006)
+quoit_e7b04e_3 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(0.141,0.141,0) | move(0.002,0.004,0.006)
+quoit_e7b04e_4 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(0,0.2,0) | move(0.007,0.007,0.006)
+quoit_e7b04e_5 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(-0.141,0.141,0) | move(0.005,0.001,0.006)
+quoit_e7b04e_6 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(-0.2,0,0) | move(0.002,0.004,0.006)
+quoit_e7b04e_7 = box(0.095,0.095,0.095) | bevel(all, 0.019) | move(-0.141,-0.141,0) | move(0.007,0.006,0.005)
+quoit_e7b04e = quoit_e7b04e_0 | add(quoit_e7b04e_1) | add(quoit_e7b04e_2) | add(quoit_e7b04e_3) | add(quoit_e7b04e_4) | add(quoit_e7b04e_5) | add(quoit_e7b04e_6) | add(quoit_e7b04e_7)
+  | mat("quoit #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+model = quoit_c8503f | add(quoit_e7b04e)

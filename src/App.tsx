@@ -3117,7 +3117,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {studioOpen && (
       <LazyChunk load={loadCharacterStudio} text={text} onDismiss={closeStudio}>
-        {(Studio) => <Studio saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.stars[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+        {(Studio) => <Studio saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.levels[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
       </LazyChunk>
     )}
     {arcade && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createShow, fallTime, inputShow, longestStep, starsOf, stepShow, type Act, type Input, type Part, type Told } from './show'
+import { createShow, fallTime, inputShow, longestStep, stepShow, type Act, type Input, type Part, type Told } from './show'
 
 // An act that says what the test tells it to say.
 function puppet() {
@@ -100,7 +100,23 @@ describe('the frame every act shares', () => {
     expect(p.steps).toEqual([longestStep])
   })
 
-  it('gives three stars for no fall, two for up to two, one beyond', () => {
-    expect([0, 1, 2, 3, 9].map(starsOf)).toEqual([3, 2, 2, 1, 1])
+})
+
+describe('the three levels of an act', () => {
+  it('runs faster and asks for more care on each, and only teaches on the first', () => {
+    const seen = ([1, 2, 3] as const).map((level) => {
+      const p = puppet(), s = createShow(p.act, level)
+      stepShow(s, 0.02)
+      return [s.level, p.begun[0], Math.round(p.steps[0] * 1000)]
+    })
+    expect(seen).toEqual([[1, ['learn', 1, 0], 20], [2, ['rush', 0.9, 3], 23], [3, ['rush', 0.8, 3], 26]])
+  })
+  it('still counts ten bulbs from the first on a higher level, and still helps after three falls', () => {
+    const p = puppet(), s = createShow(p.act, 2)
+    for (let i = 0; i < 3; i++) { p.say('miss'); stepShow(s, 0.02); run(s, fallTime + 0.1) }
+    expect([s.bulbs, p.begun.at(-1)]).toEqual([0, ['rush', 0.9 * 1.3, 3]])
+    p.say('bulb', 'bulb', 'bulb')
+    stepShow(s, 0.02)
+    expect([s.part, s.bulbs, p.begun.at(-1)]).toEqual(['rush', 3, ['rush', 0.9, 3]])
   })
 })
