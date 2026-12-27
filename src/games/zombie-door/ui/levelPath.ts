@@ -10,7 +10,10 @@ export const levelMaps: readonly { levels: readonly number[]; friends: readonly 
   { levels: [4, 5, 6, 7, 8], friends: ['plant:ot', 'plant:chomChom', 'animal:trau', 'animal:cay', 'ghost:nhai'], low: 120, high: 70 },
   { levels: [9, 10, 11, 12], friends: ['plant:lau', 'plant:duoc', 'animal:hama', 'ghost:do'], low: 120, high: 75 },
   { levels: [13, 14, 15, 16], friends: ['plant:nam', 'animal:tete', 'ghost:den', 'ghost:chuong'], low: 130, high: 80 },
-  { levels: [17, 18, 19, 20], friends: ['plant:acacia', 'animal:voi', 'animal:vang', 'ghost:luoi'], low: 125, high: 190 },
+  { levels: [17, 18, 19, 20], friends: ['plant:acacia', 'animal:voi', 'animal:vang', 'ghost:luoi'], low: 125, high: 90 },
+  { levels: [21, 22, 23], friends: ['plant:hoa', 'animal:cong', 'ghost:dinh'], low: 130, high: 95 },
+  { levels: [24, 25, 26], friends: ['plant:sauRieng', 'animal:huou', 'ghost:em'], low: 120, high: 90 },
+  { levels: [27, 28, 29], friends: ['plant:dua', 'animal:casau', 'ghost:non'], low: 120, high: 190 },
 ]
 const step = 116
 export const high = levelMaps.reduce((sum, map) => sum + map.low + map.high + (map.levels.length - 1) * step, 0)

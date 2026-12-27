@@ -7,20 +7,25 @@ import { flagstones, rand, range } from '../../../gateShapes'
 import { boulder, lakeDuck, move } from '../../../itemShapes'
 import { otherX, layouts } from '../../../otherSide'
 import type { Thing } from '../../../otherMaps'
-import { ground, placeFlame, placeLamp } from '../../../otherShapes'
+import { ground } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { conifer, roundTree, slenderTree, tuft } from '../../../sceneryShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
+import { classroom, fruitBoat, schoolFlag, windmill } from '../../../laterShapes'
 import { grave, lotus, pad, stoneLamp, stupa } from '../../cemetery/rendering/cemeteryShapes'
+import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
 
-type Land = 3 | 4 | 5
+type Land = 3 | 4 | 5 | 6 | 7 | 8
 /** The ground, its patches, the way's stones, and the hills beyond. */
 const looks: Record<Land, { earth: string; way: readonly string[]; far: readonly string[] }> = {
   3: { earth: '#6fa05a', way: ['#cdb98f', '#c2ae84', '#d6c49c'], far: ['#4f8a52', '#5c9a5c', '#46804c'] },
   4: { earth: '#454f5c', way: ['#77728a', '#6d687f', '#817c94'], far: ['#2f3a4a', '#374356', '#29323f'] },
   5: { earth: '#c9a05c', way: ['#a87f48', '#9c7442', '#b48a52'], far: ['#b07a48', '#bd8a55', '#a06c40'] },
+  6: { earth: '#86b34e', way: ['#d9c58e', '#cdb882', '#e3d09c'], far: ['#6fa05a', '#7fb066', '#649252'] },
+  7: { earth: '#b98d6a', way: ['#a89a92', '#9c8e86', '#b4a69e'], far: ['#7a6a5a', '#867564', '#6e5f50'] },
+  8: { earth: '#7f9a72', way: ['#a9774c', '#9c6c44', '#b58256'], far: ['#4f7a68', '#5c8a76', '#466c5c'] },
 }
 const acacia = (): Piece[] => [
   bar('#7a5a3c', [[0, 0, 0, 0.2], [0.14, 1.6, 0, 0.13], [-0.5, 3, 0.1, 0.07]], { sides: 9, smooth: 3 }), bar('#7a5a3c', [[0.12, 1.5, 0, 0.1], [0.8, 2.9, -0.1, 0.06]], { sides: 8 }),
@@ -28,6 +33,10 @@ const acacia = (): Piece[] => [
 ]
 const torii = (): Piece[] => [spun('#a8443c', [[0, 0], [0.2, 0], [0.16, 0.2], [0.14, 3.2], [0, 3.2]], 0, 0, 0, 12)]
 function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece[]; high: number } {
+  if (kind === 'mill') return { pieces: windmill(), high: 6.3 }
+  if (kind === 'hut') return { pieces: classroom(), high: 3.9 }
+  if (kind === 'boat') return { pieces: fruitBoat(i), high: 1 }
+  if (kind === 'post' && land === 7) return { pieces: schoolFlag(), high: 5.8 }
   if (kind === 'rock') return { pieces: boulder(half * 2.1, half * 1.6, half * 1.8, land === 5 ? '#a98963' : '#8d9a90', i + 1), high: half * 1.6 }
   if (kind === 'post') return { pieces: torii(), high: 3.2 }
   if (kind === 'grave') return { pieces: move(grave('#9a93a2', '#8a8494', '#566a58', '#b8b2c4', '#8c4a48', '#d9b25a', '#5a6a7a', '#4a5666'), 0, 0, 0, 0, 0.52), high: 1.2 }
@@ -36,7 +45,7 @@ function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece
 }
 
 export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
-  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, light, pool, hides, finish } = kit
+  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, guard, light, pool, hides, finish } = kit
 
   // --- the ground, the water on it and the ways across ---
   put(() => ground(look.earth, -70, 70, -125, 45))
@@ -71,7 +80,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   // --- what stands on it ---
   for (const [i, thing] of things.entries()) {
     const { pieces, high } = standing(map, thing, i), x = thing.x - otherX, wide = thing.kind === 'tree' ? 1.5 : thing.half + 0.3
-    put(() => pieces, x, 0, thing.z, thing.kind === 'grave' ? (x < 0 ? 0.25 : -0.25) : rand(i) * 6)
+    put(() => pieces, x, 0, thing.z, thing.kind === 'grave' ? (x < 0 ? 0.25 : -0.25) : thing.kind === 'hut' ? 0 : thing.kind === 'mill' ? rand(i) - 0.5 : rand(i) * 6)
     hides(x - wide, 0, thing.z - wide, x + wide, high, thing.z + wide)
     if (i % 6 === 5) yield
   }
@@ -87,6 +96,12 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
     put(() => [...lantern.stone, ...lantern.glow], x - otherX, 0, z, i)
     hides(x - otherX - 0.6, 0, z - 0.6, x - otherX + 0.6, 2, z + 0.6)
   }
+  // Drifts of flowers over the meadow.
+  if (map === 6) for (let i = 0; i < 90; i++) {
+    const x = -36 + rand(i * 13) * 72, z = -76 + rand(i * 17) * 72
+    put(() => [-0.3, 0, 0.3].map((d, k) => pebble(['#f2a7c3', '#f8d45a', '#f6f0e2'][i % 3], d, 0.22 + k % 2 * 0.08, d * (k - 1), 0.2, 0.14, 0.2, undefined, 8)), x, 0, z, rand(i) * 6)
+    if (i % 30 === 29) yield
+  }
   if (map === 4) {
     put(() => stupa(5, '#a86a54', '#566a58', '#9a95a6', '#e2cda4', '#5a6a7a', '#d9b25a', '#2a2438'), -13, 0, 5, 0, 2)
     put(() => stupa(4, '#a86a54', '#566a58', '#9a95a6', '#e2cda4', '#5a6a7a', '#d9b25a', '#2a2438'), 13, 0, 5, 0, 1.6)
@@ -94,10 +109,8 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   }
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    put(placeLamp, x, 0.03, lamp.z)
-    light(placeFlame, x, 0.03, lamp.z)
+    guard(guardThings[map], x, lamp.z)
     pool(x, lamp.z, 11, map === 4 ? 0.09 : 0.05)
-    hides(x - 0.4, 0, lamp.z - 0.4, x + 0.4, 2.9, lamp.z + 0.4)
   }
   // The camp where one wakes: a pale tent.
   if (map === 5) put(() => [spun('#efe3c6', [[0, 0], [1.6, 0], [0.12, 2], [0, 2.05]], 0, 0, 0, 10), bar('#7a5a3c', [[0, 1.9, 0, 0.04], [0, 2.4, 0, 0.03]], { sides: 6 })], bed.x - otherX + 6, 0, 0.6)

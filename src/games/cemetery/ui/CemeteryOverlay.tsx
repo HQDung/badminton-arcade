@@ -1,6 +1,5 @@
-// The cemetery's screen layer: a soft edge of night, the ghosts' sounds and one
-// book of ghosts met, a wordless hand button to poke the ghost in sight (for keyboards and screen
-// readers). Nothing else covers the view; the ghosts live in the scene.
+// The cemetery's screen layer: a soft edge of night, the ghosts' sounds, one book of ghosts met,
+// and the button that makes friends with one. Nothing else covers the view; the ghosts live in the scene.
 import { useEffect, useRef, useState } from 'react'
 import { CareIcon, careOf } from '../../../careArt'
 import { befriend, canBefriend, heartsOf, type FriendsSave } from '../../../friends'
@@ -18,14 +17,13 @@ function readMet(): MetId[] {
   } catch { return [] }
 }
 
-export function CemeteryOverlay({ controller, inside, active, paused, soft, desktop, friends, onFriend, text }: {
+export function CemeteryOverlay({ controller, inside, active, paused, soft, friends, onFriend, text }: {
   controller: { readonly current: GameController | null }
   inside: boolean
   // False while a trip or a sheet owns the action button.
   active: boolean
   paused: boolean
   soft: boolean
-  desktop: boolean
   friends: FriendsSave
   onFriend: (change: (save: FriendsSave) => FriendsSave) => void
   text: Copy
@@ -33,7 +31,6 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
   const [ghost, setGhost] = useState<{ id: string; x: number; z: number } | null>(null)
   const known = useRef(friends)
   known.current = friends
-  const [offer, setOffer] = useState(false)
   const [met, setMet] = useState(readMet)
   const [bookOpen, setBookOpen] = useState(false)
   useEffect(() => { if (!inside) setBookOpen(false) }, [inside])
@@ -53,7 +50,6 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
       stage?.setListener(listener)
       // Ghosts wait while their book is being read.
       stage?.setOptions({ soft, paused: paused || bookOpen })
-      setOffer(inside && active && !paused && !bookOpen && !!stage?.offer())
       const near = inside && active && !paused && !bookOpen ? stage?.near?.() ?? null : null
       setGhost(near && canBefriend(known.current, `ghost:${near.id}`) ? near : null)
     }
@@ -78,14 +74,6 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
           setGhost(null)
         }}><CareIcon care={care} first={first} /></button>
       })()}
-      {offer && !ghost && (
-        <button id="city-action-pill" className="haunt-touch gta-sq-btn" data-quiet={!desktop || undefined} type="button"
-          aria-label={text.city.pokeGhost} onClick={() => controller.current?.cemetery?.()?.act()}>
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.500a1.500 1.500 0 0 1 3 0V11m0-4.500a1.500 1.500 0 0 1 3 0V13m0-3.500a1.500 1.500 0 0 1 3 0V15c0 4-2.500 6.500-6 6.500s-5-1.500-6.500-4L4.500 14a1.600 1.600 0 0 1 2.600-1.800L8 13.500" />
-          </svg>
-        </button>
-      )}
     </>
   )
 }

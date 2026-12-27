@@ -9,13 +9,14 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
-import * as C from '../../src/cemeteryShapes'
+import * as C from '../../src/games/cemetery/rendering/cemeteryShapes'
 import { parkBench, cheCart, cottage, planter, streetLamp, lampGlobe, fountain, mailbox } from '../../src/cityShapes'
 import { cafeChair, hedge, marketCart } from '../../src/clubShapes'
 import { flatWorld } from '../../src/flatTone'
 import { bookShelf, rand } from '../../src/gateShapes'
 import { makeGeometry } from '../../src/geometry'
 import { bar, lakeDuck, move, pebble, phoBowl, pottedPlant, rowBoat, scooter, spun, stool, parasol, boulder } from '../../src/itemShapes'
+import { classroom, fruitBoat, schoolFlag, windmill } from '../../src/laterShapes'
 import { bed, deadTree, floorBoards, flowerBed, longTable, mapTable, placeLamp, rug, wall, wardrobe } from '../../src/otherShapes'
 import { wholeParkPlant } from '../../src/parkPlantShapes'
 import { personPieces, type Piece } from '../../src/peopleShapes'
@@ -35,7 +36,7 @@ const put = (make: () => P, x: number, z: number, yaw = 0, size = 1, y = 0) => {
 const lay = (make: () => P, x: number, z: number, yaw = 0, size = 1, y = 0) => { flat.push(...forTheWorld(() => move(make(), x, y, z, yaw, size))) }
 const glow = (x: number, y: number, z: number, r: number, hex: string) => glows.push([195 + x * M, H + z * G - y * M * TALL, r, hex])
 const road: [number, number][] = []
-for (let n = 1; n < 20; n++) for (let i = 0; i < 24; i++) { const [x, y] = on(n, i / 24); road.push([wx(x), wz(y)]) }
+for (let n = 1; n < pos.length - 1; n++) for (let i = 0; i < 24; i++) { const [x, y] = on(n, i / 24); road.push([wx(x), wz(y)]) }
 const nodes = pos.slice(1).map(([x, y]: number[]) => [wx(x), wz(y)])
 const clear = (x: number, z: number, r: number) => road.every(([a, b]) => Math.hypot(a - x, b - z) > r) && nodes.every(([a, b]: number[]) => Math.hypot(a - x, b - z) > r + 0.5)
 /** Flat ground between two heights of the map, with a wavy far edge. */
@@ -60,7 +61,10 @@ lay(() => [strip('#8fb465', b[0][1] + 40, b[0][0] - 40, 0, 0.2, 1)], 0, 0)
 lay(() => [strip('#c9a67c', b[1][1] + 8, b[1][0] - 40, 0.02, 0.1, 2)], 0, 0)
 lay(() => [strip('#7fb06a', b[2][1] + 6, b[2][0] - 40, 0.04, 0.45, 3)], 0, 0)
 lay(() => [strip('#6d9068', b[3][1] + 4, b[3][0] - 40, 0.06, 0.5, 4)], 0, 0)
-lay(() => [strip('#dcb672', b[4][1] + 4, b[4][0] - 200, 0.08, 0.55, 5)], 0, 0)
+lay(() => [strip('#dcb672', b[4][1] + 4, b[4][0] - 40, 0.08, 0.55, 5)], 0, 0)
+lay(() => [strip('#8fbb55', b[5][1] + 4, b[5][0] - 40, 0.1, 0.5, 6)], 0, 0)
+lay(() => [strip('#bd9270', b[6][1] + 4, b[6][0] - 40, 0.12, 0.45, 7)], 0, 0)
+lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
 
 // ---- 1. the house, opened from above, a room for each level
 {
@@ -152,8 +156,31 @@ lay(() => [strip('#dcb672', b[4][1] + 4, b[4][0] - 200, 0.08, 0.55, 5)], 0, 0)
   put(lionRockPieces, 0.4, wz(t + 74), 0, 0.62); put(lookout, -4.6, wz(t + 110), 0.3, 0.55)
   scatter(4, 34, 1, 7000, (i, x, z) => put(floraPieces[(['co', 'bui', 'co'] as const)[i % 3]], x, z, i, 0.55 + rand(i) * 0.25)); scatter(4, 16, 0.9, 8000, (i, x, z) => put(() => boulder(0.5, 0.32, 0.42, ['#b98d5c', '#a67c52'][i % 2], i), x, z, i))
 }
+// ---- 6. the meadow of windmills
+{
+  const [t, bot] = b[5]
+  for (const [x, up, i] of [[-4.2, 90, 1], [4.3, 210, 2], [-4.4, 330, 3], [4.6, 40, 4]]) put(windmill, x, wz(bot - up), x > 0 ? -0.4 : 0.4, 0.42 + i * 0.01)
+  scatter(5, 150, 0.6, 11000, (i, x, z) => put(() => i % 3 ? flower(['#f2a7c3', '#f8d45a', '#fff4e6', '#c9a0e8'][i % 4], 0.3, '#e5a341', 0, 0, 1.7) : tuft(), x, z, i, 1.5))
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) put(roundTree, s * 6.3, wz(bot - 60 - i * 130), i, 0.6)
+}
+// ---- 7. the old school yard
+{
+  const [t, bot] = b[6]
+  for (const [x, up, i] of [[-4.3, 70, 1], [4.3, 180, 2], [-4.4, 290, 3], [4.2, 350, 4]]) put(classroom, x, wz(bot - up), (x > 0 ? -1 : 1) * 0.35 + i * 0.02, 0.5)
+  put(schoolFlag, -3.2, wz(bot - 190), 0, 0.55)
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(i % 2 ? slenderTree : roundTree, s * 6.3, wz(bot - 30 - i * 100), i, 0.62)
+  scatter(6, 40, 0.8, 12000, (i, x, z) => put(() => tuft(['#94b94e', '#c6a86a', '#b8923f']), x, z, i, 1.3))
+}
+// ---- 8. the floating market
+{
+  const [t, bot] = b[7]
+  lay(() => [strip('#5fb3bd', bot - 40, t + 30, 0.16, 0.5, 9, -5.4, 5.4, true)], 0, 0)
+  for (let i = 0, made = 0; made < 9 && i < 200; i++) { const x = (rand(13000 + i) * 2 - 1) * 4.4, z = wz(t + 40 + rand(13400 + i) * (bot - t - 80)); if (!clear(x, z, 1.3)) continue; made++; put(() => fruitBoat(made), x, z, rand(i) * 3, 0.6, 0.18) }
+  scatter(7, 24, 0.9, 14000, (i, x, z) => put(() => [pebble(['#5f9f54', '#76b562'][i % 2], 0, 0.2, 0, 0.7, 0.05, 0.62)], x, z, i, 0.8), 4.8)
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(floraPieces.cau, s * 6.3, wz(bot - 40 - i * 110), i, 0.5)
+}
 // ---- stepping stones all the way, but not on the planks of the water
-for (let n = 1; n < 20; n++) for (let i = 0; i < 9; i++) { const [px, py] = on(n, (i + 0.5) / 9), x = wx(px), z = wz(py); if (py < b[2][1] - 58 && py > b[2][0] + 58) continue
+for (let n = 1; n < pos.length - 1; n++) for (let i = 0; i < 9; i++) { const [px, py] = on(n, (i + 0.5) / 9), x = wx(px), z = wz(py); if (py < b[2][1] - 58 && py > b[2][0] + 58) continue
   if (nodes.some(([a, c]: number[]) => Math.hypot(a - x, c - z) < 1.15)) continue
   const inside = py > pos[3][1] - 62 && n < 4
   if (!inside) lay(() => [slab(['#fff3d8', '#f6e6c4', '#fffaf0'][i % 3], 0, 0.1, 0, 0.95, 0.12, 0.52)], x + (rand(i + n) - 0.5) * 0.12, z, (rand(n * 9 + i) - 0.5) * 0.5) }

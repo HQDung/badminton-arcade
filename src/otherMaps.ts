@@ -12,7 +12,7 @@ const home = [[0, -7], [0, -2.6], [0, -0.2]] as const
 const way = (points: readonly (readonly [number, number])[]) => [...points, ...home].map(at)
 const gate = () => gateBlocks({ x: X, z: 0 }, -1)
 
-export type Land = 'tree' | 'rock' | 'grave' | 'post'
+export type Land = 'tree' | 'rock' | 'grave' | 'post' | 'mill' | 'hut' | 'boat'
 /** Something that stands in the way. */
 export type Thing = Point & { kind: Land; half: number }
 const stand = (kind: Land, half: number, spots: readonly (readonly [number, number])[]): Thing[] => spots.map(([dx, z]) => ({ kind, half, x: X + dx, z }))
@@ -86,4 +86,47 @@ const savanna = layout({
   nests: [[-30, -62], [30, -62], [0, -64]],
 })
 
-export const laterMaps = { 3: park, 4: grave, 5: savanna } as const
+/** The meadow of windmills: open flower fields, and a wind that turns. */
+const meadow = layout({
+  ways: [
+    [[-28, -75], [-28, -58], [-20, -42], [-22, -24], [-12, -12], [0, -9]],
+    [[2, -75], [2, -58], [-4, -44], [4, -30], [0, -18]],
+    [[30, -75], [28, -56], [20, -42], [24, -24], [12, -12], [0, -9]],
+  ],
+  lamps: [['left', [-21.2, -33], [-38, -10, -78, -6]], ['right', [22.2, -33], [10, 38, -78, -6]], ['hall', [0, -37], [-10, 10, -78, -6]]],
+  things: [
+    ...stand('mill', 1.2, both([[12, -58], [34, -34], [11, -26]])),
+    ...stand('tree', 0.45, both([[34, -66], [34, -10], [20, -66], [9, -48]])),
+  ],
+})
+
+/** The old school yard: class rooms along the sides and the flag in the middle. */
+const school = layout({
+  ways: [
+    [[-24, -75], [-24, -56], [-24, -34], [-18, -18], [-8, -11], [0, -9]],
+    [[0, -75], [0, -60], [-6, -46], [-6, -30], [0, -18]],
+    [[24, -75], [24, -56], [24, -34], [18, -18], [8, -11], [0, -9]],
+  ],
+  lamps: [['left', [-24, -38], [-38, -12, -78, -6]], ['right', [24, -38], [12, 38, -78, -6]], ['hall', [-6, -36], [-12, 12, -78, -6]]],
+  things: [
+    ...stand('hut', 2.6, both([[12, -56], [33, -44], [33, -24]])),
+    ...stand('post', 0.3, [[4, -40]]),
+    ...stand('tree', 0.45, both([[30, -66], [14, -40], [12, -26], [30, -8]])),
+  ],
+})
+
+/** The floating market: boats on the water between three plank ways. */
+const market = layout({
+  ways: [
+    [[-27, -75], [-27, -56], [-23, -38], [-24, -22], [-12, -11], [0, -9]],
+    [[0, -75], [0, -58], [0, -40], [0, -24], [0, -18]],
+    [[27, -75], [27, -56], [23, -38], [24, -22], [12, -11], [0, -9]],
+  ],
+  lamps: [['left', [-23.3, -34], [-38, -12, -78, -6]], ['right', [23.3, -34], [12, 38, -78, -6]], ['hall', [0, -32], [-12, 12, -78, -6]]],
+  things: [
+    ...stand('boat', 1.4, both([[12, -64], [14, -48], [10, -32], [34, -46], [34, -28], [14, -20]])),
+  ],
+  water: [span(-20, -4, -68, -16), span(4, 20, -68, -16)],
+})
+
+export const laterMaps = { 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market } as const

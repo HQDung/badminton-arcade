@@ -49,10 +49,10 @@ it('draws nothing of it in the city', () => {
 it('stays few in number, all of it over there', () => {
   stage.setEnabled(true)
   // What a fight needs waits switched off.
-  expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(28)
+  expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(31)
   stage.setEnabled(false)
-  // Each of the six places has lights and pools of its own, so that it can go dark.
-  expect(own().length).toBeLessThan(102)
+  // Each of the six places has lights, pools and its own thing to guard, so that it can go dark.
+  expect(own().length).toBeLessThan(108)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
@@ -231,7 +231,7 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   try {
     stage.lay(2)
     expect([on('other house'), on('pho street'), on('pho silk'), on('other lights 0')]).toEqual([false, true, true, false])
-    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(28)
+    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(31)
     ring(g)
     Object.assign(g.foes[0], { on: true, kind: 'non', armor: 2, hp: 3, x: otherX, z: -20 })
     Object.assign(g.foes[1], { on: true, kind: 'xo', armor: 5, hp: 3, x: otherX + 2, z: -20 })
@@ -251,13 +251,19 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   expect(drawn('guard broth')).toBe(0)
 })
 
-it('marks every lamp that is to be held, until it goes out', () => {
+it('rings and domes every place to hold, turns red the one under attack, and clears the one lost', () => {
   stage.setEnabled(true)
-  const g = createGuard(levels[0], everyone), marks = () => [drawn('guard beacon'), drawn('guard beam'), drawn('guard shield')]
+  const g = createGuard(levels[0], everyone), marks = () => ['beacon', 'dome', 'motes', 'beacon hit', 'dome hit'].map((name) => drawn(`guard ${name}`))
   draw(g)
-  // A ring and a column of light at each lamp, a shield over each and one over the gate.
-  expect(marks()).toEqual([3, 3, 4])
+  expect(marks()).toEqual([3, 3, 3, 0, 0])
+  g.areas[0].hurt = 0
+  draw(g)
+  expect(marks()).toEqual([2, 2, 3, 1, 1])
   g.areas[1].hold = 0
   draw(g)
-  expect(marks()).toEqual([2, 2, 3])
+  expect(marks()).toEqual([1, 1, 2, 1, 1])
+  // The dome stands clear of what it covers.
+  const at = scene.getMeshByName('guard dome')!.getVerticesData('position')!
+  expect(Math.max(...Array.from(at).filter((_, i) => i % 3 === 1))).toBeGreaterThan(3.6)
+  expect(scene.meshes.some((mesh) => mesh.name === 'guard beam' || mesh.name.includes('shield'))).toBe(false)
 })

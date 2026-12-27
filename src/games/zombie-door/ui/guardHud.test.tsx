@@ -12,9 +12,9 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -60,6 +60,7 @@ it('tells the lamps, the waves, the light and what strength is left', async () =
   await show()
   await set({ lamps: 2, wave: 1, phase: 'wave', light: 75, power: 1 })
   expect(host.querySelectorAll('.house-lamps [data-on]')).toHaveLength(2)
+  expect(host.querySelectorAll('.house-lamps svg')).toHaveLength(3)
   expect(one('.house-lamps').getAttribute('aria-label')).toBe(copyFor.vi.door.lamps(2))
   expect(host.querySelectorAll('.house-waves i')).toHaveLength(3)
   expect(host.querySelectorAll('.house-waves [data-on="done"]')).toHaveLength(1)
@@ -144,7 +145,7 @@ it('the map shows every level with its stars, and a card before one is played', 
 
 it('clouds lie over every map that cannot be played yet', async () => {
   await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
-  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4'])
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7'])
   expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(8)
 })
 
@@ -210,4 +211,13 @@ it('shows the light where the coins are in the city, apart from the lamps and wa
   expect(one('.house-purse').textContent).toBe('450')
   expect(one('.house-purse').getAttribute('aria-label')).toBe(copyFor.vi.door.light(450))
   expect(host.querySelector('.house-top .house-light')).toBeNull()
+})
+
+it('offers to take away whoever one stands beside, and only then', async () => {
+  await show()
+  await set({})
+  expect(one('[data-pull]')).toBeNull()
+  await set({ pullable: true, phase: 'wave' })
+  await act(async () => one('[data-pull]').click())
+  expect(on.onPull).toHaveBeenCalledTimes(1)
 })

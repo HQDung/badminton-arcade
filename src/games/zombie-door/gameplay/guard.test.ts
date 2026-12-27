@@ -281,7 +281,7 @@ describe('what each of them does', () => {
 
 describe('a level from its start to its end', () => {
   it('gives more light to set up with at an easy level than at a hard one', () => {
-    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([600, 500, 450])
+    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([475, 400, 350])
   })
 
   it('is started once: the waves after the first come by themselves, one breath apart', () => {

@@ -115,12 +115,12 @@ const en = {
     cure: 'Go and help',
     throwAt: 'Throw',
     level: (n: number) => `Level ${n}`,
-    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari'],
+    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari', 'Windmill meadow', 'The old school yard', 'The floating market'],
     newFriends: (n: number) => n === 1 ? '+1 new friend' : `+${n} new friends`,
     play: 'Play',
     locked: 'not open yet',
     stars: (n: number) => n === 1 ? '1 star out of 3' : `${n} stars out of 3`,
-    lamps: (n: number) => n === 1 ? '1 lamp still lit' : `${n} lamps still lit`,
+    lamps: (n: number) => n === 1 ? '1 place still held' : `${n} places still held`,
     light: (n: number) => `Light: ${n}`,
     seed: (name: string, cost: number) => `Place ${name}, ${cost} light`,
   },
@@ -128,6 +128,7 @@ const en = {
   house: {
     acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern' },
     actions: 'What you can do here',
+    pull: 'Take it away and get its light back',
     drop: 'Put away',
     start: 'Start',
     friends: 'Friends',
@@ -1326,7 +1327,6 @@ const en = {
     questDone: 'A day in Bình Minh complete',
     questIdle: 'A day in Bình Minh',
     // Spoken names only: nothing in the cemetery is written on screen.
-    pokeGhost: 'Poke the ghost',
     safari: {
       desk: 'Ticket desk',
       close: 'Close',

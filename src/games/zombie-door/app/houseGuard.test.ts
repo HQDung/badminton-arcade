@@ -37,7 +37,7 @@ it('puts a friend down in front, and tells who stands where', () => {
   house.pick('duaHau')
   house.act()
   expect(kept).toHaveBeenLastCalledWith([{ id: 'duaHau', x: otherX, z: -26.35, yaw: 0 }])
-  expect(last().light).toBe(550)
+  expect(last().light).toBe(425)
   house.act()
   expect(last().carrying).toBe('duaHau')
   expect(kept).toHaveBeenLastCalledWith([])

@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { joined, loadDoorModels, type ColoredShape } from '../../../doorModels'
 import { parkPlantIds, type ParkPlantId } from '../../../friends'
 import type { makeGeometry } from '../../../geometry'
-import { bar, pebble, spun } from '../../../itemShapes'
+import { bar, pebble, spun , move } from '../../../itemShapes'
 import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
 import { pad as cemeteryPad } from '../../cemetery/rendering/cemeteryShapes'
@@ -84,22 +84,18 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     made.mesh.visibility = seen
     return made
   }
-  // The shield over the gate: red with a pale heart on each face, in one piece and seen from both sides.
-  const shield: ColoredShape = { positions: [], normals: [], colors: [], indices: [] }
-  const face = (points: readonly (readonly [number, number])[], z: number, red: number, green: number, blue: number) => {
-    const first = shield.positions.length / 3, middle = [points.reduce((sum, p) => sum + p[0], 0) / points.length, points.reduce((sum, p) => sum + p[1], 0) / points.length]
-    for (const [x, y] of [middle, ...points]) {
-      shield.positions.push(x, y, z)
-      shield.normals.push(0, 1, 0)
-      shield.colors.push(red, green, blue, 1)
-    }
-    for (let i = 0; i < points.length; i++) {
-      const a = first + 1 + i, b = first + 1 + (i + 1) % points.length
-      shield.indices.push(first, a, b, first, b, a)
-    }
+  const bead = (x: number, y: number, z: number, size: number) => spun('#ffffff', [[0, y - size * 1.5], [size, y], [0, y + size * 1.5]], x, 0, z, 6)
+  const ringAt = (wide: number, thick: number, y: number): Piece => move([{ hex: '#ffffff', shape: ringData(wide, thick, 64) }], 0, y, 0)[0]
+  const foot: readonly Piece[] = [ringAt(2.2, 0.05, 0), ringAt(1.82, 0.025, 0), ...Array.from({ length: 12 }, (_, i) => bead(2.01 * Math.cos(i / 6 * Math.PI), 0.08, 2.01 * Math.sin(i / 6 * Math.PI), 0.08)),
+    ringAt(1.32, 0.012, 3.05), pebble('#ffffff', 0, 3.84, 0, 0.22, 0.22, 0.22, undefined, 8)]
+  const cover: readonly Piece[] = [spun('#ffffff', [[2.2, 0], [2.12, 0.95], [1.83, 2.1], [1.32, 3.05], [0.7, 3.6], [0, 3.8]], 0, 0, 0, 40)]
+  const held = (name: string, hex: string, pieces: readonly Piece[], seen: number) => {
+    const made = glowing(name, pieces, 3, hex), paint = made.mesh.material as ReturnType<Geometry['paint']>
+    made.mesh.visibility = seen
+    paint.backFaceCulling = false
+    paint.disableDepthWrite = true
+    return made
   }
-  face([[0, 0.62], [0.3, 0.54], [0.55, 0.52], [0.52, 0.05], [0.36, -0.34], [0, -0.64], [-0.36, -0.34], [-0.52, 0.05], [-0.55, 0.52], [-0.3, 0.54]], 0, 0.94, 0.29, 0.23)
-  for (const z of [0.04, -0.04]) face([[0, 0.22], [0.13, 0.34], [0.28, 0.24], [0.27, 0.05], [0, -0.3], [-0.27, 0.05], [-0.28, 0.24], [-0.13, 0.34]], z, 1, 0.96, 0.92)
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   return {
     all, plants: friends(false), held: friends(true), zombies: ((thuong, toc) => ({ thuong, toc, non: thuong, xo: thuong, nhanh: thuong, to: toc, trum: toc }))(zombie('zombie'), zombie('zombie-toc')),
@@ -110,10 +106,11 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
     bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
     keep: ring('keep', '#ff5a47', 1, 0.9),
-    shield: layer('shield', shield, 4),
-    // What marks a lamp as something to hold: a ring at its foot and a column of light over it.
-    beacon: ring('beacon', '#ffd45c', 3, 0.95),
-    beam: ((made) => { made.mesh.visibility = 0.2; return made })(glowing('beam', [bar('#ffffff', [[0, 0, 0, 0.55], [0, 6, 0, 0.3]], { sides: 20, smooth: 0 })], 3, '#ffe27a')),
+    // What marks a place as something to hold: a double ring with beads at its foot, a high thin dome
+    // of light over it and motes that rise inside; gold while all is well, red while it is attacked.
+    beacon: held('beacon', '#ffd45c', foot, 0.95), dome: held('dome', '#ffd45c', cover, 0.09),
+    'beacon hit': held('beacon hit', '#ff5a47', foot, 0.95), 'dome hit': held('dome hit', '#ff5a47', cover, 0.17),
+    motes: glowing('motes', Array.from({ length: 14 }, (_, i) => bead((1.75 + i % 3 * 0.12) * Math.cos(i / 14 * Math.PI * 2), 0.3 + i * 0.47 % 2.2, (1.75 + i % 3 * 0.12) * Math.sin(i / 14 * Math.PI * 2), 0.05)), 3, '#ffd45c'),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
     pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),
     drop: each(glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 3 * startPosts + 1, '#ffd45c'), 3, 1),
