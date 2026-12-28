@@ -2,8 +2,9 @@ import { Matrix } from '@babylonjs/core/Maths/math.vector'
 import { bar, pebble, spun } from './itemShapes'
 import { lanternFrame } from './clubShapes'
 import type { Piece } from './peopleShapes'
-import { placed, type Ring } from './roundShapes'
+import { loftData, placed, type Ring } from './roundShapes'
 import { sheetData } from './sceneryShapes'
+import { aftBoom, aftBuntingColors, aftBuntingPoint, aftGaff, aftMast, aftMastRings, aftSailPoint } from './courtShipRig'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -35,20 +36,22 @@ export function makeMooredShip(scene: Scene, { item, paint }: ReturnType<typeof 
 
   // One batch of cord and cloth stays attached to both versions of the hull.
   const cloth = paint('regatta flags', '#ffffff', 0.29)
-  const flags = ['#ff6354', '#ffce55', '#37ccc1', '#fff2bf']
-  const bunting: Piece[] = [bar('#874e37', [[-4.3, 9.8, -9.9, 0.06], [0, 9.8, -9.9, 0.085], [4.3, 9.8, -9.9, 0.06]], { sides: 9 })]
-  for (const side of [-1, 1]) {
-    const at = (t: number) => [side * 4.22 * t, 8.2 + 1.6 * t - 3.2 * t * (1 - t), -9.8] as const
-    bunting.push(bar('#643e36', Array.from({ length: 9 }, (_, i): Ring => [...at(i / 8), 0.022]), { sides: 6, smooth: 1 }))
-    for (let i = 0; i < 8; i++) {
-      const [x0, y0] = at((i + 0.12) / 8), [x1, y1] = at((i + 0.88) / 8)
-      // A three-cornered pennant, a little full of wind.
-      bunting.push({ hex: flags[(i + side + 1) % flags.length], shape: sheetData((u, v) => { const k = 0.5 + (u - 0.5) * (1 - v * 0.96); return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - v * 0.56, -9.8 + Math.sin(v * 2.6) * 0.07 * side] }, 4, 5, 0.022) })
-    }
+  const flags = aftBuntingColors
+  const bunting: Piece[] = []
+  const buntingAt = aftBuntingPoint
+  bunting.push(bar('#6f4738', Array.from({ length: 12 }, (_, i): Ring => [...buntingAt(i / 11), 0.018]), { sides: 6, smooth: 1 }))
+  for (let i = 0; i < 6; i++) {
+    const [x0, y0, z0] = buntingAt(0.05 + i * 0.155), [x1, y1, z1] = buntingAt(0.05 + i * 0.155 + 0.115)
+    // Flags hang below the mast-to-gaff line, clear of the centre sky.
+    bunting.push({ hex: flags[i % flags.length], shape: sheetData((u, v) => {
+      const k = 0.5 + (u - 0.5) * (1 - v * 0.96)
+      return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - v * 0.4, z0 + (z1 - z0) * k + Math.sin(v * 2.4) * 0.045]
+    }, 4, 4, 0.016) })
   }
   const rigging = item('wind pennants', bunting, 0, 0, 0, cloth)
-  rigging.bakeTransformIntoVertices(Matrix.Translation(0, -8.2, 9.8))
-  rigging.position.set(0, 8.2, -9.8)
+  const riggingPivot = [aftMast.x, 9.1, aftMast.z + 0.1] as const
+  rigging.bakeTransformIntoVertices(Matrix.Translation(-riggingPivot[0], -riggingPivot[1], -riggingPivot[2]))
+  rigging.position.set(riggingPivot[0], riggingPivot[1], riggingPivot[2])
   rigging.isPickable = false
   rigging.parent = root
 
@@ -69,7 +72,9 @@ export function makeMooredShip(scene: Scene, { item, paint }: ReturnType<typeof 
     ...Array.from({ length: 14 }, (_, i): Piece => ({ hex: i % 2 ? '#b78351' : '#ad7a4a', shape: sheetData((u, v) => { const z = -16.6 + u * 32.9, k = (i + 0.02 + v * 0.96) / 7 - 1; return [k * half(z) * 0.97, -0.03, z] }, 24, 1, 0.06) })),
     // The cap along the sheer, open amidships for the gangway.
     ...[-1, 1].flatMap((side) => [[-17.3, -10.6], [10.6, 16.7]].map(([a, b]) => bar('#d3a166', Array.from({ length: 9 }, (_, i): Ring => { const z = a + (b - a) * i / 8; return [side * half(z), sheer(z) + 0.05, z, 0.12, 0.07] }), { sides: 10, smooth: 2, ends: 0.4 }))),
-    spun('#5d3829', [[0, -0.1], [0.42, -0.1], [0.4, 0.1], [0.29, 0.2], [0.28, 0.6], [0.2, 10.8], [0.24, 10.9], [0.24, 11.2], [0, 11.4]], 0, 0, -9.9, 16), bar('#5d3829', [[0, 10.9, -14.1, 0.07], [0, 10.9, -10, 0.13], [0, 10.9, -5.9, 0.07]], { sides: 10, smooth: 3 }),
+    { hex: '#5d3829', shape: loftData(aftMastRings, { sides: 12, smooth: 2, ends: 0.2 }) },
+    bar('#5d3829', aftGaff.map(([x, y, z]): Ring => [x, y, z, 0.055]), { sides: 8, smooth: 1, ends: 0.2 }),
+    bar('#5d3829', aftBoom.map(([x, y, z]): Ring => [x, y, z, 0.058]), { sides: 8, smooth: 1, ends: 0.2 }),
     spun('#5d3829', [[0, -0.1], [0.28, -0.1], [0.27, 0.08], [0.19, 0.16], [0.18, 0.5], [0.12, 6.0], [0.15, 6.1], [0, 6.25]], 0, 0, 10.7, 14),
   ]
   const glow: Piece[] = []
@@ -82,8 +87,11 @@ export function makeMooredShip(scene: Scene, { item, paint }: ReturnType<typeof 
     }
   }
   const canvas: Piece[] = [
-    // A tall mainsail abaft its mast and a small one astern, sewn from cloths.
-    ...Array.from({ length: 5 }, (_, i): Piece => ({ hex: i % 2 ? '#fff8e8' : '#f6ecd6', shape: sheetData((u, v) => { const t = (i + v) / 5, w = 7.7 * (1 - t * 0.78); return [0.11 + Math.sin(u * Math.PI) * 0.7 * (1 - t * 0.5), 1.95 + t * 8.4, -14 - 3.85 + 3.0 * t + w * u + t * 2.6] }, 16, 3, 0.04) })),
+    // A gaff sail set inboard of the far mast and a small one astern, sewn from cloths.
+    ...Array.from({ length: 5 }, (_, i): Piece => ({ hex: i % 2 ? '#fff8e8' : '#f6ecd6', shape: sheetData((u, v) => {
+      const p = aftSailPoint(u, (i + v) / 5)
+      return [p[0], p[1], p[2]]
+    }, 12, 2, 0.04) })),
     ...Array.from({ length: 2 }, (_, i): Piece => ({ hex: i ? '#fff8e8' : '#f6ecd6', shape: sheetData((u, v) => { const t = (i + v) / 2, w = 2.2 * (1 - t * 0.7); return [0.08 + Math.sin(u * Math.PI) * 0.28, 1.95 + t * 2.75, 10.9 + (1 - u) * w] }, 12, 4, 0.03) })),
   ]
   const boards = paint('ship timber', '#ffffff')

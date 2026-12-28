@@ -112,14 +112,14 @@ export type CourtModule = ReturnType<CourtArchitecture['finish']>[number]
 
 export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
   const line = paint('chalk', '#f7fff9', 0.2)
-  const metal = paint('metal', '#172c36')
+  const postSteel = paint('net post steel', '#d7e3dc', 0.03)
   const lime = paint('net post cap', '#c9fa56', 0.27)
   architecture.platform()
   for (const x of [-3.03, -singlesSideline, singlesSideline, 3.03]) box('sideline', x, 0.003, 0, 0.04, 0.007, 13.4, line)
   for (const z of [-baseline, -5.94, -1.98, 1.98, 5.94, baseline]) box('baseline', 0, 0.003, z, 6.09, 0.007, 0.04, line)
   for (const z of [-4.34, 4.34]) box('center line', 0, 0.003, z, 0.04, 0.007, 4.7, line)
 
-  const cord = paint('braided cord', '#182738', 1)
+  const cord = paint('braided cord', '#101f2c', 1)
   cord.disableLighting = true
   cord.disableDepthWrite = true
   cord.backFaceCulling = false
@@ -135,7 +135,11 @@ export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnTyp
     architecture.add('gear-cap', { position: [x, 1.57, 0] },
       [shaped('post cap', x, 1.545, 0, turnedData([[0, 0], [0.047, 0], [0.047, 0.03], [0.03, 0.05], [0, 0.056]], 16), lime)])
     return [
-      shaped('net post', x, 0, 0, turnedData([[0, 0], [0.145, 0], [0.142, 0.035], [0.1, 0.06], [0.048, 0.08], [0.036, 0.13], [0.034, 1.55], [0, 1.555]], 20), metal),
+      shaped('net post', x, 0, 0, turnedData([
+        [0, 0], [0.172, 0], [0.178, 0.018], [0.168, 0.048], [0.13, 0.072], [0.088, 0.09],
+        [0.074, 0.108], [0.054, 0.128], [0.043, 0.17], [0.04, 1.49], [0.049, 1.515],
+        [0.052, 1.54], [0.038, 1.55], [0, 1.55],
+      ], 20), postSteel),
     ]
   })
 }
