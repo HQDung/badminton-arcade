@@ -76,6 +76,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **One hunt at a time:** one predator, or one pride of lions. It leaves after about two scratches, and the next hunt waits 26 to 38 seconds.
 - **Calm at the gate:** no hunt for 25 seconds after coming in and nobody races the car for 15. At most two animals run beside a car at once; the others graze and only step out of its way.
 - **One hunt for show in each quiet while:** about 7 seconds in, a single predator goes for the car with every sound and gesture. The car takes no scratch, no push, no spin, no snow and no slowing down (`mock`; `stepSafari` puts the car back as it was). Never on foot.
+- **A quick run is never broken off:** while a trip to a picked place (`safari.run` on foot, `drive.goal` by car) is on, no animal hunts, rides, visits, performs, sprays or offers a car swap, and the car takes no scratch, push or slowdown (`quickRun` in `safariSim.hot.ts`). New animal behaviours must check it.
 - **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one takes no harm for 35 seconds.
 - **Three cars, one feel** (`cars`): jeep, buggy and volt steer alike and cruise at 9, 9.5 and 10. The dearer two are clearly faster only while a key is held or the stick is pushed (`rush`: 9.9, 11.5, 13.5).
 - **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
