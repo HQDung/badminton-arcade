@@ -3,7 +3,8 @@
 import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
-import { friendOf, type FighterId, type FriendsSave, type ParkPlantId } from '../../../friends'
+import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
+import type { FriendStop } from '../../../friendPlaces'
 import { FriendBook } from '../../../FriendBook'
 import type { Copy, Locale } from '../../../i18n'
 import { CoinIcon } from '../../../icons'
@@ -38,7 +39,7 @@ export type GuardHudProps = {
   onPanel: (panel: HousePanel) => void
   /** Who has been befriended: once the book is open, it and the tray are one screen. */
   mine: FriendsSave
-  onGo: (place: 'park', plant?: ParkPlantId) => void
+  onGo: (place: FriendStop, friend: FriendId) => void
   onLevel: (level: number) => void
   onPark: () => void
 }
@@ -90,12 +91,12 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
 
 /** Who can be put down now; the whole book is a button away. */
 function Friends({ view, text, locale, mine, onClose, onPick, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
-  const [book, setBook] = useState(false)
-  if (book) return <FriendBook save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
+  const [book, setBook] = useState<boolean | FriendId>(false)
+  if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={text.house.friends} closeLabel={text.house.close} badge={<span className="house-light"><Light />{view.light}</span>}
       footer={mine.open && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
-      <Tray view={view} text={text} locale={locale} onPick={onPick} />
+      <Tray view={view} text={text} locale={locale} onPick={onPick} onMissing={setBook} />
     </Sheet>
   )
 }
@@ -159,28 +160,54 @@ function Buttons({ view, text, desktop, onDo, onPull, onDrop, onPanel }: { view:
 const Reach = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>
 const Clock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></svg>
 
-function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: FighterId) => void }) {
+/** Those who suit the map first, the ones still to be befriended as black shapes, then everybody else one has. */
+function Tray({ view, text, locale, onPick, onMissing }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: FighterId) => void; onMissing: (id: FriendId) => void }) {
   const names = locale === 'vi' ? friendCopyVi : friendCopyEn
   const copy = text.house, level = levels.find((l) => l.id === view.level) ?? levels[0], number = (n: number) => n.toLocaleString(locale)
+  const best = view.mates.filter(({ id }) => atHome(id, level)), others = view.mates.filter(({ id }) => !atHome(id, level))
+  const missing = mapFriends[level.map - 1].filter((id) => atHome(fighterOf(id), level) && !best.some((mate) => friendOf(mate.id) === id))
+  const card = ({ id, hearts, lent }: GuardView['mates'][number]) => {
+    const { name, effect } = names[friendOf(id)]
+    return (
+      <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
+        <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
+        {!lent && <Hearts count={hearts} />}
+        <b>{name}</b>
+        {atHome(id, level) && <em data-home>{copy.suits}</em>}
+        <small>{effect}</small>
+        <span className="house-stats">
+          {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
+          {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>}
+        </span>
+        <span className="house-light"><Light />{prices[id]}</span>
+      </button>
+    )
+  }
   return (
-    <div className="house-tray">
-      {view.mates.map(({ id, hearts, lent }) => {
-        const { name, effect } = names[friendOf(id)]
-        return (
-          <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
-            <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
-            {!lent && <Hearts count={hearts} />}
-            <b>{name}</b>
-            {atHome(id, level) && <em data-home>{copy.suits}</em>}
-            <small>{effect}</small>
-            <span className="house-stats">
-              {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
-              {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>}
-            </span>
-            <span className="house-light"><Light />{prices[id]}</span>
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <section data-best>
+        <h3>{copy.best}</h3>
+        <div className="house-tray">
+          {best.map(card)}
+          {missing.map((id) => {
+            const { home } = friends.find((friend) => friend.id === id)!
+            return (
+              <button key={id} type="button" data-missing={id} aria-label={`${text.friends.unknown}, ${text.friends.homes[home]}`} onClick={() => onMissing(id)}>
+                <img src={friendPictures[id]} alt="" draggable={false} />
+                <b>? ? ?</b>
+                <small>{text.friends.homes[home]}</small>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      {others.length > 0 && (
+        <section data-others>
+          <h3>{copy.others}</h3>
+          <p>{copy.othersNote}{level.map === 9 && ` ${copy.othersStorm}`}</p>
+          <div className="house-tray">{others.map(card)}</div>
+        </section>
+      )}
+    </>
   )
 }
