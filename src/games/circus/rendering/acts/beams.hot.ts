@@ -1,6 +1,6 @@
 // The mirrors of light, in every frame: the beam goes from mirror to mirror, the lamp burns down, the crystal wakes. Nothing is made here.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { follow, lit, size, type Beams } from '../../gameplay/beams'
+import { beside, follow, lit, size, type Beams } from '../../gameplay/beams'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
@@ -13,6 +13,8 @@ export type BeamsScene = {
   who: Performer
   mirrors: { mesh: Mesh; ring: Light; turn: number }[]
   /** One length of light for every stretch of the way. */ rays: Light[]
+  /** Level 2: thin lights between those that turn together. */ links: Light[]
+  /** How high the lamp stands. */ lampY: number
   ball: Mesh
   halo: Light
   lamp: Light
@@ -46,9 +48,22 @@ export function drawBeams(s: BeamsScene, show: Show<Beams>, seconds: number) {
     view.ring.mesh.position.set(x, y, 0.05)
     view.ring.glow(playing && act.keyed && act.cursor === i ? 0.95 : playing ? 0.14 : 0)
   }
+  let tie = 0
+  if (act.way === 2) for (let i = 0; i < act.mirrors.length; i++) for (let k = i + 1; k < act.mirrors.length; k++) {
+    const a = act.mirrors[i].cell, b = act.mirrors[k].cell
+    if (!beside(a, b) || tie >= s.links.length) continue
+    const link = s.links[tie++], down = a % size === b % size, fresh = clamp(1 - (act.clock - Math.max(act.mirrors[i].at, act.mirrors[k].at)) * 3)
+    link.mesh.position.set(((a % size + b % size) / 2 - 1) * cell, middle + (1 - (Math.floor(a / size) + Math.floor(b / size)) / 2) * cell, 0.04)
+    link.mesh.rotation.z = down ? Math.PI / 2 : 0
+    link.mesh.scaling.y = 1 + fresh * 0.8
+    link.glow(playing ? 0.6 + 0.4 * fresh : 0)
+  }
+  for (; tie < s.links.length; tie++) s.links[tie].glow(0)
   // --- the way of the light: in at the left, from cell to cell, and out ---
   const way = follow(act.entry, act.mirrors), on = lit(act), burning = !fallen
   let px = -edge - 0.35, py = middle + (1 - act.entry) * cell
+  s.lampY += (py - s.lampY) * (act.way === 3 ? 1 - Math.exp(-seconds * 16) : 1)
+  py = s.lampY
   s.lamp.mesh.position.set(px, py, 0.3)
   s.lamp.glow(burning ? 0.9 + 0.1 * Math.sin(s.time * 9) : 0.1)
   const share = act.long === Infinity || act.left === Infinity ? 1 : clamp(act.left / act.long)

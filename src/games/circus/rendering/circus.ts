@@ -183,7 +183,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
     if (now.id === 'cannon') { const gun = now.show.act as Cannon; return gun.way !== 3 ? fireNow(gun) ? 'tap' : 'wait' : gun.flown >= 0 ? null : fireNow(gun) ? 'release' : 'hold' }
-    if (now.id === 'bubble') { const b = now.show.act as Bubble; return b.away >= 0 ? null : b.size < b.target - b.gap * 0.5 ? 'hold' : 'release' }
+    if (now.id === 'bubble') { const b = now.show.act as Bubble; return b.away >= 0 ? null : b.way === 3 ? b.size < b.target - b.gap * 0.25 ? b.clock * 3 % 1 < 0.5 ? 'tap' : 'wait' : 'wait' : b.way === 2 ? Math.abs(b.size - b.target) < b.gap ? 'release' : 'hold' : b.size < b.target - b.gap * 0.5 ? 'hold' : 'release' }
     if (now.id === 'seals' || now.id === 'mirror' || now.id === 'ostrich' || now.id === 'rabbits' || now.id === 'giraffe' || now.id === 'pairs' || now.id === 'drums' || now.id === 'beams') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'lion') { const lion = now.show.act as Lion; return lion.stage !== 'walk' ? null : walkNow(lion) ? 'hold' : 'release' }
     // The hand hammers: again and again, quickly.

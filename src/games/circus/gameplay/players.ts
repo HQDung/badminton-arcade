@@ -16,7 +16,7 @@ import { createLady, nextRing } from './lady'
 import { createLion, walkNow } from './lion'
 import { createMirror, slots } from './mirror'
 import { createMonkey, jumpNow } from './monkey'
-import { createOstrich, laneAt } from './ostrich'
+import { createOstrich } from './ostrich'
 import { createPenguins, nextLanding } from './penguins'
 import { createPairs, spotOf } from './pairs'
 import { createPlates } from './plates'
@@ -164,35 +164,38 @@ export const players: Record<string, Pair> = {
     if (i >= 0 && act.clock - act.since > 0.4 && due(act.clock)) send(0, 'down', slots[i])
   } }),
   ostrich: one(() => createOstrich(1), () => { let sent = -1; return (act, send) => {
-    if (!act.red.includes(act.lane) || act.lands === sent || act.clock < act.lands - act.warned + 0.3) return
-    sent = act.lands; send(laneAt([0, 1, 2].find((i) => !act.red.includes(i))!))
+    if (act.flat) { if (act.lands !== sent && act.lands - act.clock < 0.42) { sent = act.lands; send(act.x) } return }
+    if (!act.red.includes(act.lane) || act.lands === sent || act.clock < act.lands - act.warned + (act.way === 3 ? 0.62 : 0.3)) return
+    sent = act.lands; send(act.at[[0, 1, 2].find((i) => !act.red.includes(i))!])
   } }),
-  bubble: one(() => createBubble(1), () => { let down = false; return (act, send) => {
+  bubble: one(() => createBubble(1), () => { let down = false; const due = every(0.24); return (act, send) => {
+    if (act.way === 3) { if (act.away < 0 && act.size < act.target && due(act.clock)) send(0, 'down'); return }
     // Let go a tenth of a second early, as one who knows the hand is slow.
     if (act.away >= 0) { down = false; return }
     if (!down) { down = true; send(0, 'down') }
-    else if (act.size >= act.target - 0.08) { down = false; send(0, 'up') }
+    else if (act.way === 2 ? act.size > act.ringIn(late) - 0.09 : act.size >= act.target - 0.08) { down = false; send(0, 'up') }
   } }),
   rabbits: one(() => createRabbits(1), () => { const due = every(0.3); return (act, send) => {
-    const pop = act.pops.find((p) => !p.raven && p.caught < 0 && act.clock > p.from + 0.2)
+    const pop = act.pops.find((p) => !p.raven && p.caught < 0 && act.clock > p.from + 0.2 && act.clock > p.hopped + 0.2 && act.clock < p.turns - 0.15)
     if (pop && due(act.clock)) send(holes[pop.hole][0], 'down', holes[pop.hole][1])
   } }),
   giraffe: one(() => createGiraffe(1), () => { let next = 0; return (act, send) => {
-    if (act.thrown >= 0 || act.clock < next) return
+    if (act.clock < next - 2) next = 0
+    if (act.thrown >= 0 || act.clock < next || !act.stays(0.7)) return
     next = act.clock + 0.6
-    const [x, y] = act.where(act.flight + late * 1.2)
+    const [ahead, y] = act.where(act.flight + late * 1.2), x = ahead - act.wind
     send(x, 'down', y); send(x, 'up', y)
   } }),
   pairs: one(() => createPairs(1), () => { const due = every(0.45); return (act, send) => {
     if (act.stage !== 'pick' || !due(act.clock)) return
-    const card = act.open.length ? act.cards.findIndex((c, i) => i !== act.open[0] && c.face === act.cards[act.open[0]].face) : act.cards.findIndex((c) => !c.got)
+    const card = act.open.length ? act.cards.findIndex((c, i) => !act.open.includes(i) && c.face === act.cards[act.open[0]].face) : act.cards.findIndex((c) => !c.got)
     const [x, y] = spotOf(act, card)
     send(x, 'down', y)
   } }),
-  drums: one(() => createDrums(1), () => { const done = new WeakSet<object>(); return (act, send) => { const n = act.notes.find((note) => !done.has(note) && note.hit < 0 && act.clock > note.at - 0.1 && act.clock < note.at); if (n) { done.add(n); send(sides[n.side]) } } }),
+  drums: one(() => createDrums(1), () => { const done = new WeakSet<object>(); return (act, send) => { const n = act.notes.find((note) => !note.red && !done.has(note) && note.hit < 0 && act.clock > note.at - 0.1 && act.clock < note.at); if (n) { done.add(n); send(sides[n.side]) } } }),
   beams: one(() => createBeams(1), () => { const due = every(0.8); return (act, send) => {
     if (act.solvedAt >= 0 || !due(act.clock)) return
-    const m = act.mirrors.find((one) => one.need !== null && one.lean !== one.need)
+    const m = act.way === 2 ? act.mirrors[act.todo[0]] : act.mirrors.find((one) => one.need !== null && one.lean !== one.need)
     if (!m) return
     const [x, y] = act.spot(m.cell)
     send(x, 'down', y)

@@ -22,11 +22,11 @@ function perform<A extends Act>(act: A, player: Player<A>, level: Level) {
 const looks = (act: Act) => JSON.stringify(act, (key, value) => key === 'way' || key === 'mode' ? undefined : value)
 /** Where the way of light sways to, and which ring is asked for, is worked out as it is needed. */
 const swayed = (act: Act) => 'sight' in act ? swayAt(act as Silks, -0.5) : 'song' in act ? wanted(act as Hoops) : 0
-/** Juggling differs only in the path through the air, which the view draws. */
-const done = ['plates', 'chairs', 'rope', 'spinning', 'hats', 'silks', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong']
+/** Juggling differs only in the path through the air, which the view draws, and so do levels 1 and 2 of the drums; the trapeze in what it asks of the hand. */
+const drawn = ['juggling', 'trapeze', 'drums']
 
 describe('the three levels', () => {
-  for (const [id, { make, player }] of Object.entries(players).filter(([id]) => done.includes(id))) {
+  for (const [id, { make, player }] of Object.entries(players).filter(([id]) => !drawn.includes(id))) {
     it(`of ${id} are three ways to play, from the first seconds`, () => {
       const seen = ([1, 2, 3] as const).map((level) => {
         const s = createShow(make(), level)
