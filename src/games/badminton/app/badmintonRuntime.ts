@@ -1157,6 +1157,12 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
   return {
     get nightFactor() { return nightFactor },
     get active() { return origin !== undefined },
+    get canGokuAct() {
+      if (entrance || pvpView) return false
+      if (origin === undefined) return true
+      const phase = rallyMatch?.state.phase
+      return phase === 'drop' || phase === 'winner' || phase === 'point' || phase === 'finished'
+    },
     applyFloodlightNight(level: number) {
       floodlightNightFn?.(scene, level)
     },
@@ -1351,6 +1357,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
         voxelParticles.update(delta, reducedMotion)
         onNeedsRender()
       }
+      if (origin === undefined && !pvpView && entrance === undefined && athlete.tickGoku(performance.now())) onNeedsRender()
     },
   }
 }

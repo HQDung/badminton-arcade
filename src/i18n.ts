@@ -47,24 +47,6 @@ export type PhoCopy = { name: string; gossip: string }
 
 const en = {
   catchPopup: catchPopupEn,
-  concertCheers: [
-    'Over here!',
-    'Sing another one!',
-    'We love you!',
-    'Encore! Encore!',
-    'Lightsticks up!',
-    '5 million vibes!',
-    'Best night ever!',
-    'Look at this banner!',
-    'Turn up the bass!',
-    'Drop the chorus!',
-    'Potato rain!!',
-    'Smile for the cam!',
-    'Tuấn Tour forever!',
-    'Louder! Louder!',
-    'My voice is gone!',
-    'One more song!',
-  ],
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   // --- Deferred screens (lazy chunks) --------------------------------------
@@ -453,7 +435,6 @@ const en = {
     close: 'Close menu',
     onlineNote: 'Online match continues while this menu is open.',
     characterStudio: 'Character Studio',
-    gokuCharacter: 'Play as Goku',
     customize: 'Customize',
     movement: 'Movement',
     swipe: 'Swipe',
@@ -486,6 +467,7 @@ const en = {
     glb: 'GLB', fallback: 'Fallback · GLB unavailable', approved: 'R1 approved',
     controlsAria: 'Animation controls', transform: 'Transform', transforming: 'Transforming…', play: 'Play', pause: 'Pause',
     replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
+    kamehameha: 'Kamehameha', casting: 'Casting Kamehameha…',
   },
 
   parkOnline: {
@@ -541,6 +523,7 @@ const en = {
     dressColor: 'Dress color', dressNote: 'A dress temporarily covers your top and bottom selections.',
     eyewear: 'Eyewear', headwear: 'Headwear', hairAccessories: 'Hair accessories', carry: 'Carry', backpack: 'Backpack',
     costume: 'Costume', noCostume: 'None',
+    samples: 'Character', sampleClub: 'Club player', sampleGoku: 'Goku', sampleBack: 'Use club player', gokuForm: 'Form',
     randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
   },
 

@@ -50,7 +50,7 @@ type MeshSnapshot = {
 
 function snapshot(scene: Scene) {
   // Transient concert overlays do not participate in static scenery batching.
-  const scenery = scene.meshes.filter(mesh => mesh.name !== "concert cheer bubble" && mesh.name !== "concert potato confetti") as Mesh[]
+  const scenery = scene.meshes.filter(mesh => mesh.name !== "concert potato confetti") as Mesh[]
   const meshes: MeshSnapshot[] = scenery.map((mesh) => {
     const indices = mesh.getIndices()
     return {

@@ -11,8 +11,10 @@ export const clubErrors = {
   UNAVAILABLE: 'Online park is unavailable.',
   RATE_LIMITED: 'Too many requests. Try again shortly.',
 }
+export const CLUB_SEQUENCE_MAX = 2_147_483_647
+export type ClubGoku = { form: 'base' | 'gold'; transformSeq: number; kamehamehaSeq: number }
 export type ClubPose = {
-  x: number; z: number; yaw: number; moving: boolean; action: 'idle' | 'sipJuice'; sipSeq?: number; look?: string | null
+  x: number; z: number; yaw: number; moving: boolean; action: 'idle' | 'sipJuice'; sipSeq?: number; look?: string | null; goku?: ClubGoku
 }
 export type MusicClip = {
   videoId: string; title: string; startSec: number; endSec: number; volume: number; playing: boolean
@@ -45,6 +47,13 @@ export function isValidPlayerName(name: string) {
 function decode(raw: string): Record<string, unknown> {
   try { return JSON.parse(raw) ?? {} } catch { return {} }
 }
+function gokuState(value: unknown): ClubGoku | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const m = value as Record<string, unknown>
+  const validSeq = (seq: unknown) => typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0 && seq <= CLUB_SEQUENCE_MAX
+  if ((m.form !== 'base' && m.form !== 'gold') || !validSeq(m.transformSeq) || !validSeq(m.kamehamehaSeq)) return undefined
+  return { form: m.form, transformSeq: m.transformSeq as number, kamehamehaSeq: m.kamehamehaSeq as number }
+}
 function pose(m: Record<string, unknown>): ClubPose | null {
   const { x, z, yaw, moving, action = 'idle', sipSeq } = m
   if (sipSeq !== undefined && (typeof sipSeq !== 'number' || !Number.isSafeInteger(sipSeq) || sipSeq < 0)) return null
@@ -52,7 +61,8 @@ function pose(m: Record<string, unknown>): ClubPose | null {
       !(Math.abs(x) <= 1000 && Math.abs(z) <= 1000 && Math.abs(yaw) <= 1e6) ||
       typeof moving !== 'boolean' || (action !== 'idle' && action !== 'sipJuice')) return null
   const look = normalizePresenceLook(m.look)
-  return { x, z, yaw, moving, action, sipSeq, ...(look !== undefined && { look }) }
+  const goku = gokuState(m.goku)
+  return { x, z, yaw, moving, action, sipSeq, ...(look !== undefined && { look }), ...(goku && { goku }) }
 }
 function clip(m: Record<string, unknown>): MusicClip | null {
   const { videoId, title, startSec, endSec, volume, playing } = m
