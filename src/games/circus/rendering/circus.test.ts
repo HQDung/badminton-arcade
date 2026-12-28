@@ -575,6 +575,40 @@ it('keeps the next button through the velvet between levels and honours a tap th
   view.dispose()
 }, 60_000)
 
+it('shows the next button on a fresh load and on re-entering an act whose level 1 is passed, never on one that is not', async () => {
+  const saved = { levels: { juggling: 3, plates: 3, chairs: 1 } } as CircusSave
+  const { view, last } = await open(saved)
+  await enter(view, 'chairs', last)
+  expect(last().next).toBe(true)
+  // Out to the costumes and back in again.
+  view.home()
+  await vi.waitFor(() => { run(view, 1); expect(last().place).toBe('wings') })
+  expect(last().next).toBe(false)
+  await enter(view, 'chairs', last)
+  expect(last().next).toBe(true)
+  view.dispose()
+  const fresh = await open({ levels: { juggling: 3, plates: 3 } })
+  await enter(fresh.view, 'chairs', fresh.last)
+  expect(fresh.last().next).toBe(false)
+  fresh.view.dispose()
+}, 60_000)
+
+it('keeps the next button when the whole act is played again from the end screen', async () => {
+  const { view, last } = await open({ levels: { juggling: 3, plates: 3, chairs: 3 } })
+  await enter(view, 'chairs', last)
+  expect(last().next).toBe(true)
+  for (let level = 1; level <= 3; level++) {
+    pass(view)
+    run(view, 6)
+    expect(last().next).toBe(true)
+  }
+  expect(last().over).toBe(true)
+  view.again()
+  await vi.waitFor(() => { run(view, 1); expect(last().place).toBe('ring'); expect(view.show!.level).toBe(1) })
+  expect(last().next).toBe(true)
+  view.dispose()
+}, 120_000)
+
 it('offers no next act in the grand show', async () => {
   const everything = { levels: Object.fromEntries(actIds.map((id) => [id, 3])) } as CircusSave
   const { view, last } = await open(everything)
