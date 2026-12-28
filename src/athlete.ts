@@ -646,13 +646,11 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
         }
       }
     } else if (wantsGoku) ensureGoku()
-    if (gokuPlayer) {
-      if (switched && awaiting) {
-        cosmetics?.dispose()
-        cosmetics = undefined
-        tallLook = false
-      } else if (!awaiting) dress(next)
-    }
+    if (switched && awaiting) {
+      cosmetics?.dispose()
+      cosmetics = undefined
+      tallLook = false
+    } else if (!awaiting) dress(next)
     refreshAppearance()
     if (wantsGoku && gokuPlayer) pose(-1000)
     if (switched && !wantsGoku) flushGokuReady()

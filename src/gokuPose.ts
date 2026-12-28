@@ -289,6 +289,7 @@ function writeKamehameha(out: Float64Array, at: number, reduced: boolean, gold: 
   out[P_ORB] = mix(0.95, 0, t)
   out[P_BEAM] = 1 - t
   out[P_BEAM_LEN] = 1
+  solveLeg(out[P_PELVIS_Y], out[P_PELVIS_Z], out)
 }
 
 export function gokuPoseInto(mode: number, time: number, reduced: boolean, out: Float64Array, gold = 0) {
