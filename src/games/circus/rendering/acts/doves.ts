@@ -8,6 +8,16 @@ import { actRoot, dressed, layShape, type ActView, type Backstage } from './view
 /** A bar of light that grows shorter from both ends. */
 export const timeBar = (long: number, high = 0.075) => ({ points: [[-long, -high, 0], [-long, 0, 1], [-long, high, 0], [long, -high, 0], [long, 0, 1], [long, high, 0]] as const, triangles: [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4] })
 
+/** One dove by itself, for the acts where they only sit about. */
+export function makeDove({ stage, props, white }: Backstage, parent: TransformNode, size: number): Omit<Winged, 'glow'> {
+  const node = new TransformNode('dove', stage.scene), wing = (side: 'left' | 'right') => { const part = layShape(stage, 'dove wing', props.dove[side], node, white); part.position.set(side === 'left' ? -0.09 : 0.09, 0.05, 0.02); return part }
+  node.parent = parent
+  node.scaling.setAll(size)
+  layShape(stage, 'dove', props.dove.body, node, white)
+  node.setEnabled(false)
+  return { root: node, left: wing('left'), right: wing('right') }
+}
+
 export async function makeDoves(back: Backstage): Promise<ActView> {
   const { stage, props, white } = back, root = actRoot(stage), who = await dressed(back, 'doves')
   who.root.parent = root

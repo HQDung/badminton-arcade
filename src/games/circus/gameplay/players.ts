@@ -10,7 +10,7 @@ import { createGiraffe } from './giraffe'
 import { createDrums, sides } from './drums'
 import { createGlobe, way } from './globe'
 import { createHats, hatX } from './hats'
-import { createHoops } from './hoops'
+import { createHoops, wanted } from './hoops'
 import { createJuggling, nextBall } from './juggling'
 import { createLady, nextRing } from './lady'
 import { createLion, walkNow } from './lion'
@@ -88,6 +88,12 @@ export const players: Record<string, Pair> = {
     if (!due(act.clock)) return
     const wave = act.waves[0]
     let goal = act.star
+    if (act.mode === 3) {
+      // Round the side on which the star comes before the one who follows.
+      const turn = (a: number, d: number) => (((a - act.angle) * d) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)
+      const d = [1, -1].filter((k) => turn(act.star, k) < turn(act.chaser, k) - 0.35).sort((a, b) => turn(act.star, a) - turn(act.star, b))[0] ?? (turn(act.chaser, 1) > Math.PI ? 1 : -1)
+      goal = act.angle + d * 0.9
+    }
     if (wave && wave.at - act.clock < 1.1) {
       const free = (a: number) => wave.spots.every((spot) => Math.abs(way(a, spot)) > act.zone + 0.12)
       if (!free(goal)) for (let k = 1; k < 32; k++) { const a = act.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2; if (free(a)) { goal = a; break } }
@@ -96,12 +102,20 @@ export const players: Record<string, Pair> = {
   } }),
   hoops: one(() => createHoops(1), () => { let last = -9; return (act, send) => {
     if (act.clock < last) last = -9
-    if (act.phase !== 'play' || act.clock < last + 0.45 || act.done >= act.song.length) return
-    const [x, y] = ways[act.song[act.done]]
+    if (wanted(act) < 0 || act.clock < last + 0.45) return
+    const [x, y] = ways[act.place[wanted(act)]]
     send(x, 'key', y); last = act.clock
   } }),
-  monkey: one(() => createMonkey(1), () => { const due = every(0.3); return (act, send) => { const ring = act.rings.find((r) => !r.passed); if (ring && jumpNow(act) && ring.at - act.clock < 0.42 && due(act.clock)) send(0) } }),
-  elephant: one(() => createElephant(1), () => (act, send) => { const fire = act.on >= 0 ? act.fires[act.on] : act.fires.filter((f) => f.heat > 0).sort((a, b) => a.left - b.left)[0]; if (fire) send(fire.x, 'move') }),
+  monkey: one(() => createMonkey(1), () => { const due = every(0.3); return (act, send) => { const ring = act.rings.find((r) => !r.passed); if (ring && jumpNow(act) && (ring.tier === 2 || ring.at - act.clock < 0.42) && due(act.clock)) send(0) } }),
+  elephant: one(() => createElephant(1), () => { let wet: unknown = null; return (act, send) => { const fire = act.on >= 0 ? act.fires[act.on] : act.fires.filter((f) => f.heat > 0).sort((a, b) => a.left - b.left)[0]; 
+    if (act.way !== 3) { if (fire) send(fire.x, 'move'); return }
+    // One torch, and off the glass before the next.
+    const burns = fire && fire.heat > 0 && act.calm < 0 ? fire : null
+    if (burns === wet) return
+    if (wet) send(0, 'up')
+    wet = burns
+    if (burns) send(burns.x, 'down')
+  } }),
   lady: one(() => createLady(1), () => { let up = false; return (act, send) => { const ring = nextRing(act), want = !!ring && act.y + act.speed * 0.2 < ring.y; if (want !== up) { up = want; send(0, want ? 'down' : 'up') } } }),
   wheel: one(() => createWheel(1), () => { const due = every(0.4); return (act, send) => { if (throwNow(act) && due(act.clock)) send(0) } }),
   cannon: one(() => createCannon(1), () => { const due = every(0.4); return (act, send) => { if (fireNow(act) && due(act.clock)) send(0) } }),

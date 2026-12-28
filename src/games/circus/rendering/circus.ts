@@ -188,6 +188,8 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'strong') { const { upAt, clock } = now.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
     if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
     if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
+    // On level 3 of the elephant the hand presses where the water is to fall.
+    if (now.id === 'elephant' && act.level === 3) return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'silks' || now.id === 'globe' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
     // On level 2 the way is done by heart: the hand helps only whoever has waited too long.
     if (now.id === 'seesaw' && act.level === 2) { const board = now.show.act as Seesaw; return board.phase === 'flight' ? swipes[pointing(board)] ?? null : null }
@@ -200,7 +202,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     const offered = (place === 'ring' || replaying) && nextAct() !== null, lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
     const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
-    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
+    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done && seen.recall?.back === recall?.back) return
     seen = { place, act: id, level, card: standing, over, next: offered, lesson, spot: at && { x, y }, count, night, open, recall }
     options.onSeen(seen)
   }

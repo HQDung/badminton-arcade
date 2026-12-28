@@ -225,7 +225,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
               ? <path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V8.8a1.4 1.4 0 0 1 2.8 0V10h.4V9.6a1.3 1.3 0 0 1 2.6 0v5.2c0 4-2.4 6.700-6 6.700-2.600 0-4-1-5.400-3.200L4.500 14.800c-.8-1.300.800-2.600 1.900-1.500L9 15.900z" />
               : <path fillRule="evenodd" d="M12 5c5.200 0 8.900 4 10.200 7-1.300 3-5 7-10.200 7S3.100 15 1.800 12C3.100 9 6.800 5 12 5zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600z" />}
           </svg>
-          {seen.recall.total > 0 && <span aria-hidden="true">{Array.from({ length: seen.recall.total }, (_, i) => <b key={i} data-on={i < seen.recall!.done || undefined}>{i + 1}</b>)}</span>}
+          {seen.recall.total > 0 && <span aria-hidden="true">{Array.from({ length: seen.recall.total }, (_, i) => <b key={i} data-on={(seen.recall!.back ? i >= seen.recall!.total - seen.recall!.done : i < seen.recall!.done) || undefined}>{i + 1}</b>)}</span>}
         </div>
       )}
       {ring && seen.lesson && <Hand act={seen.act} how={seen.lesson} spot={seen.spot} />}

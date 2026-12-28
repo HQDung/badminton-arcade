@@ -1,6 +1,6 @@
 // The rings of light, in every frame: four round the artist and one round the waist. Nothing is made here.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import type { Hoops } from '../../gameplay/hoops'
+import { shifted, wanted, type Hoops } from '../../gameplay/hoops'
 import { ways } from '../../gameplay/seesaw'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
@@ -27,7 +27,7 @@ export function drawHoops(s: HoopsScene, show: Show<Hoops>, seconds: number) {
   const { act } = show, { stage, who } = s, fallen = show.phase === 'fall', won = show.phase === 'won', playing = show.phase === 'play'
   s.time += seconds
   const beat = act.clock - act.litAt, pointing = playing && beat < 0.42 && act.litAt > 0 ? act.lit >= 0 ? act.lit : -1 : -1
-  who.pose(fallen ? caught : won ? proud : pointing >= 0 ? poses[pointing] : easy, seconds, 14)
+  who.pose(fallen ? caught : won ? proud : pointing >= 0 ? poses[act.place[pointing]] : easy, seconds, 14)
   who.mood(fallen ? 'miss' : won || show.part === 'breath' ? 'fire' : 'normal')
   s.sway += seconds * (won ? 9 : 5.5)
   const swing = fallen ? 0 : 0.07
@@ -40,15 +40,17 @@ export function drawHoops(s: HoopsScene, show: Show<Hoops>, seconds: number) {
 
   // Those that fell lie round the legs like a skirt, until they float back to their places.
   const down = fallen ? ease((show.at - 0.05) / 0.45) * (1 - ease((show.at - 1.7) / 0.6)) : 0
+  // Level 2: they go round one another to their new places. Level 3: the one to begin with stays lit.
+  const move = shifted(act), begins = act.way === 3 && playing && act.done === 0 ? wanted(act) : -1
   for (let i = 0; i < 4; i++) {
-    const way = ways[i], lit = playing && act.lit === i ? 1 : won ? 0.5 + 0.5 * Math.sin(show.at * 7 - i * Math.PI / 2) : 0
+    const a = ways[act.from[i]], b = ways[act.place[i]], apart = Math.sin(move * Math.PI) * 0.3 * (act.from[i] === act.place[i] ? 0 : 1), wx = a[0] + (b[0] - a[0]) * move, wy = a[1] + (b[1] - a[1]) * move, lit = playing && act.lit === i ? 1 : won ? 0.5 + 0.5 * Math.sin(show.at * 7 - i * Math.PI / 2) : 0
     s.shown[i] += (lit - s.shown[i]) * (1 - Math.exp(-seconds * (lit > s.shown[i] ? 34 : 9)))
     const on = s.shown[i], hoop = s.hoops[i], home = 1 - down, float = Math.sin(s.time * 1.3 + i * 1.7) * 0.03
-    hoop.position.set(way[0] * half * home, (middle + way[1] * half + float) * home + (standY + 0.12 + i * 0.21) * down, 0.75 * (i === 3 ? home : 0))
+    hoop.position.set((wx + (b[1] - a[1]) * apart) * half * home, (middle + (wy - (b[0] - a[0]) * apart) * half + float) * home + (standY + 0.12 + i * 0.21) * down, 0.75 * (i === 3 ? home : 0))
     hoop.rotation.set(Math.PI / 2 * down + (i % 2 ? 0.1 : 0) * down, won ? show.at * 2.4 : 0, 0)
     hoop.scaling.setAll(hoopR * (1 + 0.13 * on) * (1 - 0.12 * down))
     // While one may touch them all of them glow a little.
-    const calm = playing ? act.phase === 'play' ? 0.42 + 0.08 * Math.sin(s.time * 4) : 0.14 : fallen ? 0 : 0.2
+    const calm = playing ? begins === i ? 0.75 + 0.25 * Math.sin(s.time * 7) : act.phase === 'move' ? 0.6 : act.phase === 'play' ? 0.42 + 0.08 * Math.sin(s.time * 4) : 0.14 : fallen ? 0 : 0.2
     for (let k = 0; k < 2; k++) {
       const { mesh, glow } = (k ? s.discs : s.rims)[i]
       mesh.position.copyFrom(hoop.position)

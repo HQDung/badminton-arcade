@@ -7,7 +7,7 @@ import type { Ring } from '../../../../roundShapes'
 import type { Rope } from '../../gameplay/rope'
 import type { Show } from '../../gameplay/show'
 import { teal } from '../props'
-import type { Winged } from './doves.hot'
+import { makeDove } from './doves'
 import { drawRope, netY, ropeEnd, ropeY, ropeYaw, streaks, type RopeScene } from './rope.hot'
 import { actRoot, dressed, layShape, type ActView, type Backstage } from './view'
 
@@ -67,14 +67,7 @@ export async function makeRope(back: Backstage): Promise<ActView> {
   const zone = [stage.light('#ffd98a', wedge, fan, root), stage.light('#8fa8ff', wedge, fan, root)]
   // Wind one can see: long thin breaths of light.
   const breaths = Array.from({ length: streaks }, () => stage.light('#dfe8ff', [[-1, 0, 0], [0.2, 0.035, 1], [0.2, -0.035, 1], [1, 0, 0]], [0, 1, 2, 1, 3, 2], root))
-  const birds = Array.from({ length: 4 }, (): Omit<Winged, 'glow'> => {
-    const node = new TransformNode('dove on the pole', stage.scene), wing = (side: 'left' | 'right') => { const part = layShape(stage, 'dove wing', props.dove[side], node, white); part.position.set(side === 'left' ? -0.09 : 0.09, 0.05, 0.02); return part }
-    node.parent = root
-    node.scaling.setAll(1.05)
-    layShape(stage, 'dove', props.dove.body, node, white)
-    node.setEnabled(false)
-    return { root: node, left: wing('left'), right: wing('right') }
-  })
+  const birds = Array.from({ length: 4 }, () => makeDove(back, root, 1.05))
   stage.keepLit([...root.getChildMeshes()])
   const s: RopeScene = { stage, who, pole, balloon, net: mesh, halves, zone, birds, breaths, time: 0, x: 0, y: ropeY, z: 0, stride: 0, before: -1, was: 'play', fell: 0, bounce: 0, bounceSpeed: 0, poleY: 0, poleSpeed: 0, side: 1, floatAt: 99, floatSide: 1, floatX: 0, floatY: 0, floatZ: 0 }
   return {

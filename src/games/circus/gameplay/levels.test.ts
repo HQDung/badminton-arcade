@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { dt, late, players, type Player } from './players'
 import { createShow, inputShow, stepShow, type Act, type Input, type Level } from './show'
+import { wanted, type Hoops } from './hoops'
 import { swayAt, type Silks } from './silks'
 
 function perform<A extends Act>(act: A, player: Player<A>, level: Level) {
@@ -19,10 +20,10 @@ function perform<A extends Act>(act: A, player: Player<A>, level: Level) {
 
 /** Everything an act holds, but for the name of its level. */
 const looks = (act: Act) => JSON.stringify(act, (key, value) => key === 'way' || key === 'mode' ? undefined : value)
-/** Where the way of light sways to is worked out as it is needed. */
-const swayed = (act: Act) => 'sight' in act ? swayAt(act as Silks, -0.5) : 0
+/** Where the way of light sways to, and which ring is asked for, is worked out as it is needed. */
+const swayed = (act: Act) => 'sight' in act ? swayAt(act as Silks, -0.5) : 'song' in act ? wanted(act as Hoops) : 0
 /** Juggling differs only in the path through the air, which the view draws. */
-const done = ['plates', 'chairs', 'rope', 'spinning', 'hats', 'silks', 'seesaw']
+const done = ['plates', 'chairs', 'rope', 'spinning', 'hats', 'silks', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady']
 
 describe('the three levels', () => {
   for (const [id, { make }] of Object.entries(players).filter(([id]) => done.includes(id))) {
