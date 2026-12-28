@@ -336,7 +336,10 @@ export function CityUi({
           {stop === 'pho' && onPhoShift && (
             <div className="pho-entry">
               <p>{text.phoShift.intro}</p>
-              <button ref={phoStartButton} className="primary" type="button" onClick={() => setChoosingPhoLevel(true)}>{text.phoShift.chooseLevel} <kbd>{text.phoShift.keys.confirm}</kbd></button>
+              <button ref={phoStartButton} className="primary" type="button" onClick={() => setChoosingPhoLevel(true)}>
+                <span>{text.phoShift.chooseLevel}</span>
+                <kbd aria-hidden="true">{text.phoShift.keys.confirm}</kbd>
+              </button>
             </div>
           )}
 
