@@ -8,6 +8,7 @@ import { boulder, lakeDuck, move } from '../../../itemShapes'
 import { otherX, layouts } from '../../../otherSide'
 import type { Thing } from '../../../otherMaps'
 import { ground } from '../../../otherShapes'
+import { floraPieces } from '../../../safariShapes'
 import type { Piece } from '../../../peopleShapes'
 import { conifer, roundTree, slenderTree, tuft } from '../../../sceneryShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
@@ -17,7 +18,7 @@ import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
 
-type Land = 3 | 4 | 5 | 6 | 7 | 8
+type Land = 3 | 4 | 5 | 6 | 7 | 8 | 9
 /** The ground, its patches, the way's stones, and the hills beyond. */
 const looks: Record<Land, { earth: string; way: readonly string[]; far: readonly string[] }> = {
   3: { earth: '#6fa05a', way: ['#cdb98f', '#c2ae84', '#d6c49c'], far: ['#4f8a52', '#5c9a5c', '#46804c'] },
@@ -26,6 +27,7 @@ const looks: Record<Land, { earth: string; way: readonly string[]; far: readonly
   6: { earth: '#86b34e', way: ['#d9c58e', '#cdb882', '#e3d09c'], far: ['#6fa05a', '#7fb066', '#649252'] },
   7: { earth: '#b98d6a', way: ['#a89a92', '#9c8e86', '#b4a69e'], far: ['#7a6a5a', '#867564', '#6e5f50'] },
   8: { earth: '#7f9a72', way: ['#a9774c', '#9c6c44', '#b58256'], far: ['#4f7a68', '#5c8a76', '#466c5c'] },
+  9: { earth: '#e3bd74', way: ['#c9985a', '#bd8c50', '#d4a566'], far: ['#d9a862', '#e6b872', '#c99756'] },
 }
 const acacia = (): Piece[] => [
   bar('#7a5a3c', [[0, 0, 0, 0.2], [0.14, 1.6, 0, 0.13], [-0.5, 3, 0.1, 0.07]], { sides: 9, smooth: 3 }), bar('#7a5a3c', [[0.12, 1.5, 0, 0.1], [0.8, 2.9, -0.1, 0.06]], { sides: 8 }),
@@ -33,11 +35,13 @@ const acacia = (): Piece[] => [
 ]
 const torii = (): Piece[] => [spun('#a8443c', [[0, 0], [0.2, 0], [0.16, 0.2], [0.14, 3.2], [0, 3.2]], 0, 0, 0, 12)]
 function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece[]; high: number } {
+  if (kind === 'palm') return { pieces: floraPieces.cau(), high: 4.4 }
+  if (kind === 'cactus') return { pieces: floraPieces.xrong(), high: 2.6 }
   if (kind === 'mill') return { pieces: windmill(), high: 6.3 }
   if (kind === 'hut') return { pieces: classroom(), high: 3.9 }
   if (kind === 'boat') return { pieces: fruitBoat(i), high: 1 }
   if (kind === 'post' && land === 7) return { pieces: schoolFlag(), high: 5.8 }
-  if (kind === 'rock') return { pieces: boulder(half * 2.1, half * 1.6, half * 1.8, land === 5 ? '#a98963' : '#8d9a90', i + 1), high: half * 1.6 }
+  if (kind === 'rock') return { pieces: boulder(half * 2.1, half * 1.6, half * 1.8, land === 5 || land === 9 ? '#a98963' : '#8d9a90', i + 1), high: half * 1.6 }
   if (kind === 'post') return { pieces: torii(), high: 3.2 }
   if (kind === 'grave') return { pieces: move(grave('#9a93a2', '#8a8494', '#566a58', '#b8b2c4', '#8c4a48', '#d9b25a', '#5a6a7a', '#4a5666'), 0, 0, 0, 0, 0.52), high: 1.2 }
   if (land === 5) return { pieces: acacia(), high: 3.8 }
@@ -51,7 +55,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   put(() => ground(look.earth, -70, 70, -125, 45))
   for (const { x0, x1, z0, z1 } of water) {
     put(() => ground('#4f97a6', x0 - otherX, x1 - otherX, z0, z1), 0, 0.008)
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < (map === 9 ? 0 : 34); i++) {
       const x = x0 - otherX + 1 + rand(i * 3) * (x1 - x0 - 2), z = z0 + 1 + rand(i * 5) * (z1 - z0 - 2)
       if (Math.abs(x - 4) < 4) continue
       put(() => i % 6 === 5 ? lakeDuck() : [...pad(i % 2 ? '#3f7f4a' : '#4c8f52'), ...(i % 4 ? [] : lotus('#f2a7c3', '#f8cdd9', '#e8c35a'))], x, i % 6 === 5 ? 0.05 : 0.012, z, rand(i) * 6, i % 6 === 5 ? 1 : 0.55)
@@ -88,7 +92,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   for (let i = 0; i < 150; i++) {
     const x = -37 + rand(i * 7) * 74, z = -77 + rand(i * 11) * 75
     if (water.some((r) => x + otherX > r.x0 && x + otherX < r.x1 && z > r.z0 && z < r.z1)) continue
-    put(() => tuft(map === 5 ? ['#d6b45c', '#b8923f', '#e6c878'] : map === 4 ? ['#5d7468', '#48604f', '#728a78'] : ['#94b94e', '#58873c', '#c6cf63']), x, 0, z, rand(i) * 6, 1.3 + rand(i * 2))
+    put(() => tuft(map === 5 || map === 9 ? ['#d6b45c', '#b8923f', '#e6c878'] : map === 4 ? ['#5d7468', '#48604f', '#728a78'] : ['#94b94e', '#58873c', '#c6cf63']), x, 0, z, rand(i) * 6, 1.3 + rand(i * 2))
     if (i % 30 === 29) yield
   }
   for (const [i, { x, z }] of stones.entries()) {
@@ -121,7 +125,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   for (let i = 0; i < 46; i++) {
     const a = i / 46 * Math.PI * 2, x = Math.sin(a) * (54 + rand(i) * 8), z = -38 + Math.cos(a) * (62 + rand(i * 2) * 8)
     put(() => [pebble(look.far[i % 3], 0, 0, 0, 16, 5 + rand(i * 3) * 6, 14, undefined, 14)], x, 0, z, a)
-    put(() => map === 5 ? acacia() : [roundTree, slenderTree, conifer][i % 3](), x * 0.82, 0, -38 + (z + 38) * 0.82, a, 1.3)
+    put(() => map === 9 ? (i % 3 ? [] : floraPieces.xrong()) : map === 5 ? acacia() : [roundTree, slenderTree, conifer][i % 3](), x * 0.82, 0, -38 + (z + 38) * 0.82, a, 1.3)
     if (i % 8 === 7) yield
   }
   finish(`land${map} beyond`)

@@ -635,6 +635,7 @@ export function stepGuard(g: Guard, dt: number): void {
   // A page that was away comes back where it was, not a minute later.
   if (dt > 0.1) dt = 0.1
   stepMe(g, dt)
+  if (g.level.map === 9 && g.phase === 'wave') g.blown += Math.min(dt, 0.1)
   g.struck += dt
   if (g.phase !== 'wave') {
     // Whoever is lying down is waited for.

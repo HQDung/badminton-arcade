@@ -53,6 +53,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         <Standing view={view} text={text} />
         {view.rest > 0 && <b key={view.rest} className="house-count" role="timer">{view.rest}</b>}
         {view.phase === 'wave' && <div key={`wave ${view.wave}`} className="house-alarm" role="status"><ZombieMark />{copy.alarm}</div>}
+        {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
         {view.phase === 'calm' && !view.rest && !view.down && !view.carrying && (
           <button type="button" className="house-start" data-start onClick={onStart}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>

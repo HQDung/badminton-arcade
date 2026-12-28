@@ -12,7 +12,7 @@ const home = [[0, -7], [0, -2.6], [0, -0.2]] as const
 const way = (points: readonly (readonly [number, number])[]) => [...points, ...home].map(at)
 const gate = () => gateBlocks({ x: X, z: 0 }, -1)
 
-export type Land = 'tree' | 'rock' | 'grave' | 'post' | 'mill' | 'hut' | 'boat'
+export type Land = 'tree' | 'rock' | 'grave' | 'post' | 'mill' | 'hut' | 'boat' | 'cactus' | 'palm'
 /** Something that stands in the way. */
 export type Thing = Point & { kind: Land; half: number }
 const stand = (kind: Land, half: number, spots: readonly (readonly [number, number])[]): Thing[] => spots.map(([dx, z]) => ({ kind, half, x: X + dx, z }))
@@ -129,4 +129,20 @@ const market = layout({
   water: [span(-20, -4, -68, -16), span(4, 20, -68, -16)],
 })
 
-export const laterMaps = { 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market } as const
+/** The desert: an oasis in the middle, palms round it, cacti and rocks in the open sand. */
+const desert = layout({
+  ways: [
+    [[-29, -75], [-29, -58], [-24, -42], [-25, -24], [-12, -12], [0, -9]],
+    [[-2, -75], [-2, -60], [-12, -48], [-10, -30], [0, -18]],
+    [[29, -75], [28, -56], [22, -40], [24, -24], [12, -12], [0, -9]],
+  ],
+  lamps: [['left', [-24.6, -33], [-38, -15, -78, -6]], ['right', [23, -32], [8, 38, -78, -6]], ['hall', [-10.6, -37], [-15, 8, -78, -6]]],
+  things: [
+    ...stand('palm', 0.4, [[2, -54], [15, -53], [16, -39], [3, -37], [34, -66], [-34, -14]]),
+    ...stand('cactus', 0.6, both([[34, -50], [34, -30], [18, -20], [19, -64], [32, -8]])),
+    ...stand('rock', 0.9, [[-18, -56], [-35, -40], [33, -40], [-16, -22], [14, -64]]),
+  ],
+  water: [span(4, 14, -51, -41)],
+})
+
+export const laterMaps = { 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market, 9: desert } as const

@@ -45,6 +45,10 @@ export const levels: readonly Level[] = [
   { id: 27, map: 8, ways: [0, 1], light: 550, gap: 1.9, lotus: 5, waves: [{ size: 10, tough: 2, hat: 3 }, { size: 12, tough: 3, fast: 4 }, { size: 14, tough: 4, bucket: 3 }] },
   { id: 28, map: 8, ways: [0, 1], light: 550, gap: 1.7, lotus: 6, waves: [{ size: 12, tough: 3, big: 1 }, { size: 16, tough: 4, fast: 5 }, { size: 16, tough: 5, bucket: 4 }] },
   { id: 29, map: 8, ways: [0, 1, 2], light: 575, gap: 1.6, lotus: 6, waves: [{ size: 14, tough: 4, big: 2 }, { size: 16, tough: 5, bucket: 4, fast: 4 }, { size: 20, tough: 5, big: 3, fast: 6 }] },
+  // Map 9, the desert: a sandstorm now and then, when friends see half as far.
+  { id: 30, map: 9, ways: [0, 2], light: 525, gap: 1.9, lotus: 5, waves: [{ size: 10, tough: 2, hat: 3 }, { size: 12, tough: 3, fast: 4 }, { size: 16, tough: 4, bucket: 3 }] },
+  { id: 31, map: 9, ways: [0, 1, 2], light: 550, gap: 1.7, lotus: 6, waves: [{ size: 12, tough: 3, big: 1 }, { size: 16, tough: 4, fast: 6, hat: 3 }, { size: 18, tough: 5, bucket: 4 }] },
+  { id: 32, map: 9, ways: [0, 1, 2], light: 575, gap: 1.6, lotus: 6, waves: [{ size: 14, tough: 4, big: 2 }, { size: 18, tough: 5, bucket: 4, fast: 4 }, { size: 20, tough: 6, big: 3, fast: 6 }] },
 ]
 
 const lentFirst: readonly FighterId[] = ['chuoi', 'duaHau', 'ot']

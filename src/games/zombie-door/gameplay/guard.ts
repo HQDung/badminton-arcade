@@ -50,8 +50,10 @@ export function costAt(g: Guard, id: FighterId, x: number, z: number): number {
   }
   return Math.max(0, prices[id] - (id === 'animal:trau' ? 0 : less))
 }
-/** What a map does to a fight. On the meadow the wind carries throws further one wave and shorter the next. */
-export const reachNow = (g: Guard, id: FighterId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (g.level.map !== 6 ? 1 : g.wave % 2 ? 0.75 : 1.25)
+/** On the desert a sandstorm blows for six seconds after every ten of fighting. */
+export const storming = (g: Guard) => g.level.map === 9 && g.phase === 'wave' && g.blown % 16 >= 10
+/** What a map does to a fight. In a sandstorm only those who suit the desert see as far as ever. On the meadow the wind carries throws further one wave and shorter the next. */
+export const reachNow = (g: Guard, id: FighterId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (storming(g) && !atHome(id, g.level) ? 0.5 : 1) * (g.level.map !== 6 ? 1 : g.wave % 2 ? 0.75 : 1.25)
 /** In the school yard they come by fours, with a breath between. */
 export const spawnGap = (g: Guard) => g.level.gap * (g.level.map !== 7 ? 1 : g.sent % 4 ? 0.3 : 2.8)
 /** On the floating market the boats move: each wave comes by the next ways along. */
@@ -130,6 +132,8 @@ export type Guard = {
   rest: number
   // Seconds since a zombie last got through the gate.
   struck: number
+  // Seconds of fighting on the desert, for its sandstorms.
+  blown: number
   level: Level; mates: readonly Mate[]; carrying: FighterId | null; phase: Phase; wave: number; light: number; lamps: number
   // How many of the wave are out, seconds to the next one, and how many have fallen.
   sent: number; wait: number; fallen: number
@@ -178,7 +182,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
     traps: many(12, newTrap), cheer: 0, hidden: 0,
-    news: 0, struck: 9, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
+    news: 0, struck: 9, blown: 0, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) {
     // Whoever was left on the water finds the pad there again.

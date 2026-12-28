@@ -179,6 +179,15 @@ lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
   scatter(7, 24, 0.9, 14000, (i, x, z) => put(() => [pebble(['#5f9f54', '#76b562'][i % 2], 0, 0.2, 0, 0.7, 0.05, 0.62)], x, z, i, 0.8), 4.8)
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(floraPieces.cau, s * 6.3, wz(bot - 40 - i * 110), i, 0.5)
 }
+// ---- 9. the sandstorm desert
+{
+  const [t, bot] = b[8]
+  lay(() => [strip('#e3bd74', bot + 4, t - 200, 0.143, 0.5, 10)], 0, 0)
+  const [hx, hz] = [pos[31][0] > 195 ? -3.4 : 3.4, wz(pos[31][1])]; lay(() => [pebble('#c79a5a', 0, 0.2, 0, 4, 0.1, 2.8), pebble('#4fb4cf', 0, 0.25, 0, 3.3, 0.1, 2.2)], hx, hz)
+  for (const s of [-1, 1]) put(floraPieces.cau, hx + s * 1.9, hz - 0.8, s, 0.55)
+  scatter(8, 16, 1.1, 15000, (i, x, z) => put(floraPieces.xrong, x, z, i, 0.5 + rand(i) * 0.35)); scatter(8, 22, 0.9, 16000, (i, x, z) => put(() => boulder(0.6, 0.36, 0.5, ['#c99756', '#b98d5c'][i % 2], i), x, z, i)); scatter(8, 12, 1, 17000, (i, x, z) => put(floraPieces.bui, x, z, i, 0.6))
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) put(floraPieces.xrong, s * 6.3, wz(bot - 50 - i * 130), i, 0.8)
+}
 // ---- stepping stones all the way, but not on the planks of the water
 for (let n = 1; n < pos.length - 1; n++) for (let i = 0; i < 9; i++) { const [px, py] = on(n, (i + 0.5) / 9), x = wx(px), z = wz(py); if (py < b[2][1] - 58 && py > b[2][0] + 58) continue
   if (nodes.some(([a, c]: number[]) => Math.hypot(a - x, c - z) < 1.15)) continue

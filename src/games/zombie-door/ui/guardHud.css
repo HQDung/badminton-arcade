@@ -25,6 +25,7 @@
 .house-alarm { display: flex; align-items: center; gap: 10px; font: 800 28px/1 var(--w-font); animation: house-alarm 2.6s both; }
 .house-alarm svg { width: 44px; height: 44px; }
 .house-alarm circle { fill: #e2573f; }
+.house-storm { top: 31%; color: #ffe3a0; }
 .house-alarm path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 @keyframes house-tick { from { transform: scale(1.4); opacity: 0; } }
 @keyframes house-alarm { 0% { transform: scale(.7); opacity: 0; } 12%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
