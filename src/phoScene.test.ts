@@ -10,15 +10,47 @@ import { makeCity } from './city'
 import { makeGeometry } from './geometry'
 import { choosePhoIngredient, phoCommand } from './phoInput'
 import { joystickWorldMove } from './joystick'
-import { posePhoCustomer } from './phoScene.hot'
+import { posePhoCustomer, posePhoPlayerCelebration } from './phoScene.hot'
+import { makeVoxelParticles } from './voxelParticles'
 import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
-import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoCashier, phoCoinDelta, phoEatMs, phoEntrance, phoKitchen,
+import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoArrivalAction, phoCashier, phoCoinDelta, phoEatMs, phoEntrance, phoInteractionZone, phoKitchen,
   phoRoom, phoStart, phoTables, startPhoShift as startConfiguredPhoShift, usePhoStation, type PhoShift, type PhoTarget, type PhoToppings } from './phoShift'
 import { route } from './walkmap'
 import { phoLevels } from './phoLevels'
 
-const stressLevel = { ...phoLevels[0], mode: 'timed', target: 99, durationMs: 300_000, spawnMs: [8_000, 8_000], patienceMs: 46_000 } as const
+const stressLevel = { ...phoLevels[0], mode: 'timed', target: 99, durationMs: 300_000, spawnMs: [8_000, 8_000], patienceMs: 46_000, foodPatienceMs: 46_000 } as const
 const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel, () => 0.5)
+
+it('celebrates on the player pivot and clears the shared particle effects', () => {
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  try {
+    const player = new TransformNode('test player', scene)
+    const pivot = new TransformNode('test player pivot', scene)
+    pivot.parent = player
+    const customer = new TransformNode('test customer', scene)
+    const body = { walk: vi.fn() }
+    posePhoPlayerCelebration(pivot, body, phoYaw, 260, false)
+    expect(pivot.position.y).toBeGreaterThan(0.4)
+    expect(pivot.rotation.y).toBe(phoYaw)
+    expect(body.walk).toHaveBeenLastCalledWith(0, false, 0, 'Dance', 0.26)
+    expect(player.position.y).toBe(0)
+    expect(customer.position.y).toBe(0)
+    posePhoPlayerCelebration(pivot, body, phoYaw, 260, true)
+    expect(pivot.position.y).toBe(0)
+
+    const particles = makeVoxelParticles(scene, makeGeometry(scene))
+    particles.emitImpactSparks(phoStart.x, 2.45, phoStart.z, true)
+    particles.emitGiantConfetti(phoStart.x, 2.35, phoStart.z, false)
+    particles.update(16, false)
+    expect(particles.mesh.isEnabled()).toBe(true)
+    particles.clear()
+    expect(particles.mesh.isEnabled()).toBe(false)
+  } finally {
+    scene.dispose()
+    engine.dispose()
+  }
+})
 
 it('walks a voxel customer from the door to a stool, poses them eating and walks them back out', () => {
   const engine = new NullEngine()
@@ -142,6 +174,11 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
     const cutaway = scene.getTransformNodeByName('pho cutaway walls')!
     const strainer = scene.getTransformNodeByName('voxel noodle strainer')!
     const coin = scene.getMeshByName('floating service Xu')!
+    const trash = scene.getMeshByName('pho trash bin')!
+    const trashGuide = scene.getMeshByName('pho discard spot')!
+    expect(trash.layerMask & phoViewLayer).toBe(phoViewLayer)
+    expect(trash.isEnabled()).toBe(true)
+    expect(trashGuide.isEnabled()).toBe(false)
     const broth = city.phoCarry.getChildMeshes().find((mesh) => mesh.name === 'pho bowl broth')!
     expect(exterior.isEnabled()).toBe(true)
     expect(cutaway.isEnabled()).toBe(false)
@@ -151,22 +188,29 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
     expect(cutaway.isEnabled()).toBe(true)
     expect(cutaway.getChildMeshes().every(mesh => !!(mesh.layerMask & phoViewLayer))).toBe(true)
     expect(broth.layerMask & phoViewLayer).toBe(phoViewLayer)
-
     const arrows = [
       { key: 'ArrowUp', x: 0, y: 1 }, { key: 'ArrowDown', x: 0, y: -1 },
       { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowRight', x: 1, y: 0 },
     ]
-    function cookAndServe(shift: PhoShift, interaction: 'Enter' | 'Space') {
+    function cookAndServe(shift: PhoShift) {
       let position = phoStart
       let menu: PhoToppings | null = null
+      let lastZone: PhoTarget | null = null
+      function checkArrival() {
+        const zone = phoInteractionZone(position.x, position.z)
+        const action = phoArrivalAction(shift, zone, lastZone)
+        lastZone = zone
+        if (action === 'assembly') menu = { recipe: 'tai', onions: true, extra: false }
+        else if (action !== null) expect(usePhoStation(shift, action)).toBe(true)
+        city.showPhoShift(shift, false, targetNow())
+      }
       const targetNow = () => nearbyPhoTarget(position.x, position.z, shift)
       function press(key: string) {
-        const command = phoCommand(key, menu !== null, false, false)
+        const command = phoCommand(key, menu !== null, false)
         if (command === 'context') {
-          const target = targetNow()
-          expect(target).not.toBeNull()
-          if (target === 'assembly') menu = { recipe: 'tai', onions: true, extra: false }
-          else expect(usePhoStation(shift, target!)).toBe(true)
+          expect(targetNow()).toBe('noodles')
+          expect(shift.bowl.stage).toBe('cooking')
+          expect(usePhoStation(shift, 'noodles')).toBe(true)
         } else if (command === 'ingredient') {
           menu = choosePhoIngredient(menu!, key)
         } else if (command === 'confirm' && menu) {
@@ -184,7 +228,7 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
           const gap = () => Math.hypot(position.x - goal.x, position.z - goal.z)
           for (let frame = 0; frame < 300 && gap() > 0.17; frame++) {
             const candidates = arrows.map((key) => {
-              expect(phoCommand(key.key, false, false, false)).toBe('walk')
+              expect(phoCommand(key.key, false, false)).toBe('walk')
               const vector = joystickWorldMove(key.x, key.y, phoYaw)
               const next = constrainLobbyWalk({
                 x: position.x + vector.dx * 0.085,
@@ -194,52 +238,55 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
             }).sort((a, b) => a.distance - b.distance)
             position = candidates[0].next
             advancePhoShift(shift, shift.elapsed + 30)
+            checkArrival()
           }
           expect(gap()).toBeLessThanOrEqual(0.17)
         }
-        expect(targetNow()).toBe(target)
+        expect(phoInteractionZone(position.x, position.z)).toBe(target)
       }
 
       expect(nextPhoTarget(shift)).toBe('noodles')
       walkTo('noodles')
-      press(interaction)
+      checkArrival()
+      expect(shift.bowl.stage).toBe('cooking')
       expect(strainer.isEnabled()).toBe(true)
       const bubble = scene.getMeshByName('boiling water bubble')!
       expect(bubble.isEnabled()).toBe(true)
-      advancePhoShift(shift, shift.elapsed + 3_600)
-      press(interaction)
+      if (shift.bowl.stage === 'cooking') advancePhoShift(shift, shift.bowl.since + 3_600)
+      press('KeyZ')
       expect(bubble.isEnabled()).toBe(false)
       expect(shift.bowl).toMatchObject({ quality: 'perfect' })
       expect(city.phoCarry.isEnabled()).toBe(true)
       expect(broth.isEnabled()).toBe(false)
       walkTo('assembly')
-      press(interaction)
+      expect(menu).not.toBeNull()
       press('Digit1')
       if (shift.tutorial) {
         press('Digit4')
         press('Digit5')
       }
-      press('Enter')
+      press('KeyZ')
       walkTo('broth')
-      press(interaction)
       expect(broth.isEnabled()).toBe(true)
+      expect(trashGuide.isEnabled()).toBe(!shift.tutorial)
       walkTo(0)
-      press(interaction)
+      checkArrival()
       expect(shift.customers[0]?.phase).toBe('eating')
       expect(city.phoCarry.isEnabled()).toBe(false)
+      expect(trashGuide.isEnabled()).toBe(false)
       expect(usePhoStation(shift, 0)).toBe(false)
     }
 
     const practice = startPhoShift(true)
     advancePhoShift(practice, 6 * 60_000)
-    cookAndServe(practice, 'Enter')
+    cookAndServe(practice)
     expect(practice).toMatchObject({ tutorial: 'ready', coins: 0, completed: 0, impatient: 0 })
     expect(coin.isEnabled()).toBe(false)
-    expect(phoCommand('Enter', false, false, false)).toBe('context')
+    expect(phoCommand('KeyZ', false, false)).toBe('context')
 
     const shift = startPhoShift()
     advancePhoShift(shift, 0)
-    cookAndServe(shift, 'Space')
+    cookAndServe(shift)
     expect(shift.coins).toBe(0)
     const guest = shift.customers[0]!
     advancePhoShift(shift, shift.elapsed + phoEatMs(guest.id))
@@ -292,16 +339,16 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
 }, 20_000)
 
 it('keeps kitchen shortcuts scoped to world, assembly and native dialog focus', () => {
-  expect(phoCommand('ArrowUp', false, false, false)).toBe('walk')
-  expect(phoCommand('ArrowUp', true, false, false)).toBeNull()
-  expect(phoCommand('Space', false, true, false)).toBeNull()
-  expect(phoCommand('Enter', false, true, false)).toBe('context')
-  expect(phoCommand('NumpadEnter', false, false, false)).toBe('context')
-  expect(phoCommand('Enter', true, true, false)).toBe('confirm')
-  expect(phoCommand('Enter', true, true, true)).toBeNull()
-  expect(phoCommand('Tab', true, true, false)).toBeNull()
-  expect(phoCommand('Tab', false, false, false)).toBe('orders')
-  expect(phoCommand('KeyQ', false, false, false)).toBe('discard')
-  expect(phoCommand('Escape', true, true, false)).toBe('escape')
-  expect(phoCommand('Escape', true, true, true)).toBeNull()
+  expect(phoCommand('ArrowUp', false, false)).toBe('walk')
+  expect(phoCommand('ArrowUp', true, false)).toBeNull()
+  expect(phoCommand('Space', false, false)).toBeNull()
+  expect(phoCommand('Enter', false, false)).toBeNull()
+  expect(phoCommand('KeyZ', false, false)).toBe('context')
+  expect(phoCommand('KeyZ', true, false)).toBe('confirm')
+  expect(phoCommand('KeyZ', true, true)).toBeNull()
+  expect(phoCommand('Tab', true, false)).toBeNull()
+  expect(phoCommand('Tab', false, false)).toBe('orders')
+  expect(phoCommand('KeyQ', false, false)).toBe('discard')
+  expect(phoCommand('Escape', true, false)).toBe('escape')
+  expect(phoCommand('Escape', true, true)).toBeNull()
 })

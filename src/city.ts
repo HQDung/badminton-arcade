@@ -1,5 +1,5 @@
 import { phoViewLayer } from './phoView.hot'
-import { nextPhoTarget, phoCashier, phoCashierCounter, phoKitchen, phoQueueSlots, phoRoom, phoTables, type PhoShift, type PhoTarget } from './phoShift'
+import { nextPhoTarget, phoCashier, phoCashierCounter, phoKitchen, phoQueueSlots, phoRoom, phoTableApproach, phoTables, phoTrash, phoCanDiscard, type PhoShift, type PhoTarget } from './phoShift'
 import { posePhoCustomer, resetPhoHost, stepPhoCheckoutEffect, stepPhoKitchen, stepPhoServiceEffect } from './phoScene.hot'
 import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './raceView.hot'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
@@ -725,6 +725,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   phoBlock('#7d4539', -43.48, 0.32, 14.05, 0.53, 0.64, 0.79)
   phoBlock('#e9dec7', -43.48, 0.67, 14.05, 0.56, 0.08, 0.82)
 
+  const { x: binX, z: binZ, halfWidth: binW, halfDepth: binD, height: binH } = phoTrash
+  phoPart('pho trash bin', binX, 0.39, binZ, binW * 1.8, 0.72, binD * 1.8, phoDarkSteel)
+  phoPart('pho trash lid', binX, binH - 0.045, binZ, binW * 2, 0.09, binD * 2, phoSteel)
+  phoPart('pho trash opening', binX, binH, binZ, 0.36, 0.012, 0.24, residentMat('#29353b'))
+  phoPart('pho trash marking', binX, 0.44, binZ + binD * 0.92, 0.17, 0.12, 0.014, retryMat)
+  const binGuide = phoPart('pho discard spot', binX + phoTableApproach, 0.09, binZ, 0.74, 0.015, 0.74, retryMat)
+  binGuide.visibility = 0.55
+
   for (let i = phoMeshesStart; i < scene.meshes.length; i++) {
     scene.meshes[i].layerMask |= phoViewLayer
   }
@@ -752,6 +760,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       guides[i].setEnabled(target === (near ?? next))
       guides[i].visibility = target === near ? 0.92 : 0.45
     }
+    binGuide.setEnabled(shift !== null && phoCanDiscard(shift))
     stepPhoKitchen(steam, phoBubbles, strainer, shift, reduced)
     for (let i = 0; i < phoGuests.length; i++) {
       const guest = shift?.customers.find((guest) => guest?.slot === i)
@@ -768,7 +777,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       resident.guide.visibility = near === i ? 0.92 : 0.45
       resident.meal.root.setEnabled(data?.phase === 'eating')
       stepPhoServiceEffect(resident.reaction, phoTables[i], shift, i, reduced)
-      resident.reaction.material = shift?.lastServe && shift.lastServe.score < 72 ? retryMat : serveMat
+      const rejected = shift?.lastRejection?.table === i
+      resident.reaction.material = rejected || (shift?.lastServe && shift.lastServe.score < 72) ? retryMat : serveMat
     }
     stepPhoCheckoutEffect(coins, shift, reduced)
     const practiceGuest = shift?.tutorial ? shift.customers[0] : null

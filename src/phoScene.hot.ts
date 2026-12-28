@@ -1,5 +1,7 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { makeAthlete } from './athlete'
+import { jumpGestureHeight } from './social.hot'
 import { phoCashier, phoKitchen, type PhoCustomer, type PhoShift } from './phoShift'
 
 type PhoResident = { root: TransformNode; legs: AbstractMesh[]; shoes: AbstractMesh[]; arm: AbstractMesh }
@@ -93,13 +95,13 @@ export function stepPhoKitchen(vents: SteamVent[], bubbles: AbstractMesh[], stra
 }
 
 export function stepPhoServiceEffect(reaction: AbstractMesh, table: Table, shift: PhoShift | null, index: number, reduced: boolean) {
-  const event = shift?.lastServe
+  const event = shift?.lastRejection?.table === index ? shift.lastRejection : shift?.lastServe
   const age = shift && event?.table === index ? shift.elapsed - event.at : Infinity
   const active = age < 1450
   const progress = active && !reduced ? age / 1450 : 0
   reaction.setEnabled(active)
   reaction.position.set(table.x - 0.82, 1.78 + progress * 0.64, table.z)
-  reaction.rotation.z = Math.PI * 0.25
+  reaction.rotation.set(0, 0, Math.PI * 0.25)
   reaction.visibility = 1 - progress
 }
 
@@ -112,7 +114,16 @@ export function stepPhoCheckoutEffect(coins: AbstractMesh[], shift: PhoShift | n
     const coin = coins[i]
     coin.setEnabled(active && (!reduced || i === 0))
     coin.position.set(phoCashier.x + (i - 1) * 0.23, 1.02 + progress * 1.43 + i * 0.15, phoCashier.z)
-    coin.rotation.y = progress * 6 + i * 0.4
+    coin.rotation.set(0, progress * 6 + i * 0.4, 0)
     coin.visibility = 1 - progress * 0.95
   }
+}
+
+export function posePhoPlayerCelebration(pivot: TransformNode, body: Pick<ReturnType<typeof makeAthlete>, 'walk'>,
+  facing: number, elapsed: number, reduced: boolean) {
+  const time = elapsed / 1000
+  const jump = time < 1.68 && !reduced ? jumpGestureHeight(time % 0.84) : 0
+  pivot.position.y = jump * 0.64
+  pivot.rotation.set(0, facing, 0)
+  body.walk(0, false, 0, 'Dance', reduced ? 0 : time)
 }

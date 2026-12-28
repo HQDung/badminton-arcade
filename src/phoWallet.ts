@@ -30,7 +30,7 @@ export function settlePhoLevel(profile: CityWallet, shift: PhoShift) {
   const previous = profile.phoStars[index] ?? 0
   const previousScore = profile.phoScores[index] ?? 0
   const eligible = shift.finished && !shift.tutorial && shift.closing !== null && shift.closing !== 'quit' && phoLevelUnlocked(level.id, profile.phoStars)
-  const cleared = eligible && shift.closing === (level.mode === 'rush' ? 'expiry' : 'goal')
+  const cleared = eligible && (shift.closing === 'goal' || (level.mode === 'rush' && shift.closing === 'expiry'))
   const stars = cleared ? phoLevelStars(level, shift.completed, phoAverageSatisfaction(shift), shift.impatient) : 0
   const bonus = stars > 0 && previous === 0 ? level.bonus : 0
   const best = Math.max(previous, stars)

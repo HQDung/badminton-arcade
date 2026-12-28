@@ -2458,6 +2458,16 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   left: max(12px, var(--safe-left)); right: auto; bottom: calc(var(--safe-bottom) + 132px);
   max-width: calc(50% - 18px); pointer-events: none;
 }
+.pho-payment.pho-feedback { left: auto; right: max(12px, var(--safe-right)); color: #ffb4a3; }
+.pho-discard-fee b { color: inherit; margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .pho-discard-fee { animation: pho-discard-rise 1.7s ease-out; }
+}
+@keyframes pho-discard-rise {
+  0% { transform: translateY(9px); }
+  75% { opacity: 1; }
+  100% { transform: translateY(-20px); opacity: 0; }
+}
 @media (pointer: coarse) {
   .pho-hud kbd, .pho-station kbd, .pho-walk-hint kbd, .pho-discard kbd, .lobby .action-pill kbd { display: none; }
 }
@@ -2476,6 +2486,8 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 
 .pho-aims { display: flex; flex-wrap: wrap; gap: 2px 8px; color: #f4dbb3; margin-top: 5px; font-size: 11px; }
 .pho-aims span[data-met="true"] { color: #bee1a2; }
+.pho-celebration { position: absolute; z-index: 2; top: 12%; inset-inline: 0; text-align: center; pointer-events: none; }
+.pho-celebration .pho-star-mark { font-size: clamp(36px, 9vw, 68px); letter-spacing: 0.12em; text-shadow: 0 2px 8px #231903; }
 .pho-rating { display: grid; gap: 3px; margin: 0 0 12px; }
 .pho-rating b, .pho-star-mark { color: #ffd18e; }
 .pho-rating span { font-size: 13px; }

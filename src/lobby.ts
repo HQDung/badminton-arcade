@@ -1,6 +1,8 @@
 import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
+import { posePhoPlayerCelebration } from './phoScene.hot'
+import { makeVoxelParticles } from './voxelParticles'
 import { Camera } from '@babylonjs/core/Cameras/camera'
-import { nearbyPhoTarget, phoStart, type PhoShift } from './phoShift'
+import { nearbyPhoTarget, phoKitchen, phoKitchenApproach, phoStart, phoTableApproach, phoTables, phoTrash, type PhoShift } from './phoShift'
 import { aimRaceView, raceView } from './raceView.hot'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
@@ -315,6 +317,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let heading = 0
   let cameraHeading = 0
   let phoReturn: { x: number; z: number; yaw: number; heading: number; look: number; zoom: number; racket: boolean } | null = null
+  let phoCelebrationMs: number | undefined
+  let phoVictoryFx: ReturnType<typeof makeVoxelParticles> | undefined
   let fishingRoute = false
   let raceRoute = false
   let followTrip = false
@@ -713,6 +717,30 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return
       }
     }
+    if (phoReturn) {
+      const matches = (spot: Point, height: number, halfWidth: number, halfDepth: number) => {
+        const t = (height - near.y) / ray.y
+        return Math.abs(near.x + ray.x * t - spot.x) <= halfWidth
+          && Math.abs(near.z + ray.z * t - spot.z) <= halfDepth
+      }
+      const station = phoKitchen.find((spot) => matches(spot, 1.07, 0.46, 0.67)
+        || (spot.id !== 'assembly' && matches(spot, 1.55, 0.38, 0.4)))
+      const table = phoTables.find((spot) => matches(spot, 0.77, 0.5, 0.43))
+      const bin = matches(phoTrash, phoTrash.height, phoTrash.halfWidth, phoTrash.halfDepth) ? phoTrash : null
+      const spot = station ?? table ?? bin
+      if (spot) {
+        const destination = { x: spot.x + (station ? phoKitchenApproach : phoTableApproach), z: spot.z }
+        // Use the aisle so a tap on a far table can't serve a nearer table en route.
+        const aisleStart = { x: phoStart.x, z: player.position.z }
+        const aisleEnd = { x: phoStart.x, z: destination.z }
+        move(destination.x, destination.z, [
+          ...route(player.position, aisleStart, open),
+          ...route(aisleStart, aisleEnd, open),
+          ...route(aisleEnd, destination, open),
+        ])
+        return
+      }
+    }
     let hit = -near.y / ray.y
     if (open && !phoReturn) {
       const deckHit = (shipDeckY - near.y) / ray.y
@@ -1029,7 +1057,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     } else {
       // Confetti keeps falling behind the result sheet after the race loop ends.
       if (walkway?.stepRaceFxIdle()) dirty = true
-      if (dirty) walkPose(distance, false)
+      if (dirty && phoCelebrationMs === undefined) walkPose(distance, false)
     }
     if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
       lastExpression = now
@@ -1087,7 +1115,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     localMoving = walking
     if (stepClubAvatars(club, frameDt, now)) dirty = true
-    if(animate(local,now,walking,null,frameDt))dirty=true
+    if (phoCelebrationMs !== undefined) {
+      posePhoPlayerCelebration(pivot, athlete, phoYaw + Math.PI - player.rotation.y, phoCelebrationMs, reduceShipMotion)
+    } else if(animate(local,now,walking,null,frameDt))dirty=true
     if(peer&&remote){animate(peer,now,false,remote,frameDt);dirty=true}
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
@@ -1257,7 +1287,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     scene.activeCamera = camera
     backMount.setEnabled(previous.racket)
     phoApron.setEnabled(false)
-    walkway?.showPhoShift(null)
+    showPhoShift(null)
     walkway?.setPhoRoomActive(false)
     placePlayer(previous)
     player.rotation.y = heading = previous.yaw
@@ -1274,10 +1304,35 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   }
 
-  function showPhoShift(shift: PhoShift | null) {
+  function showPhoShift(shift: PhoShift | null, celebrationMs?: number) {
     const { x, z } = player.position
     const near = shift ? nearbyPhoTarget(x, z, shift) : null
     walkway?.showPhoShift(shift, reduceShipMotion, near)
+    const previous = phoCelebrationMs
+    phoCelebrationMs = celebrationMs
+    if (celebrationMs === undefined) {
+      if (previous !== undefined) {
+        phoVictoryFx?.clear()
+        pivot.position.y = 0
+        pivot.rotation.setAll(0)
+        walkPose(distance, false)
+      }
+    } else if (!reduceShipMotion) {
+      if (!phoVictoryFx) {
+        phoVictoryFx = makeVoxelParticles(scene, geometry)
+        phoVictoryFx.mesh.layerMask = phoViewLayer
+      }
+      const burst = Math.min(3, Math.floor(celebrationMs / 620))
+      if (previous === undefined || burst > Math.floor(previous / 620)) {
+        const side = burst % 2 === 0 ? -1 : 1
+        const burstZ = Math.min(23, Math.max(15.4, z - 1.15))
+        phoVictoryFx.emitImpactSparks(phoStart.x + side * 0.95, 2.45, burstZ, true)
+        phoVictoryFx.emitGiantConfetti(x, 2.35, z, lite)
+      }
+      phoVictoryFx.update(celebrationMs - (previous ?? celebrationMs), false)
+    } else {
+      phoVictoryFx?.clear()
+    }
     dirty = true
   }
 

@@ -10,25 +10,24 @@ export function phoArrow(code: string) {
   }
 }
 
-export function isPhoEnter(code: string) {
-  return code === 'Enter' || code === 'NumpadEnter'
+export function isPhoConfirmKey(code: string) {
+  return code === 'KeyZ'
 }
 
 type PhoCommand = 'walk' | 'context' | 'confirm' | 'ingredient' | 'discard' | 'orders' | 'escape'
 
-export function phoCommand(code: string, assembly: boolean, nativeButton: boolean, modal: boolean): PhoCommand | null {
+export function phoCommand(code: string, assembly: boolean, modal: boolean): PhoCommand | null {
   if (modal) return null
   if (code === 'Escape') return 'escape'
   if (code === 'KeyQ') return 'discard'
   if (assembly) {
-    if (isPhoEnter(code)) return 'confirm'
+    if (isPhoConfirmKey(code)) return 'confirm'
     if (/^(Digit|Numpad)[1-5]$/.test(code)) return 'ingredient'
     return null
   }
   if (phoArrow(code)) return 'walk'
   if (code === 'Tab') return 'orders'
-  if (isPhoEnter(code)) return 'context'
-  if (code === 'Space' && !nativeButton) return 'context'
+  if (isPhoConfirmKey(code)) return 'context'
   return null
 }
 
@@ -46,7 +45,7 @@ type PhoMenuIntent =
 
 export function phoMenuIntent(code: string, repeat: boolean, focused: number, count: number): PhoMenuIntent | null {
   if (!count) return null
-  if (isPhoEnter(code)) {
+  if (isPhoConfirmKey(code)) {
     if (repeat) return { kind: 'suppress' }
     return { kind: 'activate', index: Math.max(0, focused) }
   }

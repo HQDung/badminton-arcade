@@ -5,7 +5,7 @@ const masterVolume = 1.15
 export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
   | 'tick' | 'urgent' | 'clear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
-export type PhoSound = 'interact' | 'boil' | 'drain' | 'broth' | 'serve' | 'pay'
+export type PhoSound = 'interact' | 'boil' | 'drain' | 'broth' | 'serve' | 'reject' | 'discard' | 'pay' | 'clear'
 
 export type RaceSound =
   | 'countdown'
@@ -227,6 +227,19 @@ export function makeCourtAudio() {
     }
   }
 
+  function playApplause(at: number, beats: number) {
+    for (let clap = 0; clap < beats; clap++) {
+      layer('noise', at + 0.06 + clap * 0.063 + (clap % 3) * 0.016,
+        0.065, 1900 + (clap % 4) * 220, 940, 0.049 - clap * 0.004, 0.003)
+    }
+  }
+
+  function clearChime(at: number) {
+    for (const [i, hz] of [523, 659, 784, 1046].entries()) {
+      layer('tone', at + 0.12 + i * 0.095, 0.26, hz, hz, 0.065)
+    }
+  }
+
   return {
     unlock,
     setMuffled(value: boolean) {
@@ -266,6 +279,26 @@ export function makeCourtAudio() {
           break
         case 'serve':
           layer('tone', at, 0.13, 1260, 820, 0.08)
+          break
+        case 'reject':
+          layer('tone', at, 0.12, 550, 420, 0.08)
+          layer('tone', at + 0.12, 0.16, 415, 300, 0.07)
+          break
+        case 'discard':
+          layer('noise', at, 0.14, 1700, 410, 0.085)
+          layer('tone', at + 0.04, 0.16, 270, 105, 0.075)
+          break
+        case 'clear':
+          if (context.state !== 'running') break
+          clearChime(at)
+          for (const [i, hz] of [784, 880, 1046, 1318].entries()) {
+            layer('tone', at + 0.60 + i * 0.15, i === 3 ? 0.58 : 0.20, hz, hz, 0.087)
+            layer('tone', at + 0.60 + i * 0.15, i === 3 ? 0.58 : 0.20, hz / 2, hz / 2, 0.045)
+          }
+          cheer(at + 0.03, 5)
+          cheer(at + 0.87, 4)
+          playApplause(at + 0.12, 8)
+          playApplause(at + 1.30, 8)
           break
         case 'pay':
           layer('tone', at + 0.12, 0.11, 1047, 1047, 0.08)
@@ -310,9 +343,7 @@ export function makeCourtAudio() {
           layer('tone', at + 0.14, 0.06, 1320, 880, 0.06)
           break
         case 'clear':
-          for (const [i, hz] of [523, 659, 784, 1046].entries()) {
-            layer('tone', at + 0.12 + i * 0.095, 0.26, hz, hz, 0.065)
-          }
+          clearChime(at)
           break
         case 'timeout':
           layer('tone', at, 0.23, 392, 330, 0.065)
@@ -418,12 +449,7 @@ export function makeCourtAudio() {
       music.gain.gain.setTargetAtTime(0, context.currentTime, 0.22)
     },
     applause(beats = 8) {
-      if (!context || muted) return
-      const at = context.currentTime
-      for (let clap = 0; clap < beats; clap++) {
-        layer('noise', at + 0.06 + clap * 0.063 + (clap % 3) * 0.016,
-          0.065, 1900 + (clap % 4) * 220, 940, 0.049 - clap * 0.004, 0.003)
-      }
+      if (context && !muted) playApplause(context.currentTime, beats)
     },
     rallyLift() {
       if (context && !muted) crowd(context.currentTime, 0.062)

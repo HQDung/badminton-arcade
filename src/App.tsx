@@ -1,7 +1,7 @@
-import type { PhoShift } from './phoShift'
+import { phoDiscardCost, type PhoShift } from './phoShift'
 import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
 import { readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
-import { isPhoEnter } from './phoInput'
+import { isPhoConfirmKey } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import { ArcadeNotice, useArcadeHub, type ArcadePage } from './ArcadeHub'
@@ -664,11 +664,11 @@ export function App() {
       }
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
-      const phoPill = phoShopNear.current && (event.code === 'Space' || isPhoEnter(event.code))
+      const phoPill = phoShopNear.current && isPhoConfirmKey(event.code)
         ? document.querySelector<HTMLButtonElement>('#city-action-pill[data-pho-entry]') : null
       const focusedControl = event.target instanceof HTMLElement ? event.target.closest('button, input, a[href]') : null
-      const openPho = phoPill && (!focusedControl || (isPhoEnter(event.code) && focusedControl === phoPill))
-      if (openPho || code === 'KeyE') {
+      const openPho = phoPill && (!focusedControl || focusedControl === phoPill)
+      if (openPho || (code === 'KeyE' && !phoShopNear.current)) {
         if (openPho) event.preventDefault()
         if (!event.repeat) (phoPill ?? document.getElementById('city-action-pill'))?.click()
       } else if (code === 'KeyM' && lobbyMode && !phoActive && !event.repeat) {
@@ -894,6 +894,12 @@ export function App() {
   function handleSpend(price: number) {
     const paid = spend(walletRef.current, price)
     if (paid.ok) updateWallet(() => paid.wallet)
+  }
+
+  function chargePhoDiscard() {
+    const cost = Math.min(phoDiscardCost, walletRef.current.xu)
+    handleSpend(cost)
+    return cost
   }
 
   // Earns through the ledger so rapid race-coin pickups never go stale.
@@ -2229,7 +2235,7 @@ export function App() {
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
               stamps={stampBook} />}
-            {phoRun && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu}
+            {phoRun && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu} onDiscard={chargePhoDiscard}
               level={phoRun.level} practice={phoRun.tutorial} onFinish={finishPhoLevel}
               onExit={leavePhoService} onBlockInput={stopPhoInput} />}
             {showLobbyChrome && !trip && !inHall && !onDeck && (

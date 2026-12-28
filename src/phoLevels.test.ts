@@ -5,7 +5,7 @@ import { phoLevels, phoLevelStars, phoLevelUnlocked, type PhoLevel } from './pho
 import { advancePhoShift, closePhoShift, discardPhoBowl, nearbyPhoTarget, phoAverageSatisfaction, phoKitchen,
   phoStart, phoTables, startPhoShift, usePhoStation } from './phoShift'
 import { readPhoWallet, settlePhoLevel } from './phoWallet'
-import { route, type Point } from './walkmap'
+import { route, walkSpeed, type Point } from './walkmap'
 
 const goal = (level: PhoLevel) => level.mode === 'rush' ? level.thresholds[0] : level.target
 
@@ -19,17 +19,17 @@ function result(level: PhoLevel, served = goal(level), satisfaction = 75) {
 describe('Phở Cô Mike challenges', () => {
   it('uses the complete ten-level challenge table', () => {
     expect(phoLevels.map((level) => [level.id, level.mode, level.mode === 'rush' ? level.thresholds : level.target,
-      level.durationMs, level.spawnMs, level.patienceMs, level.modifierChance, level.group, level.bonus, level.impatienceLimit ?? null])).toEqual([
-      [1, 'target', 5, null, [25000, 30000], 90000, 0, [1, 1], 50, null],
-      [2, 'target', 8, null, [20000, 25000], 80000, .10, [1, 1], 80, null],
-      [3, 'timed', 10, 180000, [12000, 16000], 75000, .20, [1, 1], 120, null],
-      [4, 'timed', 10, 150000, [10000, 14000], 70000, .25, [1, 1], 180, null],
-      [5, 'rush', [5, 8, 12], 180000, [9000, 13000], 65000, .30, [1, 2], 250, null],
-      [6, 'target', 12, null, [14000, 18000], 65000, 1, [1, 2], 300, null],
-      [7, 'timed', 12, 180000, [8000, 12000], 60000, .40, [1, 2], 350, null],
-      [8, 'target', 15, null, [7000, 11000], 50000, .50, [1, 2], 400, 3],
-      [9, 'timed', 15, 180000, [6000, 10000], 45000, .60, [1, 2], 450, null],
-      [10, 'rush', [10, 13, 16], 180000, [5000, 9000], 40000, .70, [1, 3], 500, null],
+      level.durationMs, level.spawnMs, level.patienceMs, level.foodPatienceMs, level.modifierChance, level.group, level.bonus, level.impatienceLimit ?? null])).toEqual([
+      [1, 'target', 5, null, [10000, 12000], 90000, 40000, 0, [1, 1], 50, null],
+      [2, 'target', 8, null, [9000, 11000], 80000, 40000, .10, [1, 1], 80, null],
+      [3, 'timed', 10, 180000, [8000, 10000], 75000, 35000, .20, [1, 1], 120, null],
+      [4, 'timed', 10, 150000, [7000, 9000], 70000, 35000, .25, [1, 1], 180, null],
+      [5, 'rush', [5, 8, 12], 180000, [7000, 9000], 65000, 30000, .30, [1, 2], 250, null],
+      [6, 'target', 12, null, [8000, 10000], 65000, 30000, 1, [1, 2], 300, null],
+      [7, 'timed', 12, 180000, [6000, 8000], 60000, 25000, .40, [1, 2], 350, null],
+      [8, 'target', 15, null, [5000, 7000], 50000, 25000, .50, [1, 2], 400, 3],
+      [9, 'timed', 15, 180000, [4000, 6000], 45000, 20000, .60, [1, 2], 450, null],
+      [10, 'rush', [10, 13, 16], 180000, [3000, 5000], 40000, 20000, .70, [1, 3], 500, null],
     ])
   })
 
@@ -77,11 +77,12 @@ describe('Phở Cô Mike challenges', () => {
     expect(clear.receipt).toEqual({ stars: 1, bonus: 120, best: 1, bestScore: 10 })
   })
 
-  it('wraps enabled menu choices and suppresses repeated Enter, while Escape stays with the dialog', () => {
+  it('wraps enabled menu choices and suppresses repeated Z, while Escape stays with the dialog', () => {
     expect(phoMenuIntent('ArrowUp', false, 0, 2)).toEqual({ kind: 'focus', index: 1 })
     expect(phoMenuIntent('ArrowRight', false, 1, 2)).toEqual({ kind: 'focus', index: 0 })
-    expect(phoMenuIntent('NumpadEnter', false, 1, 2)).toEqual({ kind: 'activate', index: 1 })
-    expect(phoMenuIntent('Enter', true, 1, 2)).toEqual({ kind: 'suppress' })
+    expect(phoMenuIntent('KeyZ', false, 1, 2)).toEqual({ kind: 'activate', index: 1 })
+    expect(phoMenuIntent('KeyZ', true, 1, 2)).toEqual({ kind: 'suppress' })
+    expect(phoMenuIntent('Enter', false, 1, 2)).toBeNull()
     expect(phoMenuIntent('Escape', false, 1, 2)).toBeNull()
   })
 
@@ -130,7 +131,7 @@ describe('Phở Cô Mike challenges', () => {
   })
 
   it('carries groups over while the aisle is full without resampling or exceeding capacity', () => {
-    const level: PhoLevel = { ...phoLevels[0], group: [3, 3], spawnMs: [2_500, 2_500], patienceMs: 90_000 }
+    const level: PhoLevel = { ...phoLevels[0], group: [3, 3], spawnMs: [2_500, 2_500], patienceMs: 90_000, foodPatienceMs: 90_000 }
     const shift = startPhoShift(false, level, () => 0.5)
     advancePhoShift(shift, 22_000)
     expect(shift.arrivals).toBe(7)
@@ -150,37 +151,53 @@ function simulate(level: PhoLevel, random: () => number) {
   function wait(duration: number) {
     advancePhoShift(shift, shift.elapsed + duration)
   }
-  function walk(point: Point) {
-    const path = route(position, point, true)
-    expect(path.at(-1)).toEqual(point)
+  function travelTime(from: Point, to: Point) {
+    let previous = from
+    let duration = 0
+    const path = route(from, to, true)
+    expect(path.at(-1)).toEqual(to)
     for (const step of path) {
-      wait(Math.ceil(Math.hypot(position.x - step.x, position.z - step.z) / 2.6 * 1000))
-      position = step
+      duration += Math.ceil(Math.hypot(previous.x - step.x, previous.z - step.z) / walkSpeed * 1000)
+      previous = step
     }
-    wait(260)
+    return duration + 100
+  }
+  function walk(point: Point) {
+    wait(travelTime(position, point))
+    position = point
   }
 
-  const kitchen = phoKitchen.map(({ x, z }) => ({ x: x + 1.07, z }))
+  const [noodles, assembly, broth] = phoKitchen.map(({ x, z }) => ({ x: x + 1.07, z }))
+  const tables = phoTables.map(({ x, z }) => ({ x: x - 1.22, z }))
   while (shift.elapsed < 540_000 && !shift.closing) {
-    const target = shift.customers.reduce((oldest, guest, i) => guest?.phase === 'waiting'
-      && (oldest < 0 || guest.seatedAt! < shift.customers[oldest]!.seatedAt!) ? i : oldest, -1)
-    if (target < 0) {
-      wait(250)
-      continue
-    }
-    const guest = shift.customers[target]!
-    walk(kitchen[0])
+    walk(noodles)
     if (shift.closing) break
     expect(nearbyPhoTarget(position.x, position.z, shift)).toBe('noodles')
     usePhoStation(shift, 'noodles')
-    wait(shift.completed % 8 === 7 ? 5_080 : 3_600)
+    wait(3_200)
     usePhoStation(shift, 'noodles')
-    walk(kitchen[1])
-    wait(guest.order.onions && !guest.order.extra ? 750 : 1_150)
+    walk(assembly)
+
+    // Choose an order once the noodles are ready and skip customers who would
+    // run out of patience before the player could reach their table.
+    let target = -1
+    while (target < 0 && !shift.closing && shift.elapsed < 540_000) {
+      target = shift.customers.reduce((selected, guest, index) => {
+        if (guest?.phase !== 'waiting') return selected
+        const delivery = travelTime(assembly, broth) + travelTime(broth, tables[index]) + 500
+        if (shift.elapsed + delivery >= guest.seatedAt! + level.foodPatienceMs) return selected
+        if (selected < 0) return index
+        return guest.seatedAt! < shift.customers[selected]!.seatedAt! ? index : selected
+      }, -1)
+      if (target < 0) wait(100)
+    }
+    if (target < 0) break
+    const guest = shift.customers[target]!
+    wait(500)
     usePhoStation(shift, 'assembly', guest.order)
-    walk(kitchen[2])
+    walk(broth)
     usePhoStation(shift, 'broth')
-    walk({ x: phoTables[target].x - 1.22, z: phoTables[target].z })
+    walk(tables[target])
     if (shift.customers[target] !== guest || !usePhoStation(shift, target)) discardPhoBowl(shift)
   }
   advancePhoShift(shift, 580_000)
@@ -194,7 +211,7 @@ it.each(phoLevels)('clears challenge $id with walk routes, real cook windows and
   const average = phoAverageSatisfaction(shift)
   console.info(`Level ${level.id}: ${shift.completed} served, ${average}% satisfaction, ${shift.impatient} departures, ${shift.closing}`)
   expect(shift.finished).toBe(true)
-  expect(shift.closing).toBe(level.mode === 'rush' ? 'expiry' : 'goal')
+  expect(shift.closing).toBe(level.mode === 'rush' && shift.completed < level.thresholds[2] ? 'expiry' : 'goal')
   expect(shift.coins).toBeGreaterThan(0)
   expect(phoLevelStars(level, shift.completed, average, shift.impatient)).toBeGreaterThan(0)
 })

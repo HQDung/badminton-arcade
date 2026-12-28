@@ -1,6 +1,6 @@
 import { PhoLevelPicker } from './PhoLevelPicker'
 import type { PhoLevel } from './phoLevels'
-import { isPhoEnter } from './phoInput'
+import { isPhoConfirmKey } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
 import { Sheet } from './Sheet'
@@ -149,14 +149,20 @@ export function CityUi({
     if (!chrome) return
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented) return
-      if (stop === 'pho' && isPhoEnter(event.code) && (overlay === 'shop' || talkTo === 'co-ba')) {
-        if (event.repeat) event.preventDefault()
-        else if (talkTo === 'co-ba' && !document.querySelector('dialog[open]')
-          && !(event.target instanceof HTMLElement && event.target.closest('button, input, a[href]'))) {
+      const phoDialogue = talkTo === 'co-ba' && !document.querySelector('dialog[open]')
+      if ((stop === 'pho' && overlay === 'shop') || phoDialogue) {
+        if (event.key === 'Enter') event.preventDefault()
+        if (isPhoConfirmKey(event.code) && !event.isComposing
+          && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
           event.preventDefault()
-          setTalkTurn(turn => turn + 1)
+          if (!event.repeat) {
+            const focused = event.target instanceof HTMLElement ? event.target.closest('button') : null
+            if (focused) focused.click()
+            else if (phoDialogue) setTalkTurn(turn => turn + 1)
+            else phoStartButton.current?.click()
+          }
+          return
         }
-        return
       }
       if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
       if (stage) { event.preventDefault(); setStage(false) }
@@ -306,7 +312,8 @@ export function CityUi({
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} data-pho-entry={stop === 'pho' || undefined} type="button" onClick={openStop}>
+        <button id="city-action-pill" className="action-pill" data-zone={zone} data-pho-entry={stop === 'pho' || undefined} type="button" onClick={openStop}
+          onKeyDown={(event) => { if (stop === 'pho' && event.key === 'Enter') event.preventDefault() }}>
           <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
           <span className="city-action-verb">{info.pill}</span>
           <span className="city-action-place">{info.label}</span>
@@ -445,7 +452,7 @@ export function CityUi({
                 setTalkTo(null)
               }}>{text.city.giveBread}</button>
             )}
-            <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}</button>
+            <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}{talkTo === 'co-ba' && <> <kbd>{text.phoShift.keys.confirm}</kbd></>}</button>
             {npc?.action && (
               <button className="city-talk" type="button" onClick={() => {
                 notify(npc.after ?? '')
