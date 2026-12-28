@@ -552,7 +552,7 @@ export const vi: Copy = {
       matchReasons: { chips: 'Bên kia hết chip chơi tối thiểu.', forfeit: 'Bên kia đã rời bàn hoặc hết thời gian.' },
       rules: 'Cách chơi Xì dách',
       ruleGoal: 'Cố gắng có tổng điểm gần 21 nhất mà không vượt quá. Lá A tính 1 hoặc 11 điểm; 10, J, Q, K tính 10 điểm.',
-      ruleDraw: 'Nhà con đi trước: rút thêm hoặc dừng. Quá 21 điểm là quắc và thua ngay.',
+      ruleDraw: 'Nhà con rút thêm hoặc dừng trước. Nếu một bên tới trắng, cả hai kết thúc rút ngay; nếu không, quắc hoặc đủ năm lá chỉ kết thúc lượt của bên đó và cả hai vẫn hoàn tất rút bài trước khi so bài.',
       ruleDealer: (below: number) => `Nhà cái phải rút khi dưới ${below} điểm và được rút hoặc dừng khi từ ${below} điểm trở lên.`,
       ruleRanking: {
         standard: 'Tay đặc biệt: xì bàng (hai lá A) thắng xì dách (A + 10/J/Q/K), thắng ngũ linh (năm lá từ 21 điểm trở xuống); cả ba đều thắng tay thường.',
