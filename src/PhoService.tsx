@@ -21,7 +21,7 @@ function orderLabel(order: PhoToppings, copy: Copy['phoShift']) {
 }
 
 type Props = {
-  game: GameController
+  game: Pick<GameController, 'enterPhoShift' | 'getPlayerPosition' | 'phoSound' | 'setLobbyKey' | 'showPhoShift' | 'stopLobbyWalk'>
   text: Copy
   level: PhoLevel
   practice: boolean

@@ -3,7 +3,6 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { PhoService } from './PhoService'
-import type { GameController } from './court'
 import { copyFor } from './i18n'
 import { phoLevels } from './phoLevels'
 import { advancePhoShift, phoStart, usePhoStation, type PhoShift } from './phoShift'
@@ -23,15 +22,16 @@ async function mount(practice: boolean, run: (view: {
   const root = createRoot(host)
   let current: PhoShift | undefined
   const game = {
+    enterPhoShift: () => true,
     getPlayerPosition: () => phoStart,
     showPhoShift: (shift: PhoShift | null) => { if (shift) current = shift },
     stopLobbyWalk: vi.fn(), setLobbyKey: vi.fn(), phoSound: vi.fn(),
-  } satisfies Partial<GameController>
+  }
   const onEarn = vi.fn()
   const onFinish = vi.fn(() => ({ stars: 0, bonus: 0, best: 0, bestScore: 0 }))
   const onExit = vi.fn()
   try {
-    await act(async () => root.render(<PhoService game={game as GameController} text={copyFor.en} level={phoLevels[0]}
+    await act(async () => root.render(<PhoService game={game} text={copyFor.en} level={phoLevels[0]}
       practice={practice} onEarn={onEarn} onDiscard={() => 0} onFinish={onFinish} onExit={onExit} onBlockInput={game.stopLobbyWalk} />))
     const click = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click())
     await run({ host, click, shift: () => current!, onEarn, onFinish, onExit })
