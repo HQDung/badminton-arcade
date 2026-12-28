@@ -490,6 +490,27 @@ export function layLand(): boolean {
   return ready
 }
 // Whoever needs the land before then gets the rest of it at once.
+/** Returns Safari hut posts, lion rock, gate posts, and tree trunks near the segment. */
+export function safariObstaclesAlong(fromX: number, fromZ: number, toX: number, toZ: number, out: Trunk[] = []): Trunk[] {
+  const land = safariLand()
+  const minX = Math.min(fromX, toX) - 4
+  const maxX = Math.max(fromX, toX) + 4
+  const minZ = Math.min(fromZ, toZ) - 4
+  const maxZ = Math.max(fromZ, toZ) + 4
+  const c0 = Math.floor((minX - safariIsland.x0) / trunkCell)
+  const c1 = Math.floor((maxX - safariIsland.x0) / trunkCell)
+  const r0 = Math.floor((minZ - safariIsland.z0) / trunkCell)
+  const r1 = Math.floor((maxZ - safariIsland.z0) / trunkCell)
+  for (let c = c0; c <= c1; c++) {
+    for (let r = r0; r <= r1; r++) {
+      const list = land.trunks.get(c * 1000 + r)
+      if (!list) continue
+      for (let i = 0; i < list.length; i++) out.push(list[i])
+    }
+  }
+  return out
+}
+
 export function safariLand(): Land {
   if (!ready && !busy) while (!layLand());
   return made!

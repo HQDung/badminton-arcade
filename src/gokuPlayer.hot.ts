@@ -4,16 +4,20 @@
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { GokuKamehamehaEffect, GokuPlayer } from './gokuPlayer'
+
+import { hideKamehamehaBeam, stepKamehamehaBeam } from './kamehamehaBeam.hot'
 import {
-  GOKU_KAMEHAMEHA, GOKU_KAME_TOTAL, GOKU_TOTAL, GOKU_TRANSFORM, POSE_COUNT,
+  GOKU_KAMEHAMEHA, GOKU_KAME_BEAM_OFFSET_Z, GOKU_KAME_BEAM_SCALE_Z, GOKU_KAME_CHARGE_END,
+  GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET, GOKU_KAME_TOTAL, GOKU_TOTAL, GOKU_TRANSFORM, POSE_COUNT,
   P_AURA, P_PELVIS_Y, P_PELVIS_Z, P_TORSO_X, P_TORSO_Y, P_HEAD_X,
   P_ARM_LX, P_ARM_LY, P_ARM_LZ, P_FOREARM_L, P_ARM_RX, P_ARM_RY, P_ARM_RZ, P_FOREARM_R,
   P_THIGH_L, P_SHIN_L, P_BOOT_L, P_THIGH_R, P_SHIN_R, P_BOOT_R, P_GOLD,
-  P_ORB, P_BEAM, P_BEAM_LEN, P_HAND_LX, P_HAND_LY, P_HAND_LZ, P_HAND_RX, P_HAND_RY, P_HAND_RZ,
+  P_ORB, P_BEAM, P_HAND_LX, P_HAND_LY, P_HAND_LZ, P_HAND_RX, P_HAND_RY, P_HAND_RZ,
   gokuPoseInto,
 } from './gokuPose'
 import { baseZ as pitchBaseZ, readyHipHeight } from './games/badminton/gameplay/stroke'
 
+const GOKU_KAME_BEAM_MAX_LOCAL = GOKU_KAME_MAX_METERS / GOKU_KAME_BEAM_SCALE_Z
 const pose = new Float64Array(POSE_COUNT)
 const UP = new Vector3(0, 1, 0)
 const HALF_TURN = Quaternion.RotationAxis(UP, Math.PI)
@@ -90,17 +94,21 @@ function applySkeletalPose(goku: GokuPlayer) {
 
 function hideKamehamehaEffect(effect: GokuKamehamehaEffect) {
   if (effect.root.isEnabled()) effect.root.setEnabled(false)
-  const meshes = effect.meshes
-  for (let i = 0; i < meshes.length; i++) {
-    if (meshes[i].isEnabled()) meshes[i].setEnabled(false)
-  }
+  if (effect.orb.isEnabled()) effect.orb.setEnabled(false)
+  if (effect.orbCore.isEnabled()) effect.orbCore.setEnabled(false)
+  const orbFresnel = effect.orbMaterial.opacityFresnelParameters
+  if (orbFresnel) orbFresnel.rightColor.set(0, 0, 0)
+  const coreFresnel = effect.coreMaterial.opacityFresnelParameters
+  if (coreFresnel) coreFresnel.rightColor.set(0, 0, 0)
+  hideKamehamehaBeam(effect.beam)
 }
 
 function updateKamehamehaEffect(goku: GokuPlayer, elapsed: number) {
   const effect = goku.effect
   const orb = pose[P_ORB]
   const beam = pose[P_BEAM]
-  const active = orb > 0.001 || beam > 0.001
+  const inFireWindow = elapsed >= GOKU_KAME_CHARGE_END && elapsed < GOKU_KAME_TOTAL
+  const active = orb > 0.001 || beam > 0.001 || inFireWindow
   if (!active) {
     hideKamehamehaEffect(effect)
     return
@@ -114,81 +122,59 @@ function updateKamehamehaEffect(goku: GokuPlayer, elapsed: number) {
   Vector3.TransformCoordinatesToRef(vHandR, invRoot, vHandR)
   vHandL.addInPlace(vHandR).scaleInPlace(0.5)
   effect.root.position.copyFrom(vHandL)
+
   const pulse = goku.reduced ? 0 : Math.sin(elapsed * 26) * 0.06
-  const orbVisible = orb > 0.001
+  const beamElapsed = elapsed - GOKU_KAME_CHARGE_END
+  const orbFade = inFireWindow ? (beamElapsed >= 0.16 ? 0 : 1 - beamElapsed / 0.16) : 1
+  const wallFromTorso = goku.kamehamehaHitObstacle ? goku.kamehamehaStopMeters + GOKU_KAME_START_OFFSET : GOKU_KAME_MAX_METERS + GOKU_KAME_START_OFFSET
+  const wallFromHands = wallFromTorso - vHandL.z
+  const orbAmount = orb * orbFade
+  const orbVisible = orbAmount > 0.001 && (!goku.kamehamehaHitObstacle || wallFromHands > 0.02)
   if (effect.orb.isEnabled() !== orbVisible) effect.orb.setEnabled(orbVisible)
   if (effect.orbCore.isEnabled() !== orbVisible) effect.orbCore.setEnabled(orbVisible)
   if (orbVisible) {
-    const orbAmount = orb * (1 - beam * 0.8)
-    const scale = 0.45 + orbAmount * 1.55 + pulse
-    const core = 0.28 + orbAmount * 0.65 + pulse * 0.5
+    const scale = 0.45 + orbAmount * 1.45 + pulse
+    const core = 0.30 + orbAmount * 0.68 + pulse * 0.5
+    const orbZ = goku.kamehamehaHitObstacle && scale * 0.12 > wallFromHands ? wallFromHands / 0.12 : scale
+    const coreZ = goku.kamehamehaHitObstacle && core * 0.07 > wallFromHands ? wallFromHands / 0.07 : core
     effect.orb.position.set(0, 0, 0)
     effect.orbCore.position.set(0, 0, 0)
-    effect.orb.scaling.set(scale, scale, scale)
-    effect.orbCore.scaling.set(core, core, core)
-    effect.orbMaterial.alpha = orbAmount * 0.78
-    effect.coreMaterial.alpha = orbAmount * 0.95
+    effect.orb.scaling.set(scale, scale, orbZ > 0.01 ? orbZ : 0.01)
+    effect.orbCore.scaling.set(core, core, coreZ > 0.01 ? coreZ : 0.01)
+    const orbAlpha = orbAmount * 0.78
+    const coreAlpha = orbAmount * 0.96
+    const orbFresnel = effect.orbMaterial.opacityFresnelParameters
+    if (orbFresnel) orbFresnel.rightColor.set(orbAlpha, orbAlpha, orbAlpha)
+    else effect.orbMaterial.alpha = orbAlpha
+    const coreFresnel = effect.coreMaterial.opacityFresnelParameters
+    if (coreFresnel) coreFresnel.rightColor.set(coreAlpha, coreAlpha, coreAlpha)
+    else effect.coreMaterial.alpha = coreAlpha
+  } else {
+    const orbFresnel = effect.orbMaterial.opacityFresnelParameters
+    if (orbFresnel) orbFresnel.rightColor.set(0, 0, 0)
+    const coreFresnel = effect.coreMaterial.opacityFresnelParameters
+    if (coreFresnel) coreFresnel.rightColor.set(0, 0, 0)
   }
-  const beamVisible = beam > 0.001
-  if (effect.beamHalo.isEnabled() !== beamVisible) effect.beamHalo.setEnabled(beamVisible)
-  if (effect.beamGlow.isEnabled() !== beamVisible) effect.beamGlow.setEnabled(beamVisible)
-  if (effect.beam.isEnabled() !== beamVisible) effect.beam.setEnabled(beamVisible)
-  if (effect.beamMid.isEnabled() !== beamVisible) effect.beamMid.setEnabled(beamVisible)
-  if (effect.beamCore.isEnabled() !== beamVisible) effect.beamCore.setEnabled(beamVisible)
-  if (effect.streakA.isEnabled() !== beamVisible) effect.streakA.setEnabled(beamVisible)
-  if (effect.streakB.isEnabled() !== beamVisible) effect.streakB.setEnabled(beamVisible)
-  if (effect.streakC.isEnabled() !== beamVisible) effect.streakC.setEnabled(beamVisible)
-  if (effect.flareOuter.isEnabled() !== beamVisible) effect.flareOuter.setEnabled(beamVisible)
-  if (effect.flareMid.isEnabled() !== beamVisible) effect.flareMid.setEnabled(beamVisible)
-  if (effect.flareCore.isEnabled() !== beamVisible) effect.flareCore.setEnabled(beamVisible)
-  if (beamVisible) {
-    const length = 0.25 + pose[P_BEAM_LEN] * 2.35
-    const width = 1 + pulse * 0.6
-    const glowWidth = width * (1 + Math.abs(pulse) * 0.35)
-    const haloWidth = width * (1.22 + Math.abs(pulse) * 0.45)
-    const wobble = goku.reduced ? 0 : Math.sin(elapsed * 14) * 0.05
-    effect.beamHalo.position.set(0, 0, 0)
-    effect.beamGlow.position.set(0, 0, 0)
-    effect.beam.position.set(0, 0, 0)
-    effect.beamMid.position.set(0, 0, 0)
-    effect.beamCore.position.set(0, 0, 0)
-    effect.beamHalo.scaling.set(haloWidth, haloWidth, length)
-    effect.beamGlow.scaling.set(glowWidth, glowWidth, length)
-    effect.beam.scaling.set(width * 0.80, width * 0.80, length)
-    effect.beamMid.scaling.set(width * 0.68, width * 0.68, length)
-    effect.beamCore.scaling.set(width * 0.54, width * 0.54, length)
-    effect.beamHalo.rotation.z = wobble * 0.4
-    effect.beamGlow.rotation.z = -wobble * 0.6
-    effect.beam.rotation.z = wobble
-    effect.beamMid.rotation.z = -wobble * 1.2
-    effect.beamCore.rotation.z = wobble * 0.5
-    effect.streakA.position.set(0, 0, 0)
-    effect.streakB.position.set(0, 0, 0)
-    effect.streakC.position.set(0, 0, 0)
-    effect.streakA.scaling.set(width, width, length)
-    effect.streakB.scaling.set(width, width, length)
-    effect.streakC.scaling.set(width, width, length)
-    const swirl = goku.reduced ? 0 : elapsed * 2.2
-    effect.streakA.rotation.z = swirl
-    effect.streakB.rotation.z = -swirl * 0.7
-    effect.streakC.rotation.z = swirl * 0.45
-    const burst = (0.62 + beam * 0.55) * (1 + pulse * 0.8)
-    effect.flareOuter.position.set(0, 0, 0)
-    effect.flareMid.position.set(0, 0, 0)
-    effect.flareCore.position.set(0, 0, 0)
-    effect.flareOuter.scaling.set(burst, burst, burst)
-    effect.flareMid.scaling.set(burst * 0.95, burst * 0.95, burst)
-    effect.flareCore.scaling.set(burst * 0.9, burst * 0.9, burst)
-    const spin = goku.reduced ? 0 : elapsed * 1.6
-    effect.flareOuter.rotation.z = spin
-    effect.flareMid.rotation.z = -spin * 1.15
-    effect.flareCore.rotation.z = spin * 0.8
-    effect.beamHaloMaterial.alpha = beam * 0.16
-    effect.beamGlowMaterial.alpha = beam * 0.38
-    effect.beamMaterial.alpha = beam * 0.92
-    effect.beamMidMaterial.alpha = beam * 0.88
-    effect.beamCoreMaterial.alpha = beam * 0.98
-    effect.flareMaterial.alpha = beam * 0.85
+
+  if (inFireWindow) {
+    const beamDuration = GOKU_KAME_TOTAL - GOKU_KAME_CHARGE_END
+    if (goku.kamehamehaHitObstacle) {
+      if (wallFromHands <= 0.04) {
+        if (effect.beam.root.position.z !== GOKU_KAME_BEAM_OFFSET_Z) effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+        hideKamehamehaBeam(effect.beam)
+      } else {
+        const beamOffset = wallFromHands >= GOKU_KAME_BEAM_OFFSET_Z ? GOKU_KAME_BEAM_OFFSET_Z : 0
+        if (effect.beam.root.position.z !== beamOffset) effect.beam.root.position.z = beamOffset
+        const stopLocal = (wallFromHands - beamOffset) / GOKU_KAME_BEAM_SCALE_Z
+        stepKamehamehaBeam(effect.beam, beamElapsed, beamDuration, goku.reduced, GOKU_KAME_BEAM_MAX_LOCAL, stopLocal)
+      }
+    } else {
+      if (effect.beam.root.position.z !== GOKU_KAME_BEAM_OFFSET_Z) effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+      stepKamehamehaBeam(effect.beam, beamElapsed, beamDuration, goku.reduced, GOKU_KAME_BEAM_MAX_LOCAL, GOKU_KAME_BEAM_MAX_LOCAL)
+    }
+  } else {
+    if (effect.beam.root.position.z !== GOKU_KAME_BEAM_OFFSET_Z) effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+    hideKamehamehaBeam(effect.beam)
   }
 }
 
@@ -361,6 +347,9 @@ export function stepGokuPlayer(goku: GokuPlayer,
       return
     }
     goku.kamehamehaStartedAt = -1
+    goku.kamehamehaStopMeters = GOKU_KAME_MAX_METERS
+    goku.kamehamehaHitObstacle = false
+    goku.effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
     hideKamehamehaEffect(goku.effect)
   }
   if (goku.shownGold !== goku.gold) {
