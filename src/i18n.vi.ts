@@ -286,7 +286,7 @@ export const vi: Copy = {
     enterShipCourt: 'Vào sân trên tàu',
     tabs: { city: 'Bản đồ', play: 'Chơi', book: 'Sổ', me: 'Tôi' },
     groups: { court: 'Cầu lông', mini: 'Trò nhỏ', friends: 'Chơi cùng bạn', character: 'Nhân vật', gestures: 'Cử chỉ', audio: 'Âm thanh', display: 'Hiển thị', controls: 'Điều khiển' },
-    games: { court: 'Cầu lông', race: 'Đua xe', 'rap-xiec': 'Xiếc', gate: 'Zombie', safari: 'Safari', 'nghia-trang': 'Nghĩa trang', casilo: 'Casilô', fish: 'Câu cá', 'tuan-tour': 'Tuấn Tour' },
+    games: { court: 'Cầu lông', race: 'Đua xe', 'rap-xiec': 'Xiếc', gate: 'Zombie', safari: 'Safari', 'nghia-trang': 'Nghĩa trang', casilo: 'Casilô', fish: 'Câu cá', 'tuan-tour': 'Tuấn Tour', pho: 'Phở' },
     onMap: 'Trên bản đồ', more: 'Thêm',
     tabsAria: 'Các mục của menu',
   },

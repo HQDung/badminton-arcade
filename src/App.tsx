@@ -1350,11 +1350,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setPhoRun({ level: level ?? phoLevels[0], tutorial: !level })
   }
 
+  function openPhoLevels() {
+    setReturnToPhoLevels(true)
+    setCityOverlay('shop')
+  }
+
   function leavePhoService(back = false) {
     stopPhoInput()
     controller.current?.leavePhoShift()
-    setReturnToPhoLevels(back)
-    if (back) setCityOverlay('shop')
+    if (back) openPhoLevels()
+    else setReturnToPhoLevels(false)
     setPhoRun(null)
   }
 
@@ -2566,6 +2571,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!game) return
     if (trip) cancelTravel()
     if (place === 'nghia-trang' && cityStop === place) return
+    if (place === 'pho' && cityStop === place) {
+      openPhoLevels()
+      return
+    }
     // A plant is run to right up to the front of its bed.
     const bed = plant && parkPlan.beds[plant]
     const target = bed ? { x: bed.x, z: bed.z - bed.rz - 0.9 } : place === 'gate' ? gateArrival : cityArrival(place)
@@ -2575,6 +2584,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setTrip((current) => current === travel ? null : current)
       if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
       if (place === 'race') openRaceEntry()
+      else if (place === 'pho') openPhoLevels()
     })
   }
 

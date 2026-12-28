@@ -340,7 +340,7 @@ const en = {
     enterShipCourt: 'Enter Ship Court',
     tabs: { city: 'Map', play: 'Play', book: 'Book', me: 'Me' },
     groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls' },
-    games: { court: 'Badminton', race: 'Racing', 'rap-xiec': 'Circus', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour' },
+    games: { court: 'Badminton', race: 'Racing', 'rap-xiec': 'Circus', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour', pho: 'Phở' },
     onMap: 'On the map', more: 'More',
     tabsAria: 'Menu sections',
   },

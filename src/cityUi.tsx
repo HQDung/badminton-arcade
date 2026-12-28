@@ -60,7 +60,6 @@ export function CityUi({
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
   const [choosingPhoLevel, setChoosingPhoLevel] = useState(initialPhoLevels)
-  const previousStop = useRef(stop)
   const phoStartButton = useRef<HTMLButtonElement>(null)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
@@ -87,13 +86,16 @@ export function CityUi({
   }, [stop, chrome])
 
   useEffect(() => {
-    if (previousStop.current === stop && initialPhoLevels && stop === 'pho') return
-    previousStop.current = stop
+    if (initialPhoLevels && stop === 'pho') return
     onOverlay(null)
     setChoosingPhoLevel(false)
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
   }, [stop])
+
+  useEffect(() => {
+    if (initialPhoLevels && stop === 'pho') setChoosingPhoLevel(true)
+  }, [initialPhoLevels, stop])
 
   useEffect(() => {
     if (!localToast) return
