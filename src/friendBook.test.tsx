@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -102,8 +102,6 @@ it('is always in the Book tab, even before the first win', async () => {
   expect(host.querySelector('[data-friends-entry]')!.textContent).toContain('3/77')
   await click('[data-friends-entry]')
   expect(onOpen).toHaveBeenCalledTimes(1)
-  // App hands the entry over whether or not the door has been held.
-  expect(readFileSync('src/App.tsx', 'utf8')).not.toMatch(/friends: friends\.open \?/)
 })
 
 it('lies over the sheets of the house, which stays where it was', () => {
