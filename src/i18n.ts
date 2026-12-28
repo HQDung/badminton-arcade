@@ -435,7 +435,6 @@ const en = {
     close: 'Close menu',
     onlineNote: 'Online match continues while this menu is open.',
     characterStudio: 'Character Studio',
-    gokuCharacter: 'Play as Goku',
     customize: 'Customize',
     movement: 'Movement',
     swipe: 'Swipe',
@@ -468,6 +467,7 @@ const en = {
     glb: 'GLB', fallback: 'Fallback · GLB unavailable', approved: 'R1 approved',
     controlsAria: 'Animation controls', transform: 'Transform', transforming: 'Transforming…', play: 'Play', pause: 'Pause',
     replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
+    kamehameha: 'Kamehameha', casting: 'Casting Kamehameha…',
   },
 
   parkOnline: {
@@ -523,6 +523,7 @@ const en = {
     dressColor: 'Dress color', dressNote: 'A dress temporarily covers your top and bottom selections.',
     eyewear: 'Eyewear', headwear: 'Headwear', hairAccessories: 'Hair accessories', carry: 'Carry', backpack: 'Backpack',
     costume: 'Costume', noCostume: 'None',
+    samples: 'Character', sampleClub: 'Club player', sampleGoku: 'Goku', sampleBack: 'Use club player', gokuForm: 'Form',
     randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
   },
 

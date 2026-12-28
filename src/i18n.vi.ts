@@ -378,7 +378,6 @@ export const vi: Copy = {
     close: 'Đóng menu',
     onlineNote: 'Trận trực tuyến vẫn tiếp tục khi menu này đang mở.',
     characterStudio: 'Studio nhân vật',
-    gokuCharacter: 'Chơi Goku',
     customize: 'Tùy chỉnh',
     movement: 'Điều khiển',
     swipe: 'Vuốt',
@@ -411,6 +410,7 @@ export const vi: Copy = {
     glb: 'GLB', fallback: 'Bản dự phòng · lỗi GLB', approved: 'Đã duyệt R1',
     controlsAria: 'Điều khiển hoạt cảnh', transform: 'Biến hình', transforming: 'Đang biến hình…', play: 'Phát', pause: 'Tạm dừng',
     replay: 'Phát lại', resetPose: 'Đặt lại', reduced: 'Giảm chuyển động',
+    kamehameha: 'Kamehameha', casting: 'Đang phát Kamehameha…',
   },
 
   parkOnline: {
@@ -466,6 +466,7 @@ export const vi: Copy = {
     dressColor: 'Màu váy', dressNote: 'Váy sẽ tạm che áo và quần đã chọn.',
     eyewear: 'Kính', headwear: 'Đồ đội đầu', hairAccessories: 'Phụ kiện tóc', carry: 'Mang theo', backpack: 'Ba lô',
     costume: 'Bộ đồ diễn', noCostume: 'Không mặc',
+    samples: 'Nhân vật', sampleClub: 'Nhân vật câu lạc bộ', sampleGoku: 'Goku', sampleBack: 'Dùng nhân vật câu lạc bộ', gokuForm: 'Dạng',
     randomize: 'Ngẫu nhiên', reset: 'Đặt lại', cancel: 'Hủy', save: 'Lưu ngoại hình',
   },
 

@@ -4,12 +4,13 @@ import { flatWorld } from './flatTone'
 import { aimRaceView, computePodiumCameraDistance, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
+import { diffGokuPresence, initialGokuPresence, resetGokuPresence } from './gokuClub'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
 import { befriendAt, makeBefriendFx } from './befriendFx'
 import { playBefriend, type BefriendFx, type Befriending } from './befriendFx.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
-import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
+import type { ClubGoku, ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './games/badminton/rendering/court/courtFinish'
 import { skyDomeRadius } from './sunsetSky'
@@ -468,6 +469,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   let gripColor: string | undefined
   let localLook: string | null = null
+  let localGoku = false
+  let gokuTransformSeq = 0
+  let gokuKamehamehaSeq = 0
   const query = new URLSearchParams(location.search)
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
   const closeView = import.meta.env.DEV && query.get('lobbyClose') === '1'
@@ -1039,7 +1043,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return nearest
   }
 
-  type ClubWalker = ClubAvatar & { applyLook: (look: string | null) => void }
+  type ClubWalker = ClubAvatar & {
+    applyLook: (look: string | null) => void
+    applyGoku: (goku: ClubGoku | undefined, reset?: boolean) => void
+  }
   const club: ClubWalker[] = []
 
   let removeMusicTag: (() => void) | undefined
@@ -1067,6 +1074,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     body.racket.setEnabled(false)
     const storedRacket = backMount.clone('club racket', body.shoulders)
     let look: string | null = null
+    let appearance = readAppearance(null)
+    let shownGokuForm: 'base' | 'gold' | undefined
+    const gokuPresence = initialGokuPresence()
     let alternate: Walker | undefined
     const cup = juiceCup.clone('club juice', root)!
     cup.setEnabled(false)
@@ -1077,14 +1087,45 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     const avatar: ClubWalker = {
       root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {},
+      tickGoku: now => body.tickGoku(now),
       applyLook(next) {
         if (next === look) return
         look = next
-        const appearance = readAppearance(next)
+        appearance = readAppearance(next)
+        if (appearance.character !== 'goku') shownGokuForm = undefined
         body.setAppearance(appearance)
         if (storedRacket) storedRacket.position.z = appearance.backpack ? .52 : .32
         showAppearance()
         avatar.walk(avatar.distance, avatar.target.moving)
+      },
+      applyGoku(goku, reset = false) {
+        if (reset) {
+          resetGokuPresence(gokuPresence, goku)
+          shownGokuForm = undefined
+          if (appearance.character === 'goku' && goku) {
+            body.setGokuForm(goku.form)
+            shownGokuForm = goku.form
+          }
+          return
+        }
+        const event = diffGokuPresence(gokuPresence, goku)
+        if (appearance.character !== 'goku' || !goku) return
+        const now = performance.now()
+        if (event.transform) {
+          body.startGokuTransform(now)
+          shownGokuForm = 'base'
+        } else if (event.applyForm && body.gokuState() !== 'transforming') {
+          body.setGokuForm(event.applyForm)
+          shownGokuForm = event.applyForm
+        }
+        if (event.kamehameha) {
+          body.cancelGokuKamehameha()
+          body.startGokuKamehameha(now)
+        }
+        if (body.gokuState() !== 'transforming' && shownGokuForm !== goku.form) {
+          body.setGokuForm(goku.form)
+          shownGokuForm = goku.form
+        }
       },
     }
     if (storedRacket) storedRacket.position.z = .32
@@ -1126,11 +1167,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       a.root.setEnabled(false)
       a.cup.setEnabled(false)
       a.applyLook(null)
+      a.applyGoku(undefined, true)
       spare.push(a)
       club.splice(i, 1)
     }
     for (const p of players) {
       let a = club.find(item => item.target.playerId === p.playerId)
+      const fresh = !a
       const previous = a?.target.action
       if (!a) {
         a = spare.pop() ?? createAvatar(p)
@@ -1152,13 +1195,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (!previous || a.target.moving !== p.moving) a.walk(a.distance, p.moving)
       a.target = p
       a.applyLook(p.look ?? null)
+      a.applyGoku(p.goku, fresh)
     }
     dirty = true
   }
 
   function getLocalPlayerPose(): ClubPose {
-    return { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
+    const pose: ClubPose = { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
       action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook }
+    if (localGoku) pose.goku = {
+      form: athlete.gokuState() === 'gold' ? 'gold' : 'base',
+      transformSeq: gokuTransformSeq, kamehamehaSeq: gokuKamehamehaSeq,
+    }
+    return pose
   }
   const social={
     target:()=>remote&&Math.hypot(remote.x-player.position.x,remote.z-player.position.z)<2.1?'Friend':nearby()?.name.slice(9),
@@ -1435,6 +1484,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function render(elapsed: number, now: number) {
     let walking = false
     frameDt = Math.min(elapsed, 0.1)
+    const casting = athlete.gokuCasting()
     const horizontal = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
     const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) -
@@ -1442,7 +1492,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     stepHouse()
-    const direct = (keyboard || stick) && !house.down()
+    const direct = (keyboard || stick) && !house.down() && !casting
     if (direct) streetTurn = 0
     const riding = rideAlong()
     const filming = walkway?.folk.movie.on === true
@@ -1450,7 +1500,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     if (player.isEnabled(false) === filming) player.setEnabled(!filming)
     if (filming) frame(now)
-    else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
+    else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
       if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
       let traveled: number
       const { x: fromX, z: fromZ } = player.position
@@ -1596,6 +1646,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     localMoving = walking
     if (athlete.goku()?.active) {
+      holdRacket()
       walkPose(distance, walking)
       dirty = true
     }
@@ -1689,6 +1740,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function setAppearance(appearance: Appearance) {
     localLook = encodeAppearance(appearance)
+    localGoku = appearance.character === 'goku'
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
     holdRacket()
@@ -1868,15 +1920,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, leaveCircus, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
-    setGoku(active: boolean) {
-      athlete.setGoku(active)
-      holdRacket(active)
-      showWalker()
-      dirty = true
-    },
     setGokuForm(form: 'base' | 'gold') { athlete.setGokuForm(form) },
     setGokuReduced(reduced: boolean) { athlete.setGokuReduced(reduced) },
-    startGokuTransform(now: number) { athlete.startGokuTransform(now); dirty = true },
+    startGokuTransform(now: number) {
+      const started = athlete.startGokuTransform(now)
+      if (started) gokuTransformSeq++
+      dirty = true
+      return started
+    },
+    startGokuKamehameha(now: number) {
+      const started = athlete.startGokuKamehameha(now)
+      if (started) gokuKamehamehaSeq++
+      dirty = true
+      return started
+    },
+    gokuCasting: () => athlete.gokuCasting(),
+    gokuAvailable: () => athlete.goku()?.active === true,
+    cancelGokuKamehameha: () => athlete.cancelGokuKamehameha(),
     goku: () => athlete.goku(),
     gokuState: () => athlete.gokuState(),
     setConcertShowMode(mode: 'show' | 'idle') {

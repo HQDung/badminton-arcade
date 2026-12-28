@@ -13,10 +13,10 @@ import { createFishRigRuntime, resolveFishRig, type FishRigRuntime, type FishRig
 import { fetchGlb, loadGlb } from '../../../../loadGlb'
 import { eggData, loftData, rodData, type Shape } from '../../../../roundShapes'
 import { voyageColumn } from './lagoon.hot'
-import voyageUrl from '../../../../assets/fishing/soft/voyage.glb.gz?url'
+import voyageUrl from '../../../../assets/fishing/soft/voyage.glb?url'
 import { cells } from '../../../../assets/fishing/voyage.json'
 import type { FishingRun } from '../../gameplay/fishing.hot'
-import lagoonUrl from '../../../../assets/fishing/soft/lagoon.glb.gz?url'
+import lagoonUrl from '../../../../assets/fishing/soft/lagoon.glb?url'
 import { lagoonShader } from './lagoonShader'
 import { gearAtlasCols, gearAtlasHeight, gearAtlasWidth, gearCellRows, gearCellPx, gearFxFishCell, gearFxRow } from '../gearAtlas'
 
@@ -489,7 +489,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
   const scene = new Scene(pass.scene.getEngine())
   try {
     const material = configureLagoon(scene, true)
-    const { default: url } = await import('../../../../assets/fishing/soft/gear.glb.gz?url')
+    const { default: url } = await import('../../../../assets/fishing/soft/gear.glb?url')
     if (signal.aborted) return
     let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
     if (signal.aborted) return
