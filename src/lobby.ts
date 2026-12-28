@@ -1,5 +1,5 @@
 import { createNameTag } from './nameTag'
-import { gateArrival, nearbyGate, type GateSpot } from './gateLayout'
+import { approachesGate, gateArrival, nearbyGate, type GateSpot } from './gateLayout'
 import { flatWorld } from './flatTone'
 import { aimRaceView, computePodiumCameraDistance, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
@@ -328,6 +328,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     view(view) {
       holdRacket()
       dirty = true
+      air.storm(!!view?.storm)
       houseEvents?.view(view)
     },
     kept(kept) {
@@ -1384,7 +1385,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function stepOver(now: number) {
     const { x, z } = player.position
     keepSide()
-    if (z < -2 && x > -62 && x < -30 || overThere) askOver()
+    if (z < -2 && x > -62 && x < -30 || approachesGate(player.position) || overThere) askOver()
     if (!over || !overThere) return
     over.show(house.guard)
     over.setReduced(lite || reduceShipMotion)

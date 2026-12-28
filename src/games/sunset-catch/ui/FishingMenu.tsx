@@ -2,7 +2,7 @@ import { sunsetText, sunsetPower } from '../i18n/sunsetLocale'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { route, rewardStages, stages as pondStages, areas as regions, areaOf, bonusStages, canPlay, nextAdventure, stageNumber, stageRegionName, visibleStars } from '../modes/pond/adventure'
 import { isEndlessSupported, isEndlessUnlocked } from '../modes/endless/endlessSchedule'
-import { endlessCopy, fishingCopy, type Locale } from '../i18n/fishingI18n'
+import { endlessCopy, fishingCopy, sweepTrialCopy, type Locale } from '../i18n/fishingI18n'
 import { currentFishingLang } from '../gameplay/fishingPrompt'
 import { tideStreakInfo } from '../gameplay/fishingRetention'
 import { nextRodIndex, rodUnlockStage, rodProgress, rods } from '../gameplay/fishingRods'
@@ -47,7 +47,7 @@ function routePath(count: number) {
   return d
 }
 
-export function FishingHome({ badges, legacyBadges, play, openMap, journal, daily, winStreak = 0, endlessWeeklyScore, onOpenEndless, locale, standalone = false }: MenuProps & {
+export function FishingHome({ badges, legacyBadges, play, openMap, journal, daily, winStreak = 0, endlessWeeklyScore, onOpenEndless, locale, standalone = false, onOpenSweep }: MenuProps & {
   openMap: () => void
   journal: (page: JournalPage) => void
   daily: number
@@ -55,6 +55,7 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
   endlessWeeklyScore?: number | null
   onOpenEndless?: () => void
   standalone?: boolean
+  onOpenSweep?: () => void
 }) {
   const lang = locale ?? currentFishingLang()
   const vi = lang === 'vi'
@@ -99,21 +100,13 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
       <button onClick={() => journal('Fish')}><Icon name="Journal" />{copy.buttons.journal}</button>
       <button onClick={() => journal('Daily')}><Icon name="Daily" />{copy.buttons.daily} <small>{daily}/3</small></button>
     </nav>
-    {endlessAvailable && (
-      <button type="button" className="view-button catch-endless-entry" data-unlocked={endlessUnlocked} onClick={onOpenEndless}>
-        {endlessUnlocked ? (
-          <>
-            <strong>♾️ {te.title}</strong>
-            <small>{te.thisWeek} · {endlessWeeklyScore !== undefined && endlessWeeklyScore !== null ? endlessWeeklyScore : te.noRecord}</small>
-          </>
-        ) : (
-          <>
-            <strong>🔒 {te.lockedCta}</strong>
-            <small>{te.title}</small>
-          </>
-        )}
+    {endlessAvailable && endlessUnlocked && (
+      <button type="button" className="view-button catch-endless-entry" data-unlocked="true" onClick={onOpenEndless}>
+        <strong>♾️ {te.title}</strong>
+        <small>{te.thisWeek} · {endlessWeeklyScore ?? te.noRecord}</small>
       </button>
     )}
+    {onOpenSweep && <button type="button" className="view-button" onClick={onOpenSweep}>{sweepTrialCopy(lang).title}</button>}
     {standalone && <small className="catch-origin-note">{copy.home.saveOriginNote}</small>}
   </div>
 }

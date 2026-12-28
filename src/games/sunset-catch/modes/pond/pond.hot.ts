@@ -94,8 +94,12 @@ export function pondStars(run: FishingRun) {
   return run.assistActive || run.assistCommitted ? Math.min(2, raw) : raw
 }
 
+export function canRecall(run: FishingRun): boolean {
+  return run.stage > 1 && run.phase === 'cast' && !run.practice
+}
+
 export function recall(run: FishingRun) {
-  if (!run.stage || run.phase !== 'cast' || run.practice) return false
+  if (!canRecall(run)) return false
   run.recalled = true
   run.phase = 'reel'
   return true

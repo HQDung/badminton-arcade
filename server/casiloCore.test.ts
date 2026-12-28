@@ -123,26 +123,49 @@ describe('Casilô room engine — seating and redacted views', () => {
 
   it('redacts the betting seat from the dealer, then deals the bet hand to both', () => {
     vi.useFakeTimers()
-    const { engine, host, guest, join } = setup({ createDeck: decks(fixture('AS KD', '9H 7C', '2S 2H 2D')) })
+    const { engine, host, guest, join } = setup({ createDeck: decks(fixture('10S KD', '9H 7C', '2S 2H 2D')) })
     join()
     const matchId = host.views().at(-1)!.matchId
     host.clear(); guest.clear()
     act(host, matchId, 1, { type: 'bet', stake: 10 })
     const hostView = host.views().at(-1)!
     const guestView = guest.views().at(-1)!
-    expect(hostView.view.yourHand).toEqual([card('AS'), card('KD')])
-    expect(hostView.view.yourScore.total).toBe(21)
-    expect(hostView.view.legal).toEqual(['stand'])
+    expect(hostView.view.yourHand).toEqual([card('10S'), card('KD')])
+    expect(hostView.view.yourScore.total).toBe(20)
+    expect(hostView.view.legal).toEqual(['hit', 'stand'])
     expect(guestView.view.yourHand).toEqual([card('9H'), card('7C')])
     expect(guestView.view.opponentCards).toBe(2)
     expect(guestView.view.reveal).toBeNull()
     expect(guestView.view.legal).toEqual([]) // still the player's turn
     const rawGuest = JSON.stringify(guestView.view)
     // The host's cards and the shoe never travel to the dealer seat.
-    for (const hidden of [card('AS'), card('KD'), card('2S'), card('2H'), card('2D')]) {
+    for (const hidden of [card('10S'), card('KD'), card('2S'), card('2H'), card('2D')]) {
       expect(rawGuest).not.toContain(`{"rank":${hidden.rank},"suit":${hidden.suit}}`)
     }
     expect(rawGuest).not.toContain('deck')
+    engine.dispose()
+  })
+
+  it('ends every draw action in the online hand as soon as either seat has a natural', () => {
+    vi.useFakeTimers()
+    const { engine, host, guest, join } = setup({ createDeck: decks(fixture('9S 7D', 'AH KC', '2S 2H 2D')) })
+    join()
+    const matchId = host.views().at(-1)!.matchId
+    act(host, matchId, 1, { type: 'bet', stake: 10 })
+    const hostView = host.views().at(-1)!.view
+    const guestView = guest.views().at(-1)!.view
+    expect(hostView.phase).toBe('handOver')
+    expect(hostView.legal).toEqual(['nextHand'])
+    expect(hostView.reveal?.dealer.kind).toBe('xiDach')
+    expect(hostView.result).toEqual({ outcome: 'dealer', reason: 'hand', stake: 10 })
+    expect(guestView.phase).toBe('handOver')
+    expect(guestView.legal).toEqual([])
+    expect(guestView.reveal?.dealer.kind).toBe('xiDach')
+    act(guest, matchId, 1, { type: 'hit' })
+    act(host, matchId, 2, { type: 'hit' })
+    expect(errorCodes(guest)).toEqual(['wrong_turn'])
+    expect(errorCodes(host)).toEqual(['illegal_action'])
+    expect(host.views().at(-1)!.view.reveal?.dealer.cards).toHaveLength(2)
     engine.dispose()
   })
 })
@@ -169,8 +192,8 @@ describe('Casilô room engine — a whole match, rematch and role swap', () => {
       if (view.phase === 'betting') {
         const stake = view.allowedStakes.at(-1)!
         act(host, matchId, ++hostSeq, { type: 'bet', stake })
-        expect(hostView().view.phase).toBe('playerTurn')
-        expect(guestView().view.phase).toBe('playerTurn')
+        expect(['handOver', 'matchOver']).toContain(hostView().view.phase)
+        expect(['handOver', 'matchOver']).toContain(guestView().view.phase)
         expect(guestView().view.chips.player + guestView().view.chips.dealer).toBe(200)
         hostHand = hostView().view.yourHand
         guestHand = guestView().view.yourHand
@@ -187,6 +210,10 @@ describe('Casilô room engine — a whole match, rematch and role swap', () => {
         expect(hostView().view.reveal?.dealer.cards).toEqual(guestHand)
         expect(guestView().view.reveal?.dealer.cards).toEqual(guestHand)
       } else if (view.phase === 'handOver') {
+        expect(hostView().view.result).toMatchObject({ outcome: 'player', reason: 'hand' })
+        expect(hostView().view.reveal?.player.cards).toEqual(hostHand)
+        expect(hostView().view.reveal?.dealer.cards).toEqual(guestHand)
+        expect(guestView().view.reveal?.dealer.cards).toEqual(guestHand)
         act(host, matchId, ++hostSeq, { type: 'nextHand' })
         expect(hostView().view.phase).toBe('betting')
       }
@@ -219,7 +246,8 @@ describe('Casilô room engine — a whole match, rematch and role swap', () => {
     expect(hostView().view.yourHand).toEqual([card('10D'), card('7C')])
     expect(guestView().view.you).toBe('player')
     expect(guestView().view.yourHand).toEqual([card('AS'), card('KH')])
-    expect(guestView().view.legal).toEqual(['stand']) // xì dách for the new bettor
+    expect(guestView().view.legal).toEqual(['nextHand'])
+    expect(guestView().view.phase).toBe('handOver') // xì dách for the new bettor
     expect(code).toBeTruthy()
     engine.dispose()
   })
@@ -358,7 +386,11 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
 
   it('awards a forfeit when the grace period runs out, then cleans up when the winner leaves', () => {
     vi.useFakeTimers()
-    const { engine, host, guest, join } = setup({ reconnectGraceMs: 1000, turnTimeoutMs: 5000, roomIdleMs: 60000 })
+    const { engine, host, guest, join } = setup({
+      reconnectGraceMs: 1000, turnTimeoutMs: 5000, roomIdleMs: 60000,
+      // A natural settles immediately; an ordinary hand is required to test the player disconnecting on their turn.
+      createDeck: decks(fixture('10S 7D', '9H 10C')),
+    })
     join()
     const matchId = host.views().at(-1)!.matchId
     act(host, matchId, 1, { type: 'bet', stake: 10 })
@@ -416,14 +448,13 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     vi.advanceTimersByTime(5000)
     expect(host.views().at(-1)!.view).toMatchObject({ phase: 'betting', handNumber: 2, stake: 0 })
     vi.advanceTimersByTime(5000)
-    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'playerTurn', handNumber: 2, stake: 5 })
+    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'handOver', handNumber: 2, stake: 5 })
     expect(host.views().at(-1)!.view.yourKind).toBe('xiDach')
-    vi.advanceTimersByTime(5000)
-    expect(guest.views().at(-1)!.view.phase).toBe('dealerTurn')
-    vi.advanceTimersByTime(5000)
-    expect(host.views().at(-1)!.view.phase).toBe('handOver')
     expect(host.views().at(-1)!.view.chips).toEqual({ player: 100, dealer: 100 })
     expect(host.views().at(-1)!.view.result).toMatchObject({ outcome: 'player', reason: 'hand', stake: 5 })
+    // A natural is settled immediately; the next automatic action opens hand 3.
+    vi.advanceTimersByTime(5000)
+    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'betting', handNumber: 3, stake: 0 })
     engine.dispose()
   })
 

@@ -9,10 +9,10 @@ import type { CircusSave } from '../save/circusSave'
 import CircusOverlay, { type CircusOverlayProps } from './CircusOverlay'
 
 let host: HTMLDivElement, root: Root, told: CircusOptions
-const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), turn: vi.fn(), again: vi.fn(), home: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
+const view = { ready: Promise.resolve(), spots: vi.fn(() => (['juggling', 'plates', 'chairs'] as const).map((id, i) => ({ id, x: i * 100, y: 200, width: 100, height: 180 }))), choose: vi.fn(), turn: vi.fn(), again: vi.fn(), home: vi.fn(), next: vi.fn(), input: vi.fn(), pause: vi.fn(), resume: vi.fn(), setMuted: vi.fn(), setSave: vi.fn(), resize: vi.fn(), step: vi.fn(), render: vi.fn(), show: null, dispose: vi.fn() }
 const text = copyFor.vi, copy = text.circus
 const props = (): CircusOverlayProps => ({ text, look: readAppearance(null), reduced: false, muted: false, save: { levels: {} }, onToggleAudio: vi.fn(), onPassed: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as CircusView } })
-const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null, ...seen }))
+const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ place: 'wings', act: null, level: null, card: false, over: false, next: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null, ...seen }))
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const key = (code: string, type = 'keydown', more = {}) => act(async () => { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...more })) })
 async function show(p: CircusOverlayProps) { await act(async () => root.render(<CircusOverlay {...p} />)) }
@@ -223,4 +223,12 @@ it('hangs the velvet until the room behind it is ready, never a dark screen', as
     await act(async () => open())
     expect(curtain().hasAttribute('data-open')).toBe(true)
   } finally { view.ready = before }
+})
+
+it('has a button for the next level only while it is offered', async () => {
+  await show(props()); await see({ place: 'ring', act: 'juggling', level: 1 })
+  expect(button(copy.next)).toBeNull()
+  await see({ place: 'ring', act: 'juggling', level: 1, next: true })
+  button(copy.next).click()
+  expect(view.next).toHaveBeenCalledTimes(1)
 })

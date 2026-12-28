@@ -2,7 +2,7 @@
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, keep, kindle, lift, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase } from '../gameplay/guard'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, keep, kindle, lift, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { actAt, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 
@@ -17,7 +17,7 @@ export type GuardView = {
   left: number; struck: boolean
   /** Whole seconds until the next wave comes by itself, or 0. */
   rest: number
-  placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3
+  placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3; storm: boolean
 }
 /** Where everything is at one moment, for the map. */
 export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: FighterId; x: number; z: number; asleep: boolean }[]; foes: { index: number; x: number; z: number }[] }
@@ -50,7 +50,7 @@ export function makeHouseGuard(on: HouseEvents) {
     stood = count
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), rest: Math.ceil(g.rest),
+      left: leftOf(g), struck: struckNow(g), storm: storming(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
