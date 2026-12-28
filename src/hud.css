@@ -1324,6 +1324,15 @@
   .arcade .arena:has(.gta-feed) .city-place-banner,
   .arcade .arena:has(.city-toast) .city-place-banner { top: var(--hud-top); max-width: 420px; }
   .arcade .gta-district { top: 18%; }
+  /* Desktop: the action button sits under the round map, on the left. */
+  .arcade .action-pill.gta-prompt,
+  .arcade[data-lobby="true"] .action-pill.gta-prompt,
+  .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .action-pill.gta-prompt {
+    top: calc(var(--hud-top) + var(--w-map) + 12px);
+    bottom: auto;
+    left: var(--w-edge-l);
+    right: auto;
+  }
 
   .arcade .lobby-hint { bottom: calc(var(--safe-bottom) + 22px); font-size: 15px; }
   .arcade .masthead { left: calc(var(--w-edge-l) - 6px); right: var(--w-edge); }
