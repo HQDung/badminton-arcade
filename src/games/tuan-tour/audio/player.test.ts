@@ -6,16 +6,19 @@ type Listener = () => void
 
 class FakeTarget {
   visibilityState = 'visible'
-  private listeners = new Map<string, Set<Listener>>()
-  addEventListener(type: string, listener: Listener) {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set())
-    this.listeners.get(type)!.add(listener)
+  private listeners = new Map<string, (event: Event) => void>()
+  addEventListener(type: string, listener: (event: Event) => void, capture = false) {
+    this.listeners.set(type + capture, listener)
   }
-  removeEventListener(type: string, listener: Listener) {
-    this.listeners.get(type)?.delete(listener)
+  removeEventListener(type: string, listener: (event: Event) => void, capture = false) {
+    if (this.listeners.get(type + capture) === listener) this.listeners.delete(type + capture)
   }
-  listenerCount(type: string) { return this.listeners.get(type)?.size ?? 0 }
-  dispatch(type: string) { for (const listener of [...(this.listeners.get(type) ?? [])]) listener() }
+  listenerCount(type: string) { return Number(this.listeners.has(type + true) || this.listeners.has(type + false)) }
+  dispatch(type: string, pointerType?: string, bubbles = true) {
+    const event = Object.assign(new Event(type), { pointerType })
+    this.listeners.get(type + true)?.(event)
+    if (bubbles) this.listeners.get(type + false)?.(event)
+  }
 }
 
 class FakeParam {
@@ -146,7 +149,7 @@ describe('createConcertAudio', () => {
     expect(h.context.gains[0]!.gain.targets.at(-1)).toBe(0)
   })
 
-  it('arms one-shot gesture listeners when autoplay is blocked and starts on the first key', async () => {
+  it('keeps capture listeners until a mobile release starts playback', async () => {
     const h = setup()
     await flush()
     h.media.blockPlay = true
@@ -160,8 +163,14 @@ describe('createConcertAudio', () => {
     expect(h.target.listenerCount('click')).toBe(1)
     expect(h.target.listenerCount('keydown')).toBe(1)
 
+    const attempts = h.media.playCount
+    h.target.dispatch('pointerdown', 'touch', false)
+    expect(h.media.playCount).toBe(attempts)
+    h.target.dispatch('pointerup', 'touch', false)
+    expect(h.media.playCount).toBe(attempts + 1)
     h.media.blockPlay = false
-    h.target.dispatch('touchend')
+    h.target.dispatch('touchend', undefined, false)
+    expect(h.media.playCount).toBe(attempts + 2)
     await flush()
     expect(h.player.isPlaying()).toBe(true)
     expect(h.target.listenerCount('pointerdown')).toBe(0)

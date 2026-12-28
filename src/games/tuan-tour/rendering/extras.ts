@@ -62,9 +62,16 @@ export function makeConcertExtras(scene: Scene, parent: TransformNode, geometry:
   const corner = new Vector3()
   const projected = new Vector3()
   const sightline = new Ray(new Vector3(), new Vector3())
-  const blocksCheer = (mesh: AbstractMesh) =>
-    mesh !== bubble && mesh.isEnabled() && mesh.isVisible && mesh.visibility > 0
-    && !!mesh.material && !mesh.material.needAlphaBlendingForMesh(mesh)
+  function blocksCheer(mesh: AbstractMesh) {
+    if (mesh === bubble || !mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0 || !mesh.material) return false
+    // Reject distant geometry in world space before Babylon transforms the ray
+    // into mesh space. A candidate that survives still gets an exact depth test.
+    const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox
+    if (maximumWorld.x < Math.min(sightline.origin.x, corner.x) || minimumWorld.x > Math.max(sightline.origin.x, corner.x)
+      || maximumWorld.y < Math.min(sightline.origin.y, corner.y) || minimumWorld.y > Math.max(sightline.origin.y, corner.y)
+      || maximumWorld.z < Math.min(sightline.origin.z, corner.z) || minimumWorld.z > Math.max(sightline.origin.z, corner.z)) return false
+    return sightline.intersectsBoxMinMax(minimumWorld, maximumWorld) && !mesh.material.needAlphaBlendingForMesh(mesh)
+  }
 
   function fitsView() {
     const camera = scene.activeCamera

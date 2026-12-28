@@ -151,6 +151,11 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - Keep names and Character Studio looks with the room seat. Use the server's grid order for shared racer colours and numbers, even when the local camera uses slot zero.
 - The server resolves takeoff and rescue at the same track gap the scene renders. At the rail, an inward steering input overrides outward corner drift.
 
+### Tuấn Tour
+
+- Check world-space bounds before exact ray picks for crowd speech. Keep nearby geometry in the occlusion check, including meshes that are not player-pickable.
+- Listen for playback gestures in capture and keep listening until playback starts. On touchscreens, allow release on the world controls to unlock concert audio.
+
 ### Mandatory Checks Before Pushing / Opening a PR
 Run all of these and report exact observed outcomes:
 ```bash
