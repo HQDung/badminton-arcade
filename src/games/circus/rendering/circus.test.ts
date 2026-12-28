@@ -530,28 +530,58 @@ it('shows the way to swipe with the hand, and a swipe that way is the trick', as
   view.dispose()
 }, 60_000)
 
-it('offers the next level once the cheering is done, and goes on by itself if nobody takes it', async () => {
-  const { view, last } = await open({ levels: { juggling: 3, plates: 3, chairs: 3 } })
+it('offers the next act once level 1 is passed, keeps it through levels 2 and 3, and goes there when tapped', async () => {
+  const { view, last } = await open({ levels: { juggling: 3, plates: 3 } })
   await enter(view, 'chairs', last)
+  expect(last().next).toBe(false)
   pass(view)
+  view.setSave({ levels: { juggling: 3, plates: 3, chairs: 1 } })
   run(view, 1)
-  expect(last().next).toBe(false)
-  run(view, 4)
   expect(last().next).toBe(true)
-  view.next()
-  run(view, 4)
+  // Without a tap the levels go on, and the button stays through them.
+  run(view, 6)
   expect(view.show!.level).toBe(2)
-  expect(last().next).toBe(false)
+  expect(last().next).toBe(true)
+  pass(view)
+  run(view, 6)
+  expect(view.show!.level).toBe(3)
+  expect(last().next).toBe(true)
+  pass(view)
+  run(view, 6)
+  expect(last()).toMatchObject({ over: true, next: true })
   view.next()
-  expect(view.show!.level).toBe(2)
+  await vi.waitFor(() => { run(view, 1); expect(last().act).toBe('rope') })
+  run(view, 5)
+  expect(last()).toMatchObject({ place: 'ring', act: 'rope', next: false })
   view.dispose()
 }, 60_000)
 
-it('goes on to the next level by itself when the next button is not pressed', async () => {
-  const { view, last } = await open({ levels: { juggling: 3, plates: 3, chairs: 3 } })
+it('keeps the next button through the velvet between levels and honours a tap there', async () => {
+  const { view, last } = await open({ levels: { juggling: 3, plates: 3 } })
   await enter(view, 'chairs', last)
   pass(view)
-  run(view, 15)
-  expect(view.show!.level).toBe(2)
+  view.setSave({ levels: { juggling: 3, plates: 3, chairs: 1 } })
+  run(view, 1)
+  let between = false
+  for (let i = 0; i < 600 && view.show!.level === 1; i++) {
+    view.step(1 / 60)
+    if (last().place === 'between') { between = true; expect(last().next).toBe(true); break }
+  }
+  expect(between).toBe(true)
+  view.next()
+  await vi.waitFor(() => { run(view, 1); expect(last().act).toBe('rope') })
+  run(view, 5)
+  expect(last()).toMatchObject({ place: 'ring', act: 'rope', next: false })
+  view.dispose()
+}, 60_000)
+
+it('offers no next act in the grand show', async () => {
+  const everything = { levels: Object.fromEntries(actIds.map((id) => [id, 3])) } as CircusSave
+  const { view, last } = await open(everything)
+  view.choose('gala')
+  await vi.waitFor(() => expect(view.show).not.toBeNull())
+  run(view, 5)
+  expect(last().place).toBe('ring')
+  expect(last().next).toBe(false)
   view.dispose()
 }, 60_000)

@@ -225,10 +225,18 @@ it('hangs the velvet until the room behind it is ready, never a dark screen', as
   } finally { view.ready = before }
 })
 
-it('has a button for the next level only while it is offered', async () => {
+it('has a button for the next act only while it is offered', async () => {
   await show(props()); await see({ place: 'ring', act: 'juggling', level: 1 })
   expect(button(copy.next)).toBeNull()
   await see({ place: 'ring', act: 'juggling', level: 1, next: true })
+  button(copy.next).click()
+  expect(view.next).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the next button beside again and home on the end screen', async () => {
+  await show(props())
+  await see({ place: 'ring', act: 'juggling', level: null, over: true, next: true })
+  expect(button(copy.next)).not.toBeNull()
   button(copy.next).click()
   expect(view.next).toHaveBeenCalledTimes(1)
 })
