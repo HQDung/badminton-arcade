@@ -3035,7 +3035,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               )}
             </div>
           )}
-          {chrome.menuButton && (
+          {chrome.menuButton && !phoActive && (
             <div className="gta-tr-btns">
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
