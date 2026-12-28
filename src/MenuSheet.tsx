@@ -214,7 +214,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
   )
   return (
     <div className="city-map">
-      <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
+      <CityAtlas quick player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
       {over && (
         <div className="city-map-pins">
           <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>

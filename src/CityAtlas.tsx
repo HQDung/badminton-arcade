@@ -22,7 +22,7 @@ const loadMet = () => { try { return readMet(localStorage.getItem(metStorageKey)
 /** Friends waiting at a place, shown over it: a face and how many of them are made. */
 export type Find = { place: PlaceId; face: string; got: number; of: number }
 
-export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, finds, start }: {
+export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, finds, start, quick }: {
   player: Point
   quest: QuestState
   onGo: (place: CityStop | 'gate') => void
@@ -32,6 +32,8 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
   text: Copy
   finds?: readonly Find[]
   start?: PlaceId
+  /** A tap on a place goes there at once: no card, no go button, no list under the map. */
+  quick?: boolean
 }) {
   const target = questTargetStop(quest)
   const [here] = useState(() => nearestPlace(player))
@@ -40,7 +42,10 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
   ))
   // The list under the map waits for a tap, then shows only what that place holds.
   const [opened, setOpened] = useState(false)
-  const pick = (id: PlaceId) => { setPicked({ place: id }); setOpened(true) }
+  const pick = (id: PlaceId) => {
+    if (quick) return run(target && placeOfStop(target).id === id ? target : id)
+    setPicked({ place: id }); setOpened(true)
+  }
   const nameOf = (id: PlaceId | CityStop) => (
     id === 'court' || id === 'ship' || id === 'fish' || id === 'gate' ? text.city.map.places[id] : text.city.stops[id].label
   )
@@ -48,12 +53,13 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
   const shortName = (id: PlaceId | CityStop) => text.city.map.short[id] ?? nameOf(id)
   const place = at(picked.place)
   const chosen = picked.stop ?? picked.place
-  const go = () => {
-    if (chosen === 'court') onCourt()
-    else if (chosen === 'ship') onShip()
-    else if (chosen === 'fish') onFish()
-    else onGo(chosen)
+  const run = (to: PlaceId | CityStop) => {
+    if (to === 'court') onCourt()
+    else if (to === 'ship') onShip()
+    else if (to === 'fish') onFish()
+    else onGo(to)
   }
+  const go = () => run(chosen)
   const me = onSheet(player)
   const { view, box, sheet, steer, zoom, home } = useSheetView(cityWindow, cityView)
   // Items and the visitor keep their size on screen once more than the city shows.
@@ -122,7 +128,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
       </svg>
       <SheetZoom whole={crowded} home={home} zoom={zoom} text={text} />
       </div>
-      <div className="city-atlas-side">
+      {!quick && <div className="city-atlas-side">
       <div className="city-atlas-card">
         <img src={placeItem(place.id)} width="64" height="64" alt="" />
         <div className="city-atlas-info" aria-live="polite">
@@ -146,7 +152,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
           ))}
         </div>
       )}
-      </div>
+      </div>}
     </div>
   )
 }

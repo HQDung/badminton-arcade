@@ -101,7 +101,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Light comes by itself:** a drop lies half a second, then flies to the player from anywhere. Nothing in a fight has to be walked over to be picked up.
 - **Six places to hold** (`areas`): a lamp each. Zombies passing by bite it out, the place goes dark, friends there doze and the rest of the wave rises there. Standing by it for a moment with no zombie near lights it again, no button. The level is lost only with the three lamps of the gate.
 - **What belongs to one world only carries its layer** (`cityOnly`, `otherOnly` in `otherSide.ts`), so that neither shows up in the other's half of the arch.
-- **Hearts:** one heart is enough to take a friend through; the second and third only make its one skill stronger. No two friends share a skill. Hearts, the book and the plants' buttons stay hidden until level 1 has been won.
+- **Hearts:** one heart is enough to take a friend through; the second and third only make its one skill stronger. No two friends share a skill. Hearts and the plants' buttons stay hidden until level 1 has been won; the book of friends does not: its entry is always in the Menu's Book tab.
 - **Friends stand anywhere**, in the house or the garden, never in rows or cells.
 - **Every finished game in the city counts** (`tellPlayed()` in `src/plays.ts`): call it once when a new game ends, not when it is left. Guarding the house does not count.
 - **Losing is watched, not played:** zombies come into the city and bite a few people and animals, random areas, victims and number each time, always at least one person (`src/bitten.ts`), never the whole map. A thrown fruit cures one; that never helps to pass the level. Whoever is left stays bitten until that same level is won; another level lost or won changes nothing for them.
@@ -114,7 +114,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **The park is lush and twice the old size:** `cityKitePark` plus `parkSouth`. Trees and bushes come from `parkLayout` and keep off beds, the path, benches, people and the kite lawn.
 
 ### The Menu (approved mock-up `docs/superpowers/specs/2026-12-27-menu-redesign-prototype.html`)
-- **Four tabs:** Map (the map and today's quest, nothing else), Play, Book (friends, stamps, notice board) and Me. Group what is added under an existing row before adding a row.
+- **Four tabs:** Map (the map and today's quest, nothing else; a tap on a place runs there at once, no card and no go button, `quick` in `CityAtlas`), Play, Book (friends, stamps, notice board) and Me. Group what is added under an existing row before adding a row.
 - **Play follows the map.** Every place on the city map is named in `placeKind` (`src/cityPlaces.ts`) as `game` or `walk`; each `game` gets a tile on Play by itself, with its picture from the map and its name in `menu.games`. A new game on the map is never listed by hand, and a place left out of `placeKind` does not build.
 - A game without a place of its own goes under "Small games"; one played with a friend under "With friends".
 
