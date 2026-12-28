@@ -1,3 +1,4 @@
+import type { PhoShift } from './phoShift'
 import { flatWorld } from './flatTone'
 import { flagWind } from './games/badminton/rendering/court/courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
@@ -22,7 +23,7 @@ import type { CemeteryStage } from './games/cemetery/rendering/cemeteryStage'
 import type { Safari, SafariSound } from './safariSim'
 import type { Appearance } from './characterAppearance'
 import type { AudioTimbre, FishingSound } from './games/sunset-catch'
-import { makeCourtAudio, type StingerSound } from './audio'
+import { makeCourtAudio, type PhoSound, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race'
 import { color, makeGeometry, vector } from './geometry'
@@ -97,6 +98,7 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  phoSound: (event: PhoSound) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
   setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number) => void
@@ -162,6 +164,9 @@ export type GameController = {
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'pickRemotePlayer' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
     'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
+  enterPhoShift: () => boolean
+  leavePhoShift: () => void
+  showPhoShift: (shift: PhoShift | null, celebrationMs?: number) => void
   getCameraHeading: () => number
   getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
@@ -506,6 +511,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
+    phoSound: audio.pho,
     setFriends: lobby.setFriends,
     setDoorLit: lobby.setDoorLit,
     setHouse: lobby.setHouse,
@@ -648,6 +654,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     leaveCircus: lobby.leaveCircus,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    enterPhoShift: lobby.enterPhoShift,
+    leavePhoShift: lobby.leavePhoShift,
+    showPhoShift: lobby.showPhoShift,
     nightSound: audio.night,
     nightAmbience: audio.nightAmbience,
     cemetery: lobby.cemetery,

@@ -8,6 +8,10 @@ export type Actor = {
   since: number
   seq: number
 }
+export function jumpGestureHeight(t: number) {
+  return t >= 0.65 ? 0 : 0.9 * Math.sin((Math.PI * t) / 0.65)
+}
+
 export function animate(actor: Actor, now: number, moving: boolean, remote: Pose | null, dt: number) {
   const root = actor.root
   if (remote) {
@@ -31,7 +35,7 @@ export function animate(actor: Actor, now: number, moving: boolean, remote: Pose
     return true
   }
   actor.body.walk(t, a === 'Dance', 0, a, t)
-  if (a === 'Jump') root.position.y = (remote?.y ?? 0) + 0.9 * Math.sin((Math.PI * t) / 0.65)
+  if (a === 'Jump') root.position.y = (remote?.y ?? 0) + jumpGestureHeight(t)
   if (a === 'Spin') root.rotation.y = (remote?.yaw ?? 0) + (Math.PI * 2 * t) / 0.8
   if (a === 'Dance') {
     root.rotation.z = 0.19 * Math.sin(t * 9)

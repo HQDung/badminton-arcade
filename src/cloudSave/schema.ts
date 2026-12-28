@@ -2,7 +2,7 @@ import { isValidPlayerName, normalizePlayerName } from '../multiplayer/clubProto
 
 export const groups = {
   profile: ['character.v1', 'clubName', 'goku-character'],
-  park: ['xu', 'owned', 'quest', 'stamps', 'onboarded', 'safari-pass'],
+  park: ['xu', 'pho-progress', 'owned', 'quest', 'stamps', 'onboarded', 'safari-pass'],
   badminton: ['best-score', 'best-streak', 'quick-play-best-streak'],
   race: ['gp-progress', 'gp-ghost', 'gp-ghosts', 'gp-bests', 'gp-daily', 'gp-parts', 'gp-best'],
   circus: ['circus'],

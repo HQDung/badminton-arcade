@@ -1,3 +1,7 @@
+import { phoDiscardCost, type PhoShift } from './phoShift'
+import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
+import { phoProgressKey, readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
+import { isPhoConfirmKey } from './phoInput'
 import { parkSocketUrl } from './multiplayer/park/protocol'
 import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, type Bite } from './bitten'
 import { cityFolk } from './cityFolk'
@@ -40,6 +44,7 @@ import { returnAccent, scoreMultiplier, streakSignTier, streakTierLabel } from '
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { SafariOverlay } from './SafariOverlay'
+import { PhoService } from './PhoService'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
@@ -54,7 +59,7 @@ import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLoc
 import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, newQuest,
+  advanceQuest, buyItem, claimStampReward, collectStamp, earn, itemName, localDay, newQuest,
   newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, restoreQuest, serializeQuest, serializeStampBook, spend,
   stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
@@ -469,11 +474,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
+  const [phoRun, setPhoRun] = useState<{ level: PhoLevel; tutorial: boolean } | null>(null)
+  const [returnToPhoLevels, setReturnToPhoLevels] = useState(false)
+  const phoActive = phoRun !== null
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
-  const [wallet, setWallet] = useState<Wallet>(() => {
-    const saved = readSetting(xuStorageKey)
-    return createWallet(saved === null ? undefined : Number(saved))
-  })
+  const [wallet, setWallet] = useState(() => readPhoWallet(readSetting(xuStorageKey), readSetting(phoProgressKey)))
   const [owned, setOwned] = useState<Owned>(() => {
     try {
       const raw = readSetting('badminton-arcade.owned')
@@ -502,6 +507,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [walletOpen, setWalletOpen] = useState(false)
   const [clubOpen, setClubOpen] = useState(false)
   const [cityOverlay, setCityOverlay] = useState<'shop' | 'board' | null>(null)
+  useEffect(() => {
+    if (returnToPhoLevels && cityOverlay !== 'shop') setReturnToPhoLevels(false)
+  }, [returnToPhoLevels, cityOverlay])
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
@@ -608,6 +616,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
+  const showLobbyChrome = chrome.lobby && !phoActive
   const [pairCode, setPairCode] = useState<string>()
   const canOpenPair = walking && !inRace && !studioOpen && !casiloOpen
     && (chrome.overlay === null || chrome.overlay === 'onboard')
@@ -665,7 +674,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
   const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const gokuHud = gokuHudActions({ selected: gokuSelected, form: gokuForm, casting: gokuCasting, available: gokuAvailable })
-  const gokuHudVisible = !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
+  const gokuHudVisible = !phoActive && !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
@@ -895,6 +904,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [])
 
   useEffect(() => {
+    if (!walking && phoActive) {
+      controller.current?.leavePhoShift()
+      setPhoRun(null)
+    }
+  }, [walking, phoActive])
+
+  useEffect(() => {
     if (!chrome.lobby) releaseLobbyLook()
   }, [chrome.lobby])
 
@@ -913,12 +929,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
   }, [phase, finishStingerActive])
 
+  const phoShopNear = useRef(false)
+  phoShopNear.current = cityStop === 'pho' && trip === null
+
   useEffect(() => {
     if (!chrome.worldInput || studioOpen || casiloOpen) return
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (phoActive || event.altKey || event.ctrlKey || event.metaKey) return
       if (event.shiftKey && !(raceRunning && (event.code === 'ShiftLeft' || event.code === 'ShiftRight'))) return
       if (event.defaultPrevented || document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement) return
       if (raceRunning) {
@@ -938,8 +957,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
-      if (code === 'KeyE') {
-        if (!event.repeat) (document.getElementById('house-act') ?? document.getElementById('city-action-pill'))?.click()
+      const phoPill = phoShopNear.current && isPhoConfirmKey(event.code)
+        ? document.querySelector<HTMLButtonElement>('#city-action-pill[data-pho-entry]') : null
+      const focusedControl = event.target instanceof HTMLElement ? event.target.closest('button, input, a[href]') : null
+      const openPho = phoPill && (!focusedControl || focusedControl === phoPill)
+      if (openPho || (code === 'KeyE' && !phoShopNear.current)) {
+        if (openPho) event.preventDefault()
+        if (!event.repeat) (phoPill ?? document.getElementById('house-act') ?? document.getElementById('city-action-pill'))?.click()
       } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openWheel()
@@ -955,6 +979,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
     }
     function keyUp(event: KeyboardEvent) {
+      if (phoActive) return
       const code = mapped(keys, raceRunning ? 'Race' : 'City', event.code)
       if (walkKeys.has(code)) {
         controller.current?.setLobbyKey(code, false)
@@ -988,7 +1013,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen, casiloOpen])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen, casiloOpen, phoActive])
 
   useEffect(() => {
     courtGesture.current = null
@@ -1267,13 +1292,28 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const textNow = useRef(text)
   textNow.current = text
 
-  function updateWallet(change: (current: Wallet) => Wallet) {
-    const next = change(walletRef.current)
-    if (next.xu === walletRef.current.xu) return
+  function commitWallet(next: CityWallet) {
+    if (next === walletRef.current) return
+    const current = walletRef.current
+    if (current.phoStars !== next.phoStars || current.phoScores !== next.phoScores || readSetting(phoProgressKey) === null) {
+      saveSetting(phoProgressKey, JSON.stringify({ version: 2, phoStars: next.phoStars, phoScores: next.phoScores }))
+    }
+    saveSetting(xuStorageKey, String(next.xu))
     walletRef.current = next
     prevXu.current = next.xu
     setWallet(next)
-    saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function updateWallet(change: (current: Wallet) => Wallet) {
+    const current = walletRef.current
+    const { xu } = change(current)
+    if (xu !== current.xu) commitWallet({ ...current, xu })
+  }
+
+  function finishPhoLevel(shift: PhoShift) {
+    const result = settlePhoLevel(walletRef.current, shift)
+    commitWallet(result.profile)
+    return result.receipt
   }
 
   function handleBuyItem(item: ShopItem) {
@@ -1292,10 +1332,48 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (paid.ok) updateWallet(() => paid.wallet)
   }
 
+  function chargePhoDiscard() {
+    const cost = Math.min(phoDiscardCost, walletRef.current.xu)
+    handleSpend(cost)
+    return cost
+  }
+
   // Earns through the ledger so rapid race-coin pickups never go stale.
   function earnXu(amount: number) {
     if (amount <= 0) return
     updateWallet((current) => earn(current, amount))
+  }
+
+  function stopPhoInput() {
+    joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.stopLobbyWalk()
+    releaseLobbyLook()
+  }
+
+  function startPhoService(level: PhoLevel | null) {
+    if (phoActive || (level && !phoLevelUnlocked(level.id, walletRef.current.phoStars)) || !controller.current?.enterPhoShift()) return
+    stopPhoInput()
+    controller.current.phoSound('interact')
+    finishOnboard()
+    setCityOverlay(null)
+    setReturnToPhoLevels(false)
+    setPhoRun({ level: level ?? phoLevels[0], tutorial: !level })
+  }
+
+  function openPhoLevels() {
+    setReturnToPhoLevels(true)
+    setCityOverlay('shop')
+  }
+
+  function leavePhoService(back = false) {
+    stopPhoInput()
+    controller.current?.leavePhoShift()
+    if (back) openPhoLevels()
+    else setReturnToPhoLevels(false)
+    setPhoRun(null)
   }
 
   function updateRacePrefs(next: RacePrefs) {
@@ -2038,7 +2116,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (!shouldRequestLook(inputMode, !chrome.lobby, lobbyLook,
+    if (!shouldRequestLook(inputMode, !chrome.lobby || phoActive, lobbyLook,
       typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
     lookDenied.current = false
     try {
@@ -2499,6 +2577,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!game) return
     if (trip) cancelTravel()
     if (place === 'nghia-trang' && cityStop === place) return
+    if (place === 'pho' && cityStop === place) {
+      openPhoLevels()
+      return
+    }
     // A plant is run to right up to the front of its bed.
     const bed = plant && parkPlan.beds[plant]
     const target = bed ? { x: bed.x, z: bed.z - bed.rz - 0.9 } : place === 'gate' ? gateArrival : cityArrival(place)
@@ -2508,6 +2590,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setTrip((current) => current === travel ? null : current)
       if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
       if (place === 'race') openRaceEntry()
+      else if (place === 'pho') openPhoLevels()
     })
   }
 
@@ -2730,6 +2813,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   arcadeCallbacks.current = {
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
+      if (phoActive) return
       lastMenuTab.current = 'play'
       setMenuTab('play')
       setGameMenuOpen(true)
@@ -2770,7 +2854,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
   const arcadeRoom = arcade?.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
-  const roomChip = chrome.roomChip ? (
+  const roomChip = chrome.roomChip && !phoActive ? (
     courtRoom ? (
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind="court"
@@ -2816,7 +2900,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
-  if (chrome.pill && !stopHasOwnPill && !overThere) {
+  if (chrome.pill && !phoActive && !stopHasOwnPill && !overThere) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
     } else if (shelfPill) {
@@ -2859,10 +2943,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // Distances in the pill follow the player while walking; the map tab
   // measures once when opened.
   useEffect(() => {
-    if (!chrome.pill || !questStop || stopHasOwnPill || trip) return
+    if (!chrome.pill || phoActive || !questStop || stopHasOwnPill || trip) return
     const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
     return () => window.clearInterval(id)
-  }, [chrome.pill, questStop, stopHasOwnPill, trip])
+  }, [chrome.pill, phoActive, questStop, stopHasOwnPill, trip])
 
   // The city keeps the door as the saves have it: who stands in the pots, and
   // whether the lamps over it call.
@@ -2902,7 +2986,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
         {parkMounted && (
           <LazyChunk load={loadParkSession} text={text}>
-            {(ParkSession) => <ParkSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+            {(ParkSession) => <ParkSession controller={controller} visible={showLobbyChrome} sheet={chrome.overlay === 'club'} text={text}
               onSheet={handleClubSheet} parkAvailable={walking && !inRace && !raceRoom && !pvp.active && !studioOpen && !casiloOpen}
               onParkMatch={joinParkMatch} onRaceLobby={raceRoom ? setRaceParkLobby : undefined} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere} muted={muted} musicRequest={musicRequest} />}
           </LazyChunk>
@@ -2931,7 +3015,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             />
           )}
         </header>}
-        {walking && chrome.lobby && !raceRunning && (
+        {walking && showLobbyChrome && !raceRunning && (
           <GtaCityRadar
             getPose={getRadarPose}
             quest={cityQuest}
@@ -2962,7 +3046,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               </button>
             </div>
           )}
-          {walking && chrome.wallet && !raceRunning && !overThere && (
+          {walking && chrome.wallet && !raceRunning && !overThere && !phoActive && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <CoinIcon />
@@ -2977,7 +3061,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               )}
             </div>
           )}
-          {chrome.menuButton && (
+          {chrome.menuButton && !phoActive && (
             <div className="gta-tr-btns">
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
@@ -3027,10 +3111,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
-            {walking && (
+            {walking && !phoActive && (
               <LazyChunk load={loadCityUi} text={text}>
                 {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
@@ -3039,6 +3123,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
+                  onPhoShift={startPhoService} phoStars={wallet.phoStars}
+                  phoScores={wallet.phoScores} initialPhoLevels={returnToPhoLevels}
                   onPho={(choice: PhoChoice, price: number) => {
                     handleSpend(price)
                     notify(textNow.current.gta.boughtFeed(textNow.current.city.pho[choice].name, price), { tone: 'info' })
@@ -3053,6 +3139,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   desktop={desktop} />}
               </LazyChunk>
             )}
+            {phoRun && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu} onDiscard={chargePhoDiscard}
+              level={phoRun.level} practice={phoRun.tutorial} onFinish={finishPhoLevel}
+              onExit={leavePhoService} onBlockInput={stopPhoInput} />}
             {pill}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
@@ -3067,7 +3156,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             )}
           </div>
         )}
-        {walking && chrome.toast && feed.length > 0 && activeStinger === null && (
+        {walking && chrome.toast && !phoActive && feed.length > 0 && activeStinger === null && (
           <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (

@@ -1,3 +1,4 @@
+import { phoCashierCounter, phoKitchen, phoRoom, phoTables, phoTrash } from './phoShift'
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { parkLayout } from './parkLayout'
 import {
@@ -349,7 +350,7 @@ export const nursingHome = {
 // land, closer to the nursing home in the middle of the district.)
 export const cityBuildings = [
   { id: 'grocery', x0: -52.4, x1: -45.2, z0: 13.0, z1: 24.9, height: 4.9 },
-  { id: 'pho', x0: -44.6, x1: -38.4, z0: 13.0, z1: 24.9, height: 5.5 },
+  { id: 'pho', ...phoRoom, height: 5.5 },
 ] as const
 // A back lane behind the shops turns the district into a loop instead of a single corridor.
 export const cityBackLane: Rect = { x0: -70.0, x1: -37.2, z0: 9.6, z1: 12.8 }
@@ -421,6 +422,13 @@ export const cityInteriorSolids: Rect[] = [
   around(-92.2, 15.2, 2.35, 0.75),
   around(-81.9, 23.6, 1.0, 0.85),
   around(-82, 16.2, 1.15, 0.4),
+]
+const phoServiceSolids: Rect[] = [
+  ...cityEnterables.find(({ id }) => id === 'pho')!.walls,
+  ...phoKitchen.map(({ x, z }) => around(x, z, 0.46, 0.67)),
+  ...phoTables.map(({ x, z }) => around(x, z, 0.5, 0.43)),
+  around(phoCashierCounter.x, phoCashierCounter.z, 0.34, 0.42),
+  around(phoTrash.x, phoTrash.z, phoTrash.halfWidth, phoTrash.halfDepth),
 ]
 // The garden south of the square is gone: its land is now a paved
 // spectator plaza adjoining the square (see city.ts), and the old hedge
@@ -802,12 +810,12 @@ function toRegion(point: Point, list: Rect[]) {
 }
 
 // Keeps a position inside the walkable area and out of every obstacle; sliding along edges falls out of the projection.
-export function constrain(point: Point, open: boolean) {
+export function constrain(point: Point, open: boolean, phoService = false) {
   if (open && onOtherSide(point.x)) return settleOver(point)
   const key = open ? 'open' : 'closed'
   for (let pass = 0; pass < 3; pass++) {
     toRegion(point, regions[key])
-    for (const rect of solids[key]) pushOut(point, rect)
+    for (const rect of phoService ? phoServiceSolids : solids[key]) pushOut(point, rect)
   }
   toRegion(point, regions[key])
   if (open && point.x < safariGateX) settleOnLand(point)
@@ -816,7 +824,8 @@ export function constrain(point: Point, open: boolean) {
 
 // One step from where the walker stands. The safari's hills, water and trunks
 // decide there, since rectangles cannot describe them.
-export function walkStep(from: Point, x: number, z: number, open: boolean): Point {
+export function walkStep(from: Point, x: number, z: number, open: boolean, phoService = false): Point {
+  if (phoService) return constrain({ x, z }, open, true)
   if (open && onOtherSide(from.x)) return otherStep(x, z)
   if (!open || !onSafari(from.x, from.z)) return constrain({ x, z }, open)
   const next = { x: from.x, z: from.z }
@@ -1059,12 +1068,13 @@ function portalNodes(): Point[] {
 // they are worked out once, and which corner sees which is remembered as it is asked.
 type Corners = { obstacles: Rect[]; nodes: Point[]; sees: Int8Array }
 const cornerCache = new Map<string, Corners>()
-function cornersIn(rect: Rect): Corners {
-  const key = `${rect.x0},${rect.x1},${rect.z0},${rect.z1},${solids.open.length}`
+function cornersIn(rect: Rect, phoService = false): Corners {
+  const blockers = phoService ? phoServiceSolids : solids.open
+  const key = `${rect.x0},${rect.x1},${rect.z0},${rect.z1},${blockers.length},${phoService}`
   const known = cornerCache.get(key)
   if (known) return known
   const padding = playerRadius + 0.035
-  const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
+  const obstacles = blockers.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
     && b.x1 + padding >= rect.x0 && b.x0 - padding <= rect.x1)
   const nodes: Point[] = []
   for (const b of obstacles) {
@@ -1072,12 +1082,12 @@ function cornersIn(rect: Rect): Corners {
       if (x < rect.x0 || x > rect.x1) continue
       for (const z of [b.z0 - padding, b.z1 + padding]) {
         if (z < rect.z0 || z > rect.z1) continue
-        const point = constrain({ x, z }, true)
+        const point = constrain({ x, z }, true, phoService)
         if (point.x === x && point.z === z) nodes.push(point)
       }
     }
   }
-  nodes.push(...portalNodes())
+  if (!phoService) nodes.push(...portalNodes())
   const corners = { obstacles, nodes, sees: new Int8Array(nodes.length * nodes.length) }
   cornerCache.set(key, corners)
   return corners
@@ -1102,12 +1112,13 @@ function clearLeg(a: Point, b: Point, obstacles: readonly Rect[]): boolean {
 }
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
-function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
-  const { obstacles, nodes, sees } = cornersIn(rect)
+function avoidSolids(from: Point, to: Point, rect: Rect, phoService = false): Point[] {
+  const { obstacles, nodes, sees } = cornersIn(rect, phoService)
   return shortestWay(from, to, nodes, sees, (a, b) => clearLeg(a, b, obstacles))
 }
 
-export function route(from: Point, to: Point, open: boolean): Point[] {
+export function route(from: Point, to: Point, open: boolean, phoService = false): Point[] {
+  if (phoService) return avoidSolids(constrain({ ...from }, true, true), constrain({ ...to }, true, true), phoRoom, true)
   if (!open) return [to]
   // From one world to the other the way leads to the gate, and through it.
   if (onOtherSide(from.x)) return onOtherSide(to.x) ? otherRoute(from, to) : toTheGate(from)
@@ -1262,7 +1273,7 @@ export function nearbyStall(point: Point) {
   return stop === 'juice' || stop === 'strings' ? stop : undefined
 }
 
-export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean, speedMultiplier = 1) {
+export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean, speedMultiplier = 1, phoService = false) {
   let remaining = Math.min(seconds, 1) * speedMultiplier
   let distance = 0
   let heading: number | undefined
@@ -1278,7 +1289,7 @@ export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedF
     }
     const duration = Math.min(remaining, 0.1, left / walkSpeed)
     const step = duration * walkSpeed
-    const next = walkStep(at, at.x + dx / left * step, at.z + dz / left * step, open)
+    const next = walkStep(at, at.x + dx / left * step, at.z + dz / left * step, open, phoService)
     const traveled = Math.hypot(next.x - at.x, next.z - at.z)
     at.x = next.x
     at.z = next.z

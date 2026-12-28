@@ -1,3 +1,8 @@
+import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
+import { posePhoPlayerCelebration } from './phoScene.hot'
+import { makeVoxelParticles } from './voxelParticles'
+import { Camera } from '@babylonjs/core/Cameras/camera'
+import { nearbyPhoTarget, phoKitchen, phoKitchenApproach, phoStart, phoTableApproach, phoTables, phoTrash, type PhoShift } from './phoShift'
 import { createNameTag } from './nameTag'
 import { approachesGate, gateArrival, nearbyGate, type GateSpot } from './gateLayout'
 import { flatWorld } from './flatTone'
@@ -96,6 +101,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   camera.maxZ = 2 * skyDomeRadius
   // Yaw controls camera roll at the poles through its up vector, even when looking straight up.
   camera.updateUpVectorFromRotation = true
+  const phoCamera = new FreeCamera('pho restaurant camera', vector(0, 0, 0), scene)
+  phoCamera.mode = Camera.ORTHOGRAPHIC_CAMERA
+  phoCamera.layerMask = phoViewLayer
+  phoCamera.minZ = 0.1
+  phoCamera.maxZ = 48
+  scene.activeCamera = camera
+  const phoBackground = new Color4(0.16, 0.17, 0.18, 1)
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
   const seeThrough = makeSeeThrough(scene)
@@ -237,6 +249,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     mesh.parent = backMount
     mesh.isPickable = false
   }
+  const phoApron = new TransformNode('pho service apron', scene)
+  phoApron.parent = athlete.shoulders
+  const apronCloth = paint('pho apron cloth', '#a1473a')
+  const apronTrim = paint('pho apron strap', '#e3b78c')
+  geometry.shaped('apron bib', 0, 0.249, -0.174, cutData([[-0.17, -0.19], [0.17, -0.19], [0.12, 0.19], [-0.12, 0.19]], 0.034), apronCloth).parent = phoApron
+  geometry.shaped('apron pocket', 0, 0.139, -0.197, cutData(roundedRect(0.22, 0.1, 0.026, 4), 0.014), apronTrim).parent = phoApron
+  for (const x of [-0.12, 0.12]) geometry.shaped('apron strap', x, 0.456, -0.162, cutData(roundedRect(0.037, 0.14, 0.014, 4), 0.021), apronTrim).parent = phoApron
+  phoApron.setEnabled(false)
   let recolorStoredRacket: ((hex?: string) => void) | undefined
 
   const markerX = fishingSpot.x - 0.73
@@ -256,6 +276,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a)
     return loftData([[c * 0.19, 0, s * 0.19, 0.045, 0.014], [c * 0.09, 0, s * 0.09, 0.004]], { sides: 8 })
   })], markerMat)
+  marker.layerMask |= phoViewLayer
   marker.isPickable = false
 
   // A cup of orange juice, and twelve bubbles for the sip at the juice stand.
@@ -410,6 +431,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let distance = 0
   let heading = 0
   let cameraHeading = 0
+  let phoReturn: { x: number; z: number; yaw: number; heading: number; look: number; zoom: number; racket: boolean } | null = null
+  let phoCelebrationMs: number | undefined
+  let phoVictoryFx: ReturnType<typeof makeVoxelParticles> | undefined
   let fishingRoute = false
   let raceRoute = false
   let followTrip = false
@@ -485,6 +509,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function showWalker() {
     model.setEnabled(!walker || localLook !== null)
     walker?.enable(localLook === null)
+    if (phoReturn) markPhoPlayer()
   }
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
@@ -502,6 +527,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       void import('./tunModel').then(({ loadTun }) => {
         if (!scene.isDisposed) return loadTun(scene, body, () => {
           body.walk(body === athlete ? distance : 0, false)
+          if (body === athlete && phoReturn) markPhoPlayer()
           dirty = true
         })
       }).catch((error) => {
@@ -608,6 +634,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function frame(now = performance.now()) {
+    if (phoReturn) {
+      framePhoCamera(phoCamera, engine.getAspectRatio(phoCamera))
+      settled = true
+      dirty = true
+      return
+    }
     const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
@@ -804,6 +836,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function reset(spot = startOutside) {
+    restorePhoView()
     if (island) leaveRide()
     showWalker()
     stopWalking()
@@ -878,7 +911,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       leaveRide()
       player.position.set(island.safari.visitor.x, island.safari.visitor.y, island.safari.visitor.z)
     }
-    waypoints ??= route(player.position, { x, z }, open)
+    waypoints ??= route(player.position, { x, z }, open, phoReturn !== null)
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
@@ -906,15 +939,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function tap(x: number, y: number) {
     skipIntro()
-    if (throwAt(x, y)) return
-    // Poking a ghost takes nothing from the controls: the click still walks there.
-    walkway?.cemetery.tap(x, y)
-    const viewMatrix = camera.getViewMatrix()
-    const projection = camera.getProjectionMatrix()
+    if (!phoReturn) {
+      if (throwAt(x, y)) return
+      // Poking a ghost takes nothing from the controls: the click still walks there.
+      walkway?.cemetery.tap(x, y)
+    }
+    const active = phoReturn ? phoCamera : camera
+    const viewMatrix = active.getViewMatrix()
+    const projection = active.getProjectionMatrix()
     const near = Vector3.Unproject(vector(x, y, 0), 1, 1, identity, viewMatrix, projection)
     const far = Vector3.Unproject(vector(x, y, 1), 1, 1, identity, viewMatrix, projection)
     const ray = far.subtract(near)
-    if (open && Math.abs(ray.z) > 0.001 && (inHall ? ray.z > 0 : ray.z < 0)) {
+    if (open && !phoReturn && Math.abs(ray.z) > 0.001 && (inHall ? ray.z > 0 : ray.z < 0)) {
       const fraction = (wallZ - near.z) / ray.z
       const height = near.y + ray.y * fraction
       if (fraction > 0 && Math.abs(near.x + ray.x * fraction) <= doorHalf && height >= 0 && height < 2.6) {
@@ -924,7 +960,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     if (ray.y >= 0) return
-    if (inHall && ray.z < 0) {
+    if (!phoReturn && inHall && ray.z < 0) {
       const fraction = (gateZ - near.z) / ray.z
       const gateX = near.x + ray.x * fraction
       const gateY = near.y + ray.y * fraction
@@ -933,8 +969,32 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return
       }
     }
+    if (phoReturn) {
+      const matches = (spot: Point, height: number, halfWidth: number, halfDepth: number) => {
+        const t = (height - near.y) / ray.y
+        return Math.abs(near.x + ray.x * t - spot.x) <= halfWidth
+          && Math.abs(near.z + ray.z * t - spot.z) <= halfDepth
+      }
+      const station = phoKitchen.find((spot) => matches(spot, 1.07, 0.46, 0.67)
+        || (spot.id !== 'assembly' && matches(spot, 1.55, 0.38, 0.4)))
+      const table = phoTables.find((spot) => matches(spot, 0.77, 0.5, 0.43))
+      const bin = matches(phoTrash, phoTrash.height, phoTrash.halfWidth, phoTrash.halfDepth) ? phoTrash : null
+      const spot = station ?? table ?? bin
+      if (spot) {
+        const destination = { x: spot.x + (station ? phoKitchenApproach : phoTableApproach), z: spot.z }
+        // Use the aisle so a tap on a far table can't serve a nearer table en route.
+        const aisleStart = { x: phoStart.x, z: player.position.z }
+        const aisleEnd = { x: phoStart.x, z: destination.z }
+        move(destination.x, destination.z, [
+          ...route(player.position, aisleStart, open, true),
+          ...route(aisleStart, aisleEnd, open, true),
+          ...route(aisleEnd, destination, open, true),
+        ])
+        return
+      }
+    }
     let hit = -near.y / ray.y
-    if (open) {
+    if (open && !phoReturn) {
       const deckHit = (shipDeckY - near.y) / ray.y
       const deckX = near.x + ray.x * deckHit
       const deckZ = near.z + ray.z * deckHit
@@ -952,11 +1012,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (spot) return move(spot.x, spot.z)
     }
     const point = near.addInPlace(ray.scaleInPlace(hit))
-    const target = constrain({ x: point.x, z: point.z }, open)
+    const target = constrainLobbyWalk(point, open, phoReturn !== null)
     move(target.x, target.z)
   }
 
   function rotate(dx: number, dy: number) {
+    if (phoReturn) return
     skipIntro()
     followTrip = false
     turnRate = 0
@@ -968,12 +1029,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function zoomCamera(delta: number) {
+    if (phoReturn) return
     skipIntro()
     zoom = clamp(zoom * Math.exp(delta * 0.0015), closeView ? 2.15 : 4.2, 9.2)
     frame()
   }
 
   function resetCamera() {
+    if (phoReturn) return
     skipIntro()
     followTrip = !!finishTrip
     turnRate = 0
@@ -1511,10 +1574,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
         const step = frameDt * walkSpeed * pace() * move.speed
         const { x, z } = player.position
-        let next = walkStep(player.position, x + move.dx * step, z + move.dz * step, open)
+        let next = phoReturn ? constrainLobbyWalk({ x: x + move.dx * step, z: z + move.dz * step }, open, true) : walkStep(player.position, x + move.dx * step, z + move.dz * step, open)
         if (step > 0.0001 && Math.hypot(next.x - x, next.z - z) < step * 0.15) {
-          const slideX = walkStep(player.position, x + move.dx * step, z, open)
-          const slideZ = walkStep(player.position, x, z + move.dz * step, open)
+          const slideX = phoReturn ? constrainLobbyWalk({ x: x + move.dx * step, z }, open, true) : walkStep(player.position, x + move.dx * step, z, open)
+          const slideZ = phoReturn ? constrainLobbyWalk({ x, z: z + move.dz * step }, open, true) : walkStep(player.position, x, z + move.dz * step, open)
           const dxDist = Math.hypot(slideX.x - x, slideX.z - z)
           const dzDist = Math.hypot(slideZ.x - x, slideZ.z - z)
           if (Math.max(dxDist, dzDist) > Math.hypot(next.x - x, next.z - z)) {
@@ -1559,7 +1622,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     } else {
       // Confetti keeps falling behind the result sheet after the race loop ends.
       if (walkway?.stepRaceFxIdle()) dirty = true
-      if (dirty) walkPose(distance, false)
+      if (dirty && phoCelebrationMs === undefined) walkPose(distance, false)
     }
     if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
       lastExpression = now
@@ -1651,14 +1714,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (stepClubAvatars(club, frameDt, now)) dirty = true
-    if(animate(local,now,walking,null,frameDt))dirty=true
+    if (phoCelebrationMs !== undefined) {
+      posePhoPlayerCelebration(pivot, athlete, phoYaw + Math.PI - player.rotation.y, phoCelebrationMs, reduceShipMotion)
+    } else if(animate(local,now,walking,null,frameDt))dirty=true
     if(peer&&remote){animate(peer,now,false,remote,frameDt);dirty=true}
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
     dirty = false
-    portal.fit()
-    drawPortal(portal)
-    requestVisibleArchitecture()
+    if (phoReturn) renderLobbyScene()
+    else {
+      portal.fit()
+      drawPortal(portal)
+      requestVisibleArchitecture()
+    }
     return true
   }
 
@@ -1844,6 +1912,105 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function markPhoPlayer() {
+    for (const mesh of player.getChildMeshes()) mesh.layerMask |= phoViewLayer
+  }
+
+  function renderLobbyScene() {
+    if (!phoReturn) {
+      scene.render()
+      return
+    }
+    const background = scene.clearColor
+    scene.clearColor = phoBackground
+    try {
+      scene.render()
+    } finally {
+      scene.clearColor = background
+    }
+  }
+
+  const phoResize = engine.onResizeObservable.add(() => { if (phoReturn) frame() })
+  scene.onDisposeObservable.addOnce(() => engine.onResizeObservable.remove(phoResize))
+
+  function enterPhoShift() {
+    if (!walkway || !open) return false
+    stopWalking()
+    if (!phoReturn) {
+      skipIntro()
+      phoReturn = { x: player.position.x, z: player.position.z, yaw: player.rotation.y, heading: cameraHeading,
+        look, zoom, racket: backMount.isEnabled(false) }
+      scene.activeCamera = phoCamera
+      markPhoPlayer()
+      backMount.setEnabled(false)
+      phoApron.setEnabled(true)
+      walkway.setPhoRoomActive(true)
+    }
+    placePlayer(phoStart)
+    cameraHeading = phoYaw
+    walkway.phoCarry.parent = player
+    walkway.phoCarry.position.set(0.19, 1.04, -0.43)
+    detectLocation()
+    frame()
+    return true
+  }
+
+  function restorePhoView() {
+    const previous = phoReturn
+    if (!previous) return
+    phoReturn = null
+    scene.activeCamera = camera
+    backMount.setEnabled(previous.racket)
+    phoApron.setEnabled(false)
+    showPhoShift(null)
+    walkway?.setPhoRoomActive(false)
+    placePlayer(previous)
+    player.rotation.y = heading = previous.yaw
+    cameraHeading = previous.heading
+    look = previous.look
+    zoom = previous.zoom
+  }
+
+  function leavePhoShift() {
+    if (!phoReturn) return
+    stopWalking()
+    restorePhoView()
+    detectLocation()
+    frame()
+  }
+
+  function showPhoShift(shift: PhoShift | null, celebrationMs?: number) {
+    const { x, z } = player.position
+    const near = shift ? nearbyPhoTarget(x, z, shift) : null
+    walkway?.showPhoShift(shift, reduceShipMotion, near)
+    const previous = phoCelebrationMs
+    phoCelebrationMs = celebrationMs
+    if (celebrationMs === undefined) {
+      if (previous !== undefined) {
+        phoVictoryFx?.clear()
+        pivot.position.y = 0
+        pivot.rotation.setAll(0)
+        walkPose(distance, false)
+      }
+    } else if (!reduceShipMotion) {
+      if (!phoVictoryFx) {
+        phoVictoryFx = makeVoxelParticles(scene, geometry)
+        phoVictoryFx.mesh.layerMask = phoViewLayer
+      }
+      const burst = Math.min(3, Math.floor(celebrationMs / 620))
+      if (previous === undefined || burst > Math.floor(previous / 620)) {
+        const side = burst % 2 === 0 ? -1 : 1
+        const burstZ = Math.min(23, Math.max(15.4, z - 1.15))
+        phoVictoryFx.emitImpactSparks(phoStart.x + side * 0.95, 2.45, burstZ, true)
+        phoVictoryFx.emitGiantConfetti(x, 2.35, z, lite)
+      }
+      phoVictoryFx.update(celebrationMs - (previous ?? celebrationMs), false)
+    } else {
+      phoVictoryFx?.clear()
+    }
+    dirty = true
+  }
+
   let friendFx: BefriendFx | null = null
   function befriend(kind: Befriending, x: number, y: number, z: number) {
     friendFx ??= makeBefriendFx(geometry, player)
@@ -1898,7 +2065,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
-  return { befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
+  return { enterPhoShift, leavePhoShift, showPhoShift, befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     getCameraHeading: (): number => cameraHeading,
@@ -1997,7 +2164,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     },
     renderFrozen() {
-      scene.render()
+      renderLobbyScene()
     },
     quitWheelchairRace() {
       walkway?.quitRace()
