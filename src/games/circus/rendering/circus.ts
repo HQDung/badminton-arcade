@@ -195,7 +195,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   }
   /** Tells the page only what is new. */
   function tell() {
-    const offered = place !== 'wings' && nextAct() !== null, lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
+    const offered = place === 'ring' && nextAct() !== null, lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
     const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
     if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
