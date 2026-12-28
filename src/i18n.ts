@@ -659,7 +659,7 @@ const en = {
       matchReasons: { chips: 'The other seat ran out of play chips.', forfeit: 'The other seat left or ran out of time.' },
       rules: 'How to play Xì dách',
       ruleGoal: 'Get as close to 21 as you can without going over. An ace counts as 1 or 11; 10, J, Q and K count 10.',
-      ruleDraw: 'The player acts first: draw another card or stand. Over 21 is a bust and loses at once.',
+      ruleDraw: 'The player draws or stands first. A natural on either side ends both draw turns at once; otherwise, a bust or five cards ends only that seat’s draw, and both seats finish before settlement.',
       ruleDealer: (below: number) => `The dealer must draw below ${below} and may draw or stand from ${below} up.`,
       ruleRanking: {
         standard: 'Special hands: xì bàng (two aces) beats xì dách (ace + 10/J/Q/K), which beats ngũ linh (five cards, 21 or less); all beat ordinary totals.',

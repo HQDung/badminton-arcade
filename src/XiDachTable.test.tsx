@@ -127,8 +127,6 @@ describe('Xì dách table UI', () => {
 
     let over: XiDachState = { ...newXiDachState(), chips: { player: 100, dealer: 12 } }
     over = bet(fixture('AS KH', '10S 9H'), 10, over)
-    over = act(over, 'player', { type: 'stand' })
-    over = act(over, 'dealer', { type: 'stand' })
     expect(over.phase).toBe('matchOver')
     const ended = renderBoard(text, over)
     expect(ended).toContain(copy.matchOver)
