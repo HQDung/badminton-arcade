@@ -95,17 +95,15 @@ it('shows who has just opened as shadows, then where to find them on the map', a
   expect(onGo).toHaveBeenCalledWith('park')
 })
 
-it('is nowhere to be seen before the first win', async () => {
+it('is always in the Book tab, even before the first win', async () => {
   const city = { player: () => ({ x: 0, z: 0 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn() }
-  const menu = (friendsRow?: { have: number; onOpen: () => void }) => act(async () => root.render(<MenuSheet open tabs tab="book" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, friends: friendsRow }} />))
-  await menu()
-  expect(host.querySelector('[data-friends-entry]')).toBeNull()
   const onOpen = vi.fn()
-  await menu({ have: 3, onOpen })
+  await act(async () => root.render(<MenuSheet open tabs tab="book" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, friends: { have: 3, onOpen } }} />))
   expect(host.querySelector('[data-friends-entry]')!.textContent).toContain('3/77')
   await click('[data-friends-entry]')
   expect(onOpen).toHaveBeenCalledTimes(1)
-  expect(readFileSync('src/App.tsx', 'utf8')).toMatch(/friends: friends\.open \?/)
+  // App hands the entry over whether or not the door has been held.
+  expect(readFileSync('src/App.tsx', 'utf8')).not.toMatch(/friends: friends\.open \?/)
 })
 
 it('lies over the sheets of the house, which stays where it was', () => {

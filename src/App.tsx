@@ -3402,7 +3402,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onCasilo: openCasilo,
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
-                friends: friends.open ? { have: Object.keys(friends.hearts).length, onOpen: () => { closeMenuSheet(); setFriendsOpen(true) } } : undefined,
+                friends: { have: Object.keys(friends.hearts).length, onOpen: () => { closeMenuSheet(); setFriendsOpen(true) } },
                 over: overThere ? {
                   light: houseStore.get()?.light ?? 0,
                   spots: () => controller.current!.houseSpots(),
