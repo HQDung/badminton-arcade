@@ -75,7 +75,7 @@ import { stepOut } from './safariSim'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
 import { postsOn, standOn, type Stood } from './games/zombie-door/save/doorSave'
 import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
-import { levels, matesFor } from './games/zombie-door/gameplay/levels'
+import { demoLevel, demoMates, levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
 
@@ -341,11 +341,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let over: OtherStage | undefined
   let overAsked = false
   // The level that waits there, who stood where, and how many have been held.
-  let houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
+  // `houseFresh`: a newcomer, who comes into the empty map of the lesson first.
+  let houseFresh = false, houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
   // Seconds the view still turns to the street after a wave is started.
   let streetTurn = 0
   let racketAsked = false
   const guardSpot = { x: 0, z: 0, yaw: 0 }
+  const lampSpot = { x: 0, z: 0 }
+  const toured = new Vector3()
   const house = makeHouseGuard({
     view(view) {
       holdRacket()
@@ -371,16 +374,40 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
   })
   const houseMates = (level: number) => matesFor(friendsNow ?? emptyFriends(), level)
-  function layLevel(level: number) {
+  /** `came` just now through the gate: then one stands where one stands. */
+  function layLevel(level: number, came = false) {
     houseLevel = level
-    const next = levels[level - 1] ?? levels[0], moved = house.guard && house.guard.level.map !== next.map
-    house.start(next, houseMates(level), postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
+    const next = houseFresh ? demoLevel : levels[level - 1] ?? levels[0], moved = !came && house.guard && house.guard.level.map !== next.map
+    house.start(next, houseFresh ? demoMates : houseMates(level), houseFresh ? [] : postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
     // Another map: from its own first place, with the gate behind one.
     if (moved && overThere) {
       stopWalking()
       placePlayer(house.guard!.me)
     }
     layMap()
+  }
+  /** The lesson has an empty map of its own; the level that waits is laid out again after it. */
+  function layDemo() {
+    const lay = () => {
+      const far = Math.hypot(player.position.x - otherGate.x, player.position.z - otherGate.z) > 12
+      const moved = house.guard?.level.map !== demoLevel.map
+      house.demo(Math.floor(Math.random() * 2 ** 31))
+      // An eye that is far behind has not followed through the arch yet, and the night of the lesson lies on this side only.
+      if (portal.state.lag) {
+        portal.state.lag = false
+        portal.state.wash = 1
+      }
+      if (far || moved) {
+        stopWalking()
+        placePlayer({ x: otherGate.x, z: otherGate.z - 3 })
+        heading = cameraHeading = 0
+        snap = true
+      }
+      layMap()
+      dirty = true
+    }
+    if (!over || over.has(demoLevel.map)) return lay()
+    void over.raise(demoLevel.map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
   }
   /** Over there the racket is in the hand, unless the hands carry somebody. */
   function holdRacket(goku = athlete.goku()?.active === true) {
@@ -1432,9 +1459,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     applyCemeteryGloom(0)
   })
   const mapOf = (level: number): MapId => (levels[level - 1] ?? levels[0]).map
+  const waiting = (): MapId => houseFresh ? demoLevel.map : mapOf(houseLevel)
   /** Puts the map of the level that waits, or that is being held, beyond the gate. */
   function layMap() {
-    const map = overThere && house.guard ? house.guard.level.map : mapOf(houseLevel)
+    const map = overThere && house.guard ? house.guard.level.map : waiting()
     useMap(map)
     if (!over?.has(map)) return
     over.lay(map)
@@ -1444,13 +1472,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   /** The next map too, so that whoever holds the last level of one walks straight on. */
   function askMaps() {
     if (!over) return
-    for (const map of [mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
+    for (const map of [waiting(), mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
   }
   function askOver() {
     if (overAsked || !walkway || disposed || scene.isDisposed) return
     overAsked = true
     void import('./games/zombie-door/rendering/otherStage').then(async ({ raiseOtherStage }) => {
-      const stage = await raiseOtherStage(scene, geometry, slices(() => true), mapOf(houseLevel))
+      const stage = await raiseOtherStage(scene, geometry, slices(() => true), waiting())
       if (!stage) return
       await stage.warm()
       stage.setHeld(houseHeld)
@@ -1466,7 +1494,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function crossOver(x: number, z: number) {
     const { position } = player, out = crossing({ x, z }, position)
     if (!out) return
-    if (out.side === 'other' && !over?.has(mapOf(houseLevel))) {
+    if (out.side === 'other' && !over?.has(waiting())) {
       position.x = x
       position.z = z
       return
@@ -1485,10 +1513,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (there === overThere) return
     overThere = there
     if (there) {
-      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel)
-      house.enter()
+      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel, true)
+      house.enter(player.position)
     } else {
       house.leave()
+      layMap()
       streetTurn = 0
       athlete.swing(-1)
       haunted.rotation.x = 0
@@ -1520,9 +1549,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     keepSide()
     if (z < -2 && x > -62 && x < -30 || approachesGate(player.position) || overThere) askOver()
     if (!over || !overThere) return
-    over.show(house.guard)
+    over.show(house.guard, house.look)
+    air.rise(house.look.on === 1 ? house.look.share : 0)
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
+    if (over.teach(house.sight(lampSpot), lampSpot, player, frameDt)) dirty = true
     // Knocked over backwards, until they wake in bed.
     const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
     haunted.rotation.x = lie * Math.PI / 2
@@ -1583,7 +1614,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
-    if (player.isEnabled(false) === filming) player.setEnabled(!filming)
+    // Nor does the player stand in the way of a tour; they are back as the view comes home.
+    const unseen = filming || (house.look.on === 1 && house.look.share === 1)
+    if (player.isEnabled(false) === unseen) player.setEnabled(!unseen)
     if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
       if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
@@ -1676,8 +1709,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     applyIslandLight()
     if (air.on) air.light()
     else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
-    // Whatever stands between the camera and the walker turns see-through.
-    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming && !watching && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
+    // Whatever stands between the camera and the walker turns see-through, or the place or gate a map's tour is at.
+    const touring = house.look.on === 1 && house.look.beat > 1
+    // Up to a little before it: the thing itself and the arch stay solid.
+    if (touring) toured.set(house.look.atX, 0, house.look.atZ + (house.look.place < 0 ? 4 : 2.6))
+    if (seeThrough.step(camera.position, touring ? toured : player.position, open && !raceActive && !introActive && !filming && (!watching || touring) && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -2255,7 +2291,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     },
     /** Which level waits in the other world, who stood where, and how many are held. */
-    setHouse(level: number, kept: readonly Stood[], held: number) {
+    setHouse(level: number, kept: readonly Stood[], held: number, fresh = false) {
+      houseFresh = fresh
       houseLevel = level
       houseKept = kept
       houseHeld = held
@@ -2278,6 +2315,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     enterHouse(level: number) {
       askOver()
       if (!over?.has(mapOf(level))) return false
+      houseFresh = false
       houseLevel = level
       layMap()
       placePlayer(bedSide)
@@ -2305,8 +2343,27 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),
-    /** Shows a first visitor the way they come and the gate to hold. */
+    /** Shows whoever is new to a map the way they come and the gate to hold. */
     guardWelcome: () => house.welcome(),
+    guardDemo: layDemo,
+    guardNext: () => house.next(),
+    /** From the lesson to the level that waits, with whoever stood there. */
+    guardReal() {
+      houseFresh = false
+      const map = mapOf(houseLevel), lay = () => {
+        layLevel(houseLevel)
+        dirty = true
+        frame()
+      }
+      if (!over || over.has(map)) return lay()
+      void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
+    },
+    guardSkip() {
+      house.skip()
+      // The view comes home at once, not with the next step.
+      dirty = true
+      frame()
+    },
     houseSpots: () => house.spots(),
     setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,

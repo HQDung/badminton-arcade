@@ -9,6 +9,7 @@ import type { MapId } from '../../../otherSide'
 /** The dusk of one map: the haze and how thick it is, the light of its sky, and the sky from straight up (1) down to the land. */
 export type Air = { mist: string; thick: number; lamp: readonly [number, number, number]; sky: readonly (readonly [number, string])[] }
 export const airs: Record<MapId, Air> = {
+  0: { mist: '#8fb9b4', thick: 0.01, lamp: [0.98, 0.97, 0.92], sky: [[1, '#355a78'], [0.6, '#5688a0'], [0.3, '#7fb0b8'], [0.14, '#8fb9b4'], [-1, '#8fb9b4']] },
   1: { mist: '#476f70', thick: 0.021, lamp: [0.895, 0.911, 0.858], sky: [[1, '#0e1628'], [0.8, '#182a3c'], [0.58, '#2b4c58'], [0.4, '#476f70'], [-1, '#476f70']] },
   2: { mist: '#d08a62', thick: 0.012, lamp: [1, 0.925, 0.84], sky: [[1, '#4a2747'], [0.8, '#74355a'], [0.55, '#a2455a'], [0.3, '#cf7258'], [0.14, '#d08a62'], [-1, '#d08a62']] },
   3: { mist: '#a9d6da', thick: 0.008, lamp: [1, 0.99, 0.95], sky: [[1, '#3c6f8f'], [0.6, '#5f9fb8'], [0.3, '#8fcbd6'], [0.14, '#a9d6da'], [-1, '#a9d6da']] },
@@ -26,7 +27,7 @@ const stormThick = 3.5
 /** Swaps the scene's fog, sight and light; `set(false)` puts back what was there, or what `rebase` found since. */
 export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { sun: Light; ambient: HemisphericLight; rim: Light }) {
   const fog = Color3.FromHexString(airs[1].mist), lamp = new Color3(...airs[1].lamp), kept = { fog: new Color3(), clear: new Color4(), thick: 0, far: 0 }
-  let on = false, blowing = false, { thick } = airs[1]
+  let on = false, blowing = false, high = 0, { thick } = airs[1]
   const hold = () => {
     kept.fog.copyFrom(scene.fogColor)
     kept.clear.copyFrom(scene.clearColor)
@@ -34,7 +35,7 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
   const lay = () => {
     scene.fogColor.copyFrom(fog)
     scene.clearColor.set(fog.r, fog.g, fog.b, 1)
-    scene.fogDensity = blowing ? thick * stormThick : thick
+    scene.fogDensity = (blowing ? thick * stormThick : thick) * (1 - high * 0.88)
   }
   const clear = () => {
     scene.fogColor.copyFrom(kept.fog)
@@ -47,6 +48,12 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
     storm(value: boolean) {
       if (value === blowing) return
       blowing = value
+      if (on) lay()
+    },
+    /** From high above one sees the whole map: the haze thins, 0 to 1. */
+    rise(value: number) {
+      if (value === high) return
+      high = value
       if (on) lay()
     },
     /** Which map's air it is. */
