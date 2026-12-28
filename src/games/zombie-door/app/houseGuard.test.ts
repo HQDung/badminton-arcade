@@ -1,3 +1,4 @@
+import { putDown } from '../gameplay/guard'
 import { expect, it, vi } from 'vitest'
 import { bedSide, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
@@ -365,6 +366,11 @@ function learn(until: number, at?: { x: number; z: number }) {
     house.pick(id)
     stand(otherX, -3)
     const { x, z } = to ?? house.guard!.hint!
+    // Away from the green ring the button does nothing.
+    stand(otherX - 6, -4)
+    house.act()
+    expect(house.guard!.carrying).toBe(id)
+    if (to) putDown(house.guard!, x, z, 0)
     stand(x, z + 1.35)
     house.act()
     stand(x, z + 1.35, 0, 0.1)
@@ -427,11 +433,28 @@ it('walking out of the lesson, even as it is lost, tells no loss and keeps nobod
 
 it('goes on when a friend is taken and put down between two frames', () => {
   const { house, stand, last } = learn(1), g = house.guard!
-  g.me.x = otherX
-  g.me.z = -5
   house.pick('ot')
-  house.act()
-  expect(last().placed).toEqual(['ot'])
+  putDown(g, otherX, -6, 0)
   stand(otherX, -3)
   expect(last().demo).toBe(3)
+})
+
+it('says what to light: the way to the ring, then the friend and who comes, and nothing while a button is the thing', () => {
+  const a = { x: 0, z: 0 }, b = { x: 0, z: 0 }
+  expect(learn(1).house.sight(a, b)).toBe(0)
+  const carrying = learn(2)
+  expect(carrying.house.sight(a, b)).toBe(2)
+  const ring = { ...carrying.house.guard!.hint! }
+  expect(b).toEqual(ring)
+  carrying.stand(ring.x, ring.z + 1.35)
+  expect(carrying.house.sight(a, b)).toBe(0)
+  const { house, stand } = learn(3), post = house.guard!.posts.find(({ on }) => on)!
+  expect(house.sight(a, b)).toBe(1)
+  stand(otherX - 6, -4, 0, 2)
+  expect(house.sight(a, b)).toBe(3)
+  expect(a).toEqual({ x: post.x, z: post.z })
+  expect(b.z).toBeLessThan(post.z)
+  expect(learn(5).house.sight(a, b)).toBe(0)
+  house.start(levels[0], mates, [], 1)
+  expect(house.sight(a, b)).toBe(0)
 })

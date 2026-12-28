@@ -12,6 +12,8 @@ import type { Guard } from '../gameplay/guard'
 import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard } from './guardArt.hot'
 import { housePieces } from './houseStage'
+import { makeLessonLight } from './lessonLight'
+import { stepLessonLight, type LessonLight, type Place } from './lessonLight.hot'
 import { landPieces } from './landStage'
 import { phoPieces } from './phoStage'
 import type { Geometry, Raised } from './stageKit'
@@ -27,6 +29,8 @@ export type OtherStage = {
   /** Every level held brings some light back to the street. */
   setHeld(levels: number): void
   setReduced(on: boolean): void
+  /** The lamps of the lesson: what `sight` of houseGuard.ts says is to be lit. True while there is something new to draw. */
+  teach(what: 0 | 1 | 2 | 3, from: Place, to: Place, walker: TransformNode, dt: number): boolean
   gate: Gate
   /** Whether a map stands ready, and raising one, a few milliseconds at a time. False when the lobby is gone. */
   has(map: MapId): boolean
@@ -70,6 +74,8 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
   const raise = (map: MapId, wait: Pause) => asked[map] ??= build(map, wait).then((done) => { if (!done) delete asked[map]; return done })
   if (!await raise(first, pause)) return null
   const art = await making, gate = makeGate(scene, geometry, otherGate, -1), fighters = art.all.map(({ mesh }) => mesh)
+  // Made for the first step that asks for it: whoever knows the game never needs it.
+  let lesson: LessonLight | undefined
   for (const mesh of gate.meshes) mesh.parent = root
   gate.setLamps(3)
   own(root.getChildMeshes())
@@ -97,6 +103,14 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       refreshThings(scene)
     },
     setReduced(on) { art.reduced = on },
+    teach(what, from, to, walker, dt) {
+      if (!lesson) {
+        if (!what) return false
+        lesson = makeLessonLight(scene, geometry, root, art)
+        own(root.getChildMeshes(true))
+      }
+      return stepLessonLight(lesson, what > 0, from, to, what - 1, walker, dt)
+    },
     setEnabled(on) {
       if (root.isEnabled(false) === on) return
       root.setEnabled(on)

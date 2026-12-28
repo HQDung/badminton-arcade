@@ -289,6 +289,11 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - A road that bends is cut finer in the bend (`trackCuts`), and every skin laid on it uses the same cuts.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.
 
+### The lamps of the lesson
+
+- What the lesson of the zombie game is about is lit in the world, never by a circle cut on the screen: the night closes in, a lamp from above falls on whoever acts and one on what they are to go to (`rendering/lessonLight.ts`, chosen by the owner on 2026-12-28).
+- People are drawn after the dark and look as they always do: no outline and no rim. Buttons keep the dark sheet with a hole (`ui/Lesson.tsx`).
+
 ### The circus
 
 The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/2026-12-26-circus-sample/`). New acts keep to it.

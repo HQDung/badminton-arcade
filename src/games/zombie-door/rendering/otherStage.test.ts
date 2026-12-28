@@ -5,6 +5,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { beforeAll, expect, it, vi } from 'vitest'
 
@@ -266,4 +267,23 @@ it('rings and domes every place to hold, turns red the one under attack, and cle
   const at = scene.getMeshByName('guard dome')!.getVerticesData('position')!
   expect(Math.max(...Array.from(at).filter((_, i) => i % 3 === 1))).toBeGreaterThan(3.6)
   expect(scene.meshes.some((mesh) => mesh.name === 'guard beam' || mesh.name.includes('shield'))).toBe(false)
+})
+
+it('the lesson: the night closes in, lamps fall on whom it is about, and all of it is undone', () => {
+  const walker = new TransformNode('walker', scene), body = new Mesh('body', scene), me = { x: 401, z: -3 }, there = { x: 398.6, z: -6.6 }
+  body.parent = walker
+  const named = (name: string) => scene.getMeshByName(name)!
+  for (let t = 0; t < 1; t += 0.1) stage.teach(2, me, there, walker, 0.1)
+  expect(named('lesson dark').isEnabled(false)).toBe(true)
+  expect([named('lesson pool warm').position.x, named('lesson pool green').position.z].map((v) => +v.toFixed(2))).toEqual([401, -6.6])
+  expect(named('lesson pool foe').isEnabled(false)).toBe(false)
+  // Whoever it is about comes after the dark; the marks of other places stay in it.
+  expect(body.renderingGroupId).toBeGreaterThan(named('lesson dark').renderingGroupId)
+  expect(named('guard here').renderingGroupId).toBe(body.renderingGroupId)
+  expect(named('guard beacon').renderingGroupId).toBe(0)
+  for (let t = 0; t < 1; t += 0.1) stage.teach(0, me, there, walker, 0.1)
+  expect(scene.meshes.filter(({ name, renderingGroupId }) => renderingGroupId && !name.startsWith('lesson')).map(({ name }) => name)).toEqual([])
+  expect(scene.meshes.filter((mesh) => mesh.name.startsWith('lesson') && mesh.isEnabled(false))).toEqual([])
+  expect(stage.teach(0, me, there, walker, 0.1)).toBe(false)
+  walker.dispose()
 })

@@ -121,6 +121,21 @@ export function makeHouseGuard(on: HouseEvents) {
       demo = { step: 1, t: 0, wait: 0, sent: 0, from: 0, stood: 0, foe: -1 }
       tell(true)
     },
+    /** What this step of the lesson lights up out there, from `a` to `b`: 0 nothing, 1 just whoever acts, 2 the way to the green ring,
+     *  3 the way to a zombie. Asked every frame. */
+    sight(a: { x: number; z: number }, b: { x: number; z: number }): 0 | 1 | 2 | 3 {
+      if (!guard || !inside || !demo || look.on) return 0
+      const { step, foe } = demo, { me, posts, foes, hint } = guard, carries = guard.carrying !== null
+      if (step !== 3 && step !== 6 && !(carries && !(spot && room))) return 0
+      let from: { x: number; z: number } = me
+      if (step === 3) for (const post of posts) if (post.on) from = post
+      const to = carries ? hint : foe >= 0 && foes[foe].on ? foes[foe] : null
+      a.x = from.x
+      a.z = from.z
+      b.x = (to ?? from).x
+      b.z = (to ?? from).z
+      return !to ? 1 : carries ? 2 : 3
+    },
     /** On from the step that is only read. */
     next() {
       if (!guard || demo?.step !== 5) return
@@ -217,6 +232,8 @@ export function makeHouseGuard(on: HouseEvents) {
     act(): GuardAct | null {
       const g = guard
       if (!g || !inside || paused || look.on || g.me.down) return null
+      // In the lesson the keys do no more than the button that is lit.
+      if (demo && (g.carrying ? !spot : demo.step < 6)) return null
       const what = acts[actAt(g, book)]
       if (what === 'swing') swing(g)
       else if (what === 'pour') pour(g)

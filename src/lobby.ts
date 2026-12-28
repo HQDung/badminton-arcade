@@ -346,6 +346,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let streetTurn = 0
   let racketAsked = false
   const guardSpot = { x: 0, z: 0, yaw: 0 }
+  const sightFrom = { x: 0, z: 0 }, sightTo = { x: 0, z: 0 }
   const house = makeHouseGuard({
     view(view) {
       holdRacket()
@@ -1542,6 +1543,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     over.show(house.guard)
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
+    if (over.teach(house.sight(sightFrom, sightTo), sightFrom, sightTo, player, frameDt)) dirty = true
     // Knocked over backwards, until they wake in bed.
     const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
     haunted.rotation.x = lie * Math.PI / 2

@@ -8,6 +8,7 @@ import { copyFor, loadCopy } from '../../../i18n'
 import { makeHouseStore } from '../app/houseStore'
 import { acts, type GuardView } from '../app/houseGuard'
 import { prices } from '../gameplay/levels'
+import { sceneOf } from './Lesson'
 import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -377,30 +378,51 @@ it('leads to more light: the number can be pressed, glows when nobody can be pai
   expect(on.onGo).toHaveBeenLastCalledWith('park', 'plant:sen')
 })
 
-it('teaches step by step: one line, one glowing button, and a way out at any time', async () => {
-  const { steps } = copyFor.vi.house.demo, fresh = { stars: [], posts: [] }
-  await show({ door: fresh })
-  const glows = async (more: Partial<GuardView>) => {
+it('teaches step by step in the dark: one line, only the thing to do is lit, and a way out at any time', async () => {
+  const { steps } = copyFor.vi.house.demo
+  await show({ door: { stars: [], posts: [] } })
+  const scene = async (more: Partial<GuardView>, line: keyof typeof steps) => {
     await set({ waves: 1, ...more })
-    expect(one('.house-say').textContent).toContain(steps[more.demo! - 1])
+    expect(one('.house-say').textContent).toContain(steps[line])
+    expect(steps[line].split(' ').length).toBeLessThanOrEqual(9)
     expect(host.querySelectorAll('.house-say')).toHaveLength(1)
-    expect(host.querySelector('[data-start], [data-open="levels"], .house-alarm, .house-waves, .house-left')).toBeNull()
+    expect(host.querySelector('[data-start], [data-open="levels"], .house-tip, .house-alarm, .house-waves, .house-left')).toBeNull()
     expect(one('[data-skip]')).toBeTruthy()
-    return [...host.querySelectorAll<HTMLElement>('[data-focus]')].map((button) => button.dataset.open ?? button.dataset.act ?? Object.keys(button.dataset)[0])
+    const { lit, world } = sceneOf({ ...calm, ...more }, 0)
+    for (const it of lit) if (it !== '.virtual-joystick') expect(host.querySelectorAll(it), it).toHaveLength(1)
+    return [...lit, ...world ? ['world'] : []]
   }
-  expect(await glows({ demo: 1, needs: true })).toEqual(['friends'])
-  expect(await glows({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true, spot: true })).toEqual(['put'])
-  expect(await glows({ demo: 3, phase: 'wave' })).toEqual([])
-  expect(await glows({ demo: 4, phase: 'wave' })).toEqual(['friends'])
-  expect(await glows({ demo: 5, phase: 'wave', pullable: true })).toEqual(['next'])
-  // Every button in sight says what it is.
-  expect(host.querySelectorAll('.house-acts .house-tip')).toHaveLength(host.querySelectorAll('.house-acts button').length)
+  expect(await scene({ demo: 1, needs: true }, 'take')).toEqual(['[data-open="friends"]'])
+  expect(host.querySelector('.house-dark')).toBeTruthy()
+  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true }, 'carry')).toEqual(['.virtual-joystick', 'world'])
+  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true, spot: true }, 'put')).toEqual(['#house-act'])
+  expect(await scene({ demo: 3, phase: 'wave' }, 'watch')).toEqual(['world'])
+  expect(await scene({ demo: 4, phase: 'wave' }, 'more')).toEqual(['[data-open="friends"]'])
+  // One thing after another is read, and nothing of it is pressed.
+  expect(await scene({ demo: 5, phase: 'wave', pullable: true }, 'light')).toEqual(['.house-purse'])
+  for (const line of ['back', 'lamps'] as const) {
+    expect(one('.house-dark').hasAttribute('data-read')).toBe(true)
+    await act(async () => one('[data-next]').click())
+    expect(one('.house-say').textContent).toContain(steps[line])
+  }
+  expect(on.onNext).not.toHaveBeenCalled()
   await act(async () => one('[data-next]').click())
   expect(on.onNext).toHaveBeenCalledTimes(1)
-  expect(await glows({ demo: 6, phase: 'wave' })).toEqual(['swing'])
-  expect(await glows({ demo: 7, phase: 'wave' })).toEqual([])
+  expect(await scene({ demo: 6, phase: 'wave' }, 'swing')).toEqual(['.virtual-joystick', '#house-act', 'world'])
+  // The end is watched in full light.
+  expect(await scene({ demo: 7, phase: 'wave' }, 'crowd')).toEqual([])
+  expect(host.querySelector('.house-dark')).toBeNull()
   await act(async () => one('[data-skip]').click())
   expect(on.onReal).toHaveBeenCalledTimes(1)
+})
+
+it('only the friend that glows can be taken in the lesson', async () => {
+  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  await set({ demo: 1, needs: true })
+  const free = [...document.querySelectorAll<HTMLButtonElement>('.house-tray button:not(:disabled)')]
+  expect(free).toHaveLength(1)
+  expect(free[0].hasAttribute('data-focus')).toBe(true)
+  expect(document.querySelector('[data-book]')).toBeNull()
 })
 
 it('ends the lesson on what losing means, what helps, and the way into the game', async () => {
