@@ -1,3 +1,4 @@
+import { isRecordFish, type PinnedCatch } from '../modes/challenge/catchCard'
 import { tellPlayed } from '../../../plays'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { FishingSound } from '../audio/fishingAudio'
@@ -39,6 +40,8 @@ export function handleRunFeedbackEffects(params: {
   progressRef: MutableRefObject<FestivalProgress>
   popupEventRef: MutableRefObject<number>
   popupStartedRef: MutableRefObject<number>
+  stage?: Stage
+  recordCandidateRef?: MutableRefObject<{ run: FishingRun; pin: PinnedCatch } | null>
   finalPopupRef: MutableRefObject<FinalCatchPopup | null>
   setRecords: Dispatch<SetStateAction<FishRecords>>
   setPhotos: Dispatch<SetStateAction<Partial<Record<Giant, string>>>>
@@ -51,7 +54,7 @@ export function handleRunFeedbackEffects(params: {
   const {
     run, popups, surface, background, spriteUnit, pixelUnit, shoreLift, skyScale, heightScale,
     activeLocale, activeArt, practiceDone, recordsRef, photosRef, curioRef, progressRef,
-    popupEventRef, popupStartedRef, finalPopupRef, setRecords, setPhotos, setCurioAlbum, setProgress,
+    popupEventRef, popupStartedRef, finalPopupRef, recordCandidateRef, setRecords, setPhotos, setCurioAlbum, setProgress,
     playSound, onSound, vibrate,
   } = params
   let { landed, popupScore } = params
@@ -99,6 +102,17 @@ export function handleRunFeedbackEffects(params: {
         labels: catchPopupCopy(activeLocale), now: run.motion,
         x: popupPosition.x, y: popupPosition.y,
       })
+      const previous = recordsRef.current[kind] ?? 0
+      const candidate = recordCandidateRef?.current
+      if (recordCandidateRef && !run.endless && isRecordFish(kind) && run.lastSize > previous &&
+          (candidate?.run !== run || candidate.pin.kind !== kind || candidate.pin.cm < run.lastSize)) {
+        recordCandidateRef.current = { run, pin: {
+          kind, cm: run.lastSize, previous,
+          region: sunsetText(params.stage?.coast?.name ?? waters[run.spot], activeLocale),
+          rod: run.gear?.rodId ?? 0,
+          ...(!run.gear ? { arcadeRod: run.rod } : {}),
+        } }
+      }
       const finalSlot = popups.find(p => p.active && p.started === run.motion)
       if (run.phase === 'done' && finalSlot) finalPopupRef.current = {
         run, feedbackAt: run.feedbackAt, text: finalSlot.text, points: finalSlot.points, recordLabel: finalSlot.recordLabel,

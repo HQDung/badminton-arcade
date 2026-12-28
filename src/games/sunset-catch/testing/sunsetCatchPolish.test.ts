@@ -82,6 +82,25 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     expect(run.count.minnow).toBe(0)
   })
 
+  it.each([
+    [1, true, false],
+    [1, false, false],
+    [2, false, true],
+  ] as const)('gates recall in stage %i (practice: %s)', (stage, practice, allowed) => {
+    const run = pondRun(7, fresh, stage)
+    run.practice = practice
+    expect(castFishing(run)).toBe(true)
+    for (const lang of ['en', 'vi'] as const) {
+      const snap = adventureHudSnapshot(run, lang)
+      expect(snap.canAct).toBe(allowed)
+      expect(snap.ariaLabel).toBe(lang === 'vi'
+        ? (allowed ? 'Chạm thu dây' : 'Đang thả…')
+        : (allowed ? 'Tap to recall' : 'Casting…'))
+    }
+    expect(recall(run)).toBe(allowed)
+    expect(run.phase).toBe(allowed ? 'reel' : 'cast')
+  })
+
   it('classifies early, late, wide, and recalled misses while ignoring bombs', () => {
     // Recalled mid-cast in stage 2
     const recalled = pondRun(4, fresh, 2)
@@ -160,6 +179,18 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     koi.held = false
     stepFishing(koi, fightCycle(koi) - 50)
     expect(koi.statBossShort).toBe(1)
+    expect(koi.koiPractice).toBe(true)
+    const elapsed = koi.elapsed
+    const timedState = [koi.limit, koi.beats, koi.cleanBeats, koi.score, koi.pulled]
+    koi.held = true
+    stepFishing(koi, 1700)
+    expect(fishingFightCue(koi)).toBe('release')
+    expect(koi.elapsed).toBe(elapsed)
+    koi.held = false
+    stepFishing(koi, 50)
+    expect(koi.koiPractice).toBe(false)
+    expect([koi.limit, koi.beats, koi.cleanBeats, koi.score, koi.pulled]).toEqual(timedState)
+    expect(koi.elapsed - elapsed).toBeLessThan(50)
 
     // Late release (hold through red grace)
     koi.held = true
