@@ -2838,7 +2838,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <LazyChunk load={loadParkSession} text={text}>
             {(ParkSession) => <ParkSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
               onSheet={handleClubSheet} parkAvailable={walking && !inRace && !pvp.active && !studioOpen && !casiloOpen}
-              onParkMatch={joinParkMatch} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer} muted={muted} musicRequest={musicRequest} />}
+              onParkMatch={joinParkMatch} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere} muted={muted} musicRequest={musicRequest} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}

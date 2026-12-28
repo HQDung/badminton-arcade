@@ -4,8 +4,8 @@ import { createGuard, reachNow, spawnGap, wayNow } from './guard'
 import { levels } from './levels'
 
 it('has three levels on each of the maps six to eight', () => {
-  expect(levels.map((level) => level.id)).toEqual(Array.from({ length: 29 }, (_, i) => i + 1))
-  expect(levels.slice(20).map((level) => level.map)).toEqual([6, 6, 6, 7, 7, 7, 8, 8, 8])
+  expect(levels.map((level) => level.id)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1))
+  expect(levels.slice(20, 29).map((level) => level.map)).toEqual([6, 6, 6, 7, 7, 7, 8, 8, 8])
 })
 
 it('leaves every way of them open to walk, with its lamp on it', () => {

@@ -327,6 +327,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     view(view) {
       holdRacket()
       dirty = true
+      air.storm(!!view?.storm)
       houseEvents?.view(view)
     },
     kept(kept) {

@@ -1,6 +1,6 @@
 // What the one button does where the walker stands. Asked every frame.
 import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide'
-import { padCost, stoneNear, type Guard } from '../gameplay/guard'
+import { padCost, stoneNear, storming, type Guard } from '../gameplay/guard'
 
 const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
 
@@ -48,7 +48,7 @@ export function stamp(g: Guard, act: number, room: boolean) {
   const phase = g.phase === 'calm' ? 0 : g.phase === 'wave' ? 1 : g.phase === 'won' ? 2 : 3
   let lit = 0
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) lit++
-  return (lit + g.pads.length) * 1e-6 + Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
+  return (lit + g.pads.length) * 1e-6 + Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
 /** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle. */

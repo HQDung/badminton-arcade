@@ -56,14 +56,14 @@ const sheet = (ground: string) => `<defs><radialGradient id="over-atlas-dusk" cx
   + ground
   + `<rect width="${overSheet.w}" height="${overSheet.h}" fill="url(#over-atlas-dusk)"/>`
 // --- The open lands: water, ways and whatever stands in the way. ---
-const land = (map: 3 | 4 | 5 | 6 | 7 | 8, earth: string, path: string) => {
+const land = (map: 3 | 4 | 5 | 6 | 7 | 8 | 9, earth: string, path: string) => {
   const { water, ways, things, stones, nests } = layouts[map]
-  const stands = { tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36' } as const
+  const stands = { tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36', cactus: '#4f8a52', palm: '#3f7a4a' } as const
   return sheet(`<rect x="-2000" y="-2000" width="5000" height="5000" fill="${earth}"/>` + water.map((r) => plate(r, fill('#5fb0c0'), 40)).join('')
     + ways.map((w) => [lead(w), ...w]).map((way) => line(way, path, 30)).join('') + things.map(({ x, z, half, kind }) => at({ x, z }, `<circle r="${n((half + 0.35) * metre)}" fill="${stands[kind]}"/>`)).join('')
     + stones.map((stone) => at(stone, '<circle r="8" fill="#ffd97a"/>')).join('') + nests.map((nest) => at(nest, '<circle r="28" fill="#6d3f5f"/><circle r="9" fill="#c6e06a"/>')).join('') + arch)
 }
-export const overScenery: Record<MapId, string> = { 1: sheet(outside + lawn + wall + green + fountain + arch + rooms), 2: sheet(pho), 3: land(3, '#6fa05a', '#d6c49c'), 4: land(4, '#454f5c', '#77728a'), 5: land(5, '#c9a05c', '#a87f48'), 6: land(6, '#86b34e', '#d9c58e'), 7: land(7, '#b98d6a', '#a89a92'), 8: land(8, '#7f9a72', '#a9774c') }
+export const overScenery: Record<MapId, string> = { 1: sheet(outside + lawn + wall + green + fountain + arch + rooms), 2: sheet(pho), 3: land(3, '#6fa05a', '#d6c49c'), 4: land(4, '#454f5c', '#77728a'), 5: land(5, '#c9a05c', '#a87f48'), 6: land(6, '#86b34e', '#d9c58e'), 7: land(7, '#b98d6a', '#a89a92'), 8: land(8, '#7f9a72', '#a9774c'), 9: land(9, '#e3bd74', '#c9985a') }
 
 /** The light of a place that holds, or the dark over one that was taken. */
 export const overLight = ({ lamp: l, land }: Area, dark: boolean) => dark

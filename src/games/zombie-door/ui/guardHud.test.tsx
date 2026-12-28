@@ -14,7 +14,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, storm: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -145,7 +145,7 @@ it('the map shows every level with its stars, and a card before one is played', 
 
 it('clouds lie over every map that cannot be played yet', async () => {
   await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
-  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7'])
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8'])
   expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(8)
 })
 
@@ -226,4 +226,12 @@ it('offers to take away whoever one stands beside, and only then', async () => {
   await set({ pullable: true, phase: 'wave' })
   await act(async () => one('[data-pull]').click())
   expect(on.onPull).toHaveBeenCalledTimes(1)
+})
+
+it('says so while a sandstorm blows', async () => {
+  await show()
+  await set({ phase: 'wave', storm: true })
+  expect(one('.house-storm').textContent).toBe(copyFor.vi.house.storm)
+  await set({ phase: 'wave', storm: false })
+  expect(one('.house-storm')).toBeNull()
 })

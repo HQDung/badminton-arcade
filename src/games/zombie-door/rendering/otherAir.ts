@@ -17,13 +17,16 @@ export const airs: Record<MapId, Air> = {
   6: { mist: '#cfe4ee', thick: 0.008, lamp: [1, 0.99, 0.94], sky: [[1, '#4a7fc0'], [0.6, '#76a9da'], [0.3, '#a9cdea'], [0.14, '#cfe4ee'], [-1, '#cfe4ee']] },
   7: { mist: '#c9876a', thick: 0.013, lamp: [1, 0.9, 0.82], sky: [[1, '#3a3168'], [0.6, '#6b4a80'], [0.3, '#a8647a'], [0.14, '#c9876a'], [-1, '#c9876a']] },
   8: { mist: '#9fc7c4', thick: 0.014, lamp: [0.94, 0.97, 0.96], sky: [[1, '#2f5566'], [0.6, '#4d7f88'], [0.3, '#7aaaab'], [0.14, '#9fc7c4'], [-1, '#9fc7c4']] },
+  9: { mist: '#ecc98a', thick: 0.01, lamp: [1, 0.95, 0.82], sky: [[1, '#4f8fc4'], [0.6, '#8ab8d4'], [0.3, '#d8cfa8'], [0.14, '#ecc98a'], [-1, '#ecc98a']] },
 }
 export const seen = 160
+/** How much thicker the haze is in a sandstorm. */
+const stormThick = 3.5
 
 /** Swaps the scene's fog, sight and light; `set(false)` puts back what was there, or what `rebase` found since. */
 export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { sun: Light; ambient: HemisphericLight; rim: Light }) {
   const fog = Color3.FromHexString(airs[1].mist), lamp = new Color3(...airs[1].lamp), kept = { fog: new Color3(), clear: new Color4(), thick: 0, far: 0 }
-  let on = false, { thick } = airs[1]
+  let on = false, blowing = false, { thick } = airs[1]
   const hold = () => {
     kept.fog.copyFrom(scene.fogColor)
     kept.clear.copyFrom(scene.clearColor)
@@ -31,7 +34,7 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
   const lay = () => {
     scene.fogColor.copyFrom(fog)
     scene.clearColor.set(fog.r, fog.g, fog.b, 1)
-    scene.fogDensity = thick
+    scene.fogDensity = blowing ? thick * stormThick : thick
   }
   const clear = () => {
     scene.fogColor.copyFrom(kept.fog)
@@ -40,6 +43,12 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
   }
   return {
     get on() { return on },
+    /** A sandstorm thickens the haze while it blows. */
+    storm(value: boolean) {
+      if (value === blowing) return
+      blowing = value
+      if (on) lay()
+    },
     /** Which map's air it is. */
     of(map: MapId) {
       fog.copyFrom(Color3.FromHexString(airs[map].mist))

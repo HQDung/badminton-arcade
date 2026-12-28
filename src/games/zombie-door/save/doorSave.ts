@@ -30,7 +30,7 @@ export function readDoor(raw: string | null | undefined): DoorSave {
   const posts: Stood[] = []
   for (const post of Array.isArray(stood) ? stood as (Partial<Stood> | null)[] : []) {
     const id = typeof post?.id === 'string' && Object.hasOwn(skills, post.id) ? post.id as FighterId : undefined, { x, z, yaw, map } = post ?? {}
-    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...(Number.isInteger(map) && map! >= 2 && map! <= 8 && { map }) })
+    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...(Number.isInteger(map) && map! >= 2 && map! <= 9 && { map }) })
   }
   return { stars, posts }
 }

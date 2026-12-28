@@ -5,14 +5,14 @@ import { levels } from '../gameplay/levels'
 import { along, bands, high, levelMaps, mapOf, openMaps, spots, walkOn, wide } from './levelPath'
 
 it('has the levels of every chặng on one map each, the first at the bottom', () => {
-  expect(levelMaps.slice(0, -1).map((map) => map.levels.at(-1))).toEqual(chapterEnds.slice(0, 7))
-  expect(levelMaps.flatMap((map) => map.levels)).toEqual(Array.from({ length: 29 }, (_, i) => i + 1))
-  for (let level = 2; level <= 29; level++) expect(spots[level][1]).toBeLessThan(spots[level - 1][1])
-  expect([mapOf(3), mapOf(4), mapOf(29)]).toEqual([0, 1, 7])
+  expect(levelMaps.slice(0, -1).map((map) => map.levels.at(-1))).toEqual(chapterEnds.slice(0, 8))
+  expect(levelMaps.flatMap((map) => map.levels)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1))
+  for (let level = 2; level <= 32; level++) expect(spots[level][1]).toBeLessThan(spots[level - 1][1])
+  expect([mapOf(3), mapOf(4), mapOf(32)]).toEqual([0, 1, 8])
 })
 
 it('keeps every level inside the picture and inside its own map, a thumb apart', () => {
-  for (let level = 1; level <= 29; level++) {
+  for (let level = 1; level <= 32; level++) {
     const [x, y] = spots[level], [top, foot] = bands[mapOf(level)]
     expect(x).toBeGreaterThan(60); expect(x).toBeLessThan(wide - 60)
     expect(y).toBeGreaterThan(top + 40); expect(y).toBeLessThan(foot - 40)
@@ -23,7 +23,7 @@ it('keeps every level inside the picture and inside its own map, a thumb apart',
 })
 
 it('the way runs from one level to the next', () => {
-  for (let level = 1; level < 29; level++) {
+  for (let level = 1; level < 32; level++) {
     expect(along(level, 0)).toEqual([...spots[level]])
     expect(along(level, 1)).toEqual([...spots[level + 1]])
   }
