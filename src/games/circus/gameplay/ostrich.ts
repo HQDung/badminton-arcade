@@ -57,7 +57,8 @@ export function createOstrich(seed = 1): Ostrich {
     // Always where the rider is; with two red lights there is one way out.
     const other = [0, 1, 2].filter((i) => i !== act.lane)
     act.red = act.part === 'learn' ? [act.lane] : [act.lane, other[Math.floor(chance() * 2)]]
-    act.warned = shown()
+    // On level 3 the eye has to follow the birds first.
+    act.warned = shown() + (act.way === 3 ? 0.35 : 0)
     act.lands = act.clock + act.warned
   }
   const act: Ostrich = {

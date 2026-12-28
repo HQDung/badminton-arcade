@@ -24,27 +24,27 @@ Before, a level was only a faster clock with narrower margins. The rule, the dir
 | trapeze | let go in the light | the other bar swings as well | let go, and take hold again on arrival |
 | silks | follow the light | only the next stretch is lit | the whole way sways |
 | seesaw | swipe as the arrow says | see the arrows first, then swipe by heart | a blue arrow means the other way |
-| chest | the keyhole stands still | it runs round the ring | a bolt runs round as well: keep clear |
-| globe | pick stars, mind the crossings | the star rides away | a chicken rides after you |
+| chest | the keyhole stands still | the lock is wound up: follow the padlock round | a bolt runs round the ring: keep clear |
+| globe | pick stars, mind the crossings | the star rides away | a rider comes after you |
 | hoops | the same song | the rings change places first | the song backwards |
-| monkey | jump the ring | high rings: stay down | tall rings: jump again in the air |
-| elephant | put the torches out | the torches walk | chicks stand between: keep them dry |
+| monkey | jump the ring | low rings: let it run through | very high rings: tap again in the air |
+| elephant | put the torches out | the torches hop about | hold to spray: doves between them stay dry |
 | lady | rings at one height | the rings rise and sink | clouds to keep out of |
-| wheel | it turns | it swings to and fro | only the golden balloon |
+| wheel | it turns | it swings to and fro | only the golden balloon, and the gold moves on |
 | cannon | the barrel swings | the ring moves, the barrel rests | hold to raise, let go to fire |
-| penguins | always from the left | from either side | each bounce somewhere else |
-| seals | the same tune | they change seats first | two at a time |
-| lion | stop when it stirs | it only pretends at times | steps make noise: short ones |
-| strong | hammer | on the beat | left and right by turns |
+| penguins | always from the left | from two towers, either side | each bounce high or low, short or wide |
+| seals | the same tune | one ball thrown round: tap whoever it flies to | two at a time |
+| lion | stop when it stirs | it is awake: stand still in its gaze | steps make noise: short ones |
+| strong | hammer | on the beat | push the side that hangs down |
 | doves | one stroke through all | the flock circles | the raven comes after the ribbon |
-| mirror | look and dress | look, then by heart | the mirror changes its mind |
-| ostrich | leap out of the red | low pies: hop on the spot | the birds change lanes |
+| mirror | look and dress | it turns its back: dress by heart | it changes its mind meanwhile |
+| ostrich | leap out of the red | low pies from the side: hop on the spot | the birds change places |
 | bubble | hold and let go | the ring breathes | tap to blow, keep it in the ring |
-| rabbits | tap it while it looks out | it hops from hat to hat | some turn into ravens |
+| rabbits | tap it while it looks out | it hops from hat to hat | ravens and rabbits turn into one another |
 | giraffe | throw at the head | the wind bends the throw | it ducks and comes up elsewhere |
 | pairs | two alike | the cards change places | three alike |
-| drums | notes from above | notes from the sides | notes change over, red ones are left alone |
-| beams | turn a mirror | a tap turns its whole row | the lamp moves as well |
+| drums | notes from above | notes from the far side, in their drum's colour | notes change over, red ones are left alone |
+| beams | turn a mirror | a tap turns those beside it too | the lamp moves from row to row |
 
 ## How
-`Act.begin(part, ease, bulbs, level = 1)`. An act keeps `way: Level`; its rules and its view read the same numbers for places, so that what is seen is what counts. `levels.test.ts` plays every act on every level with a hand that is a tenth of a second late.
+`Act.begin(part, ease, bulbs, level = 1)`. An act keeps `way: Level`; its rules and its view read the same numbers for places, so that what is seen is what counts. `levels.test.ts` plays every act on every level with a hand that is a tenth of a second late, and checks that the three levels differ from the first seconds. The words read aloud for each level are `circus.ways` in `src/i18n.ts`.

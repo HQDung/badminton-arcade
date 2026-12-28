@@ -7,7 +7,7 @@ import type { Performer } from '../performer'
 import { size, turnBody, type Pose } from '../performer.hot'
 import { poleHalf } from '../propSizes'
 import type { Light, Stage } from '../stage'
-import { flap, type Winged } from './doves.hot'
+import { flap, fold, type Winged } from './doves.hot'
 
 /** The rope comes from the back of the ring towards us, a little aslant, so that one sees them lean and sees the rope as well. */
 export const ropeY = 2.75, ropeEnd = 2.55, ropeYaw = 0.5, netY = 0.95, streaks = 7
@@ -165,7 +165,8 @@ export function drawRope(s: RopeScene, show: Show<Rope>, seconds: number) {
     const here = ease(1 - (gust.at - act.clock) / 1.25), gone = fallen ? ease(show.at * 1.4) : ease((act.clock - gust.until + 0.35) / 0.7), sits = here >= 1 && gone <= 0, away = 1 - here + gone
     bird.root.position.set(s.pole.position.x + out * ahead + gust.side * away * 1.3, s.pole.position.y - Math.sin(tip) * out + 0.13 + away * 2.4, s.pole.position.z - out * aside + 0.05)
     bird.root.rotation.set(-0.1, -gust.side * 0.5 + (sits ? Math.sin(s.time * 2 + i) * 0.35 : 0), 0)
-    flap(bird, sits ? 0 : s.time * 16 + i, sits ? 0.05 : 0.7)
+    if (sits) fold(bird)
+    else flap(bird, s.time * 16 + i, 0.7)
   }
   for (let i = 0; i < s.breaths.length; i++) {
     const { mesh } = s.breaths[i], run = (when * 0.75 + i * 0.29) % 1

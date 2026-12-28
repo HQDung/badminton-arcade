@@ -8,7 +8,7 @@ import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
 import type { Light, Stage } from '../stage'
 import type { Beast } from './animal'
-import { flap, type Winged } from './doves.hot'
+import { flap, fold, type Winged } from './doves.hot'
 
 /** The torches: how far they stand to the sides, how far ahead, and how high the fire is. */
 export const half = 2.1, torchZ = 1.7, fireY = 0.92, torchSize = 1.12, middle = 1.6
@@ -139,7 +139,8 @@ export function drawElephant(s: ElephantScene, show: Show<Elephant>, seconds: nu
     stool.position.set(x, 0, torchZ)
     dove.root.position.set(x + (off > 0 && up === 0 ? Math.sin(time * 60) * 0.03 : 0) + up * up * 0.8 * (x < 0 ? -1 : 1), 0.72 + up * up * 2.6, torchZ + 0.05)
     dove.root.rotation.set(-0.15, Math.sin(time * 1.3 + i * 2) * 0.5, 0)
-    flap(dove, off > 0 ? time * 18 : won ? time * 14 : 0, off > 0 || won ? 0.7 : 0.05)
+    if (off > 0 || won) flap(dove, time * (off > 0 ? 18 : 14), 0.7)
+    else fold(dove)
   }
   const lost = fallen && act.lost !== null && act.lost >= 0 && act.lost < act.fires.length ? act.fires[act.lost].x * half : 0
   stage.sparks[0].place(lost, fireY + 0.4, torchZ + 0.2, 2.4, fallen && act.lost !== -1 ? 0.9 * Math.exp(-show.at * 4) : 0)

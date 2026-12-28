@@ -14,6 +14,10 @@ export async function makeMirror(back: Backstage): Promise<ActView> {
   frame.parent = root
   layShape(stage, 'mirror', props.mirror.rim, frame, white)
   layShape(stage, 'mirror', props.mirror.glass, frame, white).scaling.set(1.1, 1.03, 1)
+  // The same gold round its back, seen once it has turned away.
+  const rear = layShape(stage, 'mirror', props.mirror.rim, frame, white)
+  rear.rotation.y = Math.PI
+  rear.position.z = -0.36
   const wearer = async (): Promise<Wearer> => {
     // Only the plain clothes below: what is tried on lies over them.
     const who = await makePerformer(stage.scene, stage.geometry, inCostume(look, 'mirror'), { cuffs: costumes.mirror.trimmings.cuffs })

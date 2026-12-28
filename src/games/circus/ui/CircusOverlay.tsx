@@ -193,7 +193,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
   const ring = seen.place === 'ring'
   return (
     <section className="circus" role="dialog" aria-modal="true" aria-label={copy.name} data-place={seen.place}>
-      <canvas ref={canvas} aria-label={ring && seen.act ? copy.how[seen.act] : copy.name}
+      <canvas ref={canvas} aria-label={ring && seen.act ? seen.act !== 'gala' && (seen.level ?? 1) > 1 ? `${copy.acts[seen.act]}. ${copy.ways[seen.act][(seen.level ?? 2) - 2]}` : copy.how[seen.act] : copy.name}
         onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(event) => event.preventDefault()} />
       {!failed && <div className="circus-curtain" data-open={built || undefined} aria-hidden="true"><i /><i /><i /></div>}
       {!failed && seen.place === 'wings' && spots.map(({ id, x, y, width, height }) => (
