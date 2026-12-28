@@ -7,18 +7,17 @@ import RaidScreen from './RaidScreen'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root
-const on = { onSkip: vi.fn(), onGo: vi.fn(), onAgain: vi.fn() }
+const on = { onGo: vi.fn(), onAgain: vi.fn() }
 beforeEach(async () => { await loadCopy('vi'); vi.clearAllMocks(); host = document.body.appendChild(document.createElement('div')); root = createRoot(host) })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const show = (film: boolean) => act(async () => root.render(<RaidScreen text={copyFor.vi} film={film} {...on} />))
 const press = (key: string) => act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true })) })
 
-it('only shows a way past the film while it runs', async () => {
+it('gives no way past the film while it runs', async () => {
   await show(true)
-  expect(host.querySelectorAll('button')).toHaveLength(1)
-  await act(async () => host.querySelector('button')!.click())
+  expect(host.querySelectorAll('button')).toHaveLength(0)
   await press('Escape')
-  expect(on.onSkip).toHaveBeenCalledTimes(2)
+  expect(on.onAgain).not.toHaveBeenCalled()
   expect(on.onGo).not.toHaveBeenCalled()
 })
 

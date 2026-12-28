@@ -5,6 +5,7 @@ import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
 import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
+import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
@@ -26,6 +27,8 @@ export type GuardArt = {
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
   keep: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  // Where a first friend does well: arrows of the same green as the ring in hand.
+  here: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -322,6 +325,15 @@ function drawLand(art: GuardArt, g: Guard) {
   for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4), 0, layouts[5].nests[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
 }
 
+/** A line of arrows that runs from one's feet towards a place further than `from`: the running tells the way, however one looks. */
+function leadTo(art: GuardArt, g: Guard, layer: Layer, toX: number, toZ: number, from: number) {
+  const dx = toX - g.me.x, dz = toZ - g.me.z, far = Math.sqrt(dx * dx + dz * dz)
+  if (far > from) for (let k = 0; k < 3; k++) {
+    const on = (art.reduced ? k : k + (art.time * 3) % 1) + 1, x = g.me.x + dx / far * on, z = g.me.z + dz / far * on
+    put(layer, x, otherGround(x, z) + 0.2, z, Math.atan2(dx, dz), -Math.PI / 2, 0, 0.7)
+  }
+}
+
 function drawSigns(art: GuardArt, g: Guard) {
   if (g.phase !== 'calm' && g.phase !== 'wave') return
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
@@ -341,12 +353,16 @@ function drawSigns(art: GuardArt, g: Guard) {
       put(art.mark, at.x, otherGround(at.x, at.z) + 2.9 + Math.sin(t * 5 + i) * 0.18, at.z, t * 2, 0, 0, 1.3)
     }
   }
-  const dx = gx - g.me.x, dz = gz - g.me.z, far = Math.sqrt(dx * dx + dz * dz)
-  // A line of arrows that runs from one's feet towards the gate: the running tells the way, however one looks.
-  if (struck && far > 6) for (let k = 0; k < 3; k++) {
-    const on = (art.reduced ? k : k + (art.time * 3) % 1) + 1, x = g.me.x + dx / far * on, z = g.me.z + dz / far * on
-    put(art.mark, x, otherGround(x, z) + 0.2, z, Math.atan2(dx, dz), -Math.PI / 2, 0, 0.7)
+  if (g.hint) {
+    const { x, z } = g.hint, y = otherGround(x, z)
+    put(art.free, x, y + 0.07, z, 0, 0, 0, 1 + Math.sin(t * 4) * 0.08)
+    put(art.here, x, y + 1.7 + Math.sin(t * 4) * 0.2, z, t * 2, 0, 0, 1.3)
+    leadTo(art, g, art.here, x, z, 3)
   }
+  // To the gate when one got through, or else to the place that is being bitten.
+  const hit = struck ? -1 : hitNow(g)
+  if (struck) leadTo(art, g, art.mark, gx, gz, 6)
+  else if (hit >= 0) leadTo(art, g, art.mark, areas[hit].lamp.x, areas[hit].lamp.z, 5)
 }
 
 /** Whether the lights of a place are on: they blink when its lamp is bitten, and flicker while somebody lights it again. */

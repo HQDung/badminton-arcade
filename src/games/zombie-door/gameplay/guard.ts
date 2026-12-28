@@ -132,6 +132,8 @@ export type Guard = {
   rest: number
   // Seconds since a zombie last got through the gate.
   struck: number
+  // Which of `foes` that was, or -1; and a good spot for a first friend while one is wanted.
+  through: number; hint: Point | null
   // Seconds of fighting on the desert, for its sandstorms.
   blown: number
   level: Level; mates: readonly Mate[]; carrying: FighterId | null; phase: Phase; wave: number; light: number; lamps: number
@@ -182,7 +184,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
     traps: many(12, newTrap), cheer: 0, hidden: 0,
-    news: 0, struck: 9, blown: 0, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
+    news: 0, struck: 9, through: -1, hint: null, blown: 0, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) {
     // Whoever was left on the water finds the pad there again.
@@ -205,6 +207,25 @@ export function ring(g: Guard): boolean {
   g.before.worth = g.light + worth(g)
   g.news |= news.rung
   return true
+}
+
+/** The lotus only makes light and the buffalo only ploughs: neither holds anybody up. */
+const fights = (id: FighterId) => id !== 'sen' && id !== 'animal:trau'
+/** Before a level: nobody who fights stands yet, and there is light for one who does. */
+export const needsFriend = (g: Guard): boolean => g.phase === 'calm' && !g.rest && !g.posts.some(({ on, id }) => on && fights(id))
+  && g.mates.some(({ id }) => fights(id) && (g.carrying === id || g.light >= prices[id]))
+/** Where a first friend does well: beside the way that is used first, a few steps before the gate. */
+export function goodSpot(g: Guard): Point | null {
+  const way = ways[g.level.ways[0]]
+  for (let i = way.length - 1, gone = 0; i > 0; i--) {
+    const a = way[i], b = way[i - 1], long = Math.hypot(b.x - a.x, b.z - a.z)
+    for (let d = 0; d < long; d += 0.5) if (gone + d >= 6) for (const side of [1.4, -1.4, 0]) {
+      const x = a.x + (b.x - a.x) * d / long + (b.z - a.z) / long * side, z = a.z + (b.z - a.z) * d / long - (b.x - a.x) / long * side
+      if (canStand(g, x, z)) return { x, z }
+    }
+    gone += long
+  }
+  return null
 }
 
 /** Whether this one can be taken in hand now. */

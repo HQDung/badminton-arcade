@@ -167,6 +167,8 @@ const bestStreakKey = 'badminton-arcade.best-streak'
 const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
+// Whether the gate to hold has been shown to a first visitor.
+const gateShownKey = 'badminton-arcade.gateShown'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 // (RACE_HINT_KEY is imported from ./games/wheelchair-race)
 type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
@@ -2656,8 +2658,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     houseStore.set(view)
     setOverThere(view !== null)
     if (!view) return setHousePanel(null)
+    if (before?.look === 1 && !view.look) saveSetting(gateShownKey, '1')
+    if (!before && view.level === 1 && !doorRef.current.stars.length && !readSetting(gateShownKey)) controller.current?.guardWelcome()
     if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
-    // A breath first, to see the last of it.
+    // A breath first, to see the last of it. After a loss that has been seen already: whoever got through was followed to the arch.
     window.setTimeout(() => {
       controller.current?.stingerSound(view.stars ? 'pass' : 'fail')
       if (!view.stars) return loseDoor(view.level)
@@ -2669,7 +2673,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setHouseWon({ stars: view.stars, xu, first, walk })
       // Whoever has walked out by now keeps the stars and is shown no card.
       if (houseStore.get()) setHousePanel('won')
-    }, 900)
+    }, view.stars ? 900 : 0)
   }
 
   function doInHouse() {
@@ -3569,7 +3573,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
-          {(Raid) => <Raid text={text} film={raid === 'film'} onSkip={() => controller.current?.skipFlood()} onGo={() => setRaid(null)}
+          {(Raid) => <Raid text={text} film={raid === 'film'} onGo={() => setRaid(null)}
             onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}
