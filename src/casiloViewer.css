@@ -121,7 +121,7 @@
 .casilo-viewer button:focus-visible, .casilo-stage canvas:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
 .casilo-viewer button[aria-pressed="true"] { background: #fff; color: var(--w-navy); text-shadow: none; }
 .casilo-viewer button:active { transform: scale(.97); }
-@media (hover: hover) { .casilo-viewer button:hover { background: var(--m-press); } }
+@media (hover: hover) { .casilo-viewer button:hover:not([aria-pressed="true"]) { background: var(--m-press); } }
 
 .casilo-body {
   display: grid;
@@ -209,7 +209,6 @@
 .casilo-floor-head[aria-pressed="true"] { background: transparent; color: #fff; opacity: 1; }
 .casilo-floor-head span { font-weight: 800; }
 .casilo-floor-head small { color: #fff; font-size: .68rem; white-space: nowrap; opacity: .65; }
-.casilo-floor:not([data-active]) .casilo-games, .casilo-floor:not([data-active]) .casilo-lobby-note { display: none; }
 .casilo-games { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
 .casilo-games li { min-width: 0; }
 .casilo-games button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: .45rem .65rem; text-align: left; }

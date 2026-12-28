@@ -876,7 +876,7 @@
 
 /* Tiến lên keeps the full hand tappable. Private opponent cards become a
    compact fan; selected own cards lift without moving any other card. */
-.casilo-table-sheet .tl-backs { flex-wrap: nowrap; justify-content: center; min-height: 52px; padding-left: 12px; }
+.casilo-table-sheet .tl-backs:has(.tl-back) { flex-wrap: nowrap; justify-content: center; min-height: 52px; padding-left: 12px; }
 .casilo-table-sheet .tl-card { width: 36px; height: 50px; padding: 6px 5px; border-radius: 7px; }
 .casilo-table-sheet .tl-card .tl-rank { font-size: .92rem; }
 .casilo-table-sheet .tl-card .tl-suit { right: 5px; bottom: 5px; font-size: 1rem; }
