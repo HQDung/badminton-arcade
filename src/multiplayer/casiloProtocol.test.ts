@@ -18,7 +18,7 @@ const action = { v: 1, type: 'casilo_action', matchId: 'm1', seq: 1, action: { t
 
 const view = () => {
   const result = applyXiDach(newXiDachState(), 'player', {
-    type: 'bet', stake: 10,
+    type: 'bet', stake: 8,
     deck: [...Array(52)].map((_, i) => ({
       rank: (i % 13) + 1, suit: Math.floor(i / 13),
     })),
@@ -193,7 +193,7 @@ describe('Casilô session protocol — Hold’em game and views', () => {
     expect(roundTrip(shown)).toEqual({ ok: true, value: shown })
     // A Hold'em view under the Xì dách game (or the reverse) is rejected.
     expect(roundTrip({ ...shown, game: 'xi-dach' }).ok).toBe(false)
-    const xdBet = applyXiDach(newXiDachState(), 'player', { type: 'bet', stake: 10, deck: freshHoldemDeck() })
+    const xdBet = applyXiDach(newXiDachState(), 'player', { type: 'bet', stake: 8, deck: freshHoldemDeck() })
     if (!xdBet.ok) throw new Error(xdBet.code)
     expect(roundTrip({ ...shown, view: xiDachView(xdBet.state, 'player') }).ok).toBe(false)
     expect(roundTrip({ ...shown, game: 'xi-dach', view: xiDachView(xdBet.state, 'player') }).ok).toBe(true)

@@ -5,7 +5,7 @@ import { isPhoConfirmKey } from './phoInput'
 import { parkSocketUrl } from './multiplayer/park/protocol'
 import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, type Bite } from './bitten'
 import { cityFolk } from './cityFolk'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
 import { placeItem } from './cityPlaceArt'
 import { ActionIcon, RaceModeIcon, questAction, type ActionKind } from './actionIcons'
@@ -64,6 +64,7 @@ import {
   stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
+import type { CasiloMoney } from './casiloWallet'
 import {
   FESTIVAL_CUP_RACES,
   RACE_HINT_KEY,
@@ -501,6 +502,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // overwriting each other. prevXu mirrors the committed balance, hudXu feeds
   // the coin floater.
   const walletRef = useRef(wallet)
+  // Table actions use this live bridge, never a copy of the opening balance.
+  const casiloMoney = useMemo<CasiloMoney>(() => ({
+    get xu() { return walletRef.current.xu },
+    spend: handleSpend,
+    earn: earnXu,
+  }), [])
   const prevXu = useRef(wallet.xu)
   const hudXu = useRef(wallet.xu)
   const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
@@ -3602,17 +3609,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {casiloOpen && casiloGame === 'xi-dach' && (
       <LazyChunk load={loadXiDachTable} text={text} onDismiss={closeCasiloGame}>
-        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} />}
+        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'holdem' && (
       <LazyChunk load={loadHoldemTable} text={text} onDismiss={closeCasiloGame}>
-        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} />}
+        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'tien-len' && (
       <LazyChunk load={loadTienLenTable} text={text} onDismiss={closeCasiloGame}>
-        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} />}
+        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'bowling' && (

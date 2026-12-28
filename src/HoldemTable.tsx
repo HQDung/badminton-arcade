@@ -1,9 +1,8 @@
 // Casilô's Heads-up No-Limit Texas Hold'em table. Offline it runs the shared
-// Hold'em reducer with the bot reading only its own redacted view; online it
-// renders the server's per-seat redacted views from the versioned Casilô
-// session protocol. Play chips live only inside a match: no saved balance, no
-// Xu change. Every visible string comes from the locale dictionary.
+// versioned Casilô session protocol. The shared wallet pays only the local
+// seat's real contributions; the existing table rules and protocol stay intact.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCasiloEscrow, type CasiloEscrow, type CasiloWalletProps, casiloWagers } from './casiloWallet'
 import {
   HOLDEM_BIG_BLIND, HOLDEM_SMALL_BLIND, HOLDEM_START_CHIPS,
   applyHoldem, holdemBotChoice, holdemCategoryRank, holdemOther, holdemPotNow, holdemRankLabel,
@@ -27,8 +26,6 @@ const BOARD_SLOTS = [0, 1, 2, 3, 4] as const
 const isBettingPhase = (phase: HoldemPhase): boolean =>
   phase === 'preflop' || phase === 'flop' || phase === 'turn' || phase === 'river'
 
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
-
 function HoldemCardFace({ card, copy }: { card: HoldemCard; copy: HoldemCopy }) {
   const label = holdemRankLabel(card.rank)
   const suit = copy.cardSuits[card.suit] ?? ''
@@ -51,13 +48,14 @@ export type HoldemBoardProps = {
   busyText?: string
   commandsDisabled?: boolean
   footer?: ReactNode
+  wallet?: CasiloEscrow
 }
 
-export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled, footer }: HoldemBoardProps) {
-  const [wager, setWager] = useState<number | null>(null)
+export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled, footer, wallet }: HoldemBoardProps) {
   const other = holdemOther(view.you)
   const mine = view.you
-  const myTurn = view.turn === mine && isBettingPhase(view.phase) && !commandsDisabled
+  const fundsLocked = Boolean(wallet && !wallet.entered(view.handNumber) && !wallet.canDebit(view.committed[mine]))
+  const myTurn = view.turn === mine && isBettingPhase(view.phase) && !commandsDisabled && !fundsLocked
   const legal = view.legal
   const opponentName = copy.opponent
   const revealedOther = view.reveal ? view.reveal[other] : null
@@ -85,16 +83,10 @@ export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled,
   }
 
   const openingBet = legal.canBet && !legal.canRaise
-  const canWager = (openingBet || legal.canRaise) && legal.maxRaiseTo >= legal.minRaiseTo
+  const affordableStack = wallet ? view.committed[mine] + wallet.available : view.chips[mine]
+  const maxTo = Math.min(legal.maxRaiseTo, affordableStack)
+  const canWager = (openingBet || legal.canRaise) && maxTo >= legal.minRaiseTo
   const minTo = Math.max(legal.minRaiseTo, 1)
-  const maxTo = legal.maxRaiseTo
-  const defaultTo = Math.min(maxTo, minTo + Math.max(0, Math.round((maxTo - minTo) * 0.25)))
-  const wagerTo = clamp(wager ?? defaultTo, minTo, Math.max(minTo, maxTo))
-  const submitWager = () => {
-    if (!myTurn || !canWager) return
-    onCommand({ type: openingBet ? 'bet' : 'raise', to: wagerTo })
-    setWager(null)
-  }
   const canRequestNextHand = legal.actions.includes('nextHand')
 
   return (
@@ -176,43 +168,34 @@ export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled,
             {copy.checkLabel}
           </button>
         )}
-        {myTurn && legal.canCall && (
+        {myTurn && legal.canCall && wallet && wallet.available < legal.callAmount ? (
+          <button type="button" className="xd-primary he-call" disabled>{copy.callLabel(legal.callAmount)}</button>
+        ) : myTurn && legal.canCall && (
           <button type="button" className="xd-primary he-call" onClick={() => onCommand({ type: 'call' })}>
             {copy.callLabel(legal.callAmount)}
           </button>
         )}
         {myTurn && canWager && (
-          <div className="he-wager">
-            <label className="he-wager-label">
-              <span>{copy.amountLabel}</span>
-              <output className="he-wager-value" aria-hidden="true">{wagerTo}</output>
-            </label>
-            <input
-              className="he-slider"
-              type="range"
-              min={minTo}
-              max={Math.max(minTo, maxTo)}
-              step={1}
-              value={wagerTo}
-              aria-label={copy.amountAria(minTo, Math.max(minTo, maxTo))}
-              onChange={(event) => setWager(Number(event.target.value))}
-            />
-            <button type="button" className="xd-primary he-wager-submit" onClick={submitWager}>
-              {openingBet ? copy.betLabel(wagerTo) : copy.raiseLabel(wagerTo)}
-            </button>
+          <div className="xd-actions he-fibonacci" aria-label={copy.amountAria(minTo, Math.max(minTo, maxTo))}>
+            {casiloWagers(minTo, maxTo, affordableStack).map((amount) => (
+              <button key={amount} type="button" className="xd-secondary he-wager-submit" onClick={() => onCommand({ type: openingBet ? 'bet' : 'raise', to: amount })}>
+                {openingBet ? copy.betLabel(amount) : copy.raiseLabel(amount)}
+              </button>
+            ))}
           </div>
         )}
-        {myTurn && legal.canAllIn && (
+        {myTurn && legal.canAllIn && (!wallet || view.chips[mine] <= affordableStack) && (
           <button type="button" className="xd-secondary he-allin" onClick={() => onCommand({ type: 'allIn' })}>
             {copy.allInLabel}
           </button>
         )}
-        {canRequestNextHand && !commandsDisabled && (
+        {canRequestNextHand && !commandsDisabled && !fundsLocked && (
           <button type="button" className="xd-primary he-next" onClick={() => onCommand({ type: 'nextHand' })}>
             {copy.nextHand}
           </button>
         )}
       </div>
+      {fundsLocked && <p className="xd-problem" role="alert">{copy.walletError(view.committed[mine])}</p>}
       {footer && <div className="he-footer">{footer}</div>}
 
       <details className="he-help">
@@ -229,43 +212,46 @@ export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled,
   )
 }
 
-function LocalTable({ copy, onBack }: { copy: HoldemCopy; onBack: () => void }) {
+function LocalTable({ copy, onBack, wallet }: { copy: HoldemCopy; onBack: () => void; wallet: CasiloEscrow }) {
   const [state, setState] = useState<HoldemState>(() => newHoldemMatch(shuffledHoldemDeck(randomHoldemSeed())))
+  useEffect(() => () => wallet.reset(), [wallet])
+  // Never change the live purse inside a replayable React state updater.
+  const advance = (actor: 'player' | 'dealer', action: HoldemAction): void => {
+    const applied = applyHoldem(state, actor, action)
+    if (!applied.ok || !wallet.syncHoldem(state, applied.state, 'player')) return
+    if (applied.state.result) wallet.settle(applied.state.handNumber, applied.state.result!.awarded.player)
+    setState(applied.state)
+  }
+  useEffect(() => { wallet.syncHoldem(state, state, 'player') }, [state, wallet])
   const actor = holdemToAct(state)
   const botTurn = actor === 'dealer'
   const botCards = state.hole.dealer.length
   const handOver = state.phase === 'handOver' || state.phase === 'matchOver'
+  const fundsLocked = !wallet.entered(state.handNumber) && !wallet.canDebit(state.committed.player)
 
   useEffect(() => {
-    if (!botTurn) return
+    if (!botTurn || fundsLocked) return
     const timer = setTimeout(() => {
-      setState((current) => {
-        if (holdemToAct(current) !== 'dealer') return current
-        // The bot receives only its own redacted view, never the player's hole cards or the shoe.
-        const view = holdemView(current, 'dealer')
-        const choice = holdemBotChoice(view)
-        if (!choice) return current
-        const action: HoldemAction = choice.type === 'nextHand'
-          ? { type: 'nextHand', deck: shuffledHoldemDeck(randomHoldemSeed()) }
-          : choice
-        const applied = applyHoldem(current, 'dealer', action)
-        return applied.ok ? applied.state : current
-      })
+      if (holdemToAct(state) !== 'dealer') return
+      // The bot receives only its own redacted view, never the player's hole cards or the shoe.
+      const choice = holdemBotChoice(holdemView(state, 'dealer'))
+      if (!choice) return
+      const action: HoldemAction = choice.type === 'nextHand'
+        ? { type: 'nextHand', deck: shuffledHoldemDeck(randomHoldemSeed()) }
+        : choice
+      advance('dealer', action)
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
-  }, [botTurn, state])
+  }, [botTurn, state, fundsLocked, wallet])
 
   const play = (command: HoldemCommand) => {
     const action: HoldemAction = command.type === 'nextHand'
       ? { type: 'nextHand', deck: shuffledHoldemDeck(randomHoldemSeed()) }
       : command
-    setState((current) => {
-      const applied = applyHoldem(current, 'player', action)
-      return applied.ok ? applied.state : current
-    })
+    advance('player', action)
   }
   const view = holdemView(state, 'player')
-  const restart = () => setState(newHoldemMatch(shuffledHoldemDeck(randomHoldemSeed())))
+  const restart = () => { wallet.reset(); setState(newHoldemMatch(shuffledHoldemDeck(randomHoldemSeed()))) }
 
   return (
     <>
@@ -274,6 +260,7 @@ function LocalTable({ copy, onBack }: { copy: HoldemCopy; onBack: () => void }) 
         copy={copy}
         view={view}
         onCommand={play}
+        wallet={wallet}
         busyText={botTurn ? copy.waitingFor(copy.opponent) : undefined}
         footer={view.phase === 'matchOver' ? (
           <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
@@ -284,7 +271,7 @@ function LocalTable({ copy, onBack }: { copy: HoldemCopy; onBack: () => void }) 
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint }: { copy: HoldemCopy; onBack: () => void; endpoint?: string }) {
+function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow }) {
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -294,7 +281,23 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: HoldemCopy; onBack: () 
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
+  const previous = useRef<HoldemView | null>(null)
+  useEffect(() => {
+    const next = seat?.view
+    if (!next) return
+    if (previous.current) {
+      // Keep the prior view when funds are insufficient so a later snapshot
+      // can still reconcile the full transition instead of losing it.
+      if (!wallet.syncHoldem(previous.current, next, next.you)) return
+    } else if (!wallet.syncHoldem(next, next, next.you)) return
+    if (next.result && next.result !== previous.current?.result && wallet.hasRisk) {
+      wallet.settle(next.handNumber, next.result.awarded[next.you])
+    }
+    previous.current = next
+  }, [seat, wallet])
+
   useEffect(() => () => {
+    wallet.reset()
     clearTimeout(copyTimer.current)
     connection.current?.leave()
     connection.current = null
@@ -309,6 +312,8 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: HoldemCopy; onBack: () 
     connection.current?.leave()
     setProblem('')
     setNotice('')
+    previous.current = null
+    wallet.reset()
     setSeat(null)
     setCopied(false)
     setStatus({ state: 'connecting' })
@@ -418,12 +423,13 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: HoldemCopy; onBack: () 
         copy={copy}
         view={view}
         onCommand={(command) => { connection.current?.act(command) }}
+        wallet={wallet}
         busyText={busyText}
         commandsDisabled={reconnecting}
         footer={over ? (
           <>
             <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { connection.current?.rematch() }}>
+              onClick={() => { wallet.reset(); connection.current?.rematch() }}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
             <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
@@ -448,28 +454,31 @@ function ModeMenu({ copy, onLocal, onOnline }: { copy: HoldemCopy; onLocal: () =
   )
 }
 
-export type HoldemTableProps = {
+export type HoldemTableProps = CasiloWalletProps & {
   text: Copy
   onClose: () => void
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
 }
 
-export function HoldemTable({ text, onClose, endpoint }: HoldemTableProps) {
+export function HoldemTable({ text, onClose, endpoint, ...money }: HoldemTableProps) {
   const copy = text.casilo.holdem
+  const wallet = useCasiloEscrow(money.wallet)
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
-
 
   return (
     <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
       className="casilo-sheet casilo-table-sheet">
       <div className="xd-body">
+        {money.wallet && (
+          <p className="casilo-wallet">{copy.wallet(wallet.available)}{wallet.committed > 0 ? ` · ${copy.inPlay(wallet.committed)}` : ''}</p>
+        )}
         <p className="casilo-kicker">{copy.kicker}</p>
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
+        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} />}
+        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} />}
       </div>
     </Sheet>
   )
