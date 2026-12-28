@@ -232,3 +232,11 @@ it('has a button for the next act only while it is offered', async () => {
   button(copy.next).click()
   expect(view.next).toHaveBeenCalledTimes(1)
 })
+
+it('keeps the next button beside again and home on the end screen', async () => {
+  await show(props())
+  await see({ place: 'ring', act: 'juggling', level: null, over: true, next: true })
+  expect(button(copy.next)).not.toBeNull()
+  button(copy.next).click()
+  expect(view.next).toHaveBeenCalledTimes(1)
+})
