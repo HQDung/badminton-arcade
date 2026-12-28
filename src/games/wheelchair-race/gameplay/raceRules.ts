@@ -9,7 +9,7 @@ import {
   trackLength,
   type RockObstacle,
   type TrackPoint,
-} from '../track/grandPrix'
+} from '../track/grandPrix.ts'
 
 export type PaceClass = 'stroll' | 'brisk' | 'express'
 
@@ -441,10 +441,16 @@ export type ContactState = {
   yieldUntil?: number
 }
 
+export function advanceRaceCar(car: Pick<ContactState, 'speed' | 'total'>, target: number, dt: number, distanceScale = 1) {
+  car.speed += (target - car.speed) * Math.min(1, dt * 3.4)
+  car.total += car.speed * distanceScale * dt
+}
+
 export type ContactOptions = {
   dt?: number
   nowMs?: number
   pairCooldowns?: Map<number, number>
+  skip?: (index: number) => boolean
 }
 
 export function resolveChairContact(
@@ -459,7 +465,9 @@ export function resolveChairContact(
   const cooldowns = opts?.pairCooldowns
 
   for (let i = 0; i < racers.length; i++) {
+    if (opts?.skip?.(i)) continue
     for (let j = i + 1; j < racers.length; j++) {
+      if (opts?.skip?.(j)) continue
       const a = racers[i]
       const b = racers[j]
       const dx = a.lat - b.lat

@@ -10,7 +10,7 @@ import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
 import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
-import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en'
+import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en.ts'
 
 export type Locale = 'en' | 'vi'
 export type Side = 'left' | 'right'
@@ -479,13 +479,14 @@ const en = {
 
   parkOnline: {
     title: 'Park', play: 'Play badminton', dismiss: 'Dismiss invitation',
+    inviteRace: 'Invite to race', raceInvitation: 'Race invitation', playRace: 'Join race',
     presence: { offline: 'Offline · Go online', connecting: 'Connecting…', online: 'Online', error: 'Offline · Connection failed' },
     retry: 'Retry', players: (count: number, max: number) => `${count}/${max} players in the park`,
     disclosure: 'Going online shares your name, appearance and movement with players in your park.',
     meet: 'Prefer parks with friends who allow meeting',
     actions: { wave: 'Wave', friend: 'Send friend request', accept: 'Accept friend request', decline: 'Decline friend request', cancel: 'Withdraw friend request', unfriend: 'Remove friend',
       block: 'Block', report: 'Report', invite: 'Invite to badminton' },
-    events: { wave: 'Waved', friend: 'Friend request', accept: 'Friend request accepted', decline: 'Friend request declined', cancel: 'Friend request withdrawn', unfriend: 'Friend removed', withdrawn: 'Invitation closed',
+    events: { accepted: 'Invitation accepted', wave: 'Waved', friend: 'Friend request', accept: 'Friend request accepted', decline: 'Friend request declined', cancel: 'Friend request withdrawn', unfriend: 'Friend removed', withdrawn: 'Invitation closed',
       block: 'Blocked', report: 'Report saved', invite: 'Badminton invitation', declined: 'Invitation declined',
       expired: 'Invitation expired', busy: 'Player is busy. Try later.', failed: 'Unavailable. Return to the park and try again.' },
   },
@@ -1023,6 +1024,18 @@ const en = {
     close: 'Goodbye, see you soon',
   },
 
+  raceOnline: {
+    waitingForInvite: 'Waiting for invited players to join…',
+    reward: (xu: number) => `Prize · ${xu} xu`,
+    inviteFriend: (name: string) => `Invite ${name}`, inviteSent: 'Race invitation sent.',
+    title: 'Multiplayer', code: 'Six-character room code', create: 'Create room', join: 'Join room', leave: 'Leave room',
+    room: (code: string) => `Race room ${code}`, players: (count: number, max: number) => `${count}/${max} players`,
+    starts: (seconds: number) => `Starts in ${seconds}s`, seat: (n: number) => `Racer ${n}`, you: 'You', bot: 'AI',
+    ready: 'Ready', unready: 'Cancel ready', waiting: 'Waiting', disconnected: 'Disconnected', results: 'Race results',
+    position: (rank: number, total: number) => `Place ${rank}/${total}`,
+    errors: { unavailable: 'Could not connect to the race room.', invalid: 'Invalid room request.',
+      unauthorized: 'This profile cannot enter the room.', full: 'The race room is full.', in_progress: 'The race has already started.' },
+  },
   race: {
     aria: 'Bình Minh wheelchair race result',
     kicker: 'Bình Minh wheelchair race',

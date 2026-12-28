@@ -20,7 +20,7 @@ function setup() {
       return false
     },
   }
-  const engine = new ClubRoomEngine(new ParkSocial(store, () => ({ code: 'ABCD', host: 'h', guest: 'g' })))
+  const engine = new ClubRoomEngine(new ParkSocial(store, { badminton: () => ({ code: 'ABCD', host: 'h', guest: 'g' }) }))
   let seq = 1
   const tokenOf = (n: number) => n.toString(16).padStart(64, '0')
   function client() {

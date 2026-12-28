@@ -422,13 +422,14 @@ export const vi: Copy = {
 
   parkOnline: {
     title: 'Công viên', play: 'Chơi cầu lông', dismiss: 'Bỏ qua lời mời',
+    inviteRace: 'Mời đua xe', raceInvitation: 'Lời mời đua xe', playRace: 'Vào phòng đua',
     presence: { offline: 'Offline · Bật Online', connecting: 'Đang kết nối…', online: 'Online', error: 'Offline · Lỗi kết nối' },
     retry: 'Thử lại', players: (count: number, max: number) => `${count}/${max} người trong công viên`,
     disclosure: 'Khi bật Online, người cùng công viên sẽ thấy tên, diện mạo và di chuyển của bạn.',
     meet: 'Ưu tiên công viên có bạn bè cho phép gặp',
     actions: { wave: 'Vẫy tay', friend: 'Gửi lời mời kết bạn', accept: 'Đồng ý kết bạn', decline: 'Từ chối kết bạn', cancel: 'Rút lời mời kết bạn', unfriend: 'Hủy kết bạn',
       block: 'Chặn', report: 'Báo cáo', invite: 'Rủ chơi cầu lông' },
-    events: { wave: 'Vẫy tay', friend: 'Lời mời kết bạn', accept: 'Đã đồng ý kết bạn', decline: 'Đã từ chối kết bạn', cancel: 'Đã rút lời mời kết bạn', unfriend: 'Đã hủy kết bạn', withdrawn: 'Đã đóng lời mời',
+    events: { accepted: 'Đã đồng ý lời mời', wave: 'Vẫy tay', friend: 'Lời mời kết bạn', accept: 'Đã đồng ý kết bạn', decline: 'Đã từ chối kết bạn', cancel: 'Đã rút lời mời kết bạn', unfriend: 'Đã hủy kết bạn', withdrawn: 'Đã đóng lời mời',
       block: 'Đã chặn', report: 'Đã lưu báo cáo', invite: 'Lời mời chơi cầu lông', declined: 'Đã từ chối lời mời',
       expired: 'Lời mời hết hạn', busy: 'Người chơi đang bận. Hãy thử lại sau.', failed: 'Không kết nối được. Hãy về công viên và thử lại.' },
   },
@@ -962,6 +963,18 @@ export const vi: Copy = {
     close: 'Chào các cụ, hẹn gặp lại',
   },
 
+  raceOnline: {
+    waitingForInvite: 'Đang chờ người được mời vào phòng…',
+    reward: (xu: number) => `Tiền thưởng · ${xu} xu`,
+    inviteFriend: (name: string) => `Mời ${name}`, inviteSent: 'Đã gửi lời mời đua.',
+    title: 'Đua nhiều người', code: 'Mã phòng sáu ký tự', create: 'Tạo phòng', join: 'Vào phòng', leave: 'Rời phòng',
+    room: (code: string) => `Phòng đua ${code}`, players: (count: number, max: number) => `${count}/${max} người chơi`,
+    starts: (seconds: number) => `Bắt đầu sau ${seconds} giây`, seat: (n: number) => `Tay đua ${n}`, you: 'Bạn', bot: 'Máy',
+    ready: 'Sẵn sàng', unready: 'Hủy sẵn sàng', waiting: 'Đang chờ', disconnected: 'Mất kết nối', results: 'Kết quả đua',
+    position: (rank: number, total: number) => `Hạng ${rank}/${total}`,
+    errors: { unavailable: 'Không kết nối được với phòng đua.', invalid: 'Yêu cầu phòng đua không hợp lệ.',
+      unauthorized: 'Hồ sơ này không thể vào phòng.', full: 'Phòng đua đã đầy.', in_progress: 'Cuộc đua đã bắt đầu.' },
+  },
   race: {
     aria: 'Kết quả đường đua xe lăn Bình Minh',
     kicker: 'Đường đua xe lăn Bình Minh',

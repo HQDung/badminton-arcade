@@ -1884,7 +1884,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD
       // never pays a placement prize or records a 0-second best time.
-      if (!walkway) return { seconds: 0, place: 1, total: 6, aborted: true }
+      if (!walkway || opts?.online?.active === false) return { seconds: 0, place: 1, total: 6, aborted: true }
       const prevNight = nightLevel
       // Neon Circuit (phase 3): every race runs the shared neon material set
       // under its variant atmosphere; `?neon=off` races keep the old night rule.

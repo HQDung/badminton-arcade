@@ -1,3 +1,6 @@
+import { raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
+import { raceTickMs } from '../gameplay/raceSimulation'
+import { interpolateRaceCar } from './onlineRace.hot'
 import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from '../rendering/racers/raceView.hot'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
@@ -40,7 +43,7 @@ import {
 } from '../rendering/racers/raceModels'
 import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, racerArm, type RacerLook } from '../rendering/racers/raceRacerArt'
 import {
-  applySteadyHands, BELL_RANGE_M, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
+  advanceRaceCar, applySteadyHands, BELL_RANGE_M, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
   closestDraftTarget, decideBotItemUse, DRAFT_BOOST_MS, DRAFT_REQUIRED_SEC, driftBranchCount, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
   inTrickZone, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
   PEEL_WOBBLE_MS, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, RACER_PROFILES, resetCarveState,
@@ -87,6 +90,7 @@ const poseRollQuat = new Quaternion()
 const alongDeck = new Vector3(0, 0, 1)
 
 export type RaceStartOptions = {
+  online?: OnlineRaceRound
   mode?: RaceMode
   paceClass?: PaceClass
   laps?: number
@@ -1248,6 +1252,9 @@ export function createCityRace(host: CityRaceHost) {
   }))
   const contactCooldowns = new Map<number, number>()
   const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0, flightLift: 0 }
+  let onlineItemUseCount = 0
+  let onlineRound: OnlineRaceRound | undefined
+  let renderOrder: number[] = []
   let steerInput = 0
   let racing = false
   let finishingStage: 'none' | 'slowmo' | 'podium' = 'none'
@@ -2208,6 +2215,8 @@ export function createCityRace(host: CityRaceHost) {
   }
 
   function useRaceItem() {
+    if (onlineRound?.active) { onlineRound.useItem(); return }
+    if (onlineRound) return
     if (!racing || pausedAt || countdownUntil > 0 || flyoverUntil > 0 || finishingStage !== 'none') return
     activateItem(0, performance.now())
   }
@@ -2227,6 +2236,7 @@ export function createCityRace(host: CityRaceHost) {
   }
 
   function triggerRaceAction() {
+    if (onlineRound) return
     if (!racing || pausedAt) return
     const now = performance.now()
     if (flyoverUntil > 0) {
@@ -2263,6 +2273,7 @@ export function createCityRace(host: CityRaceHost) {
   }
   function setSteer(value: number) {
     steerInput = -Math.max(-1, Math.min(1, value))
+    if (onlineRound?.active) onlineRound.steer(steerInput, performance.now())
   }
   let lastBoostPad = false
   function setBoost(down: boolean) {
@@ -2568,12 +2579,11 @@ export function createCityRace(host: CityRaceHost) {
           band
       }
 
-      d.speed += (target - d.speed) * Math.min(1, dt * 3.4)
-      if (index === 0 && d.stuck) d.speed = 0
+      if (index === 0 && d.stuck) { d.speed = 0; target = 0 }
 
       const beforeYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
       const shortcutBonus = inSeabedShortcut(wrappedNow, d.lat, boosting || kiteActive, gpShortcut) ? 1.24 : 1
-      d.total += d.speed * shortcutBonus * dt
+      advanceRaceCar(d, target, dt, shortcutBonus)
       const afterYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
       d.yawTrack = approachYaw(d.yawTrack, afterYaw, dt, 5)
 
@@ -3223,6 +3233,8 @@ export function createCityRace(host: CityRaceHost) {
   function quitRace() {
     if (!racing) return
     racing = false
+    if (onlineRound) resetLapCoinMeshes()
+    onlineRound = undefined
     restoreCityNeon()
     finishingStage = 'none'
     pausedAt = 0
@@ -3473,6 +3485,51 @@ export function createCityRace(host: CityRaceHost) {
   const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
 
+  function poseOnlineRound(round: OnlineRaceRound, now: number, alpha: number, dt = 0) {
+    const serverTime = round.snapshot.tick * raceTickMs
+    let shuttleIndex = 0
+    let peelIndex = 0
+    for (const hazard of round.snapshot.items?.hazards ?? []) {
+      const shuttle = hazard.kind === 'shuttlecock'
+      const mesh = shuttle ? shuttlePool[shuttleIndex++]?.mesh : peelPool[peelIndex++]?.mesh
+      if (!mesh) continue
+      const p = pointAt(hazard.s, grandPrixPath, driveSampleA)
+      mesh.position.set(p.x + Math.cos(p.yaw) * hazard.lat, p.y + (shuttle ? 0.55 : 0.14), p.z - Math.sin(p.yaw) * hazard.lat)
+      mesh.rotation.set(shuttle ? Math.PI / 2 : 0, p.yaw, 0)
+      mesh.setEnabled(true)
+    }
+    for (; shuttleIndex < shuttlePool.length; shuttleIndex++) shuttlePool[shuttleIndex].mesh?.setEnabled(false)
+    for (; peelIndex < peelPool.length; peelIndex++) peelPool[peelIndex].mesh?.setEnabled(false)
+    for (let i = 0; i < allLanternSlots.length; i++) {
+      const slot = allLanternSlots[i]
+      slot.mesh?.setEnabled(!slot.extraNight && (round.snapshot.items?.lanterns[i] ?? 0) <= serverTime)
+    }
+    for (let i = 0; i < renderOrder.length; i++) {
+      const target = round.snapshot.cars[renderOrder[i]]
+      const car = drive[i]
+      const predict = i === 0 && !target.kite && !target.wobble && target.finishTick === null
+      interpolateRaceCar(car, target, alpha, predict ? steerInput : 0, dt)
+      car.boostUntil = target.boost ? now + 100 : 0
+      car.kiteUntil = target.kite ? now + 100 : 0
+      car.wobbleUntil = target.wobble ? now + 100 : 0
+      car.carve.active = !!target.carve
+      if (i === 0) {
+        car.carve.sign = Math.sign(steerInput)
+        const count = target.itemUseCount ?? 0
+        if (count > onlineItemUseCount) {
+          if (target.usedItem === 'thermos' || target.usedItem === 'thermos3') raceAudioListener?.('thermos')
+          if (target.usedItem === 'kiteTow') raceAudioListener?.('kite')
+          if (target.usedItem === 'bicycleBell') raceAudioListener?.('bell')
+          if (target.usedItem === 'mangoPeel') raceAudioListener?.('peel')
+          if (target.usedItem === 'shuttlecock') raceAudioListener?.('shuttle')
+        }
+        onlineItemUseCount = count
+      }
+      car.yawTrack = pointAt(car.total, grandPrixPath, driveSampleA).yaw
+      poseDrive(i, now)
+    }
+  }
+
   function stepRaceFrame() {
     if (!racing) {
       if (neonLayerVisible && neonLayer) {
@@ -3483,8 +3540,17 @@ export function createCityRace(host: CityRaceHost) {
       stepRaceFxIdle()
       return
     }
-    if (pausedAt) return
     const now = performance.now()
+    if (onlineRound) {
+      if (onlineRound.active) {
+        const elapsed = Math.max(0, now - lastFrameAt)
+        onlineRound.steer(steerInput, now)
+        poseOnlineRound(onlineRound, now, 1 - Math.exp(-elapsed / 55), Math.min(elapsed, 50) / 1000)
+        lastFrameAt = now
+      }
+      return
+    }
+    if (pausedAt) return
 
     if (finishingStage === 'slowmo') {
       const dt = Math.min(0.02, Math.max(0.001, (now - lastFrameAt) / 1000)) * 0.35
@@ -3627,6 +3693,20 @@ export function createCityRace(host: CityRaceHost) {
     const now = performance.now()
     raceStartAt = now
     lastFrameAt = now
+    onlineRound = opts?.online
+    if (onlineRound) {
+      onlineItemUseCount = 0
+      renderOrder = raceRenderOrder(onlineRound.snapshot, onlineRound.seat)
+      flyoverUntil = 0
+      countdownUntil = 0
+      hudState.countdown = 0
+      for (const coin of coinMeshes) coin.setEnabled(false)
+      setStartLights(2)
+      racing = true
+      poseOnlineRound(onlineRound, now, 1)
+      racePromise = new Promise<RaceResult>(resolve => { settle = resolve })
+      return racePromise
+    }
     if (opts?.flyover && !reducedMotion) {
       flyoverUntil = now + 3000
       countdownUntil = 0

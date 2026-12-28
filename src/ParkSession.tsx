@@ -5,11 +5,17 @@ import { MusicControls, type MusicHandle } from './MusicControls'
 import { RoomSheet } from './RoomSheet'
 import { CLUB_MAX_PLAYERS, type ClubPlayerSnapshot } from './multiplayer/clubProtocol'
 import { ParkControls } from './multiplayer/park/ParkControls'
-import type { ParkCommand } from './multiplayer/park/protocol'
+import type { ParkCommand, ParkEvent } from './multiplayer/park/protocol'
 import { useParkInteraction } from './multiplayer/park/useParkInteraction'
 import { useParkPresence } from './multiplayer/park/useParkPresence'
 
-export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, musicRequest, parkAvailable, onParkMatch, onCreateCharacter, text }: {
+export type RaceParkLobby = {
+  friends: Pick<ClubPlayerSnapshot, 'playerId' | 'name'>[]
+  event?: ParkEvent
+  invite: (target: string, room: string) => void
+}
+
+export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, musicRequest, parkAvailable, onParkMatch, onCreateCharacter, onRaceLobby, text }: {
   controller: RefObject<GameController | null>
   visible: boolean
   sheet: boolean
@@ -18,24 +24,28 @@ export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, 
   muted: boolean
   musicRequest: number
   parkAvailable: boolean
-  onParkMatch: (code: string, ticket: string) => Promise<boolean>
+  onParkMatch: (code: string, ticket: string, activity?: "badminton" | "race") => Promise<boolean>
   onCreateCharacter: (onReady: (name: string) => void) => void
+  onRaceLobby?: (lobby: RaceParkLobby | undefined) => void
   text: Copy
 }) {
   const [panel, setPanel] = useState(false)
   const [selected, setSelected] = useState('')
   const music = useRef<MusicHandle>(null)
   const players = useRef<ClubPlayerSnapshot[]>([])
+  const [raceFriends, setRaceFriends] = useState<RaceParkLobby['friends']>([])
   const interactions = useParkInteraction()
   const { event, invitation, relationships } = interactions
   const copy = text.parkOnline
 
   const presence = useParkPresence({
     park: message => {
+      if (message.kind === 'race_friends') { setRaceFriends(message.friends ?? []); return }
       if (message.kind === 'match' && message.code && message.ticket) {
+        const activity = message.activity ?? 'badminton'
         interactions.clearInvitation()
         setPanel(false)
-        void Promise.resolve(parkAvailable && onParkMatch(message.code, message.ticket)).then(started => {
+        void Promise.resolve(parkAvailable && onParkMatch(message.code, message.ticket, activity)).then(started => {
           if (started) return
           presence.connection.current?.park({ type: 'park_busy', busy: false })
           interactions.receive({ type: 'park_event', kind: 'failed' })
@@ -58,6 +68,15 @@ export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, 
     joined: () => music.current?.share(),
   })
   const { phase, count } = presence.state
+
+  useEffect(() => {
+    onRaceLobby?.(phase === 'online' ? {
+      friends: raceFriends,
+      event,
+      invite: (target, room) => presence.connection.current?.park({ type: 'park_action', action: 'invite', activity: 'race', target, room }),
+    } : undefined)
+  }, [event, onRaceLobby, phase, raceFriends, presence.connection])
+  useEffect(() => () => onRaceLobby?.(undefined), [onRaceLobby])
 
   useEffect(() => {
     if (phase === 'online') presence.connection.current?.park({ type: 'park_busy', busy: !parkAvailable })
