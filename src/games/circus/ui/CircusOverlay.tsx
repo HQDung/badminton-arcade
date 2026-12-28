@@ -237,7 +237,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
           <button type="button" className="circus-again" onClick={() => view.current?.again()}>{copy.again}</button>
         </div>
       )}
-      {ring && seen.next && <button type="button" className="circus-next" onClick={() => view.current?.next()} aria-label={copy.next}><PlayIcon /></button>}
+      {seen.next && <button type="button" className="circus-next" onClick={() => view.current?.next()} aria-label={copy.next}><PlayIcon /></button>}
       {failed && <p className="circus-failed" role="alert">{copy.failed}</p>}
     </section>
   )
