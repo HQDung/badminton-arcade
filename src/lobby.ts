@@ -1370,6 +1370,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!island) return
     const { safari } = island
     const { visitor } = safari
+    // A run to a place picked on the map is not broken off by any animal.
+    safari.run = !visitor.car && finishTrip !== undefined && walk.waypoints.length > 0
     if (!visitor.car && !visitor.inAir) {
       visitor.x = player.position.x
       visitor.y = player.position.y
