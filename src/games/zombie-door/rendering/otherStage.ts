@@ -6,11 +6,11 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGate, type Gate } from '../../../farGate'
-import { mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
+import { layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
 import { refreshThings, warmShaders } from '../../../seeThrough'
 import type { Guard } from '../gameplay/guard'
 import { holdCrowd, makeGuardArt } from './guardArt'
-import { placeBurns, writeGuard } from './guardArt.hot'
+import { placeBurns, writeGuard, type Shown } from './guardArt.hot'
 import { housePieces } from './houseStage'
 import { makeLessonLight } from './lessonLight'
 import { stepLessonLight, type LessonLight, type Lit, type Place } from './lessonLight.hot'
@@ -25,7 +25,8 @@ export type OtherStage = {
   /** Runs every frame over there; true when there is something new to draw. */
   step(dt: number, seconds: number, eye: Vector3, x: number, z: number): boolean
   /** Whom and what to draw: the fight as it stands, or null for an empty map. */
-  show(g: Guard | null): void
+  /** Who fights there; with `shown` the map is seen from above, its ways and places marked. */
+  show(g: Guard | null, shown?: Shown | null): void
   /** Every level held brings some light back to the street. */
   setHeld(levels: number): void
   setReduced(on: boolean): void
@@ -40,15 +41,15 @@ export type OtherStage = {
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
-const land = (map: 3 | 4 | 5 | 6 | 7 | 8 | 9) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
-const makers = { 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9) } as const
+const land = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
+const makers = { 0: land(0), 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9) } as const
 
 export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: Pause, first: MapId = mapNow()): Promise<OtherStage | null> {
   const root = new TransformNode('other side', scene)
   root.setEnabled(false)
   const making = makeGuardArt(scene, geometry, root), maps: Partial<Record<MapId, Raised>> = {}, asked: Partial<Record<MapId, Promise<boolean>>> = {}
   const own = (meshes: readonly { layerMask: number }[]) => { for (const mesh of meshes) mesh.layerMask = otherOnly }
-  let guard: Guard | null = null, lamps = -1, held = 0, now: Raised | undefined, burns: boolean[] = []
+  let guard: Guard | null = null, tour: Shown | null = null, lamps = -1, held = 0, now: Raised | undefined, burns: boolean[] = []
   async function build(map: MapId, wait: Pause) {
     const land = new TransformNode(`other map ${map}`, scene)
     land.parent = root
@@ -91,12 +92,12 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       // Whoever fought on the map before is gone with it, and all its lamps burn.
       guard = null
       writeGuard(art, null, 0)
-      burns = [true, true, true]
+      burns = layouts[map].areas.map(() => true)
       burns.forEach((_, i) => next.setPlace(i, true))
       refreshThings(scene)
     },
     warm: () => warmShaders(scene, [...fighters, ...gate.meshes] as Mesh[]),
-    show(g) { guard = g },
+    show(g, look = null) { guard = g; tour = look },
     setHeld(levels) {
       held = levels
       for (const map of Object.values(maps)) map.setHeld?.(levels)
@@ -120,8 +121,16 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       const lit = guard ? guard.lamps : 3
       if (lit !== lamps) gate.setLamps(Math.max(0, Math.min(3, lamps = lit)) as 0 | 1 | 2 | 3)
       const sky = now!.sky
-      if (Math.abs(sky.position.x - eye.x) + Math.abs(sky.position.z - eye.z) > 0.001) sky.position.set(eye.x, 0, eye.z)
+      // Up with an eye that rises over the map, or its foot would lie beyond what is drawn.
+      const up = Math.max(0, eye.y - 6)
+      if (Math.abs(sky.position.x - eye.x) + Math.abs(sky.position.y - up) + Math.abs(sky.position.z - eye.z) > 0.001) sky.position.set(eye.x, up, eye.z)
       let moved = false
+      const behind = now!.behind, shut = tour?.on !== 1
+      if (behind && behind.isEnabled(false) !== shut) {
+        behind.setEnabled(shut)
+        refreshThings(scene)
+        moved = true
+      }
       for (let i = 0; i < burns.length; i++) {
         const on = !guard || placeBurns(guard, i, art.reduced)
         if (on === burns[i]) continue
@@ -132,7 +141,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         holdCrowd(art, guard.posts.length)
         for (let i = 0; i < guard.mates.length; i++) art.need(guard.mates[i].id)
       }
-      writeGuard(art, guard, dt)
+      writeGuard(art, guard, dt, tour)
       return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },
   }

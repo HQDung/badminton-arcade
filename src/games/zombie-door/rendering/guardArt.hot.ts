@@ -26,14 +26,14 @@ export type GuardArt = {
   pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
-  keep: Layer; 'keep hit': Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  route: Layer; 'keep hit': Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   // Where a first friend does well: arrows of the same green as the ring in hand.
   here: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
   was: Uint8Array; seenX: Float32Array; seenZ: Float32Array; walked: Float32Array; flying: Uint8Array
-  time: number; reduced: boolean; swung: number
+  time: number; reduced: boolean; swung: number; touring: boolean
   // Leaves, juice and sparks still in the air.
   alive: number
 }
@@ -338,9 +338,8 @@ function drawSigns(art: GuardArt, g: Guard) {
   if (g.phase !== 'calm' && g.phase !== 'wave') return
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
   const gx = otherGate.x, gz = otherGate.z, gy = otherGround(gx, gz)
-  const beat = 1 + Math.sin(t * (struck ? 16 : 2.4)) * (struck ? 0.22 : 0.05)
-  // Yellow is for whatever is to be held, red only for what is under attack: the gate as the lamps.
-  put(struck ? art['keep hit'] : art.keep, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (struck ? beat : 1))
+  // The gate is plain to see: only as one gets through is it ringed, in red.
+  if (struck) put(art['keep hit'], gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (1 + Math.sin(t * 16) * 0.22))
   for (let i = 0; i < g.areas.length; i++) {
     if (g.areas[i].hold <= 0) continue
     const { x, z } = areas[i].lamp, y = otherGround(x, z), hit = g.areas[i].hurt < 1.5, pulse = hit ? 1 + Math.sin(t * 16) * 0.07 : 1 + Math.sin(t * 2.4 + i) * 0.015
@@ -366,6 +365,40 @@ function drawSigns(art: GuardArt, g: Guard) {
   else if (hit >= 0) leadTo(art, g, art.mark, areas[hit].lamp.x, areas[hit].lamp.z, 5)
 }
 
+/** A map shown from above: chevrons that run along every way to the gate, painted from its far end on, and an arrow over the place the view is at. */
+export type Shown = { on: number; drawn: number; place: number }
+const between = 1.7
+/** Whether an earlier way runs along the same leg: ways that have met are drawn once. */
+function drawnBefore(w: number, i: number) {
+  const a = ways[w][i - 1], b = ways[w][i]
+  for (let k = 0; k < w; k++) for (let j = 1; j < ways[k].length; j++) {
+    const c = ways[k][j - 1], d = ways[k][j]
+    if (c.x === a.x && c.z === a.z && d.x === b.x && d.z === b.z) return true
+  }
+  return false
+}
+function drawTour(art: GuardArt, shown: Shown) {
+  const run = art.reduced ? 0 : (art.time * 2.2) % between
+  for (let w = 0; w < ways.length; w++) {
+    const way = ways[w]
+    let whole = 0
+    for (let i = 1; i < way.length; i++) whole += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z)
+    let gone = 0, next = run
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1], dx = way[i].x - a.x, dz = way[i].z - a.z, long = Math.hypot(dx, dz), again = drawnBefore(w, i)
+      for (; next < gone + long && next < whole * shown.drawn; next += between) {
+        if (again) continue
+        const k = (next - gone) / long, x = a.x + dx * k, z = a.z + dz * k
+        // Clear of the thing the view is at.
+        if (shown.place >= 0 && Math.hypot(x - areas[shown.place].lamp.x, z - areas[shown.place].lamp.z) < 2.3) continue
+        put(art.route, x, otherGround(x, z) + 0.12, z, Math.atan2(dx, dz), 0, 0, 1.25)
+      }
+      gone += long
+    }
+  }
+  if (shown.place >= 0) put(art.warn, areas[shown.place].lamp.x, 5.6 + (art.reduced ? 0 : Math.sin(art.time * 4) * 0.3), areas[shown.place].lamp.z, art.time * 1.5, 0, 0, 1.9)
+}
+
 /** Whether the lights of a place are on: they blink when its lamp is bitten, and flicker while somebody lights it again. */
 export function placeBurns(g: Guard, area: number, calm: boolean): boolean {
   const { hold, warm, hurt } = g.areas[area]
@@ -373,7 +406,7 @@ export function placeBurns(g: Guard, area: number, calm: boolean): boolean {
   return !calm && warm > 0 && Math.sin(warm * warm * 40) > 0.2
 }
 
-export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
+export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Shown | null = null) {
   for (let i = 0; i < art.all.length; i++) art.all[i].n = 0
   art.time += dt
   art.alive = 0
@@ -387,6 +420,14 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number) {
     drawLand(art, g)
     drawReady(art, g)
     drawSigns(art, g)
+    const touring = shown !== null && shown.on === 1
+    if (touring || art.touring) {
+      // Over every roof that stands above the ways. The lesson keeps the depth of groups 1 and 2, so it is the last one.
+      art.touring = touring
+      art.route.mesh.renderingGroupId = touring ? 3 : 0
+      art.warn.mesh.renderingGroupId = touring ? 3 : 0
+    }
+    if (touring) drawTour(art, shown)
     drawCarried(art, g)
     for (let i = 0; i < g.drops.length; i++) {
       const drop = g.drops[i]

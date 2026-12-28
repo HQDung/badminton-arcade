@@ -3021,9 +3021,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   useEffect(() => {
     if (phase === 'loading' || phase === 'failed') return
     controller.current?.setFriends(friends)
-    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length)
+    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length, fresh)
     controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
-  }, [phase, friends, doorSave])
+  }, [phase, friends, doorSave, fresh])
   useEffect(() => {
     if (phase !== 'loading' && phase !== 'failed') controller.current?.setBitten(bites.flatMap((bite) => bite.who))
   }, [phase, bites])

@@ -1,6 +1,6 @@
 import { putDown } from '../gameplay/guard'
 import { expect, it, vi } from 'vitest'
-import { bedSide, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
+import { areas, bedSide, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
 import { tourFor, lostFor } from './houseLook.hot'
@@ -281,7 +281,7 @@ it('tells which place is being bitten, and for how long', () => {
 it('tours a new map while everything waits, then gives the view back', () => {
   const { house, stand, views, last } = setUp()
   house.welcome()
-  expect([last().look, last().beat, last().toured, house.look.share]).toEqual([1, 1, false, 1])
+  expect([last().look, last().beat, last().toured, house.look.share]).toEqual([1, 1, false, 0])
   expect(house.act()).toBeNull()
   stand(otherX, -5, 0, tourFor - 0.3)
   expect(house.look.share).toBeLessThan(0.3)
@@ -305,21 +305,26 @@ it('the tour can be skipped, a loss cannot', () => {
   expect(last().look).toBe(2)
 })
 
-it('on every map the tour goes round what stands there, slowly, past a place to hold and up to the gate', () => {
+it('on every map the tour is one shot from above: the ways, then every place from left to right, then the gate', () => {
   for (const level of levels.filter(({ map }, i) => levels.findIndex((one) => one.map === map) === i)) {
-    const { house, stand } = setUp(level), { look } = house
+    const { house, stand } = setUp(level), { look } = house, seen: number[] = []
     house.welcome()
-    let x = look.eyeX, z = look.eyeZ
+    let x = look.eyeX, y = look.eyeY, z = look.eyeZ, high = 0, painted = 0
     for (let t = 0; t < tourFor - 0.1; t += 1 / 60) {
       stand(otherX, -5)
       if (!look.on) break
-      const inside = otherSolids.some((r) => look.eyeX > r.x0 && look.eyeX < r.x1 && look.eyeZ > r.z0 && look.eyeZ < r.z1)
-      expect(inside, `map ${level.map} at ${look.eyeX.toFixed(1)}, ${look.eyeZ.toFixed(1)}`).toBe(false)
-      expect(Math.hypot(look.eyeX - x, look.eyeZ - z) * 60, `map ${level.map}`).toBeLessThan(16)
-      x = look.eyeX
-      z = look.eyeZ
+      // No jump from one frame to the next, and never down among the walls.
+      expect(Math.hypot(look.eyeX - x, look.eyeY - y, look.eyeZ - z) * 60, `map ${level.map}`).toBeLessThan(75)
+      expect(look.eyeY).toBeGreaterThan(12)
+      ;[x, y, z] = [look.eyeX, look.eyeY, look.eyeZ]
+      high = Math.max(high, y)
+      painted = Math.max(painted, look.beat === 1 ? look.drawn : 0)
+      if (look.place >= 0 && seen.at(-1) !== look.place) seen.push(look.place)
     }
-    expect(z, `map ${level.map}`).toBeGreaterThan(-12)
+    expect([high, painted], `map ${level.map}`).toEqual([36, 1])
+    expect(seen, `map ${level.map}`).toHaveLength(areas.length)
+    expect(seen.map((i) => areas[i].lamp.x)).toEqual(areas.map(({ lamp }) => lamp.x).sort((a, b) => a - b))
+    expect(house.guard!.foes.some(({ on }) => on)).toBe(false)
   }
   useMap(1)
 })

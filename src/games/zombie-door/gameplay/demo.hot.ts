@@ -10,8 +10,8 @@ export type DemoStep = 1 | 2 | 3 | 4 | 5 | 6 | 7
 /** `t` counts the seconds of a step, `wait` those to the next zombie; `from` is how many had fallen as it began, `foe` whom to go for. */
 export type Demo = { step: DemoStep; t: number; wait: number; sent: number; from: number; stood: number; foe: number }
 
-/** One by one they step out of the door of the house, a few steps from the friends; the crowd comes through its hall. */
-const atDoor = 6, inHall = 5, tough = 40, longest = 24
+/** They come up the way a few steps before the friends, and the crowd from where they do. */
+const near = 4, tough = 40, longest = 24
 
 function send(g: Guard, d: Demo, hp: number, fromLeg: number, fast: boolean) {
   for (let i = 0; i < g.foes.length; i++) {
@@ -92,7 +92,7 @@ export function stepDemo(g: Guard, d: Demo, dt: number) {
   } else if (d.step === 3) {
     d.wait -= dt
     if (d.sent < 2 && d.wait <= 0) {
-      send(g, d, 3, atDoor, false)
+      send(g, d, 3, near, false)
       d.wait = 2.2
     }
     if (d.sent < 2 || out(g)) return
@@ -106,13 +106,13 @@ export function stepDemo(g: Guard, d: Demo, dt: number) {
   } else if (d.step === 6) {
     if (g.fallen > d.from) return toStep(g, d, 7)
     d.wait -= dt
-    if (d.wait <= 0 && !out(g)) send(g, d, 3, atDoor, false)
+    if (d.wait <= 0 && !out(g)) send(g, d, 3, near, false)
   } else if (d.step === 7) {
     // More than anybody could hold, and they run straight for the gate.
     g.hidden = 1
     d.wait -= dt
     if (d.wait <= 0) {
-      send(g, d, tough, inHall, d.sent % 3 === 1)
+      send(g, d, tough, near, d.sent % 3 === 1)
       d.wait = 0.45
     }
     if (d.t > longest) g.lamps = 0

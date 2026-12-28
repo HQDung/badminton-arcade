@@ -57,7 +57,7 @@ export function makeHouseGuard(on: HouseEvents) {
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
   let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false
   let demo: Demo | null = null
-  const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0 }
+  const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0, drawn: 0, place: -1 }
   const place = { x: 0, z: 0 }
   function tell(force = false) {
     const g = guard
@@ -84,7 +84,7 @@ export function makeHouseGuard(on: HouseEvents) {
     over = ended
     const needs = needsFriend(g)
     // In the lesson also for the second friend, and to the zombie that is to be beaten by hand.
-    g.hint = (needs || demo?.step === 4) && g.carrying ? demo ? goodSpot(g, 9) : goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
+    g.hint = (needs || demo?.step === 4) && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
     pullable = could
     told = now
     stood = count

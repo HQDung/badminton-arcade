@@ -218,16 +218,29 @@ const fights = (id: FighterId) => id !== 'sen' && id !== 'animal:trau'
 /** Before a level: nobody who fights stands yet, and there is light for one who does. */
 export const needsFriend = (g: Guard): boolean => g.phase === 'calm' && !g.rest && !g.posts.some(({ on, id }) => on && fights(id))
   && g.mates.some(({ id }) => fights(id) && (g.carrying === id || g.light >= prices[id]))
-/** Where a first friend does well: beside the way that is used first, a few steps before the gate. */
-export function goodSpot(g: Guard, from = 6): Point | null {
+/** How far before a lamp a friend holds the zombies off it, and how near a way runs to a lamp it passes. */
+const before = 4, passing = 6
+/** Where a first friend does well: beside the way that is used first, between the zombies and the last place to hold before the gate. */
+export function goodSpot(g: Guard): Point | null {
   const way = ways[g.level.ways[0]]
-  for (let i = way.length - 1, gone = 0; i > 0; i--) {
+  let lamp: Point | null = null, best = passing, left = -1
+  for (let i = way.length - 1; i > 0; i--) {
     const a = way[i], b = way[i - 1], long = Math.hypot(b.x - a.x, b.z - a.z)
-    for (let d = 0; d < long; d += 0.5) if (gone + d >= from) for (const side of [1.4, -1.4, 0]) {
-      const x = a.x + (b.x - a.x) * d / long + (b.z - a.z) / long * side, z = a.z + (b.z - a.z) * d / long - (b.x - a.x) / long * side
-      if (canStand(g, x, z)) return { x, z }
+    for (let d = 0; d < long; d += 0.5) {
+      const mx = a.x + (b.x - a.x) * d / long, mz = a.z + (b.z - a.z) * d / long
+      // Up the way to where it passes closest to a lamp, and from there on a few steps towards the zombies.
+      let off = Infinity
+      for (const { lamp: at } of areas) {
+        const to = Math.hypot(at.x - mx, at.z - mz)
+        if (lamp ? at === lamp : to < passing) { off = Math.min(off, to); if (!lamp) lamp = at }
+      }
+      if (lamp && off < best) { best = off; left = before } else left -= 0.5
+      if (!lamp || left > 0) continue
+      for (const side of [1.4, -1.4, 0]) {
+        const x = mx + (b.z - a.z) / long * side, z = mz - (b.x - a.x) / long * side
+        if (canStand(g, x, z)) return { x, z }
+      }
     }
-    gone += long
   }
   return null
 }

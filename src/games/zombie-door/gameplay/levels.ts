@@ -51,8 +51,8 @@ export const levels: readonly Level[] = [
   { id: 32, map: 9, ways: [0, 1, 2], light: 575, gap: 1.6, lotus: 6, waves: [{ size: 14, tough: 4, big: 2 }, { size: 18, tough: 5, bucket: 4, fast: 4 }, { size: 20, tough: 6, big: 3, fast: 6 }] },
 ]
 
-/** The lesson before the first level (demo.hot.ts), which sends its own zombies; it is on no map and keeps nothing. */
-export const demoLevel: Level = { id: 0, map: 1, ways: [0], light: 100, gap: 1, lotus: 5, waves: [{ size: 99, tough: 0 }] }
+/** The lesson before the first level (demo.hot.ts), which sends its own zombies; it has an empty map of its own and keeps nothing. */
+export const demoLevel: Level = { id: 0, map: 0, ways: [0], light: 100, gap: 1, lotus: 5, waves: [{ size: 99, tough: 0 }] }
 export const demoMates: readonly Mate[] = (['chuoi', 'duaHau', 'ot'] as const).map((id) => ({ id, hearts: 1, lent: true }))
 
 const lentFirst: readonly FighterId[] = ['chuoi', 'duaHau', 'ot']
