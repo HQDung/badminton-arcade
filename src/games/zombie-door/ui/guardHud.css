@@ -23,6 +23,11 @@
 .arcade .house-skip { position: absolute; z-index: 7; top: calc(var(--hud-top) + (var(--w-btn) - 44px) / 2); right: calc(var(--w-edge) + var(--w-btn) + 10px); display: flex; align-items: center; gap: 6px; width: auto; min-width: 0; height: 44px; margin: 0; padding: 0 16px; border: 0; border-radius: 22px; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 17px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
 .arcade .house-skip svg { width: 18px; height: 18px; fill: currentColor; }
 .arcade .house-skip:active { scale: .95; }
+/* In the lesson it stands in the row of the lamps, for the number of light is up there. */
+.arcade .house-top .house-skip { position: relative; top: auto; right: auto; grid-column: 3; justify-self: end; pointer-events: auto; }
+.arcade .house-lesson { top: var(--house-words); width: min(18em, calc(100% - 48px)); }
+.arcade .house-lesson .house-start { position: relative; top: auto; left: auto; translate: none; justify-content: center; margin: 14px auto 0; height: 48px; font-size: 18px; pointer-events: auto; }
+.arcade .house-why { margin: 0 0 32px; color: #fff; font: 700 19px/1.4 var(--w-font); text-align: left; }
 /* What to press next glows where it stands. */
 .arcade .house-start[data-focus]::before, .arcade .house-acts [data-focus]::before, .arcade .house-purse[data-focus]::before { content: ""; position: absolute; inset: -5px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 .arcade .house-sheet .house-tray button[data-focus] { position: relative; }

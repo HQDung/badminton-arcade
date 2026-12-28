@@ -496,7 +496,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     x = post.x
     z = post.z
   }
-  if (prey === -2) {
+  if (prey === -2 && !g.past) {
     near = lampSight
     const past = passes[foe.way]
     for (let k = 0; k < past.length; k++) {

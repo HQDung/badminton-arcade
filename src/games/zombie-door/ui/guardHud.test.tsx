@@ -12,9 +12,9 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, look: 0, beat: 0, toured: false, storm: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, look: 0, beat: 0, toured: false, storm: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -346,10 +346,12 @@ it('explains every sign and button on one page, and shows the map again when all
   const { steps, rings, does } = copyFor.vi.house.help
   expect([...host.querySelectorAll('.house-help li')].map((line) => line.textContent)).toEqual([...steps, ...rings, ...does])
   expect(host.querySelectorAll('.house-help svg')).toHaveLength(steps.length + rings.length + does.length)
-  await act(async () => one('[data-book]').click())
+  await act(async () => one('[data-tour]').click())
   expect(on.onTour).toHaveBeenCalledTimes(1)
+  await act(async () => one('[data-demo]').click())
+  expect(on.onDemo).toHaveBeenCalledTimes(1)
   await set({ phase: 'wave' })
-  expect(one('[data-book]')).toBeNull()
+  expect(host.querySelector('[data-tour], [data-demo]')).toBeNull()
 })
 
 it('leads to more light: the number can be pressed, glows when nobody can be paid for, and the page tells every way', async () => {
@@ -373,4 +375,40 @@ it('leads to more light: the number can be pressed, glows when nobody can be pai
   await act(async () => one('[data-book]').click())
   await act(async () => one('[data-way]').click())
   expect(on.onGo).toHaveBeenLastCalledWith('park', 'plant:sen')
+})
+
+it('teaches step by step: one line, one glowing button, and a way out at any time', async () => {
+  const { steps } = copyFor.vi.house.demo, fresh = { stars: [], posts: [] }
+  await show({ door: fresh })
+  const glows = async (more: Partial<GuardView>) => {
+    await set({ waves: 1, ...more })
+    expect(one('.house-say').textContent).toContain(steps[more.demo! - 1])
+    expect(host.querySelectorAll('.house-say')).toHaveLength(1)
+    expect(host.querySelector('[data-start], [data-open="levels"], .house-alarm, .house-waves, .house-left')).toBeNull()
+    expect(one('[data-skip]')).toBeTruthy()
+    return [...host.querySelectorAll<HTMLElement>('[data-focus]')].map((button) => button.dataset.open ?? button.dataset.act ?? Object.keys(button.dataset)[0])
+  }
+  expect(await glows({ demo: 1, needs: true })).toEqual(['friends'])
+  expect(await glows({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true, spot: true })).toEqual(['put'])
+  expect(await glows({ demo: 3, phase: 'wave' })).toEqual([])
+  expect(await glows({ demo: 4, phase: 'wave' })).toEqual(['friends'])
+  expect(await glows({ demo: 5, phase: 'wave', pullable: true })).toEqual(['next'])
+  // Every button in sight says what it is.
+  expect(host.querySelectorAll('.house-acts .house-tip')).toHaveLength(host.querySelectorAll('.house-acts button').length)
+  await act(async () => one('[data-next]').click())
+  expect(on.onNext).toHaveBeenCalledTimes(1)
+  expect(await glows({ demo: 6, phase: 'wave' })).toEqual(['swing'])
+  expect(await glows({ demo: 7, phase: 'wave' })).toEqual([])
+  await act(async () => one('[data-skip]').click())
+  expect(on.onReal).toHaveBeenCalledTimes(1)
+})
+
+it('ends the lesson on what losing means, what helps, and the way into the game', async () => {
+  const { why, tip } = copyFor.vi.house.demo
+  await show({ panel: 'demo' })
+  for (const line of [why, ...tip]) expect(host.textContent).toContain(line)
+  await act(async () => one('[data-again]').click())
+  expect(on.onDemo).toHaveBeenCalledTimes(1)
+  await act(async () => one('[data-real]').click())
+  expect(on.onReal).toHaveBeenCalledTimes(1)
 })

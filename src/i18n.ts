@@ -121,6 +121,23 @@ const en = {
     rescue: 'Follow the red arrows to the rescue!',
     tour: ['Zombies come from here', 'Keep them off the glowing places', 'And never let them through the gate'],
     skip: 'Skip',
+    demo: {
+      name: 'Practice', skip: 'Skip', next: 'Got it',
+      steps: [
+        'Pick a friend to stand guard',
+        'Carry it to the green ring and put it down',
+        'Watch: when zombies step into the ring, your friend fights',
+        'Zombies drop sun drops. Use them to place one more friend close by',
+        'These are the buttons you will use',
+        'Your turn: follow the arrows, get close and swing',
+        'Too many zombies! Watch how they get through the gate',
+      ],
+      lost: 'The zombies got through!',
+      why: 'Three through the gate and you lose. Then they bite people all over the city.',
+      tips: 'How to hold the gate',
+      tip: ['Place a few friends together, right beside the way', 'Use sun drops to add friends, even during a fight', 'See a red ring? Run there and swing'],
+      real: 'Play for real', again: 'Practice again', play: 'Practice step by step',
+    },
     more: {
       title: 'Get more sun drops', short: 'Get more here',
       beaten: (n: number) => `Beat a zombie: it drops ${n}, and they fly to you`,

@@ -17,7 +17,7 @@ const Ground = ({ hex, dome }: { hex: string; dome?: boolean }) => (
 const Lamp = () => <svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 27V12a9 9 0 0 1 18 0v15Z" fill="#ffcf7a" /></svg>
 const Play = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff" /></svg>
 
-export function GuardHelp({ text, onClose, onTour }: { text: Copy; onClose: () => void; /** Shows the map once more; missing while a wave is on. */ onTour?: () => void }) {
+export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClose: () => void; /** Plays the lesson again; missing while a wave is on. */ onDemo?: () => void; /** Shows the map once more; missing while a wave is on. */ onTour?: () => void }) {
   const copy = text.house.help
   const list = (title: string, lines: readonly string[], pictures: readonly ReactNode[], coral?: number) => (
     <section>
@@ -29,7 +29,10 @@ export function GuardHelp({ text, onClose, onTour }: { text: Copy; onClose: () =
   )
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={copy.title} closeLabel={text.house.close}
-      footer={onTour && <button type="button" data-book onClick={onTour}><Play />{copy.again}</button>}>
+      footer={(onDemo || onTour) && <>
+        {onDemo && <button type="button" className="primary" data-demo onClick={onDemo}>{text.house.demo.play}</button>}
+        {onTour && <button type="button" className="mode-secondary" data-tour onClick={onTour}>{copy.again}</button>}
+      </>}>
       {list(copy.play, copy.steps, [<Art kind="friends" />, <Ground hex="#9fe08a" />, <Play />], 2)}
       {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Lamp />, <Light />])}
       {list(copy.buttons, copy.does, [<Art kind="swing" />, <Art kind="lift" />, <Art kind="pull" />, <Art kind="table" />], 0)}
@@ -49,6 +52,26 @@ export function LightHelp({ text, onClose, onFind }: { text: Copy; onClose: () =
         <li><span><Ground hex="#ffd45c" dome /></span>{copy.held(heldLight)}</li>
         <li><span><Art kind="pull" /></span>{copy.pull}</li>
       </ul>
+    </Sheet>
+  )
+}
+
+/** The end of the lesson, which nobody can hold: what it means, what helps, and on to the game. */
+export function DemoEnd({ text, onReal, onAgain }: { text: Copy; onReal: () => void; onAgain: () => void }) {
+  const copy = text.house.demo
+  return (
+    <Sheet open onClose={onReal} className="house-sheet" title={copy.lost} closeLabel={text.house.close}
+      footer={<>
+        <button type="button" className="primary" data-real onClick={onReal}>{copy.real}</button>
+        <button type="button" className="mode-secondary" data-again onClick={onAgain}>{copy.again}</button>
+      </>}>
+      <p className="house-why">{copy.why}</p>
+      <section>
+        <h3>{copy.tips}</h3>
+        <ul className="house-help">
+          {copy.tip.map((line, i) => <li key={line}><span>{[<Art kind="friends" />, <Light />, <Ground hex="#ff5a47" dome />][i]}</span>{line}</li>)}
+        </ul>
+      </section>
     </Sheet>
   )
 }

@@ -3,7 +3,9 @@
 import type { FighterId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { stepDemo, toStep, type Demo, type DemoStep } from '../gameplay/demo.hot'
 import { stepGuard } from '../gameplay/guard.hot'
+import { demoLevel, demoMates } from '../gameplay/levels'
 import { actAt, hitNow, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 import { endLook, lostFor, startLook, stepLook, type Look } from './houseLook.hot'
 
@@ -22,6 +24,8 @@ export type GuardView = {
   needs: boolean
   /** Whoever is carried would land in the green ring. */
   spot: boolean
+  /** The step of the lesson, or 0 in a level. */
+  demo: 0 | DemoStep
   /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost. */
   look: Look['on']
   /** What the tour shows now (houseLook.hot.ts), and whether it has been seen to its end or skipped. */
@@ -45,7 +49,8 @@ export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0
+  let demo: Demo | null = null
   const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0 }
   const place = { x: 0, z: 0 }
   function tell(force = false) {
@@ -60,23 +65,27 @@ export function makeHouseGuard(on: HouseEvents) {
     const there = !!g.carrying && !!g.hint && Math.hypot(g.me.x - Math.sin(g.me.yaw) * armsLength - g.hint.x, g.me.z - Math.cos(g.me.yaw) * armsLength - g.hint.z) < 1.6
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && ended === over && !force) return
+    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && ended === over && !force) return
     hit = bitten
     spot = there
+    lesson = demo?.step ?? 0
     looked = look.on
     beat = look.beat
     over = ended
     const needs = needsFriend(g)
-    g.hint = needs && g.carrying ? goodSpot(g) : null
+    // In the lesson also for the second friend, and to the zombie that is to be beaten by hand.
+    g.hint = (needs || demo?.step === 4) && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
     pullable = could
     told = now
     stood = count
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), hit, needs, spot, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
+      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
+  /** What is put down in the lesson is gone with it. */
+  function saved(g: Guard) { if (!demo) on.kept(keep(g)) }
   function hear(g: Guard) {
     if (!g.news) return
     const flags = g.news
@@ -91,7 +100,7 @@ export function makeHouseGuard(on: HouseEvents) {
     setCut(on: boolean) { look.cut = on },
     /** The first visit to a map: shows the way they come, a place and the gate to hold. */
     welcome() {
-      if (!guard || !inside || guard.phase !== 'calm') return
+      if (!guard || !inside || guard.phase !== 'calm' || demo) return
       startLook(look, guard, 1)
       tell()
     },
@@ -102,11 +111,28 @@ export function makeHouseGuard(on: HouseEvents) {
       toured = true
       tell()
     },
+    /** The lesson, with friends of its own. Nothing of it is kept. */
+    demo(seed: number) {
+      endLook(look, guard)
+      toured = false
+      const me = guard?.level.map === demoLevel.map ? guard.me : undefined
+      guard = createGuard(demoLevel, demoMates, seed)
+      if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
+      demo = { step: 1, t: 0, wait: 0, sent: 0, from: 0, stood: 0, foe: -1 }
+      tell(true)
+    },
+    /** On from the step that is only read. */
+    next() {
+      if (!guard || demo?.step !== 5) return
+      toStep(guard, demo, 6)
+      tell()
+    },
     /** Lays a level out, quiet, with the friends where they were. */
     start(level: Level, mates: readonly Mate[], kept: readonly Kept[], seed: number) {
       // On another map one starts from its own first place.
       endLook(look, guard)
       toured = false
+      demo = null
       const me = guard?.level.map === level.map ? guard.me : undefined
       guard = createGuard(level, mates, seed, kept)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
@@ -126,7 +152,7 @@ export function makeHouseGuard(on: HouseEvents) {
     leave() {
       if (!inside) return
       // Walking off does not undo a loss.
-      if (guard?.phase === 'lost' && !over) {
+      if (guard?.phase === 'lost' && !over && !demo) {
         look.t = lostFor
         tell()
       }
@@ -135,7 +161,7 @@ export function makeHouseGuard(on: HouseEvents) {
       if (guard) {
         const stood = guard.posts.filter((p) => p.on).length
         callOff(guard)
-        if (guard.posts.filter((p) => p.on).length !== stood) on.kept(keep(guard))
+        if (guard.posts.filter((p) => p.on).length !== stood) saved(guard)
       }
       on.view(null)
     },
@@ -170,6 +196,7 @@ export function makeHouseGuard(on: HouseEvents) {
         me.yaw = walker.yaw
       }
       const down = me.down > 0
+      if (demo) stepDemo(g, demo, Math.min(dt, 0.1))
       stepGuard(g, dt)
       if (down && !me.down) {
         walker.x = me.x
@@ -195,8 +222,8 @@ export function makeHouseGuard(on: HouseEvents) {
       else if (what === 'pour') pour(g)
       else if (what === 'pad') floatPad(g)
       else if (what === 'kindle') kindle(g)
-      else if (what === 'lift') { if (lift(g, nearestPost(g))) on.kept(keep(g)) }
-      else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) on.kept(keep(g))
+      else if (what === 'lift') { if (lift(g, nearestPost(g))) saved(g) }
+      else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) saved(g)
       hear(g)
       tell()
       return what
@@ -204,7 +231,7 @@ export function makeHouseGuard(on: HouseEvents) {
     /** Sends the wave now, from wherever one stands, once somebody stands guard. */
     begin() {
       const g = guard
-      if (!g || !inside || paused || look.on || needsFriend(g)) return
+      if (!g || !inside || paused || look.on || demo || needsFriend(g)) return
       ring(g)
       hear(g)
       tell()
@@ -217,7 +244,7 @@ export function makeHouseGuard(on: HouseEvents) {
     canPick: (id: FighterId) => !!guard && canPick(guard, id),
     /** Takes away whoever stands beside one, and gives its light back. */
     pull() {
-      if (guard && inside && !paused && pull(guard, nearestPost(guard))) on.kept(keep(guard))
+      if (guard && inside && !paused && pull(guard, nearestPost(guard))) saved(guard)
       tell()
     },
     drop() {

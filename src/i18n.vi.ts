@@ -75,6 +75,23 @@ export const vi: Copy = {
     rescue: 'Chạy theo mũi tên đỏ để cứu!',
     tour: ['Zombie kéo tới từ đây', 'Đừng để chúng cắn chỗ có vòng sáng', 'Và đừng để chúng lọt qua cổng'],
     skip: 'Bỏ qua',
+    demo: {
+      name: 'Chơi thử', skip: 'Bỏ qua', next: 'Hiểu rồi',
+      steps: [
+        'Chọn một bạn để giữ cổng',
+        'Mang bạn tới vòng xanh rồi đặt xuống',
+        'Xem nhé: zombie vào vòng là bạn tự đánh',
+        'Zombie rơi giọt nắng. Dùng nó đặt thêm một bạn cạnh bên',
+        'Đây là các nút bạn sẽ dùng',
+        'Tới lượt bạn: chạy theo mũi tên, đứng sát zombie rồi vung vợt',
+        'Zombie tràn vào đông quá! Xem chúng qua cổng thế nào',
+      ],
+      lost: 'Zombie đã lọt qua cổng!',
+      why: 'Lọt ba con là thua, và chúng sẽ cắn mọi người trong thành phố.',
+      tips: 'Để giữ được cổng',
+      tip: ['Đặt vài bạn gần nhau, ngay cạnh đường zombie đi', 'Có giọt nắng là đặt thêm bạn, kể cả khi đang đánh', 'Thấy vòng đỏ thì chạy tới, vung vợt giúp'],
+      real: 'Bắt đầu chơi thật', again: 'Chơi thử lại', play: 'Chơi thử từng bước',
+    },
     more: {
       title: 'Kiếm thêm giọt nắng', short: 'Kiếm thêm ở đây',
       beaten: (n: number) => `Hạ một zombie: rơi ra ${n} giọt, tự bay về phía bạn`,

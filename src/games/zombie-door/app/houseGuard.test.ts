@@ -356,3 +356,82 @@ it('tells a loss even to whoever walks off while the camera is away', () => {
   house.leave()
   expect(views.slice(-2).map((view) => view?.phase ?? null)).toEqual(['lost', null])
 })
+
+/** Plays the lesson up to a step; `x`, `z` is where the first friend goes, the good spot unless given. */
+function learn(until: number, at?: { x: number; z: number }) {
+  const all = setUp(), { house, stand, last } = all
+  house.demo(1)
+  const put = (id: 'chuoi' | 'ot', to?: { x: number; z: number }) => {
+    house.pick(id)
+    stand(otherX, -3)
+    const { x, z } = to ?? house.guard!.hint!
+    stand(x, z + 1.35)
+    house.act()
+    stand(x, z + 1.35, 0, 0.1)
+  }
+  const wait = (step: number, most: number) => { for (let t = 0; t < most && last().demo !== step; t += 0.1) stand(otherX - 6, -4, 0, 0.1) }
+  if (until > 1) { house.pick('ot'); stand(otherX, -3) }
+  if (until > 2) put('ot', at)
+  if (until > 3) wait(4, 60)
+  if (until > 4) put('chuoi')
+  if (until > 5) { house.next(); stand(otherX, -3) }
+  return { ...all, wait }
+}
+
+it('the lesson: take, put, watch, put again, read, swing, and be overrun', () => {
+  for (const step of [1, 2, 3, 4, 5, 6]) expect(learn(step).last().demo, `step ${step}`).toBe(step)
+  const { house, stand, last, kept } = learn(6), g = house.guard!
+  // The friends look on: only the racket beats this one.
+  stand(otherX - 6, -4, 0, 6)
+  expect([last().demo, g.fallen]).toEqual([6, 2])
+  for (let t = 0; t < 40 && last().demo === 6; t += 1 / 60) {
+    const foe = g.hint
+    if (foe) stand(foe.x, foe.z + 1, 0)
+    else stand(otherX, -4)
+    house.act()
+  }
+  expect(last().demo).toBe(7)
+  expect(g.me.power).toBe(3)
+  // Nobody can hold this, and it does not take long to see.
+  let long = 0
+  for (; long < 40 && last().phase !== 'lost'; long += 0.1) stand(otherX - 6, -4, 0, 0.1)
+  expect(long).toBeGreaterThan(5)
+  expect(long).toBeLessThan(30)
+  expect([last().phase, last().look, last().demo]).toEqual(['lost', 2, 7])
+  // Nothing of it is kept, and the level after it is as it was.
+  expect(kept).not.toHaveBeenCalled()
+  house.start(levels[0], mates, [], 1)
+  expect([last().demo, last().level, last().light, last().placed]).toEqual([0, 1, levels[0].light, []])
+})
+
+it('nobody is stuck in the lesson: a friend put far from the way, or put away again', () => {
+  const far = learn(3, { x: otherX - 20, z: -8 })
+  far.wait(4, 70)
+  expect(far.last().demo).toBe(4)
+  expect(far.last().light).toBeGreaterThanOrEqual(75)
+  const { house, stand, last } = learn(2)
+  house.drop()
+  stand(otherX, -3)
+  expect(last().demo).toBe(1)
+})
+
+it('walking out of the lesson, even as it is lost, tells no loss and keeps nobody', () => {
+  const { house, views, kept } = learn(5)
+  house.guard!.lamps = 0
+  house.leave()
+  expect(views.at(-1)).toBeNull()
+  expect(views.some((view) => view?.phase === 'lost')).toBe(false)
+  expect(kept).not.toHaveBeenCalled()
+  expect(house.resume(1, mates)).toBe(false)
+})
+
+it('goes on when a friend is taken and put down between two frames', () => {
+  const { house, stand, last } = learn(1), g = house.guard!
+  g.me.x = otherX
+  g.me.z = -5
+  house.pick('ot')
+  house.act()
+  expect(last().placed).toEqual(['ot'])
+  stand(otherX, -3)
+  expect(last().demo).toBe(3)
+})

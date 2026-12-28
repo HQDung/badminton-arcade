@@ -171,6 +171,8 @@ const motionQuery = '(prefers-reduced-motion: reduce)'
 // Whether the gate to hold has been shown to a first visitor.
 /** The maps of the zombie game whose tour has been seen, by number. */
 const mapsShownKey = 'badminton-arcade.mapsShown'
+/** Set once the lesson before the first level has been played or skipped. */
+const demoSeenKey = 'badminton-arcade.zombieDemo'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 // (RACE_HINT_KEY is imported from ./games/wheelchair-race)
 type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
@@ -457,6 +459,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
   // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
   const [houseStore] = useState(makeHouseStore)
+  const demoSeen = useRef(readSetting(demoSeenKey) === '1')
   const mapsShown = useRef(new Set((readSetting(mapsShownKey) ?? '').split(',').filter(Boolean).map(Number)))
   const [overThere, setOverThere] = useState(false)
   const [housePanel, setHousePanel] = useState<HousePanel>(null)
@@ -2660,6 +2663,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     houseStore.set(view)
     setOverThere(view !== null)
     if (!view) return setHousePanel(null)
+    // The lesson: it earns, costs and bites nothing. Lost, as it is meant to be, it ends on a card.
+    if (view.demo) {
+      if (view.phase === 'lost' && before?.phase !== 'lost') {
+        controller.current?.stingerSound('fail')
+        setHousePanel('demo')
+      }
+      return
+    }
+    if (!demoSeen.current && !doorRef.current.stars.length && view.phase === 'calm') return controller.current?.guardDemo()
     // Every map is shown once, the first time one stands on it.
     const { map } = doorLevels.find(({ id }) => id === view.level) ?? doorLevels[0], shown = mapsShown.current
     if (!shown.has(map)) {
@@ -2682,6 +2694,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       // Whoever has walked out by now keeps the stars and is shown no card.
       if (houseStore.get()) setHousePanel('won')
     }, view.stars ? 900 : 0)
+  }
+
+  /** Out of the lesson and into the game. */
+  function leaveDemo() {
+    demoSeen.current = true
+    saveSetting(demoSeenKey, '1')
+    setHousePanel(null)
+    controller.current?.guardReal()
   }
 
   function doInHouse() {
@@ -3186,7 +3206,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onSkip={() => controller.current?.guardSkip()} onTour={() => controller.current?.guardWelcome()} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
+              onDo={doInHouse} onSkip={() => controller.current?.guardSkip()} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
         )}

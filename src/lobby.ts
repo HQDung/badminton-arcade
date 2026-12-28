@@ -382,6 +382,24 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     layMap()
   }
+  /** The lesson lies before the gate of the first map; the level that waits is laid out again after it. */
+  function layDemo() {
+    const lay = () => {
+      const far = Math.hypot(player.position.x - otherGate.x, player.position.z - otherGate.z) > 12
+      const moved = house.guard?.level.map !== 1
+      house.demo(Math.floor(Math.random() * 2 ** 31))
+      if (far || moved) {
+        stopWalking()
+        placePlayer({ x: otherGate.x, z: otherGate.z - 3 })
+        heading = cameraHeading = 0
+        snap = true
+      }
+      layMap()
+      dirty = true
+    }
+    if (!over || over.has(1)) return lay()
+    void over.raise(1, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
+  }
   /** Over there the racket is in the hand, unless the hands carry somebody. */
   function holdRacket(goku = athlete.goku()?.active === true) {
     const carries = !!house.guard?.carrying, inHand = overThere && !carries && !goku
@@ -2310,6 +2328,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardStart: () => house.begin(),
     /** Shows whoever is new to a map the way they come and the gate to hold. */
     guardWelcome: () => house.welcome(),
+    guardDemo: layDemo,
+    guardNext: () => house.next(),
+    /** From the lesson to the level that waits, with whoever stood there. */
+    guardReal() {
+      layLevel(houseLevel)
+      dirty = true
+      frame()
+    },
     guardSkip() {
       house.skip()
       // The view comes home at once, not with the next step.

@@ -148,6 +148,8 @@ export type Guard = {
   order: number[]; sides: number[]
   // Pits, walls and paper doubles; seconds friends rest twice as fast, and are not seen; .
   traps: Trap[]; cheer: number; hidden: number
+  // In the lesson they walk past the lamps, straight to the friends.
+  past: boolean
   // What a wave called off goes back to.
   before: { lamps: number; worth: number }
 }
@@ -185,7 +187,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
-    traps: many(12, newTrap), cheer: 0, hidden: 0,
+    traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
     news: 0, struck: 9, through: -1, hint: null, blown: 0, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) {
