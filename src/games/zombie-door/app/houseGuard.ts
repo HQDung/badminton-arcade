@@ -1,8 +1,9 @@
 // Guarding the house while one walks about in it: takes the walker's place each frame,
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
-import { settleOver } from '../../../otherSide'
+import { otherGate, settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import type { Lit } from '../rendering/lessonLight.hot'
 import { stepDemo, toStep, type Demo, type DemoStep } from '../gameplay/demo.hot'
 import { stepGuard } from '../gameplay/guard.hot'
 import { demoLevel, demoMates } from '../gameplay/levels'
@@ -26,6 +27,8 @@ export type GuardView = {
   spot: boolean
   /** The step of the lesson, or 0 in a level. */
   demo: 0 | DemoStep
+  /** Some steps in from the gate: where the lesson begins, for whoever has just come in should look around first. */
+  yard: boolean
   /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost. */
   look: Look['on']
   /** What the tour shows now (houseLook.hot.ts), and whether it has been seen to its end or skipped. */
@@ -46,10 +49,13 @@ export type HouseEvents = {
 }
 export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book', 'pour', 'pad', 'kindle']
 
+/** Metres in from the gate where the lesson begins: the camera, five and a half behind, is through the arch by then as well. */
+const yardFrom = 5.8
+
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false
   let demo: Demo | null = null
   const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0 }
   const place = { x: 0, z: 0 }
@@ -62,25 +68,29 @@ export function makeHouseGuard(on: HouseEvents) {
     const count = standing(g)
     const could = !g.carrying && !g.me.down && (g.phase === 'calm' || g.phase === 'wave') && nearestPost(g) >= 0
     const bitten = hitNow(g)
-    const there = !!g.carrying && !!g.hint && Math.hypot(g.me.x - Math.sin(g.me.yaw) * armsLength - g.hint.x, g.me.z - Math.cos(g.me.yaw) * armsLength - g.hint.z) < 1.6
+    const deep = g.me.z < otherGate.z - yardFrom
+    // Within reach of the racket, in the step of the lesson that is about it.
+    const beside = demo?.step === 6 && !!g.hint && Math.hypot(g.me.x - g.hint.x, g.me.z - g.hint.z) < 1.55
+    const there = beside || !!g.carrying && !!g.hint && Math.hypot(g.me.x - Math.sin(g.me.yaw) * armsLength - g.hint.x, g.me.z - Math.cos(g.me.yaw) * armsLength - g.hint.z) < 1.6
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && ended === over && !force) return
+    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && ended === over && !force) return
     hit = bitten
     spot = there
+    yard = deep
     lesson = demo?.step ?? 0
     looked = look.on
     beat = look.beat
     over = ended
     const needs = needsFriend(g)
     // In the lesson also for the second friend, and to the zombie that is to be beaten by hand.
-    g.hint = (needs || demo?.step === 4) && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
+    g.hint = (needs || demo?.step === 4) && g.carrying ? demo ? goodSpot(g, 9) : goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
     pullable = could
     told = now
     stood = count
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
+      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
@@ -121,20 +131,30 @@ export function makeHouseGuard(on: HouseEvents) {
       demo = { step: 1, t: 0, wait: 0, sent: 0, from: 0, stood: 0, foe: -1 }
       tell(true)
     },
-    /** What this step of the lesson lights up out there, from `a` to `b`: 0 nothing, 1 just whoever acts, 2 the way to the green ring,
-     *  3 the way to a zombie. Asked every frame. */
-    sight(a: { x: number; z: number }, b: { x: number; z: number }): 0 | 1 | 2 | 3 {
-      if (!guard || !inside || !demo || look.on) return 0
-      const { step, foe } = demo, { me, posts, foes, hint } = guard, carries = guard.carrying !== null
-      if (step !== 3 && step !== 6 && !(carries && !(spot && room))) return 0
-      let from: { x: number; z: number } = me
-      if (step === 3) for (const post of posts) if (post.on) from = post
-      const to = carries ? hint : foe >= 0 && foes[foe].on ? foes[foe] : null
-      a.x = from.x
-      a.z = from.z
-      b.x = (to ?? from).x
-      b.z = (to ?? from).z
-      return !to ? 1 : carries ? 2 : 3
+    /** What the lamp of the lesson falls on out there, always one thing at a time: `at` is where. Asked every frame. */
+    sight(at: { x: number; z: number }): Lit {
+      if (!guard || !inside || !demo || look.on) return 'none'
+      const { step } = demo, { posts, foes, hint, carrying } = guard
+      let on: { x: number; z: number } | null = null, lit: Lit = 'night'
+      if (carrying !== null) {
+        // Over the ring it only grows softer beside the button, and goes out when the friend is put down.
+        on = hint
+        lit = spot && room ? 'set' : 'ring'
+      } else if (step === 3) {
+        for (const post of posts) if (post.on) on = post
+        lit = 'friend'
+      } else if (step === 6) {
+        on = hint
+        lit = 'foe'
+      } else if (step === 7) {
+        // Whoever is ahead of the crowd.
+        for (const foe of foes) if (foe.on && (!on || foe.z > on.z)) on = foe
+        lit = 'crowd'
+      }
+      if (!on) return 'night'
+      at.x = on.x
+      at.z = on.z
+      return lit
     },
     /** On from the step that is only read. */
     next() {
@@ -160,8 +180,10 @@ export function makeHouseGuard(on: HouseEvents) {
       for (const post of guard.posts) post.hearts = mates.find(({ id }) => id === post.id)?.hearts ?? post.hearts
       return true
     },
-    enter() {
+    /** `at` is where one comes in, known before anything is told. */
+    enter(at?: { x: number; z: number }) {
       inside = true
+      if (guard && at && !guard.me.down) Object.assign(guard.me, { x: at.x, z: at.z })
       tell(true)
     },
     leave() {

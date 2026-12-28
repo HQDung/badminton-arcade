@@ -15,7 +15,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, look: 0, beat: 0, toured: false, storm: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, yard: true, look: 0, beat: 0, toured: false, storm: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -28,7 +28,7 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const show = (more: Partial<GuardHudProps> = {}) => act(async () => root.render(
-  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
+  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud fresh={false} panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
 ))
 const set = (more: Partial<GuardView>) => act(async () => store.set({ ...calm, ...more }))
 const one = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!
@@ -388,18 +388,20 @@ it('teaches step by step in the dark: one line, only the thing to do is lit, and
     expect(host.querySelectorAll('.house-say')).toHaveLength(1)
     expect(host.querySelector('[data-start], [data-open="levels"], .house-tip, .house-alarm, .house-waves, .house-left')).toBeNull()
     expect(one('[data-skip]')).toBeTruthy()
-    const { lit, world } = sceneOf({ ...calm, ...more }, 0)
-    for (const it of lit) if (it !== '.virtual-joystick') expect(host.querySelectorAll(it), it).toHaveLength(1)
-    return [...lit, ...world ? ['world'] : []]
+    const { lit } = sceneOf({ ...calm, ...more }, 0)
+    if (lit && lit !== '.virtual-joystick') expect(host.querySelectorAll(lit), lit).toHaveLength(1)
+    // One light: nothing else glows beside it, and all the rest stays shut in every step.
+    expect(host.querySelector('[data-focus]')).toBeNull()
+    expect(host.querySelector('.house-dark')).toBeTruthy()
+    return lit
   }
-  expect(await scene({ demo: 1, needs: true }, 'take')).toEqual(['[data-open="friends"]'])
-  expect(host.querySelector('.house-dark')).toBeTruthy()
-  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true }, 'carry')).toEqual(['.virtual-joystick', 'world'])
-  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true, spot: true }, 'put')).toEqual(['#house-act'])
-  expect(await scene({ demo: 3, phase: 'wave' }, 'watch')).toEqual(['world'])
-  expect(await scene({ demo: 4, phase: 'wave' }, 'more')).toEqual(['[data-open="friends"]'])
+  expect(await scene({ demo: 1, needs: true }, 'take')).toBe('[data-open="friends"]')
+  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true }, 'carry')).toBe('.virtual-joystick')
+  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true, spot: true }, 'put')).toBe('#house-act')
+  expect(await scene({ demo: 3, phase: 'wave' }, 'watch')).toBeUndefined()
+  expect(await scene({ demo: 4, phase: 'wave' }, 'more')).toBe('[data-open="friends"]')
   // One thing after another is read, and nothing of it is pressed.
-  expect(await scene({ demo: 5, phase: 'wave', pullable: true }, 'light')).toEqual(['.house-purse'])
+  expect(await scene({ demo: 5, phase: 'wave', pullable: true }, 'light')).toBe('.house-purse')
   for (const line of ['back', 'lamps'] as const) {
     expect(one('.house-dark').hasAttribute('data-read')).toBe(true)
     await act(async () => one('[data-next]').click())
@@ -408,10 +410,9 @@ it('teaches step by step in the dark: one line, only the thing to do is lit, and
   expect(on.onNext).not.toHaveBeenCalled()
   await act(async () => one('[data-next]').click())
   expect(on.onNext).toHaveBeenCalledTimes(1)
-  expect(await scene({ demo: 6, phase: 'wave' }, 'swing')).toEqual(['.virtual-joystick', '#house-act', 'world'])
-  // The end is watched in full light.
-  expect(await scene({ demo: 7, phase: 'wave' }, 'crowd')).toEqual([])
-  expect(host.querySelector('.house-dark')).toBeNull()
+  expect(await scene({ demo: 6, phase: 'wave' }, 'near')).toBe('.virtual-joystick')
+  expect(await scene({ demo: 6, phase: 'wave', spot: true }, 'swing')).toBe('#house-act')
+  expect(await scene({ demo: 7, phase: 'wave' }, 'crowd')).toBeUndefined()
   await act(async () => one('[data-skip]').click())
   expect(on.onReal).toHaveBeenCalledTimes(1)
 })
@@ -425,12 +426,11 @@ it('only the friend that glows can be taken in the lesson', async () => {
   expect(document.querySelector('[data-book]')).toBeNull()
 })
 
-it('ends the lesson on what losing means, what helps, and the way into the game', async () => {
-  const { why, tip } = copyFor.vi.house.demo
-  await show({ panel: 'demo' })
-  for (const line of [why, ...tip]) expect(host.textContent).toContain(line)
-  await act(async () => one('[data-again]').click())
-  expect(on.onDemo).toHaveBeenCalledTimes(1)
-  await act(async () => one('[data-real]').click())
-  expect(on.onReal).toHaveBeenCalledTimes(1)
+it('lets a newcomer walk in before anything asks for attention', async () => {
+  await show({ fresh: true, door: { stars: [], posts: [] } })
+  await set({ needs: true })
+  expect(host.querySelector('button')).toBeNull()
+  expect(host.textContent).toBe(copyFor.vi.house.demo.walk)
+  await set({ demo: 1, needs: true })
+  expect(one('[data-skip]')).toBeTruthy()
 })

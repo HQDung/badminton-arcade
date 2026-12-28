@@ -24,6 +24,7 @@ import { drop, createGuard, pick, pour, putDown, ring, type Guard } from '../gam
 import { stepGuard } from '../gameplay/guard.hot'
 import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
+import type { Lit } from './lessonLight.hot'
 import { raiseOtherStage, type OtherStage } from './otherStage'
 
 let scene: Scene, camera: FreeCamera, stage: OtherStage, effect: ReturnType<typeof makeSeeThrough>, before: number
@@ -269,21 +270,38 @@ it('rings and domes every place to hold, turns red the one under attack, and cle
   expect(scene.meshes.some((mesh) => mesh.name === 'guard beam' || mesh.name.includes('shield'))).toBe(false)
 })
 
-it('the lesson: the night closes in, lamps fall on whom it is about, and all of it is undone', () => {
-  const walker = new TransformNode('walker', scene), body = new Mesh('body', scene), me = { x: 401, z: -3 }, there = { x: 398.6, z: -6.6 }
+it('the lesson: one night, one lamp on one thing at a time, and all of it is undone', () => {
+  const walker = new TransformNode('walker', scene), body = new Mesh('body', scene), at = { x: 398.6, z: -6.6 }
   body.parent = walker
   const named = (name: string) => scene.getMeshByName(name)!
-  for (let t = 0; t < 1; t += 0.1) stage.teach(2, me, there, walker, 0.1)
-  expect(named('lesson dark').isEnabled(false)).toBe(true)
-  expect([named('lesson pool warm').position.x, named('lesson pool green').position.z].map((v) => +v.toFixed(2))).toEqual([401, -6.6])
-  expect(named('lesson pool foe').isEnabled(false)).toBe(false)
+  const teach = (lit: Lit) => { for (let t = 0; t < 1; t += 0.1) stage.teach(lit, at, walker, 0.1) }
+  const lit = () => scene.meshes.filter((mesh) => mesh.name.startsWith('lesson pool') && mesh.isEnabled(false)).map(({ name }) => name)
+  teach('ring')
+  const night = named('lesson dark').visibility
+  expect(night).toBeGreaterThan(0.5)
+  expect(lit()).toEqual(['lesson pool green'])
+  expect(+named('lesson pool green').position.z.toFixed(2)).toBe(-6.6)
   // Whoever it is about comes after the dark; the marks of other places stay in it.
   expect(body.renderingGroupId).toBeGreaterThan(named('lesson dark').renderingGroupId)
   expect(named('guard here').renderingGroupId).toBe(body.renderingGroupId)
   expect(named('guard beacon').renderingGroupId).toBe(0)
-  for (let t = 0; t < 1; t += 0.1) stage.teach(0, me, there, walker, 0.1)
+  const bright = named('lesson pool green').visibility
+  teach('set')
+  expect(lit()).toEqual(['lesson pool green'])
+  expect(named('lesson pool green').visibility).toBeLessThan(bright)
+  expect(named('lesson pool green').visibility).toBeGreaterThan(0.4)
+  expect(body.renderingGroupId).toBeGreaterThan(0)
+  for (const [step, who, steered] of [['night', [], false], ['friend', ['guard ot plant', 'guard zombie body'], false], ['foe', ['guard zombie body'], true], ['crowd', ['guard zombie body'], false]] as const) {
+    teach(step)
+    // As dark in every step, or the screen would flicker.
+    expect(named('lesson dark').visibility, step).toBe(night)
+    expect(lit(), step).toHaveLength(step === 'night' ? 0 : 1)
+    expect(['guard ot plant', 'guard zombie body'].filter((name) => named(name).renderingGroupId > 0), step).toEqual(who)
+    expect(body.renderingGroupId > 0, step).toBe(steered)
+  }
+  teach('none')
   expect(scene.meshes.filter(({ name, renderingGroupId }) => renderingGroupId && !name.startsWith('lesson')).map(({ name }) => name)).toEqual([])
   expect(scene.meshes.filter((mesh) => mesh.name.startsWith('lesson') && mesh.isEnabled(false))).toEqual([])
-  expect(stage.teach(0, me, there, walker, 0.1)).toBe(false)
+  expect(stage.teach('none', at, walker, 0.1)).toBe(false)
   walker.dispose()
 })

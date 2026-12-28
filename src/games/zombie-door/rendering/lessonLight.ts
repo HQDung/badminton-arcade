@@ -1,5 +1,5 @@
-// The light of the lesson, in the world itself: the night closes in, and a lamp from above falls on
-// the walker and another on what they are to go to. Whoever the step is about is drawn after the
+// The light of the lesson, in the world itself: the night closes in, and one lamp from above falls
+// on the one thing the step is about. Whoever that is is drawn after the
 // dark, in the full light they always have; nothing about their own look changes.
 import { Constants } from '@babylonjs/core/Engines/constants'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
@@ -62,16 +62,17 @@ export function makeLessonLight(scene: Scene, geometry: Geometry, root: Transfor
   dark.mesh.position.z = -1
   // Whatever stands before somebody still hides them.
   for (const group of [darkGroup, litGroup]) scene.setRenderingAutoClearDepthStencil(group, false)
-  const walkers = new Set<AbstractMesh>()
+  const walkers = new Set<AbstractMesh>(), marks = scenery.map((name) => art[name].mesh)
   const light: LessonLight = {
-    dark: dark.mesh, me: lamp('warm', '#ffe2a0'), ring: lamp('green', '#b4f58c'), foe: lamp('foe', '#ffc98f'), share: 0,
-    lift(up, walker) {
-      const group = up ? litGroup : 0
-      if (up) for (const mesh of walker.getChildMeshes()) if (!/shadow|contact/.test(mesh.name)) walkers.add(mesh)
-      for (const mesh of walkers) mesh.renderingGroupId = group
-      for (const { mesh } of art.all) if (!scenery.some((name) => art[name].mesh === mesh)) mesh.renderingGroupId = group
-      if (!up) walkers.clear()
-      dark.mesh.parent = up ? scene.activeCamera : root
+    dark: dark.mesh, green: lamp('green', '#b4f58c'), warm: lamp('warm', '#ffe2a0'), share: 0, lit: 'none',
+    lift(lit, walker) {
+      const ring = lit === 'ring' || lit === 'set', fight = lit === 'friend' || lit === 'foe' || lit === 'crowd', steered = ring || lit === 'foe'
+      if (steered) for (const mesh of walker.getChildMeshes()) if (!/shadow|contact/.test(mesh.name)) walkers.add(mesh)
+      for (const mesh of walkers) mesh.renderingGroupId = steered ? litGroup : 0
+      // Friends look on from the dark unless it is they who are watched.
+      const friends = new Set(Object.values(art.plants).flatMap((one) => one ? [one.plant, one.fruit, one.eyes] : []).flatMap((part) => part ? [part.mesh] : []))
+      for (const { mesh } of art.all) mesh.renderingGroupId = !marks.includes(mesh) && (friends.has(mesh) ? lit === 'friend' : fight || ring) ? litGroup : 0
+      dark.mesh.parent = lit === 'none' ? dark.mesh.parent : scene.activeCamera
     },
   }
   return light

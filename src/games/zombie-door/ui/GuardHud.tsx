@@ -16,12 +16,12 @@ import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
 import { Art, Hearts, Light, Stars } from './houseArt'
-import { DemoEnd, GuardHelp, LightHelp } from './GuardHelp'
+import { GuardHelp, LightHelp } from './GuardHelp'
 import { Lesson } from './Lesson'
 import { LevelMap } from './LevelMap'
 import './guardHud.css'
 
-export type HousePanel = 'friends' | 'levels' | 'won' | 'help' | 'light' | 'demo' | null
+export type HousePanel = 'friends' | 'levels' | 'won' | 'help' | 'light' | null
 export type HouseWon = { stars: 0 | 1 | 2 | 3; xu: number; first: boolean; /** The level, when the map shows the way on from it. */ walk: number | null }
 export type GuardHudProps = {
   text: Copy
@@ -30,6 +30,8 @@ export type GuardHudProps = {
   store: HouseStore
   /** False while a trip or somebody else's sheet owns the screen. */
   hud: boolean
+  /** Has never played: the lesson begins a few steps further in, and until then nothing else asks for attention. */
+  fresh: boolean
   panel: HousePanel
   door: DoorSave
   won: HouseWon | null
@@ -53,14 +55,15 @@ export type GuardHudProps = {
   onPark: () => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
   const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), map = (levels.find(({ id }) => id === view.level) ?? levels[0]).map
   const close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
   return (
     <>
-      {hud && !panel && <>
+      {hud && !panel && fresh && !view.demo && <p className="house-say" role="status">{copy.demo.walk}</p>}
+      {hud && !panel && (!fresh || view.demo > 0) && <>
         {!view.look && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
         {view.look === 1 && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<Skip /></button>}
         {view.demo > 0 && !view.look && <Lesson view={view} text={text} onNext={onNext} onSkip={onReal} />}
@@ -85,7 +88,6 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
       )}
       {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} onGo={onGo} />}
       {panel === 'help' && <GuardHelp text={text} onClose={close} onTour={view.phase === 'calm' && !view.rest ? () => { close(); onTour() } : undefined} onDemo={view.phase === 'calm' && !view.rest ? onDemo : undefined} />}
-      {panel === 'demo' && <DemoEnd text={text} onReal={onReal} onAgain={onDemo} />}
       {panel === 'won' && won && (
         <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
           footer={<>
@@ -105,9 +107,9 @@ type Focus = 'friends' | 'act' | 'start' | null
 const fights = (id: FighterId) => id !== 'sen' && id !== 'animal:trau'
 function focusOf(view: GuardView, learning: boolean): Focus {
   if (view.look || view.down) return null
-  if (view.demo === 6) return view.act === 'swing' ? 'act' : null
-  if (view.demo > 4 || view.demo === 3) return null
-  if (view.needs || view.demo === 4) return !view.carrying ? 'friends' : view.act === 'put' && view.room && view.spot ? 'act' : null
+  // The lesson lights its one button itself.
+  if (view.demo) return null
+  if (view.needs) return !view.carrying ? 'friends' : view.act === 'put' && view.room && view.spot ? 'act' : null
   if (!learning) return null
   if (view.phase === 'wave') return view.wave === 0 && view.act === 'swing' ? 'act' : null
   return view.phase === 'calm' && !view.rest && !view.carrying ? 'start' : null

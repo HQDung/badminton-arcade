@@ -459,20 +459,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
   // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
   const [houseStore] = useState(makeHouseStore)
-  const demoSeen = useRef(readSetting(demoSeenKey) === '1')
+  // From the lesson into the game: the map is toured then, seen before or not.
+  const tourNext = useRef(false)
+  const [demoSeen, setDemoSeen] = useState(() => readSetting(demoSeenKey) === '1')
   const mapsShown = useRef(new Set((readSetting(mapsShownKey) ?? '').split(',').filter(Boolean).map(Number)))
   const [overThere, setOverThere] = useState(false)
   const [housePanel, setHousePanel] = useState<HousePanel>(null)
   const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
-  const raidRef = useRef<'film' | 'guide' | null>(null)
+  const raidRef = useRef<'film' | 'guide' | 'trial film' | 'trial' | null>(null)
   const [bites, setBites] = useState(() => readBites(readSetting(biteStorageKey), cityFolk))
   const bitesRef = useRef(bites)
-  const [raid, setRaid] = useState<'film' | 'guide' | null>(null)
+  const [raid, setRaid] = useState<'film' | 'guide' | 'trial film' | 'trial' | null>(null)
   raidRef.current = raid
   const [nearBitten, setNearBitten] = useState(false)
   const [parkSpot, setParkSpot] = useState<ParkSpot | null>(null)
   const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
   const doorRef = useRef(doorSave)
+  // Has never held a level nor seen the lesson: it begins a few steps in from the gate.
+  const fresh = !demoSeen && !doorSave.stars.length, freshRef = useRef(fresh)
   const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0), chapterOf(doorSave.stars)))
   const friendsRef = useRef(friends)
   // The chặng that has just opened, until its news is closed.
@@ -2657,6 +2661,25 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
   }
 
+  /** The lesson is lost, as it is meant to be: the very same film, but nobody stays bitten. */
+  function loseLesson() {
+    const next = flood(bitesRef.current, 1, cityFolk, Math.random).at(-1)!.who, ill = bitesRef.current.flatMap((bite) => bite.who)
+    knowDemo()
+    controller.current?.stingerSound('fail')
+    controller.current?.leaveHouse()
+    setRaid('trial film')
+    controller.current?.playFlood(next, () => {
+      controller.current?.setBitten(ill)
+      setRaid((now) => now && 'trial')
+    }, ill)
+  }
+
+  function knowDemo() {
+    saveSetting(demoSeenKey, '1')
+    freshRef.current = false
+    setDemoSeen(true)
+  }
+
   /** The rules spoke: the HUD hears of it at once, the app only when the player comes, goes, wins or loses. */
   function followHouse(view: GuardView | null) {
     const before = houseStore.get()
@@ -2666,14 +2689,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // The lesson: it earns, costs and bites nothing. Lost, as it is meant to be, it ends on a card.
     if (view.demo) {
       if (view.phase === 'lost' && before?.phase !== 'lost') {
-        controller.current?.stingerSound('fail')
-        setHousePanel('demo')
+        window.setTimeout(loseLesson, 0)
       }
       return
     }
-    if (!demoSeen.current && !doorRef.current.stars.length && view.phase === 'calm') return controller.current?.guardDemo()
+    if (freshRef.current) {
+      if (view.yard && view.phase === 'calm') controller.current?.guardDemo()
+      return
+    }
     // Every map is shown once, the first time one stands on it.
     const { map } = doorLevels.find(({ id }) => id === view.level) ?? doorLevels[0], shown = mapsShown.current
+    if (tourNext.current && view.phase === 'calm') {
+      tourNext.current = false
+      shown.delete(map)
+    }
     if (!shown.has(map)) {
       if (view.toured) {
         shown.add(map)
@@ -2698,8 +2727,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   /** Out of the lesson and into the game. */
   function leaveDemo() {
-    demoSeen.current = true
-    saveSetting(demoSeenKey, '1')
+    knowDemo()
+    tourNext.current = true
     setHousePanel(null)
     controller.current?.guardReal()
   }
@@ -3205,7 +3234,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
-            {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
+            {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
               onDo={doInHouse} onSkip={() => controller.current?.guardSkip()} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
@@ -3601,8 +3630,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
-          {(Raid) => <Raid text={text} film={raid === 'film'} onGo={() => setRaid(null)}
-            onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
+          {(Raid) => <Raid text={text} film={raid === 'film' || raid === 'trial film'} trial={raid === 'trial film' || raid === 'trial'}
+            onGo={() => { setRaid(null); tourNext.current = raid === 'trial'; if (raid === 'trial' && !controller.current?.enterHouse(currentLevel(doorRef.current))) goToPlace('gate') }}
+            onAgain={() => { setRaid(null); if (raid === 'trial') { if (controller.current?.enterHouse(1)) controller.current.guardDemo(); else goToPlace('gate'); return } if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}
       {chapterNews && housePanel === null && (

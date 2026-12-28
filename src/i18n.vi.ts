@@ -77,6 +77,8 @@ export const vi: Copy = {
     skip: 'Bỏ qua',
     demo: {
       name: 'Chơi thử', skip: 'Bỏ qua', next: 'Hiểu rồi',
+      walk: 'Đi vào sân nào',
+      film: { now: 'Chơi thử nên chưa ai bị cắn', real: ['Chơi thật thì chúng cắn ', 'THẬT'] },
       steps: {
         take: 'Chạm để chọn bạn giữ cổng',
         carry: 'Mang bạn tới vòng xanh',
@@ -86,7 +88,8 @@ export const vi: Copy = {
         light: 'Giọt nắng: dùng để đặt bạn',
         back: 'Cất bạn, lấy lại giọt nắng',
         lamps: 'Ba đèn của cổng. Tắt hết là thua',
-        swing: 'Tới lượt bạn: lại gần, vung vợt!',
+        near: 'Tới lượt bạn: chạy lại gần zombie',
+        swing: 'Vung vợt!',
         crowd: 'Đông quá! Xem chúng qua cổng',
       },
       lost: 'Zombie đã lọt qua cổng!',

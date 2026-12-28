@@ -123,6 +123,8 @@ const en = {
     skip: 'Skip',
     demo: {
       name: 'Practice', skip: 'Skip', next: 'Got it',
+      walk: 'Walk on into the yard',
+      film: { now: 'Just practice: nobody is bitten yet', real: ['In the real game they bite for ', 'REAL'] },
       steps: {
         take: 'Tap to pick a friend',
         carry: 'Carry it to the green ring',
@@ -132,7 +134,8 @@ const en = {
         light: 'Sun drops pay for friends',
         back: 'Take a friend away, get drops back',
         lamps: 'Three gate lamps. All out, you lose',
-        swing: 'Your turn: get close and swing!',
+        near: 'Your turn: run up to the zombie',
+        swing: 'Swing!',
         crowd: 'Too many! Watch them get through',
       },
       lost: 'The zombies got through!',

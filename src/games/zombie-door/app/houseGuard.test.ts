@@ -439,22 +439,40 @@ it('goes on when a friend is taken and put down between two frames', () => {
   expect(last().demo).toBe(3)
 })
 
-it('says what to light: the way to the ring, then the friend and who comes, and nothing while a button is the thing', () => {
-  const a = { x: 0, z: 0 }, b = { x: 0, z: 0 }
-  expect(learn(1).house.sight(a, b)).toBe(0)
-  const carrying = learn(2)
-  expect(carrying.house.sight(a, b)).toBe(2)
-  const ring = { ...carrying.house.guard!.hint! }
-  expect(b).toEqual(ring)
+it('one lamp: on the ring, then the friend, then the zombie, and none while a button is the thing', () => {
+  const at = { x: 0, z: 0 }
+  expect(learn(1).house.sight(at)).toBe('night')
+  const carrying = learn(2), ring = { ...carrying.house.guard!.hint! }
+  expect([carrying.house.sight(at), at]).toEqual(['ring', ring])
+  // Held over the ring, the ring stays lit until the friend is put down.
   carrying.stand(ring.x, ring.z + 1.35)
-  expect(carrying.house.sight(a, b)).toBe(0)
-  const { house, stand } = learn(3), post = house.guard!.posts.find(({ on }) => on)!
-  expect(house.sight(a, b)).toBe(1)
-  stand(otherX - 6, -4, 0, 2)
-  expect(house.sight(a, b)).toBe(3)
-  expect(a).toEqual({ x: post.x, z: post.z })
-  expect(b.z).toBeLessThan(post.z)
-  expect(learn(5).house.sight(a, b)).toBe(0)
+  expect([carrying.house.sight(at), at]).toEqual(['set', ring])
+  const { house } = learn(3), post = house.guard!.posts.find(({ on }) => on)!
+  expect([house.sight(at), at]).toEqual(['friend', { x: post.x, z: post.z }])
+  expect(learn(5).house.sight(at)).toBe('night')
+  const hand = learn(6)
+  hand.stand(otherX - 6, -4, 0, 3)
+  const foe = hand.house.guard!.hint!
+  expect([hand.house.sight(at), at, hand.last().spot]).toEqual(['foe', { x: foe.x, z: foe.z }, false])
+  // Up to it: now the racket is the thing.
+  hand.stand(foe.x, foe.z + 1.2)
+  expect(hand.last().spot).toBe(true)
   house.start(levels[0], mates, [], 1)
-  expect(house.sight(a, b)).toBe(0)
+  expect(house.sight(at)).toBe('none')
+})
+
+it('knows when a newcomer has walked in from the gate', () => {
+  const { stand, last } = setUp()
+  stand(otherX, -2)
+  expect(last().yard).toBe(false)
+  stand(otherX, -6)
+  expect(last().yard).toBe(true)
+})
+
+it('is told where one comes in, so that the lesson never opens right at the gate', () => {
+  const { house, last } = setUp()
+  house.leave()
+  house.start(levels[0], mates, [], 1)
+  house.enter({ x: otherX, z: -1 })
+  expect(last().yard).toBe(false)
 })

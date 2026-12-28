@@ -346,7 +346,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let streetTurn = 0
   let racketAsked = false
   const guardSpot = { x: 0, z: 0, yaw: 0 }
-  const sightFrom = { x: 0, z: 0 }, sightTo = { x: 0, z: 0 }
+  const lampSpot = { x: 0, z: 0 }
   const house = makeHouseGuard({
     view(view) {
       holdRacket()
@@ -389,6 +389,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const far = Math.hypot(player.position.x - otherGate.x, player.position.z - otherGate.z) > 12
       const moved = house.guard?.level.map !== 1
       house.demo(Math.floor(Math.random() * 2 ** 31))
+      // An eye that is far behind has not followed through the arch yet, and the night of the lesson lies on this side only.
+      if (portal.state.lag) {
+        portal.state.lag = false
+        portal.state.wash = 1
+      }
       if (far || moved) {
         stopWalking()
         placePlayer({ x: otherGate.x, z: otherGate.z - 3 })
@@ -1505,7 +1510,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     overThere = there
     if (there) {
       if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel)
-      house.enter()
+      house.enter(player.position)
     } else {
       house.leave()
       streetTurn = 0
@@ -1543,7 +1548,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     over.show(house.guard)
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
-    if (over.teach(house.sight(sightFrom, sightTo), sightFrom, sightTo, player, frameDt)) dirty = true
+    if (over.teach(house.sight(lampSpot), lampSpot, player, frameDt)) dirty = true
     // Knocked over backwards, until they wake in bed.
     const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
     haunted.rotation.x = lie * Math.PI / 2

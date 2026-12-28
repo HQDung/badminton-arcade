@@ -5,16 +5,21 @@ import { otherGround } from '../../../otherSide'
 
 /** One lamp from above: its pool on the ground, the light on its way down, and where it falls. */
 export type Lamp = { pool: Mesh; beam: Mesh; x: number; z: number }
+/** What the lesson is about out there: nothing at all, the night alone while a button is the thing to do, or one thing under the lamp.
+ *  `set` is the ring with the friend held over it: softer, for the button is the thing to do then. */
+export type Lit = 'none' | 'night' | 'ring' | 'set' | 'friend' | 'foe' | 'crowd'
 export type LessonLight = {
-  dark: Mesh; me: Lamp; ring: Lamp; foe: Lamp
-  /** How far the night has closed in, 0 to 1. */
-  share: number
-  /** Puts whoever the lesson is about before the dark, or back into the world. */
-  lift: (up: boolean, walker: TransformNode) => void
+  dark: Mesh; green: Lamp; warm: Lamp
+  /** How far the night has closed in, 0 to 1, and what the lamp falls on. */
+  share: number; lit: Lit
+  /** Brings those it is about before the dark, and puts everybody else back into the world. */
+  lift: (lit: Lit, walker: TransformNode) => void
 }
 export type Place = { x: number; z: number }
 /** How dark the rest of the world gets, and how fast. */
-const darkest = 0.7, closes = 3.2
+const darkest = 0.7, closes = 2.4
+/** How much of the lamp stays on the ring once the friend is held over it. */
+const softer = 0.55
 
 function shine(lamp: Lamp, on: boolean, to: Place, share: number, dt: number) {
   const was = lamp.pool.isEnabled(false)
@@ -33,17 +38,17 @@ function shine(lamp: Lamp, on: boolean, to: Place, share: number, dt: number) {
   lamp.pool.visibility = lamp.beam.visibility = share
 }
 
-/** `target` 0 for none, 1 for the green ring, 2 for a zombie. True while there is something to draw. */
-export function stepLessonLight(light: LessonLight, on: boolean, from: Place, to: Place, target: number, walker: TransformNode, dt: number): boolean {
-  if (!on && !light.share) return false
-  if (on && !light.share) light.lift(true, walker)
-  light.share = on ? Math.min(1, light.share + dt * closes) : Math.max(0, light.share - dt * closes)
-  const { share } = light
-  light.dark.setEnabled(share > 0)
-  light.dark.visibility = share * darkest
-  shine(light.me, share > 0, on ? from : light.me, share, dt)
-  shine(light.ring, share > 0 && (on ? target === 1 : light.ring.pool.isEnabled(false)), on ? to : light.ring, share, dt)
-  shine(light.foe, share > 0 && (on ? target === 2 : light.foe.pool.isEnabled(false)), on ? to : light.foe, share, dt)
-  if (!share) light.lift(false, walker)
+/** One night from the first step to the last, whatever is lit in it. True while there is something to draw. */
+export function stepLessonLight(light: LessonLight, lit: Lit, at: Place, walker: TransformNode, dt: number): boolean {
+  if (lit === 'none' && !light.share) return false
+  if (lit !== light.lit) {
+    light.lit = lit
+    light.lift(lit, walker)
+  }
+  light.share = lit === 'none' ? Math.max(0, light.share - dt * closes) : Math.min(1, light.share + dt * closes)
+  light.dark.setEnabled(light.share > 0)
+  light.dark.visibility = light.share * darkest
+  shine(light.green, lit === 'ring' || lit === 'set', at, lit === 'set' ? light.share * softer : light.share, dt)
+  shine(light.warm, lit === 'friend' || lit === 'foe' || lit === 'crowd', at, light.share, dt)
   return true
 }
