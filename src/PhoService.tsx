@@ -119,7 +119,13 @@ export function PhoService({ game, text, level, practice, onEarn, onDiscard, onF
     if (paused || finished) return
     advance()
     onBlockInput()
+    lastTick.current = null
     setPaused(true)
+  }
+
+  function resume() {
+    lastTick.current = null
+    setPaused(false)
   }
 
   useEffect(() => {
@@ -220,9 +226,10 @@ export function PhoService({ game, text, level, practice, onEarn, onDiscard, onF
       onExit(true)
       return
     }
+    if (shift.closing) return
     closePhoShift(shift)
     setToppings(null)
-    setPaused(false)
+    resume()
   }
 
   const practiceOrder = shift.tutorial ? shift.customers[0]?.order : undefined
@@ -233,7 +240,7 @@ export function PhoService({ game, text, level, practice, onEarn, onDiscard, onF
       || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     const element = event.target instanceof HTMLElement ? event.target : null
     if (element?.isContentEditable || element?.matches('input[type="text"], textarea, select')) return
-    if (event.key === 'Enter' || (event.repeat && isPhoConfirmKey(event.code))) {
+    if (event.key === 'Enter' || (event.repeat && (isPhoConfirmKey(event.code) || event.code === 'Escape'))) {
       event.preventDefault()
       return
     }
@@ -445,10 +452,15 @@ export function PhoService({ game, text, level, practice, onEarn, onDiscard, onF
           )}
         </>
       )}
-      <Sheet open={paused && !finished} title={copy.paused} closeLabel={text.city.close} initialFocus={resumeButton} onClose={() => setPaused(false)}>
+      <Sheet open={paused && !finished} title={shift.tutorial ? copy.tutorialPaused : copy.paused} closeLabel={text.city.close} initialFocus={resumeButton} onClose={resume}>
         <div className="pho-sheet-actions" onKeyDown={navigatePhoMenu}>
-          <button ref={resumeButton} data-pho-option type="button" className="primary" onClick={() => setPaused(false)}>{copy.resume}</button>
-          <button data-pho-option type="button" className="city-talk" onClick={closeService}>{shift.tutorial ? copy.leave : copy.closeShift}</button>
+          <button ref={resumeButton} data-pho-option type="button" className="primary" onClick={resume}>{shift.tutorial ? copy.resumeTutorial : copy.resume}</button>
+          {!shift.closing && (
+            <button data-pho-option type="button" className="city-talk" onClick={closeService}>
+              {shift.tutorial ? copy.leaveTutorial : copy.closeShift}
+            </button>
+          )}
+          {!shift.tutorial && !shift.closing && <p>{copy.closeShiftDetails}</p>}
         </div>
       </Sheet>
       {celebrating && <div className="pho-celebration" role="status"><PhoStars count={3} label={copy.stars(3)} /></div>}
