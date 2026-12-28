@@ -351,3 +351,26 @@ it('explains every sign and button on one page, and shows the map again when all
   await set({ phase: 'wave' })
   expect(one('[data-book]')).toBeNull()
 })
+
+it('leads to more light: the number can be pressed, glows when nobody can be paid for, and the page tells every way', async () => {
+  const { more } = copyFor.vi.house
+  await show()
+  expect(one('.house-purse').hasAttribute('data-focus')).toBe(false)
+  await act(async () => one('.house-purse').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('light')
+  // The lotus alone could still be paid for, but it does not fight.
+  await set({ phase: 'wave', light: 20 })
+  expect(one('.house-purse').hasAttribute('data-focus')).toBe(true)
+  expect(one('.house-short').textContent).toBe(more.short)
+  await show({ panel: 'friends' })
+  await act(async () => one('[data-more]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('light')
+  await show({ panel: 'light', mine: openHearts(emptyFriends()) })
+  expect([...host.querySelectorAll('.house-help li')].map((line) => line.textContent)).toEqual([more.beaten(25), more.lotus, more.held(10), more.pull])
+  // Whoever has a lotus is not sent to look for one.
+  expect(one('[data-book]')).toBeNull()
+  await set({ mates: [{ id: 'duaHau', hearts: 1, lent: true }] })
+  await act(async () => one('[data-book]').click())
+  await act(async () => one('[data-way]').click())
+  expect(on.onGo).toHaveBeenLastCalledWith('park', 'plant:sen')
+})

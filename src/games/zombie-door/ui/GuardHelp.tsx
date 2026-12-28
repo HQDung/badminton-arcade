@@ -1,8 +1,10 @@
 // How to play, on one page: three steps, what each ring on the ground means and what each button
 // does, drawn with the very pictures and colours one sees in the game.
 import type { ReactNode } from 'react'
+import { friendPictures } from '../../../friendPictures'
 import type { Copy } from '../../../i18n'
 import { Sheet } from '../../../Sheet'
+import { dropLight, heldLight } from '../gameplay/guard'
 import { Art, Light } from './houseArt'
 
 /** A ring as it lies on the ground; the ones to hold have a dome over them. */
@@ -31,6 +33,22 @@ export function GuardHelp({ text, onClose, onTour }: { text: Copy; onClose: () =
       {list(copy.play, copy.steps, [<Art kind="friends" />, <Ground hex="#9fe08a" />, <Play />], 2)}
       {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Lamp />, <Light />])}
       {list(copy.buttons, copy.does, [<Art kind="swing" />, <Art kind="lift" />, <Art kind="pull" />, <Art kind="table" />], 0)}
+    </Sheet>
+  )
+}
+
+/** The ways to more light, the best first: these are the rules of guard.hot.ts. A few other friends make some too, as the book says. */
+export function LightHelp({ text, onClose, onFind }: { text: Copy; onClose: () => void; /** Shows where the lotus is; missing for whoever has one. */ onFind?: () => void }) {
+  const copy = text.house.more
+  return (
+    <Sheet open onClose={onClose} className="house-sheet" title={copy.title} closeLabel={text.house.close}
+      footer={onFind && <button type="button" data-book onClick={onFind}><Art kind="book" />{copy.find}</button>}>
+      <ul className="house-help">
+        <li><span><Art kind="swing" /></span>{copy.beaten(dropLight)}</li>
+        <li><span><img src={friendPictures['plant:sen']} alt="" draggable={false} /></span>{copy.lotus}</li>
+        <li><span><Ground hex="#ffd45c" dome /></span>{copy.held(heldLight)}</li>
+        <li><span><Art kind="pull" /></span>{copy.pull}</li>
+      </ul>
     </Sheet>
   )
 }

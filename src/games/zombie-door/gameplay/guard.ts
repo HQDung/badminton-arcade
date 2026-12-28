@@ -68,6 +68,8 @@ const measure = () => ways.map((way) => way.map((_, i) => way.slice(i + 1).reduc
 /** Bites a lamp of the garden or the house takes before it goes out, and the light each that held is worth. */
 export const lampHold = 3
 export const heldLight = 10
+/** Light in one drop. */
+export const dropLight = 25
 /** The places each way leads past, first to last, and the turn one walks to from there. */
 const lead = () => ways.map((way) => areas.flatMap(({ lamp }, area) => {
   let near = 3.4, leg = 0

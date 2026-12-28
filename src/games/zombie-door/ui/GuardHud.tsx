@@ -16,11 +16,11 @@ import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
 import { Art, Hearts, Light, Stars } from './houseArt'
-import { GuardHelp } from './GuardHelp'
+import { GuardHelp, LightHelp } from './GuardHelp'
 import { LevelMap } from './LevelMap'
 import './guardHud.css'
 
-export type HousePanel = 'friends' | 'levels' | 'won' | 'help' | null
+export type HousePanel = 'friends' | 'levels' | 'won' | 'help' | 'light' | null
 export type HouseWon = { stars: 0 | 1 | 2 | 3; xu: number; first: boolean; /** The level, when the map shows the way on from it. */ walk: number | null }
 export type GuardHudProps = {
   text: Copy
@@ -56,7 +56,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
   return (
     <>
       {hud && !panel && <>
-        {!view.look && <Standing view={view} text={text} onHelp={() => onPanel('help')} />}
+        {!view.look && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
         {view.look === 1 && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l9-7zM13 5v14l9-7z" /></svg></button>}
         {view.rest > 0 && <b key={view.rest} className="house-count" role="timer">{view.rest}</b>}
         {view.phase === 'wave' && <div key={`wave ${view.wave}`} className="house-alarm" role="status"><ZombieMark />{copy.alarm}</div>}
@@ -73,10 +73,11 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         )}
         {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} />}
       </>}
-      {panel === 'friends' && <Friends view={view} learning={learning} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} />}
+      {panel === 'friends' && <Friends view={view} learning={learning} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} onMore={() => onPanel('light')} />}
       {panel === 'levels' && (
         <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} />
       )}
+      {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} onGo={onGo} />}
       {panel === 'help' && <GuardHelp text={text} onClose={close} onTour={view.phase === 'calm' && !view.rest ? () => { close(); onTour() } : undefined} />}
       {panel === 'won' && won && (
         <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
@@ -104,18 +105,28 @@ function focusOf(view: GuardView, learning: boolean): Focus {
 }
 
 /** Who can be put down now; the whole book is a button away. */
-function Friends({ view, learning, text, locale, mine, onClose, onPick, onGo }: { view: GuardView; learning: boolean; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
+function Friends({ view, learning, text, locale, mine, onClose, onPick, onGo, onMore }: { view: GuardView; learning: boolean; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void; onMore: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
   const [book, setBook] = useState<boolean | FriendId>(false)
   if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={text.house.friends} closeLabel={text.house.close} badge={<span className="house-light"><Light />{view.light}</span>}
       footer={mine.open && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
+      {view.mates.some(({ id }) => prices[id] > view.light) && <button type="button" data-book data-more onClick={onMore}><Light />{text.house.more.title}</button>}
       <Tray view={view} learning={learning} text={text} locale={locale} onPick={onPick} onMissing={setBook} />
     </Sheet>
   )
 }
 
-function Standing({ view, text, onHelp }: { view: GuardView; text: Copy; onHelp: () => void }) {
+/** How to get more light; the lotus is a page of the book away for whoever has not met it. */
+function More({ view, text, locale, mine, onClose, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onGo'>) {
+  const [find, setFind] = useState(false)
+  if (find) return <FriendBook start="plant:sen" save={mine} locale={locale} text={text} onClose={() => setFind(false)} onGo={onGo} />
+  return <LightHelp text={text} onClose={onClose} onFind={mine.open && !view.mates.some(({ id }) => id === 'sen') ? () => setFind(true) : undefined} />
+}
+
+function Standing({ view, text, onHelp, onMore }: { view: GuardView; text: Copy; onHelp: () => void; onMore: () => void }) {
+  // Too little left for anybody who fights: word of where more comes from.
+  const short = !view.down && !view.carrying && !view.mates.some(({ id }) => fights(id) && prices[id] <= view.light)
   return (
     <>
     {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
@@ -130,7 +141,12 @@ function Standing({ view, text, onHelp }: { view: GuardView; text: Copy; onHelp:
       </div>
       {!view.down && <button type="button" className="house-ask" data-help aria-haspopup="dialog" aria-label={text.house.help.title} onClick={onHelp}>?</button>}
     </div>
-    <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
+    {view.down
+      ? <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
+      : <button type="button" className="house-light house-purse" data-more data-focus={short || undefined} aria-haspopup="dialog" aria-label={text.door.light(view.light)} title={text.house.more.title} onClick={onMore}>
+        <Light />{view.light}<svg className="house-plus" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M12 6.5v11M6.5 12h11" /></svg>
+      </button>}
+    {short && <p className="house-short" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7" /></svg>{text.house.more.short}</p>}
     </>
   )
 }
