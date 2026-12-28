@@ -526,6 +526,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
       foe.on = false
       g.lamps--
       g.struck = 0
+      g.through = g.foes.indexOf(foe)
       g.news |= news.lamp
       return
     }

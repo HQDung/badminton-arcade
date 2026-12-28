@@ -2,9 +2,10 @@
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
 import { settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, keep, kindle, lift, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
-import { actAt, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
+import { actAt, hitNow, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
+import { endLook, lostFor, startLook, stepLook, type Look } from './houseLook.hot'
 
 export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle'
 export type GuardView = {
@@ -15,6 +16,12 @@ export type GuardView = {
   dark: readonly number[]
   /** Zombies of the wave still to fall, and whether one has just got through the gate. */
   left: number; struck: boolean
+  /** The place being bitten, by its order in `areas`, or -1. */
+  hit: number
+  /** Nobody who fights stands yet, so a level cannot start. */
+  needs: boolean
+  /** The camera is away from the walker: 1 on a first visit, 2 as the level is lost. */
+  look: Look['on']
   /** Whole seconds until the next wave comes by itself, or 0. */
   rest: number
   placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3; storm: boolean
@@ -34,7 +41,8 @@ export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, over = false
+  const look: Look = { on: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0 }
   const place = { x: 0, z: 0 }
   function tell(force = false) {
     const g = guard
@@ -44,13 +52,21 @@ export function makeHouseGuard(on: HouseEvents) {
     const now = stamp(g, act, room)
     const count = standing(g)
     const could = !g.carrying && !g.me.down && (g.phase === 'calm' || g.phase === 'wave') && nearestPost(g) >= 0
-    if (now === told && count === stood && could === pullable && !force) return
+    const bitten = hitNow(g)
+    // The loss is told once the last one has been followed into the arch, however slow the frames are.
+    const ended = g.phase === 'lost' && look.t >= lostFor
+    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && ended === over && !force) return
+    hit = bitten
+    looked = look.on
+    over = ended
+    const needs = needsFriend(g)
+    g.hint = needs && g.carrying ? goodSpot(g) : null
     pullable = could
     told = now
     stood = count
     on.view({
-      act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), storm: storming(g), rest: Math.ceil(g.rest),
+      act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
+      left: leftOf(g), struck: struckNow(g), hit, needs, look: look.on, storm: storming(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
@@ -62,9 +78,20 @@ export function makeHouseGuard(on: HouseEvents) {
   }
   return {
     get guard() { return guard },
+    /** Where the camera goes while it leaves the walker; `on` is 0 when it does not. */
+    look: look as Readonly<Look>,
+    /** With less motion the look cuts instead of flying. */
+    setCut(on: boolean) { look.cut = on },
+    /** A first visit: shows the way they come and the gate to hold. */
+    welcome() {
+      if (!guard || !inside || guard.phase !== 'calm') return
+      startLook(look, guard, 1)
+      tell()
+    },
     /** Lays a level out, quiet, with the friends where they were. */
     start(level: Level, mates: readonly Mate[], kept: readonly Kept[], seed: number) {
       // On another map one starts from its own first place.
+      endLook(look, guard)
       const me = guard?.level.map === level.map ? guard.me : undefined
       guard = createGuard(level, mates, seed, kept)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
@@ -83,7 +110,13 @@ export function makeHouseGuard(on: HouseEvents) {
     },
     leave() {
       if (!inside) return
+      // Walking off does not undo a loss.
+      if (guard?.phase === 'lost' && !over) {
+        look.t = lostFor
+        tell()
+      }
       inside = false
+      endLook(look, guard)
       if (guard) {
         const stood = guard.posts.filter((p) => p.on).length
         callOff(guard)
@@ -109,6 +142,10 @@ export function makeHouseGuard(on: HouseEvents) {
     step(dt: number, walker: Walker) {
       const g = guard
       if (!g || !inside || paused) return
+      if (look.on) {
+        stepLook(look, g, dt)
+        return tell()
+      }
       const { me } = g
       if (!me.down) {
         me.x = walker.x
@@ -128,13 +165,14 @@ export function makeHouseGuard(on: HouseEvents) {
         walker.x = me.x = place.x
         walker.z = me.z = place.z
       }
+      if (g.phase === 'lost') startLook(look, g, 2)
       hear(g)
       tell()
     },
     /** What the button does now. The table and the shelf open in the HUD. */
     act(): GuardAct | null {
       const g = guard
-      if (!g || !inside || paused || g.me.down) return null
+      if (!g || !inside || paused || look.on || g.me.down) return null
       const what = acts[actAt(g, book)]
       if (what === 'swing') swing(g)
       else if (what === 'pour') pour(g)
@@ -146,10 +184,10 @@ export function makeHouseGuard(on: HouseEvents) {
       tell()
       return what
     },
-    /** Sends the wave now, from wherever one stands. */
+    /** Sends the wave now, from wherever one stands, once somebody stands guard. */
     begin() {
       const g = guard
-      if (!g || !inside || paused) return
+      if (!g || !inside || paused || look.on || needsFriend(g)) return
       ring(g)
       hear(g)
       tell()

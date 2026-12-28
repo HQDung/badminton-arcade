@@ -55,13 +55,21 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
         {view.rest > 0 && <b key={view.rest} className="house-count" role="timer">{view.rest}</b>}
         {view.phase === 'wave' && <div key={`wave ${view.wave}`} className="house-alarm" role="status"><ZombieMark />{copy.alarm}</div>}
         {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
-        {view.phase === 'calm' && !view.rest && !view.down && !view.carrying && (
+        {view.look === 1 && <p className="house-say" role="status">{copy.goal}</p>}
+        {view.needs && view.carrying && !view.look && <p className="house-say" role="status">{copy.here}</p>}
+        {view.needs && !view.down && !view.carrying && !view.look && (
+          <button type="button" className="house-start" data-first aria-haspopup="dialog" onClick={() => onPanel('friends')}>
+            <Art kind="friends" />
+            <span>{copy.place}</span>
+          </button>
+        )}
+        {view.phase === 'calm' && !view.needs && !view.rest && !view.down && !view.carrying && !view.look && (
           <button type="button" className="house-start" data-start onClick={onStart}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
             <span>{copy.start}</span>
           </button>
         )}
-        {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} />}
+        {!view.down && !view.look && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} />}
       </>}
       {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} />}
       {panel === 'levels' && (
@@ -97,7 +105,7 @@ function Standing({ view, text }: { view: GuardView; text: Copy }) {
   return (
     <>
     {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
-    {view.struck && <div className="house-struck" aria-hidden="true" />}
+    {(view.struck || view.hit >= 0) && <div className="house-struck" data-through={view.struck || undefined} aria-hidden="true" />}
     <div className="house-top">
       <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)} data-struck={view.struck || undefined}>
         {Array.from({ length: lampCount }, (_, i) => <svg key={i} viewBox="0 0 24 28" data-on={i < view.lamps || undefined}><path d="M3 27V12a9 9 0 0 1 18 0v15Z" /></svg>)}

@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { bedSide, cart, houseShelf, levelTable, otherX, useMap } from '../../../otherSide'
+import { bedSide, cart, houseShelf, levelTable, otherX, useMap, ways } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
+import { firstFor, lostFor } from './houseLook.hot'
 import { makeHouseGuard, type GuardView } from './houseGuard'
 
 const mates = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 1 as const, lent: false }))
@@ -12,6 +13,13 @@ function setUp(level = levels[0]) {
   house.enter()
   const stand = (x: number, z: number, yaw = 0, seconds = 1 / 60) => { for (let t = 0; t < seconds - 1e-9; t += 1 / 60) house.step(1 / 60, { x, z, yaw }) }
   return { house, views, kept, happened, stand, last: () => views.at(-1)! }
+}
+
+/** A friend is put down first, as the game asks. */
+const place = ({ house, stand }: Pick<ReturnType<typeof setUp>, 'house' | 'stand'>) => {
+  stand(otherX, -25)
+  house.pick('ot')
+  house.act()
 }
 
 it('says which one thing the button does, by where one stands', () => {
@@ -49,6 +57,7 @@ it('puts a friend down in front, and tells who stands where', () => {
 
 it('starts from wherever one stands, and in a wave the button swings', () => {
   const { house, happened, stand, last } = setUp()
+  place({ house, stand })
   stand(otherX, -5)
   house.begin()
   stand(otherX, -5)
@@ -154,6 +163,7 @@ it('tells the HUD how many are still to fall, and that the gate was reached', ()
   const { house, stand, last } = setUp(), g = house.guard!
   stand(otherX, -5)
   expect([last().left, last().struck]).toEqual([0, false])
+  place({ house, stand })
   house.begin()
   expect(last().left).toBe(g.level.waves[0].size)
   g.struck = 0
@@ -173,6 +183,7 @@ it('the shelf opens nothing until the book is known', () => {
 
 it('stands still while paused', () => {
   const { house, stand } = setUp()
+  place({ house, stand })
   house.begin()
   house.setPaused(true)
   stand(otherX, -5, 0, 5)
@@ -200,6 +211,7 @@ it('pours the broth from beside the cart, once, and starts on a new map from its
   try {
     stand(...by)
     expect(last().act).toBe('swing')
+    house.guard!.posts[0].on = true
     house.begin()
     stand(...by)
     expect(last().act).toBe('pour')
@@ -213,4 +225,88 @@ it('pours the broth from beside the cart, once, and starts on a new map from its
     house.start(levels[0], mates, [], 1)
     expect([house.guard!.me.x, house.guard!.me.z]).toEqual([otherX, -7])
   } finally { useMap(1) }
+})
+
+it('begins no level until somebody who fights stands guard, and shows a good spot meanwhile', () => {
+  const { house, stand, last } = setUp()
+  stand(otherX, -25)
+  house.begin()
+  expect([last().phase, last().needs]).toEqual(['calm', true])
+  // The lotus only makes light.
+  house.pick('sen')
+  expect(house.guard!.hint).not.toBeNull()
+  house.act()
+  expect([last().placed, last().needs, house.guard!.hint]).toEqual([['sen'], true, null])
+  stand(otherX, -20)
+  house.pick('ot')
+  house.act()
+  expect(last().needs).toBe(false)
+  house.begin()
+  expect(last().phase).toBe('wave')
+})
+
+it('never leaves anybody stuck: with no light for a friend the level can begin', () => {
+  const { house, stand, last } = setUp({ ...levels[0], light: 0 })
+  stand(otherX, -5)
+  expect(last().needs).toBe(false)
+  house.begin()
+  expect(last().phase).toBe('wave')
+})
+
+it('tells which place is being bitten, and for how long', () => {
+  const { house, stand, last } = setUp()
+  place({ house, stand })
+  house.begin()
+  stand(otherX, -5)
+  expect(last().hit).toBe(-1)
+  house.guard!.areas[1].hurt = 0
+  stand(otherX, -5)
+  expect(last().hit).toBe(1)
+  stand(otherX, -5, 0, 2.1)
+  expect(last().hit).toBe(-1)
+})
+
+it('shows a first visitor round while everything waits, then gives the view back', () => {
+  const { house, stand, last } = setUp()
+  house.welcome()
+  expect([last().look, house.look.share]).toEqual([1, 1])
+  expect(house.act()).toBeNull()
+  stand(otherX, -5, 0, firstFor - 0.3)
+  expect(house.look.share).toBeLessThan(0.3)
+  stand(otherX, -5, 0, 0.5)
+  expect([last().look, house.look.share]).toEqual([0, 0])
+})
+
+it('leaves the camera alone when one gets through, and follows the last one into the arch once all is lost', () => {
+  const { house, stand, last } = setUp(), g = house.guard!
+  const through = () => {
+    Object.assign(g.foes[0], { on: true, hp: 3, x: otherX, z: -0.3, way: 0, leg: ways[0].length - 1 })
+    stand(otherX - 10, -40)
+  }
+  place({ house, stand })
+  house.begin()
+  for (const left of [2, 1]) {
+    through()
+    expect([last().lamps, last().look, last().struck]).toEqual([left, 0, true])
+  }
+  through()
+  // Told as lost only once it has been seen.
+  expect([g.phase, last().phase, last().look, g.foes[0].on]).toEqual(['lost', 'wave', 2, true])
+  const from = g.foes[0].z
+  stand(otherX - 10, -40, 0, lostFor + 0.1)
+  expect(from).toBeLessThan(0)
+  expect(g.foes[0].z).toBeGreaterThan(0)
+  expect([house.look.share, last().phase]).toEqual([1, 'lost'])
+  house.leave()
+  expect([house.look.on, g.foes[0].on]).toEqual([0, false])
+})
+
+it('tells a loss even to whoever walks off while the camera is away', () => {
+  const { house, stand, views } = setUp()
+  place({ house, stand })
+  house.begin()
+  Object.assign(house.guard!, { lamps: 0 })
+  stand(otherX, -5)
+  house.leave()
+  expect(views.slice(-2).map((view) => view?.phase ?? null)).toEqual(['lost', null])
 })

@@ -14,7 +14,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, storm: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, look: 0, storm: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -275,4 +275,34 @@ it('a black shape tells where to find the friend and runs there; Back returns to
     expect(one('[data-best]')).toBeTruthy()
   }
   expect(on.onPick).not.toHaveBeenCalled()
+})
+
+it('asks for a friend before it offers Start', async () => {
+  await show()
+  await set({ needs: true, placed: [] })
+  expect(one('[data-start]')).toBeNull()
+  await act(async () => one('[data-first]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('friends')
+  await set({ needs: true, placed: [], carrying: 'ot', act: 'put' })
+  expect(one('[data-first]')).toBeNull()
+  expect(host.textContent).toContain(copyFor.vi.house.here)
+  await set({})
+  expect(one('[data-first]')).toBeNull()
+  expect(one('[data-start]')).toBeTruthy()
+})
+
+it('reddens the edge as a place is bitten, more once one gets through', async () => {
+  await show()
+  expect(one('.house-struck')).toBeNull()
+  await set({ phase: 'wave', hit: 1 })
+  expect(one('.house-struck').hasAttribute('data-through')).toBe(false)
+  await set({ phase: 'wave', struck: true })
+  expect(one('.house-struck').hasAttribute('data-through')).toBe(true)
+})
+
+it('says what to hold on a first visit, with no button to press meanwhile', async () => {
+  await show()
+  await set({ look: 1, needs: true, placed: [] })
+  expect(host.textContent).toContain(copyFor.vi.house.goal)
+  expect(host.querySelectorAll('button')).toHaveLength(0)
 })

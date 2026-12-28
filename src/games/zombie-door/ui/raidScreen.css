@@ -34,7 +34,6 @@ html:has(.door-overlay) { overflow: hidden; }
 }
 
 .door-overlay.door-film { background: none; }
-.door-overlay .door-skip { position: absolute; right: 16px; bottom: calc(var(--safe-bottom) + 20px); min-width: 96px; min-height: 48px; padding: 0 20px; font: 800 20px/1 var(--w-font); filter: var(--w-lift); }
 .door-guide { align-items: center; justify-content: flex-end; gap: 12px; }
 .door-guide p { max-width: 22ch; margin: 0 0 16px; font: 800 24px/1.3 var(--w-font); text-align: center; text-wrap: balance; }
 .door-cure { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 0; }

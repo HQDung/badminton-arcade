@@ -67,7 +67,7 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from 
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { bedSide, crossing, mapNow, onOtherSide, useMap, type MapId } from './otherSide'
+import { bedSide, crossing, mapNow, onOtherSide, otherGate, useMap, type MapId } from './otherSide'
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
@@ -408,7 +408,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardSpot.x = player.position.x
     guardSpot.z = player.position.z
     guardSpot.yaw = player.rotation.y
+    house.setCut(lite || reduceShipMotion)
+    const looked = house.look.on > 0
     house.step(frameDt, guardSpot)
+    // Both the way out and the way home are drawn, and nothing walks meanwhile.
+    if (looked || house.look.on) {
+      dirty = true
+      walkUpdatedAt = performance.now()
+      frame()
+    }
     const g = house.guard
     if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z) {
       player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
@@ -702,6 +710,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.position.set(followX, followY, followZ)
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
+    }
+    // On a first visit and as a level is lost, the camera leaves the walker for a moment.
+    const away = house.look
+    if (away.on) {
+      const { x: turn, y: yaw } = camera.rotation, { x: ex, y: ey, z: ez } = camera.position, k = away.share, near = 6 * Math.cos(turn)
+      camera.position.set(ex + (away.eyeX - ex) * k, ey + (away.eyeY - ey) * k, ez + (away.eyeZ - ez) * k)
+      const fromX = ex - Math.sin(yaw) * near, fromY = ey + 6 * Math.sin(turn), fromZ = ez - Math.cos(yaw) * near
+      const lx = fromX + (away.atX - fromX) * k - camera.position.x, ly = fromY + (away.atY - fromY) * k - camera.position.y, lz = fromZ + (away.atZ - fromZ) * k - camera.position.z
+      camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
     }
     // The flood after a lost level is a film: the player only watches.
     const film = walkway?.folk.movie
@@ -1480,13 +1497,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walkway?.followSky(camera.position.x, camera.position.z, 0, false)
     dirty = true
   }
+  const archStep = { x: otherGate.x, y: 0, z: otherGate.z - 1 }
   /** After the camera has taken its place: which world is round the arch, and which shows in it. */
   function stepGate() {
     const near = nearGate(player.position)
     if (near && !gateNear) portal.ready(!lite)
     gateNear = near
     if (!over) portal.state.crossed = false
-    stepPortal(portal.state, camera.position, player.position, frameDt)
+    // The one that gets through is followed into the arch, which opens for it as it does for a walker.
+    stepPortal(portal.state, camera.position, house.look.on === 2 ? archStep : player.position, frameDt)
     const { shown, wash, lag } = portal.state
     if (!over) portal.state.open = 0
     over?.setEnabled(overThere || near)
@@ -1557,14 +1576,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     stepHouse()
-    const direct = (keyboard || stick) && !house.down() && !casting
+    const watching = house.look.on > 0
+    const direct = (keyboard || stick) && !house.down() && !casting && !watching
     if (direct) streetTurn = 0
     const riding = rideAlong()
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     if (player.isEnabled(false) === filming) player.setEnabled(!filming)
-    if (filming) frame(now)
+    if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
       if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
       let traveled: number
@@ -1657,7 +1677,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (air.on) air.light()
     else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Whatever stands between the camera and the walker turns see-through.
-    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming && !watching && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -2285,6 +2305,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),
+    /** Shows a first visitor the way they come and the gate to hold. */
+    guardWelcome: () => house.welcome(),
     houseSpots: () => house.spots(),
     setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,
