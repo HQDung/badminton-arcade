@@ -235,3 +235,44 @@ it('says so while a sandstorm blows', async () => {
   await set({ phase: 'wave', storm: false })
   expect(one('.house-storm')).toBeNull()
 })
+
+const names = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)].map((card) => card.dataset.pick ?? card.dataset.missing)
+
+it('puts those who suit the map first, the missing ones as black shapes, and everybody else under a note', async () => {
+  await show({ panel: 'friends' })
+  // Map 1. The lotus, which keeps the level's own pace, is not one of them.
+  expect(names('[data-best] button')).toEqual(['duaHau', 'plant:chuoi', 'animal:cuu', 'ghost:phong'])
+  expect(names('[data-others] button')).toEqual(['ot', 'sen'])
+  expect(one('[data-others] p').textContent).toBe(copyFor.vi.house.othersNote)
+  // Black shapes say no name, and cannot be put down.
+  const missing = one('[data-missing="ghost:phong"]')
+  expect(missing.textContent).toBe(`? ? ?${copyFor.vi.friends.homes.cemetery}`)
+  expect(missing.getAttribute('aria-label')).toContain(copyFor.vi.friends.unknown)
+  await act(async () => one('[data-others] [data-pick="ot"]').click())
+  expect(on.onPick).toHaveBeenCalledWith('ot')
+})
+
+it('follows the map of the level, and leaves the note out with nobody to speak of', async () => {
+  await show({ panel: 'friends' })
+  await set({ level: 4, mates: [{ id: 'ot', hearts: 1, lent: false }, { id: 'duaHau', hearts: 1, lent: false }] })
+  expect(names('[data-best] button')).toEqual(['ot', 'plant:chomChom', 'animal:trau', 'animal:cay', 'ghost:nhai'])
+  expect(names('[data-others] button')).toEqual(['duaHau'])
+  await set({ level: 4, mates: [{ id: 'ot', hearts: 1, lent: false }] })
+  expect(one('[data-others]')).toBeNull()
+  // In the desert the sandstorm is told too.
+  await set({ level: 30, mates: [{ id: 'ot', hearts: 1, lent: false }] })
+  expect(names('[data-best] button')).toEqual(['plant:xrong', 'plant:bui', 'animal:lacda', 'animal:dadieu', 'ghost:chui'])
+  expect(one('[data-others] p').textContent).toContain(copyFor.vi.house.othersStorm)
+})
+
+it('a black shape tells where to find the friend and runs there; Back returns to the tray', async () => {
+  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  for (const [id, place] of [['ghost:phong', 'nghia-trang'], ['animal:cuu', 'safari'], ['plant:chuoi', 'park']]) {
+    await act(async () => one(`[data-missing="${id}"]`).click())
+    await act(async () => one('[data-way]').click())
+    expect(on.onGo).toHaveBeenLastCalledWith(place, id)
+    await act(async () => one('.sheet-back').click())
+    expect(one('[data-best]')).toBeTruthy()
+  }
+  expect(on.onPick).not.toHaveBeenCalled()
+})

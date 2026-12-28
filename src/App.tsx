@@ -49,7 +49,8 @@ import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
-import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
+import { type FriendId, type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
+import { friendSpot } from './friendPlaces'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, legacyGokuCharacterKey, migrateLegacyGoku, wearsClubShirt, type Appearance } from './characterAppearance'
@@ -111,7 +112,7 @@ import { RaceMultiplayerPanel, type RaceInvite } from './games/wheelchair-race/u
 import { claimRaceResult } from './games/wheelchair-race/gameplay/onlineRaceReward'
 import type { OnlineRaceRound } from './games/wheelchair-race/gameplay/onlineRaceRound'
 import type { RaceResult } from './city'
-import { parkPlan, cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { gateArrival, type GateSpot } from './gateLayout'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
@@ -2579,18 +2580,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  function goToPlace(place: CityStop | 'gate', plant?: ParkPlantId) {
+  function goToPlace(place: CityStop | 'gate', friend?: FriendId) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
-    if (place === 'nghia-trang' && cityStop === place) return
+    if (place === 'nghia-trang' && cityStop === place && !friend) return
     if (place === 'pho' && cityStop === place) {
       openPhoLevels()
       return
     }
-    // A plant is run to right up to the front of its bed.
-    const bed = plant && parkPlan.beds[plant]
-    const target = bed ? { x: bed.x, z: bed.z - bed.rz - 0.9 } : place === 'gate' ? gateArrival : cityArrival(place)
+    // A friend is run to right up to where it is.
+    const target = friend ? friendSpot(friend) : place === 'gate' ? gateArrival : cityArrival(place)
     const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
@@ -3174,7 +3174,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, plant) => { showHousePanel(null); goToPlace(place, plant) }}
+              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
         )}
@@ -3582,7 +3582,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'friends' && (
         <LazyChunk load={loadFriendBook} text={text} onDismiss={() => setFriendsOpen(false)}>
           {(Book) => <Book save={friends} locale={locale} text={text} onClose={() => setFriendsOpen(false)}
-            onGo={(place, plant) => { setFriendsOpen(false); goToPlace(place, plant) }} />}
+            onGo={(place, friend) => { setFriendsOpen(false); goToPlace(place, friend) }} />}
         </LazyChunk>
       )}
     </main>
