@@ -26,7 +26,7 @@ function park(start: FriendsSave) {
   const stay = (at: { x: number; z: number }, seconds = 0.2) => { for (let t = 0; t < seconds; t += 0.05) stage.step(0.05, at.x, at.z) }
   return { scene, stage, stay, done, spots, save: () => save, set: (next: FriendsSave) => { save = next; stage.setFriends(next) } }
 }
-const opened = { ...({ ...openHearts(emptyFriends()), chapter: 3 as const }), chapter: 3 as const }
+const opened = { ...({ ...openHearts(emptyFriends()), chapter: 7 }), chapter: 7 }
 const at2 = (id: ParkPlantId) => countPlay(waterPlant(shakePlant(opened, id), id))
 
 it('has nothing to offer before the hearts are open', () => {

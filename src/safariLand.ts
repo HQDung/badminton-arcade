@@ -183,7 +183,7 @@ export type Stream = Bend & { half: number; run: number; ax: number; az: number;
 export type Plant = { kind: FloraId; count: number; data: Float32Array }
 export type Hut = LandPoint & { y: number; yaw: number; car: LandPoint; stop: LandPoint }
 export type Trunk = LandPoint & { r: number }
-type Land = {
+export type Land = {
   cols: number; rows: number; x0: number; z0: number; cell: number; cellZ: number
   heights: Float32Array; colors: Float32Array
   road: Bend[]; brooks: Stream[][]; plants: Plant[]; huts: Hut[]

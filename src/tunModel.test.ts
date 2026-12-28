@@ -93,10 +93,11 @@ it('gives each arm and trouser leg to its own bones, so no stroke or long step c
   const bytes = await readFile(new URL('./assets/court/people/tun.glb', import.meta.url))
   const size = bytes.readUInt32LE(12)
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + size))
-  const skinned = gltf.nodes.find((node: { skin?: number }) => node.skin !== undefined)
-  const names: string[] = gltf.skins[skinned.skin].joints.map((joint: number) => gltf.nodes[joint].name)
+  // The body and each garment are meshes of their own, over one skin.
+  const skinned: { skin: number; mesh: number }[] = gltf.nodes.filter((node: { skin?: number }) => node.skin !== undefined)
+  const names: string[] = gltf.skins[skinned[0].skin].joints.map((joint: number) => gltf.nodes[joint].name)
   let onLegs = 0, onArms = 0
-  for (const { attributes } of gltf.meshes[skinned.mesh].primitives) {
+  for (const { attributes } of skinned.flatMap((node) => gltf.meshes[node.mesh].primitives)) {
     const read = (index: number) => {
       const accessor = gltf.accessors[index], view = gltf.bufferViews[accessor.bufferView]
       const width = ({ 5121: 1, 5123: 2, 5126: 4 } as Record<number, number>)[accessor.componentType]

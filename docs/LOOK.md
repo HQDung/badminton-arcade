@@ -103,6 +103,7 @@ the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scener
 - **Style pictures are photographs of the real pieces** (`scripts/model-pictures/styles.html`), never drawn pixel icons. Retake the sheet when a piece changes.
 - **Legs move whole.** Each leg is its own block that turns at the hip, with its round top hidden inside the hips. Never blend trouser skin between hips and leg: a long step pulls it into a wedge. Check every figure in its widest stroke and step, not only standing.
 - **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
+- **The character studio changes only what was chosen.** The club player is made of `original` pieces (shirt, trousers, shoes, hair, headband, eyes, brows, mouth), each a mesh of its own in `tun.glb`. A choice replaces its own piece and nothing else; a new colour repaints the club player's piece and keeps its shape (`src/fittedAppearance.ts`). A new piece of the model needs its own mesh in `scripts/build-tun.mjs`.
 - **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.
 - A stand-in shown until a model file arrives is square as well.
 
@@ -210,6 +211,7 @@ The owner chose "no frames" for the HUD and for every popup. The code is `src/hu
 - **Even spacing:** steps of 8, 16, 24 and 32, side margin 24, a row 64 tall, anything to press at least 44 by 44. A new arrangement needs its spacing thought through, not only its colours.
 - **Little text.** A picture, a movement or a light says it first. Words for screen readers stay in `aria-label`. Every word is in `src/i18n.ts` and `src/i18n.vi.ts`.
 - **Icons are curves** from `src/icons.tsx` and `src/actionIcons.tsx`, never emoji or font characters.
+- **The menu has four tabs** (Map, Play, Book, Me) and its Play tab follows the map: see "The Menu" in `AGENTS.md`.
 - **Adding never takes away.** Keep every control, the joystick, the map, the wallet and mouse look as they are. If a mode seems to need a cleaner screen, ask the owner first. Small round buttons carry no key letters.
 - **No blur over the running game.** `backdrop-filter` only on an open popup: on the HUD it would blur the canvas in every frame.
 - **Show a mock-up first** when a screen changes its arrangement, then build exactly what was approved.

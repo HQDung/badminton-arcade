@@ -5,7 +5,8 @@
 import { useMemo, useState } from 'react'
 import { mapPicture } from './cityPlaceArt'
 import type { HouseSpots } from './games/zombie-door/app/houseGuard'
-import { plantPictures } from './games/zombie-door/ui/doorPictures'
+import { friendOf } from './friends'
+import { friendPictures } from './friendPictures'
 import type { Copy } from './i18n'
 import { firstOver, onOverSheet, overPlaces, overWay, overWindow, wayLong } from './overMap'
 import { overLight, overScenery } from './overScenery'
@@ -65,7 +66,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
           <path className="over-atlas-keep" aria-hidden="true" transform={`translate(${(overHere[0].mark.x + 56).toFixed(1)} ${(overHere[0].mark.y - 6).toFixed(1)}) scale(2.6)`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" />
           <g className="over-atlas-friends" aria-hidden="true">
             {friends.map(({ id, x, z, asleep }, n) => (
-              <g key={n} className="over-atlas-friend" data-asleep={asleep || undefined} transform={spot({ x, z })}><circle r="22" /><image href={plantPictures[id]} x="-20" y="-20" width="40" height="40" /></g>
+              <g key={n} className="over-atlas-friend" data-asleep={asleep || undefined} transform={spot({ x, z })}><circle r="22" /><image href={friendPictures[friendOf(id)]} x="-20" y="-20" width="40" height="40" /></g>
             ))}
           </g>
           {foes.map(({ index, x, z }) => (

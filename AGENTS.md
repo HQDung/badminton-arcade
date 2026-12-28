@@ -109,8 +109,14 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 
 ### Friends and the Park
 - **Friends open a chặng (stage) at a time** (`src/friends.ts`: `chapterOfFriend`): a stage opens when the last level of the one before is beaten. A locked park plant shows a padlock; the book of friends groups by stage; a newly opened stage is announced with shadows and then a map pin. A new friend always gets a stage.
+- **Friends come map by map** (`mapFriends` in `src/friends.ts`, sixteen maps, four or five friends each, every friend on exactly one map; this replaces the five stages above). A new map takes its own list and `chapterEnds` already counts three levels for each map still to build.
 - **Plants in the park are their true size** (`src/parkPlantShapes.ts`, as approved). The giant fruit with a face stays on the zombie side (`src/doorShapes.ts`).
 - **The park is lush and twice the old size:** `cityKitePark` plus `parkSouth`. Trees and bushes come from `parkLayout` and keep off beds, the path, benches, people and the kite lawn.
+
+### The Menu (approved mock-up `docs/superpowers/specs/2026-12-27-menu-redesign-prototype.html`)
+- **Four tabs:** Map (the map and today's quest, nothing else), Play, Book (friends, stamps, notice board) and Me. Group what is added under an existing row before adding a row.
+- **Play follows the map.** Every place on the city map is named in `placeKind` (`src/cityPlaces.ts`) as `game` or `walk`; each `game` gets a tile on Play by itself, with its picture from the map and its name in `menu.games`. A new game on the map is never listed by hand, and a place left out of `placeKind` does not build.
+- A game without a place of its own goes under "Small games"; one played with a friend under "With friends".
 
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
@@ -158,3 +164,9 @@ node scripts/verify-forma-models.mjs
 - **Performance claims:** An allocation site or static check alone is not proof of frame hitching; when making design changes for performance, measure real-device/browser p95 frame time before and after.
 - **Truthfulness:** Distinguish clearly between proposals, approved decisions, and verified results. Never report tests, builds, or visual checks as passing unless you ran them after your final edit and observed the exact result.
 - **Git & Checkout Hygiene:** Work directly in the repo checkout (avoid leaving stray worktrees, temp scripts, or untracked artifacts). Use conventional commit prefixes (`feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `docs:`). Do not deploy or push unless explicitly authorized.
+- **Zombie game, set-up:** a level chosen from the level map starts fresh, with nobody left standing. Whatever was placed can be taken away at any time for all its light. Starting light stays tight.
+- **Zombie game, everyone fights:** every friend in the book can be placed, on the map it was met on and later ones. Each has its own skill (`skills.ts`, `skills.hot.ts`), and the book's words must say what it really does.
+- **Zombie game, they move:** a creature leaves its spot to strike with a move of its own and walks back; its head, arms and legs move on their joints. Only the sheep and the hiding child (and rooted plants) hold zombies still.
+- **Zombie game, home map:** a friend fighting on the map it was met on is back twice as fast (`atHome`), is listed first and is marked in the placing list. The lotus is left out.
+- **Zombie game, what is guarded:** each map has a thing of its own (`guardThings.ts`), marked by a ground ring and a high dome that turn red under attack. No shield badges.
+- **One button beyond the park** (`befriend` in `src/friends.ts`): beside a safari plant's golden mark, an animal (a fierce one only after it has eaten) or a ghost, an icon-only button (a heart for the first one, after that water, a pat, a belly rub or incense, `src/careArt.tsx`); the walker then does it by themself (`src/befriendFx.ts`: hug, pet, belly rub, or a paper charm at a ghost) and a heart goes up. The first heart at once, each further one after another finished game. Never from inside a car.

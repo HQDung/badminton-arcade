@@ -11,7 +11,7 @@ import type { CityStop, Point } from './walkmap'
 
 /** The park is the one place where a friend can be made so far. */
 function finds(save: FriendsSave, chapter: Chapter): Find[] {
-  const here = parkPlantIds.map(plantFriend).filter((id) => chapterOfFriend({ id, kind: 'plant', home: 'park' }) === chapter)
+  const here = parkPlantIds.map(plantFriend).filter((id) => chapterOfFriend({ id }) === chapter)
   return here.length ? [{ place: 'park', face: friendPictures[here[0]], got: here.filter((id) => heartsOf(save, id) > 0).length, of: here.length }] : []
 }
 

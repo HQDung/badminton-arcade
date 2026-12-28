@@ -9,7 +9,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from '../../src/athlete'
-import { availableStyles, changeGender, defaults, normalizeAppearance, styleId, styles, type Appearance, type StyleField } from '../../src/characterAppearance'
+import { availableStyles, changeGender, customLook, defaults, plainLook, normalizeAppearance, styleId, styles, type Appearance, type StyleField } from '../../src/characterAppearance'
 import { styleCell, styleColumns, styleOrder } from '../../src/characterThumbnails'
 import { flatWorld } from '../../src/flatTone'
 import { makeGeometry } from '../../src/geometry'
@@ -49,7 +49,8 @@ for (const [i, [field, id]] of styleOrder.entries()) {
   const male = (availableStyles(field, 'male') as readonly string[]).some((name) => styleId(name) === id)
   const girl = !male || field === 'dress' || field === 'hairAccessory'
   const look = normalizeAppearance({
-    ...changeGender(defaults, girl ? 'female' : 'male'), ...colors, original: false, dress: 'none',
+    // The club player's own pieces are pictured in its own colours.
+    ...(id === 'original' ? customLook(defaults) : { ...plainLook(changeGender(defaults, girl ? 'female' : 'male')), ...colors, headwear: 'none' }), original: false, dress: 'none',
     ...(field === 'shoes' && { bottom: girl ? 'skirt' : 'sports-shorts' }), ...(['eyes', 'eyebrows', 'mouth'].includes(field) && { hair: 'undercut' }),
     ...(field === 'hairAccessory' && { hair: 'bob' }), [field]: id,
   })

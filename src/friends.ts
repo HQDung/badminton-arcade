@@ -13,6 +13,10 @@ export type Friend = { id: FriendId; kind: FriendKind; home: FriendHome }
 export const parkPlantIds = ['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen'] as const
 export type ParkPlantId = typeof parkPlantIds[number]
 export const plantFriend = (id: ParkPlantId): FriendId => `plant:${id}`
+/** Who stands guard: the six park plants by their own short names, everybody else as the book knows them. */
+export type FighterId = ParkPlantId | FriendId
+export const fighterOf = (id: FriendId): FighterId => parkPlantIds.find((plant) => id === `plant:${plant}`) ?? id
+export const friendOf = (id: FighterId): FriendId => id.includes(':') ? id as FriendId : plantFriend(id as ParkPlantId)
 
 const safariPlants: readonly (readonly [string, HabitatId])[] = [
   ['acacia', 'savan'], ['co', 'savan'], ['baobab', 'savan'], ['hoa', 'hoa'], ['oaihuong', 'hoa'], ['anhdao', 'hoa'],
@@ -27,20 +31,31 @@ export const friends: readonly Friend[] = [
   ...[...ghostIds, ...spiritIds].map((id): Friend => ({ id: `ghost:${id}`, kind: 'ghost', home: 'cemetery' })),
 ]
 
-/** The chặng a friend can be made in. Each opens with the last level of the one before. */
-export type Chapter = 1 | 2 | 3 | 4 | 5
-export const chapterEnds = [3, 8, 12, 16] as const
-export const chapterOf = (stars: readonly number[]): Chapter => 1 + chapterEnds.filter((level) => (stars[level - 1] ?? 0) > 0).length as Chapter
-const parkChapter: Record<ParkPlantId, Chapter> = { duaHau: 1, chuoi: 1, sen: 1, ot: 2, chomChom: 2, sauRieng: 3 }
-// A region of the safari opens with its animals and its plants together.
-const regionChapter: Record<HabitatId, Chapter> = { savan: 2, hoa: 2, dam: 3, samac: 3, bien: 3, rung: 4, dem: 4, tuyet: 5, lua: 5 }
-export function chapterOfFriend({ id, kind, home }: Friend): Chapter {
-  if (home === 'park') return parkChapter[id.slice(6) as ParkPlantId]
-  if (home !== 'cemetery') return regionChapter[home]
-  // The six soft ghosts first, then the spirits four at a time.
-  const spirit = kind === 'ghost' ? (spiritIds as readonly string[]).indexOf(id.slice(6)) : -1
-  return spirit < 0 ? 2 : 3 + Math.floor(spirit / 4) as Chapter
-}
+/** Who comes with each map, the first map first: a few of every sort (docs/superpowers/specs/2026-12-27-many-maps-design.md). */
+export const mapFriends: readonly (readonly FriendId[])[] = [
+  ['plant:duaHau', 'plant:chuoi', 'plant:sen', 'animal:cuu', 'ghost:phong'],
+  ['plant:ot', 'plant:chomChom', 'animal:trau', 'animal:cay', 'ghost:nhai'],
+  ['plant:lau', 'plant:duoc', 'animal:hama', 'animal:honghac', 'ghost:do'],
+  ['plant:nam', 'animal:tete', 'ghost:den', 'ghost:chuong', 'ghost:giay'],
+  ['plant:acacia', 'plant:co', 'animal:voi', 'animal:vang', 'ghost:luoi'],
+  ['plant:hoa', 'plant:oaihuong', 'animal:nai', 'animal:cong', 'ghost:dinh'],
+  ['plant:anhdao', 'plant:sauRieng', 'animal:huou', 'ghost:thay', 'ghost:em'],
+  ['plant:dua', 'animal:casau', 'animal:ruabien', 'ghost:non', 'ghost:gieng'],
+  ['plant:xrong', 'plant:bui', 'animal:lacda', 'animal:dadieu', 'ghost:chui'],
+  ['plant:tre', 'plant:duongxi', 'animal:gautruc', 'animal:gaudo', 'ghost:bong'],
+  ['plant:rung', 'plant:mo', 'animal:khi', 'animal:vooc', 'animal:heovoi'],
+  ['animal:okapi', 'animal:saola', 'animal:ho', 'ghost:domdom', 'ghost:trang'],
+  ['animal:haicau', 'animal:chuottui', 'animal:sutu', 'ghost:ruoc'],
+  ['plant:thong', 'animal:canhcut', 'animal:denui', 'animal:gaunau'],
+  ['plant:baobab', 'animal:gautrang', 'animal:hotrang', 'animal:baotuyet'],
+  ['plant:chay', 'animal:rongdat', 'animal:ruadat', 'animal:tegiac', 'ghost:nhang'],
+]
+
+/** The map a friend can be made from. Each opens with the last level of the one before. */
+export type Chapter = number
+export const chapterEnds: readonly number[] = [3, 8, 12, 16, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50]
+export const chapterOf = (stars: readonly number[]): Chapter => 1 + chapterEnds.filter((level) => (stars[level - 1] ?? 0) > 0).length
+export const chapterOfFriend = ({ id }: Pick<Friend, 'id'>): Chapter => 1 + mapFriends.findIndex((list) => list.includes(id))
 
 export type FriendCopy = { name: string; skill: string; effect: string; levels: readonly [string, string, string] }
 
@@ -98,11 +113,20 @@ export type PlantStep = 'closed' | 'locked' | 'shake' | 'water' | 'wait' | 'plea
 export function plantStep(save: FriendsSave, plant: ParkPlantId): PlantStep {
   if (!save.open) return 'closed'
   const id = plantFriend(plant), hearts = heartsOf(save, id)
-  if (hearts === 0) return parkChapter[plant] > save.chapter ? 'locked' : 'shake'
+  if (hearts === 0) return chapterOfFriend({ id }) > save.chapter ? 'locked' : 'shake'
   if (hearts === 1) return 'water'
   if (hearts === 3) return 'done'
   return save.plays > (save.watered[id] ?? 0) ? 'please' : 'wait'
 }
+
+/** One heart more for a safari plant, an animal or a ghost: the first as soon as its map is open, each
+ *  further one after another game has been finished. */
+export function befriend(save: FriendsSave, id: FriendId): FriendsSave {
+  const hearts = heartsOf(save, id)
+  if (!save.open || hearts === 3 || (!hearts && chapterOfFriend({ id }) > save.chapter) || (hearts && save.plays <= (save.watered[id] ?? 0))) return save
+  return { ...give(save, id, hearts + 1 as 1 | 2 | 3), watered: { ...save.watered, [id]: save.plays } }
+}
+export const canBefriend = (save: FriendsSave, id: FriendId): boolean => befriend(save, id) !== save
 
 const give = (save: FriendsSave, id: FriendId, hearts: 1 | 2 | 3): FriendsSave =>
   ({ ...save, hearts: { ...save.hearts, [id]: hearts } })

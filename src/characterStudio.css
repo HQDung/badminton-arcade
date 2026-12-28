@@ -72,6 +72,7 @@
   color: #182514;
 }
 .character-studio .studio-save:hover { background: #e3ff8f; }
+.studio-body[hidden] { display: none; }
 .studio-body { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(260px, 34%); min-height: 0; }
 .studio-categories { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
 .studio-categories button { display: flex; gap: 8px; align-items: center; text-align: left; }

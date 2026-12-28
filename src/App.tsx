@@ -47,7 +47,7 @@ import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGu
 import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
-import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
+import { appearanceKey, readAppearance, wearsClubShirt, type Appearance } from './characterAppearance'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
@@ -313,6 +313,8 @@ function warmDeferredScreens() {
   const load = () => {
     void Promise.all([
       loadMenuSheet(), loadStampsSheet(), loadCharacterStudio(), loadCasiloOverlay(), loadGtaWheel(), loadRaceHud(), loadRaceEntrySheet(),
+      // What one can run into on foot: its HUD must already be here on arrival.
+      loadGuardHud(), loadRaidScreen(), loadFriendBook(), loadChapterSheet(),
     ]).catch(() => {
       // A failed warmup is not a failure: LazyChunk retries it on the tap.
     })
@@ -559,9 +561,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One rule set decides which overlay owns the screen and which lobby
   // controls may show; nothing below keeps its own visibility formula.
   // An Arcade session page (a looked-for room, Shared City) keeps the Menu
-  // up by itself on the Arcade tab, so a remote join always lands there.
+  // up by itself on the Play tab, so a remote join always lands there.
   const menuRequested = phase !== 'finished' && phase !== 'failed' && ((gameMenuOpen && !inRace) || (hubOpen && !inRace))
-  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'arcade' : menuTab
+  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'play' : menuTab
   const chrome = shellChrome({
     walking,
     raceRunning,
@@ -646,7 +648,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     : ''
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
   const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
-  const playerRaceColor = appearance.original ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
+  const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
@@ -1346,7 +1348,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceHintTouched(false)
     setRaceRunning(true)
 
-    const playerColors = appearance.original
+    const playerColors = wearsClubShirt(appearance)
       ? undefined
       : { jersey: appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor, skin: appearance.skin }
 
@@ -2213,10 +2215,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const wanted = tab ?? lastMenuTab.current
     setMenuTab(wanted)
     setGameMenuOpen(true)
-    if (wanted === 'arcade') {
-      // Nothing to show yet: the Arcade tab is the list; a live room's page
-      // reopens itself from the hub state.
-    } else if (hubOpen) {
+    // On Play a live room's page reopens itself from the hub state.
+    if (wanted !== 'play' && hubOpen) {
       arcade?.reset()
     }
   }
@@ -2276,7 +2276,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (chrome.overlay === 'menu') {
-      if (menuTabShown === 'arcade' && arcade && arcade.page) { arcade.back(); return }
+      if (menuTabShown === 'play' && arcade && arcade.page) { arcade.back(); return }
       if (menuTabs && menuTabShown === 'play' && courtMenu.step === 'pvp') { leavePvpRoom(); return }
     }
     closeMenuSheet()
@@ -2300,9 +2300,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function pickMenuTab(tab: MenuTab) {
     setMenuTab(tab)
     lastMenuTab.current = tab
-    if (tab !== 'arcade' && hubOpen) {
+    if (tab !== 'play' && hubOpen) {
       // Leave an Arcade game page behind; a live room keeps syncing in the
-      // background and its card stays at the top of the Arcade tab.
+      // background and its card stays on the Play tab.
       arcade?.reset()
       setHubOpen(false)
     }
@@ -2719,8 +2719,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   arcadeCallbacks.current = {
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
-      lastMenuTab.current = 'arcade'
-      setMenuTab('arcade')
+      lastMenuTab.current = 'play'
+      setMenuTab('play')
       setGameMenuOpen(true)
     },
   }
@@ -2775,7 +2775,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind={arcadeRoom.kind}
           aria-label={text.arcade.chipAria(arcadeRoom.code)} onClick={() => {
-            openMenu('arcade')
+            openMenu('play')
             setHubOpen(true)
             const roomPage = arcadeRoom.kind === 'city' ? 'city' : 'match'
             if (arcade?.page !== roomPage) arcade?.open(roomPage)
@@ -3058,16 +3058,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
-          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
+          paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, plant) => { showHousePanel(null); goToPlace(place, plant) }}
+              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, plant) => { showHousePanel(null); goToPlace(place, plant) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -3368,8 +3368,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onQuickPlay: quickPlayFromSheet,
                 onChallenge: challengeAtGate,
                 onBruno: () => playAtCourt('bruno'),
-                onEnterCourt: goToCourtGate,
-                onShipCourt: goToShipCourt,
                 onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
                 onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
                 onLeaveRoom: leavePvpRoom,
@@ -3400,7 +3398,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   if (trip) cancelTravel()
                   walkToFishingSpot(() => {})
                 },
-                onArcade: () => { pickMenuTab('arcade') },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 onCasilo: openCasilo,
                 stamps: stampBook,
@@ -3415,11 +3412,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   onFriends: () => { closeMenuSheet(); showHousePanel('friends') },
                 } : undefined,
               }}
-              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage,
-                onCourtPvp: () => {
-                  pickMenuTab('play')
-                  setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' }))
-                } } : undefined}
+              arcade={arcade ? { view: arcade, onOpen: openArcadePage } : undefined}
               settings={{
                 onlineNote: pvp.active && phase === 'playing',
                 movement,

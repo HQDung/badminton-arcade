@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
 import {
-  chapterOf, chapterOfFriend, countPlay, emptyFriends, friends, heartsOf, openHearts, parkPlantIds, plantFriend, plantStep, pleasePlant, readFriends, shakePlant,
+  chapterEnds, chapterOf, chapterOfFriend, countPlay, emptyFriends, friends, heartsOf, mapFriends, openHearts, parkPlantIds, plantFriend, plantStep, pleasePlant, readFriends, shakePlant,
   waterPlant, writeFriends,
 } from './friends'
 
@@ -91,10 +91,17 @@ describe('friends open a chặng at a time', () => {
     expect(chapterOf([3, 3, 1])).toBe(2)
     expect(chapterOf([1, 1, 1, 1, 1, 1, 1, 1])).toBe(3)
   })
-  it('gives every friend one of the five, as the approved table counts them', () => {
-    const counts = [1, 2, 3, 4, 5].map((n) => friends.filter((friend) => chapterOfFriend(friend) === n).length)
-    expect(counts).toEqual([3, 23, 19, 18, 14])
-    expect(parkPlantIds.filter((id) => chapterOfFriend({ id: plantFriend(id), kind: 'plant', home: 'park' }) === 1)).toEqual(['duaHau', 'chuoi', 'sen'])
+  it('gives every friend to one of sixteen maps, four or five to each but the first three of them', () => {
+    const counts = mapFriends.map((_, n) => friends.filter((friend) => chapterOfFriend(friend) === n + 1).length)
+    expect(counts).toEqual(mapFriends.map((list) => list.length))
+    expect(counts).toHaveLength(16)
+    for (const count of counts) expect(count === 4 || count === 5).toBe(true)
+    expect([...mapFriends.flat()].sort()).toEqual(friends.map(({ id }) => id).sort())
+    // Plants, animals and ghosts lie side by side on the first map as on the rest.
+    for (const list of mapFriends.slice(0, 3)) expect(new Set(list.map((id) => id.split(':')[0])).size).toBe(3)
+    expect(parkPlantIds.filter((id) => mapFriends[0].includes(plantFriend(id)))).toEqual(['duaHau', 'chuoi', 'sen'])
+    expect(chapterEnds).toHaveLength(mapFriends.length - 1)
+    expect(chapterOf(Array(20).fill(1))).toBe(6)
   })
   it('keeps a plant of a later chặng shut, but never takes back one already befriended', () => {
     let s = openHearts(emptyFriends())

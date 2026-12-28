@@ -1,7 +1,8 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
-import type { ParkPlantId } from '../../../friends'
+import type { FighterId } from '../../../friends'
 import { areas, bedSide, inWater, layouts, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachOf, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachNow, spawnGap, wayNow, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { act, linger } from './skills.hot'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -20,7 +21,6 @@ const dropLight = 25
 const dropLies = 0.5
 const dropGains = 30
 const takeDrop = 0.5
-const tired = 3
 // A push of one metre, as the speed it starts with: it wears off by e^-7t.
 const metre = 7
 // The banana's speed, and how close it comes to whoever it hits.
@@ -68,7 +68,7 @@ function outOfWalls(foe: Foe) {
   }
 }
 
-function dropAt(g: Guard, x: number, z: number) {
+export function dropAt(g: Guard, x: number, z: number) {
   for (let i = 0; i < g.drops.length; i++) {
     const drop = g.drops[i]
     if (drop.on) continue
@@ -82,13 +82,18 @@ function dropAt(g: Guard, x: number, z: number) {
 }
 
 function ache(g: Guard, foe: Foe, amount: number) {
+  // A zombie that was looking up takes it twice as hard.
+  if (foe.mark) {
+    foe.mark = false
+    amount *= 2
+  }
   foe.hp -= amount
   foe.hurt = 0
   g.news |= news.hit
 }
 
 // Hurting one of a stuck bunch hurts the whole bunch, once.
-export function hurt(g: Guard, foe: Foe, amount: number, by?: ParkPlantId) {
+export function hurt(g: Guard, foe: Foe, amount: number, by?: FighterId) {
   if (foe.armor > 0 && (foe.kind === 'xo' || by === 'duaHau')) {
     // Fire burns a bucket off; anything else only dents it.
     foe.armor = by === 'ot' ? 0 : Math.max(0, foe.armor - amount)
@@ -103,7 +108,7 @@ export function hurt(g: Guard, foe: Foe, amount: number, by?: ParkPlantId) {
   for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].linked > 0) ache(g, g.foes[i], amount)
 }
 
-function shove(foe: Foe, fromX: number, fromZ: number, far: number) {
+export function shove(foe: Foe, fromX: number, fromZ: number, far: number) {
   const x = foe.x - fromX, z = foe.z - fromZ, d = Math.sqrt(x * x + z * z) || 1
   foe.pushX += x / d * far * metre
   foe.pushZ += z / d * far * metre
@@ -152,10 +157,11 @@ function send(g: Guard, dt: number) {
     foe.yaw = Math.PI
     foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.hurt = 9
+    Object.assign(foe, calmed)
     foe.far = togo[foe.way][foe.leg - 1]
     foe.best = Infinity
     g.sent++
-    g.wait += g.level.gap
+    g.wait += spawnGap(g)
     return
   }
   g.wait = 0
@@ -166,8 +172,11 @@ function aim(g: Guard, post: Post, within: number) {
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(post.x, post.z, foe.x, foe.z)
-    if (!foe.on || foe.hp <= 0 || d > best || !seenAt(g, foe.x, foe.z)) continue
-    best = d
+    if (!foe.on || foe.hp <= 0 || d > within || !seenAt(g, foe.x, foe.z)) continue
+    // A spot of firefly light draws every throw.
+    const worth = foe.glow > 0 ? d - 100 : d
+    if (worth > best) continue
+    best = worth
     found = i
   }
   return found
@@ -194,7 +203,7 @@ function throwFruit(g: Guard, post: Post, foe: Foe) {
   }
 }
 
-function light(g: Guard, post: Post) {
+export function light(g: Guard, post: Post) {
   // A ring still burning round this friend is fed again, not lit a second time over itself.
   let into = 0
   for (let i = 0; i < g.fires.length; i++) if (!g.fires[i].on) into = i
@@ -203,12 +212,12 @@ function light(g: Guard, post: Post) {
   fire.on = true
   fire.x = post.x
   fire.z = post.z
-  fire.wide = reachOf(post.id, post.hearts)
+  fire.wide = reachNow(g, post.id, post.hearts)
   fire.left = 2 + post.hearts
 }
 
 function stink(g: Guard, post: Post) {
-  const wide = reachOf(post.id, post.hearts)
+  const wide = reachNow(g, post.id, post.hearts)
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i]
     if (foe.on && foe.still < 2 && away(post.x, post.z, foe.x, foe.z) <= wide) foe.still = 2
@@ -220,7 +229,7 @@ function stepPosts(g: Guard, dt: number) {
     const post = g.posts[i]
     if (!post.on) continue
     post.act += dt
-    if (dozes(g, post)) continue
+    if (dozes(g, post) || post.go) continue
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
@@ -229,8 +238,18 @@ function stepPosts(g: Guard, dt: number) {
       for (let n = 0; n < post.hearts; n++) dropAt(g, post.x + (n - (post.hearts - 1) / 2) * 0.7, post.z + 0.6)
       continue
     }
-    post.wait -= dt
-    const found = aim(g, post, reachOf(post.id, post.hearts))
+    // The seal's applause: everybody rests twice as fast.
+    post.wait -= g.cheer > 0 ? dt * 2 : dt
+    if (post.id.includes(':')) {
+      if (post.wait > 0) continue
+      if (act(g, post)) {
+        if (post.wait <= 0) post.wait = restOf(post.id, g.level)
+        post.act = 0
+        post.yaw = Math.atan2(post.x - post.aimX, post.z - post.aimZ)
+      }
+      continue
+    }
+    const found = aim(g, post, reachNow(g, post.id, post.hearts) + post.farther)
     if (found < 0) continue
     const foe = g.foes[found]
     post.yaw += turnTo(post.yaw, Math.atan2(post.x - foe.x, post.z - foe.z)) * (1 - Math.exp(-dt * 7))
@@ -247,7 +266,7 @@ function stepPosts(g: Guard, dt: number) {
 
 /** The nearest to a fruit that it has not touched yet, of those inside the circle of the friend who threw it. */
 function nearest(g: Guard, shot: Shot, within: number) {
-  const reach = reachOf(shot.id, shot.hearts)
+  const reach = reachNow(g, shot.id, shot.hearts)
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(shot.x, shot.z, foe.x, foe.z)
@@ -376,6 +395,11 @@ function stepAreas(g: Guard, dt: number) {
 function biteMe(g: Guard, foe: Foe) {
   const { me } = g
   if (me.safe > 0) return
+  if (me.shield > 0) {
+    me.shield--
+    me.safe = 1
+    return
+  }
   const x = me.x - foe.x, z = me.z - foe.z, d = Math.sqrt(x * x + z * z) || 1
   me.pushX = x / d * 0.5 * metre
   me.pushZ = z / d * 0.5 * metre
@@ -437,9 +461,24 @@ function findWay(foe: Foe) {
 
 function stepFoe(g: Guard, foe: Foe, dt: number) {
   const { me } = g, way = ways[foe.way]
+  if (foe.held > 0 || foe.lure > 0 || foe.back > 0) {
+    foe.lure = Math.max(0, foe.lure - dt)
+    foe.back = Math.max(0, foe.back - dt)
+    foe.stuck = 0
+    if (foe.held <= 0) {
+      const turn = way[Math.max(0, foe.leg - 1)], x = foe.lure > 0 ? foe.lureX : turn.x, z = foe.lure > 0 ? foe.lureZ : turn.z, d = away(foe.x, foe.z, x, z)
+      if (d > 0.5) {
+        const step = Math.min(d, foeKinds[foe.kind].speed * dt) / d
+        foe.x += (x - foe.x) * step
+        foe.z += (z - foe.z) * step
+        foe.yaw = Math.atan2(foe.x - x, foe.z - z)
+      } else if (foe.back > 0 && foe.leg > 1) foe.leg--
+      return
+    }
+  }
   // Whom it goes for: the nearest it can see, awake and on their feet.
   let prey = -2, near = sight, x = 0, z = 0
-  if (!me.down) {
+  if (!me.down && g.hidden <= 0) {
     const d = away(foe.x, foe.z, me.x, me.z)
     if (d < near && !walled(foe.x, foe.z, me.x, me.z, 0.05)) {
       near = d
@@ -450,7 +489,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
   }
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
-    if (!post.on || dozes(g, post)) continue
+    if (!post.on || dozes(g, post) || post.hidden > 0 || post.go || foe.calm > 0 || g.hidden > 0) continue
     const d = away(foe.x, foe.z, post.x, post.z)
     if (d >= near || walled(foe.x, foe.z, post.x, post.z, 0.05)) continue
     near = d
@@ -498,20 +537,23 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     foe.bite += dt
     foe.stuck = 0
     if (was < biteLands && foe.bite >= biteLands) {
-      if (prey === -1) biteMe(g, foe)
+      if (foe.miss > 0) foe.miss--
+      else if (prey === -1) biteMe(g, foe)
       else if (prey >= 100) biteLamp(g, prey - 100)
       else {
         const post = g.posts[prey]
-        post.hits++
-        post.asleep = post.hits >= tired
-        g.news |= news.bite
+        if (post.safe <= 0) {
+          post.hits++
+          post.asleep = post.hits >= tiredAt(post)
+          g.news |= news.bite
+        }
       }
     }
     if (foe.bite >= biteEvery) foe.bite -= biteEvery
     return
   }
   foe.bite = 0
-  const step = Math.min(near, foeKinds[foe.kind].speed * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : 1) * dt) / (near || 1)
+  const step = Math.min(near, foeKinds[foe.kind].speed * (foe.slow > 0 ? 0.5 : 1) * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : 1) * dt) / (near || 1)
   foe.x += dx * step
   foe.z += dz * step
   foe.stuck += dt
@@ -605,6 +647,7 @@ export function stepGuard(g: Guard, dt: number): void {
   }
   send(g, dt)
   stepPosts(g, dt)
+  linger(g, dt)
   stepShots(g, dt)
   burn(g, dt)
   stepFoes(g, dt)
