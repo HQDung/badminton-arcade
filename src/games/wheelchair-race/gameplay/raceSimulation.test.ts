@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
-import { lanternRows, type RaceItemId } from './raceRules'
+import { lanternRows, onlineRaceLat, type RaceItemId } from './raceRules'
+import { computeKiteSegment, isInKiteFlightGap, KITE_RESCUE_FALL_SEC } from './raceKite'
+import { streetHalfWidth } from '../track/grandPrix'
 import { stepRaceItems, useSimulationItem } from './raceSimulationItems'
-import { createRaceSimulation, stepRaceSimulation } from './raceSimulation'
+import { createRaceSimulation, raceTickMs, stepRaceSimulation } from './raceSimulation'
 
 const seats = [{ id: 'a' }, { id: 'b', pace: 'stroll' as const }]
 
@@ -76,4 +78,39 @@ it('resolves server-side shuttle, peel and bell interactions without changing lo
   use('mangoPeel')
   stepRaceItems(state, 1600, 0.05)
   expect(guest.wobbleUntil).toBe(2200)
+})
+
+it('advances a fast racer through the gap and holds a missed takeoff until rescue', () => {
+  const state = createRaceSimulation(seats, 42, 2)
+  const [fast, slow] = state.cars
+  const kite = computeKiteSegment()
+  fast.total = slow.total = kite.gapStartS - 0.01
+  fast.speed = 10
+  slow.speed = 1
+
+  stepRaceSimulation(state, new Map())
+  expect(isInKiteFlightGap(fast.total, kite)).toBe(true)
+  expect(fast.fallSec).toBeUndefined()
+  expect(slow.fallSec).toBe(0)
+  expect(slow.speed).toBe(0)
+
+  const steps = Math.ceil(KITE_RESCUE_FALL_SEC * 1000 / raceTickMs)
+  for (let i = 1; i < steps; i++) {
+    stepRaceSimulation(state, new Map())
+    expect(slow.total).toBe(kite.gapStartS)
+    expect(slow.fallSec).toBeGreaterThan(0)
+  }
+  stepRaceSimulation(state, new Map())
+  expect(slow.fallSec).toBeUndefined()
+  expect(slow.total).toBeGreaterThan(kite.gapEndS)
+  expect(slow.lat).toBe(0)
+  expect(fast.total).toBeGreaterThan(kite.gapStartS)
+})
+
+it('lets even gentle input steer away from either rail while retaining the outward limit', () => {
+  for (const side of [-1, 1]) {
+    const edge = side * streetHalfWidth
+    expect(Math.abs(onlineRaceLat(edge, -side * 0.2, -side * 0.15, 0.05, 3))).toBeLessThan(streetHalfWidth)
+    expect(onlineRaceLat(edge, -side * 0.2, side, 0.05, 3)).toBe(edge)
+  }
 })

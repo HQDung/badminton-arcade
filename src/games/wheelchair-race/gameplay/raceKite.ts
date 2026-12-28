@@ -1,7 +1,7 @@
 // Pure rules for the coastal festival swallow kite glide segment ("Diều Én Bình Minh", P0.3 variant B).
 // Zero DOM, React, or Babylon imports so Vitest verifies every boundary directly.
-import { grandPrixPath, pointAt, trackLength, type TrackPoint } from '../track/grandPrix'
-import { BASE_RACE_SPEED, PACE_CLASS_MULTIPLIERS, type PaceClass } from './raceRules'
+import { grandPrixPath, pointAt, trackLength, type TrackPoint } from '../track/grandPrix.ts'
+import { BASE_RACE_SPEED, PACE_CLASS_MULTIPLIERS, type PaceClass } from './raceRules.ts'
 
 export const KITE_WIND_BOOST_MS = 1200
 export const KITE_LANE_OFFSET_M = 1.4

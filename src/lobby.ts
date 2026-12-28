@@ -1,3 +1,4 @@
+import { createNameTag } from './nameTag'
 import { gateArrival, nearbyGate, type GateSpot } from './gateLayout'
 import { flatWorld } from './flatTone'
 import { aimRaceView, computePodiumCameraDistance, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
@@ -1036,18 +1037,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     return nearest
   }
-  function nameTag(root: TransformNode, text: string) {
-    const plate=CreatePlane('social label',{width:1.24,height:.31},scene)
-    plate.parent=root;plate.position.y=2.15;plate.billboardMode=Mesh.BILLBOARDMODE_ALL;plate.isPickable=false
-    const label=new DynamicTexture(text,{width:256,height:64},scene,false)
-    const ctx = label.getContext()
-    ctx.font = 'bold 38px sans-serif'
-    const size = Math.min(38, Math.floor(38 * 238 / ctx.measureText(text).width))
-    label.drawText(text,null,32 + size * .36,`bold ${size}px sans-serif`,'#d3f65a','#151f33',true)
-    const mat=paint('social label '+text,'#ffffff')
-    mat.emissiveTexture=label;mat.disableLighting=true;plate.material=mat
-    return () => plate.dispose(false, true)
-  }
 
   type ClubWalker = ClubAvatar & { applyLook: (look: string | null) => void }
   const club: ClubWalker[] = []
@@ -1056,7 +1045,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setLocalMusic(playing: boolean) {
     if (!!removeMusicTag === playing) return
     removeMusicTag?.()
-    removeMusicTag = playing ? nameTag(player, '♪ DJ') : undefined
+    removeMusicTag = playing ? createNameTag(player, '♪ DJ', paint) : undefined
     dirty = true
   }
 
@@ -1153,7 +1142,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
       if (!previous || a.target.name !== p.name || !!a.target.music?.playing !== !!p.music?.playing) {
         if (previous) a.removeTag()
-        a.removeTag = nameTag(a.root, p.music?.playing ? `♪ ${p.name}` : p.name)
+        a.removeTag = createNameTag(a.root, p.music?.playing ? `♪ ${p.name}` : p.name, paint)
       }
       if (p.action === 'sipJuice' && (previous !== p.action || a.target.sipSeq !== p.sipSeq)) {
         a.sipStart = performance.now()
@@ -1195,7 +1184,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if(!peer){
         const root=new TransformNode('city friend',scene),skin=new TransformNode('friend skin',scene)
         skin.parent=root
-        nameTag(root,'Friend')
+        createNameTag(root, 'Friend', paint)
         const body=makeAthlete(scene,geometry,skin,true)
         skin.position.z=-body.baseZ;body.racket.setEnabled(false)
         peer={root,body,action:null,since:0,seq:-1}

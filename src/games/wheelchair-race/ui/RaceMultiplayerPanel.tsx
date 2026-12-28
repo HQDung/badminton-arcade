@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { CloseIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
+import { encodeAppearance, type Appearance } from '../../../characterAppearance'
+import { playerNameKey, profileName } from '../../../cloudSave/schema'
 import { readMeta, synchronize } from '../../../cloudSave/client'
 import type { RaceParkLobby } from '../../../ParkSession'
 import type { Copy } from '../../../i18n'
+import { computeKiteSegment, kiteSpeedCue, type GlideSpeedCue } from '../gameplay/raceKite'
+import { trackLength } from '../track/grandPrix'
 import { raceTickMs } from '../gameplay/raceSimulation'
 import { RaceRoomClient, type RaceRoomState } from '../gameplay/raceRoomClient'
 import type { OnlineRaceRound } from '../gameplay/onlineRaceRound'
@@ -14,6 +18,7 @@ export type RaceInvite = { code: string; ticket: string }
 
 type Props = {
   text: Copy
+  appearance?: Appearance
   initialInvite?: RaceInvite
   parkLobby?: RaceParkLobby
   onClose: () => void
@@ -23,10 +28,22 @@ type Props = {
 
 const paces: PaceClass[] = ['stroll', 'brisk', 'express']
 
-export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, onRound, onReward }: Props) {
+const kiteSegment = computeKiteSegment()
+const length = trackLength()
+
+function racerIdentity(appearance?: Appearance) {
+  return {
+    name: profileName(localStorage.getItem(playerNameKey) ?? '') ?? undefined,
+    look: appearance ? encodeAppearance(appearance) : undefined,
+  }
+}
+
+export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobby, onClose, onRound, onReward }: Props) {
   const copy = text.raceOnline
   const clientRef = useRef<RaceRoomClient | null>(null)
   const round = useRef<OnlineRaceRound | null>(null)
+  const appearanceRef = useRef(appearance)
+  appearanceRef.current = appearance
   const onRoundRef = useRef(onRound)
   const onRewardRef = useRef(onReward)
   onRewardRef.current = onReward
@@ -38,6 +55,7 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
   const [state, setState] = useState<RaceRoomState>()
   const [heldItem, setHeldItem] = useState<{ name: keyof Copy['race']['items']; usable: boolean; charges: number }>()
   const [rank, setRank] = useState(0)
+  const [glideCue, setGlideCue] = useState<GlideSpeedCue>('none')
   const [lap, setLap] = useState(1)
   const [connecting, setConnecting] = useState(true)
   const [error, setError] = useState<RaceRoomError>()
@@ -82,6 +100,9 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
             setState(next)
             onRoundRef.current(live)
           }
+          const pace = next.seats.find(item => item.id === seat)?.pace
+          setGlideCue(player.total < 0 || player.finishTick !== null || player.kite
+            ? 'none' : kiteSpeedCue(player.total % length, player.speed, pace ?? 'brisk', kiteSegment))
           setRank(next.order.indexOf(seat) + 1)
           setLap(Math.max(1, player.lap + Number(player.finishTick === null)))
         } else {
@@ -112,7 +133,7 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
         return
       }
       setToken(meta.token)
-      if (initialInvite) client.connect({ type: 'race_join', token: meta.token, ...initialInvite })
+      if (initialInvite) client.connect({ type: 'race_join', token: meta.token, ...initialInvite, ...racerIdentity(appearanceRef.current) })
       else setConnecting(false)
     }
     void start().catch(() => {
@@ -130,8 +151,9 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
     if (!token || connecting) return
     setError(undefined)
     setConnecting(true)
-    clientRef.current?.connect(create ? { type: 'race_create', token }
-      : { type: 'race_join', token, code: codeInput.trim(), ticket: initialInvite?.code === codeInput ? initialInvite.ticket : undefined })
+    const identity = racerIdentity(appearance)
+    clientRef.current?.connect(create ? { type: 'race_create', token, ...identity }
+      : { type: 'race_join', token, code: codeInput.trim(), ticket: initialInvite?.code === codeInput ? initialInvite.ticket : undefined, ...identity })
   }
 
   const event = parkLobby?.event
@@ -153,6 +175,11 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
           <CloseIcon />
         </button>
       </div>
+      {glideCue !== 'none' && <div className="race-pills gta-race-pills">
+        <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
+          {glideCue === 'ready' ? text.race.glideReady : text.race.glideLow}
+        </span>
+      </div>}
     </div>
   }
 
@@ -175,7 +202,7 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
       <ol>
         {state.order.map(id => {
           const car = state.cars.find(item => item.id === id)
-          return <li key={id}>{id === mySeat ? copy.you : car?.bot ? copy.bot : copy.seat(state.seats.findIndex(item => item.id === id) + 1)}</li>
+          return <li key={id}>{id === mySeat ? copy.you : state.seats.find(item => item.id === id)?.name ?? (car?.bot ? copy.bot : copy.seat(state.seats.findIndex(item => item.id === id) + 1))}</li>
         })}
       </ol>
       <button type="button" className="primary" disabled={connecting} onClick={() => clientRef.current?.rematch()}>{text.race.playAgain}</button>
@@ -185,7 +212,7 @@ export function RaceMultiplayerPanel({ text, initialInvite, parkLobby, onClose, 
       {!!state.reservedSeats && <p role="status">{copy.waitingForInvite}</p>}
       <ol>
         {state.seats.map((seat, index) => <li key={seat.id}>
-          {seat.id === mySeat ? copy.you : copy.seat(index + 1)} · {text.race.paces[seat.pace]} · {seat.connected ? seat.ready ? copy.ready : copy.waiting : copy.disconnected}
+          {seat.id === mySeat ? copy.you : seat.name ?? copy.seat(index + 1)} · {text.race.paces[seat.pace]} · {seat.connected ? seat.ready ? copy.ready : copy.waiting : copy.disconnected}
         </li>)}
       </ol>
       <div className="room-tabs">

@@ -1846,7 +1846,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     game.clearLobbyKeys()
     resetRaceStick()
     setRaceRunning(true)
-    void game.startWheelchairRace({ online: round, playerAppearance: appearance, kite: false, neon: false })
+    void game.startWheelchairRace({ online: round })
       .finally(() => {
         if (onlineRace.current !== round) return
         onlineRace.current = null
@@ -3120,7 +3120,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </LazyChunk>
           </>
         )}
-        {raceRoom && <RaceMultiplayerPanel text={text} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
+        {raceRoom && <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
           onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
         {chrome.overlay === 'raceEntry' && raceEntryOpen && (
           <LazyChunk load={loadRaceEntrySheet} text={text} onDismiss={() => setRaceEntryOpen(false)}>

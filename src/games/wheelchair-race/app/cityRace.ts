@@ -30,7 +30,8 @@ import { loadGlb } from '../../../loadGlb'
 import binhMinhKiteUrl from '../../../assets/race/binh-minh-kite.glb?url'
 import { loftData } from '../../../roundShapes'
 import { cuts, solid } from '../../../blockShapes'
-import type { Appearance } from '../../../characterAppearance'
+import { readAppearance, wearsClubShirt, type Appearance } from '../../../characterAppearance'
+import { createNameTag } from '../../../nameTag'
 import {
   createProceduralRaceModels,
   createProceduralRacerModels,
@@ -1255,6 +1256,8 @@ export function createCityRace(host: CityRaceHost) {
   let onlineItemUseCount = 0
   let onlineRound: OnlineRaceRound | undefined
   let renderOrder: number[] = []
+  const onlineNameTags: (() => void)[] = []
+  const previousRaceLooks: RacerLook[] = []
   let steerInput = 0
   let racing = false
   let finishingStage: 'none' | 'slowmo' | 'podium' = 'none'
@@ -1907,14 +1910,15 @@ export function createCityRace(host: CityRaceHost) {
     }
   }
 
-  function poseDrive(index: number, now = performance.now()) {
+  function poseDrive(index: number, now = performance.now(), onlineFallSec?: number) {
     const d = drive[index]
     const sample = pointAt(d.total, grandPrixPath, poseSample)
     const lat = d.lat
     const wrappedRacer = ((d.total % gpLength) + gpLength) % gpLength
-    const inGap = racing && kiteEnabled && neonTrack && d.total >= 0 && isInKiteFlightGap(wrappedRacer, kiteSegment)
+    const inGap = racing && kiteEnabled && (neonTrack || onlineRound) && d.total >= 0 && isInKiteFlightGap(wrappedRacer, kiteSegment)
     const playerFalling = index === 0 && glideFallActive
-    const flightLift = inGap && !playerFalling && (index !== 0 || glideLaunchOk)
+    const falling = playerFalling || onlineFallSec !== undefined
+    const flightLift = inGap && !falling && (index !== 0 || glideLaunchOk)
       ? kiteFlightLift(wrappedRacer, kiteSegment)
       : 0
     const flightPitch = flightLift > 0 ? kiteFlightPitch(wrappedRacer, kiteSegment) : 0
@@ -1926,10 +1930,11 @@ export function createCityRace(host: CityRaceHost) {
     const across = lat * Math.cos(roll) - 0.09 * Math.sin(roll)
     const x = playerFalling ? glideFallX : sample.x + Math.cos(sample.yaw) * across
     const z = playerFalling ? glideFallZ : sample.z - Math.sin(sample.yaw) * across
-    const fallDrop = playerFalling ? -7.5 * (glideFallElapsed / KITE_RESCUE_FALL_SEC) ** 2 : 0
+    const fallSec = playerFalling ? glideFallElapsed : onlineFallSec ?? 0
+    const fallDrop = -7.5 * (fallSec / KITE_RESCUE_FALL_SEC) ** 2
     const poseY = playerFalling
       ? glideFallY + fallDrop
-      : sample.y + flightLift + lat * Math.sin(roll) + 0.09 * Math.cos(roll)
+      : sample.y + flightLift + fallDrop + lat * Math.sin(roll) + 0.09 * Math.cos(roll)
     racers[index].position.set(x, poseY, z)
     if (index > 0 && inGap && flightLift > 0) {
       ensureRivalGliders()
@@ -1981,7 +1986,7 @@ export function createCityRace(host: CityRaceHost) {
 
     // Wheel-trail contacts for the neon layer: one sample per rear wheel,
     // taken from the posed chair so the two ribbons follow the racing line.
-    if (neonLayer && neonLayerVisible && racing) {
+    if (neonLayer && neonLayerVisible && racing && !falling) {
       const rx = Math.cos(yaw)
       const rz = -Math.sin(yaw)
       if (flightLift < 0.25) {
@@ -2044,7 +2049,7 @@ export function createCityRace(host: CityRaceHost) {
 
       const started = d.total >= 0
       const kiteWrappedS = started ? wrappedPlayer : 0
-      kiteSampleInput.enabled = racing && kiteEnabled && started && glideLaunchOk && !glideFallActive
+      kiteSampleInput.enabled = racing && kiteEnabled && started && glideLaunchOk && !falling
       kiteSampleInput.wrappedS = kiteWrappedS
       kiteSampleInput.totalM = d.total
       kiteSampleInput.prevWrappedS = kitePrevWrappedS
@@ -2098,7 +2103,7 @@ export function createCityRace(host: CityRaceHost) {
       } else {
         kiteCueRoot?.setEnabled(false)
       }
-      if (racing && inGap && !playerFalling && glideLaunchOk && !reducedMotion) {
+      if (racing && inGap && !falling && glideLaunchOk && !reducedMotion) {
         ensureGlideWindFx()
         if (glideWindRoot) {
           glideWindRoot.setEnabled(true)
@@ -2118,7 +2123,7 @@ export function createCityRace(host: CityRaceHost) {
       if (racing && kiteState.shouldAward) {
         kiteAwardedLap = lapNow
         kiteRingFlareUntil = now + 480
-        d.boostUntil = extendBoostUntil(d.boostUntil, now, KITE_WIND_BOOST_MS)
+        if (!onlineRound) d.boostUntil = extendBoostUntil(d.boostUntil, now, KITE_WIND_BOOST_MS)
         if (!raceFxSuppressed) emitKiteWingBurst()
         raceAudioListener?.('boost', 2)
       }
@@ -3233,7 +3238,19 @@ export function createCityRace(host: CityRaceHost) {
   function quitRace() {
     if (!racing) return
     racing = false
-    if (onlineRound) resetLapCoinMeshes()
+    if (onlineRound) {
+      resetLapCoinMeshes()
+      for (const remove of onlineNameTags) remove()
+      onlineNameTags.length = 0
+      for (const slot of racerSlots) {
+        slot.look = previousRaceLooks[slot.index]
+        populateRacerVisuals(slot)
+        applyRacerAccent(slot.index, racerAccentFor(slot.index))
+      }
+      previousRaceLooks.length = 0
+      for (const glider of rivalGliders) glider?.setEnabled(false)
+      glideWindRoot?.setEnabled(false)
+    }
     onlineRound = undefined
     restoreCityNeon()
     finishingStage = 'none'
@@ -3507,8 +3524,10 @@ export function createCityRace(host: CityRaceHost) {
     for (let i = 0; i < renderOrder.length; i++) {
       const target = round.snapshot.cars[renderOrder[i]]
       const car = drive[i]
-      const predict = i === 0 && !target.kite && !target.wobble && target.finishTick === null
-      interpolateRaceCar(car, target, alpha, predict ? steerInput : 0, dt)
+      const falling = target.fallSec !== undefined
+      const rescued = target.total - car.total > kiteSegment.gapEndS - kiteSegment.gapStartS
+      const predict = i === 0 && !falling && !target.kite && !target.wobble && target.finishTick === null
+      interpolateRaceCar(car, target, falling || rescued ? 1 : alpha, predict ? steerInput : 0, dt)
       car.boostUntil = target.boost ? now + 100 : 0
       car.kiteUntil = target.kite ? now + 100 : 0
       car.wobbleUntil = target.wobble ? now + 100 : 0
@@ -3526,7 +3545,7 @@ export function createCityRace(host: CityRaceHost) {
         onlineItemUseCount = count
       }
       car.yawTrack = pointAt(car.total, grandPrixPath, driveSampleA).yaw
-      poseDrive(i, now)
+      poseDrive(i, now, target.fallSec)
     }
   }
 
@@ -3546,6 +3565,8 @@ export function createCityRace(host: CityRaceHost) {
         const elapsed = Math.max(0, now - lastFrameAt)
         onlineRound.steer(steerInput, now)
         poseOnlineRound(onlineRound, now, 1 - Math.exp(-elapsed / 55), Math.min(elapsed, 50) / 1000)
+        neonLayer?.update(now)
+        neonLayer?.writeTrails(now)
         lastFrameAt = now
       }
       return
@@ -3696,7 +3717,22 @@ export function createCityRace(host: CityRaceHost) {
     onlineRound = opts?.online
     if (onlineRound) {
       onlineItemUseCount = 0
-      renderOrder = raceRenderOrder(onlineRound.snapshot, onlineRound.seat)
+      const snapshot = onlineRound.snapshot
+      renderOrder = raceRenderOrder(snapshot, onlineRound.seat)
+      for (const slot of racerSlots) {
+        previousRaceLooks.push(slot.look)
+        const gridIndex = renderOrder[slot.index]
+        const profile = RACER_PROFILES[gridIndex]
+        const seat = snapshot.seats.find(item => item.id === snapshot.cars[gridIndex]?.id)
+        if (!profile) continue
+        const appearance = readAppearance(seat?.look ?? null)
+        const look = seat ? lookFromAppearance(appearance, profile.jersey, profile.ink)
+          : ELDER_LOOKS[profile.id] ?? lookFromAppearance(undefined, profile.jersey, profile.ink)
+        slot.look = { ...look, number: profile.number }
+        populateRacerVisuals(slot)
+        applyRacerAccent(slot.index, seat && !wearsClubShirt(appearance) ? neonAccent(look.jersey) : racerAccentFor(gridIndex))
+        if (seat?.name && slot.index !== 0) onlineNameTags.push(createNameTag(slot.root, seat.name, paint, 1.78))
+      }
       flyoverUntil = 0
       countdownUntil = 0
       hudState.countdown = 0

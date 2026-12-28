@@ -21,7 +21,7 @@ export function createRaceItems(seed: number) {
 
 export function useSimulationItem(state: RaceSimulation, car: SimulationCar, now: number) {
   const item = car.item
-  if (car.finishTick !== null || !item || now < car.itemReadyAt) return
+  if (car.finishTick !== null || car.fallSec !== undefined || !item || now < car.itemReadyAt) return
   if (item === 'shuttlecock' || item === 'mangoPeel') {
     const flying = item === 'shuttlecock'
     if (state.items.hazards.filter(hazard => hazard.kind === item).length >= (flying ? 6 : 8)) return
@@ -40,7 +40,7 @@ export function useSimulationItem(state: RaceSimulation, car: SimulationCar, now
   if (item === 'bicycleBell') {
     for (const other of state.cars) {
       const gap = other.total - car.total
-      if (other.finishTick === null && gap > 0 && gap <= BELL_RANGE_M) {
+      if (other.finishTick === null && other.fallSec === undefined && gap > 0 && gap <= BELL_RANGE_M) {
         const away = other.lat >= car.lat ? 0.9 : -0.9
         other.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, other.lat + away))
       }
@@ -53,7 +53,7 @@ export function useSimulationItem(state: RaceSimulation, car: SimulationCar, now
 
 export function stepRaceItems(state: RaceSimulation, now: number, dt: number) {
   for (const [index, car] of state.cars.entries()) {
-    if (car.finishTick !== null) continue
+    if (car.finishTick !== null || car.fallSec !== undefined) continue
     if (car.item) {
       if (car.bot && now >= car.itemReadyAt + 300 &&
         decideBotItemUse(car.item, index, state.cars, length, false, true)) useSimulationItem(state, car, now)
@@ -75,7 +75,7 @@ export function stepRaceItems(state: RaceSimulation, now: number, dt: number) {
     const flying = hazard.kind === 'shuttlecock'
     if (flying) hazard.s += 24 * dt
     const target = state.cars.find(car => {
-      if (car.finishTick !== null || (car.id === hazard.owner && (flying || now < hazard.expires - 13_500))) return false
+      if (car.finishTick !== null || car.fallSec !== undefined || (car.id === hazard.owner && (flying || now < hazard.expires - 13_500))) return false
       const gap = flying ? car.total - hazard.s : wrappedDist(car.total % length, hazard.s % length, length)
       return Math.abs(gap) < (flying ? 1.15 : 0.9) && Math.abs(car.lat - hazard.lat) < (flying ? 0.85 : 0.8)
     })

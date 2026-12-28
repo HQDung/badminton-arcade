@@ -2,6 +2,7 @@
 // start, carve drift, soft edge/rock penalties, drafting, rivals, and items.
 // No Babylon or DOM imports.
 import {
+  driftLat,
   grandPrixPath,
   nextEdgeStuck,
   pointAt,
@@ -194,6 +195,14 @@ export function stepCarve(state: CarveState, input: CarveInput): CarveStepResult
 // --- Edge & Steady hands -------------------------------------------------
 export function isInRumbleZone(lat: number, halfWidth = streetHalfWidth): boolean {
   return Math.abs(lat) > halfWidth - RUMBLE_ZONE_WIDTH
+}
+
+/** At the rail, inward steering takes priority over outward corner drift. */
+export function onlineRaceLat(lat: number, turn: number, steer: number, dt: number, speed: number, carving = false) {
+  const escaping = isInRumbleZone(lat) && lat * steer < 0
+  const corner = escaping && lat * turn < 0 ? 0 : turn
+  const next = driftLat(lat, corner, steer, dt, speed, carving ? 0.099 : 0.18)
+  return Math.max(-streetHalfWidth, Math.min(streetHalfWidth, next))
 }
 
 export function stepEdgeRule(

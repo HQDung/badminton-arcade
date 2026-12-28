@@ -13,6 +13,8 @@ import { blocked, type ParkStore } from './park/relationships.ts'
 type Seat = {
   id: string
   profile: string
+  name?: string
+  look?: string | null
   socket?: PvpSocket
   pace: PaceClass
   ready: boolean
@@ -108,12 +110,12 @@ export class RaceRoomEngine {
       type: 'race_state', phase: room.phase, round: room.round, countdownMs: room.countdownMs,
       result: room.result, reservedSeats: room.reserved.size,
       tick: simulation?.tick ?? 0, order: simulation?.order ?? [],
-      seats: room.seats.map(({ id, pace, ready, socket }) => ({ id, pace, ready, connected: !!socket })),
+      seats: room.seats.map(({ id, name, look, pace, ready, socket }) => ({ id, name, look, pace, ready, connected: !!socket })),
       items: simulation && { lanterns: simulation.items.lanterns, hazards: simulation.items.hazards },
       cars: simulation?.cars.map(car => {
-        const { id, total, lat, speed, lap, finishTick, bot, item, charges, itemReadyAt, usedItem, itemUseCount } = car
+        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount } = car
         const now = simulation.tick * raceTickMs
-        return { id, total, lat, speed, lap, finishTick, bot, item, charges, itemReadyAt, usedItem, itemUseCount,
+        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount,
           boost: now < car.boostUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
       }) ?? [],
     }
@@ -208,7 +210,7 @@ export class RaceRoomEngine {
           if (room.seats.length + room.reserved.size - Number(!!reservation) >= raceRoomCapacity) return this.fail(socket, 'full')
           room.reserved.delete(profile)
           if (!room.reserved.size) room.privateMatch = false
-          seat = { id: crypto.randomUUID(), profile, pace: 'brisk', ready: false, steer: 0, seq: -1, inputAt: 0, reconnectUntil: 0 }
+          seat = { id: crypto.randomUUID(), profile, name: command.name, look: command.look, pace: 'brisk', ready: false, steer: 0, seq: -1, inputAt: 0, reconnectUntil: 0 }
           room.seats.push(seat)
         } else {
           if (seat.socket && seat.socket !== socket) {

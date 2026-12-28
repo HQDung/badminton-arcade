@@ -1,3 +1,4 @@
+import { colorPalettes, defaults, encodeAppearance, normalizeAppearance } from '../src/characterAppearance.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RaceRoomEngine } from './raceRoom.ts'
 import type { PvpSocket } from './roomCore.ts'
@@ -65,9 +66,12 @@ describe('RaceRoomEngine', () => {
     const host = createSocket()
     const guest = createSocket()
 
-    await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_create', token: tokenFor(1) }))
+    const hostLook = encodeAppearance(normalizeAppearance({ ...defaults, original: false, topColor: colorPalettes.topColor[1][1] }))
+    await engine.handleRawMessage(host.socket, JSON.stringify({
+      type: 'race_create', token: tokenFor(1), name: '  Hoà  ', look: hostLook,
+    }))
     const code = host.joined()!.code
-    await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_join', token: tokenFor(2), code }))
+    await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_join', token: tokenFor(2), code, name: 'An' }))
 
     await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_car', pace: 'express' }))
     await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_car', pace: 'stroll' }))
@@ -79,6 +83,11 @@ describe('RaceRoomEngine', () => {
     const running = host.lastState()!
     expect(running.phase).toBe('running')
     expect(running.cars).toHaveLength(6)
+    expect(guest.lastState()?.seats).toEqual(running.seats)
+    expect(running.seats).toEqual([
+      expect.objectContaining({ id: host.joined()!.seat, name: 'Hoà', look: hostLook }),
+      expect.objectContaining({ id: guest.joined()!.seat, name: 'An' }),
+    ])
     expect(running.cars.filter(c => !c.bot)).toHaveLength(2)
 
     await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: running.round, seq: 1, steer: 0.5 }))
@@ -91,6 +100,7 @@ describe('RaceRoomEngine', () => {
     const guestReconnect = createSocket()
     await engine.handleRawMessage(guestReconnect.socket, JSON.stringify({ type: 'race_join', token: tokenFor(2), code }))
     expect(guestReconnect.joined()?.seat).toBe(guest.joined()!.seat)
+    expect(guestReconnect.lastState()?.seats[1].name).toBe('An')
     expect(guestReconnect.lastState()?.cars.find(c => c.id === guest.joined()!.seat)?.bot).toBe(false)
 
     await vi.advanceTimersByTimeAsync(6000 * 25)
