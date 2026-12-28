@@ -188,6 +188,16 @@ const lookOf = (mesh: Mesh) => {
     : material instanceof PBRMaterial ? [!!material.albedoTexture] : [material!.uniqueId]
   return [material!.getClassName(), ...maps, material!.fogEnabled, mesh.receiveShadows, mesh.hasThinInstances, mesh.hasVertexAlpha, ...mesh.getVerticesDataKinds()].join()
 }
+// Where the device cannot compile beside the game, each shader built ahead halts a
+// frame, so while the walker is on the move they come far apart.
+const justWalked = 250, longestWait = 1000
+let walkedAt = -Infinity
+export function noteWalking(now: number) { walkedAt = now }
+export async function waitForQuiet(parallel: boolean) {
+  if (parallel) return
+  const asked = performance.now()
+  while (performance.now() - walkedAt < justWalked && performance.now() - asked < longestWait) await new Promise((resolve) => setTimeout(resolve, 50))
+}
 export async function warmShaders(scene: Scene, meshes: readonly Mesh[], done = new Set<string>(), look = lookOf) {
   for (const mesh of meshes) {
     const { material } = mesh
@@ -205,6 +215,7 @@ export async function warmShaders(scene: Scene, meshes: readonly Mesh[], done = 
 // and so may never get to the shader for depth alone.
 async function buildShader(mesh: Mesh, material: Material, colored: boolean) {
   const engine = mesh.getEngine()
+  await waitForQuiet(!!engine.getCaps().parallelShaderCompile)
   for (let tries = 0; tries < 300 && !mesh.isDisposed(); tries++) {
     const before = engine.getColorWrite()
     engine.setColorWrite(colored)
@@ -321,6 +332,7 @@ function makeGhost(system: System, mesh: AbstractMesh, layout?: Layout): Mesh | 
   ghost.sideOrientation = (mesh instanceof InstancedMesh ? mesh.sourceMesh : mesh as Mesh).sideOrientation
   ghost.isPickable = false
   ghost.receiveShadows = mesh.receiveShadows
+  ghost.layerMask = mesh.layerMask
   // Blended meshes are drawn far to near by their centre. Ghosts go last, or the
   // walker's own soft shadow would be lost behind them: see `step`.
   ghost.alwaysSelectAsActiveMesh = true

@@ -1,3 +1,6 @@
+import { ParkSocial } from '../server/park/social.ts'
+import { parkPersistence } from '../server/park/persistence.ts'
+import { handleArcadeCloud } from './arcadeCloud.ts'
 import { CasiloRoomEngine } from '../server/casiloCore.ts'
 import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
 import { ClubRoomEngine } from '../server/clubCore.ts'
@@ -46,7 +49,10 @@ function wrapCfSocket(ws: CfWebSocket): PvpSocket {
 
 export class PvpLobbyDO {
   private readonly engine = new PvpRoomEngine()
-  private readonly clubEngine = new ClubRoomEngine()
+  private readonly parkEngine: ClubRoomEngine | undefined
+  constructor(_state?: unknown, env?: WorkerEnv) {
+    if (env?.FISHING_DB) this.parkEngine = new ClubRoomEngine(new ParkSocial(parkPersistence(env.FISHING_DB), () => this.engine.reserveParkMatch()))
+  }
   private readonly casiloEngine = new CasiloRoomEngine()
 
   async fetch(request: Request): Promise<Response> {
@@ -65,13 +71,14 @@ export class PvpLobbyDO {
       return new Response('Expected WebSocket upgrade', { status: 426 })
     }
 
+    if (url.pathname === '/ws/park' && !this.parkEngine) return new Response('Unavailable', { status: 503 })
     const pair = new WebSocketPair()
     const client = pair[0]
     const server = pair[1]
     server.accept()
 
     const wrapped = wrapCfSocket(server)
-    const rooms = url.pathname === '/ws/club' ? this.clubEngine : url.pathname === '/ws/casilo' ? this.casiloEngine : this.engine
+    const rooms = url.pathname === '/ws/park' ? this.parkEngine! : url.pathname === '/ws/casilo' ? this.casiloEngine : this.engine
 
     server.addEventListener('message', (event) => {
       const text = typeof event.data === 'string' ? event.data : String(event.data)
@@ -101,11 +108,16 @@ export default {
       return Response.json({ ok: true })
     }
 
+    if (url.pathname.startsWith('/api/arcade/cloud/')) {
+      try { return await handleArcadeCloud(request, env.FISHING_DB) }
+      catch { return Response.json({ error: 'unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } }) }
+    }
+
     if (url.pathname.startsWith('/api/fishing/cloud')) {
       return handleFishingCloudRequest(request, env)
     }
 
-    if (url.pathname === '/ws' || url.pathname === '/ws/club' || url.pathname === '/ws/casilo') {
+    if (url.pathname === '/ws' || url.pathname === '/ws/park' || url.pathname === '/ws/casilo') {
       const upgrade = request.headers.get('Upgrade')
       if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
         return new Response('Expected WebSocket upgrade', { status: 426 })

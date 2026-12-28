@@ -2,7 +2,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { makeGeometry } from './geometry'
-import type { Appearance } from './characterAppearance'
+import { plainLook, type Appearance } from './characterAppearance'
 import {
   backpack, barePieces, bodicePieces, calfPieces, cuffPieces, fistPieces, forearmPieces, handPieces, hipPieces, neckPieces, playerHead, shoePieces, showsNeck, upperArmPieces,
   skirtPieces, sleevePieces, thighPieces, topPieces,
@@ -17,7 +17,7 @@ const offForearmLength = 0.2142
 const offElbowLength = 0.1135
 
 /** Build and own only the cosmetics. Animation joints and equipment belong to the athlete. */
-export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appearance, rig: {
+export function buildVoxelAppearance(scene: Scene, geometry: Geometry, chosen: Appearance, rig: {
   pelvis: TransformNode
   shoulders: TransformNode
   sleeve: Mesh
@@ -29,7 +29,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   wrist: TransformNode
   legs: { side: number; thigh: Mesh; calf: Mesh; foot: TransformNode }[]
 }) {
-  const { paint, group, dispose } = wardrobe(scene, geometry), { dressOn, long, sleeve: look, cuff, covered, bareLeg } = outfitOf(a), sleeveHex = look.hex
+  const a = plainLook(chosen), { paint, group, dispose } = wardrobe(scene, geometry), { dressOn, long, sleeve: look, cuff, covered, bareLeg } = outfitOf(a), sleeveHex = look.hex
   const ivory = '#fff1dd'
   const head = group('cosmetic head', rig.shoulders, playerHead(a))
   // The head is large for the body, as in the approved drawing.

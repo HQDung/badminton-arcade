@@ -1,19 +1,14 @@
+import { parseParkAccess, type ParkAccess } from './park/protocol.ts'
 import { normalizePresenceLook } from '../characterAppearance.ts'
-import { ROOM_CODE_ALPHABET } from './protocol.ts'
 import { maxMusicDuration, validateTrimRange, videoIdPattern } from '../musicMath.ts'
 
 export const CLUB_MAX_PLAYERS = 8
-export const CLUB_CODE_MIN = 4
-export const CLUB_CODE_MAX = 6
 export const CLUB_NAME_MIN = 2
 export const CLUB_NAME_MAX = 16
 export const CLUB_GRACE_MS = 15000
 export const clubErrors = {
   INVALID_NAME: 'Enter a display name with 2 to 16 characters.',
-  INVALID_CODE: 'Enter a 4 to 6 character room code (no I, O, 0 or 1).',
-  NAME_TAKEN: 'That name is taken. Try another.',
-  ROOM_FULL: 'This room is full (8/8).',
-  ROOM_NOT_FOUND: 'Room not found. Check the code or create a room.',
+  UNAVAILABLE: 'Online park is unavailable.',
   RATE_LIMITED: 'Too many requests. Try again shortly.',
 }
 export type ClubPose = {
@@ -25,25 +20,21 @@ export type MusicClip = {
 export type ClubMusicState = MusicClip & { startedAtMs: number }
 export type ClubPlayerSnapshot = ClubPose & { playerId: string; name: string; music: ClubMusicState | null }
 export type ClubClientMessage =
-  | { type: 'club_create'; name: string }
-  | { type: 'club_join'; code: string; name: string; reconnectToken?: string }
+  | { type: 'park_enter'; name: string; park: ParkAccess; reconnectToken?: string }
+  | { type: 'park_name'; name: string }
   | { type: 'club_leave' }
   | ({ type: 'club_music_set' } & MusicClip)
   | { type: 'club_music_stop' }
   | ({ type: 'club_state' } & ClubPose)
 export type ClubServerMessage =
-  | { type: 'club_joined'; code: string; selfId: string; reconnectToken: string; players: ClubPlayerSnapshot[]; serverNow?: number }
+  | { type: 'club_joined'; selfId: string; reconnectToken: string; players: ClubPlayerSnapshot[]; serverNow?: number }
   | { type: 'club_player_music'; playerId: string; music: ClubMusicState | null }
   | { type: 'club_player_joined'; player: ClubPlayerSnapshot }
+  | { type: 'park_player_name'; playerId: string; name: string }
   | { type: 'club_player_left'; playerId: string }
   | ({ type: 'club_player_state'; playerId: string } & ClubPose)
   | { type: 'club_error'; code: string; message: string }
 
-export function normalizeClubCode(raw: string) { return raw.trim().toUpperCase() }
-export function isValidClubCode(code: string) {
-  return code.length >= CLUB_CODE_MIN && code.length <= CLUB_CODE_MAX &&
-    [...code].every(c => ROOM_CODE_ALPHABET.includes(c))
-}
 export function normalizePlayerName(raw: string) { return raw.trim().normalize('NFC') }
 export function isValidPlayerName(name: string) {
   const length = [...name].length
@@ -92,7 +83,7 @@ function player(value: unknown): ClubPlayerSnapshot | null {
   return state && { ...state, playerId: m.playerId, name: m.name, music: (m.music ?? null) as ClubMusicState | null }
 }
 
-// Keep invalid name/code strings for the engine to return field-specific errors.
+// The engine returns a localized error for invalid names.
 export function parseClubClientMessage(raw: string): ClubClientMessage | null {
   const m = decode(raw)
   const { type, reconnectToken } = m
@@ -107,9 +98,11 @@ export function parseClubClientMessage(raw: string): ClubClientMessage | null {
     return state && { type, ...state }
   }
   const name = typeof m.name === 'string' ? normalizePlayerName(m.name) : ''
-  if (type === 'club_create') return { type, name }
-  if (type === 'club_join' && (reconnectToken === undefined || typeof reconnectToken === 'string')) {
-    return { type, name, code: typeof m.code === 'string' ? normalizeClubCode(m.code) : '', reconnectToken }
+  const park = parseParkAccess(m.park)
+  if (type === 'park_name') return { type, name }
+  if (type === 'park_enter' && park && m.code === undefined
+    && (reconnectToken === undefined || typeof reconnectToken === 'string')) {
+    return { type, name, park, reconnectToken }
   }
   return null
 }
@@ -117,19 +110,21 @@ export function parseClubClientMessage(raw: string): ClubClientMessage | null {
 export function parseClubServerMessage(raw: string): ClubServerMessage | null {
   const m = decode(raw)
   const { type, code, players, playerId, reconnectToken, selfId } = m
-  if (type === 'club_joined' && typeof code === 'string' && isValidClubCode(code) &&
+  if (type === 'club_joined' &&
       typeof selfId === 'string' && typeof reconnectToken === 'string' && Array.isArray(players) &&
       players.length <= CLUB_MAX_PLAYERS) {
     if (m.serverNow !== undefined && (typeof m.serverNow !== 'number' || !Number.isSafeInteger(m.serverNow))) return null
     const snapshots = players.map(player)
     if (snapshots.every(snapshot => snapshot !== null) && snapshots.some(p => p.playerId === selfId))
-      return { type, code, players: snapshots, reconnectToken, selfId,
+      return { type, players: snapshots, reconnectToken, selfId,
         ...(typeof m.serverNow === 'number' && { serverNow: m.serverNow }) }
   }
   if (type === 'club_player_music' && typeof playerId === 'string' && validMusic(m.music))
     return { type, playerId, music: m.music }
   const joined = type === 'club_player_joined' ? player(m.player) : null
   if (joined) return { type: 'club_player_joined', player: joined }
+  if (type === 'park_player_name' && typeof playerId === 'string'
+    && typeof m.name === 'string' && isValidPlayerName(m.name)) return { type, playerId, name: m.name }
   if (type === 'club_player_left' && typeof playerId === 'string') return { type, playerId }
   if (type === 'club_player_state' && typeof playerId === 'string') {
     const state = pose(m)

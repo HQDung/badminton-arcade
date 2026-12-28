@@ -79,25 +79,36 @@ const bow = (hex: string, knot: string, size: number, tails = true): Piece[] => 
 const moved = (pieces: readonly Piece[], x: number, y: number, z: number, turn?: readonly [number, number, number]): Piece[] => pieces.map(({ hex, shape }) => ({ hex, shape: placed(shape, x, y, z, turn) }))
 
 // --- The head ---
-export function playerHead(a: Appearance): Piece[] {
+/** How much lower the club player's own features sit on its face. */
+const clubDrop = -0.039
+/** On the club player's own face only what was changed is drawn: its face, and each `original` piece, are already there. */
+export function playerHead(a: Appearance, onClubFace = false): Piece[] {
   const skin = a.skin, soft = shade(skin, 0.9), lip = shade(skin, 0.54), hair = a.hairColor, light = hair, ink = '#251d28', ivory = '#fff1dd', face = headForm
-  const pieces: Piece[] = [shell(skin, face, -0.182, 0.18, 0, 0.2)]
-  pieces.push(slab(shade(skin, 0.88), 0, -0.032, -0.193, 0.034, 0.03, 0.026))
-  // Long hair lies over the ears.
-  const ears = a.hair !== 'bob' && !a.hair.startsWith('long')
-  pieces.push(...both((s) => [
-    ...(ears ? [slab(skin, s * 0.206, -0.022, 0.012, 0.042, 0.086, 0.068), slab(soft, s * 0.2265, -0.022, 0.008, 0.008, 0.05, 0.036)] : []),
-    dab(blend(skin, '#e8604f', 0.4), face, s * 0.136, -0.06, 0.052, 0.028, 0.006, 0.001),
-  ]))
-  for (const s of [-1, 1] as const) pieces.push(...eye(a, s, ink, ivory))
-  if (a.freckles) for (const s of [-1, 1]) for (const [x, y] of [[0.098, -0.034], [0.12, -0.04], [0.142, -0.032], [0.158, -0.042]]) pieces.push(dab(shade(skin, 0.72), face, s * x, y, 0.009, 0.008, 0.005, 0.004, 6))
+  const pieces: Piece[] = []
+  /** Features sit where the face they are drawn on has them. */
+  const place = (features: Piece[]) => pieces.push(...(onClubFace ? moved(features, 0, clubDrop, 0) : features))
+  if (!onClubFace) {
+    pieces.push(shell(skin, face, -0.182, 0.18, 0, 0.2))
+    pieces.push(slab(shade(skin, 0.88), 0, -0.032, -0.193, 0.034, 0.03, 0.026))
+    // Long hair lies over the ears.
+    const ears = a.hair !== 'bob' && !a.hair.startsWith('long')
+    pieces.push(...both((s) => [
+      ...(ears ? [slab(skin, s * 0.206, -0.022, 0.012, 0.042, 0.086, 0.068), slab(soft, s * 0.2265, -0.022, 0.008, 0.008, 0.05, 0.036)] : []),
+      dab(blend(skin, '#e8604f', 0.4), face, s * 0.136, -0.06, 0.052, 0.028, 0.006, 0.001),
+    ]))
+  }
+  for (const s of [-1, 1] as const) place(eye(a, s, ink, ivory))
+  if (a.freckles) for (const s of [-1, 1]) for (const [x, y] of [[0.098, -0.034], [0.12, -0.04], [0.142, -0.032], [0.158, -0.042]]) place([dab(shade(skin, 0.72), face, s * x, y, 0.009, 0.008, 0.005, 0.004, 6)])
   if (a.beard) {
     // A full beard hugs the jaw from ear to ear and leaves the mouth free.
     pieces.push(shell(hair, face, -0.186, -0.128, 0.012, 0.2), ...both((s) => [slab(hair, s * 0.18, -0.075, -0.09, 0.056, 0.13, 0.215), slab(hair, s * 0.206, -0.02, -0.052, 0.02, 0.09, 0.05)]), slab(shade(hair, 1.14), 0, -0.176, -0.17, 0.17, 0.044, 0.07))
   }
-  if (a.moustache) pieces.push(...both((s) => [tube(hair, [[0, -0.066, 0.011], [s * 0.034, -0.068, 0.012], [s * 0.072, -0.084, 0.007]].map(([x, y, r]): Ring => [...on(face, x, y, 0.006), r, r * 0.8]), { sides: 8, smooth: 3 })]))
-  pieces.push(...mouth(a, a.beard ? 0.004 : 0, lip, ivory))
-  pieces.push(...hairdo(a, hair, light), ...headwear(a, ink, ivory), ...eyewear(a, ink))
+  if (a.moustache) place(both((s) => [tube(hair, [[0, -0.066, 0.011], [s * 0.034, -0.068, 0.012], [s * 0.072, -0.084, 0.007]].map(([x, y, r]): Ring => [...on(face, x, y, 0.006), r, r * 0.8]), { sides: 8, smooth: 3 })]))
+  if (a.mouth !== 'original') place(mouth(a, a.beard ? 0.004 : 0, lip, ivory))
+  // The club player's band covers a fringe the way the wardrobe's own headband does.
+  if (a.hair !== 'original') pieces.push(...hairdo(a.headwear === 'original' ? { ...a, headwear: 'sports-headband' } : a, hair, light))
+  pieces.push(...headwear(a, ink, ivory))
+  place(eyewear(a, ink))
   return pieces
 }
 function blend(hex: string, other: string, by: number) {
@@ -106,7 +117,8 @@ function blend(hex: string, other: string, by: number) {
 }
 function eye(a: Appearance, s: 1 | -1, ink: string, ivory: string): Piece[] {
   const face = headForm, x = s * (a.eyes === 'wide' ? 0.1 : 0.088), y = 0.008, big = a.eyes === 'bright' ? 1.16 : 1, pieces: Piece[] = []
-  if (a.eyes === 'happy' || (a.eyes === 'wink' && s < 0)) pieces.push(cord(ink, face, [[x - 0.03, y - 0.01], [x - 0.013, y + 0.012], [x + 0.013, y + 0.012], [x + 0.03, y - 0.01]], 0.0068, 0.002))
+  if (a.eyes === 'original') { /* the club player's own */ }
+  else if (a.eyes === 'happy' || (a.eyes === 'wink' && s < 0)) pieces.push(cord(ink, face, [[x - 0.03, y - 0.01], [x - 0.013, y + 0.012], [x + 0.013, y + 0.012], [x + 0.03, y - 0.01]], 0.0068, 0.002))
   else {
     // An upright dark block with a light in its corner; the iris shows at its foot.
     const low = a.eyes === 'sleepy', w = 0.05 * big, h = (low ? 0.034 : 0.076) * big, ey = low ? y - 0.012 : y
@@ -116,6 +128,7 @@ function eye(a: Appearance, s: 1 | -1, ink: string, ivory: string): Piece[] {
     if (a.gender === 'female') pieces.push(dab(ink, face, x + s * (a.eyes === 'wide' ? 0.043 : w * 0.62), ey + h * 0.36, w * 0.34, 0.013, 0.01, 0.001, 0, s * 0.35))
   }
   const b = a.eyes === 'bright' ? 0.078 : 0.071, brow = shade(a.hairColor, 0.92), tilt = a.eyebrows === 'angled' ? 0.24 : a.eyebrows === 'soft' ? -0.12 : 0.05
+  if (a.eyebrows === 'original') return pieces
   if (a.eyebrows === 'arched') pieces.push(cord(brow, face, [[x - s * 0.032, b - 0.004], [x + s * 0.008, b + 0.011], [x + s * 0.036, b - 0.002]], 0.0075, 0.002))
   else pieces.push(dab(brow, face, x + s * 0.003, b, 0.064, a.eyebrows === 'soft' ? 0.012 : 0.016, 0.012, 0.001, 0, s * tilt))
   return pieces

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { parkSocketUrl } from './multiplayer/park/protocol'
+import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, type Bite } from './bitten'
+import { cityFolk } from './cityFolk'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
 import { placeItem } from './cityPlaceArt'
 import { ActionIcon, RaceModeIcon, questAction, type ActionKind } from './actionIcons'
@@ -40,7 +43,12 @@ import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
-import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
+import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
+import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
+import type { ParkSpot } from './parkStage'
+import { playedEvent, tellPlayed } from './plays'
+import { appearanceKey, readAppearance, wearsClubShirt, type Appearance } from './characterAppearance'
+import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
@@ -93,7 +101,8 @@ import {
   type RaceRecordSummary,
 } from './games/wheelchair-race'
 import type { RaceResult } from './city'
-import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { parkPlan, cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { gateArrival, type GateSpot } from './gateLayout'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
 import {
@@ -152,6 +161,9 @@ const motionQuery = '(prefers-reduced-motion: reduce)'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 // (RACE_HINT_KEY is imported from ./games/wheelchair-race)
 type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
+
+const pleaseIcons: Record<ParkPlantId, ActionKind> = { duaHau: 'sun', ot: 'kite', sauRieng: 'hand', chuoi: 'stake', chomChom: 'hand', sen: 'leaf' }
+const parkIcon = (spot: ParkSpot): ActionKind => spot.act === 'please' ? pleaseIcons[spot.plant] : spot.act === 'shake' ? 'hand' : 'can'
 
 function readSetting(key: string) {
   try {
@@ -268,14 +280,17 @@ const neonTrialBounce = neonQuery.get('bounce') !== '0'
 const loadArcadeRuntime = () => import('./ArcadeRuntime')
 const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
 const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
-const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
+const loadParkSession = () => import('./ParkSession').then((module) => ({ default: module.ParkSession }))
 const loadFishing = loadSunsetCatch
 // The same rule covers the panels a tap opens: menu, stamps, studio, wheel,
 // race sheet and race HUD. None of them can appear on the first frame, so none
 // of them belongs in the startup download. They are fetched in one idle slot
 // once the lobby is playable, so the first tap still finds them ready.
 const loadMenuSheet = () => import('./MenuSheet').then((module) => ({ default: module.MenuSheet }))
+const loadFriendBook = () => import('./FriendBook').then((module) => ({ default: module.FriendBook }))
+const loadChapterSheet = () => import('./ChapterSheet').then((module) => ({ default: module.ChapterSheet }))
 const loadStampsSheet = () => import('./StampsSheet').then((module) => ({ default: module.StampsSheet }))
+const loadPairPage = () => import('./cloudSave/PairPage').then(module => ({ default: module.PairPage }))
 const loadCharacterStudio = () => import('./CharacterStudio').then((module) => ({ default: module.CharacterStudio }))
 const loadCasiloOverlay = () => import('./CasiloOverlay').then((module) => ({ default: module.CasiloOverlay }))
 const loadXiDachTable = () => import('./XiDachTable').then((module) => ({ default: module.XiDachTable }))
@@ -295,6 +310,8 @@ function warmDeferredScreens() {
   const load = () => {
     void Promise.all([
       loadMenuSheet(), loadStampsSheet(), loadCharacterStudio(), loadCasiloOverlay(), loadGtaWheel(), loadRaceHud(), loadRaceEntrySheet(),
+      // What one can run into on foot: its HUD must already be here on arrival.
+      loadGuardHud(), loadRaidScreen(), loadFriendBook(), loadChapterSheet(),
     ]).catch(() => {
       // A failed warmup is not a failure: LazyChunk retries it on the tap.
     })
@@ -337,7 +354,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [fishingReady])
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
-  const [studioOpen, setStudioOpen] = useState(false)
+  const [studio, setStudio] = useState<{ onParkReady?: (name: string) => void } | null>(null)
+  const studioOpen = studio !== null
   const studioOpenRef = useRef(studioOpen)
   studioOpenRef.current = studioOpen
   const [casiloOpen, setCasiloOpen] = useState(false)
@@ -366,6 +384,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
   const stampRef = useRef(stampBook)
   const [stampsOpen, setStampsOpen] = useState(false)
+  const [friendsOpen, setFriendsOpen] = useState(false)
   const [wheelOpen, setWheelOpen] = useState(false)
   const [stingerQueue, setStingerQueue] = useState<GtaStinger[]>([])
   const stingerSeq = useRef(0)
@@ -377,7 +396,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean; parkPlayer?: string } | null>(null)
   const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
   const pinchDistance = useRef(0)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
@@ -407,6 +426,25 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [trip, setTrip] = useState<Travel | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
+  const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
+  // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
+  const [houseStore] = useState(makeHouseStore)
+  const [overThere, setOverThere] = useState(false)
+  const [housePanel, setHousePanel] = useState<HousePanel>(null)
+  const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
+  const raidRef = useRef<'film' | 'guide' | null>(null)
+  const [bites, setBites] = useState(() => readBites(readSetting(biteStorageKey), cityFolk))
+  const bitesRef = useRef(bites)
+  const [raid, setRaid] = useState<'film' | 'guide' | null>(null)
+  raidRef.current = raid
+  const [nearBitten, setNearBitten] = useState(false)
+  const [parkSpot, setParkSpot] = useState<ParkSpot | null>(null)
+  const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
+  const doorRef = useRef(doorSave)
+  const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0), chapterOf(doorSave.stars)))
+  const friendsRef = useRef(friends)
+  // The chặng that has just opened, until its news is closed.
+  const [chapterNews, setChapterNews] = useState<Chapter | null>(null)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
   fishingOpenRef.current = fishingOpen
@@ -516,9 +554,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One rule set decides which overlay owns the screen and which lobby
   // controls may show; nothing below keeps its own visibility formula.
   // An Arcade session page (a looked-for room, Shared City) keeps the Menu
-  // up by itself on the Arcade tab, so a remote join always lands there.
+  // up by itself on the Play tab, so a remote join always lands there.
   const menuRequested = phase !== 'finished' && phase !== 'failed' && ((gameMenuOpen && !inRace) || (hubOpen && !inRace))
-  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'arcade' : menuTab
+  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'play' : menuTab
   const chrome = shellChrome({
     walking,
     raceRunning,
@@ -529,7 +567,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
     onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
-      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
+      && !wheelOpen && !walletOpen && !stampsOpen && !friendsOpen && !clubOpen && !nursingOpen && !fishingOpen && !overThere && !raid && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
@@ -538,12 +576,31 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     wheel: wheelOpen,
     wallet: walletOpen,
     stamps: stampsOpen,
+    friends: friendsOpen,
     club: clubOpen,
     nursing: nursingOpen,
+    house: housePanel !== null,
+    overThere,
+    raid: raid !== null,
     fishing: fishingOpen,
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
+  const [pairCode, setPairCode] = useState<string>()
+  const canOpenPair = walking && !inRace && !studioOpen && !casiloOpen
+    && (chrome.overlay === null || chrome.overlay === 'onboard')
+  useEffect(() => {
+    if (!canOpenPair) return
+    function openPairLink() {
+      const code = location.hash.match(/^#arcade-pair=(\d{6})$/)?.[1]
+      if (!code) return
+      history.replaceState(history.state, '', location.pathname + location.search)
+      setPairCode(code)
+    }
+    openPairLink()
+    window.addEventListener('hashchange', openPairLink)
+    return () => window.removeEventListener('hashchange', openPairLink)
+  }, [canOpenPair])
   const showMenu = chrome.overlay === 'menu'
   const chromeRef = useRef(chrome)
   chromeRef.current = chrome
@@ -584,7 +641,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     : ''
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
   const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
-  const playerRaceColor = appearance.original ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
+  const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
@@ -597,6 +654,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
 
 
+  // A game finished anywhere in the city: the watered plants have waited long enough.
+  const onHouseView = useEffectEvent(followHouse)
+  const onPlayed = useEffectEvent(() => updateFriends(countPlay))
+  useEffect(() => {
+    const heard = () => onPlayed()
+    window.addEventListener(playedEvent, heard)
+    return () => window.removeEventListener(playedEvent, heard)
+  }, [])
   useEffect(() => {
     let mounted = true
     const surface = canvas.current!
@@ -615,6 +680,26 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onNursingHome: setAtNursingHome,
         onWheelchairRace: setAtWheelchairRace,
         onCityStop: setCityStop,
+        onDoorSpot: setDoorSpot,
+        onHouse: {
+          view: (view) => onHouseView(view),
+          kept: (posts) => keepDoor({ ...doorRef.current, posts }),
+          happened: () => {},
+        },
+        onPark: {
+          spot: setParkSpot,
+          done: (plant, act) => {
+            updateFriends((save) => (act === 'shake' ? shakePlant : act === 'water' ? waterPlant : pleasePlant)(save, plant))
+            // At once, so that the button for the step just done does not come back for a frame.
+            controller.current?.setFriends(friendsRef.current)
+          },
+          sound: (kind) => { if (kind === 'heart') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'water' || kind === 'fill' ? 'splash' : 'ratchet') },
+        },
+        onFolk: {
+          cured: (id) => keepBites(cureOne(bitesRef.current, id)),
+          near: setNearBitten,
+          sound: (kind) => { if (kind === 'cure') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'throw' ? 'cast' : 'splash') },
+        },
         onGateApproach: (near) => {
           if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
           joystickPointer.current = null
@@ -636,6 +721,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
+          tellPlayed()
           if (quickPlayTarget.current !== null) {
             quickPlayBest.current = keepBestNumber(quickPlayBestKey, quickPlayBest.current ?? 0, result.bestStreak).best
           }
@@ -833,7 +919,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
       if (code === 'KeyE') {
-        if (!event.repeat) document.getElementById('city-action-pill')?.click()
+        if (!event.repeat) (document.getElementById('house-act') ?? document.getElementById('city-action-pill'))?.click()
       } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openWheel()
@@ -909,6 +995,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setFeed([])
     setWalletOpen(false)
     setStampsOpen(false)
+    setFriendsOpen(false)
     setClubOpen(false)
     setNursingOpen(false)
     setRaceEntryOpen(false)
@@ -920,9 +1007,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.setFishingOpen(false)
       setFishingOpen(false)
     }
+    if (raidRef.current) {
+      controller.current?.skipFlood()
+      setRaid(null)
+    }
+    setHousePanel(null)
     if (studioOpenRef.current) {
       controller.current?.setStudioOpen(false)
-      setStudioOpen(false)
+      setStudio(null)
     }
     if (casiloOpenRef.current) {
       controller.current?.setStudioOpen(false)
@@ -1087,7 +1179,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const check = () => {
       const pos = controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }
       const next = districtForState({ stop: cityStop, inHall, onDeck, pos })
-      setDistrict((prev) => (prev === next ? prev : next))
+      if (next) setDistrict(next)
     }
     check()
     const id = window.setInterval(check, 600)
@@ -1249,7 +1341,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceHintTouched(false)
     setRaceRunning(true)
 
-    const playerColors = appearance.original
+    const playerColors = wearsClubShirt(appearance)
       ? undefined
       : { jersey: appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor, skin: appearance.skin }
 
@@ -1288,6 +1380,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         setRaceHud(null)
         return
       }
+      tellPlayed()
       setRaceResult(result)
       const today = localDay()
       const isTimeTrial = activeMode === 'timeTrial'
@@ -1506,9 +1599,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     } else controller.current?.updatePvp(view)
   }
 
-  function ensurePvpClient(): PvpClient {
+  function ensurePvpClient(url?: string): PvpClient {
     if (pvpClientRef.current) return pvpClientRef.current
-    const client = new PvpClient()
+    const client = new PvpClient({ url })
     client.onMessage((msg) => {
       if (msg.type === 'pong') {
         const metrics = client.getMetrics()
@@ -1624,6 +1717,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         return
       }
       if (msg.type === 'match_end') {
+        tellPlayed()
         updatePvpState((prev) => {
           const next: PvpState = {
             ...prev,
@@ -1651,6 +1745,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return client
   }
 
+  const parkMatch = useRef(false)
+
   function returnToHall() {
     setStingerQueue(clearResultStingers)
     const ship = pvpRef.current.active ? onDeck : soloShipCourt.current
@@ -1665,7 +1761,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
     controller.current?.selectShipCourt(ship)
-    controller.current?.returnToHall('inside')
+    controller.current?.returnToHall(parkMatch.current ? 'park' : 'inside')
+    parkMatch.current = false
     setPhase('walking')
   }
 
@@ -1687,7 +1784,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       pvpClientRef.current = null
       updatePvpState(() => initialPvpState)
       controller.current?.stopPvp()
-      controller.current?.returnToHall('inside')
+      controller.current?.returnToHall(parkMatch.current ? 'park' : 'inside')
+      parkMatch.current = false
     }
   }
 
@@ -1704,6 +1802,33 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       dropWaitingRoom()
       setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
     } else closeCourtMenu(true)
+  }
+
+  async function joinParkMatch(code: string, ticket: string) {
+    if (phase !== 'walking' || inRace || pvpRef.current.active) return false
+    try {
+      pvpClientRef.current?.disconnect()
+      pvpClientRef.current = null
+      const client = ensurePvpClient(parkSocketUrl('/ws'))
+      await client.connect()
+      setCourtMenu(prev => ({ ...prev, step: 'pvp', roomCode: code, pvpStatus: 'joining', pvpMessage: { kind: 'joining', code } }))
+      const joined = await new Promise<boolean>(resolve => {
+        function finish(ok: boolean) {
+          unsubscribe()
+          clearTimeout(timeout)
+          resolve(ok)
+        }
+        const unsubscribe = client.onMessage(message => {
+          if (message.type === 'room_joined' && message.roomCode === code) finish(true)
+          if (message.type === 'error') finish(false)
+        })
+        const timeout = setTimeout(() => finish(false), 8000)
+        if (!client.joinRoom(code, ticket)) finish(false)
+      })
+      if (!joined) closeCourtMenu()
+      else parkMatch.current = true
+      return joined
+    } catch { return false }
   }
 
   async function requestCreateRoom() {
@@ -1897,10 +2022,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (lobbyLook) return
-    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
+    let parkPlayer: string | undefined
+    if (chrome.lobby && document.documentElement.dataset.parkOnline === 'true') {
+      const { x, y } = canvasPoint(event)
+      parkPlayer = controller.current?.club.pickRemotePlayer(x, y)
+    }
+    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false, parkPlayer }
     orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
+    if (event.pointerType === 'mouse' && !parkPlayer) orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
@@ -1941,12 +2071,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
+    if (chrome.lobby && orbit.parkPlayer
+      && orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) <= 6) {
+      window.dispatchEvent(new CustomEvent('arcade-park-pick', { detail: orbit.parkPlayer }))
+      return
+    }
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
     // A finger walks with the stick, so a tap only means a touch in the cemetery.
     if (event.pointerType !== 'mouse') {
       const { x, y } = canvasPoint(event)
+      if (chrome.lobby && orbit.travel <= 6 && controller.current?.throwAt(x, y)) return
       if (haunted && chrome.lobby && orbit.travel <= 6) controller.current?.cemetery?.()?.tap(x, y)
       return
     }
@@ -2024,10 +2160,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const wanted = tab ?? lastMenuTab.current
     setMenuTab(wanted)
     setGameMenuOpen(true)
-    if (wanted === 'arcade') {
-      // Nothing to show yet: the Arcade tab is the list; a live room's page
-      // reopens itself from the hub state.
-    } else if (hubOpen) {
+    // On Play a live room's page reopens itself from the hub state.
+    if (wanted !== 'play' && hubOpen) {
       arcade?.reset()
     }
   }
@@ -2087,7 +2221,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (chrome.overlay === 'menu') {
-      if (menuTabShown === 'arcade' && arcade && arcade.page) { arcade.back(); return }
+      if (menuTabShown === 'play' && arcade && arcade.page) { arcade.back(); return }
       if (menuTabs && menuTabShown === 'play' && courtMenu.step === 'pvp') { leavePvpRoom(); return }
     }
     closeMenuSheet()
@@ -2111,9 +2245,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function pickMenuTab(tab: MenuTab) {
     setMenuTab(tab)
     lastMenuTab.current = tab
-    if (tab !== 'arcade' && hubOpen) {
+    if (tab !== 'play' && hubOpen) {
       // Leave an Arcade game page behind; a live room keeps syncing in the
-      // background and its card stays at the top of the Arcade tab.
+      // background and its card stays on the Play tab.
       arcade?.reset()
       setHubOpen(false)
     }
@@ -2299,13 +2433,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  function goToPlace(place: CityStop) {
+  function goToPlace(place: CityStop | 'gate', plant?: ParkPlantId) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
     if (place === 'nghia-trang' && cityStop === place) return
-    const target = cityArrival(place)
-    const travel: Travel = { id: 'goto', label: text.city.stops[place].label, target }
+    // A plant is run to right up to the front of its bed.
+    const bed = plant && parkPlan.beds[plant]
+    const target = bed ? { x: bed.x, z: bed.z - bed.rz - 0.9 } : place === 'gate' ? gateArrival : cityArrival(place)
+    const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2345,6 +2481,78 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setTrip((current) => current === travel ? null : current)
       onArrive(arrived)
     })
+  }
+
+  function keepBites(next: readonly Bite[]) {
+    if (next === bitesRef.current) return
+    bitesRef.current = next
+    setBites(next)
+    saveSetting(biteStorageKey, writeBites(next))
+  }
+
+  // A lost level: the zombies come through, and the player only watches.
+  function loseDoor(level: number) {
+    const next = flood(bitesRef.current, level, cityFolk, Math.random)
+    controller.current?.leaveHouse()
+    keepBites(next)
+    setRaid('film')
+    controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
+  }
+
+  /** The rules spoke: the HUD hears of it at once, the app only when the player comes, goes, wins or loses. */
+  function followHouse(view: GuardView | null) {
+    const before = houseStore.get()
+    houseStore.set(view)
+    setOverThere(view !== null)
+    if (!view) return setHousePanel(null)
+    if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
+    // A breath first, to see the last of it.
+    window.setTimeout(() => {
+      controller.current?.stingerSound(view.stars ? 'pass' : 'fail')
+      if (!view.stars) return loseDoor(view.level)
+      const first = !doorRef.current.stars.length, walk = walkOn(doorRef.current.stars, view.level, doorLevels.length), { save, xu } = finishLevel(doorRef.current, view.level, view.stars)
+      keepDoor(save)
+      earnXu(xu)
+      keepBites(biteAfterWin(bitesRef.current, view.level))
+      if (view.level === 1) updateFriends(openHearts)
+      setHouseWon({ stars: view.stars, xu, first, walk })
+      // Whoever has walked out by now keeps the stars and is shown no card.
+      if (houseStore.get()) setHousePanel('won')
+    }, 900)
+  }
+
+  function doInHouse() {
+    controller.current?.unlockAudio()
+    const did = controller.current?.guardDo()
+    if (did === 'table') showHousePanel('levels')
+    else if (did === 'book') showHousePanel('friends')
+  }
+
+  function showHousePanel(panel: HousePanel) {
+    // Past the stars the next open level waits, and everybody stands where they stood.
+    if (housePanel === 'won' && panel !== 'won') controller.current?.startLevel(currentLevel(doorRef.current))
+    // The way on is drawn once, straight after the stars.
+    if (housePanel !== 'won') setHouseWon(null)
+    setHousePanel(panel)
+  }
+
+  function updateFriends(change: (save: FriendsSave) => FriendsSave) {
+    const next = change(friendsRef.current)
+    if (next === friendsRef.current) return
+    friendsRef.current = next
+    setFriends(next)
+    saveSetting(friendsStorageKey, writeFriends(next))
+  }
+
+  function keepDoor(next: DoorSave) {
+    doorRef.current = next
+    setDoorSave(next)
+    saveSetting(doorStorageKey, writeDoor(next))
+    const chapter = chapterOf(next.stars)
+    if (chapter > friendsRef.current.chapter) {
+      setChapterNews(chapter)
+      updateFriends((save) => ({ ...save, chapter }))
+    }
   }
 
   function openFishingNow() {
@@ -2393,17 +2601,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     earnXu(xu)
   }
 
-  function openStudio() {
+  function openStudio() { openCharacterStudio() }
+
+  function openCharacterStudio(onParkReady?: (name: string) => void) {
     releaseLobbyLook()
     if (trip) cancelTravel()
     setGameMenuOpen(false)
     controller.current?.setStudioOpen(true)
-    setStudioOpen(true)
+    setStudio({ onParkReady })
   }
   function closeStudio() {
     controller.current?.setStudioOpen(false)
-    setStudioOpen(false)
-    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+    setStudio(null)
+    if (!studio?.onParkReady) requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
   }
   function openCasilo() {
     releaseLobbyLook()
@@ -2432,10 +2642,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (back) back.focus({ preventScroll: true })
     })
   }
-  function saveAppearance(next: Appearance) {
+  function saveAppearance(next: Appearance, name: string | null) {
     saveSetting(appearanceKey, JSON.stringify(next))
     controller.current?.setAppearance(next)
     setAppearance(next)
+    if (name) {
+      saveSetting(playerNameKey, name)
+      window.dispatchEvent(new Event(playerNameChanged))
+      studio?.onParkReady?.(name)
+    }
     closeStudio()
   }
 
@@ -2449,8 +2664,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   arcadeCallbacks.current = {
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
-      lastMenuTab.current = 'arcade'
-      setMenuTab('arcade')
+      lastMenuTab.current = 'play'
+      setMenuTab('play')
       setGameMenuOpen(true)
     },
   }
@@ -2470,31 +2685,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [safariPill, setSafariPill] = useState(false)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
-  // The club session loads on the first walk and then stays mounted, so a
-  // live club room keeps connected through a court match while the loading
-  // screen never fetches its chunk.
-  const [clubMounted, setClubMounted] = useState(false)
-  // The Club Room and the music sheet open from the Menu (Arcade tab and
-  // Settings) instead of their own HUD buttons; each bump opens one.
-  const [clubRequest, setClubRequest] = useState(0)
+  // Keep park presence mounted during matches after the first walk.
+  const [parkMounted, setParkMounted] = useState(false)
   const [musicRequest, setMusicRequest] = useState(0)
-  function openClubFromMenu() {
-    closeMenuSheet()
-    setClubRequest((n) => n + 1)
-  }
   function openMusicFromMenu() {
     closeMenuSheet()
     setMusicRequest((n) => n + 1)
   }
   useEffect(() => {
-    if (walking && !clubMounted) setClubMounted(true)
-  }, [walking, clubMounted])
+    if (walking && !parkMounted) setParkMounted(true)
+  }, [walking, parkMounted])
   const openArcadePage = (page: ArcadePage) => {
     arcade?.open(page)
     setHubOpen(true)
   }
   // One room chip at the top-left at a time: the court room wins while it is
-  // live, then the Arcade room, and otherwise the club chip renders itself.
+  // live, then the Arcade room, and otherwise the park control renders itself.
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
   const arcadeRoom = arcade?.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
@@ -2514,7 +2720,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind={arcadeRoom.kind}
           aria-label={text.arcade.chipAria(arcadeRoom.code)} onClick={() => {
-            openMenu('arcade')
+            openMenu('play')
             setHubOpen(true)
             const roomPage = arcadeRoom.kind === 'city' ? 'city' : 'match'
             if (arcade?.page !== roomPage) arcade?.open(roomPage)
@@ -2529,7 +2735,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // The one context pill: the stop's own action is rendered by CityUi; every
   // other moment gets the right action here, so there is never more than one
   // #city-action-pill in the DOM.
-  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip
+  const shelfPill = doorSpot === 'shelf' && friends.open && !trip
+  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip && doorSpot !== 'gate' && !shelfPill && !parkSpot
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
@@ -2543,9 +2750,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
-  if (chrome.pill && !stopHasOwnPill) {
+  if (chrome.pill && !stopHasOwnPill && !overThere) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
+    } else if (shelfPill) {
+      pill = pillButton('friends', text.friends.title, undefined, () => setFriendsOpen(true), undefined, 'friends')
+    } else if (parkSpot) {
+      pill = pillButton(parkIcon(parkSpot), 'plant' in parkSpot && parkSpot.act === 'please' ? text.park.please[parkSpot.plant] : text.park[parkSpot.act as 'shake' | 'water' | 'pump'], undefined, () => controller.current?.actPark(), undefined, 'park')
     } else if (atFishingSpot) {
       pill = pillButton('rod', text.lobby.fish, text.lobby.fishingSpot, () => openFishing())
     } else if (atStringCounter) {
@@ -2565,6 +2776,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }, undefined, 'nursing')
     } else if (atWheelchairRace) {
       pill = pillButton('race', text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
+    } else if (nearBitten) {
+      pill = pillButton('throw', text.door.throwAt, undefined, () => controller.current?.throwFruit(), text.door.help, 'cure')
     } else if (cityStop === 'casilo') {
       pill = pillButton('dice', text.city.stops.casilo.pill, text.city.stops.casilo.label, openCasilo, undefined, 'casilo')
     } else if (inHall || onDeck) {
@@ -2585,6 +2798,25 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return () => window.clearInterval(id)
   }, [chrome.pill, questStop, stopHasOwnPill, trip])
 
+  // The city keeps the door as the saves have it: who stands in the pots, and
+  // whether the lamps over it call.
+  useEffect(() => {
+    if (phase === 'loading' || phase === 'failed') return
+    controller.current?.setFriends(friends)
+    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length)
+    controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
+  }, [phase, friends, doorSave])
+  useEffect(() => {
+    if (phase !== 'loading' && phase !== 'failed') controller.current?.setBitten(bites.flatMap((bite) => bite.who))
+  }, [phase, bites])
+
+  // Whatever covers the house makes the fight wait, and nobody is carried under a sheet.
+  const houseCovered = overThere && chrome.overlay !== null
+  useEffect(() => {
+    if (houseCovered) controller.current?.guardDrop()
+    controller.current?.setHousePaused(houseCovered)
+  }, [houseCovered])
+
   // The desktop hint shows until the first time the Menu opens.
   useEffect(() => {
     if (!desktop || !desktopHint || !chrome.lobby) return
@@ -2602,10 +2834,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
-        {clubMounted && (
-          <LazyChunk load={loadClubSession} text={text}>
-            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} openRequest={clubRequest} musicRequest={musicRequest} />}
+        {parkMounted && (
+          <LazyChunk load={loadParkSession} text={text}>
+            {(ParkSession) => <ParkSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+              onSheet={handleClubSheet} parkAvailable={walking && !inRace && !pvp.active && !studioOpen && !casiloOpen}
+              onParkMatch={joinParkMatch} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere} muted={muted} musicRequest={musicRequest} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
@@ -2643,6 +2876,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             onToggleExpand={toggleRadarExpand}
             haunted={haunted}
             getBlip={getBlip}
+            house={houseStore}
             onOpenMap={() => openMenu('city')}
             text={text}
           />
@@ -2657,7 +2891,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
             </button>
           )}
-          {walking && chrome.wallet && !raceRunning && (
+          {walking && chrome.wallet && !raceRunning && !overThere && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <CoinIcon />
@@ -2729,7 +2963,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
                   chrome={chrome.lobby}
-                  suppressPill={trip !== null}
+                  suppressPill={trip !== null || overThere || doorSpot === 'gate' || shelfPill || parkSpot !== null}
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
@@ -2765,12 +2999,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
-          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
+          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
-          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
+          paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
+        {walking && overThere && (
+          <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
+            {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
+              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, plant) => { showHousePanel(null); goToPlace(place, plant) }}
+              onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
+          </LazyChunk>
+        )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -3068,8 +3309,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onQuickPlay: quickPlayFromSheet,
                 onChallenge: challengeAtGate,
                 onBruno: () => playAtCourt('bruno'),
-                onEnterCourt: goToCourtGate,
-                onShipCourt: goToShipCourt,
                 onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
                 onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
                 onLeaveRoom: leavePvpRoom,
@@ -3100,17 +3339,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   if (trip) cancelTravel()
                   walkToFishingSpot(() => {})
                 },
-                onArcade: () => { pickMenuTab('arcade') },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 onCasilo: openCasilo,
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
+                friends: friends.open ? { have: Object.keys(friends.hearts).length, onOpen: () => { closeMenuSheet(); setFriendsOpen(true) } } : undefined,
+                over: overThere ? {
+                  light: houseStore.get()?.light ?? 0,
+                  spots: () => controller.current!.houseSpots(),
+                  // Like a tap on the ground: the buttons of the fight stay, and the stick takes over at any time.
+                  onGo: ({ x, z }, foe) => { closeMenuSheet(); controller.current?.walkToCity(x, z, foe) },
+                  onLevels: () => { closeMenuSheet(); showHousePanel('levels') },
+                  onFriends: () => { closeMenuSheet(); showHousePanel('friends') },
+                } : undefined,
               }}
-              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage, onClub: clubMounted && walking ? openClubFromMenu : undefined,
-                onCourtPvp: () => {
-                  pickMenuTab('play')
-                  setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' }))
-                } } : undefined}
+              arcade={arcade ? { view: arcade, onOpen: openArcadePage } : undefined}
               settings={{
                 onlineNote: pvp.active && phase === 'playing',
                 movement,
@@ -3136,7 +3379,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onStudio: openStudio,
                 goku: gokuCharacter,
                 onGoku: toggleGoku,
-                onMusic: clubMounted && walking ? openMusicFromMenu : undefined,
+                onMusic: parkMounted && walking ? openMusicFromMenu : undefined,
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,
                 onKeys: (value) => { setKeys(value); save('controls.v1', value) },
@@ -3155,6 +3398,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         </Sheet>
       )}
 
+      {chrome.overlay === 'raid' && (
+        <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
+          {(Raid) => <Raid text={text} film={raid === 'film'} onSkip={() => controller.current?.skipFlood()} onGo={() => setRaid(null)}
+            onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
+        </LazyChunk>
+      )}
+      {chapterNews && housePanel === null && (
+        <LazyChunk load={loadChapterSheet} text={text} onDismiss={() => setChapterNews(null)}>
+          {(News) => <News chapter={chapterNews} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
+            onClose={() => setChapterNews(null)} onGo={(place) => { setChapterNews(null); goToPlace(place) }} />}
+        </LazyChunk>
+      )}
+      {chrome.overlay === 'friends' && (
+        <LazyChunk load={loadFriendBook} text={text} onDismiss={() => setFriendsOpen(false)}>
+          {(Book) => <Book save={friends} locale={locale} text={text} onClose={() => setFriendsOpen(false)}
+            onGo={(place, plant) => { setFriendsOpen(false); goToPlace(place, plant) }} />}
+        </LazyChunk>
+      )}
     </main>
     {walking && (
       <LazyChunk load={loadArcadeRuntime} text={text}>
@@ -3162,9 +3423,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
       </LazyChunk>
     )}
+    {pairCode && canOpenPair && (
+      <LazyChunk load={loadPairPage} text={text} onDismiss={() => setPairCode(undefined)}>
+        {(PairPage) => <PairPage code={pairCode} text={text} onClose={() => setPairCode(undefined)} />}
+      </LazyChunk>
+    )}
     {studioOpen && (
       <LazyChunk load={loadCharacterStudio} text={text} onDismiss={closeStudio}>
-        {(Studio) => <Studio saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.levels[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+        {(Studio) => <Studio creatingForPark={!!studio?.onParkReady} saved={appearance} reduced={reduced} costumes={actIds.filter((id) => circus.levels[id])} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
       </LazyChunk>
     )}
     {casiloOpen && (

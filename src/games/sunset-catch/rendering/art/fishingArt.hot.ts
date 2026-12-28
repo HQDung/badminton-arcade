@@ -13,7 +13,7 @@ import { paintHarbour } from '../fx/voxelCatch.hot'
 import { paintBlast, paintInk, danceFloor, rodThief } from './fishingShow.hot'
 import { paintArcadeWeather, paintTide, paintUnderwaterWorld, paintWake } from '../fx/tide.hot'
 import { fishPersonality } from '../../gameplay/fishPersonality'
-import { bossWarning, bossWeakpointKind, celebrationMs, fishingAimTarget, fishingFightCue, fishingHeight, fishingRadius, fishingWidth, impactMs, isGiant, landingMs, lineLoad, phase5aBossAnchorX, rodX, rodY, waterline, weakpointX, weakpointY, diveMs, struggleMs, type FishingRun } from '../../gameplay/fishing.hot'
+import { bossWarning, bossWeakpointKind, celebrationMs, fishingAimTarget, fishingFightCue, fishingHeight, fishingLeadAngle, fishingRadius, fishingWidth, impactMs, isGiant, landingMs, lineLoad, phase5aBossAnchorX, rodX, rodY, waterline, weakpointX, weakpointY, diveMs, struggleMs, type FishingRun } from '../../gameplay/fishing.hot'
 import type { Phase5aArt } from './phase5aArt'
 import { paintShore, paintShoreSky, projectY, shoreArtScale, shoreProjectedX, shoreProjectedY, strokeLine, tensionBend, zoomShore, drawCatchPoseWater } from './fishingShoreArt.hot'
 import { anchorCanvasX, anchorCanvasY, defaultBossLabels, defaultBossLabelsVi, drawBellPulse, drawBellTimer, drawFlagCharges, drawFlashTimer, drawFloatCharges, drawFloatVeil, drawGateTimer, drawKelpCurrent, drawKnotBadge, drawLensOverlay, drawMoonTimer, drawPearlTimer, drawPearlVeil, drawPinDeflectBurst, drawPinPlant, drawPinRejectFeedback, drawRainChannelLightning, drawRainChannelSky, drawSinkerIndicator, drawSplitQuotaBadge, drawTideCurrent, drawUnlockGuide, isRainChannelStage, phase5aLayers, sampleKelpCurrent, kelpLineSlack } from './fishingToolArt.hot'
@@ -53,7 +53,7 @@ export { drawFestivalPhoto } from './fishingFestivalArt.hot'
 export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, run: FishingRun, reduced: boolean,
   skyScale: number, waterScale: number, sprites: HTMLImageElement | null, unit: number, art: FishingArt, shoreLift: number, pixelUnit: number,
   light: PondLight = null, ink: CanvasRenderingContext2D | null = null, cleared: Path2D | null = null, lagoon: Lagoon | null = null, coastAtlas: HTMLCanvasElement | null = null, gearImage = lagoon?.atlas, langVi = false, phase5a: Phase5aArt | null = null,
-  bossLabels: readonly [string, string, string] = langVi ? defaultBossLabelsVi : defaultBossLabels, lowQuality = false, splash: Splash | null = null) {
+  bossLabels: readonly [string, string, string] = langVi ? defaultBossLabelsVi : defaultBossLabels, lowQuality = false, splash: Splash | null = null, aimTarget?: number) {
   const surface = waterline * skyScale
   const shore = loaded(art.shore) ? art.shore : null
   const fishArt = loaded(art.fish) ? art : null
@@ -316,13 +316,48 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     drawPinRejectFeedback(ctx, run, skyScale, waterScale, unit, reduced)
     drawPinDeflectBurst(ctx, run, skyScale, waterScale, unit, reduced)
   }
-  const target = run.phase === 'aim' ? fishingAimTarget(run) : -1
+  const target = aimTarget ?? (run.phase === 'aim' ? fishingAimTarget(run) : -1)
   if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit, surface)
   drawSchoolFishPass(
     ctx, run, surface, depth, skyScale, waterScale, unit, pixelUnit, time, reduced, lowQuality, frame, target,
     kelpPinStage, pinStopped30, pearlStage, pearlLit, floatStage, floatLit, keyOrbStage, openGate82, bellStage, bellLit,
     lensStage, toolActive, knotStage, sinkerStage, flagStage, actors, coastAtlas, fishArt, sprites, gearImage, art.voxel, phase5a,
   )
+
+  if (run.practice && run.practiceMisses === 2 && target >= 0 && run.phase === 'aim') {
+    const fish = run.fish[target]
+    const y = fish.lane ?? fish.y
+    const x = rodX + Math.tan(fishingLeadAngle(run)) * (y - rodY)
+    ctx.save()
+    ctx.strokeStyle = '#fff2da'
+    ctx.lineWidth = 2 * pixelUnit
+    ctx.beginPath()
+    ctx.arc(x, projectY(y, skyScale, waterScale), 4 * unit, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  if (!reduced && run.stage === 1 && run.phase === 'aim' && run.feedback === 'miss' &&
+    run.missGap < 95 && run.missHookX !== undefined && run.missHookY !== undefined) {
+    const age = run.motion - run.feedbackAt
+    if (age >= 0 && age < 400) {
+      const x = run.missHookX
+      const y = projectY(run.missHookY, skyScale, waterScale)
+      ctx.save()
+      ctx.globalAlpha *= 1 - age / 400
+      ctx.fillStyle = '#fff2da'
+      ctx.beginPath()
+      ctx.arc(x, y, 3 * unit, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#fff2da'
+      ctx.lineWidth = pixelUnit * 2
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x - run.missSide * Math.min(run.missGap, 24), y)
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
 
   if (pearlStage) {
     drawPearlVeil(ctx, run, surface, depth, skyScale, waterScale, reduced)

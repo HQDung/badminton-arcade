@@ -1,3 +1,4 @@
+import type { PinnedCatch } from '../modes/challenge/catchCard'
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
 import shoreUrl from '../../../assets/fishing/flat/shore.svg?no-inline'
 import seaUrl from '../../../assets/fishing/flat/sea.svg?no-inline'
@@ -25,6 +26,7 @@ import {
   type FestivalProgress,
   type FishingRun,
   type Giant,
+  fishingAimTarget,
 } from '../gameplay/fishing.hot'
 import { fishLanded, type readJournal } from '../gameplay/fishingJournal'
 import { preparationComplete } from '../gameplay/fishingPreparation'
@@ -62,7 +64,6 @@ export function useFishingCanvas(params: {
   badges: number[]
   equippedCount: number
   canvas: RefObject<HTMLCanvasElement | null>
-  castButton: RefObject<HTMLButtonElement | null>
   backdrop: MutableRefObject<HTMLCanvasElement | null>
   cachedVoxel: MutableRefObject<Promise<FishingArt> | null>
   selected: MutableRefObject<boolean>
@@ -83,6 +84,7 @@ export function useFishingCanvas(params: {
   progressRef: MutableRefObject<FestivalProgress>
   popupEventRef: MutableRefObject<number>
   popupStartedRef: MutableRefObject<number>
+  recordCandidateRef?: MutableRefObject<{ run: FishingRun; pin: PinnedCatch } | null>
   finalPopupRef: MutableRefObject<FinalCatchPopup | null>
   bossLabelsRef: MutableRefObject<readonly [string, string, string]>
   restoreLagoonRef: MutableRefObject<(() => void) | null>
@@ -118,9 +120,9 @@ export function useFishingCanvas(params: {
 }) {
   const {
     run, stage, reduced, preview, lifecycle, fallback2d, activeLocale, copy, badges, equippedCount,
-    canvas, castButton, backdrop, cachedVoxel, selected, readyRunRef, assetFailureRef, lagoon, cleared,
+    canvas, backdrop, cachedVoxel, selected, readyRunRef, assetFailureRef, lagoon, cleared,
     frozen, holding, keyBlockedRef, awaitFingerLiftRef, settled, endlessRef, practiceDone, recordsRef,
-    photosRef, curioRef, progressRef, popupEventRef, popupStartedRef, finalPopupRef, bossLabelsRef,
+    photosRef, curioRef, progressRef, popupEventRef, popupStartedRef, finalPopupRef, recordCandidateRef, bossLabelsRef,
     restoreLagoonRef, assetLostRef, assetRestoredRef, drawNowRef, resetClockRef, onResetLagoonForRestore,
     menuOpen, syncHudDom, release, finalizeEndlessRun, reelSound, playSound, onSound, vibrate,
     setArtStatus, setPreparedRun, setView, setEndlessState, setEndlessBanner, setRecords, setPhotos,
@@ -128,7 +130,6 @@ export function useFishingCanvas(params: {
   } = params
 
   useEffect(() => {
-    castButton.current?.focus({ preventScroll: true })
     const surface = canvas.current
     const context = surface?.getContext('2d')
     if (!surface || !context) return
@@ -314,7 +315,8 @@ export function useFishingCanvas(params: {
       if (disposed || lifecycle.hidden || surfaceRec.isLost()) return
       if (lastScale > 0) ensureSurfaceTransform(ctx, lastScale)
       const lang = currentFishingLang()
-      if (run.stage) syncHudDom(adventureHudSnapshot(run, lang))
+      const aimTarget = run.phase === 'aim' ? fishingAimTarget(run) : -1
+      if (run.stage) syncHudDom(adventureHudSnapshot(run, lang, aimTarget))
       const curArt = activeArt()
       const shore = curArt.shore
       if (light && !light.lost && lightReflected !== shore && ('naturalWidth' in shore ? shore.naturalWidth : shore.width)) {
@@ -327,7 +329,7 @@ export function useFishingCanvas(params: {
         sprites.naturalWidth ? sprites : null, spriteUnit, curArt, shoreLift, pixelUnit, light,
         inkLayer && !inkRec?.isLost() ? inkLayer : null, cleared.current,
         selected.current || run.voyage ? lagoon.current : null, safeCoast, lagoon.current?.atlas,
-        activeLocale === 'vi', phase5a, bossLabelsRef.current, lowWaterQuality, splash)
+        activeLocale === 'vi', phase5a, bossLabelsRef.current, lowWaterQuality, splash, aimTarget)
       if (splash.event && splash.event !== splashEvent) {
         splashEvent = splash.event
         const voice = fishAudio(run)
@@ -472,7 +474,7 @@ export function useFishingCanvas(params: {
         const nextCounts = handleRunFeedbackEffects({
           run, landed, popupScore, popups, surface: surface!, background, spriteUnit, pixelUnit, shoreLift,
           skyScale, heightScale, activeLocale, activeArt: activeArt(), practiceDone, recordsRef, photosRef,
-          curioRef, progressRef, popupEventRef, popupStartedRef, finalPopupRef, setRecords, setPhotos,
+          curioRef, progressRef, popupEventRef, popupStartedRef, finalPopupRef, recordCandidateRef, stage, setRecords, setPhotos,
           setCurioAlbum, setProgress, playSound, onSound, vibrate,
         })
         landed = nextCounts.landed
@@ -540,7 +542,7 @@ export function useFishingCanvas(params: {
         vibrate(50)
       }
       const nextHud = hud(run)
-      if (previous.practice !== run.practice || previous.credited !== run.lastCatchCredited || previous.missReason !== run.missReason ||
+      if (previous.slowPractice !== nextHud.slowPractice || previous.koiPractice !== nextHud.koiPractice || previous.practice !== run.practice || previous.credited !== run.lastCatchCredited || previous.missReason !== run.missReason ||
         previous.warning !== bossWarning(run) || previous.redLeft !== releasePercent(run) || previous.grade !== run.releaseGrade || previous.strained !== run.strained ||
         previous.left !== run.slots[0] || previous.right !== run.slots[1] || previous.magnet !== run.magnetCasts ||
         previous.ice !== secondsLeft(run.iceUntil, run.motion) || previous.turbo !== secondsLeft(run.turboUntil, run.motion) ||

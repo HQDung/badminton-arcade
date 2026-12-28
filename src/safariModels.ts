@@ -97,6 +97,14 @@ export function groupShapes(asset: AssetContainer, groups: readonly string[], re
   return shapes
 }
 
+const asked = new Set<string>()
+// Only fills the browser's cache; a failure is met again by the load itself.
+function fetchAhead(url: string) {
+  if (asked.has(url) || !url.startsWith('http')) return
+  asked.add(url)
+  void fetch(url).then((response) => response.arrayBuffer()).catch(() => { asked.delete(url) })
+}
+
 async function load(scene: Scene, name: SafariModel): Promise<AssetContainer | null> {
   try {
     const asset = await LoadAssetContainerAsync(safariModelUrls[name], scene, { pluginExtension: '.glb' })
@@ -115,7 +123,10 @@ export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'awaitM
   const dressed = new Set<AnimalId>()
   const giveUp = () => { if (!scene.isDisposed) for (const id of animalIds) if (!dressed.has(id)) stage.showAnimal(id) }
   const order = [...animalIds].sort((a, b) => habitatIds.indexOf(animalKinds[a].home) - habitatIds.indexOf(animalKinds[b].home))
-  for (const name of [...carIds, ...order, 'goods'] as SafariModel[]) {
+  const queue = [...carIds, ...order, 'goods'] as SafariModel[]
+  for (const [index, name] of queue.entries()) {
+    // The next few come over the network meanwhile; they are still unpacked one by one.
+    for (const next of queue.slice(index + 1, index + 4)) fetchAhead(safariModelUrls[next])
     const slow = setTimeout(giveUp, patienceMs)
     const asset = await load(scene, name)
     clearTimeout(slow)

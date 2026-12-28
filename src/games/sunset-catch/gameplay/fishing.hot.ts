@@ -176,6 +176,8 @@ export type FishingRun = {
   lastCatch: CatchKind | null
   missSide: number
   missGap: number
+  missHookX?: number
+  missHookY?: number
   guided: boolean
   pullWeight?: number
   releasedAt?: number
@@ -215,6 +217,10 @@ export type FishingRun = {
   tugs: number
   tugAt: number
   practice: boolean
+  practiceMisses?: number
+  koiPractice?: boolean
+  koiPracticeUsed?: boolean
+  koiPracticeHold?: number
   recalled: boolean
   holdAt?: number
   holdAngle?: number
@@ -961,6 +967,7 @@ function graceMs(run: FishingRun) {
 
 export function fishingMeterPercent(run: FishingRun) {
   if (run.phase !== 'fight') return 0
+  if (run.koiPractice) return Math.min(100, Math.floor(100 * (run.koiPracticeHold ?? 0) / lessonHoldMs))
   if (pondStages[run.stage - 1]?.boss) {
     return Math.max(0, Math.min(100, Math.floor(100 * run.beatPull / requiredStagePull(run))))
   }
@@ -979,6 +986,7 @@ export function bossFeint(run: FishingRun) {
 }
 
 export function bossWarning(run: FishingRun) {
+  if (run.koiPractice) return (run.koiPracticeHold ?? 0) >= lessonHoldMs - 400 && (run.koiPracticeHold ?? 0) < lessonHoldMs
   if (!run.stage || run.phase !== 'fight') return false
   const left = releaseAt(run) - (run.motion - run.beatAt)
   const warn = run.endless ? Math.min(Math.max(100, releaseAt(run) - 50), Math.max(400, Math.ceil(400 * fishingFramePace(run)))) : 400
@@ -1009,12 +1017,13 @@ export function fastNextWarning(run: FishingRun) {
 }
 
 export function releasePercent(run: FishingRun) {
-  if (!run.stage || run.phase !== 'fight' || firstRelease(run)) return 100
+  if (!run.stage || run.phase !== 'fight' || firstRelease(run) || run.koiPractice) return 100
   const age = run.motion - run.beatAt - releaseAt(run)
   return Math.max(0, Math.min(100, Math.ceil(100 * (1 - age / graceMs(run)))))
 }
 
 export function fishingFightCue(run: FishingRun) {
+  if (run.koiPractice) return (run.koiPracticeHold ?? 0) >= lessonHoldMs ? 'release' : 'pull'
   if (run.motion < run.beatAt) return 'bite'
   if (run.guided) return run.beatPull >= lessonHoldMs ? 'release' : 'pull'
   return run.motion - run.beatAt < releaseAt(run) ? 'pull' : 'release'
@@ -1252,7 +1261,20 @@ function finishCatch(run: FishingRun, fish: Fish) {
   if (run.phase === 'rescue') run.held = gripping
 }
 
+export function skipKoiPractice(run: FishingRun) {
+  if (!run.koiPractice) return
+  run.koiPractice = false
+  run.beatAt = run.motion
+}
+
 function updateFight(run: FishingRun, delta: number) {
+  if (run.koiPractice) {
+    const heldMs = run.koiPracticeHold ?? 0
+    if (heldMs >= lessonHoldMs) {
+      if (!run.held) skipKoiPractice(run)
+    } else run.koiPracticeHold = run.held ? heldMs + delta : 0
+    return
+  }
   if (run.motion <= run.beatAt) return
   if (run.guided) {
     // Only player input advances the lesson. Early releases bank the line.
@@ -1349,6 +1371,10 @@ function updateFight(run: FishingRun, delta: number) {
     run.lastOutcome = (run.stage === 52 || run.stage === 64 || run.stage === 72) && (run.beatSlip ?? 0) > 0 ? 'slip' : 'short'
     run.lastOutcomeAt = run.motion
     if (run.stage === 4 || run.stage === 8) run.lostGrip = true
+  }
+  if (!clean && run.stage === 4 && run.beats === 1 && !run.endless && !run.koiPracticeUsed) {
+    run.koiPracticeUsed = run.koiPractice = true
+    run.koiPracticeHold = 0
   }
   if (v) {
     v.shortPull = !clean && !run.strained
@@ -1542,7 +1568,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
   run.motion += delta
   if (run.inkLeft) run.inkLeft = Math.max(0, run.inkLeft - delta)
   const paused = run.pauseUntil >= run.motion
-  if (run.stage && run.started && !run.practice) {
+  if (run.stage && run.started && !run.practice && !run.koiPractice) {
     // Only charge the original rhythm against the stage and star clocks.
     const fighting = run.phase === 'fight'
     const age = run.motion - run.beatAt
@@ -1686,6 +1712,8 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
         const offset = run.hookX + dx * crossing - (oldX + (fish.x - oldX) * crossing)
         if (Math.abs(offset) < run.missGap) {
           run.missGap = Math.abs(offset)
+          run.missHookX = run.hookX + dx * crossing
+          run.missHookY = fish.y
           run.missSide = Math.sign(offset)
           run.missTargetDir = fish.speed !== 0 ? fish.direction : 0
         }
@@ -1903,6 +1931,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
         if (!caught) run.awarded = 0
         if (caught) finishCatch(run, caught)
         else if (run.practice) {
+          if (!run.recalled) run.practiceMisses = (run.practiceMisses ?? 0) + 1
           run.recalled = false
           run.missReason = null
           run.started = false
@@ -1995,6 +2024,7 @@ export function stepFishing(run: FishingRun, delta: number, clockDelta = delta) 
 export const bossFightPace = 0.65
 
 export function fishingFramePace(run: FishingRun) {
+  if (run.practice && run.practiceMisses === 2) return 0.65
   if (!run.stage || !pondStages[run.stage - 1]?.boss || run.phase !== 'fight') return 1
   const base = run.stage <= 16 ? 0.78
     : run.stage <= 40 ? 0.86

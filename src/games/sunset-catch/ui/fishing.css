@@ -521,21 +521,22 @@ html:has(.fishing) { overflow: hidden; }
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: end;
   align-items: center;
-  gap: clamp(12px, 3cqh, 24px);
-  padding: 0 3% 5cqh;
+  gap: clamp(6px, 1.4cqh, 14px);
+  padding: 6cqh 3% 4cqh;
+  overflow: auto;
   background: linear-gradient(transparent 35%, #05203838 50%, #071f36ef);
 }
 .catch-logo {
-  position: absolute;
-  top: 48%;
-  transform: translateY(-50%) rotate(-5deg);
+  position: relative;
+  flex: none;
+  margin-bottom: auto;
+  transform: rotate(-5deg);
   display: grid;
   text-align: center;
   font-weight: 1000;
   text-transform: uppercase;
-  font-size: min(16cqw, 10cqh);
+  font-size: min(15cqw, 8cqh);
   letter-spacing: -.045em;
   line-height: .95;
   color: #fff7d9;
@@ -543,6 +544,8 @@ html:has(.fishing) { overflow: hidden; }
   paint-order: stroke fill;
   text-shadow: 0 .07em #bb5837, 0 .14em #102543, 0 .18em .25em #07203988;
 }
+.catch-result-fish { display: grid; gap: 3px; margin: 0; }
+.catch-result-fish small { color: var(--honey); }
 .catch-logo span:last-child { color: #ffcf58; font-size: 1.12em; }
 .catch-logo::before, .catch-logo::after { content: "✦"; position: absolute; font-size: .5em; color: var(--foam); }
 .catch-logo::before { left: -12%; top: 32%; }
@@ -556,18 +559,17 @@ html:has(.fishing) { overflow: hidden; }
 .catch-home nav svg { color: var(--foam); }
 .catch-home nav small { position: absolute; right: -2px; top: -7px; padding: 2px 5px; background: var(--honey); color: var(--night); border-radius: 10px; }
 @container (height < 480px) {
-  .catch-logo { top: 44%; font-size: 8cqh; }
+  .catch-logo { font-size: 8cqh; }
   .catch-home { padding-bottom: 3cqh; }
   .catch-home .primary { min-height: 52px; }
   .catch-home .primary b { font-size: 18px; }
   .catch-home nav button { padding: 4px 0; }
 }
 @container (height < 330px) {
-  .catch-logo { top: 30%; }
   .catch-home nav svg { display: none; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  .catch-logo { top: 16%; font-size: 6.5cqh; }
+  .catch-logo { font-size: 6.5cqh; }
   .catch-home { gap: 6px; padding-bottom: 2cqh; }
   .catch-home-tide { padding: 3px 10px; font-size: 12px; }
   .catch-home .primary { min-height: 46px; padding-block: 4px; }
@@ -2173,6 +2175,38 @@ html:has(.fishing) { overflow: hidden; }
   .fishing[data-adventure-play="true"][data-side-panel="true"] .catch-side-footer .catch-command { min-height: 80px; grid-template-rows: 20px minmax(60px, auto); }
 }
 
+
+/* Keep the play controls in view on short, split-screen layouts. */
+@media (orientation: landscape) and (min-width: 620px) and (max-height: 480px) {
+  .catch-side-panel:not(.catch-left-rail, .catch-right-rail) {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  .catch-side-panel .catch-side-scroll { padding-bottom: 0; }
+  .catch-side-panel .catch-side-scroll-inner { gap: 4px; }
+  .catch-side-panel .catch-hud:not(.endless-hud) { padding: 5px 8px; gap: 3px 6px; }
+  .catch-side-panel .catch-hud .catch-score { gap: 3px; }
+  .catch-side-panel .catch-hud .catch-mission { line-height: 1.2; }
+  .fishing[data-adventure-play="true"][data-side-panel="true"] .catch-side-panel .catch-rod-slot {
+    padding: 2px 6px;
+    min-height: 0;
+  }
+  .catch-side-panel .catch-rod-btn,
+  .catch-side-panel .catch-rod-locked { gap: 2px 6px; }
+  .catch-side-panel .catch-items-group { gap: 2px; }
+  .catch-side-panel .catch-item-slot-wide { min-height: 44px !important; padding: 3px 6px !important; gap: 2px; }
+  .catch-side-panel .catch-item-slot-wide :is(.gear-icon, .catch-empty-bag) { width: 18px; height: 18px; }
+  .catch-side-panel .catch-key-strip kbd { padding-block: 0; }
+  .catch-side-panel .catch-side-footer { padding-top: 0; }
+  .fishing[data-adventure-play="true"][data-side-panel="true"] .catch-side-footer .catch-command {
+    min-height: 0;
+    grid-template-rows: auto minmax(44px, auto);
+  }
+  .catch-side-panel .catch-side-footer .catch-command-main { min-height: 44px; }
+}
+@media (orientation: landscape) and (min-width: 620px) and (max-height: 480px) and (pointer: coarse) {
+  .catch-side-panel .catch-items-group .catch-key-strip { display: none; }
+}
 
 /* Laptop / wide landscape (Option A compact HUD): full-height 640:520 scene, zero side rails, corgi clear */
 @media (orientation: landscape) and (min-width: 1024px) {

@@ -34,6 +34,7 @@ import { createConcertAudio } from './games/tuan-tour/audio/player'
 import { concertStageAnchor } from './games/tuan-tour/layout'
 import { shipEntry, startInside, startOutside } from './walkmap'
 import { makeGovernor, shaderFx, sharpSteps } from './perf'
+import { news } from './games/zombie-door/gameplay/guard'
 import type { Side } from './games/badminton/gameplay/game'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
 import {
@@ -62,6 +63,11 @@ type Callbacks = {
   /** The walker has gone in between the curtains of the circus tent. */
   onCircus?: () => void
   onCityStop?: (stop: import('./walkmap').CityStop | null) => void
+  onDoorSpot?: (spot: import('./gateLayout').GateSpot | null) => void
+  onFolk?: import('./folkStage').FolkEvents
+  onPark?: import('./walkway').ParkEvents
+  /** Guarding the house in the other world; a view of null means nobody is over there. */
+  onHouse?: import('./games/zombie-door/app/houseGuard').HouseEvents
   onEntered: () => void
   onPaused: (paused: boolean) => void
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
@@ -75,7 +81,7 @@ export type GameController = {
   previewPvpSwing: (shotId: number, side: Side) => void
   stopPvp: () => void
   unlockAudio: () => void
-  returnToHall: (spot?: 'inside' | 'outside') => void
+  returnToHall: (spot?: 'inside' | 'outside' | 'park') => void
   setGripColor: (hex?: string) => void
   setAppearance: (appearance: Appearance) => void
   setGoku: (active: boolean) => void
@@ -84,11 +90,31 @@ export type GameController = {
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
-  walkToCity: (x: number, z: number) => boolean
+  walkToCity: (x: number, z: number, foe?: number) => boolean
   walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => void
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  setFriends: (save: import('./friends').FriendsSave) => void
+  setDoorLit: (on: boolean) => void
+  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number) => void
+  startLevel: (level: number) => void
+  leaveHouse: () => void
+  /** False while the other world is not ready yet. */
+  enterHouse: (level: number) => boolean
+  guardDo: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
+  houseSpots: () => import('./games/zombie-door/app/houseGuard').HouseSpots
+  guardPick: (id: import('./friends').FighterId) => boolean
+  guardPull: () => void
+  guardDrop: () => void
+  guardStart: () => void
+  setHousePaused: (paused: boolean) => void
+  setBitten: (ids: readonly string[]) => void
+  playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
+  skipFlood: () => void
+  throwFruit: () => boolean
+  throwAt: (x: number, y: number) => boolean
+  actPark: () => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
   nightSound?: (event: GhostSound) => void
   nightAmbience?: (level: number) => void
@@ -97,6 +123,8 @@ export type GameController = {
   /** The safari's animals, cars and visitor, once someone has walked near it. */
   safari?: () => Safari | undefined
   safariSound?: (name: SafariSound) => void
+  /** The walker does what it takes to befriend whatever stands there. */
+  befriend?: (kind: import('./befriendFx.hot').Befriending, x: number, y: number, z: number) => void
   stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -129,7 +157,7 @@ export type GameController = {
   leaveCircus?: () => void
   skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
-  club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
+  club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'pickRemotePlayer' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
     'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
   getCameraHeading: () => number
@@ -255,7 +283,21 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
-    callbacks.onFishingSpot, callbacks.onCircus)
+    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark, callbacks.onHouse && {
+      ...callbacks.onHouse,
+      happened(flags) {
+        if (flags & news.rung) audio.race('bell')
+        if (flags & news.hit) audio.race('shuttle')
+        if (flags & (news.bite | news.knocked)) audio.race('rock')
+        if (flags & news.drop) audio.race('coin')
+        if (flags & news.lamp) audio.stinger('fail')
+        if (flags & news.taken) audio.stinger('dark')
+        if (flags & news.relit) audio.stinger('lit')
+        if (flags & news.waveDone) audio.stinger('stamp')
+        if (flags & news.placed) audio.fishing('ratchet')
+        callbacks.onHouse!.happened(flags)
+      },
+    }, callbacks.onCircus)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
@@ -425,6 +467,25 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
+    setFriends: lobby.setFriends,
+    setDoorLit: lobby.setDoorLit,
+    setHouse: lobby.setHouse,
+    startLevel: lobby.startLevel,
+    leaveHouse: lobby.leaveHouse,
+    enterHouse: lobby.enterHouse,
+    guardDo: lobby.guardDo,
+    houseSpots: lobby.houseSpots,
+    guardPick: lobby.guardPick,
+    guardPull: lobby.guardPull,
+    guardDrop: lobby.guardDrop,
+    guardStart: lobby.guardStart,
+    setHousePaused: lobby.setHousePaused,
+    setBitten: lobby.setBitten,
+    playFlood: lobby.playFlood,
+    skipFlood: lobby.skipFlood,
+    throwFruit: lobby.throwFruit,
+    throwAt: lobby.throwAt,
+    actPark: lobby.actPark,
     fishingSound: audio.fishing,
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,
@@ -434,7 +495,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       inLobby = true
       concertAudio.setActive(true)
       badminton.resetForLobby()
-      lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
+      lobby.reset(spot === 'park' ? lobby.getLocalPlayerPose()
+        : spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
       // Draw the outside spawn before queued model loads can delay the next animation frame.
       if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
@@ -541,6 +603,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     cemetery: lobby.cemetery,
     safari: lobby.safari,
     safariSound: audio.safari,
+    befriend: lobby.befriend,
     getCameraHeading: lobby.getCameraHeading,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,

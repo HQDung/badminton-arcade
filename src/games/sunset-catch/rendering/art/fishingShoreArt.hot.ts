@@ -165,12 +165,15 @@ function drawAnglerLayer(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement
 export function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: FishingRun, scale: number,
   crane: boolean, splash: boolean, slip: number, grip = 264, celebrating = false, jokeAge = 0, pierOnly = false, angler?: HTMLCanvasElement, reduced = false, actors: Lagoon | null = null, lowQuality = false, hideReel = false) {
   if (pierOnly) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(0, 86 * scale, 296, 50 * scale)
-    ctx.clip()
-    shoreLayer(ctx, image, 0, scale)
-    ctx.restore()
+    // Paint the pier over the region's own shore instead of sampling the Pond sky.
+    pill(ctx, '#473243', 32, 123 * scale, 13, 13 * scale)
+    pill(ctx, '#473243', 269, 123 * scale, 14, 13 * scale)
+    ctx.fillStyle = '#755457'
+    ctx.fillRect(0, 119 * scale, 296, 9 * scale)
+    for (let y = 119; y < 125; y += 2) {
+      ctx.fillStyle = '#aa8070'
+      ctx.fillRect(0, y * scale, 296, scale)
+    }
   } else {
     shoreLayer(ctx, image, 0, scale)
     shoreLayer(ctx, image, 1, scale)

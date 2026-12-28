@@ -9,7 +9,7 @@ import { vi as viCopy } from './i18n.vi'
 import { albumIds, animalIds, animalKinds, emptyPass, entryCost, goodIds, rareIds, readMet, rideIds } from './safariKinds'
 import { safariLand, safariLanding } from './safariLand'
 import { onIslandSheet, rareSpots, SafariMap } from './SafariMap'
-import { giveRide, makeSafari, stepIn, stepOut } from './safariSim'
+import { giveRide, makeSafari, petTarget, stepIn, stepOut } from './safariSim'
 
 const desk = (xu: number, pass = emptyPass(), text = copyFor.en) =>
   renderToString(<SafariDesk pass={pass} wallet={{ xu }} onBuy={() => {}} onClose={() => {}} text={text} />)
@@ -107,7 +107,7 @@ it('keeps at most two buttons and the bag by the thumb', () => {
   // With something after them, what drives it off comes out of the bag.
   expect(layActs(driving, true, false).now).toBe('shock')
   expect(layActs(driving, true, true).now).toBe('horn')
-  expect(layActs(['getIn', 'pet', 'fruit', 'map'], false, false)).toEqual({ main: 'getIn', now: 'pet', bag: ['fruit', 'map'] })
+  expect(layActs(['getIn', 'fruit', 'map'], false, false)).toEqual({ main: 'getIn', now: null, bag: ['fruit', 'map'] })
   expect(layActs(['map'], true, false)).toEqual({ main: null, now: null, bag: ['map'] })
 })
 
@@ -162,4 +162,13 @@ describe('the one bar about cars', () => {
     stepOut(safari)
     expect(carNote(safari, 0, null).car).toBe('')
   })
+})
+
+// Petting gave nothing back, and its heart pushed the bag aside whenever an animal came near.
+it('has no button for petting, however near a gentle animal stands', () => {
+  const safari = makeSafari()
+  const animal = safari.animals.find((one) => !one.kind.fierce)!
+  Object.assign(safari.visitor, { car: null, inAir: false, x: animal.x + 1, z: animal.z })
+  expect(petTarget(safari)).not.toBeNull()
+  expect(safariActs(safari) as string[]).not.toContain('pet')
 })

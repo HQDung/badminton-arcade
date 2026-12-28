@@ -1,3 +1,8 @@
+import { ChallengeCard } from './ChallengeCard'
+import { replayCopy } from '../i18n/replayCopy'
+import { readPin, writePin, type PinnedCatch } from '../modes/challenge/catchCard'
+import { todayChallenge, type Challenge } from '../modes/challenge/dailyChallenge'
+import { tellPlayed } from '../../../plays'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { cancelFishingHold } from '../gameplay/fishingInput'
 import lagoonAssetUrl from '../../../assets/fishing/soft/lagoon.glb.gz?url'
@@ -6,7 +11,7 @@ import { sunsetText, sunsetPower } from '../i18n/sunsetLocale'
 import { fishingLayoutTop } from './fishingLayout'
 import { catchPopupActive, finalCatchPopupFor, type FinalCatchPopup } from '../rendering/fx/catchPopup'
 import { bonusStages, nextAdventure, route, stageNumber, visibleStars } from '../modes/pond/adventure'
-import { endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, rodGuideCopy, type Locale } from '../i18n/fishingI18n'
+import { sweepTrialCopy, endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, rodGuideCopy, type Locale } from '../i18n/fishingI18n'
 import { isoWeekInfo, isEndlessUnlocked } from '../modes/endless/endlessSchedule'
 import {
   ENDLESS_PAUSE_RESUME_MS,
@@ -30,13 +35,13 @@ import { FishingHome, FishingMap, type JournalPage } from './FishingMenu'
 import { bindCanvasRecovery, type CanvasRecoveryHandle } from '../gameplay/fishingRecovery'
 import { tools } from '../modes/voyage/voyage'
 import type { Lagoon } from '../rendering/lagoon/lagoon'
-import { starTime, pondCount, pondStages, recall, tugGoal } from '../modes/pond/pond.hot'
+import { canRecall, starTime, pondCount, pondStages, recall, tugGoal } from '../modes/pond/pond.hot'
 import { localDay, readJournal, waters } from '../gameplay/fishingJournal'
 import { loadFestival, fishingStore, recordEndlessRunBest, weeklyBestForCode } from '../save/fishingSave'
 import type { FishingSound } from '../audio/fishingAudio'
 import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, setRunAssist } from '../gameplay/fishingRetention'
 import { pondRun, fishingShoreScale, fishingSpriteScale, makeFishingRun, takeFestivalReturn, festivalReturnEvent } from '../gameplay/fishing'
-import { beginAimHold, releaseAimHold, tapBoss, wipeInk, type Rod, type Spot, fishingMultiplier, orderBonus, castFishing, tugRod, catchTypes, fishingFightCue, hasRehookDecoy, fishingGoal, fishingTime, fishingWidth, rodX, twinDecoyX, type FishingRun } from '../gameplay/fishing.hot'
+import { beginAimHold, releaseAimHold, skipKoiPractice, tapBoss, wipeInk, type Rod, type Spot, fishingMultiplier, orderBonus, castFishing, tugRod, catchTypes, fishingFightCue, hasRehookDecoy, fishingGoal, fishingTime, fishingWidth, rodX, twinDecoyX, type FishingRun } from '../gameplay/fishing.hot'
 import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, currentFishingLang, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from '../gameplay/fishingPrompt'
 import type { AudioTimbre } from '../gameplay/fishPersonality'
 import { tensionPitch, projectY, type FishingArt } from '../rendering/art/fishingArt.hot'
@@ -60,9 +65,10 @@ import {
   resolveHudPromptState,
   type DiscoveredFish,
 } from './fishingHudState'
+import { SweepTrial } from './SweepTrial'
 import './fishing.css'
 
-export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange }: {
+export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge }: {
   lifecycle?: FishingLifecycle
   muted: boolean
   onToggleAudio: () => void
@@ -76,7 +82,16 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   locale?: Locale
   onToggleLocale?: () => void
   onHomeChange?: (onHome: boolean) => void
+  sweepEnabled?: boolean
+  sweepPreview?: boolean
+  replayEnabled?: boolean
+  initialChallenge?: Challenge
 }) {
+  const [sweepOpen, setSweepOpen] = useState(sweepPreview)
+  const [challenge, setChallenge] = useState(initialChallenge)
+  const [pin, setPin] = useState(() => replayEnabled ? readPin() : null)
+  const [pinError, setPinError] = useState(false)
+  const trialOpen = sweepOpen || Boolean(challenge)
   const [domLocale, setDomLocale] = useState<Locale>(() => {
     let stored: string | null = null
     try { stored = localStorage.getItem(localeStorageKey) } catch { /* ignore */ }
@@ -281,6 +296,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const [records, setRecords] = useState(loadRecords)
   const recordsRef = useRef(records)
   const [photos, setPhotos] = useState(loadPhotos)
+  const recordCandidateRef = useRef<{ run: FishingRun; pin: PinnedCatch } | null>(null)
   const finalPopupRef = useRef<FinalCatchPopup | null>(null)
   const popupStartedRef = useRef(-Infinity)
   const popupEventRef = useRef(-1)
@@ -431,7 +447,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     const es = endlessRef.current
     if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) return
     holding.current = source
-    if (run.stage > 1 && recall(run)) {
+    if (recall(run)) {
       setView(hud(run))
       syncHudDom()
       return
@@ -464,12 +480,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const choosing = screen === 'map'
   const home = screen === 'home'
   useEffect(() => {
-    onHomeChange?.(home && !collection)
-  }, [home, collection, onHomeChange])
+    onHomeChange?.(home && !collection && !trialOpen)
+  }, [home, collection, trialOpen, onHomeChange])
   const inGame = !home && !choosing && !collection
   const menu = useRef<HTMLElement>(null)
 
-  const playing = !muted && view.started && view.phase !== 'done' && !resting && inGame
+  const playing = !trialOpen && !muted && view.started && view.phase !== 'done' && !resting && inGame
   useEffect(() => {
     if (!playing) return
     function syncMusic() {
@@ -483,9 +499,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     }
   }, [playing, onSound, lifecycle])
 
-  const menuOpen = useEffectEvent(() => choosing || collection || editing || Boolean(endlessPrep))
+  const menuOpen = useEffectEvent(() => trialOpen || choosing || collection || editing || Boolean(endlessPrep))
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (editing || endlessPrep || lifecycle.hidden || (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)))) return
+    if (trialOpen || editing || endlessPrep || lifecycle.hidden || (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)))) return
     if (event.code === 'Escape') {
       event.preventDefault()
       if (event.repeat) return
@@ -538,6 +554,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   })
 
   const releaseInput = useEffectEvent((event: Event) => {
+    if (trialOpen) return
     if (event instanceof KeyboardEvent) {
       if (event.code !== 'Space') return
       keyBlockedRef.current = false
@@ -566,17 +583,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }, [lifecycle])
 
 
-  useEffect(() => {
-    if (!inGame || resting) menu.current?.querySelector<HTMLButtonElement>('.catch-home .primary, .pond-regions button:enabled, .journal-nav [aria-pressed=true], .fishing-controls .primary')?.focus({ preventScroll: true })
-    else if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
-    else castButton.current?.focus({ preventScroll: true })
-  }, [view.phase, view.practice, resting, screen, collection])
 
   function cast() {
     if (readyRunRef.current !== run || frozen.current || !inGame || lifecycle.hidden || awaitFingerLiftRef.current) return
     const es = endlessRef.current
     if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) return
-    if (!((run.stage > 1) && recall(run)) && !castFishing(run)) return
+    if (!recall(run) && !castFishing(run)) return
     setView(hud(run))
     syncHudDom()
     playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
@@ -584,6 +596,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
 
   const finalizeEndlessRun = useEffectEvent((sess: EndlessSession) => {
+    tellPlayed()
     const savedBest = fishingStore.read().endlessBest
     const { nextBest, isNewPersonal, isNewWeekly } = recordEndlessRunBest(savedBest, {
       score: sess.score,
@@ -688,9 +701,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
 
   useFishingCanvas({
     run, stage, reduced, preview, lifecycle, fallback2d, activeLocale, copy, badges, equippedCount: equipped.count,
-    canvas, castButton, backdrop, cachedVoxel, selected, readyRunRef, assetFailureRef, lagoon, cleared,
+    canvas, backdrop, cachedVoxel, selected, readyRunRef, assetFailureRef, lagoon, cleared,
     frozen, holding, keyBlockedRef, awaitFingerLiftRef, settled, endlessRef, practiceDone, recordsRef,
-    photosRef, curioRef, progressRef, popupEventRef, popupStartedRef, finalPopupRef, bossLabelsRef,
+    photosRef, curioRef, progressRef, popupEventRef, popupStartedRef, finalPopupRef, recordCandidateRef: replayEnabled ? recordCandidateRef : undefined, bossLabelsRef,
     restoreLagoonRef, assetLostRef, assetRestoredRef, drawNowRef, resetClockRef,
     onResetLagoonForRestore: () => {
       if (lagoon.current) {
@@ -794,12 +807,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   function skipPractice() {
     practiceDone.current = true
     try { localStorage.setItem(practiceStorageKey, '1') } catch { /* ignore */ }
-    run.practice = false
-    run.started = false
-    run.elapsed = 0
-    run.feedback = null
-    setView(hud(run))
-    castButton.current?.focus({ preventScroll: true })
+    selectStage(1)
   }
 
   function startPractice() {
@@ -938,7 +946,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     awaitFingerLiftRef.current = false
     if (wipe.current.id === event.pointerId) {
       wipe.current.id = -1
-      if (event.type === 'pointerup' && !wipe.current.moved && (run.phase === 'aim' || (run.stage > 1 && run.phase === 'cast'))) cast()
+      if (event.type === 'pointerup' && !wipe.current.moved && (run.phase === 'aim' || canRecall(run))) cast()
     }
     if (holding.current === event.pointerId) {
       humanRelease()
@@ -982,10 +990,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const pinToolBadge = run.stage === 30 && stage?.tool && run.voyage
     ? formatStagePinBadge(run.voyage.pins, view.remaining, copy.hud.pinsLeft)
     : null
-  const adventureMission = stage && adv
+  const adventureMission = stage && adv && (run.stage !== 1 || view.feedback === 'practice')
     ? resolveAdventureMissionDisplay({
         practice: Boolean(view.practice),
-        practiceText: view.phase === 'cast' ? copy.practice.waiting : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.prompt,
+        practiceText: copy.practice.prompt,
         practiceDone: view.feedback === 'practice',
         practiceDoneText: copy.practice.done,
         beforeCast,
@@ -1004,15 +1012,35 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       })
     : null
   const castLabel = adv ? adv.ariaLabel
-    : view.rehook ? rehookHint : rescue || view.cue ? action : view.phase === 'cast' && stage && !view.practice && run.stage > 1 ? copy.hud.tapToRecall
+    : view.rehook ? rehookHint : rescue || view.cue ? action : canRecall(run) ? copy.hud.tapToRecall
     : view.phase !== 'aim' ? copy.hud.lineInUse : view.started ? copy.hud.tapToCast : copy.hud.tapToStartCast
   const showVoxel = voxel && artStatus === 'ready'
   const waterInput = {
     onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: pointerRelease,
     onPointerCancel: pointerRelease, onLostPointerCapture: pointerRelease,
   }
+  const replay = replayCopy(activeLocale)
+  const caughtRecord = done && recordCandidateRef.current?.run === run ? recordCandidateRef.current.pin : null
+  const canPin = caughtRecord && (pin?.kind !== caughtRecord.kind || caughtRecord.cm > pin.cm)
+  const cardHeadline = caughtRecord ? caughtRecord.cm + ' cm' : stage && stars > 0 && run.limit - run.elapsed <= 3_000
+    ? Math.max(0, (run.limit - run.elapsed) / 1000).toFixed(1) + ' s' : ''
+  const resultReplay = replayEnabled && done && !isEndless && cardHeadline && <div className="catch-replay-actions">
+    {canPin && <button className="view-button" type="button" onClick={() => {
+      const saved = writePin(caughtRecord)
+      setPinError(!saved)
+      if (saved) setPin(caughtRecord)
+    }}>{replay.pin}</button>}
+    {pinError && <small role="status">{replay.saveError}</small>}
+    <ChallengeCard locale={activeLocale} headline={cardHeadline} challenge={todayChallenge()} />
+  </div>
   const dailyHint = done && !isEndless && <small>{copy.result.dailyLine(daily.find(task => !task.done)?.text ?? copy.result.dailyComplete)}</small>
   const disabled = preparing || (done && !isEndless) || resting || !inGame || endlessBusy
+  useEffect(() => {
+    if (trialOpen || suspended) return
+    if (!inGame || resting) menu.current?.querySelector<HTMLButtonElement>('.catch-home .primary, .pond-regions button:enabled, .journal-nav [aria-pressed=true], .fishing-controls .primary')?.focus({ preventScroll: true })
+    else if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
+    else if (!disabled) castButton.current?.focus({ preventScroll: true })
+  }, [view.phase, view.practice, view.koiPractice, resting, screen, collection, disabled, trialOpen, suspended])
   const te = endlessCopy(uiLang)
   const currentWeek = isoWeekInfo(Date.now()).weekCode
   const currentWeeklyScore = weeklyBestForCode(endlessBest, currentWeek)?.score ?? null
@@ -1084,13 +1112,16 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     collection={collection} choosing={choosing} home={home} isEndless={isEndless}
     stage={stage} regionName={regionName} copy={copy} endlessTitle={te.title}
     equippedRodCell={equipped.rodCell} atlas={atlas} beforeCast={beforeCast}
-    runStage={run.stage} practice={view.practice}
+    runStage={run.stage} practice={view.practice} koiPractice={view.koiPractice}
     onEditRods={() => edit(true)} onStartPractice={startPractice}
     onToggleLocale={onToggleLocale} activeLocale={activeLocale}
     muted={muted} onToggleAudio={onToggleAudio} onPlaySound={playSound}
     onBackJournal={() => setJournalPage(null)} onClose={onClose} onCloseDock={close}
     inGame={inGame} done={done} resting={resting}
-    onSkipPractice={skipPractice} onOpenMap={() => setScreen('map')}
+    onSkipPractice={() => {
+      if (view.koiPractice) { skipKoiPractice(run); setView(hud(run)) }
+      else skipPractice()
+    }} onOpenMap={() => setScreen('map')}
     endlessEnded={endlessEnded} started={view.started}
     onTogglePause={togglePause} adventurePlay={adventurePlay} onGoHome={goHome}
     hideHome={Boolean(wideModalOpen && resting && !isEndless)}
@@ -1142,7 +1173,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     />
   )
 
-  const controlsActionsNode = (
+  const controlsActionsNode = (<>
+    {sweepEnabled && run.stage === 4 && view.phase === 'done' && Boolean(stars) &&
+      <button type="button" className="view-button" onClick={() => setSweepOpen(true)}>{sweepTrialCopy(activeLocale).title}</button>}
     <FishingControlsActions
       stage={Boolean(stage)} beforeCast={beforeCast} run={run} activeLocale={activeLocale}
       goal={goal} prismReady={prismReady} weatherHint={weatherHint}
@@ -1162,21 +1195,21 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         castButton.current?.focus({ preventScroll: true })
       }}
     />
-  )
+  </>)
 
   const sceneNode = (
     <div className="fishing-scene">
       {preparing && <div role="status" className="catch-preparing" style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', background: '#30283f', color: '#fff4d0', pointerEvents: 'none' }}>
         {copy.preparing}
       </div>}
-      <button ref={castButton} aria-hidden={disabled} type="button" className="fishing-water" aria-label={castLabel}
+      <button ref={castButton} type="button" className="fishing-water" aria-label={castLabel}
         disabled={disabled}
-        aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !(stage && !view.practice && run.stage > 1 && view.phase === 'cast') && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
+        aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !canRecall(run) && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
         {...waterInput}
         onClick={event => {
           // Safari can require a trusted click after touch pointerdown.
           playSound('unlock')
-          if (event.detail !== 0) return
+          if (event.detail !== 0 || event.currentTarget.getAttribute('aria-disabled') === 'true') return
           press('keyboard', false)
           release()
         }}>
@@ -1190,15 +1223,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       </>}
       {home && !collection && <FishingHome badges={badges} legacyBadges={legacyBadges} play={selectStage} openMap={() => setScreen('map')}
         journal={setJournalPage} daily={daily.filter(task => task.done).length} winStreak={retention.winStreak}
-        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} standalone={!onClose} />}
+        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} standalone={!onClose}
+        onOpenSweep={sweepEnabled && (sweepPreview || badges[3]) ? () => setSweepOpen(true) : undefined} />}
       {choosing && <FishingMap legacyRodCount={equipped.count} badges={badges} legacyBadges={legacyBadges} play={selectStage} stage={run.stage}
         winStreak={retention.winStreak} assistEnabled={retention.assistEnabled} onToggleAssist={toggleAssist}
         endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} />}
       {!useSidePanel && !widePlay && hudNode}
       {((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting)) && <>
-        {inGame && !done && !resting && stage && !isEndless && (view.practice
-          ? <span className="water-hint" data-practice="true">{view.phase === 'cast' ? copy.practice.waterCast : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.waterAim}</span>
-          : beforeCast && view.feedback === 'practice' && <span key="practice-done" className="water-hint" data-practice="true">{copy.practice.done}</span>)}
         {!stage && view.event && view.eventTime > 0 && !paused && <strong className="catch-event" role="status">
           {copy.arcade.events[view.event]} · {view.eventTime}s
         </strong>}
@@ -1273,7 +1304,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         </div>
         )}
         {wideModalOpen && <div className="fishing-controls catch-modal-controls">
-          {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
+          {finalPopup && (resting || !stage) && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
           {controlsActionsNode}
         </div>}
         </div>
@@ -1288,6 +1319,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             viewScore={view.score} badges={badges} book={book} daily={daily} day={day}
             records={records} hasClose={Boolean(onClose)} progress={progress} species={species}
             photos={photos} showVoxel={showVoxel} curioAlbum={curioAlbum}
+            pinnedCatch={pin} onDailyChallenge={replayEnabled ? () => setChallenge(todayChallenge()) : undefined}
           />
         ) : endlessEnded && endlessState && endlessResultMeta ? (
           <EndlessResultView
@@ -1303,6 +1335,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           <small>{copy.result.stageHeader(stageNumber(run.stage), bossWin)}</small>
           {bossWin && trophy && <img className="boss-trophy" src={trophy} alt="" />}
           <h2>{bossWin ? sunsetText(stage.name, activeLocale) : stars ? copy.result.stageClear : run.stage === 30 && view.time > 0 ? copy.result.outOfPins : copy.result.timesUp}</h2>
+          {finalPopup && <p className="catch-result-fish" role="status">
+            <strong>{finalPopup.text}</strong>
+            {finalPopup.recordLabel && <small>{finalPopup.recordLabel}</small>}
+          </p>}
           {stars ? starRow : <strong>{stageProgress}</strong>}
           {(run.assistCommitted || run.assistActive) && <small className="catch-assist-tag">
             {uiLang === 'vi' ? 'Trợ lực Nước Êm · Tối đa 2★' : 'Calm Water Assist · Max 2★'}
@@ -1328,9 +1364,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{copy.rods.unlockedBanner(rods[i])}</strong>)}
-          <small>{nextRod(badges, equipped.count, activeLocale)}</small>
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
+            <small>{nextRod(badges, equipped.count, activeLocale)}</small>
             {!!stars && <strong>{stageProgress}</strong>}
             {!stars && run.stage !== 30 && <p>{stageTipText}</p>}
             {bossWin && v && !v.errors && !run.lostGrip && <strong>{copy.result.flawless}</strong>}
@@ -1349,14 +1385,15 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           />
         )}
         {wideModalOpen && <div className="fishing-controls catch-modal-controls">
-          {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
+          {finalPopup && (resting || !stage) && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
           {controlsActionsNode}
+          {!collection && resultReplay}
         </div>}
         </div>
       </div>}
     </div>
   )
-  return <section inert={suspended} ref={menu} className="fishing" data-screen={screenName} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-layout={largeLayout ? 'wide' : undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
+  return <><section inert={suspended || trialOpen} ref={menu} className="fishing" data-screen={screenName} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-layout={largeLayout ? 'wide' : undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
     {sceneNode}
     {widePlay ? <>
       {headerNode}
@@ -1401,8 +1438,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           <span><kbd>1</kbd> <kbd>2</kbd> {panelCopy.shortcutUse}</span>
         </div>
       </div>}
-      {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
+      {finalPopup && (resting || !stage) && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
       {controlsActionsNode}
+      {inGame && !collection && resultReplay}
     </div>}
     {pending && !endlessEnded && <button className="view-button save-pending" onClick={() => void fishingStore.flush()}>{copy.buttons.saveRetry}</button>}
     {endlessPrep && <EndlessPrepSheet
@@ -1420,4 +1458,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       initialSkin={coachRod}
       apply={equip} close={() => { setCoachRod(undefined); edit(false) }} locale={activeLocale} />}
   </section>
+    {challenge && <SweepTrial challenge={challenge} locale={activeLocale} suspended={suspended} reduced={reduced} onExit={() => setChallenge(undefined)} />}
+    {sweepOpen && <SweepTrial locale={activeLocale} suspended={suspended} reduced={reduced} onExit={() => setSweepOpen(false)} />}
+  </>
 }

@@ -1,3 +1,6 @@
+import { CareIcon, careOf } from './careArt'
+import { befriend, canBefriend, heartsOf, type FriendsSave } from './friends'
+import { mothers, nearAnimal, nearMother, type SafariPlantId } from './safariFriends'
 // The safari's screen layer: the ticket desk, and picture buttons for whatever can
 // be done right now. The safari itself runs in the scene; this only looks at it a
 // few times a second.
@@ -8,8 +11,8 @@ import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { ActionIcon } from './actionIcons'
 import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, owedForOldCars, passStorageKey, readMet, readPass, rideBars, rideTraits, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId, type RideTrait } from './safariKinds'
-import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
-import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
+import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen , groundY } from './safariLand'
+import { type Animal, answerOffer, endTrip, giveRide, headHome, honk, nearCar, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
 import { animalPictures } from './safariPictures'
 import { Sheet } from './Sheet'
@@ -42,7 +45,6 @@ const art = {
   fish: line(<path d="M3 7l4.5 5L3 17c5 0 6-.5 8-.5 5 0 8.5-2.5 10-4.5-1.5-2-5-4.5-10-4.5C9 7.5 8 7 3 7zM17 11v.1M12.5 9.5c1 1.5 1 3.5 0 5" />),
   zebra: line(<path d="M5 20v-8c0-2 1-3 3-3h5l2-5 4 2 1 3-3.5 1L15 14v6M8.5 9v4M11.5 9v4M8 20v-4h4M16.5 4.5V2.5" />),
   shock: line(<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="currentColor" />),
-  pet: line(<path d="M12 20S4 15 4 9.5A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 20 9.5C20 15 12 20 12 20z" />),
   shoes: line(<path d="M3 7v9.5h18c0-3-2.5-3.6-5-4.4-2.6-.9-3.6-3-4.6-5.1-2 1.6-5.4 1.6-8.4 0zM3 19.5h18M12.5 9.5l-1.8 1M14.2 11.4l-1.6 1.2" />),
   bag: line(<path d="M8.5 9C5 11.5 3.8 14.5 3.8 17c0 3 2.7 4 8.2 4s8.2-1 8.2-4c0-2.5-1.2-5.5-4.7-8M7.5 9h9M9 9L7.3 4.3l2.5 1.2L12 3.8l2.2 1.7 2.5-1.2L15 9" />),
   map: line(<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />),
@@ -99,7 +101,7 @@ export function carNote(safari: Safari, heading: number, last: CarState | null):
 
 type Act = Exclude<keyof typeof art, 'bag'>
 const offerKeys = { yes: 'KeyY', no: 'KeyX' }
-const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', pet: 'KeyQ', map: 'KeyN', shoes: 'KeyC' }
+const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', map: 'KeyN', shoes: 'KeyC' }
 
 // What the visitor can do at this moment, main action first.
 export function safariActs(safari: Safari): Act[] {
@@ -112,7 +114,6 @@ export function safariActs(safari: Safari): Act[] {
     if (car.id !== 'parked' && cars[car.id].shock) acts.push('shock')
   } else {
     if (nearCar(safari)) acts.push('getIn')
-    if (petTarget(safari)) acts.push('pet')
     if (bag.air) acts.push('horn')
     if (bag.shoes) acts.push('shoes')
   }
@@ -127,7 +128,7 @@ export function layActs(acts: readonly Act[], hunted: boolean, waiting: boolean)
   const main = acts.find((what) => what === 'getIn' || what === 'getOut') ?? null
   const has = (what: Act) => acts.includes(what)
   const now = hunted && has('shock') && !waiting ? 'shock' : hunted && has('horn') ? 'horn'
-    : acts.find((what) => what === 'pet' || what === 'halt' || what === 'drive') ?? null
+    : acts.find((what) => what === 'halt' || what === 'drive') ?? null
   return { main, now, bag: acts.filter((what) => what !== main && what !== now && what !== 'shoes') }
 }
 
@@ -139,7 +140,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -152,9 +153,16 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   onPill: (taken: boolean) => void
   // Keys the player has given to walking or the city's own actions.
   keyTaken: (code: string) => boolean
+  /** Who has been befriended, and where a new heart is kept. */
+  friends: FriendsSave
+  onFriend: (change: (save: FriendsSave) => FriendsSave) => void
   text: Copy
 }) {
   const copy = text.city.safari
+  const held = useRef({ friends, onFriend })
+  held.current = { friends, onFriend }
+  const [seed, setSeed] = useState<SafariPlantId | null>(null)
+  const [beast, setBeast] = useState<Animal | null>(null)
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
@@ -237,6 +245,10 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       if (active) stepOffer(safari)
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       if (visitor.car) last.current = visitor.car
+      // The plants to befriend: a seed is picked on foot, and food thrown by the mother calls a helper.
+      const all = mothers(safariLand()), { friends: known } = held.current
+      setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => canBefriend(known, `plant:${id}`)) : null)
+      setBeast(active && !visitor.car ? nearAnimal(known, safari.animals, visitor) : null)
       const next = {
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
@@ -294,7 +306,6 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     else if (what === 'fruit' || what === 'fish') throwFood(safari, what === 'fish')
     else if (what === 'zebra') setDecoy(safari)
     else if (what === 'shock') shock(safari)
-    else if (what === 'pet') pet(safari)
     else if (what === 'shoes') {
       safari.worn = !safari.worn
       setView((now) => ({ ...now, worn: safari.worn }))
@@ -404,6 +415,17 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
             </button>
           )}
           {now && button(now)}
+          {(beast || seed) && (() => {
+            const id = beast ? `animal:${beast.id}` as const : `plant:${seed!}` as const, care = careOf(friends, id), first = !heartsOf(friends, id)
+            return <button type="button" data-befriend aria-label={first ? text.friends.befriend : text.friends.care[care]} title={first ? text.friends.befriend : text.friends.care[care]} onClick={() => {
+            const game = controller.current, mother = seed && mothers(safariLand())[seed]
+            if (beast) game?.befriend?.(care, beast.x, beast.y, beast.z)
+            else if (mother) game?.befriend?.(care, mother.x, groundY(mother.x, mother.z), mother.z)
+            onFriend((save) => befriend(save, id))
+            setBeast(null)
+            setSeed(null)
+          }}><CareIcon care={care} first={first} /></button>
+          })()}
           {acts.includes('shoes') && button('shoes')}
           <button type="button" data-bag aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
           {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}

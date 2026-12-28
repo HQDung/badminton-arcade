@@ -117,7 +117,7 @@ describe('city map places', () => {
     for (const from of places) for (const to of places) {
       const way = streetWay(from.mark, to)
       if (from === to && to.id === 'nghia-trang') { expect(way).toHaveLength(1); continue }
-      if ([from.id, to.id].some(id => id === 'fish' || id === 'tuan-tour' || id === 'nghia-trang')) {
+      if ([from.id, to.id].some(id => id === 'fish' || id === 'gate' || id === 'tuan-tour' || id === 'nghia-trang')) {
         expect(way.length, `${from.id} → ${to.id}`).toBeGreaterThan(1)
         continue
       }

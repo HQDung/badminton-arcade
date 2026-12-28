@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 // Line drawings for the rows and tabs of the popups, all on one 24 grid.
 export type MenuIconKind =
   | 'map' | 'play' | 'arcade' | 'settings' | 'shirt' | 'swipe' | 'music' | 'sound' | 'spark' | 'ghost'
-  | 'full' | 'globe' | 'camera' | 'hand' | 'keys' | 'lock' | 'friends' | 'wheel' | 'target' | 'more' | 'blocks' | 'towers' | 'city'
+  | 'full' | 'globe' | 'camera' | 'hand' | 'keys' | 'lock' | 'friends' | 'wheel' | 'target' | 'more' | 'blocks' | 'towers' | 'city' | 'book'
 
 const art: Record<MenuIconKind, ReactNode> = {
   map: <><path d="M12 21q-7-7-7-11.400a7 7 0 0 1 14 0Q19 14 12 21z" /><circle cx="12" cy="9.600" r="2" /></>,
@@ -27,6 +27,7 @@ const art: Record<MenuIconKind, ReactNode> = {
   target: <><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="3.500" /></>,
   more: <path d="M7 10l5 5 5-5" />,
   blocks: <><circle cx="6" cy="6" r="2.200" fill="currentColor" /><circle cx="12" cy="6" r="2.200" /><circle cx="18" cy="6" r="2.200" /><circle cx="6" cy="12" r="2.200" /><circle cx="12" cy="12" r="2.200" fill="currentColor" /><circle cx="18" cy="12" r="2.200" /><circle cx="6" cy="18" r="2.200" /><circle cx="12" cy="18" r="2.200" /><circle cx="18" cy="18" r="2.200" fill="currentColor" /></>,
+  book: <path d="M12 6.500Q8 3.500 3 5v13q5-1.500 9 1.500 4-3 9-1.500V5q-5-1.500-9 1.500zM12 6.500v13" />,
   towers: <path d="M4 20V9h6v11M10 20V4h6v16M16 20v-8h4v8M3 20h18" />,
   city: <><path d="M4 20V11l8-6 8 6v9z" /><path d="M10 20v-5h4v5" /></>,
 }

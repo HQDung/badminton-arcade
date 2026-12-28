@@ -1,6 +1,7 @@
 // The plan of Bình Minh City: a grid of streets and the lots between them. The
 // 3D city, the city map and the corner radar are all drawn from this one list.
 // Empty lots carry a number and stay free for what comes next. No DOM or Babylon.
+import { gateBridge } from './gateLayout'
 import { casiloSite } from './casiloLayout'
 import { cityHomesLot, cityKitePark, festivalZ, type Rect } from './walkmap'
 
@@ -15,7 +16,9 @@ export const cityAvenue: Rect = strip(-170, -36.9, festivalZ - 2.25, festivalZ +
 export const cityRoundabout = { x: -71, z: festivalZ, r: 6.4 }
 export const cityAvenues: readonly Rect[] = [
   cityAvenue, strip(-73.2, -68.8, -9, 77.2), strip(-142.2, -137.8, -10, 77.2),
-  strip(-142.2, -68.8, 72.8, 77.2), strip(-142.2, -68.8, -9.2, -5),
+  strip(-142.2, -68.8, 72.8, 77.2),
+  // Along the south shore, past the crossing to the cemetery and on to the bridge of the gate.
+  strip(-142.2, gateBridge.x1 + 0.55, -9.2, -5),
 ]
 export const cityLanes: readonly Rect[] = [
   strip(-107.1, -103.9, -5, 72.8), strip(-170, -73.2, 51, 54), strip(-142.2, -36.6, 8.3, 11.3),
@@ -59,14 +62,15 @@ const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
 )
 export const cityBeach: Rect = block('D', 'N1')
-export const concertLot: Rect = block('B', 'N2')
-// The circus tent (circusLayout.ts), beside the concert stage.
-export const circusLot: Rect = block('C', 'N2')
+// Empty since the circus moved to the lot the concert left; it has no number until the owner gives it one.
+export const spareLot: Rect = block('C', 'N2')
+// The circus tent (circusLayout.ts), beside the race track, behind the lake.
+export const circusLot: Rect = block('B', 'N2')
 export const cityLots: readonly CityLot[] = [
   { rect: strip(-67.6, -37.5, 33.2, 76.8), area: 'play' },
   { rect: strip(-52.9, -37.5, 12.6, 25.6), area: 'shop' },
   { rect: block('B', 'S1'), area: 'care' },
-  { rect: concertLot, area: 'play' },
+  { rect: spareLot, area: 'play' },
   { rect: circusLot, area: 'play' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
   { rect: lakeLot, area: 'play' },

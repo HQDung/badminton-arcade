@@ -1,3 +1,6 @@
+import type { PinnedCatch } from '../modes/challenge/catchCard'
+import { replayCopy } from '../i18n/replayCopy'
+import { rodPassiveInfo } from '../gameplay/fishingRods'
 import { catchTypes, giantBits, isGiant } from '../gameplay/fishing.hot'
 import type { FishRecords } from '../gameplay/fishing'
 import { objectives, spots, waters, type Journal } from '../gameplay/fishingJournal'
@@ -31,6 +34,8 @@ export function FishingJournal({
   photos,
   showVoxel,
   curioAlbum,
+  pinnedCatch,
+  onDailyChallenge,
 }: {
   journalPage: JournalPage
   setJournalPage: (page: JournalPage) => void
@@ -53,7 +58,10 @@ export function FishingJournal({
   photos: Partial<Record<keyof typeof giantBits, string>>
   showVoxel: boolean
   curioAlbum: number
+  pinnedCatch?: PinnedCatch | null
+  onDailyChallenge?: () => void
 }) {
+  const replay = replayCopy(activeLocale)
   return (
     <>
       <nav className="journal-nav" aria-label="Journal pages">
@@ -80,6 +88,7 @@ export function FishingJournal({
         </>}
         {journalPage === 'Daily' && <section className="catch-journal">
           <h3>{copy.journal.dailyCatch(book.medals)}</h3>
+          {onDailyChallenge && <button className="view-button" type="button" onClick={onDailyChallenge}>{replay.daily}</button>}
           <small>{copy.journal.dailyHint}</small>
           {daily.map(task => <label key={task.metric} className="daily-goal">
             {task.done && '✓ '}{task.text}
@@ -93,6 +102,12 @@ export function FishingJournal({
           </div>)}
         </section>}
         {journalPage === 'Fish' && <>
+          {pinnedCatch && <section className="catch-journal" data-kind={pinnedCatch.kind}>
+            <h3>{replay.pinned}</h3>
+            <strong><i className="catch-icon" aria-hidden="true" />{copy.speciesNames[pinnedCatch.kind] ?? catchTypes[pinnedCatch.kind].label} · {pinnedCatch.cm} cm</strong>
+            <p>{pinnedCatch.region} · {pinnedCatch.arcadeRod ? copy.arcade.rods[pinnedCatch.arcadeRod] : rodPassiveInfo(pinnedCatch.rod, activeLocale).name}</p>
+            <small>{replay.previous} · {pinnedCatch.previous ? pinnedCatch.previous + ' cm' : '—'}</small>
+          </section>}
           <h3>{copy.journal.fieldGuide(haulKinds.filter(kind => records[kind] || book.counts[kind]).length, haulKinds.length)}</h3>
           {hasClose && <p>{copy.journal.visitAquarium}</p>}
           <ul className="catch-records">

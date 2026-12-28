@@ -79,21 +79,28 @@ const legWeights = (x, y) => {
   const o = x < 0 ? 6 : 9, knee = 1 - step(.185, .285, y)
   return [[o, 1 - knee], [o + 1, knee]]
 }
-const fit = (f, lo, hi, cell, color, weigh, slack = SLACK) => add('body', lean(f, lo, hi, cell, slack), color, weigh)
+// Each garment is a mesh of its own over the same bones, so the character studio can change one and keep the rest.
+let garment = 'shirt'
+const fit = (f, lo, hi, cell, color, weigh, slack = SLACK) => add(garment, lean(f, lo, hi, cell, slack), color, weigh)
 const trunk = () => [[1, 1]]
 fit(shirtF, [-.22, .49, -.15], [.22, .93, .15], .0115, 'teal', trunk)
 for (const s of [-1, 1]) fit(sleeve(s), s < 0 ? [-.38, .6, -.1] : [.05, .6, -.1], s < 0 ? [-.05, .95, .1] : [.38, .95, .1], .0105, 'teal', armWeights, .003)
+garment = 'trousers'
 fit(hipsF, [-.19, .37, -.14], [.19, .58, .14], .0115, 'navy', hipWeights, .003)
 for (const s of [-1, 1]) fit(legF(s), [s * .087 - .1, .1, -.1], [s * .087 + .1, .5, .1], .0105, 'navy', legWeights, .003)
 for (const s of [-1, 1]) {
+  garment = 'body'
   fit(armF(s), s < 0 ? [-.46, .46, -.1] : [.15, .46, -.1], s < 0 ? [-.15, .83, .08] : [.46, .83, .08], .0085, 'skin', armWeights)
   const foot = () => [[s < 0 ? 8 : 11, 1]], a = s * .084 - .095, b = s * .084 + .095
+  garment = 'shoes'
   fit(shoeF(s), [a, .01, -.2], [b, .17, .11], .009, 'white', foot, .003)
   for (const q of [-1, 1]) fit(block([s * .084 + q * .083, .083, -.02], [.014, .028, .1], { worn: .2 }), [s * .084 + q * .083 - .01, .06, -.08], [s * .084 + q * .083 + .01, .11, .04], .004, 'lime', foot, .002)
   for (const z of [-.055, -.09]) fit(block([s * .084, .121 + (z + .055) * .1, z], [.082, .01, .016], { worn: .3 }), [s * .084 - .05, .11, z - .012], [s * .084 + .05, .13, z + .012], .004, 'quill', foot, .002)
   fit(block([s * .084, .024, -.045], [.18, .034, .292], { worn: .3 }), [s * .084 - .1, 0, -.2], [s * .084 + .1, .05, .11], .0085, 'sole', foot)
 }
+garment = 'body'
 fit(block([0, .95, 0], [.165, .2, .15], { worn: .2 }), [-.1, .83, -.09], [.1, 1.07, .09], .012, 'skin', trunk)
+garment = 'shirt'
 fit(block([0, .902, 0], [.222, .036, .196], { high: .92, worn: .3 }), [-.13, .87, -.12], [.13, .93, .12], .008, 'white', trunk)
 fit(cut(.003, grow(shirtF, .0095), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', trunk)
 for (const s of [-1, 1]) fit(cut(.003, grow(sleeve(s), .005), (x, y) => { const d = dirOf(s); return Math.abs((x - s * SX) * d[0] + (y - SY) * d[1] - .152) - .013 }), s < 0 ? [-.37, .6, -.1] : [.17, .6, -.1], s < 0 ? [-.17, .83, .1] : [.37, .83, .1], .0075, 'cuff', armWeights)
@@ -110,11 +117,12 @@ const onHead = (f, lo, hi, cell, color, key = head) => add(key, shift(lean(f, lo
 const under = cut(.004, block([0, 1.235, .1], [.496, .43, .272], { low: .96, worn: .2 }), (_x, y, z) => 1.345 - .02 - y - .24 * step(.0, .1, z) - (z < -.02 ? .0 : .1) - .12 * step(-.02, .02, z))
 const hairF = under
 onHead(faceF, [-.29, .99, -.25], [.29, 1.47, .25], .0145, 'skin')
-onHead(hairF, [-.3, .99, -.29], [.3, 1.6, .28], .0125, 'hair')
+const hairNode = node('hair', [0, 0, 0], head)
+onHead(hairF, [-.3, .99, -.29], [.3, 1.6, .28], .0125, 'hair', hairNode)
 // A lock at each temple, out from under the band.
-for (const s of [-1, 1]) onHead(block([s * .206, 1.272, -.212], [.056, .13, .03], { low: .7, worn: .24 }), [s * .206 - .04, 1.2, -.235], [s * .206 + .04, 1.35, -.19], .007, 'hair')
+for (const s of [-1, 1]) onHead(block([s * .206, 1.272, -.212], [.056, .13, .03], { low: .7, worn: .24 }), [s * .206 - .04, 1.2, -.235], [s * .206 + .04, 1.35, -.19], .007, 'hair', hairNode)
 /** A piece of the approved figure (src/blockShapes.ts), moved up to this rig's band. Model files wind the other way round. */
-const worn = ({ shape: { positions, normals, indices } }, color) => add(head, { positions: positions.map((v, i) => v + (i % 3 === 1 ? 1.203 - HY : 0)), normals, indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, color)
+const worn = ({ shape: { positions, normals, indices } }, color) => add(hairNode, { positions: positions.map((v, i) => v + (i % 3 === 1 ? 1.203 - HY : 0)), normals, indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, color)
 const swept = (x, z, lift, reach, w, color) => worn(tuft('', cuts.block, [[x + .12, .2, z + .02, w * .75, .05], [x + .075, .258 + lift * .6, z, w * .95, .07], [x, .272 + lift, z - .02, w, .075], [x - reach * .6, .256 + lift * .8, z - .05, w * .9, .07], [x - reach, .2 + lift * .4, z - .065, w * .55, .045]]), color)
 worn(solid('', cuts.block, [[.095, .5, .468], [.2, .504, .472], [.284, .47, .44]], cuts.block.head, [.012, .045]), 'hair')
 swept(.1, -.13, .014, .17, .13, 'hair'); swept(0, -.165, .004, .2, .11, 'hair'); swept(.13, .03, .026, .2, .17, 'hair'); swept(.02, .12, .012, .2, .15, 'hairDeep')
@@ -148,10 +156,12 @@ const line = (key, color, points, r, end = r) => {
 }
 const faces = { normal: node('face_normal', [0, 0, 0], head), fire: node('face_fire', [0, 0, 0], head, null, 0), miss: node('face_miss', [0, 0, 0], head, null, 0) }
 bead(head, 'nose', [.018, .016, .014], [0, 1.15 - HY, faceZ(0, 1.15) - .004])
-for (const [mood, key] of Object.entries(faces)) for (const s of [-1, 1]) {
-  const x = s * .152; bead(key, 'blush', [.029, .016, .004], [x, 1.128 - HY, faceZ(x, 1.128) + .001], -slope(x, 1.128))
+// Cheeks, brows and mouth of each mood are apart too.
+const [cheeks, brows, mouths] = ['cheeks', 'brows', 'mouth'].map(part => Object.fromEntries(Object.entries(faces).map(([mood, face]) => [mood, node(`${part}_${mood}`, [0, 0, 0], face)])))
+for (const mood of Object.keys(faces)) for (const s of [-1, 1]) {
+  const x = s * .152; bead(cheeks[mood], 'blush', [.029, .016, .004], [x, 1.128 - HY, faceZ(x, 1.128) + .001], -slope(x, 1.128))
   const tilt = { normal: -.009, fire: .034, miss: -.03 }[mood], low = mood === 'fire' ? -.018 : mood === 'miss' ? .012 : 0
-  line(key, 'hair', [0, 1].map(t => [s * (.064 + .072 * t), 1.268 + low + tilt * t]), .0095)
+  line(brows[mood], 'hair', [0, 1].map(t => [s * (.064 + .072 * t), 1.268 + low + tilt * t]), .0095)
 }
 for (const [side, s] of [['L', -1], ['R', 1]]) {
   const x = s * .098, at = [x, 1.19 - HY, faceZ(x, 1.19) - .001], yaw = about(0, 1, 0, -slope(x, 1.19))
@@ -163,9 +173,9 @@ for (const [side, s] of [['L', -1], ['R', 1]]) {
 }
 const curve = (w, y, bend) => [-1, -.7, -.35, 0, .35, .7, 1].map(t => [w * t, y + bend * t * t])
 // A small open mouth with its one tooth.
-bead(faces.normal, 'lip', [.032, .017, .006], [0, 1.09 - HY, faceZ(0, 1.09)]); bead(faces.normal, 'gleam', [.0085, .0075, .004], [0, 1.099 - HY, faceZ(0, 1.099) - .005])
-line(faces.miss, 'lip', curve(.03, 1.1, -.014), .0055)
-bead(faces.fire, 'lip', [.046, .024, .009], [0, 1.095 - HY, faceZ(0, 1.095)]); bead(faces.fire, 'gleam', [.032, .008, .005], [0, 1.107 - HY, faceZ(0, 1.107) - .007])
+bead(mouths.normal, 'lip', [.032, .017, .006], [0, 1.09 - HY, faceZ(0, 1.09)]); bead(mouths.normal, 'gleam', [.0085, .0075, .004], [0, 1.099 - HY, faceZ(0, 1.099) - .005])
+line(mouths.miss, 'lip', curve(.03, 1.1, -.014), .0055)
+bead(mouths.fire, 'lip', [.046, .024, .009], [0, 1.095 - HY, faceZ(0, 1.095)]); bead(mouths.fire, 'gleam', [.032, .008, .005], [0, 1.107 - HY, faceZ(0, 1.107) - .007])
 
 // ---- Pack ----
 const doc = { asset: { version: '2.0', generator: 'scripts/build-tun.mjs' }, extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'], scene: 0, scenes: [{ nodes: [root, skinRoot] }], nodes, materials: [{ name: 'tun', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: .9 } }], meshes: [], skins: [], accessors: [], bufferViews: [], buffers: [] }
@@ -188,8 +198,8 @@ for (const [key, p] of pieces) {
     attributes.WEIGHTS_0 = view(w, 'VEC4', n, 5121, 0, { normalized: true })
   }
   doc.meshes.push({ primitives: [{ attributes, indices: view(new Uint16Array(p.indices), 'SCALAR', p.indices.length, 5123), material: 0 }] })
-  const name = key === 'body' ? 'body skin' : nodes[key].name + ' shape'
-  nodes.push({ name, mesh: doc.meshes.length - 1, ...(key === 'body' && { skin: 0 }) }); (nodes[key === 'body' ? skinRoot : key].children ??= []).push(nodes.length - 1)
+  const skinned = typeof key === 'string', name = skinned ? key + ' skin' : nodes[key].name + ' shape'
+  nodes.push({ name, mesh: doc.meshes.length - 1, ...(skinned && { skin: 0 }) }); (nodes[skinned ? skinRoot : key].children ??= []).push(nodes.length - 1)
 }
 const inverse = rest.flatMap(([, [x, y, z], a]) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, -(c * x + s * y), s * x - c * y, -z, 1] })
 doc.skins.push({ joints: bones, inverseBindMatrices: view(new Float32Array(inverse), 'MAT4', bones.length, 5126) })

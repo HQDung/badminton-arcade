@@ -1,4 +1,4 @@
-// Where the circus tent stands: on the wide lot west of the concert stage (`circusLot` in cityPlan.ts), its door on the lane before it.
+// Where the circus tent stands: on the wide lot beside the race track, behind the lake (`circusLot` in cityPlan.ts), its door on the lane before it.
 // Pure numbers, read by the walking rules, both maps and the tent itself. No Babylon.
 type Rect = { x0: number; x1: number; z0: number; z1: number }
 type Point = { x: number; z: number }
@@ -9,7 +9,7 @@ type Point = { x: number; z: number }
  */
 export const tent = { radius: 6.1, half: 6.75, wall: 4.3, top: 12, dip: 1.4, front: 5, cap: 7, porch: 1.3 } as const
 /** Turned round so that the door looks south. */
-export const circusTent = { x: -122.4, z: 64.3, yaw: Math.PI } as const
+export const circusTent = { x: -88.6, z: 64.3, yaw: Math.PI } as const
 /** The front wall, where the velvet hangs. */
 export const circusFront = circusTent.z - tent.radius
 /** Where one stands to go in, and where one comes out again. */

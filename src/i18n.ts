@@ -76,6 +76,84 @@ const en = {
     dismiss: 'Back to the game',
   },
 
+  // --- Beyond the door by the bridge ----------------------------------------
+  friends: {
+    title: 'Book of friends',
+    count: (n: number, all: number) => `${n} of ${all} friends`,
+    unknown: 'Not a friend yet',
+    way: 'Show the way',
+      run: 'Run there',
+      care: { hug: 'Hug it', charm: 'Charm it', water: 'Water it', pet: 'Pet it', rub: 'Rub its belly', incense: 'Light incense' },
+      befriend: 'Befriend',
+      again: 'Finish any game, then come back.',
+      meet: { plant: 'In the safari, walk to the golden mark.', gentle: 'Get out of the car and walk up to it.', fierce: 'Throw it a fish, then walk up to it.', ghost: 'Walk up to it.' },
+    locked: (level: number) => `Beat level ${level} to open`,
+    chapter: (n: number) => `Map ${n}`,
+      later: 'Opens with a map still to come',
+    opened: (n: number) => `Map ${n} is open`,
+    seeMap: 'See the map',
+    hearts: (n: number) => `${n} of 3 hearts`,
+    homes: { park: 'The park', cemetery: 'The cemetery', savan: 'Grassland', hoa: 'Flower field', samac: 'Desert', dam: 'Swamp', rung: 'Jungle', dem: 'Night forest', tuyet: 'Snow mountain', bien: 'Seashore', lua: 'Volcano' },
+    shake: 'Come close and touch it to shake it.',
+    water: 'Fetch water at the pump and pour it.',
+    wait: 'Finish any game, then come back.',
+    please: { duaHau: 'Turn it so both sides get the sun.', ot: 'Ask Bin to fly his kite low and fan it.', sauRieng: 'Stay by it for 5 seconds, smell and all.', chuoi: 'Prop up its heavy bunch.', chomChom: 'Smooth its tangled hair.', sen: 'Scoop the fallen leaves from around it.' },
+  },
+  park: {
+    shake: 'Shake it',
+    water: 'Water it',
+    pump: 'Fetch water',
+    please: { duaHau: 'Turn to the sun', ot: 'Fan it', sauRieng: 'Keep it company', chuoi: 'Prop it up', chomChom: 'Smooth it down', sen: 'Scoop up leaves' },
+  },
+  door: {
+    next: 'Carry on',
+    park: 'To the park',
+    retry: 'Try again',
+    flood: 'Zombies flood into the city',
+    skip: 'Skip',
+    help: 'Throw fruit at bitten people and animals to make them well again',
+    cure: 'Go and help',
+    throwAt: 'Throw',
+    level: (n: number) => `Level ${n}`,
+    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari', 'Windmill meadow', 'The old school yard', 'The floating market', 'Sandstorm desert'],
+    newFriends: (n: number) => n === 1 ? '+1 new friend' : `+${n} new friends`,
+    play: 'Play',
+    locked: 'not open yet',
+    stars: (n: number) => n === 1 ? '1 star out of 3' : `${n} stars out of 3`,
+    lamps: (n: number) => n === 1 ? '1 place still held' : `${n} places still held`,
+    light: (n: number) => `Light: ${n}`,
+    seed: (name: string, cost: number) => `Place ${name}, ${cost} light`,
+  },
+  // Guarding the house in the other world. Read out; hardly any of it is on screen.
+  house: {
+    acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of friends', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern' },
+    actions: 'What you can do here',
+    pull: 'Take it away and get its light back',
+    drop: 'Put away',
+    start: 'Start',
+    friends: 'Friends',
+    levels: 'Levels',
+    close: 'Close',
+    alarm: 'Zombies are coming!',
+    storm: 'Sandstorm!',
+    wave: (n: number, of: number) => `Wave ${n} of ${of}`,
+    power: (n: number) => `Strength: ${n}`,
+    map: 'Map of the house',
+    zombie: 'Zombie',
+    left: (n: number) => `${n} zombies left`,
+    metres: (m: string) => `${m} m`,
+    seconds: (s: string) => `${s} s`,
+    reach: (m: string) => `Reaches ${m} metres`,
+    rest: (s: string) => `Ready again after ${s} seconds`,
+    suits: 'Suits this map · double speed',
+    places: { gate: 'Gate', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
+    street: { gate: 'Gate', left: 'Left alley', right: 'Right alley', hall: 'Side alley' },
+    open: { gate: 'Gate', left: 'Left lamp', right: 'Right lamp', hall: 'Middle lamp' },
+    taken: (name: string) => `${name}, taken`,
+    city: 'City',
+    home: 'House',
+  },
+
   // --- Boot splash ----------------------------------------------------------
   // The screen that holds the first paint while the 3D world builds up: a
   // poster slideshow, the label of the step that is running, and one tip.
@@ -260,7 +338,10 @@ const en = {
     back: 'Back',
     enterCourt: 'Enter Court',
     enterShipCourt: 'Enter Ship Court',
-    tabs: { play: 'Play', city: 'Map', arcade: 'Arcade', settings: 'Settings' },
+    tabs: { city: 'Map', play: 'Play', book: 'Book', me: 'Me' },
+    groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls' },
+    games: { court: 'Badminton', race: 'Racing', 'rap-xiec': 'Circus', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour' },
+    onMap: 'On the map', more: 'More',
     tabsAria: 'Menu sections',
   },
 
@@ -314,6 +395,7 @@ const en = {
     soundOff: 'Turn sound off',
     earned: (xu: number) => `You earned ${xu} Xu`,
     goOn: 'Go on',
+    next: 'Next',
     again: 'Again',
     failed: 'The circus could not open. Please try again.',
   },
@@ -406,7 +488,45 @@ const en = {
     replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
   },
 
+  parkOnline: {
+    title: 'Park', play: 'Play badminton', dismiss: 'Dismiss invitation',
+    presence: { offline: 'Offline · Go online', connecting: 'Connecting…', online: 'Online', error: 'Offline · Connection failed' },
+    retry: 'Retry', players: (count: number, max: number) => `${count}/${max} players in the park`,
+    disclosure: 'Going online shares your name, appearance and movement with players in your park.',
+    meet: 'Prefer parks with friends who allow meeting',
+    actions: { wave: 'Wave', friend: 'Send friend request', accept: 'Accept friend request', decline: 'Decline friend request', cancel: 'Withdraw friend request', unfriend: 'Remove friend',
+      block: 'Block', report: 'Report', invite: 'Invite to badminton' },
+    events: { wave: 'Waved', friend: 'Friend request', accept: 'Friend request accepted', decline: 'Friend request declined', cancel: 'Friend request withdrawn', unfriend: 'Friend removed', withdrawn: 'Invitation closed',
+      block: 'Blocked', report: 'Report saved', invite: 'Badminton invitation', declined: 'Invitation declined',
+      expired: 'Invitation expired', busy: 'Player is busy. Try later.', failed: 'Unavailable. Return to the park and try again.' },
+  },
+  arcadeCloud: {
+    reload: 'Reload', storageFull: 'Not enough storage. Free up space and try again.',
+    incoming: 'A newer cloud save is ready.', revoked: 'This device was removed. Progress is saved locally.',
+    applyIncoming: 'Load newer save and reopen the park', localVersion: 'This device', cloudVersion: 'Cloud', items: 'items',
+    restoreConfirm: 'Replace this device’s progress with the profile shown above? A local backup will be kept.',
+    pairedNoKey: 'Pairing does not copy the recovery key. Use the key kept by the profile owner.',
+    backupConfirm: 'Restore this backup into a new local profile? Your current progress will be backed up.',
+    restoreBackup: 'Restore saved device version', restoreCloudBackup: 'Restore saved cloud version',
+    closePair: 'Close device pairing', restoreFailed: 'Could not load the save. Check available storage and reload.',
+    name: 'Player name', guest: 'Park Guest', nameRule: 'Enter a name from 2 to 16 characters.',
+    devices: 'Play on another device', offline: 'Saved on this device. Cloud sync is unavailable.',
+    synced: 'Cloud save up to date.', paused: 'This device is saving locally.', conflict: 'Two versions need a choice.',
+    refresh: 'Check cloud save', pair: 'Show pairing code', qr: 'Scan to open device pairing', pairCode: 'Six-digit pairing code',
+    verify: 'Check that this matches the code on the other device before approving.', approve: 'Approve device',
+    join: 'Request pairing', recovery: 'Recovery key', recover: 'Use recovery key',
+    waiting: 'Waiting for approval. Verification code', expired: 'Pairing expired. Start again.',
+    restoreInfo: 'Load this profile and restart the park. Current progress is kept in a local backup first.',
+    restore: 'Back up and load profile', takeoverInfo: 'Switch online saving to this device. The other device keeps its local progress.',
+    takeover: 'Save online from this device', keepLocal: 'Keep this device’s version', useCloud: 'Load cloud version',
+    device: 'Device', writer: '(saving online)', revoke: 'Remove device', revokeConfirm: 'Remove this device’s access to the profile?',
+    secretInfo: 'Keep this key private. Anyone with it can access this profile.', backup: 'Download local backups', noBackup: 'There are no local backups yet.',
+    failed: 'Could not complete the request. Check the connection or start pairing again.',
+    groups: { profile: 'Character', park: 'Park progress', badminton: 'Badminton', race: 'Racing', circus: 'Circus', cemetery: 'Cemetery', safari: 'Safari', arcade: 'Arcade' },
+  },
+
   studio: {
+    createTitle: 'Create your character',
     title: 'Character Studio', close: 'Close Character Studio',
     categoriesAria: 'Character categories',
     categories: { Face: 'Face', Skin: 'Skin', Hair: 'Hair', Top: 'Top', Bottom: 'Bottom', Shoes: 'Shoes', Dresses: 'Dresses', Accessories: 'Accessories', Circus: 'Circus' },
@@ -1080,10 +1200,7 @@ const en = {
   arcade: {
     aria: 'Bình Minh Arcade',
     title: 'Bình Minh Arcade',
-    actions: 'Gestures',
-    soloHeading: 'Solo',
-    friendsHeading: 'With friends',
-    friendHints: { court: 'Badminton', duel: 'Tower duel', city: '2 players · gestures', club: 'Group · music' },
+    friendHints: { court: 'Badminton', duel: 'Tower duel', city: '2 players · gestures' },
     friend: 'Friend',
     friendInvite: 'Friend · Invite',
     talk: (name: string) => `Talk · ${name}`,
@@ -1209,7 +1326,7 @@ const en = {
       pinBoard: 'Notice board',
       whole: 'Whole map', closer: 'Zoom in', further: 'Zoom out',
       metres: (distance: number) => `${distance} m`,
-      places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing' },
+      places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing', gate: 'Zombie Gate' },
       // Shorter names for under the pictures, where neighbours are close.
       short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Circus', casilo: 'Casilô' } as Partial<Record<string, string>>,
     },
@@ -1251,7 +1368,6 @@ const en = {
     questDone: 'A day in Bình Minh complete',
     questIdle: 'A day in Bình Minh',
     // Spoken names only: nothing in the cemetery is written on screen.
-    pokeGhost: 'Poke the ghost',
     safari: {
       desk: 'Ticket desk',
       close: 'Close',
@@ -1282,7 +1398,7 @@ const en = {
       actions: 'Safari', bag: 'Bag',
       swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',
       getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
-      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal', shoes: 'Running shoes',
+      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', shoes: 'Running shoes',
       map: 'Island map', album: 'Animals met', unknown: 'Not met yet',
       found: (met: number, all: number) => `${met} of ${all} kinds of animals met`,
       animal: {
@@ -1418,37 +1534,6 @@ const en = {
   },
 
   // --- Club rooms ----------------------------------------------------------
-  club: {
-    room: 'Club Room',
-    open: 'Club Room',
-    copyAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Copy invite link`,
-    reconnecting: 'Reconnecting…',
-    chip: (code: string) => `Room ${code}`,
-    chipAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Open room`,
-    inviteCopied: 'Invite link copied',
-    copyPrompt: 'Copy this invite link',
-    leave: 'Leave',
-    close: 'Close',
-    join: 'Join',
-    create: 'Create',
-    displayName: 'Display name',
-    nameHint: '2–16 characters',
-    roomCode: 'Room code',
-    codeHint: '4–6 characters',
-    joinRoom: 'Join room',
-    createRoom: 'Create room',
-    connecting: 'Connecting…',
-    connectFailed: 'Cannot connect to the club. Try again.',
-    errors: {
-      INVALID_NAME: 'Enter a display name with 2 to 16 characters.',
-      INVALID_CODE: 'Enter a 4 to 6 character room code (no I, O, 0 or 1).',
-      NAME_TAKEN: 'That name is taken. Try another.',
-      ROOM_FULL: 'This room is full (8/8).',
-      ROOM_NOT_FOUND: 'Room not found. Check the code or create a room.',
-      RATE_LIMITED: 'Too many requests. Try again shortly.',
-    },
-  },
-
   music: {
     action: 'Play music',
     muteOthers: 'Mute others',
@@ -1625,9 +1710,4 @@ export function arcadeStatusText(status: ArcadeStatus, text: Copy = copyFor[defa
   if (status.kind === 'end') return arcadeEndText(status.text, text)
   if (status.kind === 'error') return pvpServerErrorText(status, text)
   return text.arcade[status.kind]
-}
-
-export function clubErrorText(code: string, fallback: string, text: Copy = copyFor[defaultLocale]): string {
-  const copy = text.club.errors as Record<string, string>
-  return Object.hasOwn(copy, code) ? copy[code] : fallback
 }

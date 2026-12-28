@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { circusDoor, circusFront, circusSolids, circusTent, insideCircus, tentOutline, tentThings } from './circusLayout'
 import { standingTent, tentBulbs, tentCarpet, tentDark, tentPieces, velvet } from './circusShapes'
-import { circusLot, cityLots, concertLot, freeLots, lakeLot } from './cityPlan'
+import { circusLot, cityLots, freeLots, spareLot, lakeLot } from './cityPlan'
 import { placeOfStop, places } from './cityPlaces'
 import { cityBuildings, cityProps, cityStops, constrain, nearbyCityStop, parkLake, playerRadius, route, type Point } from './walkmap'
 
@@ -10,9 +10,10 @@ const points = (pieces: readonly { shape: { positions: ArrayLike<number> } }[]) 
 ))
 const cuts = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
 
-it('has changed places with the lake: the tent on the wide lot, the lake on lot 6, and no other number moved', () => {
+it('stands beside the race track, behind the lake, on the lot the concert left, and no other number moved', () => {
   expect(freeLots.map(({ free }) => free)).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 12, 13])
-  expect(circusLot).toEqual({ x0: -136.4, x1: -108.4, z0: 55.2, z1: 71.4 })
+  expect(circusLot).toEqual({ x0: -102.6, x1: -74.6, z0: 55.2, z1: 71.4 })
+  expect(circusLot.z0).toBeGreaterThan(lakeLot.z1); expect(circusTent.x).toBeCloseTo(-88.6)
   expect(lakeLot.x1).toBeCloseTo(-74.6); expect(lakeLot.x0).toBeCloseTo(-88.1)
   for (const lot of [circusLot, lakeLot]) expect(cityLots.filter(({ rect }) => rect === lot)).toHaveLength(1)
   expect(parkLake.x0).toBeGreaterThan(lakeLot.x0); expect(parkLake.x1).toBeLessThan(lakeLot.x1)
@@ -29,7 +30,7 @@ it('is a big top: twice as wide as before, higher than any shop, and inside its 
   expect(Math.min(...xs)).toBeGreaterThan(circusLot.x0); expect(Math.max(...xs)).toBeLessThan(circusLot.x1)
   expect(Math.min(...zs)).toBeGreaterThan(circusLot.z0); expect(Math.max(...zs)).toBeLessThan(circusLot.z1)
   for (const wall of circusSolids) for (const bench of cityProps.benches) expect(cuts(wall, bench)).toBe(false)
-  expect(cuts(circusLot, concertLot)).toBe(false)
+  expect(cuts(circusLot, spareLot)).toBe(false)
   expect(tentBulbs().length).toBeGreaterThan(80)
 })
 

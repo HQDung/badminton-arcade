@@ -3,22 +3,22 @@ import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
 
 // One frame for the three kinds of online room (court 1v1, Skyline Duel /
-// Shared City, Club room). The room logic stays with each owner; the header
+// Shared City and Park). The room logic stays with each owner; the header
 // (title + code badge), the centred Sheet frame and the room widgets (typed
 // code field, big code box, live status) are shared, so every "Phòng" looks
 // and closes the same way. The court and Arcade rooms live inside MenuSheet,
 // which uses `roomHeading` for the same header on its Sheet.
-export type RoomKind = 'court' | 'duel' | 'city' | 'club'
+export type RoomKind = 'court' | 'duel' | 'city' | 'park'
 
 export function roomKindLabel(kind: RoomKind, text: Copy) {
-  return kind === 'club' ? text.club.room : kind === 'court' ? text.pvp.title : kind === 'city' ? text.arcade.sharedCity : text.arcade.duel
+  return kind === 'park' ? text.parkOnline.title : kind === 'court' ? text.pvp.title : kind === 'city' ? text.arcade.sharedCity : text.arcade.duel
 }
 
 /** Title, close label and live-code badge shared by every room Sheet. */
 export function roomHeading(kind: RoomKind, text: Copy, code?: string, count?: string) {
   return {
     title: roomKindLabel(kind, text),
-    closeLabel: kind === 'club' ? text.club.close : text.arcade.close,
+    closeLabel: text.arcade.close,
     badge: code ? <RoomBadge kind={kind} code={code} count={count} /> : undefined,
   }
 }
@@ -32,7 +32,7 @@ export type RoomSheetProps = {
   initialFocus?: RefObject<HTMLElement | null>
   /** False keeps a backdrop click from throwing away a typed form. */
   dismissible?: boolean
-  /** Count beside the code badge (e.g. "3/8" for a club room). */
+  /** Count beside the code badge. */
   count?: string
   className?: string
   text: Copy

@@ -1,0 +1,170 @@
+// Everything that moves while the house is guarded, made once: a layer of instances for
+// each part of a zombie or a friend, and for what flies, burns and lies about.
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import '@babylonjs/core/Meshes/thinInstanceMesh'
+import type { Scene } from '@babylonjs/core/scene'
+import { joined, loadDoorModels, type ColoredShape } from '../../../doorModels'
+import { parkPlantIds, type FighterId, type ParkPlantId } from '../../../friends'
+import type { makeGeometry } from '../../../geometry'
+import { bar, pebble, spun , move } from '../../../itemShapes'
+import type { Piece } from '../../../peopleShapes'
+import { ringData } from '../../../roundShapes'
+import { pad as cemeteryPad } from '../../cemetery/rendering/cemeteryShapes'
+import { mostFoes, mostPads } from '../gameplay/guard'
+import { loadFighter } from './fighterShapes'
+import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
+
+type Geometry = ReturnType<typeof makeGeometry>
+// Room for this many friends to begin with; `holdCrowd` makes more.
+const startPosts = 12
+
+export async function makeGuardArt(scene: Scene, geometry: Geometry, root: TransformNode): Promise<GuardArt> {
+  let holds = () => startPosts
+  const models = await loadDoorModels(scene), all: Layer[] = [], white = geometry.paint('guard friends', '#ffffff')
+  const crowd: GuardArt['crowd'] = []
+  /** A layer that takes `per` instances for every friend, and `extra` besides. */
+  const each = (made: Layer, per: number, extra = 0) => {
+    crowd.push({ layer: made, per, extra })
+    return made
+  }
+  function layer(name: string, shape: ColoredShape, most: number, glow?: string): Layer {
+    const paint = glow ? geometry.paint(name, glow, 1) : white, mesh = geometry.shaped(`guard ${name}`, 0, 0, 0, { ...shape, uvs: [] }, paint), at = new Float32Array(most * 16)
+    if (glow) paint.disableLighting = true
+    else mesh.setVerticesData('color', shape.colors)
+    mesh.parent = root
+    mesh.isPickable = false
+    mesh.alwaysSelectAsActiveMesh = true
+    mesh.freezeWorldMatrix()
+    mesh.thinInstanceSetBuffer('matrix', at, 16, false)
+    mesh.thinInstanceCount = 0
+    mesh.setEnabled(false)
+    const made = { mesh, at, n: 0, most }
+    all.push(made)
+    return made
+  }
+  const glowing = (name: string, pieces: readonly Piece[], most: number, hex: string) => layer(name, joined(pieces), most, hex)
+  const bits = (name: string, pieces: readonly Piece[], most: number, heavy: number, glow?: string): Bits => ({
+    x: new Float32Array(most), y: new Float32Array(most), z: new Float32Array(most), vx: new Float32Array(most), vy: new Float32Array(most), vz: new Float32Array(most),
+    left: new Float32Array(most), next: 0, heavy, layer: layer(name, joined(pieces), most, glow),
+  })
+  const friend = (id: ParkPlantId, held: boolean): PlantLayers => {
+    const { plant, fruit, eyes } = models[id], name = held ? `held ${id}` : id
+    // A friend who throws has its own fruit at home and two on the way.
+    const some = (part: string, shape: ColoredShape, per: number) => held ? layer(`${name} ${part}`, shape, 1) : each(layer(`${name} ${part}`, shape, per * startPosts), per)
+    const made: PlantLayers = { plant: some('plant', plant, 1), fruit: fruit ? some('fruit', fruit, 3) : null, eyes: some('eyes', eyes, 3) }
+    if (held) for (const part of [made.plant, made.fruit, made.eyes]) if (part) part.mesh.visibility = 0.62
+    return made
+  }
+  const friends = (held: boolean) => Object.fromEntries(parkPlantIds.map((id) => [id, friend(id, held)])) as Partial<Record<FighterId, PlantLayers>>
+  const plants = friends(false), heldPlants = friends(true), asked = new Set<FighterId>()
+  /** Fetches whoever may stand this time and has no shape here yet. */
+  const need = (id: FighterId) => {
+    if (!id.includes(':') || asked.has(id)) return
+    asked.add(id)
+    void loadFighter(scene, id).then(({ body, limbs }) => {
+      if (scene.isDisposed) return
+      const make = (held: boolean): PlantLayers => {
+        const name = held ? `held ${id}` : id
+        const one = (part: string, shape: ColoredShape) => {
+          const made = held ? layer(`${name} ${part}`, shape, 1) : each(layer(`${name} ${part}`, shape, holds()), 1)
+          if (held) made.mesh.visibility = 0.62
+          return made
+        }
+        return { plant: one('body', body), fruit: null, eyes: null, limbs: limbs.map(({ role, shape, joint }) => ({ role, joint, layer: one(role, shape) })) }
+      }
+      plants[id] = make(false)
+      heldPlants[id] = make(true)
+    })
+  }
+  const zombie = (name: 'zombie' | 'zombie-toc') => Object.fromEntries(Object.entries(models[name]).map(([group, shape]) => [group, layer(`${name} ${group}`, shape, mostFoes)])) as ZombieLayers
+  // A flat round patch: how dark it is in the middle, then further out, step by step.
+  const patch = (name: string, most: number, hex: string, [red, green, blue]: readonly [number, number, number], sides: number, middle: number, steps: readonly (readonly [far: number, dark: number])[]) => {
+    const shape: ColoredShape = { positions: [0, 0, 0], normals: [0, 1, 0], colors: [red, green, blue, middle], indices: [] }
+    for (const [k, [far, dark]] of steps.entries()) for (let i = 0; i < sides; i++) {
+      const a = i / sides * Math.PI * 2, next = (i + 1) % sides, here = 1 + k * sides, inner = here - sides
+      shape.positions.push(Math.cos(a) * far, 0, Math.sin(a) * far)
+      shape.normals.push(0, 1, 0)
+      shape.colors.push(red, green, blue, dark)
+      if (k) shape.indices.push(inner + i, inner + next, here + i, inner + next, here + next, here + i)
+      else shape.indices.push(0, here + next, here + i)
+    }
+    const made = layer(name, shape, most, hex)
+    made.mesh.setVerticesData('color', shape.colors)
+    made.mesh.hasVertexAlpha = true
+    const paint = made.mesh.material as ReturnType<Geometry['paint']>
+    paint.backFaceCulling = false
+    paint.disableDepthWrite = true
+    paint.zOffset = -1
+    return made
+  }
+  // A shadow is darkest under the feet and gone at its edge; the circle of a friend is fullest at its rim.
+  const shade = each(patch('shade', mostFoes + startPosts, '#0b1818', [0.04, 0.09, 0.09], 20, 0.5, [[0.55, 0.3], [1, 0]]), 1, mostFoes)
+  const zone = patch('zone', 1, '#ffe9a8', [1, 0.91, 0.66], 64, 0.06, [[0.6, 0.1], [1, 0.3]])
+  const broth = patch('broth', 1, '#eda24e', [0.93, 0.64, 0.31], 64, 0.5, [[0.8, 0.62], [0.95, 0.5], [1, 0]])
+  const ring = (name: string, hex: string, most = 2, seen = 0.85) => {
+    const made = glowing(name, [{ hex: '#ffffff', shape: ringData(1, 0.012, 64) }], most, hex)
+    made.mesh.visibility = seen
+    return made
+  }
+  const bead = (x: number, y: number, z: number, size: number) => spun('#ffffff', [[0, y - size * 1.5], [size, y], [0, y + size * 1.5]], x, 0, z, 6)
+  const ringAt = (wide: number, thick: number, y: number): Piece => move([{ hex: '#ffffff', shape: ringData(wide, thick, 64) }], 0, y, 0)[0]
+  const foot: readonly Piece[] = [ringAt(2.2, 0.05, 0), ringAt(1.82, 0.025, 0), ...Array.from({ length: 12 }, (_, i) => bead(2.01 * Math.cos(i / 6 * Math.PI), 0.08, 2.01 * Math.sin(i / 6 * Math.PI), 0.08)),
+    ringAt(1.32, 0.012, 3.05), pebble('#ffffff', 0, 3.84, 0, 0.22, 0.22, 0.22, undefined, 8)]
+  const cover: readonly Piece[] = [spun('#ffffff', [[2.2, 0], [2.12, 0.95], [1.83, 2.1], [1.32, 3.05], [0.7, 3.6], [0, 3.8]], 0, 0, 0, 40)]
+  const held = (name: string, hex: string, pieces: readonly Piece[], seen: number) => {
+    const made = glowing(name, pieces, 3, hex), paint = made.mesh.material as ReturnType<Geometry['paint']>
+    made.mesh.visibility = seen
+    paint.backFaceCulling = false
+    paint.disableDepthWrite = true
+    return made
+  }
+  const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
+  const made: GuardArt = {
+    all, need, plants, held: heldPlants, zombies: ((thuong, toc) => ({ thuong, toc, non: thuong, xo: thuong, nhanh: thuong, to: toc, trum: toc }))(zombie('zombie'), zombie('zombie-toc')),
+    pad: layer('pad', joined(cemeteryPad('#4c8f52')), mostPads + 1), glowStone: glowing('glow stone', [pebble('#ffffff', 0, 0, 0, 0.36, 0.3, 0.36, undefined, 10)], 8, '#ffd97a'),
+    nest: layer('nest', joined([pebble('#6d3f5f', 0, 0.35, 0, 2.2, 1.1, 2, undefined, 16), pebble('#59304f', 0.5, 0.85, 0.2, 1, 0.8, 1, undefined, 12), pebble('#c6e06a', -0.3, 0.92, -0.2, 0.55, 0.45, 0.55, undefined, 10)]), 4),
+    eyes: glowing('night eyes', [pebble('#ffffff', -0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7), pebble('#ffffff', 0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7)], mostFoes, '#e8ff9a'),
+    // Worn over the weed: a leaf hat of the south, or a tin bucket upside down.
+    hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
+    bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
+    pit: patch('pit', 12, '#3a2a1c', [0.23, 0.16, 0.11], 24, 0.95, [[0.8, 0.85], [1, 0]]),
+    wall: layer('wall', joined([pebble('#8d8778', -0.5, 0.3, 0, 0.7, 0.6, 0.6, undefined, 9), pebble('#a39c8b', 0.05, 0.42, 0.05, 0.75, 0.85, 0.65, undefined, 9), pebble('#7f7a6c', 0.55, 0.27, -0.03, 0.6, 0.55, 0.55, undefined, 9)]), 12),
+    decoy: layer('decoy', joined([spun('#f2ead8', [[0, 0], [0.26, 0.04], [0.12, 0.7], [0.1, 0.9], [0, 0.93]], 0, 0, 0), pebble('#f2ead8', 0, 1.12, 0, 0.4, 0.4, 0.4), bar('#c8453d', [[-0.4, 0.72, 0, 0.04], [0.4, 0.72, 0, 0.04]], { sides: 6 })]), 12),
+    spot: glowing('spot', [pebble('#ffffff', 0, 0, 0, 0.16, 0.16, 0.16, undefined, 8)], mostFoes, '#fff08a'),
+    warn: glowing('warn', [spun('#ffffff', [[0, -0.5], [0.42, 0.05], [0.15, 0.05], [0.15, 0.55], [0, 0.58]], 0, 0, 0)], 3, '#ffb13d'),
+    keep: ring('keep', '#ff5a47', 1, 0.9),
+    // What marks a place as something to hold: a double ring with beads at its foot, a high thin dome
+    // of light over it and motes that rise inside; gold while all is well, red while it is attacked.
+    beacon: held('beacon', '#ffd45c', foot, 0.95), dome: held('dome', '#ffd45c', cover, 0.09),
+    'beacon hit': held('beacon hit', '#ff5a47', foot, 0.95), 'dome hit': held('dome hit', '#ff5a47', cover, 0.17),
+    motes: glowing('motes', Array.from({ length: 14 }, (_, i) => bead((1.75 + i % 3 * 0.12) * Math.cos(i / 14 * Math.PI * 2), 0.3 + i * 0.47 % 2.2, (1.75 + i % 3 * 0.12) * Math.sin(i / 14 * Math.PI * 2), 0.05)), 3, '#ffd45c'),
+    mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
+    pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),
+    drop: each(glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 3 * startPosts + 1, '#ffd45c'), 3, 1),
+    free: ring('free', '#9fe08a'), taken: ring('taken', '#ff7a5c'),
+    flame: each(glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], startPosts * (ringFlames + innerFlames), '#ff8a3d'), ringFlames + innerFlames),
+    puff: each(glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + startPosts * 18, '#c9cf5a'), 18, mostFoes * 3),
+    knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
+    leaves: bits('leaves', [bar('#8fae4a', [[0, 0, -0.13, 0.01, 0.01], [0, 0.03, 0, 0.075, 0.015], [0, 0, 0.13, 0.01, 0.01]], { sides: 6 })], 96, 6),
+    juice: bits('juice', [pebble('#ffffff', 0, 0, 0, 0.13, 0.11, 0.13, undefined, 7)], 64, 6, '#ff8f7a'),
+    sparks: bits('sparks', [pebble('#ffffff', 0, 0, 0, 0.08, 0.08, 0.08, undefined, 7)], 24, 5, '#fff4d0'),
+    dreams: bits('dreams', [pebble('#ffffff', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 9)], 24, -0.1, '#bcd4e6'),
+    was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(startPosts * 2), holds: startPosts, crowd,
+    time: 0, reduced: false, swung: 9, alive: 0,
+  }
+  holds = () => made.holds
+  return made
+}
+
+/** Makes room to draw this many friends, with some to spare so that it is seldom done again. */
+export function holdCrowd(art: GuardArt, friends: number) {
+  if (friends <= art.holds) return
+  art.holds = Math.max(friends, art.holds * 2)
+  for (const { layer, per, extra } of art.crowd) {
+    layer.most = art.holds * per + extra
+    layer.at = new Float32Array(layer.most * 16)
+    layer.mesh.thinInstanceSetBuffer('matrix', layer.at, 16, false)
+    layer.mesh.thinInstanceCount = 0
+  }
+  art.flying = new Uint8Array(art.holds * 2)
+}

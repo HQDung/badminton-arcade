@@ -1,3 +1,8 @@
+import { serveParkCloud } from './park/cloudBridge.ts'
+import { parkPersistence } from './park/persistence.ts'
+import type { D1Database } from '../worker/fishingCloud.ts'
+import { ParkSocial } from './park/social.ts'
+import type { ParkStore } from './park/relationships.ts'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import { CasiloRoomEngine, type CasiloRoomEngineOptions } from './casiloCore.ts'
@@ -7,6 +12,8 @@ import { PvpRoomEngine, type PvpRoomEngineOptions, type PvpSocket } from './room
 export type PvpServerOptions = PvpRoomEngineOptions & {
   port?: number
   host?: string
+  parkStore?: ParkStore
+  parkDatabase?: D1Database
   /** Casilô's card rooms run their own engine on /ws/casilo. */
   casilo?: CasiloRoomEngineOptions
 }
@@ -32,11 +39,16 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
   const port = options.port ?? Number(process.env.PORT ?? 8787)
   const host = options.host ?? '0.0.0.0'
   const engine = new PvpRoomEngine(options)
-  const club = new ClubRoomEngine()
+  const storage = options.parkStore ?? (options.parkDatabase && parkPersistence(options.parkDatabase))
+  const park = storage && new ClubRoomEngine(new ParkSocial(storage, () => engine.reserveParkMatch()))
   const casilo = new CasiloRoomEngine(options.casilo)
 
   const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     const urlPath = req.url?.split('?')[0] ?? '/'
+    if (options.parkDatabase && urlPath.startsWith('/api/arcade/cloud/')) {
+      void serveParkCloud(req, res, options.parkDatabase)
+      return
+    }
     if (req.method === 'GET' && urlPath === '/health') {
       const body = JSON.stringify({
         ok: true,
@@ -56,7 +68,9 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
 
   wss.on('connection', (socket: WebSocket, request) => {
     const path = request.url?.split('?')[0]
-    const rooms = path === '/ws/club' ? club : path === '/ws/casilo' ? casilo : engine
+    if (path === '/ws/club') { socket.close(1008, 'Unsupported route'); return }
+    if (path === '/ws/park' && !park) { socket.close(1013, 'Park storage unavailable'); return }
+    const rooms = path === '/ws/park' ? park! : path === '/ws/casilo' ? casilo : engine
     const wrapped = wrapWsSocket(socket)
     socket.on('error', () => socket.terminate())
     socket.on('message', (raw) => {
@@ -87,7 +101,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
     getRoomCount: () => engine.getRoomCount(),
     close: async () => {
       engine.dispose()
-      club.dispose()
+      park?.dispose()
       casilo.dispose()
       for (const client of wss.clients) {
         client.terminate()

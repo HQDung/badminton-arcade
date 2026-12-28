@@ -16,7 +16,7 @@ export function outfitOf(a: Appearance) {
   const sleeveHex = bare ? a.skin : dressOn ? a.dressColor : varsity ? a.trimColor : a.topColor
   const sleeve: SleeveLook = { hex: sleeveHex, bare, puff: !dressOn && a.top === 'puff-sleeve', long, stripe: !dressOn && a.top === 'striped-tee' ? a.trimColor : undefined, seam: shade(sleeveHex, .74), trim: dressOn ? a.dressTrimColor : a.trimColor }
   const cuff = varsity ? shade(a.topColor, .7) : a.trimColor
-  const covered = !dressOn && ['jeans', 'trousers', 'cargo-pants', 'flared-trousers'].includes(a.bottom)
+  const covered = !dressOn && ['original', 'jeans', 'trousers', 'cargo-pants', 'flared-trousers'].includes(a.bottom)
   const bareLeg = dressOn || a.bottom === 'skirt'
   return { dressOn, long, sleeve, cuff, covered, bareLeg }
 }

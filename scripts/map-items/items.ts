@@ -41,6 +41,25 @@ export const items: Record<string, () => void> = {
     ball([.5, .5, .24], '#ffffff', [.72, .22, .5], [0, .5, 0])
     ball([.28, .3, .16], dark, [.8, .23, .61], [0, .5, 0])
   },
+  // The old gate: two stone pillars, an arch, iron leaves standing open, dusk beyond.
+  gate() {
+    const old = '#8b857f', cap = '#a19a92', iron = '#2f323a'
+    for (const s of [1, -1]) {
+      block([.86, .2, .86], '#6f6a68', [s * 1.12, -1.15, 0], undefined, .06)
+      for (const [y, w] of [[-.82, .66], [-.36, .64], [.1, .66], [.54, .64]]) block([w, .43, .66], y === -.36 || y === .54 ? '#7d7772' : old, [s * 1.12, y, 0], undefined, .07)
+      block([.82, .16, .82], cap, [s * 1.12, .84, 0], undefined, .05)
+      block([.07, 1.75, .62], iron, [s * .8, -.33, .62], [0, s * .32, 0], .03)
+      for (const y of [-.9, .3]) block([.1, .09, .66], '#454954', [s * .8, y, .62], [0, s * .32, 0], .03)
+      turned([[0, -.14], [.12, -.12], [.15, .02], [.1, .15], [0, .18]], '#ffcf7a', [s * 1.12, .3, .46])
+      block([.22, .06, .22], iron, [s * 1.12, .5, .46], undefined, .02)
+    }
+    for (let i = 0; i < 9; i++) { const a = (i + .5) / 9 * PI, key = i === 4; block([key ? .66 : .52, .41, key ? .74 : .62], key ? cap : i % 2 ? '#7d7772' : old, [cos(a) * 1.12, .92 + sin(a) * 1.12, 0], [0, 0, a], .06) }
+    // The other side, seen through it.
+    turned([[0, 0], [.86, 0]], '#4f8286', [0, .92, -.12], [PI / 2, 0, 0])
+    block([1.72, 2.1, .06], '#4f8286', [0, -.13, -.15], undefined, .02)
+    ball([.34, .34, .06], '#e9efd2', [.3, 1.1, -.06])
+    for (const [x, w, h] of [[-.5, .5, .8], [.02, .42, .56], [.52, .5, .72]]) block([w, h, .06], '#2f5359', [x, -1.18 + h / 2, -.08], undefined, .03)
+  },
   // Noodle soup and chopsticks.
   pho() {
     turned([[0, -.75], [.62, -.75], [.66, -.55], [1.05, -.3], [1.42, .15], [1.58, .62], [1.5, .66], [1.42, .5], [1, .1], [0, .1]], '#3f7fc0')
@@ -222,6 +241,28 @@ export const items: Record<string, () => void> = {
     for (const [x, z, c] of [[-1.15, .75, pink], [-.75, 1.1, cyan], [.75, 1.1, gold], [1.15, .75, pink]] as const) {
       ball([.3, .34, .28], iron, [x, -.62, z]); ball(.22, '#e8b98c', [x, -.38, z]); rod([[x + .1, -.5, z], [x + .2, -.12, z]], .035, c)
     }
+  },
+  // --- The house on the other side of the gate, for the map over there. ---
+  // The lamp of a lane: a lantern among flowers.
+  'over-lamp'() {
+    const iron = '#33463f'
+    turned([[0, -1.4], [.42, -1.4], [.4, -1.28], [.16, -1.18], [.09, -1], [.08, .55], [.2, .66], [0, .68]], iron)
+    turned([[0, .66], [.28, .68], [.42, 1.3], [0, 1.32]], '#ffd77c')
+    turned([[.5, 1.28], [.52, 1.36], [.2, 1.62], [.06, 1.7], [0, 1.86]], iron); ring(.6, .06, iron, [0, .7, 0])
+    for (const s of [0, 1, 2, 3]) { const a = s * PI / 2 + .4; rod([[cos(a) * .3, .7, sin(a) * .3], [cos(a) * .44, 1.3, sin(a) * .44]], .035, iron) }
+    for (const [x, z, s, c] of [[-1, .1, 1, '#ff8fa3'], [.95, .2, 1.05, '#ffd24a'], [-.45, .85, .8, '#ffffff'], [.5, .9, .8, '#ff8fa3'], [-.7, -.65, .8, '#ffd24a'], [.75, -.6, .85, '#ffffff']] as const) {
+      ball([.8 * s, .62 * s, .7 * s], '#5a9a58', [x, -1.2, z])
+      for (const [dx, dy, dz] of [[-.2, .26, .1], [.18, .3, .06], [0, .14, .32]]) ball([.26, .22, .26], c, [x + dx * s, -1.2 + dy * s, z + dz * s])
+    }
+  },
+  // The mansion itself, for the way home to it.
+  'over-hall'() {
+    const wall = '#f0d9a8', tile = '#b5523c', green = '#3f7f6c'
+    for (const s of [1, -1]) { block([1.35, 1.15, 1.6], wall, [s * 1.25, -.55, 0], undefined, .05); roof(1.55, .6, 1.9, tile, [s * 1.25, .32, 0]); for (const x of [-.28, .28]) block([.3, .58, .06], green, [s * 1.25 + x, -.5, .81], undefined, .03) }
+    block([1.5, 1.95, 1.8], '#f7e4ba', [0, -.15, .05], undefined, .05); roof(1.85, .75, 2.2, '#c4604a', [0, 1.18, .05])
+    block([.62, 1, .08], '#7d4a34', [0, -.62, .97], undefined, .04); for (const x of [-.42, 0, .42]) block([.24, .42, .06], green, [x, .42, .96], undefined, .03)
+    for (const x of [-.68, .68]) rod([[x, -1.1, 1.35], [x, 0, 1.35]], .08, white)
+    block([1.7, .14, .75], tile, [0, .06, 1.2], undefined, .05); block([1.8, .14, .8], '#cfc8ba', [0, -1.1, 1.2], undefined, .04)
   },
   // A wine-red and gold games house with a lit marquee and a diamond sign.
   casilo() {
