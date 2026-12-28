@@ -944,8 +944,8 @@
 .arcade .sheet .city-atlas .city-atlas-card { position: static; display: grid; grid-template-columns: 72px 1fr auto; gap: 16px; align-items: center; padding: 16px 0 0; border-radius: 0; background: none; color: #fff; }
 .arcade .sheet .city-atlas-card > img { display: block; width: 72px; height: 72px; object-fit: contain; }
 .arcade .sheet .city-atlas-card .city-atlas-info strong { font: 800 26px/1.05 var(--w-font); }
-/* On a phone held sideways its map, and on any wide screen, stands beside the arrow, so that the go button stays on the screen. */
-@media (orientation: landscape) {
+/* A phone held sideways (short and wide) keeps its map beside the arrow, so that the go button stays on the screen. Taller screens, desktop included, put the arrow and its list under the map. */
+@media (orientation: landscape) and (max-height: 600px) {
   .arcade .sheet.city-atlas-open .sheet-frame { width: 100%; max-width: 960px; }
   .arcade .sheet .city-atlas { flex-direction: row; align-items: flex-start; gap: 24px; }
   .arcade .sheet .city-atlas .city-atlas-sheet { width: calc(100dvh - 150px); max-width: 62%; flex: none; }
