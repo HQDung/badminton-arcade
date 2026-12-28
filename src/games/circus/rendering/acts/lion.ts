@@ -37,8 +37,10 @@ export async function makeLion(back: Backstage): Promise<ActView> {
   const s: LionScene = {
     stage, who, lion, shut, open, blooms, crown, held: layShape(stage, 'bloom', props.crown.pink, root, white), heldCrown: layShape(stage, 'crown', props.crown.crown, root, white),
     bubble: light('#cfeeff', arcBand(0.17, 0, tau, 0.1, 30)), gold: light('#ffd45c', flatten(patch(0.75, 0.45), 0.24)), red: light('#ff5a4a', flatten(patch(0.75, 0.45), 0.24)), wake: light('#ff6a4a', patch(1.5, 0.35)),
+    gaze: light('#ff5a4a', flatten(patch(0.5, 0.6), 0.34)), beam: stage.light('#ff7a5a', [[0, 0, 1], [-1, 0, 0], [0, 0, 0.55], [1, 0, 0]], [0, 1, 2, 0, 2, 3], root, true), beamAt: new Float32Array(12), noise: [0, 1, 2].map(() => light('#ff6a4a', flatten(arcBand(0.5, 0, tau, 0.09, 36), 0.26))),
     time: 0, steps: 0, x: fromX, rise: 0, ready: 0,
   }
+  s.beam.mesh.alwaysSelectAsActiveMesh = true
   stage.keepLit([...root.getChildMeshes()])
   return {
     who, root, width: 6.7, lower: 0.35,

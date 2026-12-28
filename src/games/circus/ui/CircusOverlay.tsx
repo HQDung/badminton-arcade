@@ -20,6 +20,8 @@ export type CircusOverlayProps = {
   onClose: () => void
   mount?: typeof mountCircus
 }
+/** On the last level of the cannon the barrel is held up too. */
+const isHeld = ({ act, level }: Pick<Seen, 'act' | 'level'>) => holding.has(act ?? '') || (act === 'cannon' && level === 3)
 /** Acts that are led up and down as well as across. */
 const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe', 'globe', 'pairs', 'beams'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
@@ -80,7 +82,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.input({ kind: cancels.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: (isHeld(now.current.seen) || cancels.has(now.current.seen.act ?? '')) ? 'cancel' : 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -146,7 +148,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const up = (event: KeyboardEvent) => {
       if (!held.delete(event.code)) return
       steer()
-      if (holding.has(now.current.seen.act ?? '') && !held.size) view.current?.input({ kind: 'up', x: 0 })
+      if (isHeld(now.current.seen) && !held.size) view.current?.input({ kind: 'up', x: 0 })
     }
     window.addEventListener('keydown', down, true)
     // A key let go elsewhere is never heard of.
@@ -185,7 +187,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const way = swiped.current === null ? 0 : across(event) - swiped.current
     swiped.current = null
     if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
-    view.current?.input({ kind: event.type === 'pointercancel' && cancels.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
+    view.current?.input({ kind: event.type === 'pointercancel' && (isHeld(seen) || cancels.has(seen.act ?? '')) ? 'cancel' : 'up', ...at(event) })
   }
 
   const ring = seen.place === 'ring'

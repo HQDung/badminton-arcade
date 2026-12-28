@@ -26,14 +26,14 @@ export async function makeCannon(back: Backstage): Promise<ActView> {
   ring.scaling.setAll(ringR)
   net.scaling.setAll(1.25)
   const light = (hex: string, { points, triangles }: ReturnType<typeof patch>) => { const made = stage.light(hex, points, triangles, root); made.mesh.position.x = ringX; return made }
-  const rim = light('#ff9ac0', arcBand(ringR, 0, tau, 0.2, 48)), glow = light('#ffd45c', arcBand(ringR, 0, tau, 0.36, 48))
-  rim.mesh.rotation.y = glow.mesh.rotation.y = 0.98
+  const rim = light('#ff9ac0', arcBand(ringR, 0, tau, 0.2, 48)), glow = light('#ffd45c', arcBand(ringR, 0, tau, 0.36, 48)), mark = light('#ffe2a0', arcBand(ringR * 0.5, 0, tau, 0.09, 40))
+  mark.mesh.rotation.y = rim.mesh.rotation.y = glow.mesh.rotation.y = 0.98
   // Three points across and one row for every step: every third step is a gap.
   const dash = Array.from({ length: (arcPieces + 1) * 3 }, (_, i) => { const row = Math.floor(i / 3); return [0, 0, i % 3 === 1 && row % 3 !== 2 ? 0.45 + 0.55 * row / arcPieces : 0] as const })
   const joins = Array.from({ length: arcPieces }, (_, i) => [0, 1].flatMap((k) => { const p = i * 3 + k; return [p, p + 1, p + 3, p + 1, p + 4, p + 3] })).flat(), arc = stage.light('#ffe2a0', dash, joins, root, true)
   arc.mesh.alwaysSelectAsActiveMesh = true
   const s: CannonScene = {
-    stage, who, barrel, ring, rim, gold: glow, arc, arcAt: new Float32Array((arcPieces + 1) * 9), puff: light('#ffe9c8', patch(0.7, 0.35)), net,
+    stage, who, barrel, ring, rim, gold: glow, mark, arc, arcAt: new Float32Array((arcPieces + 1) * 9), puff: light('#ffe9c8', patch(0.7, 0.35)), net,
     pillows: [0, 1, 2].map(() => layShape(stage, 'pillow', props.pillow.pillow, root, white)), time: 0, ready: 0, angle: 0.4, ringAt: 3, flash: 0, kick: 0, was: -1, at: { x: 0, y: 0 },
   }
   stage.keepLit([...root.getChildMeshes()])

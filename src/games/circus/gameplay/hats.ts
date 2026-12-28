@@ -110,7 +110,8 @@ export function createHats(seed = 1): Hats {
   /** Every hat comes down somewhere else. */
   function allNew(): number[] {
     const hats = act.at.length, by = 1 + Math.floor(chance() * (hats - 1))
-    return chance() < 0.5 ? act.at.map((slot) => (slot + by) % hats) : act.at.map((slot) => hats - 1 - slot)
+    // Turned end for end, the middle one of three would stay where it is.
+    return hats % 2 || chance() < 0.5 ? act.at.map((slot) => (slot + by) % hats) : act.at.map((slot) => hats - 1 - slot)
   }
   deal()
   return act

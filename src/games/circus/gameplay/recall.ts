@@ -11,7 +11,7 @@ export type Recall = { /** The player's turn. */ doing: boolean; /** How long th
 
 export function recallOf(id: ActId, act: Act): Recall | null {
   if (id === 'hoops') { const { phase, song, done, way } = act as Hoops; return { doing: phase === 'play' || phase === 'rest', total: song.length, done, ...(way === 3 && phase !== 'show' && { back: true }) } }
-  if (id === 'seals') { const { stage, order, at } = act as Seals; return { doing: stage !== 'show', total: order.length, done: at } }
+  if (id === 'seals') { const { stage, order, at, way } = act as Seals; return way === 2 ? null : { doing: stage !== 'show', total: order.length, done: at } }
   if (id === 'hats') { const { stage } = act as Hats; return { doing: stage === 'choose' || stage === 'reveal', total: 0, done: 0 } }
   if (id === 'seesaw' && (act as Seesaw).way === 2) { const { phase, calls, done } = act as Seesaw; return calls.length ? { doing: phase === 'flight', total: calls.length, done } : null }
   if (id === 'pairs') return { doing: (act as Pairs).stage === 'pick', total: 0, done: 0 }

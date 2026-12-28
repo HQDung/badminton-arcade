@@ -34,7 +34,7 @@ import { calling, createSeesaw, pointing, type Seesaw } from '../gameplay/seesaw
 import { createShow, inputShow, stepShow, type Act, type Input, type Level, type Show } from '../gameplay/show'
 import { createSilks } from '../gameplay/silks'
 import { createSpinning } from '../gameplay/spinning'
-import { createStrong, type Strong } from '../gameplay/strong'
+import { createStrong, pushNow, type Strong } from '../gameplay/strong'
 import { createWheel, throwNow, type Wheel } from '../gameplay/wheel'
 import { createTrapeze, grabNow, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
 import { actIds, isOpen, nextLevel, nextNight, nightsOpen, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
@@ -141,6 +141,8 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let save = options.save, gone = false, paused = false
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; level: Level; show: Show } | null = null
+  /** When each sea lion was last heard. */
+  const played = [-9, -9, -9]
   let place: Seen['place'] = 'between', replaying = false, told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
   const hit = [-9, -9]
   let seen: Seen | null = null, leaving = false, goTo: ActId | null = null
@@ -180,11 +182,13 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? grabNow(fly) ? 'hold' : null : inTheLight(fly) ? 'release' : 'hold' }
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
-    if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'
+    if (now.id === 'cannon') { const gun = now.show.act as Cannon; return gun.way !== 3 ? fireNow(gun) ? 'tap' : 'wait' : gun.flown >= 0 ? null : fireNow(gun) ? 'release' : 'hold' }
     if (now.id === 'bubble') { const b = now.show.act as Bubble; return b.away >= 0 ? null : b.size < b.target - b.gap * 0.5 ? 'hold' : 'release' }
     if (now.id === 'seals' || now.id === 'mirror' || now.id === 'ostrich' || now.id === 'rabbits' || now.id === 'giraffe' || now.id === 'pairs' || now.id === 'drums' || now.id === 'beams') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'lion') { const lion = now.show.act as Lion; return lion.stage !== 'walk' ? null : walkNow(lion) ? 'hold' : 'release' }
     // The hand hammers: again and again, quickly.
+    if (now.id === 'strong' && act.level === 2) return pushNow(now.show.act as Strong) ? 'tap' : 'wait'
+    if (now.id === 'strong' && act.level === 3) return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'strong') { const { upAt, clock } = now.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
     if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
     if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
@@ -224,7 +228,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     applause = Math.max(0, applause - seconds)
     // Every ring has a note of its own, in the song and under the finger.
     if (id === 'hoops') { const { lit, litAt } = now.show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
-    if (id === 'seals') { const { lit, litAt } = now.show.act as Seals; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
+    if (id === 'seals') { const { tossed, clock } = now.show.act as Seals; for (let who = 0; who < 3; who++) if (tossed[who] !== played[who]) { if (clock - tossed[who] < 0.2) sound.knock(who * 2 + 1); played[who] = tossed[who] } }
     if (id === 'drums') { const { struck } = now.show.act as Drums; for (let side = 0; side < 2; side++) if (struck[side] !== hit[side]) { if (struck[side] > hit[side]) sound.strike(side); hit[side] = struck[side] } }
     if (told !== show.beats) {
       const beat = show.beat

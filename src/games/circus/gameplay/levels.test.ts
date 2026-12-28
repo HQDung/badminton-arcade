@@ -23,16 +23,17 @@ const looks = (act: Act) => JSON.stringify(act, (key, value) => key === 'way' ||
 /** Where the way of light sways to, and which ring is asked for, is worked out as it is needed. */
 const swayed = (act: Act) => 'sight' in act ? swayAt(act as Silks, -0.5) : 'song' in act ? wanted(act as Hoops) : 0
 /** Juggling differs only in the path through the air, which the view draws. */
-const done = ['plates', 'chairs', 'rope', 'spinning', 'hats', 'silks', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady']
+const done = ['plates', 'chairs', 'rope', 'spinning', 'hats', 'silks', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong']
 
 describe('the three levels', () => {
-  for (const [id, { make }] of Object.entries(players).filter(([id]) => done.includes(id))) {
+  for (const [id, { make, player }] of Object.entries(players).filter(([id]) => done.includes(id))) {
     it(`of ${id} are three ways to play, from the first seconds`, () => {
       const seen = ([1, 2, 3] as const).map((level) => {
         const s = createShow(make(), level)
         let all = ''
-        // Nobody does anything: whatever differs is the act's own doing.
-        for (let i = 0; i < 60 * 8 && s.phase === 'play'; i++) { stepShow(s, dt); if (i % 30 === 0) all += looks(s.act) + swayed(s.act) }
+        // The same hand on each, while all three are as slow and as gentle as one another.
+        const hand = player()
+        for (let i = 0; i < 60 * 8 && s.phase === 'play'; i++) { hand(s.act, (x, kind = 'down', y = 0) => inputShow(s, { x, y, kind }), s); stepShow(s, dt); if (i % 30 === 0) all += looks(s.act) + swayed(s.act) }
         return all
       })
       expect(new Set(seen).size).toBe(3)

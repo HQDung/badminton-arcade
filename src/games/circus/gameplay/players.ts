@@ -22,12 +22,12 @@ import { createPairs, spotOf } from './pairs'
 import { createPlates } from './plates'
 import { createRabbits, holes } from './rabbits'
 import { createRope } from './rope'
-import { createSeals, seatAt } from './seals'
+import { askedSeal, createSeals, seatAt } from './seals'
 import { calling, createSeesaw, ways } from './seesaw'
 import type { Act, Input, Show } from './show'
 import { createSilks, onWay } from './silks'
 import { createSpinning, stickX } from './spinning'
-import { createStrong } from './strong'
+import { createStrong, toBeat } from './strong'
 import { createTrapeze, grabNow, offBeat, ready } from './trapeze'
 import { createWheel, throwNow } from './wheel'
 
@@ -118,11 +118,23 @@ export const players: Record<string, Pair> = {
   } }),
   lady: one(() => createLady(1), () => { let up = false; return (act, send) => { const ring = nextRing(act), want = !!ring && act.y + act.speed * 0.2 < ring.y; if (want !== up) { up = want; send(0, want ? 'down' : 'up') } } }),
   wheel: one(() => createWheel(1), () => { const due = every(0.4); return (act, send) => { if (throwNow(act) && due(act.clock)) send(0) } }),
-  cannon: one(() => createCannon(1), () => { const due = every(0.4); return (act, send) => { if (fireNow(act) && due(act.clock)) send(0) } }),
+  cannon: one(() => createCannon(1), () => { const due = every(0.4); let down = false; return (act, send) => {
+    if (act.way === 3) {
+      if (act.flown >= 0 || act.clock < 0.1) down = false
+      else if (!down && due(act.clock)) { down = true; send(0) }
+      else if (down && fireNow(act)) { down = false; send(0, 'up') }
+      return
+    }
+    if (fireNow(act) && due(act.clock)) send(0) } }),
   penguins: one(() => createPenguins(1), () => (act, send) => { const next = nextLanding(act); if (next) send(next.x, 'move') }),
-  seals: one(() => createSeals(1), () => { const due = every(0.4); return (act, send) => { if (act.stage === 'answer' && act.clock > act.since + 0.3 && due(act.clock)) send(seatAt(act.order[act.at])) } }),
+  seals: one(() => createSeals(1), () => { const due = every(0.4); let ball: unknown = null; return (act, send) => {
+    if (act.stage === 'toss') { if (act.flight && ball !== act.flight && act.clock > act.flight.at + 0.4) { ball = act.flight; send(seatAt(act.flight.to)) } return }
+    if (act.stage === 'answer' && act.clock > act.since + 0.3 && due(act.clock)) send(seatAt(askedSeal(act))) } }),
   lion: one(() => createLion(1), () => { let held = false; return (act, send) => { const go = walkNow(act); if (go !== held) { held = go; send(0, go ? 'down' : 'up') } } }),
-  strong: one(createStrong, () => { const due = every(0.17); return (act, send) => { if (due(act.clock)) send(0) } }),
+  strong: one(createStrong, () => { const due = every(0.17), slow = every(0.36); return (act, send) => {
+    if (act.way === 2) { if (toBeat(act) < 0.12 && due(act.clock)) send(0); return }
+    if (act.way === 3) { if (slow(act.clock)) send(act.side * 0.6); return }
+    if (due(act.clock)) send(0) } }),
   doves: one(() => createDoves(1), () => { let on = false, x = 0, y = -0.98; return (act, send) => {
     if (act.stage !== 'out') { on = false; x = 0; y = -0.98; return }
     const left = act.birds.filter((b) => !b.dark && !b.got)
