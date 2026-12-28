@@ -143,6 +143,20 @@ it('reserves identity for 15s, allows reload in grace without duplicate, and pri
   expect(friendRoom.players).toHaveLength(2)
 })
 
+it('forwards Goku form and sequences and omits malformed optional values', async () => {
+  const { enter } = setup()
+  const { c: first } = await enter('Alex')
+  const { c: guest } = await enter('Guest')
+  const goku = { form: 'gold', transformSeq: 2, kamehamehaSeq: 4 }
+  await first.send({ type: 'club_state', x: 1, z: 2, yaw: 0, moving: false, goku })
+  expect(guest.last()).toMatchObject({ type: 'club_player_state', goku })
+  const count = guest.messages.length
+  await first.send({ type: 'club_state', x: 2, z: 2, yaw: 0, moving: false, goku: { ...goku, form: 'ultra' } })
+  expect(guest.messages).toHaveLength(count + 1)
+  expect(guest.last()).toMatchObject({ x: 2 })
+  expect(guest.last()).not.toHaveProperty('goku')
+})
+
 it('limits each socket to 25 messages per second and recovers next window', async () => {
   vi.useFakeTimers()
   const { enter } = setup()

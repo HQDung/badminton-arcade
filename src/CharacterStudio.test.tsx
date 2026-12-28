@@ -1,17 +1,33 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { defaults } from './characterAppearance'
 import { CharacterStudio } from './CharacterStudio'
 import { playerNameKey } from './cloudSave/schema'
 import { copyFor } from './i18n'
 
-vi.mock('./characterPreview', () => ({
-  mountCharacterPreview: () => ({
-    appearance() {}, reduceMotion() {}, angle() {}, zoom() {}, dispose() {},
-  }),
+const preview = vi.hoisted(() => ({
+  appearance: vi.fn(), reduceMotion: vi.fn(), angle: vi.fn(), zoom: vi.fn(), dispose: vi.fn(),
+  gokuForm: vi.fn(), kamehameha: vi.fn(),
 }))
+
+vi.mock('./characterPreview', () => ({
+  mountCharacterPreview: (_canvas: HTMLCanvasElement, _look: unknown, onShown?: () => void) => {
+    onShown?.()
+    return {
+      ...preview,
+      appearance(value: { character?: string }) {
+        preview.appearance(value)
+        onShown?.()
+      },
+    }
+  },
+}))
+
+afterEach(() => {
+  for (const fn of Object.values(preview)) fn.mockClear()
+})
 
 it.each([true, false])('requires a name only for Park onboarding (%s)', async creatingForPark => {
   const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -56,6 +72,58 @@ it.each([true, false])('requires a name only for Park onboarding (%s)', async cr
     expect(localStorage.getItem(playerNameKey)).toBeNull()
     await act(async () => { save.click() })
     expect(onSave).toHaveBeenCalledWith(defaults, 'An')
+  } finally {
+    await act(async () => { root.unmount() })
+    container.remove()
+    env.IS_REACT_ACT_ENVIRONMENT = previous
+  }
+})
+
+it('selects the Goku sample, previews its forms and Kamehameha, and keeps the club look underneath', async () => {
+  const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const previous = env.IS_REACT_ACT_ENVIRONMENT
+  env.IS_REACT_ACT_ENVIRONMENT = true
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const onSave = vi.fn()
+  const onCancel = vi.fn()
+  const text = copyFor.en
+  const saved = { ...defaults, original: false as const, top: 'hoodie' as const }
+  const button = (label: string) => [...container.querySelectorAll('button')]
+    .find(item => item.textContent?.trim() === label) as HTMLButtonElement | undefined
+  try {
+    await act(async () => {
+      root.render(<CharacterStudio saved={saved} reduced text={text} onSave={onSave} onCancel={onCancel} />)
+    })
+    await act(async () => { button(text.studio.sampleGoku)!.click() })
+    expect(button(text.studio.categories.Face)).toBeUndefined()
+    expect(container.querySelector('.studio-sample-card h3')?.textContent).toBe(text.studio.sampleGoku)
+    expect(button(text.studio.randomize)!.disabled).toBe(true)
+    expect(button(text.studio.reset)!.disabled).toBe(true)
+    expect(button(text.goku.base)!.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { button(text.goku.gold)!.click() })
+    expect(preview.gokuForm).toHaveBeenCalledWith('gold')
+    expect(button(text.goku.gold)!.getAttribute('aria-pressed')).toBe('true')
+    const kamehameha = button(text.goku.kamehameha)!
+    expect(kamehameha.disabled).toBe(false)
+    await act(async () => { kamehameha.click() })
+    expect(preview.kamehameha).toHaveBeenCalledOnce()
+
+    await act(async () => { button(text.studio.sampleBack)!.click() })
+    expect(button(text.studio.categories.Face)).toBeDefined()
+    expect(button(text.studio.randomize)!.disabled).toBe(false)
+
+    await act(async () => { button(text.studio.sampleGoku)!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('.studio-save')!.click() })
+    expect(onSave).toHaveBeenCalledWith({ ...saved, character: 'goku' }, null)
+
+    await act(async () => { button(text.studio.sampleBack)!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('.studio-save')!.click() })
+    expect(onSave).toHaveBeenLastCalledWith(saved, null)
+
+    await act(async () => { button(text.studio.sampleGoku)!.click() })
+    await act(async () => { container.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })) })
+    expect(onCancel).toHaveBeenCalledOnce()
   } finally {
     await act(async () => { root.unmount() })
     container.remove()

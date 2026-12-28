@@ -40,6 +40,9 @@ describe('frame-path modules', () => {
       './games/cemetery/gameplay/cemeteryGhosts.hot.ts',
       './games/cemetery/rendering/cemeteryStage.hot.ts',
       './games/cemetery/rendering/cemeterySpiritStage.hot.ts',
+      './gokuPlayer.hot.ts',
+      './characterPreview.hot.ts',
+      './clubAvatars.hot.ts',
     ]))
   })
 

@@ -11,6 +11,7 @@ export type ClubAvatar = {
   sipStart: number
   walk: (distance: number, moving: boolean) => void
   removeTag: () => void
+  tickGoku?: (now: number) => boolean
 }
 
 export function stepClubAvatars(avatars: ClubAvatar[], dt: number, now: number) {
@@ -47,6 +48,7 @@ export function stepClubAvatars(avatars: ClubAvatar[], dt: number, now: number) 
       }
       changed = true
     }
+    if (a.tickGoku && a.tickGoku(now)) changed = true
   }
   return changed
 }

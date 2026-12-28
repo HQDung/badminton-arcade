@@ -47,7 +47,8 @@ import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGu
 import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
-import { appearanceKey, readAppearance, wearsClubShirt, type Appearance } from './characterAppearance'
+import { appearanceKey, legacyGokuCharacterKey, migrateLegacyGoku, wearsClubShirt, type Appearance } from './characterAppearance'
+import { gokuHudActions } from './gokuHud'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
@@ -156,7 +157,6 @@ const initialPvpState: PvpState = {
 
 const movementKey = 'badminton-arcade.movement'
 const bestScoreKey = 'badminton-arcade.best-score'
-const gokuCharacterKey = 'badminton-arcade.goku-character'
 const bestStreakKey = 'badminton-arcade.best-streak'
 const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
@@ -182,6 +182,21 @@ function saveSetting(key: string, value: string) {
   } catch {
     // The current session can still keep scores and settings.
   }
+}
+
+function removeSetting(key: string) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // The saved look already holds the choice.
+  }
+}
+
+function readStoredAppearance() {
+  const migrated = migrateLegacyGoku(readSetting(appearanceKey), readSetting(legacyGokuCharacterKey))
+  if (migrated.save) saveSetting(appearanceKey, JSON.stringify(migrated.appearance))
+  if (migrated.clearLegacy) removeSetting(legacyGokuCharacterKey)
+  return migrated.appearance
 }
 
 function readBestNumber(key: string) {
@@ -366,11 +381,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   casiloOpenRef.current = casiloOpen
   // Which playable Casilô table is open above the floor directory, if any.
   const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi' | 'chess' | null>(null)
-  const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
-  const [gokuCharacter, setGokuCharacter] = useState(() => readSetting(gokuCharacterKey) === '1')
-  const gokuCharacterRef = useRef(gokuCharacter)
-  gokuCharacterRef.current = gokuCharacter
+  const [appearance, setAppearance] = useState(readStoredAppearance)
+  const gokuSelected = appearance.character === 'goku'
   const [gokuForm, setGokuForm] = useState<'base' | 'gold' | 'transforming'>('base')
+  const [gokuCasting, setGokuCasting] = useState(false)
+  const [gokuAvailable, setGokuAvailable] = useState(false)
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
   const [gameMenuOpen, setGameMenuOpen] = useState(false)
@@ -649,6 +664,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
   const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
   const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
+  const gokuHud = gokuHudActions({ selected: gokuSelected, form: gokuForm, casting: gokuCasting, available: gokuAvailable })
+  const gokuHudVisible = !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
@@ -720,6 +737,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onCircus: () => { if (canOpenFishing(chromeRef.current) && !studioOpenRef.current) openCircusRef.current() },
         onEntered: () => setPhase('playing'),
         onGokuForm: setGokuForm,
+        onGokuCast: setGokuCasting,
+        onGokuAvailable: setGokuAvailable,
         onPaused: () => {
           courtGesture.current = null
           joystickPointer.current = null
@@ -765,7 +784,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       await game.ready
       if (mounted) {
         game.setAppearance(appearance)
-        game.setGoku(gokuCharacterRef.current)
         if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
@@ -797,11 +815,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current = null
     }
   }, [])
-
-  useEffect(() => {
-    controller.current?.setGoku(gokuCharacter)
-    if (!gokuCharacter) setGokuForm('base')
-  }, [gokuCharacter])
 
   useEffect(() => {
     const media = matchMedia(motionQuery)
@@ -2421,13 +2434,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setReduced(value)
   }
 
-  function toggleGoku() {
-    const next = !gokuCharacter
-    saveSetting(gokuCharacterKey, next ? '1' : '0')
-    setGokuForm('base')
-    setGokuCharacter(next)
-  }
-
   function cancelTravel() {
     if (!trip) return
     setTrip(null)
@@ -2701,6 +2707,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     saveSetting(appearanceKey, JSON.stringify(next))
     controller.current?.setAppearance(next)
     setAppearance(next)
+    if (next.character !== 'goku') {
+      setGokuForm('base')
+      setGokuCasting(false)
+      setGokuAvailable(false)
+    }
     if (name) {
       saveSetting(playerNameKey, name)
       window.dispatchEvent(new Event(playerNameChanged))
@@ -2937,14 +2948,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           />
         )}
         <div className="hud-tools gta-hud-tr">
-          {gokuCharacter && gokuForm !== 'gold' && !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing') && (
-            <button type="button" className="goku-transform-btn" disabled={gokuForm === 'transforming'}
-              onClick={() => {
-                controller.current?.transformGoku()
-                setGokuForm('transforming')
-              }}>
-              {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
-            </button>
+          {gokuHudVisible && gokuHud.kamehamehaVisible && (
+            <div className="goku-actions">
+              {gokuHud.transformVisible && (
+                <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
+                  onClick={() => controller.current?.transformGoku()}>
+                  {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
+                </button>
+              )}
+              <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
+                onClick={() => controller.current?.kamehamehaGoku()}>
+                {gokuCasting ? text.goku.casting : text.goku.kamehameha}
+              </button>
+            </div>
           )}
           {walking && chrome.wallet && !raceRunning && !overThere && (
             <div className="gta-wallet-stack">
@@ -3436,8 +3452,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 localeName: localeNames[locale],
                 onLocale: toggleLocale,
                 onStudio: openStudio,
-                goku: gokuCharacter,
-                onGoku: toggleGoku,
                 onMusic: parkMounted && walking ? openMusicFromMenu : undefined,
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,

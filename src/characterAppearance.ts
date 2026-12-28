@@ -117,7 +117,12 @@ export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimC
 export type ToggleField = 'freckles' | 'moustache' | 'beard' | 'backpack'
 
 export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender; build: Build } &
-  Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean> & { /** Clothes of a circus act, worn over the chosen ones. */ costume?: ActId }>
+  Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean> & {
+    /** Clothes of a circus act, worn over the chosen ones. */
+    costume?: ActId
+    /** A Character Studio sample standing in front of the club look underneath. */
+    character?: 'goku'
+  }>
 
 export const colorPalettes = {
   skin: palettes.skin, hairColor: palettes.hairColor, eyeColor: palettes.eyeColor,
@@ -170,8 +175,12 @@ export function normalizeAppearance(value: unknown): Appearance {
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1 || !('original' in value)) return defaults
 
   const record = value as Record<string, unknown>
+  const character = record.character === 'goku' ? 'goku' as const : undefined
   // The club player keeps its own clothes and may still be tall.
-  if (record.original !== false) return record.original === true && record.build === 'tall' ? { ...defaults, build: 'tall' } : defaults
+  if (record.original !== false) {
+    if (character) return { ...defaults, ...(record.build === 'tall' ? { build: 'tall' as const } : {}), character }
+    return record.original === true && record.build === 'tall' ? { ...defaults, build: 'tall' } : defaults
+  }
   // Older looks could use the skirt without a gender field.
   const gender: Gender = record.gender === 'female' || (record.gender === undefined && record.bottom === 'skirt')
     ? 'female' : 'male'
@@ -193,7 +202,8 @@ export function normalizeAppearance(value: unknown): Appearance {
   Object.assign(clean, clearIncompatibleHairAccessory(clean))
   for (const field of detailFields) clean[field] = record[field] === true
   const costume = actIds.find((id) => id === record.costume)
-  return costume ? { ...clean, costume } : clean
+  const result: Appearance = costume ? { ...clean, costume } : clean
+  return character ? { ...result, character } : result
 }
 
 export function readAppearance(raw: string | null): Appearance {
@@ -218,7 +228,18 @@ export function randomAppearance(random = Math.random, gender = defaults.gender,
 
 // Existing presence messages carry this bounded, optional field. Null restores the original.
 export function encodeAppearance(appearance: Appearance): string | null {
-  return appearance.original && appearance.build === 'classic' ? null : JSON.stringify(appearance)
+  return !appearance.character && appearance.original && appearance.build === 'classic' ? null : JSON.stringify(appearance)
+}
+
+export const legacyGokuCharacterKey = 'badminton-arcade.goku-character'
+
+/** Moves the old Play as Goku switch into the saved look once. */
+export function migrateLegacyGoku(rawAppearance: string | null, legacy: string | null) {
+  const appearance = readAppearance(rawAppearance)
+  if (legacy === null) return { appearance, save: false, clearLegacy: false }
+  if (legacy === '1' && appearance.character !== 'goku')
+    return { appearance: { ...appearance, character: 'goku' as const }, save: true, clearLegacy: true }
+  return { appearance, save: false, clearLegacy: true }
 }
 
 export function normalizePresenceLook(value: unknown): string | null | undefined {
