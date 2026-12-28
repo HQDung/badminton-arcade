@@ -23,9 +23,9 @@
 //   must include 3♠. After that the winner of each hand leads the next hand
 //   and no opening card is required.
 // - A hand ends when one seat plays its last card. The winner takes the hand
-//   stake (25 play chips) from the loser. Both start with 100 play chips; a
-//   seat that can no longer cover the stake loses the match. Play chips exist
-//   only inside a match: no entry fee, no saved balance, no Xu change.
+//   stake (25 table credits) from the loser. Both start with 100 table credits;
+//   a seat that can no longer cover the stake loses the match. Credits remain
+//   protocol state; the local player's table stake is escrowed in shared Xu.
 
 export type TienLenCard = { readonly rank: number; readonly suit: number }
 export type TienLenRole = 'player' | 'dealer'
@@ -131,7 +131,16 @@ export function tienLenShuffle(deck: readonly TienLenCard[], seed: number): Tien
   return out
 }
 
-export const shuffledTienLenDeck = (seed: number): TienLenCard[] => tienLenShuffle(freshTienLenDeck(), seed)
+export function shuffledTienLenDeck(seed: number): TienLenCard[] {
+  // Rejection-sample the *whole* shuffle. The opening card has equal odds of
+  // belonging to either seat; it is never moved or swapped into either hand.
+  let draw = seed
+  for (;;) {
+    const deck = tienLenShuffle(freshTienLenDeck(), draw)
+    if (deck.slice(0, TIEN_LEN_HAND_SIZE * 2).some((card) => card.rank === TIEN_LEN_OPENING_CARD.rank && card.suit === TIEN_LEN_OPENING_CARD.suit)) return deck
+    draw = (Math.imul(draw, 1664525) + 1013904223) >>> 0
+  }
+}
 
 export function randomTienLenSeed(): number {
   const range = new Uint32Array(1)
@@ -344,12 +353,7 @@ function dealHand(
   const player = sortTienLen(deck.slice(0, TIEN_LEN_HAND_SIZE))
   const dealer = sortTienLen(deck.slice(TIEN_LEN_HAND_SIZE, TIEN_LEN_HAND_SIZE * 2))
   if (opening && !tienLenHasOpeningCard(player) && !tienLenHasOpeningCard(dealer)) {
-    // The 3♠ fell in the undealt half of the shoe: swap it in for the dealer's
-    // highest card so the match's opening rule always has an owner.
-    const highest = dealer[dealer.length - 1]!
-    const swapped = dealer.filter((card) => !(card.rank === highest.rank && card.suit === highest.suit))
-    swapped.push({ ...TIEN_LEN_OPENING_CARD })
-    dealer.splice(0, dealer.length, ...sortTienLen(swapped))
+    throw new Error('Opening deal must contain 3♠ in its dealt 26 cards')
   }
   const hands = { player, dealer }
   const first: TienLenRole = opening ? holderOfOpeningCard(hands) : 'player'

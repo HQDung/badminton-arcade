@@ -4,8 +4,10 @@
 // bot and an online opponent all submit the same legal actions.
 //
 // Roles: 'player' is the bettor (nhà con, acts first), 'dealer' is the house
-// (nhà cái, draws under the policy threshold and settles last). Play chips
-// exist only inside a match: both stacks start equal and are reset every match.
+// (nhà cái, draws under the policy threshold and settles last). Table credits
+// track the match; the local player's wagers use the shared Xu wallet.
+
+import { CASILO_BET_STEPS } from './casiloBetSteps'
 
 export type XiDachCard = { readonly rank: number; readonly suit: number }
 export type XiDachRole = 'player' | 'dealer'
@@ -27,7 +29,7 @@ export type XiDachPolicy = {
   ties: XiDachTieRule
 }
 
-export const XI_DACH_STAKES: readonly number[] = [5, 10, 20]
+export const XI_DACH_STAKES: readonly number[] = CASILO_BET_STEPS
 export const XI_DACH_START_CHIPS = 100
 export const XI_DACH_MAX_CARDS = 5
 export const XI_DACH_MIN_STAKE = Math.min(...XI_DACH_STAKES)
