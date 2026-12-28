@@ -141,7 +141,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let save = options.save, gone = false, paused = false
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; level: Level; show: Show } | null = null
-  let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
+  let place: Seen['place'] = 'between', replaying = false, told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
   const hit = [-9, -9]
   let seen: Seen | null = null, leaving = false, goTo: ActId | null = null
 
@@ -195,7 +195,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   }
   /** Tells the page only what is new. */
   function tell() {
-    const offered = place === 'ring' && nextAct() !== null, lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
+    const offered = (place === 'ring' || replaying) && nextAct() !== null, lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
     const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
     if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
@@ -267,8 +267,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
 
   /** The same act, on this level, behind the velvet. */
   function play(level: Level) {
+    replaying = true
     between()
-    const go = () => { if (!gone) stage.through('ring', () => { act!.level = level; begin(); act!.view.draw(act!.show, 0) }, () => { place = 'ring'; tell() }) }
+    const go = () => { if (!gone) stage.through('ring', () => { act!.level = level; begin(); act!.view.draw(act!.show, 0) }, () => { replaying = false; place = 'ring'; tell() }) }
     const early = act?.view.rewind?.()
     if (early) void early.then(go)
     else go()
@@ -369,7 +370,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       tell()
     },
     again() { if (place === 'ring' && act && over) play(1) },
-    next() { const id = nextAct(); if (place === 'ring' && id) { goTo = id; home() } },
+    next() { const id = nextAct(); if ((place === 'ring' || replaying) && id) { goTo = id; leaving = true; home() } },
     home,
     input(i) {
       if (i.kind === 'down') sound.unlock()

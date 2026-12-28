@@ -556,6 +556,25 @@ it('offers the next act once level 1 is passed, keeps it through levels 2 and 3,
   view.dispose()
 }, 60_000)
 
+it('keeps the next button through the velvet between levels and honours a tap there', async () => {
+  const { view, last } = await open({ levels: { juggling: 3, plates: 3 } })
+  await enter(view, 'chairs', last)
+  pass(view)
+  view.setSave({ levels: { juggling: 3, plates: 3, chairs: 1 } })
+  run(view, 1)
+  let between = false
+  for (let i = 0; i < 600 && view.show!.level === 1; i++) {
+    view.step(1 / 60)
+    if (last().place === 'between') { between = true; expect(last().next).toBe(true); break }
+  }
+  expect(between).toBe(true)
+  view.next()
+  await vi.waitFor(() => { run(view, 1); expect(last().act).toBe('rope') })
+  run(view, 5)
+  expect(last()).toMatchObject({ place: 'ring', act: 'rope', next: false })
+  view.dispose()
+}, 60_000)
+
 it('offers no next act in the grand show', async () => {
   const everything = { levels: Object.fromEntries(actIds.map((id) => [id, 3])) } as CircusSave
   const { view, last } = await open(everything)
