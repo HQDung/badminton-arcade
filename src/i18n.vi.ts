@@ -340,6 +340,7 @@ export const vi: Copy = {
     soundOff: 'Tắt tiếng',
     earned: (xu) => `Bạn nhận ${xu} Xu`,
     goOn: 'Diễn tiếp',
+    next: 'Tiếp',
     again: 'Diễn lại',
     failed: 'Rạp chưa mở được. Bạn thử lại nhé.',
   },
