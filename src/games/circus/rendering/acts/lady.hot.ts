@@ -18,6 +18,8 @@ export type LadyScene = {
   gold: Light
   aura: Light
   pillows: Mesh[]
+  /** Level 3: the storm clouds, and their glow. */ clouds: Mesh[]
+  storms: Light[]
   time: number
   y: number
   fellFrom: number
@@ -79,6 +81,16 @@ export function drawLady(s: LadyScene, show: Show<Lady>, seconds: number) {
       s.gold.glow(playing && Math.abs(act.y - one.y) < act.gap ? seen * 0.9 : 0)
     }
     if (one.gone === 1 && act.clock - one.at < seconds * 1.5) s.flash = 1
+  }
+  for (let i = 0; i < s.clouds.length; i++) {
+    const mesh = s.clouds[i], storm = s.storms[i], on = i < act.clouds.length && !won
+    if (!on) { mesh.setEnabled(false); storm.glow(0); continue }
+    const one = act.clouds[i], x = ladyX + (one.at - act.clock) * pace, seen = (fallen && !one.hit ? 1 - clamp(show.at * 2.5) : 1) * clamp((x + 1.9) / 0.6) * clamp((4 - x) / 0.8)
+    mesh.setEnabled(seen > 0.02)
+    mesh.position.set(x, low + one.y * rise + Math.sin(s.time * 2 + i) * 0.03, 0.55)
+    mesh.scaling.setAll(Math.max(0.01, seen) * (1 + 0.04 * Math.sin(s.time * 5 + i)))
+    storm.mesh.position.set(x, mesh.position.y, 0.3)
+    storm.glow(seen * (0.5 + 0.35 * Math.sin(s.time * 9 + i)))
   }
   if (!next || won) s.gold.glow(0)
   s.aura.mesh.position.set(ladyX, s.y, 0.1)

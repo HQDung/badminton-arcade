@@ -1,6 +1,6 @@
 // The drums of the panda, in every frame: golden notes come down on the two drums, and each skin flashes as it is struck. Nothing is made here.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { sides, type Drums } from '../../gameplay/drums'
+import { sides, turned, turnsAt, type Drums } from '../../gameplay/drums'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
@@ -11,7 +11,7 @@ import type { Beast } from './animal'
 export const half = 2.4, hitY = 2.05, high = 4.2
 /** The panda sits up high behind, to be seen over the player. */
 export const stool = 1.9
-export type DrumsScene = { stage: Stage; who: Performer; panda: Beast; drums: Mesh[]; skins: Light[]; rings: Light[]; lanes: Light[]; notes: Light[]; wrong: Light; time: number }
+export type DrumsScene = { stage: Stage; who: Performer; panda: Beast; drums: Mesh[]; skins: Light[]; rings: Light[]; lanes: Light[]; notes: Light[]; /** The notes in the colours of the two drums, and the red ones. */ own: Light[][]; reds: Light[]; crosses: Light[]; wrong: Light; time: number }
 const ready: Pose = { arm: [0.8, -0.2, 0.55], foot: [0.14, 0, 0], head: [0, 0] }
 const cheer: Pose = { arm: [0.5, 0.95, 0.1], foot: [0.12, 0, 0], head: [0, -0.15] }
 const oh: Pose = { arm: [0.35, 0.8, 0.45], foot: [0.14, 0, 0], head: [0.2, 0.15] }
@@ -42,17 +42,34 @@ export function drawDrums(s: DrumsScene, show: Show<Drums>, seconds: number) {
     s.rings[i].mesh.scaling.setAll(1 + bang * 0.25)
     s.rings[i].glow(playing ? 0.75 + bang * 0.25 : 0.2)
     s.lanes[i].mesh.position.set(x, hitY, 0.6)
-    s.lanes[i].glow(playing ? 0.14 : 0)
+    s.lanes[i].glow(playing && act.way !== 2 ? 0.14 : 0)
   }
-  let n = 0
+  let n = 0, a = 0, b = 0, bad = 0
   for (let i = 0; i < act.notes.length && n < s.notes.length; i++) {
     const note = act.notes[i], away = (note.at - act.clock) / act.fall
     if (note.hit >= 0 || away > 1 || !playing) continue
-    const light = s.notes[n++]
-    light.mesh.position.set(sides[note.side] * half, hitY + away * (high), 1)
+    const home = sides[note.side] * half
+    if (act.way === 2) {
+      // From the other side of the ring, low over the other drum and up, then down onto its own.
+      const light = note.side ? s.own[1][b < 7 ? b++ : 7] : s.own[0][a < 7 ? a++ : 7]
+      light.mesh.position.set(home - Math.sign(home) * away * 4.3, hitY + Math.sin(Math.min(1, away) * Math.PI) * 1.5, 1)
+      light.glow(clamp((1 - away) * 6))
+      continue
+    }
+    if (note.red) {
+      if (bad >= s.reds.length) continue
+      s.reds[bad].mesh.position.set(home, hitY + away * high, 1); s.crosses[bad].mesh.position.set(home, hitY + away * high, 1.02)
+      s.reds[bad].glow(1); s.crosses[bad++].glow(1)
+      continue
+    }
+    const light = s.notes[n++], t = clamp((turnsAt - away) / (turnsAt - turned)), k = t * t * (3 - 2 * t)
+    light.mesh.position.set(note.over ? -home + 2 * home * k : home, hitY + away * high, 1)
     light.glow(1)
   }
   for (; n < s.notes.length; n++) s.notes[n].glow(0)
+  for (; a < 8; a++) s.own[0][a].glow(0)
+  for (; b < 8; b++) s.own[1][b].glow(0)
+  for (; bad < s.reds.length; bad++) { s.reds[bad].glow(0); s.crosses[bad].glow(0) }
   const missed = act.clock - act.missedAt
   s.wrong.mesh.position.set(0, hitY, 0.3)
   s.wrong.glow(playing ? clamp(1 - missed * 2) * 0.7 : 0)

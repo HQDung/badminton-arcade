@@ -1,10 +1,12 @@
 import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { coral, gold, lathe } from '../../../../circusShapes'
 import { pebble } from '../../../../itemShapes'
 import type { Elephant } from '../../gameplay/elephant'
 import type { Show } from '../../gameplay/show'
 import { makeBeast } from './animal'
 import { patch } from './bands'
+import { makeDove } from './doves'
 import { arcPieces, drawElephant, drops, fireY, half, links, middle, torchSize, torchZ, type ElephantScene } from './elephant.hot'
 import { actRoot, dressed, layShape, type ActView, type Backstage } from './view'
 
@@ -31,7 +33,11 @@ export async function makeElephant(back: Backstage): Promise<ActView> {
   water.mesh.alwaysSelectAsActiveMesh = true
   const drop = stage.geometry.item('drop', [pebble('#bfeeff', 0, 0, 0, 0.1, 0.13, 0.1)], 0, 0, 0, white)
   drop.parent = root
+  // A stool with a round red cushion for each dove.
+  const stool = stage.geometry.item('stool', [lathe(gold, [[0, 0.5], [0.05, 0.5], [0.045, 0.1], [0.2, 0.03], [0.21, 0], [0, 0]], 0, 0, 0, 20), lathe(coral, [[0, 0.6], [0.13, 0.595], [0.19, 0.56], [0.2, 0.53], [0.17, 0.49], [0, 0.49]], 0, 0, 0, 26)], 0, 0, 0, white)
+  stool.parent = root
   const s: ElephantScene = {
+    doves: Array.from({ length: 4 }, () => makeDove(back, root, 1.25)), stools: Array.from({ length: 4 }, (_, i) => i ? stool.clone('stool', root) : stool),
     stage, who, beast, trunk, stands: torches, flames, papers, halos: torches.map(() => glow('#ff9a3c', 0.75, 0.2)), reds: torches.map(() => glow('#ff3b2a', 0.85, 0.3)),
     water, waterAt: new Float32Array((arcPieces + 1) * 12), splash: glow('#a8ecff', 0.4, 0.3), drops: Array.from({ length: drops }, (_, i) => { const mesh = i ? drop.clone('drop', root) : drop; return mesh }),
     heat: new Float32Array(4), time: 0, lift: 0, flow: 0,

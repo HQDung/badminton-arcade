@@ -14,6 +14,10 @@ export type PenguinsScene = {
   who: Performer
   birds: Beast[]
   cloth: Mesh
+  /** Level 2: the other tower and the other pool. */ tower: Mesh
+  tower2: Mesh
+  pool: Mesh
+  pool2: Mesh
   spot: Light
   gold: Light
   splash: Light
@@ -48,7 +52,11 @@ export function drawPenguins(s: PenguinsScene, show: Show<Penguins>, seconds: nu
   s.cloth.setEnabled(!won)
 
   // --- the penguins ---
-  let waiting = 0
+  let waiting = 0, waiting2 = 0
+  // With two of each, the towers stand behind and the pools before them.
+  const both = act.way === 2, back = both ? -1.05 : 0, front = both ? 0.45 : 0
+  s.tower.position.z = back; s.tower2.position.z = back; s.pool.position.z = front; s.pool2.position.z = front
+  s.tower2.setEnabled(both); s.pool2.setEnabled(both)
   s.splashed += seconds
   for (let i = 0; i < s.birds.length; i++) {
     const bird = s.birds[i], { root } = bird, one = act.birds[i], there = won || i < act.birds.length
@@ -62,33 +70,33 @@ export function drawPenguins(s: PenguinsScene, show: Show<Penguins>, seconds: nu
       root.scaling.setAll(small)
       continue
     }
-    const since = act.clock - one.from, k = (since - one.bounced * act.hop) / act.hop
-    root.rotation.set(0, 0.35, 0)
+    const since = act.clock - one.from, began = one.bounced ? one.lands[one.bounced - 1] : one.from, long = one.lands[one.bounced] - began, k = (act.clock - began) / long, { side } = one
+    root.rotation.set(0, 0.35 * side, 0)
     let sx = small, sy = small
     if (since < 0) {
       // In a line on the tower, wings half up.
-      root.position.set(towerX - waiting * 0.4, towerY + Math.abs(Math.sin(s.time * 5 + i)) * 0.04, -waiting * 0.1)
+      const line = side > 0 ? waiting++ : waiting2++
+      root.position.set((towerX - line * 0.4) * side, towerY + Math.abs(Math.sin(s.time * 5 + i)) * 0.04, back - line * 0.1)
       root.rotation.z = Math.sin(s.time * 5 + i) * 0.07
-      waiting++
     } else if (one.home) root.setEnabled(false)
     else if (fallen && act.lost === i) {
       // Onto its belly, and away over the sand like a sledge.
-      const from = act.spots[Math.min(2, one.bounced)] * half, down = clamp(show.at / 0.28), slide = 1 - Math.exp(-Math.max(0, show.at - 0.28) * 2.2)
+      const from = one.spots[Math.min(2, one.bounced)] * half, down = clamp(show.at / 0.28), slide = 1 - Math.exp(-Math.max(0, show.at - 0.28) * 2.2)
       root.position.set(from + slide * 1.1, clothY + (0.26 - clothY) * down * down, 0.55 * down)
       root.rotation.set(0, Math.PI / 2 - 0.55 * down - slide * 5.2, 0)
       root.rotation.x = Math.PI / 2 * down
     } else {
-      const from = one.bounced ? act.spots[one.bounced - 1] * half : towerX, y0 = one.bounced ? clothY : towerY, to = one.bounced < 3 ? act.spots[one.bounced] * half : poolX, y1 = one.bounced < 3 ? clothY : poolY, t = clamp(k)
-      root.position.set(from + (to - from) * t, y0 + (y1 - y0) * t + 4 * (one.bounced ? high : 1.1) * t * (1 - t), 0)
+      const from = one.bounced ? one.spots[one.bounced - 1] * half : towerX * side, y0 = one.bounced ? clothY : towerY, to = one.bounced < 3 ? one.spots[one.bounced] * half : poolX * side, y1 = one.bounced < 3 ? clothY : poolY, t = clamp(k)
+      root.position.set(from + (to - from) * t, y0 + (y1 - y0) * t + 4 * (one.bounced ? high * Math.min(1.5, (long / act.hop) ** 2) : 1.1) * t * (1 - t), one.bounced === 0 ? back * (1 - t) : one.bounced === 3 ? front * t : 0)
       // A roll at the top of every bounce, head first into the water at the end.
-      root.rotation.z = one.bounced === 3 ? -Math.PI * clamp(t * 1.5) : one.bounced ? -Math.PI * 2 * clamp((t - 0.2) / 0.6) : 0
+      root.rotation.z = (one.bounced === 3 ? -Math.PI * clamp(t * 1.5) : one.bounced ? -Math.PI * 2 * clamp((t - 0.2) / 0.6) : 0) * side
       const squash = one.bounced ? Math.max(0, 1 - t * 9) : 0
       sx = small * (1 + squash * 0.25); sy = small * (1 - squash * 0.3)
       // It turns about its middle, not about its feet.
       const turn = root.rotation.z
       root.position.x += Math.sin(turn) * 0.55
       root.position.y += (1 - Math.cos(turn)) * 0.55
-      if (one.bounced === 3 && t > 0.96) s.splashed = 0
+      if (one.bounced === 3 && t > 0.96) { s.splashed = 0; s.splash.mesh.position.x = poolX * side }
     }
     root.scaling.set(sx, sy, small)
     bird.one.rotation.x = bird.two.rotation.x = 0

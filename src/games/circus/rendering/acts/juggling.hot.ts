@@ -2,7 +2,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Juggling, Thing } from '../../gameplay/juggling'
-import type { Part, Show } from '../../gameplay/show'
+import type { Level, Part, Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
 import type { Stage } from '../stage'
@@ -19,6 +19,7 @@ export type JugglingScene = {
   was: 'play' | 'fall' | 'won'
   /** From the soles to the top of the hat. */ headTop: number
   part: Part
+  way: Level
   /** Where everything was when a new part began, and how far it has come since: nothing jumps through the air. */ old: Float32Array
   blend: number
   hatUp: number
@@ -33,6 +34,8 @@ const shrug: Pose = { arm: [0.95, -0.1, 0.45], foot: [0.1, 0, 0], head: [0.25, 0
 const cheer: Pose = { arm: [0.92, 0.55, 0.3], foot: [0.12, 0, 0], head: [0, 0.12] }
 /** Where a thing meets the hand, and where it leaves it, further in. */
 const outer = 0.56, inner = 0.34, handHeight = 1.32
+/** The wings the things of level 2 go into and come out of, and where those of level 3 meet the floor. */
+const wing = 4.4, wingHeight = 0.28, bounceAt = 0.5, bounceZ = 1.05, ground = 0.13
 const hand = new Vector3()
 
 function reach(act: Juggling, side: -1 | 1, out: [number, number, number]) {
@@ -46,6 +49,29 @@ function reach(act: Juggling, side: -1 | 1, out: [number, number, number]) {
 /** The path through the air, and on past the hand if nobody takes it. */
 function fly(s: JugglingScene, b: Thing, clock: number, breath: boolean, k: number) {
   const long = b.down - b.up, t = Math.max(0, clock - b.up) / long, high = breath ? 2.4 + 1.3 * long : 1.28 * long
+  const way = s.way, there = b.hand * outer, out = b.from === 0 ? 0 : b.from * inner
+  if (way === 2) {
+    // Away to one side, and flat in from the side it is to be caught on.
+    const back = t >= 0.4 || b.from === 0, u = b.from === 0 ? t : back ? (t - 0.4) / 0.6 : t / 0.4, span = b.from === 0 ? 1 : back ? 0.6 : 0.4
+    const x0 = back ? b.hand * wing : out, x1 = back ? there : b.from * wing
+    s.place[k] = x0 + (x1 - x0) * u
+    s.place[k + 1] = s.floor + handHeight + 4 * wingHeight * u * (1 - u) + (back ? 0 : u * 0.2)
+    s.place[k + 2] = 0.52
+    s.speed[k] = (x1 - x0) / (long * span); s.speed[k + 1] = 0; s.speed[k + 2] = 0
+    return
+  }
+  if (way === 3) {
+    // Down to the sand before the tub, and up from it to one hand or the other.
+    const up = t >= bounceAt, u = up ? (t - bounceAt) / (1 - bounceAt) : t / bounceAt, top = s.floor + handHeight
+    const start = b.from === 0 ? -b.hand * wing : out
+    s.place[k] = up ? there * u : start * (1 - u)
+    // Slows down on its way up and gathers speed on its way down, as things do.
+    s.place[k + 1] = up ? ground + (top - ground) * (1 - (1 - u) * (1 - u)) : top - (top - ground) * u * u
+    s.place[k + 2] = 0.52 + (bounceZ - 0.52) * (up ? 1 - u : u)
+    s.speed[k] = 0; s.speed[k + 1] = -1; s.speed[k + 2] = 0
+    if (up && u > 1) s.place[k + 1] = top - (u - 1) * (u - 1) * (top - ground)
+    return
+  }
   const from = b.from === 0 ? b.hand * 4.4 : b.from * inner, start = b.from === 0 ? 0.6 : 0
   s.place[k] = from + (b.hand * outer - from) * t
   s.place[k + 1] = s.floor + handHeight + start * (1 - t) + 4 * high * t * (1 - t)
@@ -56,7 +82,7 @@ function fly(s: JugglingScene, b: Thing, clock: number, breath: boolean, k: numb
 }
 
 function tumble(s: JugglingScene, k: number, seconds: number, lost: boolean) {
-  const { place, speed } = s, ground = 0.13
+  const { place, speed } = s
   speed[k + 1] -= 9.5 * seconds
   place[k] += speed[k] * seconds
   place[k + 1] += speed[k + 1] * seconds
@@ -77,6 +103,7 @@ export function drawJuggling(s: JugglingScene, show: Show<Juggling>, seconds: nu
   const { act } = show, { who, stage, place } = s, breath = show.part === 'breath'
   s.time += seconds
   s.spin += seconds
+  s.way = act.way
   if (show.phase === 'play' && (show.part !== s.part || s.was !== 'play')) { s.part = show.part; s.old.set(place); s.blend = 0 }
   s.blend = Math.min(1, s.blend + seconds / 0.5)
   const come = s.blend * s.blend * (3 - 2 * s.blend)
@@ -143,7 +170,8 @@ export function drawJuggling(s: JugglingScene, show: Show<Juggling>, seconds: nu
       }
       mesh.rotation.set(s.spin * (2.6 + i * 0.4), i, s.spin * 1.7)
       // Out of the dark above, and into the light.
-      if (breath && show.phase === 'play') size *= Math.min(1, Math.max(0.001, (6.6 - place[k + 1]) * 0.8))
+      if (act.way === 2 && show.phase === 'play') size *= Math.min(1, Math.max(0.001, (wing - Math.abs(place[k])) * 1.4))
+      else if (act.way === 1 && breath && show.phase === 'play') size *= Math.min(1, Math.max(0.001, (6.6 - place[k + 1]) * 0.8))
     }
     mesh.position.set(place[k], place[k + 1], place[k + 2])
     mesh.scaling.setAll(size)

@@ -97,7 +97,7 @@ describe('the penguins on the trampoline', () => {
     const act = createPenguins(2)
     for (const [part, bulbs] of parts) {
       act.begin(part, 1, bulbs)
-      const all = act.birds.flatMap(({ from }) => [1, 2, 3].map((k) => ({ at: from + k * act.hop, x: act.spots[k - 1] }))).sort((a, b) => a.at - b.at)
+      const all = act.birds.flatMap(({ lands, spots }) => [0, 1, 2].map((k) => ({ at: lands[k], x: spots[k] }))).sort((a, b) => a.at - b.at)
       all.forEach(({ at, x }, i) => { if (i) expect((at - all[i - 1].at) / Math.max(0.3, Math.abs(x - all[i - 1].x))).toBeGreaterThan(0.5) })
     }
     expect(parts.map(([part, bulbs]) => { act.begin(part, 1, bulbs); return act.birds.length })).toEqual([1, 2, 2, 4])
