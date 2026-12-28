@@ -100,6 +100,9 @@ import {
   type RacePrefs,
   type RaceRecordSummary,
 } from './games/wheelchair-race'
+import { RaceMultiplayerPanel, type RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
+import { claimRaceResult } from './games/wheelchair-race/gameplay/onlineRaceReward'
+import type { OnlineRaceRound } from './games/wheelchair-race/gameplay/onlineRaceRound'
 import type { RaceResult } from './city'
 import { parkPlan, cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { gateArrival, type GateSpot } from './gateLayout'
@@ -488,6 +491,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
   const [raceEntryOpen, setRaceEntryOpen] = useState(false)
+  const [raceParkLobby, setRaceParkLobby] = useState<import('./ParkSession').RaceParkLobby>()
+  const [raceRoom, setRaceRoom] = useState<{ invite?: RaceInvite } | null>(null)
+  const onlineRace = useRef<OnlineRaceRound | null>(null)
+  const recentRaceResults = useRef(new Set<string>())
   const [raceMode, setRaceMode] = useState<RaceMode>('quick')
   const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => loadRacePrefs(readSetting))
   const [raceProgress, setRaceProgress] = useState(() => loadRaceProgress(readSetting))
@@ -562,7 +569,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     raceRunning,
     racePaused: gameMenuOpen && inRace,
     raceResult: raceCard && raceResult !== null,
-    raceEntry: raceEntryOpen,
+    raceEntry: raceEntryOpen || (!!raceRoom && !raceRunning),
     // First-run welcome: only while simply standing in town — never over a
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
@@ -1311,7 +1318,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function startGrandPrix(overrideMode?: RaceMode, overrideCup?: CupStandings, opts?: { skipIntro?: boolean }) {
-    if (raceRunning) return
+    if (raceRunning || raceRoom) return
     const activeMode = overrideMode ?? raceMode
     const activeCup = activeMode === 'cup'
       ? (overrideCup ?? (cupStandings && cupStandings.raceIndex < 3 ? cupStandings : createCupStandings(6)))
@@ -1495,7 +1502,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [raceRunning])
 
   useEffect(() => {
-    if (!raceRunning) return
+    if (!raceRunning || raceRoom) return
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
@@ -1525,7 +1532,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       window.removeEventListener('keyup', onUp)
       resetRaceStick()
     }
-  }, [raceRunning])
+  }, [raceRunning, raceRoom])
 
   function advanceCity(step: QuestStepId, options?: { silent?: boolean }): GtaStingerInput | null {
     const current = cityQuestRef.current
@@ -1804,8 +1811,56 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     } else closeCourtMenu(true)
   }
 
-  async function joinParkMatch(code: string, ticket: string) {
-    if (phase !== 'walking' || inRace || pvpRef.current.active) return false
+  function openRaceRoom(invite?: RaceInvite) {
+    if (trip) cancelTravel()
+    releaseLobbyLook()
+    controller.current?.clearLobbyKeys()
+    controller.current?.setLobbyMove(0, 0)
+    setRaceEntryOpen(false)
+    setRadarExpanded(false)
+    setRaceRoom({ invite })
+  }
+
+  function claimOnlineRaceReward(id: string, xu: number) {
+    if (!claimRaceResult(id, xu, recentRaceResults.current, key => !!readSetting(key), key => saveSetting(key, '1'))) return
+    earnXu(xu)
+    tellPlayed()
+    advanceCity('race')
+    awardStamp('race')
+  }
+
+  function syncOnlineRace(round: OnlineRaceRound | null) {
+    if (!round) {
+      if (!onlineRace.current) return
+      onlineRace.current = null
+      controller.current?.clearLobbyKeys()
+      resetRaceStick()
+      controller.current?.quitWheelchairRace()
+      setRaceRunning(false)
+      return
+    }
+    const game = controller.current
+    if (!game) { setRaceRoom(null); return }
+    onlineRace.current = round
+    game.unlockAudio()
+    game.clearLobbyKeys()
+    resetRaceStick()
+    setRaceRunning(true)
+    void game.startWheelchairRace({ online: round })
+      .finally(() => {
+        if (onlineRace.current !== round) return
+        onlineRace.current = null
+        setRaceRunning(false)
+        setRaceRoom(null)
+      }).catch(() => {})
+  }
+
+  async function joinParkMatch(code: string, ticket: string, activity?: "badminton" | "race") {
+    if (phase !== 'walking' || inRace || raceRoom || pvpRef.current.active) return false
+    if (activity === 'race') {
+      openRaceRoom({ code, ticket })
+      return true
+    }
     try {
       pvpClientRef.current?.disconnect()
       pvpClientRef.current = null
@@ -2837,8 +2892,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {parkMounted && (
           <LazyChunk load={loadParkSession} text={text}>
             {(ParkSession) => <ParkSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={handleClubSheet} parkAvailable={walking && !inRace && !pvp.active && !studioOpen && !casiloOpen}
-              onParkMatch={joinParkMatch} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere} muted={muted} musicRequest={musicRequest} />}
+              onSheet={handleClubSheet} parkAvailable={walking && !inRace && !raceRoom && !pvp.active && !studioOpen && !casiloOpen}
+              onParkMatch={joinParkMatch} onRaceLobby={raceRoom ? setRaceParkLobby : undefined} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere} muted={muted} musicRequest={musicRequest} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
@@ -2939,8 +2994,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <div className="lobby" onClickCapture={(event) => {
             if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
           }}>
-            {!desktop && chrome.joystick && <div
+            {chrome.joystick && (!desktop || (chrome.racing && raceRoom)) && <div
               className="virtual-joystick"
+              data-compact-only={desktop || undefined}
               data-active={joystickKnob.active}
               data-race={raceRunning ? 'true' : undefined}
               aria-hidden="true"
@@ -3031,7 +3087,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             />}
           </LazyChunk>
         )}
-        {chrome.racing && (
+        {chrome.racing && !raceRoom && (
           <>
             {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
               <div className="race-countdown" role="status" aria-live="assertive">
@@ -3064,7 +3120,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </LazyChunk>
           </>
         )}
-        {chrome.overlay === 'raceEntry' && (
+        {raceRoom && <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
+          onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
+        {chrome.overlay === 'raceEntry' && raceEntryOpen && (
           <LazyChunk load={loadRaceEntrySheet} text={text} onDismiss={() => setRaceEntryOpen(false)}>
             {(RaceEntry) => {
               const entryConfigKey = raceConfigKey({
@@ -3092,6 +3150,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               onPrefsChange={updateRacePrefs}
               onBuyOrEquipPart={handleBuyOrEquipPart}
               onStart={() => startGrandPrix()}
+              onMultiplayer={import.meta.env.MODE !== 'youtube' ? () => openRaceRoom() : undefined}
               onClose={() => setRaceEntryOpen(false)}
             />
             }}

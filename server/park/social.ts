@@ -11,7 +11,16 @@ export type SocialPeer = { player: ClubPlayerSnapshot; park?: ParkMember; notify
 export class ParkSocial {
   private readonly invites = new Invitations()
   private writes: Promise<unknown> = Promise.resolve()
-  constructor(readonly store: ParkStore, private readonly activity: ActivityAdapter) {}
+  readonly store: ParkStore
+  private readonly activities: Partial<Record<Invitation['activity'], ActivityAdapter>>
+  private readonly canInviteToRace?: (code: string, host: string, guest: string) => boolean
+
+  constructor(store: ParkStore, activities: Partial<Record<Invitation['activity'], ActivityAdapter>>,
+    canInviteToRace?: (code: string, host: string, guest: string) => boolean) {
+    this.store = store
+    this.activities = activities
+    this.canInviteToRace = canInviteToRace
+  }
 
   async identify(access: ParkAccess): Promise<ParkMember | undefined> {
     const profile = await this.store.identify(access.token)
@@ -53,28 +62,40 @@ export class ParkSocial {
     identity.nextAction = now + 1200
     const answer = message.type === 'park_reply' ? this.invites.answer(message.invite, self.player.playerId) : undefined
     const other = peers.find(peer => peer.player.playerId === (message.type === 'park_action' ? message.target : answer?.from))
-    if (!other?.park || !other.online || other === self || blocked(identity.links, other.park.profile)) return notify('failed')
+    if (!other?.park || !other.online || other === self || blocked(identity.links, other.park.profile) || blocked(other.park.links, identity.profile)) return notify('failed')
     if (message.type === 'park_reply') {
       if (!message.accept) {
         other.notify({ type: 'park_event', kind: 'declined', invite: answer?.id })
         return
       }
-      if (identity.busy || other.park.busy) return notify('busy')
-      const seats = this.activity()
+      if (identity.busy || (other.park.busy && !answer?.room)) return notify('busy')
+      if (!answer || (answer.room &&
+        relationship(identity.links, identity.profile, other.park.profile) !== 'friends')) return notify('failed')
+      const seats = this.activities[answer.activity]?.({ host: other.park.profile, guest: identity.profile, room: answer.room })
+      if (!seats) {
+        other.notify({ type: 'park_event', kind: 'failed', invite: answer.id })
+        return notify('failed')
+      }
       identity.busy = other.park.busy = true
-      other.notify({ type: 'park_event', kind: 'match', code: seats.code, ticket: seats.host })
-      self.notify({ type: 'park_event', kind: 'match', code: seats.code, ticket: seats.guest })
+      other.notify(seats.host ? { type: 'park_event', kind: 'match', activity: answer.activity, code: seats.code, ticket: seats.host }
+        : { type: 'park_event', kind: 'accepted', invite: answer.id })
+      self.notify({ type: 'park_event', kind: 'match', activity: answer.activity, code: seats.code, ticket: seats.guest })
       return
     }
     const { action } = message
-    if (Math.hypot(self.player.x - other.player.x, self.player.z - other.player.z) > 5) return notify('failed')
+    const room = action === 'invite' ? message.room : undefined
+    if (room && relationship(identity.links, identity.profile, other.park.profile) !== 'friends') return notify('failed')
+    if (!room && Math.hypot(self.player.x - other.player.x, self.player.z - other.player.z) > 5) return notify('failed')
     if (action === 'invite') {
-      if (identity.busy || other.park.busy) return notify('busy')
-      const request = this.invites.offer(self.player.playerId, other.player.playerId)
+      if ((!room && identity.busy) || other.park.busy) return notify('busy')
+      const activity = message.activity ?? 'badminton'
+      if (!this.activities[activity] || (room && !this.canInviteToRace?.(room, identity.profile, other.park.profile)))
+        return notify('failed')
+      const request = this.invites.offer(self.player.playerId, other.player.playerId, activity, room)
       if (!request) return notify('busy')
-      other.notify({ type: 'park_event', kind: 'invite', invite: request.id, player: self.player.name })
+      other.notify({ type: 'park_event', kind: 'invite', activity, invite: request.id, player: self.player.name })
       setTimeout(() => this.endInvites(this.invites.expire(request.id), peers, 'expired'), PARK_INVITE_MS + 1)
-      self.notify({ type: 'park_event', kind: 'invite', invite: request.id })
+      self.notify({ type: 'park_event', kind: 'invite', activity, invite: request.id })
       return
     }
     if (action !== 'wave') {

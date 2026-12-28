@@ -1,3 +1,5 @@
+import { RaceRoomEngine } from './raceRoom.ts'
+import { raceRoomPath } from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
 import { serveParkCloud } from './park/cloudBridge.ts'
 import { parkPersistence } from './park/persistence.ts'
 import type { D1Database } from '../worker/fishingCloud.ts'
@@ -40,7 +42,8 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
   const host = options.host ?? '0.0.0.0'
   const engine = new PvpRoomEngine(options)
   const storage = options.parkStore ?? (options.parkDatabase && parkPersistence(options.parkDatabase))
-  const park = storage && new ClubRoomEngine(new ParkSocial(storage, () => engine.reserveParkMatch()))
+  const race = new RaceRoomEngine(storage || undefined)
+  const park = storage && new ClubRoomEngine(new ParkSocial(storage, { badminton: () => engine.reserveParkMatch(), race: profiles => race.reserveParkMatch(profiles) }, (code, host, guest) => race.canInvite(code, host, guest)))
   const casilo = new CasiloRoomEngine(options.casilo)
 
   const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -70,7 +73,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
     const path = request.url?.split('?')[0]
     if (path === '/ws/club') { socket.close(1008, 'Unsupported route'); return }
     if (path === '/ws/park' && !park) { socket.close(1013, 'Park storage unavailable'); return }
-    const rooms = path === '/ws/park' ? park! : path === '/ws/casilo' ? casilo : engine
+    const rooms = path === '/ws/park' ? park! : path === '/ws/casilo' ? casilo : path === raceRoomPath ? race : engine
     const wrapped = wrapWsSocket(socket)
     socket.on('error', () => socket.terminate())
     socket.on('message', (raw) => {
@@ -102,6 +105,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
     close: async () => {
       engine.dispose()
       park?.dispose()
+      race.dispose()
       casilo.dispose()
       for (const client of wss.clients) {
         client.terminate()

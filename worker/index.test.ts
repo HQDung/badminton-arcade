@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import worker, { PvpLobbyDO } from './index'
 
-it('forwards every upgrade to the lobby and dispatches park, PvP and Casilô separately', async () => {
+it('forwards every upgrade to the lobby and dispatches park, PvP, Casilô and race separately', async () => {
   const fakeDb = {
     prepare: () => ({
       bind: () => ({ first: async () => null, all: async () => ({ results: [] }), run: async () => ({}) }),
@@ -31,18 +31,21 @@ it('forwards every upgrade to the lobby and dispatches park, PvP and Casilô sep
     constructor(_: unknown, init: ResponseInit) { this.status = init.status! }
   })
   try {
-    for (const path of ['/ws/park', '/ws', '/ws/casilo']) {
+    for (const path of ['/ws/park', '/ws', '/ws/casilo', '/ws/race']) {
       const response = await worker.fetch(new Request(`https://example.test${path}`, {
         headers: { Upgrade: 'websocket' },
       }), env)
       expect(response.status).toBe(101)
     }
-    const [park, pvp, casilo] = sockets
+    const [park, pvp, casilo, race] = sockets
     park.dispatchEvent(new MessageEvent('message', {
       data: JSON.stringify({ type: 'park_enter', name: 'Alex', park: { token: 'a'.repeat(64), meet: false } }),
     }))
     pvp.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'create_room' }) }))
     casilo.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ v: 1, type: 'casilo_create', game: 'xi-dach' }) }))
+    race.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'race_create', token: 'a'.repeat(64) }) }))
+    await vi.waitFor(() => expect(race.send).toHaveBeenCalled())
+    expect(JSON.parse(race.send.mock.calls[0][0])).toEqual({ type: 'race_error', code: 'unauthorized' })
     await vi.waitFor(() => expect(park.send).toHaveBeenCalled())
     expect(JSON.parse(park.send.mock.calls[0][0]).type).toBe('club_error')
     expect(JSON.parse(pvp.send.mock.calls[0][0]).type).toBe('room_created')
@@ -53,5 +56,6 @@ it('forwards every upgrade to the lobby and dispatches park, PvP and Casilô sep
     lobby['parkEngine']?.dispose()
     lobby['engine'].dispose()
     lobby['casiloEngine'].dispose()
+    lobby['raceEngine'].dispose()
   }
 })

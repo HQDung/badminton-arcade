@@ -162,6 +162,10 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   transition: opacity 120ms ease, border-color 120ms ease;
   z-index: 2;
 }
+/* A phone-sized online race can report a mouse as its primary input. */
+@media (width > 600px) {
+  .virtual-joystick[data-compact-only="true"] { display: none; }
+}
 .virtual-joystick[data-active="true"] {
   opacity: 1;
   border-color: #ffdc79e6;
@@ -278,6 +282,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   gap: 6px;
   pointer-events: none;
 }
+.online-race-hud { width: max-content; max-width: calc(100% - 20px); }
+.online-race-hud .race-hudbar { flex-wrap: wrap; }
+.online-race-item { pointer-events: auto; min-height: 44px; }
 .race-hudbar {
   display: flex;
   align-items: center;
