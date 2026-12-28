@@ -107,7 +107,7 @@ export const players: Record<string, Pair> = {
     send(x, 'key', y); last = act.clock
   } }),
   monkey: one(() => createMonkey(1), () => { const due = every(0.3); return (act, send) => { const ring = act.rings.find((r) => !r.passed); if (ring && jumpNow(act) && (ring.tier === 2 || ring.at - act.clock < 0.42) && due(act.clock)) send(0) } }),
-  elephant: one(() => createElephant(1), () => { let wet: unknown = null; return (act, send) => { const fire = act.on >= 0 ? act.fires[act.on] : act.fires.filter((f) => f.heat > 0).sort((a, b) => a.left - b.left)[0]; 
+  elephant: one(() => createElephant(1), () => { let wet: unknown = null; return (act, send) => { const fire = act.on >= 0 ? act.fires[act.on] : act.fires.filter((f) => f.heat > 0).sort((a, b) => a.left - b.left)[0];
     if (act.way !== 3) { if (fire) send(fire.x, 'move'); return }
     // One torch, and off the glass before the next.
     const burns = fire && fire.heat > 0 && act.calm < 0 ? fire : null
