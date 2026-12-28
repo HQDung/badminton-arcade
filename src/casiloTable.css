@@ -1,18 +1,20 @@
+/* Casilô's shared full-screen sheet. The scene stays softly visible behind
+   plum glass; controls and type sit directly on it, without decorative cards. */
 .sheet.casilo-sheet {
-  --m-tint: linear-gradient(rgba(74, 42, 99, 0.76), rgba(91, 47, 94, 0.74) 45%, rgba(47, 33, 69, 0.87));
-  --m-soft: blur(14px) saturate(1.1);
-  --m-fill: rgba(255, 255, 255, 0.16);
-  --m-press: rgba(255, 255, 255, 0.26);
-  --m-ink-2: rgba(255, 255, 255, 0.84);
-  --m-gold: #ffd45c;
-  --m-go: #f2583c;
-  --w-navy: #1d2b4a;
-  --w-disc: rgba(29, 43, 74, 0.5);
-  --w-gold: #ffd45c;
-  --w-mint: #6ff0b0;
-  --w-sky: #8fd0ff;
-  --w-ink-shadow: 0 1px 1px rgba(26, 31, 68, 0.75), 0 2px 7px rgba(26, 31, 68, 0.6);
-  --w-font: "Baloo 2", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --m-tint: linear-gradient(145deg, rgba(53, 36, 68, .94), rgba(34, 30, 51, .97));
+  --m-soft: blur(18px) saturate(1.05);
+  --m-fill: rgba(255, 255, 255, .09);
+  --m-press: rgba(255, 255, 255, .18);
+  --m-ink-2: rgba(255, 255, 255, .74);
+  --m-gold: #ffd77a;
+  --m-go: #f26b52;
+  --w-navy: #25243a;
+  --w-disc: rgba(24, 28, 44, .72);
+  --w-gold: #ffd77a;
+  --w-mint: #83e5bd;
+  --w-sky: #9bdcff;
+  --w-ink-shadow: 0 1px 2px rgba(17, 16, 32, .65);
+  --w-font: "Baloo 2", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -29,7 +31,7 @@
   box-shadow: none;
   color: #fff;
   font: 600 17px/1.35 var(--w-font);
-  animation: casilo-popup-in 200ms ease-out;
+  animation: casilo-popup-in 220ms ease-out;
   color-scheme: dark;
 }
 @keyframes casilo-popup-in { from { opacity: 0; } }
@@ -37,21 +39,60 @@
 .sheet.casilo-sheet[open] { display: flex; flex-direction: column; }
 .sheet.casilo-sheet .sheet-frame {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
   flex: 1;
+  flex-direction: column;
   width: min(100%, 480px);
+  min-height: 0;
   margin: 0 auto;
-  padding: max(calc(env(safe-area-inset-top, 0px) + 8px), min(56px, 6.6dvh)) 0 max(calc(env(safe-area-inset-bottom, 0px) + 8px), min(32px, 3.8dvh));
+  padding: max(calc(env(safe-area-inset-top, 0px) + 8px), min(48px, 6dvh)) 0 max(calc(env(safe-area-inset-bottom, 0px) + 8px), min(28px, 3.5dvh));
 }
 .sheet.casilo-sheet .sheet-grip { display: none; }
-.sheet.casilo-sheet .sheet-top { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 0 16px 0 24px; border: 0; background: none; flex: none; }
-.sheet.casilo-sheet .sheet-name { flex: 1; min-width: 0; margin: 0; color: #fff; font: 800 34px/1 var(--w-font); letter-spacing: 0; text-transform: none; text-wrap: balance; }
-.sheet.casilo-sheet .sheet-badge { display: flex; align-items: center; gap: 6px; flex: none; }
-.sheet.casilo-sheet .sheet-x { display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; }
-.sheet.casilo-sheet .sheet-x:active { background: var(--m-press); }
-.sheet.casilo-sheet .sheet-x .ui-icon { width: 28px; height: 28px; }
-.sheet.casilo-sheet .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px; scrollbar-width: none; }
+.sheet.casilo-sheet .sheet-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 0 20px 0 24px;
+  border: 0;
+  background: none;
+}
+.sheet.casilo-sheet .sheet-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #fff;
+  font: 800 clamp(1.7rem, 5vw, 2.1rem)/1.05 var(--w-font);
+  letter-spacing: -.025em;
+  text-transform: none;
+  text-wrap: balance;
+}
+.sheet.casilo-sheet .sheet-badge { display: flex; flex: none; align-items: center; gap: 6px; }
+.sheet.casilo-sheet .sheet-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--m-fill);
+  color: #fff;
+}
+.sheet.casilo-sheet .sheet-x:active { background: var(--m-press); transform: scale(.94); }
+.sheet.casilo-sheet .sheet-x .ui-icon { width: 25px; height: 25px; }
+.sheet.casilo-sheet .sheet-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
 .sheet.casilo-sheet .sheet-scroll::-webkit-scrollbar { display: none; }
 .sheet.casilo-sheet p { margin: 0; color: var(--m-ink-2); font-size: 17px; line-height: 1.4; }
 .sheet.casilo-sheet small { color: var(--m-ink-2); font: 500 14px/1.25 var(--w-font); }
@@ -66,9 +107,9 @@
   --xd-line: transparent;
   --xd-text: #fff;
   --xd-dim: rgba(255, 255, 255, 0.82);
-  --xd-gold: var(--w-gold, #ffd45c);
-  --xd-felt: #1c5a49;
-  --xd-felt-deep: #123c33;
+  --xd-gold: var(--w-gold, #ffd77a);
+  --xd-felt: #326d59;
+  --xd-felt-deep: #183b33;
   box-sizing: border-box;
   color: var(--xd-text);
 }
@@ -758,19 +799,161 @@
 .ch-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
 .ch-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }
 
-/* The shared Sheet already tints and blurs the scene: seats, results, notices
-   and frames are plain white marks straight on it, never boxes. Only the
-   game objects (cards, pins, felt table top, board squares) keep a fill. */
+/* Casilô visual system: one felt table, quiet chrome and clear play objects.
+   Rooms, notices and results stay frameless. Cards, pins and board squares
+   keep real surfaces because they are the things being played with. */
 .casilo-table-sheet :is(.xd-seat, .he-seat, .tl-seat, .bw-seat, .xd-result, .he-result, .tl-result, .bw-result, .xq-result, .ch-result, .he-action-bar, .bw-frame, .bw-rack, .xd-problem, .xq-check, .ch-check, .ch-promo, .ch-promo-choice, .he-card.he-slot, .xq-cell) {
   background: transparent;
 }
 .casilo-table-sheet :is(.xd-seat, .he-seat, .tl-seat, .bw-seat) { padding: 4px 0; border-radius: 0; }
-.casilo-table-sheet :is(.xd-result, .he-result, .tl-result, .bw-result, .xq-result, .ch-result) { padding: 4px 0; border-radius: 0; }
-.casilo-table-sheet :is(.xd-problem, .xq-check, .ch-check) { color: #ffd0c0; padding: 4px 0; }
+.casilo-table-sheet :is(.xd-result, .he-result, .tl-result, .bw-result, .xq-result, .ch-result) { padding: 6px 0; border-radius: 0; text-align: center; }
+.casilo-table-sheet :is(.xd-problem, .xq-check, .ch-check) { padding: 4px 0; color: #ffc5b2; }
 .casilo-table-sheet .bw-pin { background: transparent; }
-.casilo-table-sheet .bw-frame[data-active] { background: transparent; box-shadow: inset 0 -3px 0 var(--w-gold, #ffd45c); }
+.casilo-table-sheet .bw-frame[data-active] { background: transparent; box-shadow: inset 0 -3px 0 var(--w-gold); }
 .casilo-table-sheet :is(.xd-status, .he-status, .tl-status, .bw-status, .xq-status, .ch-status) { text-shadow: var(--w-ink-shadow); }
+
+.sheet.casilo-table-sheet .sheet-frame { width: min(100%, 600px); }
+.sheet.casilo-table-sheet .sheet-scroll { padding: 16px 24px 28px; }
+.casilo-table-sheet .xd-body { gap: 16px; padding: 0; }
+.casilo-table-sheet .casilo-kicker { text-align: center; }
+.casilo-table-sheet .xd-menu { width: min(100%, 440px); margin: auto; gap: 24px; padding: 24px 0; text-align: center; }
+.casilo-table-sheet .xd-intro { max-width: 38ch; margin: 0 auto; font-size: 1rem; line-height: 1.55; }
+.casilo-table-sheet .xd-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.casilo-table-sheet button { border-radius: 16px; transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 160ms ease, box-shadow 160ms ease; }
+.casilo-table-sheet button:active:not(:disabled) { transform: scale(.97); }
+.casilo-table-sheet button.xd-primary { min-height: 52px; background: var(--m-go); text-shadow: none; }
+.casilo-table-sheet .xd-modes button { min-height: 64px; }
+.casilo-table-sheet .xd-secondary { background: transparent; opacity: .82; }
+.casilo-table-sheet .xd-secondary:hover:not(:disabled), .casilo-table-sheet .xd-back { opacity: 1; }
+.casilo-table-sheet :is(.xd-hint, .xd-online-form) { font-size: .85rem; }
+.casilo-table-sheet .xd-online-form { width: min(100%, 440px); margin: 16px auto 0; gap: 20px; }
+.casilo-table-sheet .xd-room-form { gap: 12px; }
+.casilo-table-sheet .xd-back { align-self: center; }
+.casilo-table-sheet .xd-online-form .room-code-input { min-height: 52px; border: 0; border-radius: 14px; background: var(--m-fill); text-align: center; }
+.casilo-table-sheet .xd-online-form .room-code-value { border-radius: 14px; background: var(--m-fill); font-variant-numeric: tabular-nums; }
+
 .casilo-table-sheet :is(.xd-board, .he-board, .tl-board, .bw-board) {
-  border-radius: 24px;
-  box-shadow: 0 10px 30px rgba(20, 14, 34, 0.35);
+  position: relative;
+  gap: 14px;
+  padding: 20px;
+  overflow: hidden;
+  border-radius: 36px 36px 28px 28px;
+  background: radial-gradient(ellipse at 50% 0%, var(--xd-felt), var(--xd-felt-deep) 78%);
+  box-shadow: 0 16px 44px rgba(13, 18, 31, .24);
+}
+.casilo-table-sheet :is(.xd-board, .he-board, .tl-board, .bw-board) :is(p, span, strong) { text-shadow: none; }
+.casilo-table-sheet :is(.xd-status, .he-status, .tl-status, .bw-status, .xq-status, .ch-status) { font-size: 1rem; font-weight: 800; text-align: center; }
+.casilo-table-sheet :is(.xd-middle, .he-middle, .tl-middle, .bw-middle) { gap: 8px; padding: 0; }
+.casilo-table-sheet :is(.xd-info, .he-info, .tl-info, .bw-info, .ch-info, .xq-info) { justify-content: center; font-size: .74rem; font-weight: 700; letter-spacing: .035em; text-transform: uppercase; }
+.casilo-table-sheet :is(.xd-hand, .he-hand, .he-board-cards) { justify-content: center; }
+.casilo-table-sheet :is(.xd-seat-head, .he-seat-head, .tl-seat-head, .bw-seat-head, .ch-seat, .xq-seat) { font-size: .9rem; }
+.casilo-table-sheet :is(.xd-chips, .he-chips, .tl-chips, .bw-chips, .ch-chips, .xq-chips) { font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.casilo-table-sheet :is(.xd-total, .he-total) { text-align: center; }
+.casilo-table-sheet :is(.he-hand, .xd-hand) { min-height: 76px; }
+.casilo-table-sheet :is(.he-seat-head, .tl-seat-head, .bw-seat-head) { flex-wrap: nowrap; }
+
+/* Playing cards read as cards, not generic white buttons. */
+.casilo-table-sheet :is(.xd-card, .he-card, .tl-card, .tl-hand-card) {
+  position: relative;
+  align-items: flex-start;
+  padding: 7px 6px;
+  border-radius: 9px;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 1px #e5d8c0, 0 3px 0 #c7b99f, 0 5px 12px rgba(9, 29, 23, .12);
+  text-shadow: none;
+}
+.casilo-table-sheet :is(.xd-card, .he-card) { width: 50px; height: 70px; }
+.casilo-table-sheet :is(.xd-rank, .he-rank, .tl-rank) { font-size: 1.12rem; letter-spacing: -.04em; line-height: 1; }
+.casilo-table-sheet :is(.xd-suit, .he-suit, .tl-suit) { position: absolute; right: 6px; bottom: 5px; margin: 0; font-size: 1.25rem; line-height: 1; }
+.casilo-table-sheet :is(.xd-card[data-red], .he-card[data-red], .tl-card[data-red], .tl-hand-card[data-red]) { color: #bd3547; }
+.casilo-table-sheet :is(.xd-card.xd-back, .he-card.he-back, .tl-card.tl-back) { padding: 0; background: repeating-linear-gradient(135deg, #8d3d51 0 5px, #59283a 5px 10px); box-shadow: inset 0 0 0 3px #e6cba9, 0 2px 0 #3c2430; }
+.casilo-table-sheet .he-card.he-slot { width: 50px; height: 70px; background: rgba(255, 255, 255, .08); box-shadow: none; opacity: .42; }
+.casilo-table-sheet .he-board-cards .he-card { width: 46px; height: 64px; }
+.casilo-table-sheet :is(.xd-actions, .he-actions, .tl-actions, .xq-actions, .ch-actions) { justify-content: center; gap: 8px; }
+.casilo-table-sheet :is(.xd-footer, .he-footer, .tl-footer, .bw-footer, .xq-footer, .ch-footer) { justify-content: center; }
+.casilo-table-sheet .he-wager { gap: 8px; padding: 0; }
+.casilo-table-sheet .he-slider { accent-color: var(--m-go); }
+
+/* Tiến lên keeps the full hand tappable. Private opponent cards become a
+   compact fan; selected own cards lift without moving any other card. */
+.casilo-table-sheet .tl-backs { flex-wrap: nowrap; justify-content: center; min-height: 52px; padding-left: 12px; }
+.casilo-table-sheet .tl-card { width: 36px; height: 50px; padding: 6px 5px; border-radius: 7px; }
+.casilo-table-sheet .tl-card .tl-rank { font-size: .92rem; }
+.casilo-table-sheet .tl-card .tl-suit { right: 5px; bottom: 5px; font-size: 1rem; }
+.casilo-table-sheet .tl-backs .tl-back + .tl-back { margin-left: -12px; }
+.casilo-table-sheet .tl-own-hand { justify-content: center; gap: 10px 6px; padding-top: 10px; }
+.casilo-table-sheet .tl-hand-card { width: 44px; min-width: 44px; height: 64px; min-height: 64px; padding: 7px 6px; transform-origin: 50% 100%; }
+.casilo-table-sheet .tl-hand-card[aria-pressed="true"] { z-index: 1; transform: translateY(-10px); border-color: var(--w-gold); background: #fff3c9; box-shadow: 0 3px 0 #c7b99f, 0 0 0 3px var(--w-gold); }
+.casilo-table-sheet .tl-hand-card:active:not(:disabled) { transform: translateY(-4px); }
+.casilo-table-sheet :is(.he-position, .tl-badge, .ch-color, .xq-color) { padding: 0; border-radius: 0; color: var(--w-gold); font-size: .68rem; letter-spacing: .025em; }
+
+/* The lane and scorecard are the game's objects; the buttons stay outside it. */
+.casilo-table-sheet .bw-card { gap: 3px; }
+.casilo-table-sheet .bw-frame { gap: 2px; padding: 5px 1px; }
+.casilo-table-sheet .bw-frame-no { font-size: .58rem; }
+.casilo-table-sheet .bw-frame-rolls { font-size: .6rem; }
+.casilo-table-sheet .bw-frame-score { font-size: .7rem; }
+.casilo-table-sheet .bw-lane { padding: 14px 16px; border-radius: 16px; background: linear-gradient(100deg, #81583f, #a17c59 48%, #81583f); }
+.casilo-table-sheet .bw-pin { width: 12px; height: 16px; }
+.casilo-table-sheet .bw-pin[data-up] { background: #fffaf0; box-shadow: 0 1px 0 #c7b99f; }
+.casilo-table-sheet :is(.bw-frame-line, .bw-last-roll) { color: #fff; text-shadow: 0 1px 2px #3e2a1f; }
+.casilo-table-sheet .bw-deliveries { gap: 8px; }
+.casilo-table-sheet .bw-delivery { min-height: 74px; border-radius: 18px; }
+.casilo-table-sheet .bw-delivery-stats { font-size: .66rem; }
+
+/* Warm, tactile boards distinguish the strategy rooms from the card felt. */
+.casilo-table-sheet .xq-board { gap: 1px; padding: 8px; border-radius: 24px; background: #bf985f; box-shadow: 0 16px 44px rgba(13, 18, 31, .24); }
+.casilo-table-sheet .xq-row { gap: 1px; }
+.casilo-table-sheet .xq-cell { height: 44px; min-height: 44px; border-radius: 5px; background: #ecd7aa; box-shadow: none; text-shadow: none; }
+.casilo-table-sheet .xq-cell:hover:not(:disabled) { background: #f6e6be; }
+.casilo-table-sheet .xq-cell[data-last] { background: #e2bf78; box-shadow: none; }
+.casilo-table-sheet .xq-cell[data-target] { background: #e4cea0; }
+.casilo-table-sheet .xq-cell[aria-pressed="true"] { background: #f7e7bb; box-shadow: inset 0 0 0 3px var(--m-go); }
+.casilo-table-sheet .xq-glyph[data-color="red"] { color: #a33b32; text-shadow: none; }
+.casilo-table-sheet .xq-glyph[data-color="black"] { color: #2d332f; text-shadow: none; }
+.casilo-table-sheet .xq-dot { width: 9px; height: 9px; background: #366b4d; }
+.casilo-table-sheet .ch-board { gap: 1px; padding: 8px; border-radius: 24px; background: #282d32; box-shadow: 0 16px 44px rgba(13, 18, 31, .24); }
+.casilo-table-sheet .ch-row { gap: 1px; }
+.casilo-table-sheet .ch-cell { height: 44px; min-height: 44px; border-radius: 4px; background: #e7dcc2; text-shadow: none; }
+.casilo-table-sheet .ch-cell[data-dark] { background: #718c79; }
+.casilo-table-sheet .ch-cell[data-last] { box-shadow: inset 0 0 0 3px #e0b951; }
+.casilo-table-sheet .ch-cell[data-selected] { box-shadow: inset 0 0 0 3px var(--m-go); }
+.casilo-table-sheet .ch-cell[data-check] { box-shadow: inset 0 0 0 3px #c73d3d; }
+.casilo-table-sheet .ch-dot[data-capture] { width: 72%; height: 72%; background: transparent; box-shadow: inset 0 0 0 4px rgba(32, 62, 43, .55); }
+.casilo-table-sheet :is(.ch-board-wrap, .xq-board-wrap) { gap: 12px; }
+.casilo-table-sheet :is(.ch-seats, .xq-seats) { padding: 0 4px; }
+.casilo-table-sheet :is(.ch-last, .xq-last, .ch-draws, .xq-draws) { font-size: .8rem; text-align: center; }
+.casilo-table-sheet :is(.ch-promotion, .ch-promo-choice) { background: transparent; }
+.casilo-table-sheet .ch-promo-choice .ch-glyph { font-size: 2rem; }
+
+.casilo-table-sheet :is(.xd-help, .he-help, .tl-help, .bw-help, .xq-help, .ch-help) { margin-top: 0; font-size: .82rem; }
+.casilo-table-sheet :is(.xd-help summary, .he-help summary, .tl-help summary, .bw-help summary, .xq-help summary, .ch-help summary) { opacity: .72; }
+.casilo-table-sheet :is(.xd-help ul, .he-help ul, .tl-help ul, .bw-help ul, .xq-help ul, .ch-help ul) { gap: 8px; line-height: 1.5; }
+
+@media (max-width: 480px) {
+  .sheet.casilo-table-sheet .sheet-top { padding-right: 16px; padding-left: 20px; }
+  .sheet.casilo-table-sheet .sheet-scroll { padding: 12px 16px 24px; }
+  .casilo-table-sheet :is(.xd-board, .he-board, .tl-board, .bw-board) { gap: 12px; padding: 16px 12px; border-radius: 28px 28px 24px 24px; }
+  .casilo-table-sheet :is(.xd-hand, .he-hand) { min-height: 70px; }
+  .casilo-table-sheet :is(.xd-card, .he-card) { width: 46px; height: 64px; }
+  .casilo-table-sheet .he-board-cards .he-card { width: 42px; height: 60px; }
+  .casilo-table-sheet .he-board-cards { gap: 4px; }
+  .casilo-table-sheet .tl-actions > button { flex-basis: 86px; }
+}
+@media (max-width: 370px) {
+  .sheet.casilo-table-sheet .sheet-scroll { padding-right: 12px; padding-left: 12px; }
+  .casilo-table-sheet :is(.xd-board, .he-board, .tl-board, .bw-board) { padding-right: 8px; padding-left: 8px; }
+  .casilo-table-sheet .bw-card { gap: 1px; }
+  .casilo-table-sheet .bw-lane { padding: 12px; }
+  .casilo-table-sheet .bw-delivery-stats { font-size: .6rem; }
+}
+@media (max-height: 700px) {
+  .sheet.casilo-table-sheet .sheet-frame { padding-top: max(8px, env(safe-area-inset-top, 0px)); }
+  .casilo-table-sheet .xd-body { gap: 12px; }
+  .casilo-table-sheet :is(.xd-board, .he-board, .tl-board, .bw-board) { gap: 10px; padding-top: 14px; padding-bottom: 14px; }
+  .casilo-table-sheet .casilo-kicker { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casilo-table-sheet button { transition: none; }
+  .casilo-table-sheet button:active:not(:disabled) { transform: none; }
 }
