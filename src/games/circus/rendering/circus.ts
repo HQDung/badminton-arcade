@@ -84,6 +84,7 @@ export type Seen = {
   /** The level that is on, or none for the grand show. */ level: Level | null
   /** Its card stands before the act, which waits. */ card: boolean
   /** Set once the stars are out and one may go on. */ over: boolean
+  /** The next level is offered: a tap goes on to it now, and without one it goes on by itself. */ next: boolean
   /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap, `hold` presses and stays, `follow` runs along what is to be followed. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | 'hold' | 'release' | 'follow' | typeof swipes[number] | null
   /** Where the hand lies on the screen, 0 to 1 from the left and the top, for a thing that is touched where it is seen. */ spot: { x: number; y: number } | null
   /** Drum beats left before the act goes on after a break. */ count: number
@@ -107,6 +108,7 @@ export type CircusView = {
   choose(id: ActId): void
   /** Along the racks: -1 to the one before, 1 to the next. */ turn(way: -1 | 1): void
   /** The whole act once more, from its first level. */ again(): void
+  /** Goes on to the next level, once it is offered. */ next(): void
   /** Back to the room behind the ring. */ home(): void
   input(i: Input): void
   /** Everything stands still until `resume`, which counts the player in. */ pause(): void
@@ -130,6 +132,8 @@ const listening: ReadonlySet<ActId> = new Set(['hoops', 'seals', 'drums'])
 const beatOfCount = 0.5
 /** How long the card of a level stands, and how long a passed level is cheered before the next one. */
 const cardTime = 1.6, cheerTime = 3.8
+/** How long the next level is offered before it goes on by itself. */
+const waitNext = 6
 const openEngine = (canvas: HTMLCanvasElement): AbstractEngine => new Engine(canvas, true, { adaptToDeviceRatio: false, powerPreference: 'high-performance', doNotHandleContextLost: true })
 
 export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): CircusView {
@@ -141,7 +145,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let act: { id: ActId; view: ActView; level: Level; show: Show } | null = null
   let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
   const hit = [-9, -9]
-  let seen: Seen | null = null, leaving = false
+  let seen: Seen | null = null, leaving = false, offered = false
 
   const ready = (async () => {
     const white = stage.geometry.paint('circus things', '#ffffff'), props = await loadProps(stage.scene)
@@ -190,8 +194,8 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     const lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
     const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
-    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
-    seen = { place, act: id, level, card: standing, over, lesson, spot: at && { x, y }, count, night, open, recall }
+    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
+    seen = { place, act: id, level, card: standing, over, next: offered, lesson, spot: at && { x, y }, count, night, open, recall }
     options.onSeen(seen)
   }
 
@@ -203,6 +207,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     sound.greet()
     over = false
     stuck = -1
+    offered = false
     card = act.id === 'gala' ? 0 : cardTime
     stage.setMood('watch'); sound.mood('watch'); stage.setBulbs(0); stage.showStars(0); stage.stepBack(0)
   }
@@ -239,7 +244,11 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (belled < 3 && show.at >= 2.5 + belled * 0.32) { if (belled < earned) sound.star(belled); belled++ }
     // A level passed leads straight into the next one; only the last waits for a tap.
     const level = further()
-    if (level) { if (show.at >= cheerTime) play(level) }
+    if (level) {
+      // The next level is offered once the cheering is done; without a tap it goes on by itself.
+      if (show.at >= cheerTime) offered = true
+      if (show.at >= cheerTime + waitNext) play(level)
+    }
     else if (show.at >= 4) finish()
   }
   function finish() {
@@ -259,6 +268,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
 
   /** The same act, on this level, behind the velvet. */
   function play(level: Level) {
+    offered = false
     between()
     const go = () => { if (!gone) stage.through('ring', () => { act!.level = level; begin(); act!.view.draw(act!.show, 0) }, () => { place = 'ring'; tell() }) }
     const early = act?.view.rewind?.()
@@ -359,6 +369,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       tell()
     },
     again() { if (place === 'ring' && act && over) play(1) },
+    next() { const level = further(); if (place === 'ring' && act && offered && level) play(level) },
     home,
     input(i) {
       if (i.kind === 'down') sound.unlock()

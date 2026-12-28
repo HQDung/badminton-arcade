@@ -28,7 +28,7 @@ const holding: ReadonlySet<string> = new Set(['trapeze', 'lady', 'lion', 'bubble
 const cancels: ReadonlySet<string> = new Set([...holding, 'giraffe'])
 /** Acts that a held arrow key leads. */
 const led: ReadonlySet<string> = new Set(['plates', 'rope', 'silks', 'chest', 'elephant', 'penguins', 'doves', 'giraffe', 'globe'])
-const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null }
+const nothing: Seen = { place: 'between', act: null, level: null, card: false, over: false, next: false, lesson: null, spot: null, count: 0, night: 0, open: 1, recall: null }
 
 const Hand = ({ act, how, spot }: { act: Seen['act']; how: NonNullable<Seen['lesson']>; spot: Seen['spot'] }) => (
   <svg className="circus-hand" data-act={act ?? undefined} data-how={how} style={spot ? { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` } : undefined} viewBox="0 0 92 112" aria-hidden="true">
@@ -237,6 +237,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
           <button type="button" className="circus-again" onClick={() => view.current?.again()}>{copy.again}</button>
         </div>
       )}
+      {ring && seen.next && <button type="button" className="circus-next" onClick={() => view.current?.next()} aria-label={copy.next}><PlayIcon /></button>}
       {failed && <p className="circus-failed" role="alert">{copy.failed}</p>}
     </section>
   )

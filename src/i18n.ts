@@ -394,6 +394,7 @@ const en = {
     soundOff: 'Turn sound off',
     earned: (xu: number) => `You earned ${xu} Xu`,
     goOn: 'Go on',
+    next: 'Next',
     again: 'Again',
     failed: 'The circus could not open. Please try again.',
   },
