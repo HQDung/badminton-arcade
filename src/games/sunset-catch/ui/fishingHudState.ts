@@ -169,7 +169,7 @@ export function rehookSeconds(run: FishingRun) {
 
 export function hud(run: FishingRun) {
   return {
-    practice: run.practice, credited: run.lastCatchCredited, missReason: run.missReason,
+    practice: run.practice, slowPractice: run.practice && run.practiceMisses === 2, koiPractice: Boolean(run.koiPractice), credited: run.lastCatchCredited, missReason: run.missReason,
     left: run.slots[0], right: run.slots[1], pendingPower: run.pendingPower, clawGuard: run.clawGuard, magnet: run.magnetCasts,
     ice: secondsLeft(run.iceUntil, run.motion), turbo: secondsLeft(run.turboUntil, run.motion),
     freeze: secondsLeft(run.pauseUntil, run.motion),

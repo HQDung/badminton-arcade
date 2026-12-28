@@ -22,6 +22,7 @@ export function FishingHeader({
   beforeCast,
   runStage,
   practice,
+  koiPractice,
   onEditRods,
   onStartPractice,
   onToggleLocale,
@@ -57,6 +58,7 @@ export function FishingHeader({
   beforeCast: boolean
   runStage: number
   practice: boolean
+  koiPractice: boolean
   onEditRods: () => void
   onStartPractice: () => void
   onToggleLocale?: () => void
@@ -100,9 +102,10 @@ export function FishingHeader({
           {muted ? <path d="m16 10 5 5m0-5-5 5" /> : <path d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />}
         </svg>
       </button>
+      {inGame && !resting && koiPractice && <small role="status">{copy.practice.koi}</small>}
       {collection ? <button className="view-button" onClick={onBackJournal}>{copy.buttons.back}</button>
         : home ? onClose && <button className="view-button" onClick={onCloseDock} aria-label={copy.buttons.backToDock}>{copy.buttons.dock}</button>
-        : inGame && !done && !resting && practice ? <button className="view-button" onClick={onSkipPractice}>{copy.buttons.skip}</button>
+        : inGame && !done && !resting && (practice || koiPractice) ? <button className="view-button" onClick={onSkipPractice}>{copy.buttons.skip}</button>
         : beforeCast && stage && !isEndless ? <button className="view-button catch-map-btn" onClick={onOpenMap}>{copy.buttons.map}</button>
         : inGame && !resting && ((isEndless && !endlessEnded) || (started && !done)) ? <button className="view-button catch-pause-btn" aria-label={copy.buttons.pause} onClick={onTogglePause}>{adventurePlay ? 'Ⅱ' : copy.buttons.pause}</button>
         : !hideHome && <button className="view-button" onClick={onGoHome}>{copy.buttons.home}</button>}
@@ -234,7 +237,7 @@ export function FishingHud({
           </div>}
           {stage && adv ? <div className="catch-score pond-score" data-kind={stage.metric}>
             {!stage.coast && kinds.some(kind => kind === stage.metric) && <i className="catch-icon" />}
-            {view.practice ? <b><span className="practice-pill">{copy.practice.badge}</span></b>
+            {view.practice ? <b><span className="practice-pill">{view.slowPractice ? copy.practice.slow : copy.practice.badge}</span></b>
               : stage.boss ? <div className="catch-boss-head">
                 <b ref={stripGoalRef}>{adv.stripGoal}</b>
                 {(run.stage === 100 || run.stage === 116 || run.stage === 120) && <div className="catch-milestones" aria-hidden="true">
@@ -249,7 +252,7 @@ export function FishingHud({
             <progress aria-label="Score toward star goal" value={Math.min(view.score, target)} max={target} />
           </div>}
           {view.practice ? <strong className="catch-clock" data-frozen="true" role="timer" aria-label={copy.practice.noTimerAria}>∞</strong>
-            : <strong className="catch-clock" data-frozen={view.freeze > 0} role="timer" data-urgent={view.time <= 15}
+            : <strong className="catch-clock" data-frozen={view.koiPractice || view.freeze > 0} role="timer" data-urgent={view.time <= 15}
               data-low={!paused && view.time <= 10} data-final={!paused && view.time <= 5} key={view.time}>
               {paused && <small aria-label="Paused">Ⅱ </small>}{Math.floor(view.time / 60)}:{String(view.time % 60).padStart(2, '0')}
             </strong>}

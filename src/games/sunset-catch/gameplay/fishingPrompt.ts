@@ -6,6 +6,7 @@ import {
   adventureRodId,
   bossWarning,
   fastNextWarning,
+  fishingAimTarget,
   fishingFightCue,
   fishingMeterPercent,
   rehookZone,
@@ -15,7 +16,7 @@ import {
   stealingRod,
   type FishingRun,
 } from './fishing.hot'
-import { pondCount, pondStages, pullCount, tugGoal } from '../modes/pond/pond.hot'
+import { canRecall, pondCount, pondStages, pullCount, tugGoal } from '../modes/pond/pond.hot'
 import { bossPhase } from '../modes/voyage/voyageBoss.hot'
 
 export type FishingLang = 'en' | 'vi'
@@ -134,6 +135,12 @@ const copy = {
     castHint: 'Tap to cast',
     castAria: 'Tap water to cast',
     recall: 'Tap to recall',
+    casting: 'Casting…',
+    ringWait: 'Wait for the ring',
+    ringTap: 'Tap now',
+    missedEarly: 'Early · Tap later',
+    missedLate: 'Late · Tap earlier',
+    missedRing: 'Miss · Wait for a ring',
     reel: 'Reeling…',
     bite: 'Get ready',
     biteRehook: 'Rehooked!',
@@ -184,6 +191,12 @@ const copy = {
     castHint: 'Chạm để thả',
     castAria: 'Chạm nước để thả',
     recall: 'Chạm thu dây',
+    casting: 'Đang thả…',
+    ringWait: 'Đợi vòng sáng',
+    ringTap: 'Chạm ngay',
+    missedEarly: 'Sớm · Chạm muộn hơn',
+    missedLate: 'Muộn · Chạm sớm hơn',
+    missedRing: 'Hụt · Đợi vòng sáng',
     reel: 'Đang kéo…',
     bite: 'Chuẩn bị',
     biteRehook: 'Móc lại!',
@@ -232,7 +245,7 @@ const copy = {
   },
 } as const
 
-export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = currentFishingLang()): AdventureHudSnapshot {
+export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = currentFishingLang(), aimTarget?: number): AdventureHudSnapshot {
   const t = copy[lang]
   const stage = pondStages[run.stage - 1]
   const pulls = pullCount(run)
@@ -337,9 +350,9 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
     if (run.stage === 44 || run.stage === 104) meterMarkerPercent = 60
   } else if (run.phase === 'cast') {
     tone = 'wait'
-    action = t.recall
-    ariaLabel = t.recall
-    canAct = true
+    canAct = canRecall(run)
+    action = canAct ? t.recall : t.casting
+    ariaLabel = action
   } else if (run.phase === 'reel') {
     tone = 'wait'
     action = t.reel
@@ -362,6 +375,15 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
     tone = 'aim'
     action = t.castHint
     ariaLabel = t.castAria
+    if (run.stage === 1) {
+      inValidZone = (aimTarget ?? fishingAimTarget(run)) >= 0
+      const recentMiss = run.feedback === 'miss' && run.motion - run.feedbackAt < 650
+      action = inValidZone ? t.ringTap
+        : !recentMiss ? t.ringWait
+          : run.missReason === 'early' ? t.missedEarly
+            : run.missReason === 'late' ? t.missedLate : t.missedRing
+      ariaLabel = action
+    }
     canAct = true
   }
 
@@ -548,7 +570,7 @@ export function formatStagePinBadge(
 }
 
 export function canCommandBarAct(run: FishingRun): boolean {
-  return run.phase !== 'done' && !run.voyage?.rehookUntil
+  return run.phase !== 'done' && (run.phase !== 'cast' || canRecall(run)) && !run.voyage?.rehookUntil
 }
 
 export type AdventureCommandDomRefs = {

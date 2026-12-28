@@ -33,7 +33,7 @@ const en = {
   preparing: 'Preparing the fishing spot…',
   undiscoveredCoast: 'Undiscovered coast',
   revealCoastStage: 'Clear this stage to reveal the species.',
-  tagline: 'One tap to cast · Hold & release to land giants',
+  tagline: 'Watch for the ring. Catch three fish.',
   buttons: {
     play: 'Play',
     continue: 'Continue',
@@ -143,6 +143,8 @@ const en = {
     },
   },
   practice: {
+    slow: 'Slow practice · Clock paused',
+    koi: 'Koi practice · Clock paused',
     badge: 'Practice · Clock paused',
     prompt: 'Line sweeps on its own · Tap anywhere when a fish has a ring',
     waiting: 'Practice cast · Wait for the ring, then tap anywhere',
@@ -157,7 +159,7 @@ const en = {
     tapToStartCast: 'Tap to start & cast',
     tapToRecall: 'Tap to recall',
     lineInUse: 'Fishing line in use',
-    reelingIn: 'Reeling in',
+    reelingIn: 'Casting…',
     returning: 'Returning…',
     waitForRing: 'Aim ahead · Wait for a ring, then tap anywhere',
     cleanPulls: (done: number, total: number) => `${done}/${total} clean pulls`,
@@ -422,7 +424,7 @@ const vi: typeof en = {
   preparing: 'Đang chuẩn bị hồ câu…',
   undiscoveredCoast: 'Vùng biển chưa khám phá',
   revealCoastStage: 'Vượt màn này để khám phá loài cá.',
-  tagline: 'Chạm một nhịp để câu · Giữ–nhả thắng cá khổng lồ',
+  tagline: 'Đợi vòng sáng. Câu ba con cá.',
   buttons: {
     play: 'Chơi',
     continue: 'Tiếp tục',
@@ -532,6 +534,8 @@ const vi: typeof en = {
     },
   },
   practice: {
+    slow: 'Tập chậm · Chưa tính giờ',
+    koi: 'Tập với Koi · Tạm dừng đồng hồ',
     badge: 'Lượt tập · Chưa tính giờ',
     prompt: 'Cần tự quét góc · Thấy vòng quanh cá thì chạm bất kỳ đâu trên nước',
     waiting: 'Thả thử · Đợi vòng mục tiêu hiện lên rồi chạm',
@@ -546,7 +550,7 @@ const vi: typeof en = {
     tapToStartCast: 'Chạm để bắt đầu & thả',
     tapToRecall: 'Chạm để thu dây sớm',
     lineInUse: 'Đang thu dây',
-    reelingIn: 'Đang kéo lên',
+    reelingIn: 'Đang thả…',
     returning: 'Đang thu về…',
     waitForRing: 'Canh trước đầu cá · Đợi vòng sáng rồi chạm',
     cleanPulls: (done: number, total: number) => `${done}/${total} nhịp chuẩn`,
@@ -847,4 +851,20 @@ export function landscapePanelCopy(lang: 'en' | 'vi') {
         shortcutUse: 'Use',
         pendingHint: '1 power-up queued for next empty slot',
       }
+}
+
+export function sweepTrialCopy(locale: Locale) {
+  return locale === 'vi' ? {
+    title: 'Thử nghiệm kéo gom', instructions: 'Thả khi cá nông đến gần. Đợi khe hở để xuống sâu, rồi chạm lần nữa để thu tối đa ba cá.',
+    obstacle: 'Vướng vật cản: mất cá thưởng.', empty: 'Chưa bắt được cá', hook: (layer: string) => `Móc câu · ${layer}`, start: 'Bắt đầu', cast: 'Thả', reel: 'Thu dây',
+    shallow: 'Tầng nông', deep: 'Tầng sâu', pause: 'Tạm dừng', resume: 'Tiếp tục',
+    retry: 'Thử lại', exit: 'Thoát', result: 'Hết giờ', missed: 'Vị trí bỏ lỡ gần nhất',
+    noMiss: 'Không có', fish: (count: number) => `${count} cá`,
+  } : {
+    title: 'Sweep trial', instructions: 'Cast as the shallow fish approaches. Wait for a gap to dive, then tap again to reel in up to three fish.',
+    obstacle: 'Obstacle: bonus fish lost.', empty: 'No fish caught', hook: (layer: string) => `Hook · ${layer}`, start: 'Start', cast: 'Cast', reel: 'Reel in',
+    shallow: 'Shallow layer', deep: 'Deep layer', pause: 'Pause', resume: 'Resume',
+    retry: 'Retry', exit: 'Exit', result: 'Time’s up', missed: 'Last missed layer',
+    noMiss: 'None', fish: (count: number) => `${count} fish`,
+  }
 }

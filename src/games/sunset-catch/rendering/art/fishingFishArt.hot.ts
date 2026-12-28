@@ -8,7 +8,7 @@ import { drawActor, drawThief } from '../lagoon/lagoon.hot'
 import { swimWake, itemBadge, koi, riverBeast, powerTag, toolHalo } from './pondArt.hot'
 import { paintItem, discoShark } from './fishingShow.hot'
 import { fishDepthTint } from '../fx/tide.hot'
-import { armorBodyRadius, armorBodyX, bossFeint, bossWarning, bossWeakpointKind, diveMs, escapeMs, fastNextWarning, fishAvailable, fishingAimTarget, fishingFightCue, fishingHeight, fishingRadius, fishingWidth, hasRehookDecoy, hasRehookTimingRing, hookRadius, isDebris, isGiant, phase5aBossAnchorX, rehookRingScale, rehookZone, requiredStagePull, returnMs, rodX, struggleMs, tapRadius, twinDecoyX, waterline, weakpointX, weakpointY, catchTypes, type Fish, type FishingRun, type Giant } from '../../gameplay/fishing.hot'
+import { armorBodyRadius, armorBodyX, bossFeint, bossWarning, bossWeakpointKind, diveMs, escapeMs, fastNextWarning, fishAvailable, fishingAimTarget, fishingFightCue, fishingHeight, fishingMeterPercent, fishingRadius, fishingWidth, hasRehookDecoy, hasRehookTimingRing, hookRadius, isDebris, isGiant, phase5aBossAnchorX, rehookRingScale, rehookZone, requiredStagePull, returnMs, rodX, struggleMs, tapRadius, twinDecoyX, waterline, weakpointX, weakpointY, catchTypes, type Fish, type FishingRun, type Giant } from '../../gameplay/fishing.hot'
 import type { Phase5aArt } from './phase5aArt'
 import { projectY, strokeLine, type Atlas } from './fishingShoreArt.hot'
 import { anchorCanvasX, anchorCanvasY, dashNone, dashOpen, drawPearlBeacon, drawPinBeacon, drawToolBeacon, powerTagText } from './fishingToolArt.hot'
@@ -90,7 +90,7 @@ export function paintGiant(ctx: CanvasRenderingContext2D, kind: Giant, frame: nu
   oval(ctx, '#163d5066', 0, tall * 0.28, size * 0.24, tall * 0.2)
 }
 
-export function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, y: number, sprites: HTMLImageElement | null, unit: number, frame: number) {
+export function paintFish(ctx: CanvasRenderingContext2D, fish: Pick<Fish, 'kind' | 'direction'>, x: number, y: number, sprites: HTMLImageElement | null, unit: number, frame: number) {
   if (fish.kind === 'bomb' || fish.kind === 'shield' || fish.kind === 'can' || fish.kind === 'tire') {
     paintItem(ctx, fish.kind, frame)
     return
@@ -143,7 +143,7 @@ export function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, 
 }
 
 const petals = [-1, 1, -0.5, 0.5, 0]
-export function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, height: number, time: number) {
+export function paintSpot(ctx: CanvasRenderingContext2D, run: Pick<FishingRun, 'spot' | 'event' | 'stage'>, surface: number, height: number, time: number) {
   // The water darkens with depth, too little at each step for an edge to show.
   ctx.fillStyle = '#05162a0b'
   for (let i = 0; i < 24; i++) {
@@ -391,7 +391,7 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
   const cue = fishingFightCue(run)
   const warn = bossWarning(run)
   const req = Math.max(1, requiredStagePull(run))
-  const fill = Math.max(0, Math.min(1, run.beatPull / req))
+  const fill = run.koiPractice ? fishingMeterPercent(run) / 100 : Math.max(0, Math.min(1, run.beatPull / req))
   const r = 28 * unit
   ctx.save()
   if (cue === 'bite') {
@@ -462,7 +462,8 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
     ctx.stroke()
     drawHandIcon(ctx, x, y - r - 18 * unit, unit, true)
   }
-  if ((cue === 'pull' && !bossFeint(run)) || cue === 'release') {
+  // Koi's open/closed hand carries the instruction beside the fish. The HUD has the text.
+  if (run.stage !== 4 && ((cue === 'pull' && !bossFeint(run)) || cue === 'release')) {
     const pillY = Math.min(fishingHeight - 16 * unit, y + r + 18 * unit)
     const label = cue === 'release' ? bossLabels[1] : bossLabels[0]
     ctx.save()
