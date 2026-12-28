@@ -1,11 +1,14 @@
 // Plates come down over the ring; the unicycle follows the finger to catch them on
 // the head. A higher stack rides more slowly. The last one flies in from the far side.
-import type { Act, Input, Part } from './show'
+// Level 2: all of them come in an arc from the left or the right. Level 3: they fly over the
+// head to the far side, turn there like a boomerang, and come down on their way back.
+import type { Act, Input, Level, Part } from './show'
 
 export type Plate = { look: number; /** Where it comes down. */ x: number; /** Where it is let go. */ from: number; up: number; down: number }
 export type Plates = Act & {
   clock: number
   part: Part
+  way: Level
   x: number
   speed: number
   target: number
@@ -20,19 +23,30 @@ export const edge = 2.5
 export const catchWidth = 0.42
 const surely = 0.28
 /** How long a plate can be seen before it is down. */
-const falls = 1.7, flies = 2.3, hush = 1.6
+const falls = 1.7, flies = 2.3, returns = 3, hush = 1.6
+/** Where a plate leaves the wings, and how far beyond the middle it turns round. */
+const wing = 5, turnsAt = 2.5, turned = 0.52
 const learnEvery = 3.6, looks = 5
 
 export const speedWith = (plates: number) => 5.2 - 1.8 * Math.min(1, plates / 15)
 export const stackAt = (bulbs: number) => bulbs <= 3 ? bulbs : 3 + (bulbs - 3) * 2
 
+/** Where a plate is from side to side, `t` running from 0 when it is let go to 1 when it is down. */
+export function plateX(plate: Plate, way: Level, t: number): number {
+  if (way !== 3 || plate.from === plate.x) return plate.from + (plate.x - plate.from) * t
+  const far = -Math.sign(plate.from) * turnsAt
+  return t < turned ? plate.from + (far - plate.from) * Math.sin(t / turned * Math.PI / 2) : far + (plate.x - far) * (1 - Math.cos((t - turned) / (1 - turned) * Math.PI / 2))
+}
+/** It has turned, and comes back to be caught. */
+export const comesBack = (way: Level, t: number) => way !== 3 || t >= turned
+
 export function createPlates(seed = 1): Plates {
   let ease = 1, caught = 0, sent = 0, next = 0, before = 0, random = seed * 7919 + 1
   const roll = () => (random = random * 16807 % 2147483647) / 2147483647
   const act: Plates = {
-    clock: 0, part: 'learn', x: 0, speed: 0, target: 0, falling: [], stack: [], lost: null,
-    begin(part, easier, bulbs) {
-      Object.assign(act, { clock: 0, part, x: 0, speed: 0, target: 0, falling: [], lost: null })
+    clock: 0, part: 'learn', way: 1, x: 0, speed: 0, target: 0, falling: [], stack: [], lost: null,
+    begin(part, easier, bulbs, level = 1) {
+      Object.assign(act, { clock: 0, part, way: level, x: 0, speed: 0, target: 0, falling: [], lost: null })
       ease = easier
       caught = 0
       sent = part === 'rush' ? (bulbs - 3) * 2 : bulbs
@@ -78,9 +92,10 @@ export function createPlates(seed = 1): Plates {
       if (sent < 0) return
       sent = -1
       const side = act.x > 0 ? -1 : 1
-      act.falling.push({ look: 4, x: side * 2, from: -side * 5, up: act.clock, down: act.clock + flies })
+      act.falling.push({ look: 4, x: side * (act.way === 3 ? 0.6 : 2), from: -side * wing, up: act.clock, down: act.clock + (act.way === 3 ? returns + 0.4 : flies) })
       return
     }
+    const flight = act.way === 1 ? falls : act.way === 2 ? 2 : returns, side = roll() < 0.5 ? -1 : 1
     const every = act.part === 'learn' ? learnEvery : 2.5 - 0.8 * Math.min(1, sent / 11)
     // Far enough to have to ride, near enough to get there.
     const reach = Math.min(3.6, speedWith(act.stack.length + 1) * (every - 0.55) * 0.7)
@@ -91,7 +106,7 @@ export function createPlates(seed = 1): Plates {
       if (way >= 0.9 && way <= reach) break
       x = before + (before > 0 ? -1 : 1)
     }
-    act.falling.push({ look: (sent + act.stack.length) % looks, x, from: x, up: act.clock, down: act.clock + falls })
+    act.falling.push({ look: (sent + act.stack.length) % looks, x, from: act.way === 1 ? x : side * wing, up: act.clock, down: act.clock + flight })
     before = x
     sent++
     next = act.clock + every

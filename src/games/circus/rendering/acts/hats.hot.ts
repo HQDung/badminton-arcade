@@ -77,21 +77,29 @@ export function drawHats(s: HatsScene, show: Show<Hats>, seconds: number) {
       if (going > 0) left = i; else right = i
     }
     const up = i === act.flower && showing > 0 ? showing : i === act.chosen ? lifted : 0
+    const leaping = swap && swap.leap >= 0 && (i === act.flower || i === swap.leap) ? Math.sin(Math.min(1, (i === act.flower ? move : 1 - move) * 3.2) * Math.PI) * 0.22 : 0
     const wait = act.stage === 'choose' && !fallen ? Math.max(0, Math.sin(s.time * 4 - act.at[i] * 0.9)) * 0.035 + (i === act.aim ? 0.14 : 0) : 0
     // Hats that were dealt anew glide to their places.
     const soft = swap || !fresh && act.stage !== 'show' ? 1 : 1 - Math.exp(-seconds * 12)
-    s.x[i] += (x - s.x[i]) * soft; s.y[i] = y + up * 0.72 + wait; s.z[i] += (z - s.z[i]) * soft
+    s.x[i] += (x - s.x[i]) * soft; s.y[i] = y + up * 0.72 + wait + leaping; s.z[i] += (z - s.z[i]) * soft
     hat.position.set(s.x[i], s.y[i], s.z[i] - up * 0.12)
     hat.rotation.set(-up * 0.75, 0, tip)
     hat.scaling.setAll(hatSize)
   }
-  // --- the flower ---
-  const bare = Math.max(showing, act.chosen === act.flower ? lifted : 0), show1 = bare > 0.04
+  // --- the flower: under its hat, or on its way through the air to another one ---
+  const leap = swap && swap.leap >= 0 ? swap.leap : -1
+  const bare = Math.max(showing, act.chosen === act.flower ? lifted : 0), show1 = leap >= 0 || bare > 0.04
   s.rose.setEnabled(show1)
   if (show1) {
     s.rose.position.set(s.x[act.flower], tableY + 0.03 + 0.26 * roseSize + (won ? 0.35 * ease(show.at) : 0), tableZ)
     s.rose.rotation.set(0.35, s.time * 0.8, 0)
     s.rose.scaling.setAll(roseSize * (won ? 1 + 0.35 * ease(show.at) : 1))
+    if (leap >= 0) {
+      const x0 = s.x[act.flower], x1 = s.x[leap], arc = Math.sin(move * Math.PI)
+      s.rose.position.set(x0 + (x1 - x0) * move, tableY + 0.3 + arc * (1.15 + 0.12 * Math.abs(x1 - x0)), tableZ + 0.05)
+      s.rose.rotation.z = -move * Math.PI * 2 * Math.sign(x1 - x0)
+      s.rose.scaling.setAll(roseSize * (0.35 + 0.65 * Math.min(1, arc * 2.4)))
+    } else s.rose.rotation.z = 0
   }
 
   // --- whoever does it ---
@@ -127,7 +135,7 @@ export function drawHats(s: HatsScene, show: Show<Hats>, seconds: number) {
   // --- star dust: a little falls from the right hat while it flies, and a lot when it is found ---
   s.sprinkled += seconds
   const found = won || act.stage === 'reveal' && act.chosen === act.flower, every = found ? 0.05 : 0.16
-  if (s.sprinkled > every && !fallen && (found || swap?.flying === true)) { s.sprinkled = 0; sprinkle(s, s.x[act.flower], s.y[act.flower] + (found ? 0.1 : 0), s.z[act.flower]) }
+  if (s.sprinkled > every && !fallen && (found || swap !== null && (swap.flying || swap.leap >= 0))) { s.sprinkled = 0; if (leap >= 0) sprinkle(s, s.rose.position.x, s.rose.position.y, tableZ); else sprinkle(s, s.x[act.flower], s.y[act.flower] + (found ? 0.1 : 0), s.z[act.flower]) }
   for (let i = 0; i < s.stars.length; i++) {
     const age = s.starAge[i] += seconds, { mesh } = s.stars[i], k = i * 3
     s.starAt[k + 1] -= seconds * (0.35 + age * 0.9)

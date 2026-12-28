@@ -30,7 +30,7 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const hatX = start[0] * half, hatY = middle + start[1] * half
 
 /** Wings go up and down, wider when it hurries. */
-function flap(bird: Winged, beat: number, wide: number) {
+export function flap(bird: Pick<Winged, 'left' | 'right'>, beat: number, wide: number) {
   const up = Math.sin(beat) * wide + 0.12
   bird.left.rotation.z = -up
   bird.right.rotation.z = up

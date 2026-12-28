@@ -30,13 +30,13 @@ import { recallOf, type Recall } from '../gameplay/recall'
 import { createRabbits } from '../gameplay/rabbits'
 import { createRope } from '../gameplay/rope'
 import { createSeals, type Seals } from '../gameplay/seals'
-import { calling, createSeesaw, type Seesaw } from '../gameplay/seesaw'
+import { calling, createSeesaw, pointing, type Seesaw } from '../gameplay/seesaw'
 import { createShow, inputShow, stepShow, type Act, type Input, type Level, type Show } from '../gameplay/show'
 import { createSilks } from '../gameplay/silks'
 import { createSpinning } from '../gameplay/spinning'
 import { createStrong, type Strong } from '../gameplay/strong'
 import { createWheel, throwNow, type Wheel } from '../gameplay/wheel'
-import { createTrapeze, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
+import { createTrapeze, grabNow, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
 import { actIds, isOpen, nextLevel, nextNight, nightsOpen, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
 import { makeBeams } from './acts/beams'
 import { makeBubble } from './acts/bubble'
@@ -171,13 +171,13 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   function lessonOf(): Seen['lesson'] {
     if (place !== 'ring' || !act || act.show.phase !== 'play' || count || card > 0) return null
     const { part, bulbs } = act.show
-    if (stuck !== bulbs && !(act.level === 1 && part === 'learn' && (bulbs === 0 || longLesson.has(act.id)))) return null
+    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || longLesson.has(act.id)))) return null
     const now = on()
     if (now.id === 'chairs') return overTower(now.show.act as Chairs) ? 'tap' : 'wait'
     if (now.id === 'plates' || now.id === 'rope') return 'drag'
     if (now.id === 'spinning') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'hats') return (now.show.act as Hats).stage === 'choose' ? 'pick' : null
-    if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
+    if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? grabNow(fly) ? 'hold' : null : inTheLight(fly) ? 'release' : 'hold' }
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
     if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'
@@ -189,6 +189,8 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
     if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
     if (now.id === 'silks' || now.id === 'globe' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
+    // On level 2 the way is done by heart: the hand helps only whoever has waited too long.
+    if (now.id === 'seesaw' && act.level === 2) { const board = now.show.act as Seesaw; return board.phase === 'flight' ? swipes[pointing(board)] ?? null : null }
     if (now.id === 'seesaw') return swipes[calling(now.show.act as Seesaw)] ?? null
     const next = nextBall(now.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'

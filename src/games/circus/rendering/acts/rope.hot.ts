@@ -7,6 +7,7 @@ import type { Performer } from '../performer'
 import { size, turnBody, type Pose } from '../performer.hot'
 import { poleHalf } from '../propSizes'
 import type { Light, Stage } from '../stage'
+import { flap, type Winged } from './doves.hot'
 
 /** The rope comes from the back of the ring towards us, a little aslant, so that one sees them lean and sees the rope as well. */
 export const ropeY = 2.75, ropeEnd = 2.55, ropeYaw = 0.5, netY = 0.95, streaks = 7
@@ -18,6 +19,7 @@ export type RopeScene = {
   net: Mesh
   /** From the back end to the feet, and from the front end. */ halves: Mesh[]
   /** The light on one leg: warm while the pole is in it, blue while it is not. */ zone: Light[]
+  /** Level 3: they come down on the pole and stay. */ birds: Omit<Winged, 'glow'>[]
   breaths: Light[]
   time: number
   x: number
@@ -48,13 +50,15 @@ const shrug: Pose = { arm: [0.95, 0.05, 0.4], foot: [0.1, 0, 0], head: [0.2, 0] 
 const hand = new Vector3(), other = new Vector3(), grip = new Vector3()
 const ahead = Math.cos(ropeYaw), aside = Math.sin(ropeYaw)
 const steep = 0.5
+/** Metres the rope swings aside in its middle, and where the birds sit along the pole. */
+const swings = 1, perch = 0.3
 const ease = (v: number) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t) }
 
 /** Draws one half of the rope out from its end to where the feet press it down. */
-function draw(rope: Mesh, from: number, to: number, down: number) {
-  const long = Math.hypot(to - from, down)
+function draw(rope: Mesh, from: number, to: number, down: number, side: number) {
+  const long = Math.hypot(to - from, down, side)
   rope.position.set(0, ropeY, from)
-  rope.rotation.set(Math.asin(down / long), to < from ? Math.PI : 0, 0)
+  rope.rotation.set(Math.asin(down / long), Math.atan2(side, to - from), 0)
   rope.scaling.z = long
 }
 
@@ -75,7 +79,7 @@ export function drawRope(s: RopeScene, show: Show<Rope>, seconds: number) {
   footA[1] = Math.max(0, lift) * 0.07; footB[1] = Math.max(0, -lift) * 0.07
 
   const shiver = Math.sin(s.time * 5.2) * 0.012 * (1 - Math.abs(act.tilt)), lean = act.tilt * steep * 0.62
-  const px = at * aside, pz = at * ahead, footY = ropeY - sunk + 0.015
+  const sway = act.sway * swings * (1 - (at / ropeEnd) ** 4), px = at * aside + sway * ahead, pz = at * ahead - sway * aside, footY = ropeY - sunk + 0.015
   let hold = sunk
   if (fallen) {
     s.fell += seconds
@@ -112,8 +116,8 @@ export function drawRope(s: RopeScene, show: Show<Rope>, seconds: number) {
     who.mood(won || still ? 'fire' : Math.abs(act.tilt) > 0.6 ? 'miss' : 'normal')
   }
   who.root.position.set(s.x, s.y, s.z)
-  draw(s.halves[0], -ropeEnd, fallen ? at : at, hold)
-  draw(s.halves[1], ropeEnd, at, hold)
+  draw(s.halves[0], -ropeEnd, at, hold, sway)
+  draw(s.halves[1], ropeEnd, at, hold, sway)
   s.bounce *= Math.exp(-seconds * 5)
   s.net.scaling.y = 1 + s.bounce * 0.42 * Math.cos(s.time * 14)
 
@@ -137,7 +141,7 @@ export function drawRope(s: RopeScene, show: Show<Rope>, seconds: number) {
   for (let i = 0; i < act.gusts.length; i++) {
     const gust = act.gusts[i], until = gust.at - act.clock
     if (gust.kind === 'wind') { blowing = Math.min(1, Math.max(0, 1 - until / 0.9)) * Math.min(1, Math.max(0, (gust.until + 0.3 - act.clock) / 0.5)); way = gust.side; when = 0.9 - until }
-    else {
+    else if (gust.kind === 'balloon') {
       // It rises under the end of the pole that it is going to lift.
       coming = true
       const t = ease(1 - until / 1.25), side = -gust.side
@@ -151,6 +155,18 @@ export function drawRope(s: RopeScene, show: Show<Rope>, seconds: number) {
   s.balloon.setEnabled(coming || s.floatAt < 3)
   s.balloon.position.set(s.floatX, s.floatY, s.floatZ)
   s.balloon.rotation.set(0, s.time * 0.6, Math.sin(s.time * 2.3) * 0.12)
+  // --- the birds: each on its own end, the first one furthest out ---
+  let leftOnes = 0, rightOnes = 0
+  for (let i = 0; i < s.birds.length; i++) {
+    const bird = s.birds[i], gust = i < act.gusts.length && act.gusts[i].kind === 'bird' ? act.gusts[i] : null
+    bird.root.setEnabled(!!gust && !won)
+    if (!gust || won) continue
+    const row = gust.side < 0 ? leftOnes++ : rightOnes++, out = gust.side * (poleHalf - 0.22 - row * perch), tip = act.tilt * steep
+    const here = ease(1 - (gust.at - act.clock) / 1.25), gone = fallen ? ease(show.at * 1.4) : ease((act.clock - gust.until + 0.35) / 0.7), sits = here >= 1 && gone <= 0, away = 1 - here + gone
+    bird.root.position.set(s.pole.position.x + out * ahead + gust.side * away * 1.3, s.pole.position.y - Math.sin(tip) * out + 0.13 + away * 2.4, s.pole.position.z - out * aside + 0.05)
+    bird.root.rotation.set(-0.1, -gust.side * 0.5 + (sits ? Math.sin(s.time * 2 + i) * 0.35 : 0), 0)
+    flap(bird, sits ? 0 : s.time * 16 + i, sits ? 0.05 : 0.7)
+  }
   for (let i = 0; i < s.breaths.length; i++) {
     const { mesh } = s.breaths[i], run = (when * 0.75 + i * 0.29) % 1
     mesh.position.set(s.x + way * (run * 5 - 2.5), ropeY + 0.1 + ((i * 0.618) % 1) * 2.1 + Math.sin(run * 6 + i) * 0.06, s.z + 0.5)
