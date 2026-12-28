@@ -113,6 +113,7 @@ export type GameController = {
   guardDrop: () => void
   guardStart: () => void
   guardWelcome: () => void
+  guardSkip: () => void
   setHousePaused: (paused: boolean) => void
   setBitten: (ids: readonly string[]) => void
   playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
@@ -526,6 +527,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     guardDrop: lobby.guardDrop,
     guardStart: lobby.guardStart,
     guardWelcome: lobby.guardWelcome,
+    guardSkip: lobby.guardSkip,
     setHousePaused: lobby.setHousePaused,
     setBitten: lobby.setBitten,
     playFlood: lobby.playFlood,

@@ -12,9 +12,9 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, look: 0, storm: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, look: 0, beat: 0, toured: false, storm: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -281,13 +281,19 @@ it('asks for a friend before it offers Start', async () => {
   await show()
   await set({ needs: true, placed: [] })
   expect(one('[data-start]')).toBeNull()
-  await act(async () => one('[data-first]').click())
+  // The button that always opens the friends glows; nothing else has to be learned.
+  expect(names('[data-focus]')).toHaveLength(1)
+  await act(async () => one('[data-open="friends"][data-focus]').click())
   expect(on.onPanel).toHaveBeenLastCalledWith('friends')
   await set({ needs: true, placed: [], carrying: 'ot', act: 'put' })
-  expect(one('[data-first]')).toBeNull()
+  expect(one('[data-focus]')).toBeNull()
   expect(host.textContent).toContain(copyFor.vi.house.here)
+  await set({ needs: true, placed: [], carrying: 'ot', act: 'put', room: true })
+  expect(one('[data-focus]')).toBeNull()
+  await set({ needs: true, placed: [], carrying: 'ot', act: 'put', room: true, spot: true })
+  expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
   await set({})
-  expect(one('[data-first]')).toBeNull()
+  expect(one('[data-focus]')).toBeNull()
   expect(one('[data-start]')).toBeTruthy()
 })
 
@@ -300,9 +306,48 @@ it('reddens the edge as a place is bitten, more once one gets through', async ()
   expect(one('.house-struck').hasAttribute('data-through')).toBe(true)
 })
 
-it('says what to hold on a first visit, with no button to press meanwhile', async () => {
+it('tours a map in three short lines, with a way to skip it', async () => {
   await show()
-  await set({ look: 1, needs: true, placed: [] })
-  expect(host.textContent).toContain(copyFor.vi.house.goal)
-  expect(host.querySelectorAll('button')).toHaveLength(0)
+  for (const beat of [1, 2, 3] as const) {
+    await set({ look: 1, beat, needs: true, placed: [] })
+    expect(one('.house-say').textContent).toBe(copyFor.vi.door.maps[0] + copyFor.vi.house.tour[beat - 1])
+  }
+  expect(host.querySelectorAll('button')).toHaveLength(1)
+  await act(async () => one('[data-skip]').click())
+  expect(on.onSkip).toHaveBeenCalledTimes(1)
+  // A loss is watched to its end.
+  await set({ look: 2, phase: 'wave' })
+  expect(host.querySelector('button')).toBeNull()
+})
+
+it('leads through the first level one thing at a time, and is quiet once a level has been held', async () => {
+  const fresh = { stars: [], posts: [] }
+  await show({ door: fresh })
+  expect(one('[data-start]').hasAttribute('data-focus')).toBe(true)
+  await set({ phase: 'wave' })
+  expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
+  expect(one('.house-say').textContent).toBe(copyFor.vi.house.fight)
+  await set({ phase: 'wave', wave: 1, hit: 0 })
+  expect(one('.house-say').textContent).toBe(copyFor.vi.house.rescue)
+  await set({ needs: true, placed: [], mates: [{ id: 'sen', hearts: 1, lent: true }, ...calm.mates] })
+  await show({ door: fresh, panel: 'friends' })
+  expect(names('[data-pick][data-focus]')).toEqual(['duaHau'])
+  await show()
+  await set({ phase: 'wave', hit: 0 })
+  expect(one('[data-focus]')).toBeNull()
+  expect(one('.house-say')).toBeNull()
+})
+
+it('explains every sign and button on one page, and shows the map again when all is calm', async () => {
+  await show()
+  await act(async () => one('[data-help]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('help')
+  await show({ panel: 'help' })
+  const { steps, rings, does } = copyFor.vi.house.help
+  expect([...host.querySelectorAll('.house-help li')].map((line) => line.textContent)).toEqual([...steps, ...rings, ...does])
+  expect(host.querySelectorAll('.house-help svg')).toHaveLength(steps.length + rings.length + does.length)
+  await act(async () => one('[data-book]').click())
+  expect(on.onTour).toHaveBeenCalledTimes(1)
+  await set({ phase: 'wave' })
+  expect(one('[data-book]')).toBeNull()
 })

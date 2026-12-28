@@ -169,7 +169,8 @@ const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
 // Whether the gate to hold has been shown to a first visitor.
-const gateShownKey = 'badminton-arcade.gateShown'
+/** The maps of the zombie game whose tour has been seen, by number. */
+const mapsShownKey = 'badminton-arcade.mapsShown'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 // (RACE_HINT_KEY is imported from ./games/wheelchair-race)
 type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
@@ -456,6 +457,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
   // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
   const [houseStore] = useState(makeHouseStore)
+  const mapsShown = useRef(new Set((readSetting(mapsShownKey) ?? '').split(',').filter(Boolean).map(Number)))
   const [overThere, setOverThere] = useState(false)
   const [housePanel, setHousePanel] = useState<HousePanel>(null)
   const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
@@ -2658,8 +2660,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     houseStore.set(view)
     setOverThere(view !== null)
     if (!view) return setHousePanel(null)
-    if (before?.look === 1 && !view.look) saveSetting(gateShownKey, '1')
-    if (!before && view.level === 1 && !doorRef.current.stars.length && !readSetting(gateShownKey)) controller.current?.guardWelcome()
+    // Every map is shown once, the first time one stands on it.
+    const { map } = doorLevels.find(({ id }) => id === view.level) ?? doorLevels[0], shown = mapsShown.current
+    if (!shown.has(map)) {
+      if (view.toured) {
+        shown.add(map)
+        saveSetting(mapsShownKey, [...shown].join(','))
+      } else if (view.phase === 'calm' && !view.look) controller.current?.guardWelcome()
+    }
     if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
     // A breath first, to see the last of it. After a loss that has been seen already: whoever got through was followed to the arch.
     window.setTimeout(() => {
@@ -3178,7 +3186,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
+              onDo={doInHouse} onSkip={() => controller.current?.guardSkip()} onTour={() => controller.current?.guardWelcome()} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
           </LazyChunk>
         )}

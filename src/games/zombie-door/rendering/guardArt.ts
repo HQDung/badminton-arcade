@@ -132,7 +132,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     decoy: layer('decoy', joined([spun('#f2ead8', [[0, 0], [0.26, 0.04], [0.12, 0.7], [0.1, 0.9], [0, 0.93]], 0, 0, 0), pebble('#f2ead8', 0, 1.12, 0, 0.4, 0.4, 0.4), bar('#c8453d', [[-0.4, 0.72, 0, 0.04], [0.4, 0.72, 0, 0.04]], { sides: 6 })]), 12),
     spot: glowing('spot', [pebble('#ffffff', 0, 0, 0, 0.16, 0.16, 0.16, undefined, 8)], mostFoes, '#fff08a'),
     warn: glowing('warn', [spun('#ffffff', [[0, -0.5], [0.42, 0.05], [0.15, 0.05], [0.15, 0.55], [0, 0.58]], 0, 0, 0)], 3, '#ffb13d'),
-    keep: ring('keep', '#ff5a47', 1, 0.9),
+    keep: ring('keep', '#ffd45c', 1, 0.9), 'keep hit': ring('keep hit', '#ff5a47', 1, 0.9),
     // What marks a place as something to hold: a double ring with beads at its foot, a high thin dome
     // of light over it and motes that rise inside; gold while all is well, red while it is attacked.
     beacon: held('beacon', '#ffd45c', foot, 0.95), dome: held('dome', '#ffd45c', cover, 0.09),

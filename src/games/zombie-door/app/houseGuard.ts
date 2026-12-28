@@ -20,8 +20,12 @@ export type GuardView = {
   hit: number
   /** Nobody who fights stands yet, so a level cannot start. */
   needs: boolean
-  /** The camera is away from the walker: 1 on a first visit, 2 as the level is lost. */
+  /** Whoever is carried would land in the green ring. */
+  spot: boolean
+  /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost. */
   look: Look['on']
+  /** What the tour shows now (houseLook.hot.ts), and whether it has been seen to its end or skipped. */
+  beat: Look['beat']; toured: boolean
   /** Whole seconds until the next wave comes by itself, or 0. */
   rest: number
   placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3; storm: boolean
@@ -41,8 +45,8 @@ export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, over = false
-  const look: Look = { on: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0 }
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false
+  const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0 }
   const place = { x: 0, z: 0 }
   function tell(force = false) {
     const g = guard
@@ -53,11 +57,14 @@ export function makeHouseGuard(on: HouseEvents) {
     const count = standing(g)
     const could = !g.carrying && !g.me.down && (g.phase === 'calm' || g.phase === 'wave') && nearestPost(g) >= 0
     const bitten = hitNow(g)
+    const there = !!g.carrying && !!g.hint && Math.hypot(g.me.x - Math.sin(g.me.yaw) * armsLength - g.hint.x, g.me.z - Math.cos(g.me.yaw) * armsLength - g.hint.z) < 1.6
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && ended === over && !force) return
+    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && ended === over && !force) return
     hit = bitten
+    spot = there
     looked = look.on
+    beat = look.beat
     over = ended
     const needs = needsFriend(g)
     g.hint = needs && g.carrying ? goodSpot(g) : null
@@ -66,7 +73,7 @@ export function makeHouseGuard(on: HouseEvents) {
     stood = count
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), hit, needs, look: look.on, storm: storming(g), rest: Math.ceil(g.rest),
+      left: leftOf(g), struck: struckNow(g), hit, needs, spot, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
@@ -82,16 +89,24 @@ export function makeHouseGuard(on: HouseEvents) {
     look: look as Readonly<Look>,
     /** With less motion the look cuts instead of flying. */
     setCut(on: boolean) { look.cut = on },
-    /** A first visit: shows the way they come and the gate to hold. */
+    /** The first visit to a map: shows the way they come, a place and the gate to hold. */
     welcome() {
       if (!guard || !inside || guard.phase !== 'calm') return
       startLook(look, guard, 1)
+      tell()
+    },
+    /** Gives the view back at once. Only the tour can be skipped, never a loss. */
+    skip() {
+      if (look.on !== 1) return
+      endLook(look, guard)
+      toured = true
       tell()
     },
     /** Lays a level out, quiet, with the friends where they were. */
     start(level: Level, mates: readonly Mate[], kept: readonly Kept[], seed: number) {
       // On another map one starts from its own first place.
       endLook(look, guard)
+      toured = false
       const me = guard?.level.map === level.map ? guard.me : undefined
       guard = createGuard(level, mates, seed, kept)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
@@ -143,7 +158,9 @@ export function makeHouseGuard(on: HouseEvents) {
       const g = guard
       if (!g || !inside || paused) return
       if (look.on) {
+        const tour = look.on === 1
         stepLook(look, g, dt)
+        if (tour && !look.on) toured = true
         return tell()
       }
       const { me } = g

@@ -1504,8 +1504,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (near && !gateNear) portal.ready(!lite)
     gateNear = near
     if (!over) portal.state.crossed = false
-    // The one that gets through is followed into the arch, which opens for it as it does for a walker.
-    stepPortal(portal.state, camera.position, house.look.on === 2 ? archStep : player.position, frameDt)
+    // The one that gets through is followed into the arch, which opens for it as it does for a walker;
+    // so it does at the end of a tour, to show the city that is to be kept.
+    stepPortal(portal.state, camera.position, house.look.on === 2 || house.look.beat === 3 ? archStep : player.position, frameDt)
     const { shown, wash, lag } = portal.state
     if (!over) portal.state.open = 0
     over?.setEnabled(overThere || near)
@@ -1583,7 +1584,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
-    if (player.isEnabled(false) === filming) player.setEnabled(!filming)
+    // Nor does the player stand in the way of a tour; they are back as the view comes home.
+    const unseen = filming || (house.look.on === 1 && house.look.share === 1)
+    if (player.isEnabled(false) === unseen) player.setEnabled(!unseen)
     if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
       if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
@@ -2305,8 +2308,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),
-    /** Shows a first visitor the way they come and the gate to hold. */
+    /** Shows whoever is new to a map the way they come and the gate to hold. */
     guardWelcome: () => house.welcome(),
+    guardSkip() {
+      house.skip()
+      // The view comes home at once, not with the next step.
+      dirty = true
+      frame()
+    },
     houseSpots: () => house.spots(),
     setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,

@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { bedSide, cart, houseShelf, levelTable, otherX, useMap, ways } from '../../../otherSide'
+import { bedSide, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
-import { firstFor, lostFor } from './houseLook.hot'
+import { tourFor, lostFor } from './houseLook.hot'
 import { makeHouseGuard, type GuardView } from './houseGuard'
 
 const mates = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 1 as const, lent: false }))
@@ -245,6 +245,17 @@ it('begins no level until somebody who fights stands guard, and shows a good spo
   expect(last().phase).toBe('wave')
 })
 
+it('knows when whoever is carried would land in the green ring', () => {
+  const { house, stand, last } = setUp()
+  stand(otherX, -50)
+  house.pick('ot')
+  stand(otherX, -50)
+  const { x, z } = house.guard!.hint!
+  expect(last().spot).toBe(false)
+  stand(x, z + 1.35)
+  expect(last().spot).toBe(true)
+})
+
 it('never leaves anybody stuck: with no light for a friend the level can begin', () => {
   const { house, stand, last } = setUp({ ...levels[0], light: 0 })
   stand(otherX, -5)
@@ -266,15 +277,50 @@ it('tells which place is being bitten, and for how long', () => {
   expect(last().hit).toBe(-1)
 })
 
-it('shows a first visitor round while everything waits, then gives the view back', () => {
-  const { house, stand, last } = setUp()
+it('tours a new map while everything waits, then gives the view back', () => {
+  const { house, stand, views, last } = setUp()
   house.welcome()
-  expect([last().look, house.look.share]).toEqual([1, 1])
+  expect([last().look, last().beat, last().toured, house.look.share]).toEqual([1, 1, false, 1])
   expect(house.act()).toBeNull()
-  stand(otherX, -5, 0, firstFor - 0.3)
+  stand(otherX, -5, 0, tourFor - 0.3)
   expect(house.look.share).toBeLessThan(0.3)
   stand(otherX, -5, 0, 0.5)
-  expect([last().look, house.look.share]).toEqual([0, 0])
+  expect([last().look, last().toured, house.look.share]).toEqual([0, true, 0])
+  expect([...new Set(views.map((view) => view!.beat))]).toEqual([0, 1, 2, 3])
+  expect(house.guard!.foes.some(({ on }) => on)).toBe(false)
+})
+
+it('the tour can be skipped, a loss cannot', () => {
+  const { house, stand, last } = setUp()
+  house.welcome()
+  stand(otherX, -5, 0, 1)
+  house.skip()
+  expect([last().look, last().toured, house.guard!.foes.some(({ on }) => on)]).toEqual([0, true, false])
+  place({ house, stand })
+  house.begin()
+  house.guard!.lamps = 0
+  stand(otherX, -5)
+  house.skip()
+  expect(last().look).toBe(2)
+})
+
+it('on every map the tour goes round what stands there, slowly, past a place to hold and up to the gate', () => {
+  for (const level of levels.filter(({ map }, i) => levels.findIndex((one) => one.map === map) === i)) {
+    const { house, stand } = setUp(level), { look } = house
+    house.welcome()
+    let x = look.eyeX, z = look.eyeZ
+    for (let t = 0; t < tourFor - 0.1; t += 1 / 60) {
+      stand(otherX, -5)
+      if (!look.on) break
+      const inside = otherSolids.some((r) => look.eyeX > r.x0 && look.eyeX < r.x1 && look.eyeZ > r.z0 && look.eyeZ < r.z1)
+      expect(inside, `map ${level.map} at ${look.eyeX.toFixed(1)}, ${look.eyeZ.toFixed(1)}`).toBe(false)
+      expect(Math.hypot(look.eyeX - x, look.eyeZ - z) * 60, `map ${level.map}`).toBeLessThan(16)
+      x = look.eyeX
+      z = look.eyeZ
+    }
+    expect(z, `map ${level.map}`).toBeGreaterThan(-12)
+  }
+  useMap(1)
 })
 
 it('leaves the camera alone when one gets through, and follows the last one into the arch once all is lost', () => {

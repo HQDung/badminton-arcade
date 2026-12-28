@@ -26,7 +26,7 @@ export type GuardArt = {
   pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
-  keep: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  keep: Layer; 'keep hit': Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   // Where a first friend does well: arrows of the same green as the ring in hand.
   here: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
@@ -339,7 +339,8 @@ function drawSigns(art: GuardArt, g: Guard) {
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
   const gx = otherGate.x, gz = otherGate.z, gy = otherGround(gx, gz)
   const beat = 1 + Math.sin(t * (struck ? 16 : 2.4)) * (struck ? 0.22 : 0.05)
-  put(art.keep, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (struck ? beat : 1))
+  // Yellow is for whatever is to be held, red only for what is under attack: the gate as the lamps.
+  put(struck ? art['keep hit'] : art.keep, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (struck ? beat : 1))
   for (let i = 0; i < g.areas.length; i++) {
     if (g.areas[i].hold <= 0) continue
     const { x, z } = areas[i].lamp, y = otherGround(x, z), hit = g.areas[i].hurt < 1.5, pulse = hit ? 1 + Math.sin(t * 16) * 0.07 : 1 + Math.sin(t * 2.4 + i) * 0.015
