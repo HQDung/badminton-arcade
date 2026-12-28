@@ -47,24 +47,6 @@ export type PhoCopy = { name: string; gossip: string }
 
 const en = {
   catchPopup: catchPopupEn,
-  concertCheers: [
-    'Over here!',
-    'Sing another one!',
-    'We love you!',
-    'Encore! Encore!',
-    'Lightsticks up!',
-    '5 million vibes!',
-    'Best night ever!',
-    'Look at this banner!',
-    'Turn up the bass!',
-    'Drop the chorus!',
-    'Potato rain!!',
-    'Smile for the cam!',
-    'Tuấn Tour forever!',
-    'Louder! Louder!',
-    'My voice is gone!',
-    'One more song!',
-  ],
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   // --- Deferred screens (lazy chunks) --------------------------------------

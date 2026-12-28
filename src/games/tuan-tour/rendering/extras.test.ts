@@ -1,14 +1,6 @@
 import { expect, it } from 'vitest'
-import { nextCheer, potatoRainSeconds } from './extras.hot'
+import { potatoRainSeconds } from './extras.hot'
 import { concertBpm } from './math'
-
-it('excludes the previous cheer at every random choice', () => {
-  expect(nextCheer(-1, 3, 0.99)).toBe(2)
-  for (let previous = 0; previous < 3; previous++) {
-    expect(nextCheer(previous, 3, 0)).not.toBe(previous)
-    expect(nextCheer(previous, 3, 0.99)).not.toBe(previous)
-  }
-})
 
 it('rains briefly from the firework crest once per sixteen beats', () => {
   const beat = 60000 / concertBpm

@@ -1,4 +1,4 @@
-import { concertCheerStencil, makeConcertExtras } from './extras'
+import { makeConcertExtras } from './extras'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from '../../../peopleShapes'
 import { eggData as squareEgg, loftData as squareLoft } from '../../../squareShapes'
@@ -317,14 +317,6 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   fireworkMaterial.alphaMode = Constants.ALPHA_ADD
   fireworkMaterial.backFaceCulling = false
   fireworkMaterial.disableDepthWrite = true
-  // Keep sparks off visible speech pixels, including while the camera turns.
-  const sparkStencil = fireworkMaterial.stencil
-  sparkStencil.enabled = true
-  sparkStencil.func = Constants.NOTEQUAL
-  sparkStencil.backFunc = Constants.NOTEQUAL
-  sparkStencil.funcRef = concertCheerStencil
-  sparkStencil.funcMask = concertCheerStencil
-  sparkStencil.mask = 0
   materials.push(fireworkMaterial)
   const fireworkMesh = CreatePolyhedron('concert fireworks', { type: 1, size: 0.07 }, scene)
   fireworkMesh.material = fireworkMaterial

@@ -10,11 +10,6 @@ export function potatoRainSeconds(now: number) {
   return phase >= 0 && phase < 3 ? phase * beatMs / 1000 : -1
 }
 
-export function nextCheer(previous: number, count: number, roll: number) {
-  const index = Math.floor(roll * (previous < 0 ? count : count - 1))
-  return previous >= 0 && index >= previous ? index + 1 : index
-}
-
 export function updatePotatoRain(pieces: readonly Mesh[], seconds: number, x: number, z: number) {
   for (let i = 0; i < pieces.length; i++) {
     const piece = pieces[i]!

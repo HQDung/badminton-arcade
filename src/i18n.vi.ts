@@ -6,24 +6,6 @@ import { catchPopupVi, endlessVi } from './games/sunset-catch/i18n/fishingShared
 
 export const vi: Copy = {
   catchPopup: catchPopupVi,
-  concertCheers: [
-    'Anh ơi nhìn em!',
-    'Hát nữa đi!',
-    'Tụi em yêu anh!',
-    'Cháy quá anh ơi!',
-    'Quẩy lên nào!',
-    'Bật lightstick lên!',
-    'Jack 5 củ mãi đỉnh!',
-    'Mưa khoai tây kìa!!',
-    'Nhìn băng rôn nè!',
-    'Thêm một bài nữa!',
-    'Tăng bass lên anh!',
-    'Điệp khúc đỉnh quá!',
-    'Cười vào cam nè!',
-    'Khản cổ rồi anh ơi!',
-    'Tuấn Tour số 1!',
-    'Hát lại đoạn vừa rồi!',
-  ],
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   chunk: {
