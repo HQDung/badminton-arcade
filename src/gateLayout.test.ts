@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { farGate, gateArea, gateArrival, gateBridge, gateMouth, gateFloor, gatePots, gateShelf, gateSolids, nearbyGate, onGatePier } from './gateLayout'
+import { approachesGate, farGate, gateArea, gateArrival, gateBridge, gateMouth, gateFloor, gatePots, gateShelf, gateSolids, nearbyGate, onGatePier } from './gateLayout'
 import { openness } from './gatePortal.hot'
 import { walkPolyline } from './robotWalk'
 import { cemeteryBridge, cemeteryIsland, cityBridge, citySolids, cityStops, constrain, dockSurfaceY, festivalZ, fishingSpot, route, solids, startOutside, walkSurfaceY, type Point, type Rect } from './walkmap'
@@ -65,5 +65,16 @@ describe('the gate on its own bridge', () => {
     const at = constrain({ x: -32.9, z: 18 }, true)
     expect(Math.hypot(at.x + 32.9, at.z - 18)).toBeGreaterThan(3)
     expect(walkSurfaceY(-32.9, (cityBridge.z0 + cityBridge.z1) / 2)).toBe(dockSurfaceY)
+  })
+})
+
+describe('the walk to the far gate', () => {
+  // Walking up to the gate by hand must load the other world, as travelling there on the map does.
+  it('counts as approaching the gate all along its bridge, and not from the streets', () => {
+    expect(approachesGate(farGate)).toBe(true)
+    expect(approachesGate(gateArrival)).toBe(true)
+    expect(approachesGate({ x: farGate.x, z: -20 })).toBe(true)
+    expect(approachesGate({ x: 0, z: 0 })).toBe(false)
+    expect(approachesGate({ x: -60, z: -30 })).toBe(false)
   })
 })
