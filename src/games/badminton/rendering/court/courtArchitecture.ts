@@ -7,6 +7,7 @@ import type { makeGeometry } from '../../../../geometry'
 import { cutData, loftData, placed, roundedRect, turnedData, type Ring } from '../../../../roundShapes'
 import { archBay, lampBank, standSeat } from '../../../../stadiumShapes'
 import { baseline, singlesSideline } from '../../gameplay/rally'
+import { netPostProfile, netPostSteelHex } from '../../../../netPostRig'
 import type { StaticPlacement } from '../../../../staticPlacement'
 
 const courtModuleNames = ['court-platform', 'gear-cap', 'spectator-seat', 'stadium-floodlight'] as const
@@ -112,7 +113,7 @@ export type CourtModule = ReturnType<CourtArchitecture['finish']>[number]
 
 export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
   const line = paint('chalk', '#f7fff9', 0.2)
-  const postSteel = paint('net post steel', '#d7e3dc', 0.03)
+  const postSteel = paint('net post steel', netPostSteelHex, 0.03)
   const lime = paint('net post cap', '#c9fa56', 0.27)
   architecture.platform()
   for (const x of [-3.03, -singlesSideline, singlesSideline, 3.03]) box('sideline', x, 0.003, 0, 0.04, 0.007, 13.4, line)
@@ -135,11 +136,7 @@ export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnTyp
     architecture.add('gear-cap', { position: [x, 1.57, 0] },
       [shaped('post cap', x, 1.545, 0, turnedData([[0, 0], [0.047, 0], [0.047, 0.03], [0.03, 0.05], [0, 0.056]], 16), lime)])
     return [
-      shaped('net post', x, 0, 0, turnedData([
-        [0, 0], [0.172, 0], [0.178, 0.018], [0.168, 0.048], [0.13, 0.072], [0.088, 0.09],
-        [0.074, 0.108], [0.054, 0.128], [0.043, 0.17], [0.04, 1.49], [0.049, 1.515],
-        [0.052, 1.54], [0.038, 1.55], [0, 1.55],
-      ], 20), postSteel),
+      shaped('net post', x, 0, 0, turnedData(netPostProfile, 20), postSteel),
     ]
   })
 }

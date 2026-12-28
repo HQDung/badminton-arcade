@@ -201,9 +201,66 @@ async function inspectConcertCrowd() {
   }
 }
 
+async function inspectSoftKitModels() {
+  const readSoft = async (file) => {
+    const bytes = await readFile(join(repoAssets, file))
+    assert.equal(bytes.toString('utf8', 0, 4), 'glTF', `${file} magic`)
+    const jsonLength = bytes.readUInt32LE(12)
+    const doc = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength)), bin = bytes.subarray(28 + jsonLength)
+    const points = []
+    for (const mesh of doc.meshes ?? []) for (const primitive of mesh.primitives) {
+      const material = doc.materials[primitive.material].name, accessor = doc.accessors[primitive.attributes.POSITION], view = doc.bufferViews[accessor.bufferView]
+      const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0), stride = view.byteStride ?? 12
+      for (let i = 0; i < accessor.count; i++) points.push({
+        material, x: bin.readFloatLE(offset + i * stride), y: bin.readFloatLE(offset + i * stride + 4), z: bin.readFloatLE(offset + i * stride + 8),
+      })
+    }
+    return { bytes: bytes.length, doc, points }
+  }
+  const pbr = (material) => material.pbrMetallicRoughness
+
+  const ship = await readSoft('club/soft/wooden-court-ship.glb')
+  assert.equal(ship.doc.asset.generator, 'scripts/soft/kit.mjs', 'ship generator')
+  const shipMaterials = new Map(ship.doc.materials.map((material) => [material.name, material]))
+  for (const [name, color, roughness] of [['sail', [0.78, 0.54, 0.34], 0.9], ['sail_shade', [0.46, 0.28, 0.16], 0.9], ['mast', [0.25, 0.105, 0.045], 0.86]]) {
+    const material = shipMaterials.get(name)
+    assert.ok(material, `ship missing material ${name}`)
+    near(pbr(material).baseColorFactor.slice(0, 3), color, `ship ${name} colour`)
+    assert.ok(Math.abs(pbr(material).roughnessFactor - roughness) < 1e-6, `ship ${name} roughness`)
+  }
+  const mast = ship.points.filter(({ material, x, z }) => material === 'mast' && Math.abs(x) <= 0.4 && z >= 10.2 && z <= 11.2)
+  assert.ok(mast.length > 20, 'ship forward mast exists')
+  assert.ok(Math.max(...mast.map(({ y }) => y)) > 6.2, 'ship forward mast height')
+  assert.ok(Math.min(...mast.map(({ y }) => y)) < 0, 'ship forward mast foot')
+  const sails = ship.points.filter(({ material }) => material === 'sail')
+  assert.ok(sails.some(({ y, z }) => z > 10.8 && y > 1.8 && y < 5), 'ship forward sail exists')
+  assert.ok(sails.some(({ y, z }) => z < -10 && y > 3.6 && y < 8.8), 'ship aft sail exists')
+  const shipForma = await readFile(join(repoAssets, 'club/forma/wooden-court-ship.forma'), 'utf8')
+  assert.match(shipForma, /mat\("sail",\s*color=\(0\.78,\s*0\.54,\s*0\.34\)/, 'ship Forma sail colour')
+  assert.match(shipForma, /mat\("mast",\s*color=\(0\.25,\s*0\.105,\s*0\.045\)/, 'ship Forma mast colour')
+  assert.ok(shipForma.includes('4.400,9.900') && shipForma.includes('0.000,-10.700'), 'ship Forma masts')
+  console.log('club/soft/wooden-court-ship', ship.bytes, 'bytes; forward mast, sails, colours and Forma source match')
+
+  const post = await readSoft('court/soft/gear-post.glb')
+  assert.equal(post.doc.asset.generator, 'scripts/soft/kit.mjs', 'gear-post generator')
+  assert.equal(post.doc.materials.length, 1, 'gear-post material count')
+  assert.equal(post.doc.materials[0].name, 'square powder coat', 'gear-post material')
+  near(pbr(post.doc.materials[0]).baseColorFactor.slice(0, 3), [0.68, 0.76, 0.71], 'gear-post colour')
+  assert.ok(Math.abs(pbr(post.doc.materials[0]).roughnessFactor - 0.87) < 1e-6, 'gear-post roughness')
+  const xs = post.points.map(({ x }) => x), ys = post.points.map(({ y }) => y), zs = post.points.map(({ z }) => z)
+  assert.ok(Math.max(...xs) > 0.176 && Math.max(...xs) < 0.18 && Math.min(...xs) > -0.18 && Math.min(...xs) < -0.176, 'gear-post section')
+  assert.ok(Math.max(...zs) > 0.176 && Math.max(...zs) < 0.18 && Math.min(...ys) > -0.001 && Math.max(...ys) > 1.549 && Math.max(...ys) < 1.551, 'gear-post bounds')
+  const gearForma = await readFile(join(repoAssets, 'court/architecture/forma/gear-post.forma'), 'utf8')
+  assert.match(gearForma, /\(0\.172,0\)/, 'gear-post Forma base')
+  assert.match(gearForma, /\(0\.178,0\.018\)/, 'gear-post Forma profile')
+  assert.match(gearForma, /color=\(0\.68,\s*0\.76,\s*0\.71\),\s*metallic=0,\s*roughness=0\.87\)/, 'gear-post Forma colour')
+  console.log('court/soft/gear-post', post.bytes, 'bytes; steel profile, colour and Forma source match')
+}
+
 try {
   await verifyGoku(assets)
   await inspectConcertCrowd()
+  await inspectSoftKitModels()
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
     if (name.startsWith('concert/')) {

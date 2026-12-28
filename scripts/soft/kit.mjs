@@ -3,7 +3,8 @@
 import { item, solids } from './forma.mjs'
 import { pack } from './pack.mjs'
 import { eggData, loftData, placed, ringData, turnedData } from '../../src/roundShapes.ts'
-import { aftBoom, aftGaff, aftMast, aftMastRings, aftSailPoint } from '../../src/courtShipRig.ts'
+import { aftBoom, aftGaff, aftMast, aftMastRings, aftSailPoint, foreMast, foreMastProfile, foreSailPoint, shipMastLinear, shipSailLinear, shipSailShadeLinear } from '../../src/courtShipRig.ts'
+import { netPostProfile, netPostSteel } from '../../src/netPostRig.ts'
 
 const paint = (color, roughness = 0.85) => ({ pbrMetallicRoughness: { baseColorFactor: [...color, 1], metallicFactor: 0, roughnessFactor: roughness } })
 const linear = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
@@ -144,14 +145,14 @@ function ship() {
   out.push(...built(keep))
   // A slimmer tapered mast offset to starboard leaves the opponent corridor readable.
   out.push(on('mast', loftData(aftMastRings, { sides: 16, smooth: 3, ends: 0.35 })))
-  const sail = (z0, z1, top0, y0, y1, belly, u0) => cloth('sail', (u, v) => { const z = lerp(z0, lerp(z1, top0, v), u); return [0.11 + belly * Math.sin(Math.PI * u) * Math.sin(Math.PI * (0.12 + v * 0.8)), lerp(y0, y1, v) + u0 * Math.sin(Math.PI * u) * (1 - v), z] }, 12, 14, 0.05)
+  out.push(on('mast', turnedData(foreMastProfile, 14), [foreMast.x, 0, foreMast.z]))
   // A smaller gaff sail set inboard reads as folded cloth without crowding the shuttle.
   out.push(cloth('sail', (u, v) => [...aftSailPoint(u, v)], 18, 16, 0.04))
   for (const u of [0.25, 0.5, 0.75]) out.push(pipe('sail_shade', Array.from({ length: 11 }, (_, i) => { const p = aftSailPoint(u, i / 10); return [p[0], p[1], p[2] + 0.035] }), 0.026, { sides: 5 }))
-  out.push(sail(10.9, 12.65, 11.4, 1.9, 4.85, 0.25, -0.08))
+  out.push(cloth('sail', (u, v) => [...foreSailPoint(u, v)], 12, 14, 0.05))
   out.push(pipe('mast', [aftGaff[0], aftGaff[1]], 0.05, { sides: 8 }), pipe('mast', [aftBoom[0], aftBoom[1]], 0.058, { sides: 8 }))
   out.push(cloth('accent', (u, v) => [aftMast.x - 0.03 - u * 0.85, 10.34 - v * (0.34 - u * 0.1) - Math.sin(u * 5) * 0.04, aftMast.z + 0.04 + Math.sin(u * 5) * 0.06], 8, 2, 0.03))
-  return [[{ name: 'forma_mesh', surfaces: out }], { ...paints(list), 'end oak': paint(linear('#d3a166')), sail: paint([0.78, 0.54, 0.34], 0.9), sail_shade: paint([0.46, 0.28, 0.16], 0.9), mast: paint([0.25, 0.105, 0.045], 0.86) }]
+  return [[{ name: 'forma_mesh', surfaces: out }], { ...paints(list), 'end oak': paint(linear('#d3a166')), sail: paint(shipSailLinear, 0.9), sail_shade: paint(shipSailShadeLinear, 0.9), mast: paint(shipMastLinear, 0.86) }]
 }
 
 // ---- The juice stall: a canopy of whole stripes over the counter ----
@@ -179,7 +180,7 @@ const seat = () => [[{ name: 'forma_mesh', surfaces: [
   on('seat coral', loftData([[0, -0.07, 0.02, 0.095, 0.075], [0, 0.02, 0.02, 0.06, 0.06]], { sides: 8, square: 3, ends: 0 }))] }], { 'seat coral': paint([0.72, 0.2, 0.13], 0.84) }]
 const planter = () => [[{ name: 'forma_mesh', surfaces: [on('terracotta', loftData([[0, 0.03, 0, 0.4], [0, 0.2, 0, 0.44], [0, 0.41, 0, 0.47]], { sides: 32, square: 5, ends: [0.08, 0], smooth: 2 })), pipe('terracotta', circle(32, (a) => { const c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5); return [c * k * 0.44, s * k * 0.44, 0] }), 0.06, { closed: true, deep: 0.06 })]
   .map((s, i) => i ? { ...s, positions: s.positions.map((_, j, l) => j % 3 === 0 ? l[j] : j % 3 === 1 ? l[j + 1] + 0.405 : -l[j - 1]), normals: s.normals.map((_, j, l) => j % 3 === 0 ? l[j] : j % 3 === 1 ? l[j + 1] : -l[j - 1]) } : s) }], { terracotta: paint([0.35, 0.17, 0.1], 0.88) }]
-const post = () => [[{ name: 'forma_mesh', surfaces: [on('square powder coat', turnedData([[0, 0], [0.172, 0], [0.178, 0.018], [0.168, 0.048], [0.13, 0.072], [0.088, 0.09], [0.074, 0.108], [0.054, 0.128], [0.043, 0.17], [0.04, 1.49], [0.049, 1.515], [0.052, 1.54], [0.038, 1.55], [0, 1.55]], 24))] }], { 'square powder coat': paint([0.68, 0.76, 0.71], 0.87) }]
+const post = () => [[{ name: 'forma_mesh', surfaces: [on('square powder coat', turnedData(netPostProfile, 24))] }], { 'square powder coat': paint(netPostSteel, 0.87) }]
 const bikes = () => { const hoop = (x) => pipe('steel', [[x - 0.68, 0.2, 0], [x - 0.68, 1.75, 0], ...Array.from({ length: 11 }, (_, i) => { const a = Math.PI - i / 10 * Math.PI; return [x + Math.cos(a) * 0.68, 1.76 + Math.sin(a) * 0.62, 0] }), [x + 0.68, 1.75, 0], [x + 0.68, 0.2, 0]], 0.115, { sides: 12 }), foot = (x) => on('steel', turnedData([[0, 0.26], [0.24, 0.26], [0.25, 0.3], [0.2, 0.36], [0.13, 0.4], [0, 0.4]], 16), [x, 0, 0])
   return [[{ name: 'bike-rack', surfaces: [on('base', pillow(6, 0.28, 1.4, 0.1), [0, 0.14, 0]), ...[-1.95, 0, 1.95].flatMap((x) => [hoop(x), foot(x - 0.68), foot(x + 0.68)])] }], { steel: paint([0.13, 0.215, 0.205]), base: paint([0.085, 0.105, 0.1]) }] }
 const flood = () => { const lamps = [-0.98, -0.49, 0, 0.49, 0.98]; return [[{ name: 'forma_mesh', surfaces: [...[-1.1, 1.1].map((x) => on('stadium stone', loftData([[x, 0, 0, 0.075], [x, 2.08, 0, 0.06]], { sides: 14, ends: 0 }))), on('stadium ivory', pillow(2.6, 0.48, 0.3, 0.1, 3), [0, 2.26, 0]), ...lamps.flatMap((x) => [on('stadium stone', ringData(0.185, 0.045, 24), [x, 2.26, 0.15], [Math.PI / 2, 0, 0]), on('warm light', eggData(0.34, 0.34, 0.1, 20), [x, 2.26, 0.15])])] }], { 'stadium stone': paint([0.7, 0.7, 0.66], 0.9), 'stadium ivory': paint([0.78, 0.72, 0.6], 0.88), 'warm light': paint([0.95, 0.49, 0.22], 0.52) }] }
