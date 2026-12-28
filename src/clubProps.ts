@@ -1,9 +1,10 @@
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
-import { boostLanternMaterials } from './sunsetSky'
+import { loadGlb } from './loadGlb'
+import { paintFlatProps } from './flatTone'
+import { adoptThings } from './seeThrough'
+import { boostLanternMaterials } from './lanternGlow'
 import { balconyOffset, plaza, scenery, type Point, type Rect } from './walkmap'
 
 const center = ({ x0, x1, z0, z1 }: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
@@ -21,12 +22,13 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
   const lanternMeshes: AbstractMesh[] = []
 
   async function placeModel(name: string, url: string, placements: Placement[], hasLanternCore = false) {
-    const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+    const asset = await loadGlb(scene, url)
     if (scene.isDisposed) {
       asset.dispose()
       return
     }
     try {
+      paintFlatProps(scene, asset.meshes)
       const source = asset.meshes[0]
       source.computeWorldMatrix(true)
       const { min, max } = source.getHierarchyBoundingVectors(true)
@@ -41,6 +43,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
         const group = new TransformNode(`${name} model`, scene)
         group.parent = anchor
         group.position.copyFromFloats(-(spot.baseX ?? mid.x), -min.y, -mid.z)
+        const model: AbstractMesh[] = []
         const entries = asset.instantiateModelsToScene((node) => `${name} ${node}`, false)
         for (const node of entries.rootNodes) {
           node.parent = group
@@ -53,8 +56,10 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
             mesh.isPickable = false
             mesh.computeWorldMatrix(true)
             mesh.freezeWorldMatrix()
+            model.push(mesh)
           }
         }
+        adoptThings(scene, model)
       }
     } catch (error) {
       asset.dispose()
@@ -67,7 +72,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
   const railZ = plaza.z1 - 0.35
   const treeSpots: Placement[] = [
     ...scenery.trees.filter(({ kind }) => kind === 'round').map(({ x, z, size }, index) => ({
-      x, z, height: size * 4.4, lift: index === 0 ? 0.46 : 0, turn: index * 1.6,
+      x, z, height: size * 4.4, turn: index * 1.6,
     })),
   ]
   const lanternSpots: Placement[] = [
@@ -92,21 +97,22 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     ...center(rect),
     height: 0.78,
     lift: 0.16,
-    turn: index < 2 ? Math.PI / 2 : 0,
+    // Only the second bed runs along the way in; the first lies beside the street from the bridge.
+    turn: index === 1 ? Math.PI / 2 : 0,
   }))
 
   const results = await Promise.allSettled([
-    placeModel('coastal tree', new URL('./assets/club/coastal-tree.glb', import.meta.url).href, treeSpots, true)
+    placeModel('coastal tree', new URL('./assets/club/flat/coastal-tree.glb', import.meta.url).href, treeSpots, true)
       .then(callbacks.replaceTrees),
-    placeModel('stone lantern', new URL('./assets/club/stone-lantern.glb', import.meta.url).href, lanternSpots, true)
+    placeModel('stone lantern', new URL('./assets/club/flat/stone-lantern.glb', import.meta.url).href, lanternSpots, true)
       .then(() => callbacks.replaceLanterns?.()),
-    placeModel('badminton gate', new URL('./assets/club/badminton-gate.glb', import.meta.url).href, [
+    placeModel('badminton gate', new URL('./assets/club/flat/badminton-gate.glb', import.meta.url).href, [
       // Prominent wooden badminton archway on the open central stone spine (inner clearance ~2.36m x 2.54m).
       { x: 0, z: 26.6, height: 3.48, lift: 0, turn: 0 },
     ], true).then(() => callbacks.onGate?.()),
-    placeModel('voxel flowerbed', new URL('./assets/club/voxel-flowerbed.glb', import.meta.url).href, flowerBedSpots)
+    placeModel('voxel flowerbed', new URL('./assets/club/flat/voxel-flowerbed.glb', import.meta.url).href, flowerBedSpots)
       .then(() => callbacks.replaceFlowerBeds?.()),
-    placeModel('bike rack', new URL('./assets/club/bike-rack.glb', import.meta.url).href, [
+    placeModel('bike rack', new URL('./assets/club/soft/bike-rack.glb', import.meta.url).href, [
       { ...center(scenery.bike), height: 0.55 },
     ]),
   ])
@@ -118,8 +124,8 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
 
 // Shared loader for the Forma sunset-sailboat.glb (used in both plaza coastal waters and court horizon ocean).
 export async function loadSunsetSailboats(scene: Scene, count: number, parent?: TransformNode) {
-  const url = new URL('./assets/club/sunset-sailboat.glb', import.meta.url).href
-  const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+  const url = new URL('./assets/club/soft/sunset-sailboat.glb', import.meta.url).href
+  const asset = await loadGlb(scene, url)
   if (scene.isDisposed) {
     asset.dispose()
     return []

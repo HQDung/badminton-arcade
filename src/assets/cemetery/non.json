@@ -1,0 +1,91 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.17000000178813934,
+      0,
+      -0.5
+    ],
+    "max": [
+      5.5,
+      2.799999952316284,
+      0.5
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 928,
+  "materials": [
+    {
+      "name": "body shade",
+      "color": [
+        0.106,
+        0.133,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms shade",
+      "color": [
+        0.106,
+        0.133,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head shade",
+      "color": [
+        0.106,
+        0.133,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head eye",
+      "color": [
+        0.812,
+        0.89,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head hat",
+      "color": [
+        0.055,
+        0.071,
+        0.118
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

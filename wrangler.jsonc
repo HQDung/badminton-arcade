@@ -21,5 +21,13 @@
       "tag": "v1",
       "new_sqlite_classes": ["PvpLobbyDO"]
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "FISHING_DB",
+      "database_name": "arcade-fishing",
+      "database_id": "75da2929-c9c9-4e15-9e05-f642b198d3cc",
+      "migrations_dir": "migrations"
+    }
   ]
 }

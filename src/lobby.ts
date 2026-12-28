@@ -3,21 +3,28 @@ import { posePhoPlayerCelebration } from './phoScene.hot'
 import { makeVoxelParticles } from './voxelParticles'
 import { Camera } from '@babylonjs/core/Cameras/camera'
 import { nearbyPhoTarget, phoKitchen, phoKitchenApproach, phoStart, phoTableApproach, phoTables, phoTrash, type PhoShift } from './phoShift'
-import { aimRaceView, raceView } from './raceView.hot'
+import { createNameTag } from './nameTag'
+import { approachesGate, gateArrival, nearbyGate, type GateSpot } from './gateLayout'
+import { flatWorld } from './flatTone'
+import { aimRaceView, computePodiumCameraDistance, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
+import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
+import { befriendAt, makeBefriendFx } from './befriendFx'
+import { playBefriend, type BefriendFx, type Befriending } from './befriendFx.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
 import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
-import { contactShadow } from './courtFinish'
+import { contactShadow } from './games/badminton/rendering/court/courtFinish'
 import { skyDomeRadius } from './sunsetSky'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import '@babylonjs/core/Culling/ray'
 import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
-import { Color4 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -26,24 +33,50 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
+import * as items from './itemShapes'
+import { juiceCup as juiceCupPieces, racketOnEnd, waitingRod } from './clubShapes'
+import { cutData, loftData, placed, ringData, roundedRect, slabData, turnedData } from './roundShapes'
 import { joystickWorldMove } from './joystick'
-import { nearSinglesGate } from './courtMenu'
+import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { circusDoor, insideCircus } from './circusLayout'
+import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
-import { gymSign, makeStadiumLighting } from './gym'
-import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
+  cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
+import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
+import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
+import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
+import type { FolkEvents } from './folkStage'
+import type { ParkEvents } from './walkway'
+import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
+import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
 import type { RaceResult, RaceStartOptions } from './city'
-import type { ChairPartId } from './raceModes'
+import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
+import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
 import type { RaceSound } from './audio'
-import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { makeFarLooks } from './meshCells'
+import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrough'
+import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
+import { tripRoute } from './streetTrip'
+import { mothers, seedMarks } from './safariFriends'
+import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from './safariLand'
+import type { SafariStage } from './safariStage'
+import { otherAir } from './games/zombie-door/rendering/otherAir'
+import type { OtherStage } from './games/zombie-door/rendering/otherStage'
+import { bedSide, crossing, mapNow, onOtherSide, useMap, type MapId } from './otherSide'
+import { makePortal } from './gatePortal'
+import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
+import { cars as safariCars } from './safariKinds'
+import { stepOut } from './safariSim'
+import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
+import { postsOn, standOn, type Stood } from './games/zombie-door/save/doorSave'
+import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
+import { levels, matesFor } from './games/zombie-door/gameplay/levels'
+import { onFoot } from './safariSim.hot'
 
-// Reused each frame for the city doorway pane (no fresh array per frame).
-const doorwayPanes: Rect[] = []
 
 const orbitPitch = 0.48
 const defaultZoom = 6.8
@@ -54,7 +87,8 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents, houseEvents?: HouseEvents, onCircus?: () => void) {
+  flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -75,6 +109,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const phoBackground = new Color4(0.16, 0.17, 0.18, 1)
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
+  const seeThrough = makeSeeThrough(scene)
   const architecture = makeCourtArchitecture(geometry)
   const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
   makeStadiumBowl(scene, geometry, architecture, false)
@@ -90,11 +125,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const accent = '#d3f65a'
     const gate = paint('singles gate', accent, 0.36)
     for (const side of [-1, 1]) {
-      gateFallback.push(box('gate post', x + side * 1.29, 1.12, gateZ, 0.16, 2.24, 0.2, gate))
-      box('gate guide stripe', x + side * 1.29, 1.11, gateZ + 0.103, 0.071, 1.86, 0.012, gate)
-      box('gate side rail', x + side * 2.48, 0.29, gateZ, 2.25, 0.58, 0.15, trim)
+      gateFallback.push(geometry.shaped('gate post', x + side * 1.29, 0, gateZ, turnedData([[0, 0], [0.17, 0], [0.165, 0.06], [0.1, 0.12], [0.085, 2.14], [0.12, 2.2], [0, 2.26]], 18), gate))
+      const from = Math.min(side * 1.355, side * 3.605)
+      geometry.shaped('gate side rail', x, 0, gateZ, loftData([[from, 0.28, 0, 0.07, 0.28], [from + 2.25, 0.28, 0, 0.07, 0.28]], { sides: 14, square: 6, ends: 0.1 }), trim)
+      geometry.shaped('gate side rail', x, 0, gateZ, loftData([[from - 0.02, 0.56, 0, 0.1, 0.045], [from + 2.27, 0.56, 0, 0.1, 0.045]], { sides: 12, ends: 0.5 }), trim)
     }
-    gateFallback.push(box('gate lintel', x, 2.22, gateZ, 2.75, 0.44, 0.22, gate))
+    gateFallback.push(geometry.shaped('gate lintel', x, 2.22, gateZ, cutData(roundedRect(2.86, 0.5, 0.2, 6), 0.22), gate))
     box('gate threshold', x, 0.005, gateZ + 0.43, 2.45, 0.019, 0.65, gate)
 
     box('entry lane', x, -0.018, gateZ + 1.15, 2.35, 0.012, 2.3, trim)
@@ -116,7 +152,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const mat = i % 2 === 0 ? runwayMatA : runwayMatB
     const target = i % 2 === 0 ? runwayPartsA : runwayPartsB
     for (const side of [-1, 1]) {
-      target.push(box('gate runway block', singlesGate.x + side * 1.11, 0.028, lz, 0.12, 0.044, 0.16, mat))
+      target.push(geometry.shaped('gate runway light', singlesGate.x + side * 1.11, 0, lz, turnedData([[0, 0], [0.075, 0], [0.07, 0.02], [0.045, 0.045], [0, 0.054]], 16), mat))
     }
   }
   const runwayA = Mesh.MergeMeshes(runwayPartsA, true, true)!
@@ -157,7 +193,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   recordMat.disableLighting = true
   recordMat.emissiveTexture = recordTexture
   recordMat.backFaceCulling = false
-  const recordBacking = box('gate best streak frame', singlesGate.x, 2.74, gateZ + 0.08, 2.48, 0.44, 0.12, trim)
+  const recordBacking = geometry.shaped('gate best streak frame', singlesGate.x, 2.74, gateZ + 0.08, cutData(roundedRect(2.52, 0.5, 0.12, 5), 0.12), trim)
   recordBacking.freezeWorldMatrix()
   const recordBoard = CreatePlane('gate best streak board', { width: 2.34, height: 0.36 }, scene)
   recordBoard.position.set(singlesGate.x, 2.74, gateZ + 0.145)
@@ -186,11 +222,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const mesh = meshes.length > 1 ? Mesh.MergeMeshes(meshes, true) : meshes[0]
     mesh?.freezeWorldMatrix()
   }
+  // Light is no wall: the lamps' beams stay out, or they would be drawn solid.
+  // The hall goes piece by piece, so it stays a hall around the walker.
+  const hall = scene.meshes.filter((mesh) => mesh.isWorldMatrixFrozen && mesh.material && mesh.name !== 'net' && mesh.name !== 'stadium floodlight beams')
+  adoptThings(scene, hall, groupBlocks(blockBounds(hall), 4))
 
   const player = new TransformNode('lobby player', scene)
   const model = new TransformNode('lobby player model', scene)
+  // The cemetery's ghosts lift, turn and rock the visitor through this node.
+  const haunted=new TransformNode('ghost prank',scene)
+  haunted.parent=player
   const pivot=new TransformNode('action pivot',scene)
-  pivot.parent=player
+  pivot.parent=haunted
   model.parent = pivot
   const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
@@ -199,16 +242,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   backMount.parent = athlete.shoulders
   backMount.position.set(0.23, -0.20, 0.32)
   backMount.rotation.z = 0.78
-  const storedGripMat = paint('lobby stored racket grip', '#475050')
-  const storedFrameMat = paint('lobby stored racket frame', '#28424b')
-  const storedFallback = [
-    box('lobby stored grip', 0, 0, 0, 0.060, 0.27, 0.060, storedGripMat),
-    box('lobby stored shaft', 0, 0.24, 0, 0.03, 0.26, 0.03, storedFrameMat),
-    box('lobby racket rim top', 0, 0.81, 0, 0.38, 0.045, 0.035, storedFrameMat),
-    box('lobby racket rim bottom', 0, 0.45, 0, 0.38, 0.045, 0.035, storedFrameMat),
-    box('lobby racket rim left', -0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
-    box('lobby racket rim right', 0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
-  ]
+  const storedPaint = paint('lobby stored racket', '#ffffff')
+  const storedFallback = [geometry.item('lobby stored racket', racketOnEnd('#28424b', '#dfe8e4', '#475050'), 0, -0.135, 0, storedPaint)]
   for (const mesh of storedFallback) {
     mesh.parent = backMount
     mesh.isPickable = false
@@ -217,62 +252,43 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   phoApron.parent = athlete.shoulders
   const apronCloth = paint('pho apron cloth', '#a1473a')
   const apronTrim = paint('pho apron strap', '#e3b78c')
-  box('apron bib', 0, 0.249, -0.174, 0.34, 0.38, 0.034, apronCloth).parent = phoApron
-  box('apron pocket', 0, 0.139, -0.197, 0.22, 0.1, 0.014, apronTrim).parent = phoApron
-  for (const x of [-0.12, 0.12]) box('apron strap', x, 0.456, -0.162, 0.037, 0.14, 0.021, apronTrim).parent = phoApron
+  geometry.shaped('apron bib', 0, 0.249, -0.174, cutData([[-0.17, -0.19], [0.17, -0.19], [0.12, 0.19], [-0.12, 0.19]], 0.034), apronCloth).parent = phoApron
+  geometry.shaped('apron pocket', 0, 0.139, -0.197, cutData(roundedRect(0.22, 0.1, 0.026, 4), 0.014), apronTrim).parent = phoApron
+  for (const x of [-0.12, 0.12]) geometry.shaped('apron strap', x, 0.456, -0.162, cutData(roundedRect(0.037, 0.14, 0.014, 4), 0.021), apronTrim).parent = phoApron
   phoApron.setEnabled(false)
   let recolorStoredRacket: ((hex?: string) => void) | undefined
 
-  const fishingWood = paint('fishing rod wood', '#aa6b44', 0.2)
-  const fishingRed = paint('fishing float red', '#ee513f', 0.3)
-  const fishingIvory = paint('fishing float ivory', '#ffe6af', 0.3)
-  const fishingTin = paint('fishing bucket tin', '#58888c', 0.2)
   const markerX = fishingSpot.x - 0.73
   const markerZ = fishingSpot.z - 0.72
-  const fishingRod = box('fishing rod', markerX, dockSurfaceY + 0.93, markerZ, 0.072, 1.87, 0.072, fishingWood)
-  fishingRod.rotation.z = -0.13
-  fishingRod.isPickable = false
-  box('fishing line', markerX + 0.13, dockSurfaceY + 1.42, markerZ, 0.022, 0.76, 0.022, fishingIvory).isPickable = false
-  geometry.ball('fishing float top', markerX + 0.13, dockSurfaceY + 1.08, markerZ, 0.18, 0.14, 0.18, fishingRed).isPickable = false
-  geometry.ball('fishing float bottom', markerX + 0.13, dockSurfaceY + 1.02, markerZ, 0.19, 0.12, 0.19, fishingIvory).isPickable = false
-  box('fishing bucket', markerX - 0.45, dockSurfaceY + 0.17, markerZ, 0.45, 0.34, 0.45, fishingTin).isPickable = false
-  box('fishing bucket rim', markerX - 0.45, dockSurfaceY + 0.33, markerZ, 0.49, 0.07, 0.49, fishingIvory).isPickable = false
-  box('fishing bucket opening', markerX - 0.45, dockSurfaceY + 0.372, markerZ, 0.34, 0.022, 0.34, fishingTin).isPickable = false
+  // A rod leaning by the spot, its float hanging from the tip, and a bucket for the catch.
+  const fishingKit = geometry.item('fishing kit', [...waitingRod(), ...items.move(items.bucket(0.22, 0.34, '#58888c', '#ffe6af'), -0.45, 0, 0)], markerX, dockSurfaceY, markerZ, paint('fishing kit', '#ffffff', 0.2))
+  fishingKit.isPickable = false
 
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
   walkingShadow.disableDepthWrite = true
   const playerShadow = contactShadow(walkingShadow, 1.34, 0.96)
   playerShadow.parent = player
-  // Voxel square walk-destination ring (4 merged edges, 1 draw call).
+  // The ring that marks where the walk ends: a hoop with four pointers.
   const markerMat = paint('walk destination', '#d3f65a', 0.55)
-  const marker = Mesh.MergeMeshes([
-    box('marker n', 0, 0, -0.26, 0.58, 0.036, 0.06, markerMat),
-    box('marker s', 0, 0, 0.26, 0.58, 0.036, 0.06, markerMat),
-    box('marker w', -0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
-    box('marker e', 0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
-  ], true, true)!
+  const marker = geometry.surface('walk destination', [ringData(0.27, 0.026, 36, 8), ...[0, 1, 2, 3].map((i) => {
+    const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a)
+    return loftData([[c * 0.19, 0, s * 0.19, 0.045, 0.014], [c * 0.09, 0, s * 0.09, 0.004]], { sides: 8 })
+  })], markerMat)
   marker.layerMask |= phoViewLayer
-  marker.name = 'walk destination'
-  marker.material = markerMat
   marker.isPickable = false
 
-  // Voxel orange juice cup + 12 thinInstance orange bubbles for the Juice Stand sip interaction.
-  const juiceCup = new TransformNode('voxel orange juice cup', scene)
+  // A cup of orange juice, and twelve bubbles for the sip at the juice stand.
+  const juiceCup = new TransformNode('orange juice cup', scene)
   juiceCup.parent = player
-  const cupGlass = paint('voxel juice cup body', '#ff9b2e', 0.35)
-  const cupRim = paint('voxel juice cup rim', '#fff5dc', 0.2)
-  const cupStraw = paint('voxel juice straw', '#c9fa56', 0.3)
-  box('cup liquid', 0, 0, 0, 0.16, 0.20, 0.16, cupGlass).parent = juiceCup
-  box('cup lid', 0, 0.11, 0, 0.18, 0.035, 0.18, cupRim).parent = juiceCup
-  box('cup straw', 0.03, 0.18, 0, 0.03, 0.14, 0.03, cupStraw).parent = juiceCup
+  geometry.item('juice cup', juiceCupPieces(), 0, 0, 0, paint('juice cup', '#ffffff', 0.3)).parent = juiceCup
   juiceCup.setEnabled(false)
 
-  const bubbleMat = paint('voxel juice bubbles', '#ffae38', 1)
+  const bubbleMat = paint('juice bubbles', '#ffae38', 1)
   bubbleMat.disableLighting = true
   bubbleMat.emissiveColor = color('#ffb84d')
   const bubbleCount = 12
-  const juiceBubbles = box('voxel juice bubbles', 0, -10, 0, 1, 1, 1, bubbleMat)
+  const juiceBubbles = geometry.ball('juice bubbles', 0, -10, 0, 1.15, 1.15, 1.15, bubbleMat, 6)
   juiceBubbles.isPickable = false
   juiceBubbles.alwaysSelectAsActiveMesh = true
   juiceBubbles.setEnabled(false)
@@ -293,8 +309,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atJuiceCounter = false
   let atNursingHome = false
   let atCityStop: CityStop | undefined
+  let atDoor: GateSpot | null = null, doorPots: ParkPlantId[] = [], doorLit = false
+  let bittenIds: readonly string[] = [], friendsNow: FriendsSave | null = null
+  let inCircus = false
   let atWheelchairRace = false
   let raceActive = false
+  // While a Neon Circuit race runs, its variant owns sky, fog and ambient;
+  // late architecture modules and quality steps call setAtmosphere() too.
+  let neonRaceAtmosphere: NonNullable<RaceStartOptions['neonVariant']> | null = null
   let padSteer = 0
   let padBoost = false
   let raceCamDist = raceCamBack
@@ -309,6 +331,98 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let raceAudioFn: ((event: RaceSound, param?: number) => void) | undefined
   let raceRollFn: ((speed: number, active: boolean, finalStretch: boolean) => void) | undefined
   let atSinglesGate = false
+  // The safari island, built in the background once the city stands.
+  let island: SafariStage | undefined
+  let islandAsked = false
+  let reachWide = 1
+  let turnedAt = -Infinity
+  // The other side of the old gate, built while the visitor crosses its bridge.
+  let over: OtherStage | undefined
+  let overAsked = false
+  // The level that waits there, who stood where, and how many have been held.
+  let houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
+  // Seconds the view still turns to the street after a wave is started.
+  let streetTurn = 0
+  let racketAsked = false
+  const guardSpot = { x: 0, z: 0, yaw: 0 }
+  const house = makeHouseGuard({
+    view(view) {
+      holdRacket()
+      dirty = true
+      air.storm(!!view?.storm)
+      houseEvents?.view(view)
+    },
+    kept(kept) {
+      houseKept = standOn(houseKept, mapNow(), kept)
+      houseEvents?.kept([...houseKept])
+    },
+    happened(flags) {
+      if (flags & news.rung) {
+        streetTurn = 1.6
+      }
+      if (flags & news.knocked) stopWalking()
+      if (flags & news.woke) {
+        heading = cameraHeading = 0
+        snap = true
+      }
+      dirty = true
+      houseEvents?.happened(flags)
+    },
+  })
+  const houseMates = (level: number) => matesFor(friendsNow ?? emptyFriends(), level)
+  function layLevel(level: number) {
+    houseLevel = level
+    const next = levels[level - 1] ?? levels[0], moved = house.guard && house.guard.level.map !== next.map
+    house.start(next, houseMates(level), postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
+    // Another map: from its own first place, with the gate behind one.
+    if (moved && overThere) {
+      stopWalking()
+      placePlayer(house.guard!.me)
+    }
+    layMap()
+  }
+  /** Over there the racket is in the hand, unless the hands carry somebody. */
+  function holdRacket(goku = athlete.goku()?.active === true) {
+    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !goku
+    athlete.carry(overThere && carries)
+    if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
+    backMount.setEnabled(!inHand && !goku)
+    if (!inHand || racketAsked) return
+    racketAsked = true
+    void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
+      if (scene.isDisposed) return
+      // Prepared at the origin: this far out the loader's check of the face would drown in rounding.
+      const socket = new TransformNode('hand racket socket', scene)
+      return loadRacket(scene, socket, (recolor, glow) => {
+        socket.parent = athlete.racketMount
+        athlete.replaceRacket(recolor, glow)
+        athlete.setGripColor(gripColor)
+        dirty = true
+      })
+    }).catch(reportArchitectureError)
+  }
+  /** One frame of the fight, before the walker moves. */
+  function stepHouse() {
+    if (!open || !overThere || !over) return
+    guardSpot.x = player.position.x
+    guardSpot.z = player.position.z
+    guardSpot.yaw = player.rotation.y
+    house.step(frameDt, guardSpot)
+    const g = house.guard
+    if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z) {
+      player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
+      player.rotation.y = guardSpot.yaw
+      frame()
+    }
+    const swung = (g?.me.swing ?? 9) / 0.36
+    athlete.swing(swung < 1 ? swung : -1)
+    if (swung < 1.4) dirty = true
+    if (streetTurn > 0) {
+      streetTurn -= frameDt
+      cameraHeading -= Math.atan2(Math.sin(cameraHeading), Math.cos(cameraHeading)) * (1 - Math.exp(-frameDt * 3.2))
+      frame()
+    }
+  }
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -396,7 +510,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
     if (!compareDuck) {
-      if (body === athlete) void import('./racketModel').then(({ loadRacket }) => {
+      if (body === athlete) void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
         if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
           recolorStoredRacket = recolor
           recolorStoredRacket?.(gripColor)
@@ -426,12 +540,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
   let nightLevel = 0
+  let concertShowMode: 'show' | 'idle' = 'show'
+  // Atmosphere values as set for the current night level; the cemetery gloom
+  // scales them down and restores them exactly when the visitor walks out.
+  let sunBase = lighting.sun.intensity
+  let ambientBase = lighting.ambient.intensity
+  let rimBase = lighting.rim.intensity
+  const sunBaseColor = lighting.sun.diffuse.clone()
+  const ambientBaseColor = lighting.ambient.diffuse.clone()
+  const groundBaseColor = lighting.ambient.groundColor.clone()
+  const rimBaseColor = lighting.rim.diffuse.clone()
+  let gloomApplied = -1
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
+  let introActive = false
   const walk = { waypoints: [] as Point[], blockedFor: 0 }
   let frameDt = 0
   let snap = true
+  // How much of its usual distance the camera keeps in a room with a roof.
+  const roofedReach = 0.72
   let camReach = 1
   let camHeight = 0
   let settled = true
@@ -440,33 +568,58 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const warmed = new Promise<void>((resolve) => { warm = resolve })
   const walkwayReady = warmed.then(() => import('./walkway')).then(async ({ buildWalkway }) => {
     if (disposed) return
-    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged)
+    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged, neonModeFromQuery(query.get('neon')) !== 'off', folkEvents, parkEvents)
     built.setLite(lite)
     built.setEffects(effects)
     built.setUnderwaterQuality(raceQuality)
     built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
+    built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
+    built.gateThings.setPots(doorPots)
+    built.gate.setLit(doorLit)
+    built.folk.show(bittenIds)
+    if (friendsNow) built.park.setFriends(friendsNow)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
-    await scene.whenReadyAsync()
+    await waitForScene(scene)
     if (disposed) return
     open = true
+    dirty = true
+    // Draw the first lobby frame before requesting any decoration model.
     frame()
-    void import('./courtProps').then(({ loadCourtProps }) =>
+    void import('./games/badminton/rendering/court/courtProps').then(({ loadCourtProps }) =>
       loadCourtProps(scene, { posts: netPostFallbacks }, architectureChanged)).catch(reportArchitectureError)
     if (query.get('courtArchitecture') !== 'original') {
-      void import('./courtModuleModels').then((models) => {
+      void import('./games/badminton/rendering/court/courtModuleModels').then((models) => {
         if (disposed) return
         applyFloodlightNight = models.applyFloodlightNight
         return models.loadCourtModules(scene, modules, () => setAtmosphere(nightLevel))
       }).catch(reportArchitectureError)
     }
-    void built.loadDecorations().then(() => {
-      if (!disposed) dirty = true
-    }).catch((error) => {
-      if (!disposed) console.warn('Club decorations unavailable.', error)
-    })
+    // Decoration models stay off the loading critical path: load them in an
+    // idle slot after the first drawn frame and swap them in as they land.
+    // The shaders for see-through scenery are built then too, before anyone walks
+    // behind a building, and again for whatever the decorations bring.
+    const loadDecorations = () => {
+      // Exterior Neon Circuit skin: light the whole track once the city is
+      // walkable (the first race can also start from this same layer).
+      if (!disposed) built.setCityNeon(neonModeFromQuery(query.get('neon')) !== 'off')
+      askIsland()
+      void warmGhosts(scene).catch(reportArchitectureError)
+      void built.loadDecorations().then(() => {
+        if (disposed) return
+        dirty = true
+        return warmGhosts(scene)
+      }).then(() => { if (!disposed) return makeFarLooks(scene) }).catch((error) => {
+        if (!disposed) console.warn('Club decorations unavailable.', error)
+      })
+    }
+    const idle = (globalThis as {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
+    }).requestIdleCallback
+    if (typeof idle === 'function') idle(loadDecorations, { timeout: 4000 })
+    else window.setTimeout(loadDecorations, 400)
   })
 
   function placePlayer(spot: Point) {
@@ -486,12 +639,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
+    introActive = intro.active
     const outside = !insideFoyer(x, z)
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
-    const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
-    const cameraZoom = zoom + dockFraming * Math.max(0, 8.15 - zoom)
+    const dockFraming = fishingRoute && !lite ? clamp((-z - 20) / 8, 0, 1) : 0
+    // A little further back from a car, eased in and out.
+    reachWide += ((island?.safari.visitor.car ? 1.42 : 1) - reachWide) * (1 - Math.exp(-frameDt * 4))
+    const cameraZoom = (zoom + dockFraming * Math.max(0, 8.15 - zoom)) * reachWide
     const walkFov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
     // The race camera has its own field of view (capped in portrait, the same
     // as walking in landscape) and hands the walking value back once it ends.
@@ -501,28 +657,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.fov = walkFov
     }
     const reach = cameraZoom * Math.cos(orbitPitch)
-    // Inside a shop or the nursing-home lobby its doorway is sealed, the same
-    // way the club foyer seals its door: the camera stays in the room instead
-    // of drifting out through the door and staring at the wall.
-    doorwayPanes.length = 0
-    const doorway = open ? cityDoorwayAt(x, z) : undefined
-    if (doorway) doorwayPanes.push(doorway)
-    // Walls pull the camera in at once; it eases back out when the way clears.
-    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, false, doorwayPanes)
-    const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
-    const rate = clip < camReach ? 10 : 5
-    camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
-    const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const desiredHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
-    const plazaGateHeight = walkway?.hasPlazaGate
-      ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
-      : desiredHeight
-    const festivalHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
-    // Hold the camera under the door header of the nursing home or a shop: the
-    // same rule the plaza and festival arches apply to their gates.
-    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, festivalHeight) : festivalHeight
-    const height = Math.min(gateHeight, ceilingAtCamera)
-    camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
+    // Walls and gates turn see-through (seeThrough.ts), so they do not move the
+    // camera. In a room with a roof it comes closer and stays under the ceiling,
+    // which keeps the roof in the picture. The closed hall, before the outside
+    // is built, still holds the camera indoors.
+    const roofed = open && inRoofedRoom(x, z)
+    const clip = open ? (roofed ? roofedReach : 1) : clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, false)
+    const eased = camReach + (clip - camReach) * (1 - Math.exp(-frameDt * 5))
+    camReach = snap ? clip : open ? eased : Math.min(clip, eased)
+    let freeHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
+    // Over the hills of the safari, never inside one.
+    if (x < safariGateX) freeHeight = Math.max(freeHeight, groundY(x + dx * reach, z + dz * reach) + 0.9)
+    const height = roofed ? Math.min(freeHeight, cameraCeiling(x, z, true)) : freeHeight
+    camHeight = snap ? height : camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
     const offsetX = dx * reach * camReach
@@ -552,6 +699,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
+    // The flood after a lost level is a film: the player only watches.
+    const film = walkway?.folk.movie
+    if (film?.on) {
+      const [ex, ey, ez] = film.eye, lx = film.look[0] - ex, ly = film.look[1] - ey, lz = film.look[2] - ez
+      camera.position.set(ex, ey, ez)
+      camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
+    }
     // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
       const hud = walkway?.raceHud()
@@ -565,18 +719,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const lz = ARENA.z + 4.5 - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (hud?.podium) {
-        camera.fov = raceFov(walkFov)
-        camera.position.set(ARENA.x, ARENA.floorTop + 2.35, ARENA.z - 5.4)
+        const fov = raceFov(walkFov)
+        const rw = Math.max(1, engine.getRenderWidth())
+        const rh = Math.max(1, engine.getRenderHeight())
+        const frame = computePodiumCameraDistance(rw / rh, fov, rh)
+        camera.fov = fov
+        camera.position.set(ARENA.x, ARENA.floorTop + frame.camY, ARENA.z - frame.distance)
         const lx = ARENA.x - camera.position.x
-        const ly = ARENA.floorTop + 1.4 - camera.position.y
+        const ly = ARENA.floorTop + frame.targetY - camera.position.y
         const lz = ARENA.z - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (pose) {
         // Boost FOV kick: a small eased widening while boosting on the flat;
-        // never on climbs/dives or with reduced motion / the light tier.
+        // eases in cleanly and releases softer; off on slopes or reduced motion.
         const boosting = hud?.boost === true
         const kick = !lite && boosting && Math.abs(pitchAt(pose.dist)) < 0.08 ? raceFovKickMax : 0
-        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / 0.15))
+        const fovTau = kick > raceFovKick ? 0.14 : 0.28
+        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / fovTau))
         if (Math.abs(kick - raceFovKick) < 0.0005) raceFovKick = kick
         camera.fov = raceFov(walkFov, raceFovKick)
         // Ease the chase heading through corners instead of snapping to the
@@ -588,21 +747,25 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const viewYaw = rear ? raceCamYaw + Math.PI : raceCamYaw
         const fx = Math.sin(viewYaw)
         const fz = Math.cos(viewYaw)
-        const back = raceCamBack + (boosting && !lite ? 0.4 : 0)
+        const airLiftPeek = (pose as { flightLift?: number }).flightLift ?? 0
+        const back = raceCamBack + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0)
         const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
         raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
         const dist = raceCamDist
         const targetY = chaseCamY(pose.dist, dist, pose.y)
-        const rate = targetY > raceCamY ? 18 : 2.5
+        const rate = targetY > raceCamY ? 18 : (Math.abs(pose.roll) < 0.15 ? 4.2 : 2.5)
         raceCamY += (targetY - raceCamY) * (1 - Math.exp(-frameDt * rate))
         const sinRoll = Math.sin(pose.roll)
         const cosRoll = Math.cos(pose.roll)
-        const height = raceCamY - pose.y
+        const airLift = airLiftPeek
+        const airBoostH = airLift > 0 ? Math.min(2.4, airLift * 0.28) : 0
+        const airLookDip = airLift > 0 ? Math.min(1.8, airLift * 0.22) : 0
+        const height = raceCamY - pose.y + airBoostH
         raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
         camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
         const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
-        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - camera.position.y
+        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
       } else camera.fov = raceFov(walkFov)
@@ -651,6 +814,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       atCityStop = nearCity
       onCityStop?.(nearCity ?? null)
     }
+    const nearDoor = inside ? null : nearbyGate(player.position)
+    if (nearDoor !== atDoor) {
+      atDoor = nearDoor
+      onDoorSpot?.(nearDoor)
+    }
+    const nowInCircus = !inside && insideCircus(player.position)
+    if (nowInCircus !== inCircus) {
+      inCircus = nowInCircus
+      if (inCircus) onCircus?.()
+    }
     const nearGate = inside && nearSinglesGate(player.position)
     if (nearGate !== atSinglesGate) {
       atSinglesGate = nearGate
@@ -660,6 +833,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function reset(spot = startOutside) {
     restorePhoView()
+    if (island) leaveRide()
     showWalker()
     stopWalking()
     look = 0
@@ -672,9 +846,68 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   }
 
-  function move(x: number, z: number, waypoints = route(player.position, { x, z }, open)) {
+  // The show is over: out through the velvet and a few steps down the carpet, facing the street. The view stays as it was.
+  function leaveCircus() {
+    stopWalking()
+    const from = cameraHeading
+    placePlayer(circusDoor)
+    cameraHeading = from
+    walkPose(0, false)
+    detectLocation()
+    // Nobody moves now, so the camera would stay where it was, inside the tent.
+    frame()
+  }
+
+  // The safari trip is over: from the island's gate straight to the ticket desk.
+  function leaveSafari() {
+    leaveRide()
+    stopWalking()
+    placePlayer(safariDesk)
+    walkPose(0, false)
+    detectLocation()
+    dirty = true
+  }
+
+  // Out of the car, or down from a tumble, wherever that was.
+  function leaveRide() {
+    if (!island) return
+    const { visitor } = island.safari
+    stepOut(island.safari)
+    visitor.inAir = false
+    visitor.spin = 0
+    haunted.setEnabled(true)
+    haunted.rotation.x = 0
+    playerShadow.setEnabled(true)
+  }
+
+  // Somewhere picked on the map of the other world is run to; a zombie picked there is run after.
+  const mapDash = 3.5
+  let dash = 1, hunted = -1, huntedAt = 0
+  function chase(now: number) {
+    const foe = house.foe(hunted)
+    if (!foe || Math.hypot(foe.x - player.position.x, foe.z - player.position.z) < 1.5) { stopWalking(); return }
+    if (now - huntedAt < 400) return
+    huntedAt = now
+    walk.waypoints = route(player.position, { x: foe.x, z: foe.z }, open)
+    marker.position.set(foe.x, walkSurfaceY(foe.x, foe.z) + 0.03, foe.z)
+  }
+
+  function move(x: number, z: number, waypoints?: Point[]) {
+    dash = 1
+    hunted = -1
+    const riding = island?.safari.visitor.car
     fishingRoute = false
     endTrip()
+    if (island && riding) {
+      if (onSafari(x, z)) {
+        Object.assign(island.safari.drive, { goal: true, goalX: x, goalZ: z })
+        dirty = true
+        return
+      }
+      leaveRide()
+      player.position.set(island.safari.visitor.x, island.safari.visitor.y, island.safari.visitor.z)
+    }
+    waypoints ??= route(player.position, { x, z }, open, phoReturn !== null)
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
@@ -690,8 +923,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
+  /** A tap on somebody bitten throws a fruit at them; on the plant at hand it does what its button would. */
+  function throwAt(x: number, y: number) {
+    const folk = walkway?.folk
+    if (!folk || folk.movie.on) return false
+    const viewMatrix = camera.getViewMatrix(), projection = camera.getProjectionMatrix()
+    const far = Vector3.Unproject(vector(x, y, 1), 1, 1, identity, viewMatrix, projection)
+    const ray = far.subtractInPlace(camera.position), id = folk.at(camera.position, ray)
+    return (id !== null && folk.throwFruit(id)) || walkway!.park.touch(camera.position, ray)
+  }
+
   function tap(x: number, y: number) {
     skipIntro()
+    if (!phoReturn) {
+      if (throwAt(x, y)) return
+      // Poking a ghost takes nothing from the controls: the click still walks there.
+      walkway?.cemetery.tap(x, y)
+    }
     const active = phoReturn ? phoCamera : camera
     const viewMatrix = active.getViewMatrix()
     const projection = active.getProjectionMatrix()
@@ -734,9 +982,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const aisleStart = { x: phoStart.x, z: player.position.z }
         const aisleEnd = { x: phoStart.x, z: destination.z }
         move(destination.x, destination.z, [
-          ...route(player.position, aisleStart, open),
-          ...route(aisleStart, aisleEnd, open),
-          ...route(aisleEnd, destination, open),
+          ...route(player.position, aisleStart, open, true),
+          ...route(aisleStart, aisleEnd, open, true),
+          ...route(aisleEnd, destination, open, true),
         ])
         return
       }
@@ -755,6 +1003,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (rampHit >= 0 && rampHit < hit && rampX >= gangwayStartX && rampX <= gangwayEndX &&
         rampZ >= shipGangway.z0 && rampZ <= shipGangway.z1) hit = rampHit
     }
+    if (open && player.position.x < -150) {
+      const spot = hitLand(near.x, near.y, near.z, ray.x, ray.y, ray.z)
+      if (spot) return move(spot.x, spot.z)
+    }
     const point = near.addInPlace(ray.scaleInPlace(hit))
     const target = constrainLobbyWalk(point, open, phoReturn !== null)
     move(target.x, target.z)
@@ -765,6 +1017,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     skipIntro()
     followTrip = false
     turnRate = 0
+    turnedAt = performance.now()
+    streetTurn = 0
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -847,21 +1101,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     return nearest
   }
-  function nameTag(root: TransformNode, text: string) {
-    const plate=CreatePlane('social label',{width:1.24,height:.31},scene)
-    plate.parent=root;plate.position.y=2.15;plate.billboardMode=Mesh.BILLBOARDMODE_ALL;plate.isPickable=false
-    const label=new DynamicTexture(text,{width:256,height:64},scene,false)
-    const ctx = label.getContext()
-    ctx.font = 'bold 38px sans-serif'
-    const size = Math.min(38, Math.floor(38 * 238 / ctx.measureText(text).width))
-    label.drawText(text,null,32 + size * .36,`bold ${size}px sans-serif`,'#d3f65a','#151f33',true)
-    const mat=paint('social label '+text,'#ffffff')
-    mat.emissiveTexture=label;mat.disableLighting=true;plate.material=mat
-    return () => plate.dispose(false, true)
-  }
 
   type ClubWalker = ClubAvatar & { applyLook: (look: string | null) => void }
   const club: ClubWalker[] = []
+
+  let removeMusicTag: (() => void) | undefined
+  function setLocalMusic(playing: boolean) {
+    if (!!removeMusicTag === playing) return
+    removeMusicTag?.()
+    removeMusicTag = playing ? createNameTag(player, '♪ DJ', paint) : undefined
+    dirty = true
+  }
+
+  function getPlayerPositions() {
+    const remotes = new Map<string, Vector3>()
+    for (const a of club) remotes.set(a.target.playerId, a.root.position)
+    return { self: player.position, remotes }
+  }
   // Reuse up to seven rigs, including any still waiting for their GLB.
   const spare: ClubWalker[] = []
   let localMoving = false
@@ -913,6 +1169,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function pickRemotePlayer(x: number, y: number) {
+    if (!club.length) return
+    const viewport = scene.getEngine().getRenderingCanvas()?.getBoundingClientRect()
+    if (!viewport) return
+    const nearby = club.filter(({ root }) =>
+      Math.hypot(root.position.x - player.position.x, root.position.z - player.position.z) <= 5)
+    if (!nearby.length) return
+    const hit = scene.pick(x * viewport.width, y * viewport.height, mesh => mesh.isEnabled() && mesh.isVisible
+      && nearby.some(avatar => mesh.isDescendantOf(avatar.root)))
+    return nearby.find(avatar => hit?.pickedMesh?.isDescendantOf(avatar.root))?.target.playerId
+  }
+
   function syncRemotePlayers(players: ClubPlayerSnapshot[]) {
     for (let i = club.length - 1; i >= 0; i--) {
       const a = club[i]
@@ -934,8 +1202,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         a.root.setEnabled(true)
         a.distance = 0
         a.sipStart = -1
-        a.removeTag = nameTag(a.root, p.name)
         club.push(a)
+      }
+      if (!previous || a.target.name !== p.name || !!a.target.music?.playing !== !!p.music?.playing) {
+        if (previous) a.removeTag()
+        a.removeTag = createNameTag(a.root, p.music?.playing ? `♪ ${p.name}` : p.name, paint)
       }
       if (p.action === 'sipJuice' && (previous !== p.action || a.target.sipSeq !== p.sipSeq)) {
         a.sipStart = performance.now()
@@ -977,7 +1248,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if(!peer){
         const root=new TransformNode('city friend',scene),skin=new TransformNode('friend skin',scene)
         skin.parent=root
-        nameTag(root,'Friend')
+        createNameTag(root, 'Friend', paint)
         const body=makeAthlete(scene,geometry,skin,true)
         skin.position.z=-body.baseZ;body.racket.setEnabled(false)
         peer={root,body,action:null,since:0,seq:-1}
@@ -991,6 +1262,238 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       remote=p
     }
   }
+  // Runs before the walking: true while a car or a tumble carries the visitor.
+  function rideAlong() {
+    if (!island || raceActive) return false
+    const { visitor, drive } = island.safari
+    if (!visitor.car && !visitor.inAir) return false
+    const across = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    const ahead = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'))
+    drive.steer = across || moveX
+    drive.gas = ahead || moveY
+    walk.waypoints.length = 0
+    marker.setEnabled(false)
+    return true
+  }
+
+  // Milliseconds of the next frames for something built on the way there: a share of what a
+  // frame takes on this device, so slow ones get there in time too, and more when it is urgent.
+  const slices = (urgent: () => boolean) => async () => {
+    const asked = performance.now()
+    await new Promise((resolve) => { window.setTimeout(resolve, 12) })
+    if (disposed || scene.isDisposed) return null
+    return clamp((performance.now() - asked) * (urgent() ? 1.5 : 0.5), 6, 60)
+  }
+  // Gets the island ready long before anyone can run there: as soon as the city
+  // stands, a few milliseconds in each frame, then its shaders and its models.
+  function askIsland() {
+    if (islandAsked || !walkway || disposed || scene.isDisposed) return
+    islandAsked = true
+    const { oceanMat } = walkway
+    const pause = slices(() => player.position.x < -40)
+    void import('./safariStage').then(async ({ raiseSafariStage }) => {
+      const stage = await raiseSafariStage([scene, paint, oceanMat, architectureChanged], pause)
+      if (!stage) return
+      island = stage
+      island.setLite(lite)
+      island.setStill(reduceShipMotion)
+      // No animal is drawn as blocks on the way to its model.
+      island.awaitModels()
+      island.setSeeds(seedMarks(mothers(safariLand()), friendsNow ?? emptyFriends()))
+      dirty = true
+      await stage.warm()
+      const { dressSafari } = await import('./safariModels')
+      if (await pause() !== null) await dressSafari(scene, stage)
+    }).catch((error) => {
+      // Whatever is there by then stays; without an island it is tried again.
+      island?.awaitModels(false)
+      if (!island) window.setTimeout(() => { islandAsked = false }, 5000)
+      reportArchitectureError(error)
+    })
+  }
+
+  // Runs after it: the island takes its own step, then puts the visitor where a
+  // car or a tumble has taken them.
+  function stepIsland(riding: boolean, now: number) {
+    const { x } = player.position
+    if (!open || !walkway || overThere) return
+    if (x < -70) askIsland()
+    if (!island) return
+    const { safari } = island
+    const { visitor } = safari
+    if (!visitor.car && !visitor.inAir) {
+      visitor.x = player.position.x
+      visitor.y = player.position.y
+      visitor.z = player.position.z
+      visitor.yaw = player.rotation.y + Math.PI
+    }
+    if (island.step(player.position.x, player.position.y, player.position.z, camera.position, nightLevel, raceActive ? 0 : frameDt,
+      camera.rotation.y, Math.tan(camera.fov / 2) * engine.getAspectRatio(camera))) dirty = true
+    const carried = visitor.car !== null || visitor.inAir
+    if (carried || riding) {
+      const seat = visitor.car ? 0.72 : 0
+      player.position.x = visitor.x + (visitor.car ? Math.sin(visitor.yaw) * 0.35 : 0)
+      player.position.y = visitor.y + seat
+      player.position.z = visitor.z + (visitor.car ? Math.cos(visitor.yaw) * 0.35 : 0)
+      player.rotation.y = heading = visitor.yaw + Math.PI
+      if (visitor.car && now - turnedAt > 1400) {
+        const turn = Math.atan2(Math.sin(player.rotation.y - cameraHeading), Math.cos(player.rotation.y - cameraHeading))
+        // Swings round after the car, softly.
+        cameraHeading += clamp(turn * (1 - Math.exp(-frameDt * 2.2)), -frameDt * 1.6, frameDt * 1.6)
+      }
+      walkPose(distance, false)
+      detectLocation()
+      walkUpdatedAt = now
+      frame(now)
+      dirty = true
+    }
+    haunted.setEnabled(!visitor.car || safariCars[visitor.car.id === 'parked' ? 'jeep' : visitor.car.id].open)
+    haunted.rotation.x = -visitor.spin
+    if (visitor.inAir) haunted.position.y = 0.6
+    playerShadow.setEnabled(!visitor.car && !visitor.inAir)
+    const share = clamp((-70 - player.position.x) / 60, 0, 1)
+    walkway.followSky(camera.position.x, camera.position.z, share * share * (3 - 2 * share), island.on > 0.995)
+  }
+  const air = otherAir(scene, camera, lighting)
+  let overThere = false
+  let gateNear = false
+  const portal = makePortal(scene, geometry, camera, player, (world) => {
+    air.turn(world === 1)
+    if (world) return air.light()
+    gloomApplied = -1
+    applyCemeteryGloom(0)
+  })
+  const mapOf = (level: number): MapId => (levels[level - 1] ?? levels[0]).map
+  /** Puts the map of the level that waits, or that is being held, beyond the gate. */
+  function layMap() {
+    const map = overThere && house.guard ? house.guard.level.map : mapOf(houseLevel)
+    useMap(map)
+    if (!over?.has(map)) return
+    over.lay(map)
+    air.of(map)
+    dirty = true
+  }
+  /** The next map too, so that whoever holds the last level of one walks straight on. */
+  function askMaps() {
+    if (!over) return
+    for (const map of [mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
+  }
+  function askOver() {
+    if (overAsked || !walkway || disposed || scene.isDisposed) return
+    overAsked = true
+    void import('./games/zombie-door/rendering/otherStage').then(async ({ raiseOtherStage }) => {
+      const stage = await raiseOtherStage(scene, geometry, slices(() => true), mapOf(houseLevel))
+      if (!stage) return
+      await stage.warm()
+      stage.setHeld(houseHeld)
+      over = stage
+      layMap()
+      askMaps()
+    }).catch((error) => {
+      window.setTimeout(() => { overAsked = false }, 5000)
+      reportArchitectureError(error)
+    })
+  }
+  /** After every step on foot: through the arch into the other world, or back. The gate holds until that world stands. */
+  function crossOver(x: number, z: number) {
+    const { position } = player, out = crossing({ x, z }, position)
+    if (!out) return
+    if (out.side === 'other' && !over?.has(mapOf(houseLevel))) {
+      position.x = x
+      position.z = z
+      return
+    }
+    position.x = out.x
+    position.z = out.z
+    walk.waypoints.length = 0
+    marker.setEnabled(false)
+    // The eye comes through after the walker, so nothing about it jumps.
+    portal.state.crossed = true
+    keepSide()
+  }
+  /** Which world the walker stands in, however they got there. */
+  function keepSide() {
+    const there = onOtherSide(player.position.x)
+    if (there === overThere) return
+    overThere = there
+    if (there) {
+      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel)
+      house.enter()
+    } else {
+      house.leave()
+      streetTurn = 0
+      athlete.swing(-1)
+      haunted.rotation.x = 0
+    }
+    holdRacket()
+    walkway?.followSky(camera.position.x, camera.position.z, 0, false)
+    dirty = true
+  }
+  /** After the camera has taken its place: which world is round the arch, and which shows in it. */
+  function stepGate() {
+    const near = nearGate(player.position)
+    if (near && !gateNear) portal.ready(!lite)
+    gateNear = near
+    if (!over) portal.state.crossed = false
+    stepPortal(portal.state, camera.position, player.position, frameDt)
+    const { shown, wash, lag } = portal.state
+    if (!over) portal.state.open = 0
+    over?.setEnabled(overThere || near)
+    if (wash || lag) dirty = true
+    if (air.on === (shown === 1)) return
+    air.set(shown === 1)
+    gloomApplied = -1
+    dirty = true
+  }
+  function stepOver(now: number) {
+    const { x, z } = player.position
+    keepSide()
+    if (z < -2 && x > -62 && x < -30 || approachesGate(player.position) || overThere) askOver()
+    if (!over || !overThere) return
+    over.show(house.guard)
+    over.setReduced(lite || reduceShipMotion)
+    if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
+    // Knocked over backwards, until they wake in bed.
+    const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
+    haunted.rotation.x = lie * Math.PI / 2
+    haunted.position.y += lie * 0.16
+  }
+  let islandLit = false
+  const islandSky = new Color3(0.85, 0.93, 1)
+  const islandGround = new Color3(0.86, 0.76, 0.6)
+  const islandSun = new Color3()
+  // The light of the habitat instead of the city's evening, by as much as the
+  // bridge has been crossed; at night only a shade of it.
+  function applyIslandLight() {
+    const on = island?.on ?? 0
+    if (!on) {
+      if (islandLit) {
+        islandLit = false
+        gloomApplied = -1
+      }
+      return
+    }
+    islandLit = true
+    gloomApplied = 0
+    const air = island!.airNow
+    const day = on * (1 - nightLevel * 0.8)
+    lighting.sun.intensity = sunBase * (1 + (air[9] * 0.8 - 1) * on)
+    lighting.ambient.intensity = ambientBase * (1 + (air[10] * 1.32 - 1) * day)
+    lighting.rim.intensity = rimBase * (1 - 0.55 * day)
+    Color3.LerpToRef(sunBaseColor, islandSun.set(air[6], air[7], air[8]), day, lighting.sun.diffuse)
+    Color3.LerpToRef(ambientBaseColor, islandSky, day, lighting.ambient.diffuse)
+    Color3.LerpToRef(groundBaseColor, islandGround, day, lighting.ambient.groundColor)
+    Color3.LerpToRef(rimBaseColor, islandSun, day, lighting.rim.diffuse)
+  }
+  // The other world is wide and there is no time to stroll: there one runs.
+  const overRun = 2.2
+  // Longer strides on the island, and a run when something is after the visitor.
+  function pace() {
+    if (onOtherSide(player.position.x)) return overRun * house.boost()
+    if (!island) return 1
+    return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
+  }
+
   let lastExpression = -Infinity
   function render(elapsed: number, now: number) {
     let walking = false
@@ -1001,20 +1504,30 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       Number(keys.has('KeyS') || keys.has('ArrowDown'))
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
-    const direct = keyboard || stick
-    if (!raceActive && (direct || walk.waypoints.length > 0)) {
+    stepHouse()
+    const direct = (keyboard || stick) && !house.down()
+    if (direct) streetTurn = 0
+    const riding = rideAlong()
+    const filming = walkway?.folk.movie.on === true
+    if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
+    if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
+    if (player.isEnabled(false) === filming) player.setEnabled(!filming)
+    if (filming) frame(now)
+    else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
+      if (direct) { dash = 1; hunted = -1 } else if (hunted >= 0) chase(now)
       let traveled: number
+      const { x: fromX, z: fromZ } = player.position
       if (direct) {
         endTrip()
         fishingRoute = false
         walk.waypoints.length = 0
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
-        const step = frameDt * walkSpeed * move.speed
+        const step = frameDt * walkSpeed * pace() * move.speed
         const { x, z } = player.position
-        let next = constrainLobbyWalk({ x: x + move.dx * step, z: z + move.dz * step }, open, phoReturn !== null)
+        let next = phoReturn ? constrainLobbyWalk({ x: x + move.dx * step, z: z + move.dz * step }, open, true) : walkStep(player.position, x + move.dx * step, z + move.dz * step, open)
         if (step > 0.0001 && Math.hypot(next.x - x, next.z - z) < step * 0.15) {
-          const slideX = constrainLobbyWalk({ x: x + move.dx * step, z }, open, phoReturn !== null)
-          const slideZ = constrainLobbyWalk({ x, z: z + move.dz * step }, open, phoReturn !== null)
+          const slideX = phoReturn ? constrainLobbyWalk({ x: x + move.dx * step, z }, open, true) : walkStep(player.position, x + move.dx * step, z, open)
+          const slideZ = phoReturn ? constrainLobbyWalk({ x, z: z + move.dz * step }, open, true) : walkStep(player.position, x, z + move.dz * step, open)
           const dxDist = Math.hypot(slideX.x - x, slideX.z - z)
           const dzDist = Math.hypot(slideZ.x - x, slideZ.z - z)
           if (Math.max(dxDist, dzDist) > Math.hypot(next.x - x, next.z - z)) {
@@ -1026,10 +1539,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
-        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, finishTrip ? 4 : 1)
+        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, Math.max(finishTrip ? 4 : 1, pace(), dash))
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
+      crossOver(fromX, fromZ)
       player.position.y = walkSurfaceY(player.position.x, player.position.z)
       walkUpdatedAt = now
       distance += traveled
@@ -1042,11 +1556,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         cameraHeading += turnRate * frameDt
       }
       walking = traveled > 0.001 && (direct || moving)
+      if (walking) noteWalking(now)
       walkPose(distance, walking)
       detectLocation()
       frame()
       if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : finishPoint ? Math.hypot(player.position.x - finishPoint.x, player.position.z - finishPoint.z) <= 1.2 : onDeckNow)
-    } else if (!settled || raceActive) {
+    } else if (!riding && (!settled || raceActive)) {
       if (raceActive) {
         syncRaceKeys()
         // Advance the race before frame() places the cockpit camera, so
@@ -1065,7 +1580,32 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    // Lite quality keeps the concert stage show, its light beams and its
+    // fireworks; only the reduced-motion setting calms the show down.
+    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    if (open && walkway) {
+      const ghosts = walkway.cemetery
+      // The walker faces -z at rotation 0; the ghosts count from +z.
+      ghosts.face(player.rotation.y + Math.PI)
+      dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+      const { x, y, roll, spin } = ghosts.visitor
+      haunted.position.x = -x
+      haunted.position.y = y
+      haunted.rotation.y = spin
+      haunted.rotation.z = roll
+    }
+    stepIsland(riding, now)
+    // The walker stands still while the close view eases in, so nothing else asks for a frame.
+    if (open) {
+      stepOver(now)
+      stepGate()
+    }
+    applyIslandLight()
+    if (air.on) air.light()
+    else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
+    // Whatever stands between the camera and the walker turns see-through.
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive && !filming && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1074,6 +1614,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
       if (!lite) dirty = true
     }
+    if (friendFx && playBefriend(friendFx, frameDt)) dirty = true
     // Non-blocking voxel orange juice sip animation + orange voxel bubble burst.
     if (sipStartedAt !== undefined) {
       const sip = juiceSipProgress(sipStartedAt, now)
@@ -1109,11 +1650,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     if (effects.waving && !lite && player.position.z > wallZ) dirty = true
+    // Exterior neon: the track's rails keep flowing while the circuit is in
+    // view from the city, so walking frames redraw around it.
+    if (open && !lite && !raceActive && player.position.z > wallZ && walkway?.stepCityNeon(now)) dirty = true
     if (walkway && (dirty || (onDeckNow && !reduceShipMotion))) {
       rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
       if (onDeckNow && !reduceShipMotion) dirty = true
     }
     localMoving = walking
+    if (athlete.goku()?.active) {
+      walkPose(distance, walking)
+      dirty = true
+    }
     if (stepClubAvatars(club, frameDt, now)) dirty = true
     if (phoCelebrationMs !== undefined) {
       posePhoPlayerCelebration(pivot, athlete, phoYaw + Math.PI - player.rotation.y, phoCelebrationMs, reduceShipMotion)
@@ -1122,8 +1670,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
     dirty = false
-    renderLobbyScene()
-    if (!phoReturn) requestVisibleArchitecture()
+    if (phoReturn) renderLobbyScene()
+    else {
+      portal.fit()
+      drawPortal(portal)
+      requestVisibleArchitecture()
+    }
     return true
   }
 
@@ -1137,6 +1689,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function stopWalking() {
+    dash = 1
+    hunted = -1
     localMoving = false
     endTrip()
     keys.clear()
@@ -1168,11 +1722,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return
     }
     skipIntro()
-    move(target.x, target.z)
+    // A trip picked over there starts back at the gate.
+    if (onOtherSide(player.position.x) && !onOtherSide(target.x)) {
+      const facing = player.rotation.y
+      placePlayer(gateArrival)
+      player.rotation.y = heading = facing
+      keepSide()
+    }
+    // Loaded on the way, so that it shows in the arch as soon as one gets there.
+    if (target.x === gateArrival.x && target.z === gateArrival.z) askOver()
+    // On foot along the streets, just as the map shows it.
+    move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
-    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : target
+    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : walk.waypoints[walk.waypoints.length - 1]
     followTrip = true
     finishTrip = finish
   }
@@ -1180,6 +1744,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setLite(on: boolean) {
     lite = on
     walkway?.setLite(on)
+    island?.setLite(on)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     frame()
     dirty = true
@@ -1194,6 +1759,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     localLook = encodeAppearance(appearance)
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
+    holdRacket()
     showWalker()
     dirty = true
   }
@@ -1201,21 +1767,78 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setGripColor(hex?: string) {
     gripColor = hex
     athlete.setGripColor(hex)
-    storedGripMat.diffuseColor.copyFrom(color(hex ?? '#475050'))
-    storedGripMat.diffuseColor.scaleToRef(0.18, storedGripMat.emissiveColor)
     recolorStoredRacket?.(hex)
     walker?.setGripColor?.(hex)
     dirty = true
   }
 
+  // Neon Circuit (phase 3): each Festival Cup variant keeps the shared neon
+  // material set but its own sky, fog and ambient tint from NEON_ATMOSPHERES.
+  // setAtmosphere() restores the plaza palette when the race ends.
+  function applyNeonAtmosphere(variant: RaceStartOptions['neonVariant']) {
+    const key = variant ?? 'lanternNight'
+    const atm = neonAtmosphereFor(key)
+    scene.clearColor = new Color4().fromHexString(atm.skyMid + 'FF')
+    scene.fogColor = Color3.FromHexString(atm.fog)
+    lighting.ambient.diffuse = Color3.FromHexString(atm.ambient)
+    lighting.ambient.groundColor = Color3.FromHexString(atm.fog)
+    lighting.ambient.intensity = atm.ambientIntensity
+    walkway?.setNeonSky(key)
+    dirty = true
+  }
   function setAtmosphere(night: number) {
-    nightLevel = Math.max(0, Math.min(1, night))
+    // A Neon Circuit race swaps the sky dome for its variant's painted sky and
+    // keeps it until the race ends; anything that nudges the atmosphere mid-race
+    // (a quality step, a late architecture module) re-applies the race palette.
+    const race = neonRaceAtmosphere
+    nightLevel = race ? neonNightLevelFor(race) : Math.max(0, Math.min(1, night))
     lighting.setAtmosphere(nightLevel)
+    // Outside a race the sunset dome is always the sky.
+    if (!race) walkway?.setNeonSky(null)
+    sunBase = lighting.sun.intensity
+    ambientBase = lighting.ambient.intensity
+    rimBase = lighting.rim.intensity
+    sunBaseColor.copyFrom(lighting.sun.diffuse)
+    ambientBaseColor.copyFrom(lighting.ambient.diffuse)
+    groundBaseColor.copyFrom(lighting.ambient.groundColor)
+    rimBaseColor.copyFrom(lighting.rim.diffuse)
+    gloomApplied = -1
+    // If the plot is under its dusk right now, tint the new fog, not the old.
+    walkway?.rebaseCemeteryFog()
+    island?.rebase()
+    air.rebase()
     architecture.setFloodlightGlow(nightLevel)
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     walkway?.setLanternGlow(nightLevel)
+    if (race) applyNeonAtmosphere(race)
     dirty = true
+  }
+
+  // The cemetery pulls the daylight down into a cold overcast as the visitor
+  // crosses the bridge (see cemeteryGloom); everywhere else the stored
+  // atmosphere comes back untouched, colours included.
+  const gloomSun = new Color3(0.62, 0.71, 0.78)
+  const gloomAmbient = new Color3(0.55, 0.65, 0.73)
+  const gloomGround = new Color3(0.11, 0.16, 0.21)
+  const gloomRim = new Color3(0.5, 0.69, 0.82)
+  function applyCemeteryGloom(gloom: number) {
+    if (Math.abs(gloom - gloomApplied) < 0.005) return
+    gloomApplied = gloom
+    const g = Math.max(0, Math.min(1, gloom))
+    lighting.sun.intensity = sunBase * (1 - 0.48 * g)
+    lighting.ambient.intensity = ambientBase * (1 - 0.46 * g)
+    lighting.rim.intensity = rimBase * (1 - 0.32 * g)
+    Color3.LerpToRef(sunBaseColor, gloomSun, g * 0.8, lighting.sun.diffuse)
+    Color3.LerpToRef(ambientBaseColor, gloomAmbient, g * 0.75, lighting.ambient.diffuse)
+    Color3.LerpToRef(groundBaseColor, gloomGround, g * 0.8, lighting.ambient.groundColor)
+    Color3.LerpToRef(rimBaseColor, gloomRim, g * 0.8, lighting.rim.diffuse)
+  }
+
+  // Off to a match from the island: its dusk stays behind.
+  function liftCemetery() {
+    applyCemeteryGloom(0)
+    walkway?.liftCemetery()
   }
 
   function setBestStreak(value: number) {
@@ -1336,6 +1959,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  let friendFx: BefriendFx | null = null
+  function befriend(kind: Befriending, x: number, y: number, z: number) {
+    friendFx ??= makeBefriendFx(geometry, player)
+    // The cemetery's ground is the city's.
+    befriendAt(friendFx, kind, x, y || walkSurfaceY(x, z), z)
+    dirty = true
+  }
+
   function dispose() {
     disposed = true
   }
@@ -1349,31 +1980,91 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }).catch((error) => {
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
-  }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
+  }).then(() => walkwayReady).then(() => {
+    if (disposed) return
+    // Resolve on the first drawn lobby frame instead of a final
+    // scene.whenReadyAsync(): the walkway await above already gated the
+    // drawable lobby, so in-flight decoration and prop models never hold the
+    // loading screen. Draw once more now that the walker is in place.
+    dirty = true
+    frame()
+  })
 
-  return { enterPhoShift, leavePhoShift, showPhoShift, social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
+  // TEMP-CAM-HOOK (remove before commit): jump the walking camera for captures.
+  if (import.meta.env.DEV) {
+    (globalThis as unknown as { __lobbyCam?: unknown }).__lobbyCam = {
+      scene,
+      folk: () => walkway?.folk,
+      park: () => walkway?.park,
+      house: () => house,
+      go(x: number, z: number, yaw: number, zoomTo = zoom, pitch = look) {
+        introSkipped = true
+        followTrip = false
+        placePlayer({ x, z })
+        heading = cameraHeading = yaw
+        player.rotation.y = yaw
+        zoom = zoomTo
+        look = pitch
+        snap = true
+        walkPose(0, false)
+        dirty = true
+        frame()
+      },
+    }
+  }
+
+  return { enterPhoShift, leavePhoShift, showPhoShift, befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
+    getCameraHeading: (): number => cameraHeading,
+    getWalkWaypoints: (): readonly Point[] => walk.waypoints,
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
     // Auto-walk to a map place; false when no route exists.
-    walkToCity(x: number, z: number) {
+    walkToCity(x: number, z: number, foe?: number) {
       move(x, z)
+      dash = mapDash
+      hunted = foe ?? -1
+      huntedAt = performance.now()
       return walk.waypoints.length > 0
     },
     setShipMotion(value: boolean) {
     reduceShipMotion = value
+    island?.setStill(value)
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, leaveCircus, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    setGoku(active: boolean) {
+      athlete.setGoku(active)
+      holdRacket(active)
+      showWalker()
+      dirty = true
+    },
+    setGokuForm(form: 'base' | 'gold') { athlete.setGokuForm(form) },
+    setGokuReduced(reduced: boolean) { athlete.setGokuReduced(reduced) },
+    startGokuTransform(now: number) { athlete.startGokuTransform(now); dirty = true },
+    goku: () => athlete.goku(),
+    gokuState: () => athlete.gokuState(),
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concertShowMode = mode
+      walkway?.setConcertShowMode(mode)
+      dirty = true
+    },
     async startWheelchairRace(opts?: RaceStartOptions): Promise<RaceResult> {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD
       // never pays a placement prize or records a 0-second best time.
-      if (!walkway) return { seconds: 0, place: 1, total: 6, aborted: true }
+      if (!walkway || opts?.online?.active === false) return { seconds: 0, place: 1, total: 6, aborted: true }
       const prevNight = nightLevel
-      if (opts?.nightLighting) setAtmosphere(1)
+      // Neon Circuit (phase 3): every race runs the shared neon material set
+      // under its variant atmosphere; `?neon=off` races keep the old night rule.
+      const neonOn = opts?.neon !== false
+      const neonVariant = opts?.neonVariant ?? 'lanternNight'
+      if (neonOn) {
+        neonRaceAtmosphere = neonVariant
+        setAtmosphere(neonNightLevelFor(neonVariant))
+      } else if (opts?.nightLighting) setAtmosphere(1)
       raceStartClock = performance.now()
       raceActive = true
       try {
@@ -1386,7 +2077,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         raceCamInit = false
         raceFovKick = 0
         raceCamLean = 0
-        if (opts?.nightLighting) setAtmosphere(prevNight)
+        neonRaceAtmosphere = null
+        if (neonOn || opts?.nightLighting) setAtmosphere(prevNight)
         if (!disposed) frame()
         dirty = true
       }
@@ -1438,6 +2130,102 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     setRaceCoinListener(fn: ((n: number) => void) | undefined) {
       walkway?.setCoinListener(fn)
     },
+    cemetery: () => walkway?.cemetery,
+    setFriends(save: FriendsSave) {
+      friendsNow = save
+      house.setBook(save.open)
+      walkway?.park.setFriends(save)
+      island?.setSeeds(seedMarks(mothers(safariLand()), save))
+      doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
+      walkway?.gateThings.setPots(doorPots)
+      dirty = true
+    },
+    /** Who is a zombie now, after a lost level. */
+    setBitten(ids: readonly string[]) {
+      bittenIds = ids
+      if (!walkway?.folk.movie.on) walkway?.folk.show(ids)
+      dirty = true
+    },
+    /** The flood: `done` runs when the film is over. */
+    playFlood(ids: readonly string[], done: () => void, still: readonly string[] = []) {
+      bittenIds = [...still, ...ids]
+      if (!walkway) return done()
+      const back = () => {
+        dirty = snap = true
+        done()
+      }
+      walkway.folk.play(ids, back, still)
+      dirty = true
+    },
+    skipFlood() {
+      walkway?.folk.skip()
+      // Back behind the player at once, who may well stand still.
+      snap = true
+      dirty = true
+      frame()
+    },
+    throwFruit() { return walkway?.folk.throwFruit() ?? false },
+    throwAt,
+    actPark() { walkway?.park.act() },
+    setDoorLit(on: boolean) {
+      doorLit = on
+      walkway?.gate.setLit(on)
+      dirty = true
+    },
+    /** Which level waits in the other world, who stood where, and how many are held. */
+    setHouse(level: number, kept: readonly Stood[], held: number) {
+      houseLevel = level
+      houseKept = kept
+      houseHeld = held
+      over?.setHeld(held)
+      askMaps()
+      layMap()
+      dirty = true
+    },
+    /** Lost: back in the city, in front of the gate. */
+    leaveHouse() {
+      if (!onOtherSide(player.position.x)) return
+      placePlayer(gateArrival)
+      keepSide()
+      walkPose(0, false)
+      detectLocation()
+      frame()
+      dirty = true
+    },
+    /** To try a level again: straight to the bed. */
+    enterHouse(level: number) {
+      askOver()
+      if (!over?.has(mapOf(level))) return false
+      houseLevel = level
+      layMap()
+      placePlayer(bedSide)
+      keepSide()
+      walkPose(0, false)
+      detectLocation()
+      frame()
+      return dirty = true
+    },
+    /** Lays this level out now, for the visitor who is over there. */
+    startLevel(level: number) {
+      const map = mapOf(level), lay = () => {
+        // A level that is chosen is played from the start: nobody is left standing on its map.
+        houseKept = standOn(houseKept, map, [])
+        houseEvents?.kept([...houseKept])
+        layLevel(level)
+        dirty = true
+      }
+      if (!over || over.has(map)) return lay()
+      // Asked for before its map stands: all at once now, a moment's wait.
+      void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
+    },
+    guardDo: (): GuardAct | null => house.act(),
+    guardPick: (id: FighterId) => house.pick(id),
+    guardPull: () => house.pull(),
+    guardDrop: () => house.drop(),
+    guardStart: () => house.begin(),
+    houseSpots: () => house.spots(),
+    setHousePaused: (on: boolean) => house.setPaused(on),
+    safari: () => island?.safari,
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
       raceAudioFn = fn
       raceRollFn = rollFn

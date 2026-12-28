@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.09099999815225601,
+      -0.33500000834465027,
+      -0.3425392806529999
+    ],
+    "max": [
+      6.2144999504089355,
+      0.6053527593612671,
+      0.3305392861366272
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1826,
+  "materials": [
+    {
+      "name": "frame #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #c9ced6",
+      "color": [
+        0.788,
+        0.808,
+        0.839
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "frame #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "wheel #3a3142",
+      "color": [
+        0.227,
+        0.192,
+        0.259
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "wheel #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "wheel #c9ced6",
+      "color": [
+        0.788,
+        0.808,
+        0.839
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "wheel #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crank #c9ced6",
+      "color": [
+        0.788,
+        0.808,
+        0.839
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "crank #3a3142",
+      "color": [
+        0.227,
+        0.192,
+        0.259
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

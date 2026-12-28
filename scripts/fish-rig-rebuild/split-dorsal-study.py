@@ -1,0 +1,10 @@
+import json,struct,copy
+from pathlib import Path
+p=Path(__file__).parent; raw=(p/'reference/lagoon-raw.glb').read_bytes(); ln=struct.unpack_from('<I',raw,12)[0]; j=json.loads(raw[20:20+ln]); b=bytearray(raw[20+ln+8:]); m=j['meshes'][0]; report={}
+for cell,prim,ranges in [(5,0,[(295,300),(342,357)]),(4,17,[(70,77),(112,113)]),(6,21,[(41,46)])]:
+ orig=m['primitives'][prim]; acc=j['accessors'][orig['indices']];view=j['bufferViews'][acc['bufferView']];o=view.get('byteOffset',0)+acc.get('byteOffset',0); inds=list(struct.unpack_from('<'+'I'*acc['count'],b,o)); selected={x for a,z in ranges for x in range(a,z+1)}; chunk=[inds[i*3+k] for i in sorted(selected) for k in range(3)];rest=[inds[i*3+k] for i in range(len(inds)//3) if i not in selected for k in range(3)]
+ def accessor(values):
+  while len(b)%4:b.append(0)
+  offset=len(b);b.extend(struct.pack('<'+'I'*len(values),*values));vi=len(j['bufferViews']);j['bufferViews'].append({'buffer':0,'byteOffset':offset,'byteLength':4*len(values),'target':34963});ai=len(j['accessors']);j['accessors'].append({'bufferView':vi,'componentType':5125,'count':len(values),'type':'SCALAR'});return ai
+ orig['indices']=accessor(rest);sub=copy.deepcopy(orig);sub['indices']=accessor(chunk);sub['extras']={'cell':cell,'segment':'finDorsal','sourcePrimitive':prim,'sourceTriangles':ranges};m['primitives'].append(sub);report[str(cell)]={'segment':'finDorsal','primitive':len(m['primitives'])-1,'originalPrimitive':prim,'sourceTriangles':ranges,'triangleCount':len(chunk)//3,'pivot':None,'note':'pivot and joint unverified; no submerged base added'}
+j['buffers'][0]['byteLength']=len(b);jdata=json.dumps(j,separators=(',',':')).encode();jdata+=b' '*((-len(jdata))%4);b.extend(b'\0'*((-len(b))%4));out=struct.pack('<4sII',b'glTF',2,12+8+len(jdata)+8+len(b))+struct.pack('<I4s',len(jdata),b'JSON')+jdata+struct.pack('<I4s',len(b),b'BIN\0')+b;(p/'dorsal-study.glb').write_bytes(out);(p/'dorsal-study.mapping.json').write_text(json.dumps(report,indent=2));print(report)

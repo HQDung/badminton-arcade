@@ -1,0 +1,72 @@
+{
+  "52": {
+    "x": 13.84,
+    "y": 11.17,
+    "anchor": "cinderScale",
+    "pixelsPerUnit": 9.5,
+    "compensation": 1.0
+  },
+  "53": {
+    "x": 25.08,
+    "y": 12.79,
+    "anchor": "magmaLip",
+    "pixelsPerUnit": 9.3548,
+    "compensation": 1.0155
+  },
+  "54": {
+    "x": 16.0,
+    "y": 12.0,
+    "anchor": "phase5a54",
+    "pixelsPerUnit": 9.5,
+    "compensation": 1.0
+  },
+  "55": {
+    "x": 26.14,
+    "y": 14.72,
+    "anchor": "phase5a55",
+    "pixelsPerUnit": 9.0517,
+    "compensation": 1.0495
+  },
+  "56": {
+    "x": 15.2,
+    "y": 10.93,
+    "anchor": "phase5a56",
+    "pixelsPerUnit": 5.3299,
+    "compensation": 1.7824
+  },
+  "57": {
+    "x": 22.85,
+    "y": 9.8,
+    "anchor": "phase5a57",
+    "pixelsPerUnit": 8.7879,
+    "compensation": 1.081
+  },
+  "58": {
+    "x": 16.0,
+    "y": 12.0,
+    "anchor": "phase5a58",
+    "pixelsPerUnit": 9.4156,
+    "compensation": 1.009
+  },
+  "59": {
+    "x": 27.4,
+    "y": 12.67,
+    "anchor": "phase5a59",
+    "pixelsPerUnit": 9.5,
+    "compensation": 1.0
+  },
+  "60": {
+    "x": 16.0,
+    "y": 12.0,
+    "anchor": "phase5a60",
+    "pixelsPerUnit": 9.5,
+    "compensation": 1.0
+  },
+  "61": {
+    "x": 18.07,
+    "y": 10.01,
+    "anchor": "phase5a61",
+    "pixelsPerUnit": 7.9546,
+    "compensation": 1.1943
+  }
+}

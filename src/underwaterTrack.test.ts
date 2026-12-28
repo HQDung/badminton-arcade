@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SEA_Y, arenaSurfaceAt, beachRampY, grandPrixPath, pointAt, trackLength, validateTrackPath, type TrackPoint, type TrackTerrain } from './grandPrix'
+import { SEA_Y, arenaSurfaceAt, beachRampY, grandPrixPath, pointAt, trackLength, validateTrackPath, type TrackPoint, type TrackTerrain } from './games/wheelchair-race/track/grandPrix'
 import { trackGroundHeight, trackTerrain } from './walkmap'
 
 // Mirror of the backdrop elevation maths in mountainRange.ts / walkway.ts

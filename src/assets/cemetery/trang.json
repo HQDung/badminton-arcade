@@ -1,0 +1,111 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.33000001311302185,
+      0.14000000059604645,
+      -1.809999942779541
+    ],
+    "max": [
+      5.210000038146973,
+      2.119999885559082,
+      0.20000000298023224
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1550,
+  "materials": [
+    {
+      "name": "body dress",
+      "color": [
+        0.902,
+        0.925,
+        0.941
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body fold",
+      "color": [
+        0.725,
+        0.776,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms dress",
+      "color": [
+        0.902,
+        0.925,
+        0.941
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms fold",
+      "color": [
+        0.725,
+        0.776,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head skin",
+      "color": [
+        0.765,
+        0.816,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head hair",
+      "color": [
+        0.071,
+        0.086,
+        0.122
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head eye",
+      "color": [
+        0.875,
+        0.965,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

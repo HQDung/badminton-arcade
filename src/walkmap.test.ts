@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { festivalZ, dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { cityLanes, cityLots } from './cityPlan'
+import { ARENA, arenaSurfaceAt } from './games/wheelchair-race'
+import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids, wharfShoreX } from './wharfLayout'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -21,6 +25,24 @@ function walk(from: Point, goal: Point, open: boolean, path = route(from, goal, 
   }
   return at
 }
+
+// Same stepping the lobby uses for waypoint trips: 60 fps frames at 4x speed
+// until the route runs out. Returns the final position; a stuck walker stops
+// meters short because advanceWalkRoute drops the waypoints after 0.4 s blocked.
+function walkTrip(from: Point, to: Point, maxSeconds = 90) {
+  const at = { ...from }
+  const trip = { waypoints: route(at, to, true), blockedFor: 0 }
+  expect(trip.waypoints.length, 'route must exist').toBeGreaterThan(0)
+  let elapsed = 0
+  while (trip.waypoints.length > 0 && elapsed < maxSeconds) {
+    advanceWalkRoute(at, trip, 1 / 60, true, 4)
+    elapsed += 1 / 60
+  }
+  return at
+}
+
+// The lobby calls a trip arrived within 1.2 m of the final waypoint.
+const arrivedAt = (at: Point, goal: Point) => Math.hypot(at.x - goal.x, at.z - goal.z) <= 1.2
 
 describe('walkmap', () => {
   it.each([-1, 1])('walks across corner %s, reaches the rear rail and returns to the foyer', (side) => {
@@ -68,7 +90,7 @@ describe('walkmap', () => {
     expect(spot).toMatchObject({ x: expect.closeTo(fishingSpot.x, 1), z: expect.closeTo(fishingSpot.z, 1) })
     expect(nearFishingSpot(spot)).toBe(true)
     expect(nearFishingSpot(coastalLookout)).toBe(false)
-    expect(nearFishingSpot({ x: fishingSpot.x, z: 32 })).toBe(false)
+    expect(nearFishingSpot({ x: fishingSpot.x, z: fishingSpot.z + 1.8 })).toBe(false)
     expect(walk(spot, shipEntry, true)).toMatchObject({ x: expect.closeTo(shipEntry.x, 1), z: expect.closeTo(shipEntry.z, 1) })
   })
 
@@ -173,7 +195,7 @@ describe('walkmap', () => {
     expect(cameraCeiling(0, 22, true)).toBeLessThan(3.6)
     expect(cameraCeiling(clubStops.replay.x, shelter.z1 - 0.2, true)).toBeLessThan(3)
     expect(cameraCeiling(0, startOutside.z, true)).toBe(Infinity)
-    expect(clipCamera({ x: 0, z: plaza.z1 - 1 }, { x: 0, z: 4 }, true)).toBeLessThan(0.2)
+    expect(clipCamera({ x: 5, z: plaza.z1 - 1 }, { x: 0, z: 4 }, true)).toBeLessThan(0.2)
   })
 
   it('stops at a blocked target without crossing the counter after a long frame', () => {
@@ -238,12 +260,11 @@ describe('walkmap', () => {
     expect(clipCamera({ x: 15.2, z: 26 }, { x: 3.8, z: 0 }, true)).toBeGreaterThan(0.75)
   })
 
-  it('clips the Grand Prix chase camera against market stalls', () => {
-    // District trees were cleared for the arena sightlines; the camera
-    // blockers now come from the market stalls instead.
-    expect(cityProps.trees).toHaveLength(0)
-    const stall = marketStalls[0]
-    const from = { x: (stall.x0 + stall.x1) / 2 - 3, z: (stall.z0 + stall.z1) / 2 }
+  it('clips the Grand Prix chase camera against the houses', () => {
+    // Trees keep to the stadium's west side, off the entrance path and its sightline.
+    for (const tree of cityProps.trees) expect(tree.x).toBeLessThan(-66)
+    const house = houseSolids[0]
+    const from = { x: house.x0 - 1.6, z: (house.z0 + house.z1) / 2 }
     const delta = { x: 6, z: 0 }
     expect(clipCamera(from, delta, true)).toBe(1)
     expect(clipCamera(from, delta, true, false, raceCameraBlockers)).toBeLessThan(0.6)
@@ -278,6 +299,13 @@ describe('walkmap', () => {
 })
 
 describe('khu phố Bình Minh', () => {
+  it('leads one street from the avenue under the race gate to the bowl, with no gap before its floor', () => {
+    const [west, east] = cityProps.playgroundGate
+    const lane = cityLanes.find(({ x0, x1, z0, z1 }) => x0 > west.x1 && x1 < east.x0 && z0 < west.z0 && z1 > west.z1)
+    expect(lane).toBeDefined()
+    for (const x of [lane!.x0, lane!.x1]) expect(arenaSurfaceAt(x, lane!.z1)).toBe(ARENA.floorTop)
+  })
+
   const nursing = { x: cityStops.nursing.x, z: cityStops.nursing.z }
 
   it('crosses the footbridge, walks the street and reaches the nursing-home door', () => {
@@ -400,6 +428,59 @@ describe('khu phố Bình Minh', () => {
     const rail = constrain({ x: -21, z: 24 }, true)
     expect(rail.x).toBeGreaterThan(-18.5)
   })
+
+  it('walks waypoint trips from the fishing wharf and the back lane over walkable ground', () => {
+    // From a corner of the wharf, Map -> Waypoint to Bà Sáu.
+    const baSau = constrain({ x: cityStops['ba-sau'].x, z: cityStops['ba-sau'].z }, true)
+    const fromPier = walkTrip({ x: -80, z: -26 }, baSau)
+    expect(arrivedAt(fromPier, baSau), 'pier trip must arrive').toBe(true)
+    expect(nearbyCityStop(fromPier)).toBe('ba-sau')
+
+    // Back lane behind the shops to the grocery: the planner must turn through
+    // the lane mouths instead of aiming straight at the shop wall.
+    const grocery = constrain({ x: cityStops.grocery.x, z: cityStops.grocery.z }, true)
+    const fromLane = walkTrip({ x: -51, z: 11 }, grocery)
+    expect(arrivedAt(fromLane, grocery), 'back-lane trip must arrive').toBe(true)
+    expect(nearbyCityStop(fromLane)).toBe('grocery')
+
+    // Arena trips from the wharf keep to its bridge and the main gate.
+    const race = constrain({ x: cityStops.race.x, z: cityStops.race.z }, true)
+    const toRace = walkTrip({ x: -80, z: -26 }, race)
+    expect(arrivedAt(toRace, race), 'pier-to-arena trip must arrive').toBe(true)
+
+    // Due west of the gate but north of it: the rail gap is the only way out.
+    const fromPlazaNorth = walkTrip({ x: -18.5, z: 35 }, baSau)
+    expect(arrivedAt(fromPlazaNorth, baSau), 'plaza-north trip must arrive').toBe(true)
+  })
+
+  it("walks to Bin and shows Bin's pill, not the park's kite pill", () => {
+    const bin = constrain({ x: cityStops.bin.x, z: cityStops.bin.z }, true)
+    expect(nearbyCityStop(bin)).toBe('bin')
+    for (const from of [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -97, z: 25.2 }]) {
+      const at = walkTrip(from, bin)
+      expect(arrivedAt(at, bin), `bin trip from ${from.x},${from.z} must arrive`).toBe(true)
+      expect(nearbyCityStop(at), `bin pill from ${from.x},${from.z}`).toBe('bin')
+    }
+  })
+
+  it("keeps Bin's rendered patrol inside his interaction zone", () => {
+    const { bounds } = cityStops.bin
+    const inBounds = (p: Point) => p.x >= bounds.x0 && p.x <= bounds.x1 && p.z >= bounds.z0 && p.z <= bounds.z1
+    const ends = [{ x: binPatrol.x0, z: binPatrol.z0 }, { x: binPatrol.x1, z: binPatrol.z1 }]
+    for (const end of ends) {
+      // Both patrol endpoints are walkable ground that resolves to Bin.
+      expect(constrain({ ...end }, true)).toEqual(end)
+      expect(nearbyCityStop(end)).toBe('bin')
+    }
+    expect(segmentOnWalkableGround(ends[0], ends[1])).toBe(true)
+    // Every point of the patrol stays in bounds and keeps Bin's pill, so the
+    // figure on screen never stands outside his own interaction zone.
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const p = { x: ends[0].x + (ends[1].x - ends[0].x) * t, z: ends[0].z + (ends[1].z - ends[0].z) * t }
+      expect(inBounds(p), `patrol point t=${t.toFixed(2)} in bounds`).toBe(true)
+      expect(nearbyCityStop(p), `patrol pill t=${t.toFixed(2)}`).toBe('bin')
+    }
+  })
 })
 
 describe('seaside terrace court', () => {
@@ -432,8 +513,31 @@ describe('seaside terrace court', () => {
   })
 })
 
-describe('west festival pier', () => {
-  it('routes to the pier from spawn and ship, then back, with the crane locked or unlocked', () => {
+it('keeps water between the wharf railing and the vessel, with a reachable shore seam', () => {
+  // Hull reaches 16.8 m toward the wharf after rotation; allow extra trim and railing.
+  expect(shipMooring.z - 17 - (wharfDeck.z1 + 0.4)).toBeGreaterThan(4)
+  expect(wharfShoreX).toBe(plaza.x1)
+  expect(segmentOnWalkableGround({ x: wharfShoreX - 1, z: fishingSpot.z },
+    { x: wharfShoreX + 1, z: fishingSpot.z })).toBe(true)
+})
+
+it('crosses the concert bridge in both directions between shore and the platform', () => {
+  const shore = { x: 0, z: concertBridge.z0 - 1 }
+  const platform = { x: 0, z: concertStageLot.z0 + 1 }
+  for (const [from, to] of [[shore, platform], [platform, shore]]) {
+    const at = walk(from, to, true)
+    expect(at.x).toBeCloseTo(to.x, 1)
+    expect(at.z).toBeCloseTo(to.z, 1)
+  }
+  const midZ = (concertBridge.z0 + concertBridge.z1) / 2
+  const left = walk({ x: 0, z: midZ }, { x: concertBridge.x0, z: midZ }, true, [{ x: concertBridge.x0, z: midZ }])
+  const right = walk({ x: 0, z: midZ }, { x: concertBridge.x1, z: midZ }, true, [{ x: concertBridge.x1, z: midZ }])
+  expect(left.x).toBeGreaterThan(concertBridge.x0 + 0.35)
+  expect(right.x).toBeLessThan(concertBridge.x1 - 0.35)
+})
+
+describe('fishing wharf', () => {
+  it('routes to the wharf from spawn and ship, then back, with the crane locked or unlocked', () => {
     try {
       for (const unlocked of [false, true]) {
         setFestivalCrane(unlocked)
@@ -449,12 +553,43 @@ describe('west festival pier', () => {
     }
   })
 
-  it('keeps the mouth clear and only blocks the crane footprint when it is visible', () => {
-    expect(constrain({ x: -18, z: 30.2 }, true)).toEqual({ x: -18, z: 30.2 })
-    for (const point of [{ x: -18, z: 28.57 }, { x: -18, z: 31.83 }, { x: -27, z: 33.35 }]) {
-      expect(constrain({ ...point }, true)).not.toEqual(point)
+  it('is reached from every part of the city, over its own bridge and never through the sea', () => {
+    for (const from of [cityStops['nghia-trang'], cityStops.race, cityStops.safari, cityStops.garden, cityStops.square]) {
+      for (const [a, b] of [[from, fishingSpot], [fishingSpot, from]] as const) {
+        const legs = [a, ...route(a, b, true)]
+        expect(legs.length).toBeGreaterThan(1)
+        const over = legs.slice(1).some((to, i) => {
+          const at = legs[i]
+          const mid = (wharfBridge.x0 + wharfBridge.x1) / 2
+          if ((at.x - mid) * (to.x - mid) > 0 || at.x === to.x) return false
+          const z = at.z + (to.z - at.z) * (mid - at.x) / (to.x - at.x)
+          return z >= wharfBridge.z0 && z <= wharfBridge.z1
+        })
+        expect(over).toBe(true)
+        const end = walk(a, b, true)
+        expect(Math.hypot(end.x - b.x, end.z - b.z)).toBeLessThan(0.5)
+      }
     }
-    const crane = { x: -29.8, z: 33.4 }
+  })
+
+  it('stands clear of the city bridge, the cemetery and the city lots', () => {
+    for (const z of [28.95, 30.2, 31.45]) for (const x of [-18, -27, -29.8, -33]) expect(constrain({ x, z }, true)).toEqual({ x, z })
+    // The old deck beside the bridge is gone.
+    expect(constrain({ x: -28, z: 33.5 }, true).z).toBeLessThan(32)
+    for (const lot of cityLots) expect(wharfBridge.z0 < lot.rect.z1 && wharfBridge.z1 > lot.rect.z0 && wharfBridge.x0 < lot.rect.x1 && wharfBridge.x1 > lot.rect.x0).toBe(false)
+    expect(wharfDeck.x0).toBeGreaterThan(cemeteryIsland.x1 + 10)
+  })
+
+  it('keeps every solid on the deck and the way to the water free', () => {
+    for (const solid of wharfSolids) {
+      const on = [wharfDeck, wharfJetty].some((r) => solid.x0 >= r.x0 && solid.x1 <= r.x1 && solid.z0 >= r.z0 && solid.z1 <= r.z1)
+      expect(on, JSON.stringify(solid)).toBe(true)
+    }
+    for (let x = wharfBridge.x0; x <= fishingSpot.x; x += 0.25) expect(constrain({ x, z: fishingSpot.z }, true)).toEqual({ x, z: fishingSpot.z })
+  })
+
+  it('only blocks the crane footprint when the crane is there', () => {
+    const crane = { x: (craneFootprint.x0 + craneFootprint.x1) / 2, z: (craneFootprint.z0 + craneFootprint.z1) / 2 }
     try {
       setFestivalCrane(false)
       expect(constrain({ ...crane }, true)).toEqual(crane)
@@ -464,12 +599,19 @@ describe('west festival pier', () => {
       setFestivalCrane(false)
     }
   })
+
+  it('turns the dock numbers and back without loss', () => {
+    const at = fromDock({ x: -32.1, z: 27.44 })
+    expect(at.x).toBeGreaterThan(wharfDeck.x1)
+    expect(toDockX(at.x)).toBeCloseTo(-32.1, 9)
+    expect(toDockZ(at.z)).toBeCloseTo(27.44, 9)
+  })
 })
 
-it.each([shipEntry, fishingSpot])('reaches the selected activity within four seconds at shortcut speed ($x)', target => {
+it.each([[shipEntry, 4], [fishingSpot, 13]] as const)('reaches the selected activity in good time at shortcut speed (%o, %i s)', (target, seconds) => {
   const at = { ...startOutside }
   const walk = { waypoints: route(at, target, true), blockedFor: 0 }
-  for (let frame = 0; frame < 120; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)
+  for (let frame = 0; frame < seconds * 30; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)
   expect(at.x).toBeCloseTo(target.x)
   expect(at.z).toBeCloseTo(target.z)
 })
@@ -477,34 +619,48 @@ it.each([shipEntry, fishingSpot])('reaches the selected activity within four sec
 describe('city stops', () => {
   it('offers an action pill at every stop the map can walk to (C1)', () => {
     for (const id of Object.keys(cityStops) as CityStop[]) {
-      const { bounds } = cityStops[id]
-      // Stop zones may overlap a neighbour, a wall or a counter, so collect
-      // walkable spots inside the bounds that resolve to this stop, nearest
-      // the painted spot first.
-      const spots: Point[] = []
-      for (let i = 0; i <= 20; i++) {
-        for (let j = 0; j <= 20; j++) {
-          const point = {
-            x: bounds.x0 + ((bounds.x1 - bounds.x0) * i) / 20,
-            z: bounds.z0 + ((bounds.z1 - bounds.z0) * j) / 20,
-          }
-          const walkable = constrain({ ...point }, true)
-          if (Math.hypot(walkable.x - point.x, walkable.z - point.z) > 1e-9) continue
-          if (nearbyCityStop(walkable) === id) spots.push(walkable)
-        }
-      }
-      spots.sort((a, b) => Math.hypot(a.x - cityStops[id].x, a.z - cityStops[id].z)
-        - Math.hypot(b.x - cityStops[id].x, b.z - cityStops[id].z))
-      expect(spots.length, `stop ${id} has no walkable action point`).toBeGreaterThan(0)
-      // Walking there on foot keeps the stop's pill on screen.
-      let arrived = false
-      for (const spot of spots.slice(0, 12)) {
-        const at = walk(startOutside, spot, true)
-        if (nearbyCityStop(at) === id) { arrived = true; break }
-      }
-      expect(arrived, `stop ${id} is not reachable on foot`).toBe(true)
+      // The map walks to the painted pin, so the pin itself must be walkable
+      // ground that resolves to this stop - not an alternate spot nearby.
+      const pin = constrain({ x: cityStops[id].x, z: cityStops[id].z }, true)
+      expect(nearbyCityStop(pin), `stop ${id} pin resolves`).toBe(id)
+      const at = walkTrip(startOutside, pin)
+      expect(arrivedAt(at, pin), `stop ${id} is reachable on foot`).toBe(true)
+      expect(nearbyCityStop(at), `stop ${id} pill on arrival`).toBe(id)
     }
     // Routes every stop on foot; under full-suite parallel load this
     // outruns the default 5s test timeout even though it takes ~1s alone.
-  }, 30000)
+  }, 60000)
+})
+
+describe('the walk over the fishing bridge', () => {
+  it('keeps to the middle of the bridge both ways, wherever the trip leads', () => {
+    const middle = (cityBridge.z0 + cityBridge.z1) / 2
+    for (const id of ['race', 'nghia-trang', 'ba-sau', 'nursing', 'square', 'khu-dan-cu'] as CityStop[]) {
+      const stop = cityStops[id]
+      for (const path of [[startOutside, ...route(startOutside, stop, true)], [stop, ...route(stop, startOutside, true)]]) {
+        for (let i = 1; i < path.length; i++) {
+          const [a, b] = [path[i - 1], path[i]]
+          const [low, high] = [Math.max(cityBridge.x0, Math.min(a.x, b.x)), Math.min(-18.6, Math.max(a.x, b.x))]
+          // Straight legs: the middle at both ends is the middle all along.
+          if (low < high) for (const x of [low, high]) {
+            expect(Math.abs(a.z + (b.z - a.z) * (x - a.x) / (b.x - a.x) - middle), `${stop.x} ${stop.z} at ${x}`).toBeLessThan(0.05)
+          }
+        }
+      }
+    }
+  })
+})
+
+describe('rooms with a roof', () => {
+  it('counts every enterable building, but no gate, canopy or street', () => {
+    for (const { interior, doorway } of cityEnterables) {
+      for (const { x0, x1, z0, z1 } of [interior, doorway]) {
+        const x = (x0 + x1) / 2
+        const z = (z0 + z1) / 2
+        expect(inRoofedRoom(x, z)).toBe(true)
+        expect(cameraCeiling(x, z, true)).toBeLessThan(4.2)
+      }
+    }
+    for (const { x, z } of [{ x: 0, z: 21 }, { x: 0, z: 26.6 }, { x: 0, z: 14 }, startOutside]) expect(inRoofedRoom(x, z)).toBe(false)
+  })
 })

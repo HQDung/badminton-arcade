@@ -2,12 +2,12 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, locales, readLocale, type Copy } from './i18n'
 import { defaults } from './controls'
-import { foodItems, groceryItems, marketItems, phoMenu, questSteps, type NpcId } from './cityGame'
+import { groceryItems, phoMenu, questSteps, type NpcId } from './cityGame'
 import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
 
-const screenSources = import.meta.glob('./*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './CourtPane.tsx', './RoomSheet.tsx', './FiveBoard.tsx', './SkylineRound.tsx', './RaceHud.tsx']
+const screenSources = import.meta.glob(['./*.tsx', './multiplayer/park/*.tsx', './games/zombie-door/**/*.tsx', './games/wheelchair-race/**/*.tsx', './games/badminton/**/*.tsx', './games/cemetery/ui/*.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const localizedScreens = ['./GokuPreview.tsx', './App.tsx', './ArcadeHub.tsx', './ParkSession.tsx', './multiplayer/park/ParkControls.tsx', './games/badminton/ui/ShotReview.tsx', './games/badminton/ui/BadmintonHud.tsx', './games/badminton/ui/BadmintonResult.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './games/badminton/ui/CourtPane.tsx', './RoomSheet.tsx', './FiveBoard.tsx', './SkylineRound.tsx', './games/wheelchair-race/ui/RaceHud.tsx', './LazyChunk.tsx', './SplashScreen.tsx', './GtaRadar.tsx', './CityAtlas.tsx', './games/cemetery/ui/GhostBook.tsx', './games/cemetery/ui/CemeteryOverlay.tsx', './GtaWheelOverlay.tsx', './GtaStingerHud.tsx', './GtaFeedHud.tsx', './games/wheelchair-race/rendering/neon/NeonConcept.tsx', './CasiloOverlay.tsx', './XiDachTable.tsx', './HoldemTable.tsx', './TienLenTable.tsx', './BowlingTable.tsx', './XiangqiTable.tsx', './ChessTable.tsx', './games/zombie-door/ui/GuardHud.tsx', './games/zombie-door/ui/LevelMap.tsx']
 
 // Paths plus the kind of each value, so a key added to one dictionary cannot
 // be forgotten in the other.
@@ -87,7 +87,9 @@ describe('English locale', () => {
     // People, dishes, currency and the district keep their Vietnamese names in
     // both locales; every other English word is plain English.
     const people = Object.values(copyFor.en.city.npc).flatMap((npc) => npc.name.toLowerCase().split(/\s+/))
-    const borrowed = new Set([...people, 'bình', 'minh', 'xu', 'sành', 'bánh', 'mì', 'phở', 'tái', 'nạm', 'chè', 'sóng'])
+    const borrowed = new Set([...people, 'bình', 'minh', 'xu', 'sành', 'bánh', 'mì', 'phở', 'tái', 'nạm', 'chè', 'sóng', 'tuấn', 'tour',
+      // Casilô's brand and the Vietnamese game and floor names it keeps.
+      'casilô', 'sảnh', 'mơ', 'tầng', 'bạn', 'thẩm', 'động', 'xì', 'dách', 'bàng', 'ngũ', 'linh', 'tiến', 'lên', 'cờ', 'tướng', 'vua'])
     for (const entry of strings(copyFor.en)) {
       const value = entry.slice(entry.indexOf('=') + 1)
       for (const word of value.split(/[^A-Za-z\u00C0-\u1EF9Đđ]+/)) {
@@ -110,7 +112,7 @@ describe('city content coverage', () => {
   })
 
   it('names every shop item and pho bowl', () => {
-    for (const item of [...groceryItems, ...marketItems, ...foodItems]) {
+    for (const item of groceryItems) {
       expect(copyFor.en.city.items[item.id], item.id).toBeTruthy()
       expect(copyFor.vi.city.items[item.id], item.id).toBeTruthy()
     }

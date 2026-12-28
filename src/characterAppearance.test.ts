@@ -20,6 +20,16 @@ describe('Character Studio appearance', () => {
     expect(readAppearance(JSON.stringify(defaults))).toBe(defaults)
   })
 
+  it('keeps the chosen build, on the club player too, and gives older saves the original one', () => {
+    const tall = { ...defaults, build: 'tall' as const }
+    expect(readAppearance(JSON.stringify(tall))).toEqual(tall)
+    expect(normalizePresenceLook(encodeAppearance(tall) ?? undefined)).toBe(encodeAppearance(tall))
+    const { build: _, ...older } = { ...defaults, original: false }
+    expect(readAppearance(JSON.stringify(older)).build).toBe('classic')
+    expect(normalizeAppearance({ ...defaults, original: false, build: 'giant' }).build).toBe('classic')
+    expect(changeGender(tall, 'female').build).toBe('tall')
+  })
+
   it('normalizes individual IDs, palette colors and boolean toggles without accepting arbitrary fields', () => {
     expect(normalizeAppearance({
       version: 1, original: false, gender: 'female', skin: '#CB8A5B', eyeColor: '#000', hair: 'ponytail',
@@ -41,8 +51,8 @@ describe('Character Studio appearance', () => {
   })
 
   it('exposes exact gender hairstyle catalogs and normalizes legacy curl saves', () => {
-    expect(availableStyles('hair', 'male')).toEqual(['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly'])
-    expect(availableStyles('hair', 'female')).toEqual(['Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'])
+    expect(availableStyles('hair', 'male')).toEqual(['Original', 'Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly'])
+    expect(availableStyles('hair', 'female')).toEqual(['Original', 'Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'])
     const hairColor = '#a55239' as const
     const male = { ...defaults, original: false as const, hairColor, hair: 'short-curly' }
     const female = changeGender(male, 'female')
@@ -59,9 +69,9 @@ describe('Character Studio appearance', () => {
   })
 
   it('keeps the exact compatible top lists and round-trips hidden legacy styles', () => {
-    const femaleList = ['Plain Tee', 'Hoodie', 'Badminton Jersey', 'Blouse', 'Crop Top', 'Puff Sleeve',
+    const femaleList = ['Original', 'Plain Tee', 'Hoodie', 'Badminton Jersey', 'Blouse', 'Crop Top', 'Puff Sleeve',
       'Off Shoulder', 'Camisole', 'Bow Blouse', 'Cropped Cardigan', 'Peplum Top', 'Cute Sweater']
-    const maleList = ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket',
+    const maleList = ['Original', 'Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket',
       'Badminton Jersey', 'Tank', 'Varsity Jacket', 'T-Shirt']
     expect(availableStyles('top', 'female')).toEqual(femaleList)
     expect(availableStyles('top', 'male')).toEqual(maleList)
@@ -327,8 +337,9 @@ describe('Character Studio appearance', () => {
       expect(grip()).toEqual(before)
       expect(root.position.asArray()).toEqual([2, 0, 1])
       expect(fallback.isVisible).toBe(false)
-      expect(arm.isVisible).toBe(true)
-      expect(arm.material).not.toBe(armMaterial)
+      // The outfit brings its own arms.
+      expect(arm.isVisible).toBe(false)
+      expect(scene.getMeshByName('cosmetic racket forearm')!.isVisible).toBe(true)
       const facing = scene.getTransformNodeByName('cosmetic head')!
       athlete.setExpression('normal', .2, -.1)
       expect(facing.rotation.asArray()).toEqual([-.1, .2, 0])

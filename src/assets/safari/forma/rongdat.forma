@@ -1,0 +1,29 @@
+# Safari "rongdat": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_77684f_0 = box(0.62,1.6,0.42) | bevel(all, 0.151) | move(0,0,0.53)
+body_77684f_1 = box(0.36,0.72,0.28) | bevel(all, 0.101) | move(0,-1.11,0.635)
+body_77684f = body_77684f_0 | add(body_77684f_1)
+  | mat("body #77684f", color=(0.467,0.408,0.31), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.101,0.05) | bevel(all, 0.018) | move(-0.18,-1.196,0.677)
+body_1d1712_1 = box(0.05,0.101,0.05) | bevel(all, 0.018) | move(0.18,-1.196,0.677)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_6c5e47_0 = box(0.32,1.4,0.26) | bevel(all, 0.094) | move(0,1.45,0.46)
+body_6c5e47 = body_6c5e47_0
+  | mat("body #6c5e47", color=(0.424,0.369,0.278), metallic=0, roughness=0.9)
+body_5f523e_0 = box(0.16,1.4,0.08) | bevel(all, 0.029) | move(0,0,0.77)
+body_5f523e = body_5f523e_0
+  | mat("body #5f523e", color=(0.373,0.322,0.243), metallic=0, roughness=0.9)
+body_e8604a_0 = box(0.07,0.4,0.03) | bevel(all, 0.011) | move(0,-1.72,0.56)
+body_e8604a = body_e8604a_0
+  | mat("body #e8604a", color=(0.91,0.376,0.29), metallic=0, roughness=0.9)
+one_5f523e_0 = box(0.22,0.22,0.32) | bevel(all, 0.079) | move(11.8,0.69,0.16)
+one_5f523e_1 = box(0.22,0.22,0.32) | bevel(all, 0.079) | move(12.2,-0.69,0.16)
+one_5f523e = one_5f523e_0 | add(one_5f523e_1)
+  | mat("one #5f523e", color=(0.373,0.322,0.243), metallic=0, roughness=0.9)
+two_5f523e_0 = box(0.22,0.22,0.32) | bevel(all, 0.079) | move(23.8,-0.69,0.16)
+two_5f523e_1 = box(0.22,0.22,0.32) | bevel(all, 0.079) | move(24.2,0.69,0.16)
+two_5f523e = two_5f523e_0 | add(two_5f523e_1)
+  | mat("two #5f523e", color=(0.373,0.322,0.243), metallic=0, roughness=0.9)
+model = body_77684f | add(body_1d1712) | add(body_6c5e47) | add(body_5f523e) | add(body_e8604a) | add(one_5f523e) | add(two_5f523e)

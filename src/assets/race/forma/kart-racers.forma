@@ -2,6 +2,8 @@
 # Four cells per row on a 4 m grid: cell i at (4 * (i % 4), 0, -4 * floor(i / 4)).
 # Front faces -Y in Forma (+Z in GLB), +Z in Forma is +Y (up) in GLB.
 # Material "team" is pure white (1,1,1) so runtime tints it per racer jersey color.
+# Materials "neon" (opaque emissive) and "energy" (translucent additive) are also
+# pure white so runtime tints them with each racer's own neon accent color.
 
 # 0: Sleek sport/racing wheelchair frame (bottom of casters flush at z=0)
 casterWheel = revolve([(0,-0.028),(0.085,-0.028),(0.09,-0.018),(0.09,0.018),(0.085,0.028),(0,0.028)], segs=12) | rot(0,90,0) | mat("rubber", color=(0.032,0.036,0.044), metallic=0, roughness=0.85)
@@ -23,7 +25,18 @@ pushHandleR = box(0.04,0.13,0.04) | move(0.21,0.27,0.84) | mat("rubber", color=(
 backPad = box(0.40,0.06,0.26) | move(0,0.21,0.64) | mat("cushion", color=(0.07,0.09,0.13), metallic=0, roughness=0.82)
 backTrim = box(0.44,0.07,0.05) | move(0,0.21,0.77) | mat("team", color=(1,1,1), metallic=0, roughness=0.65)
 antiTip = box(0.032,0.16,0.032) | move(-0.14,0.24,0.18) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75) | add(box(0.032,0.16,0.032) | move(0.14,0.24,0.18) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)) | add(cyl(0.07,0.32,segs=10,axis=x) | move(0,0.32,0.10) | mat("rubber", color=(0.032,0.036,0.044), metallic=0, roughness=0.85))
-chairFrame = frontCasters | add(footrest) | add(sideRailL) | add(sideRailR) | add(frontStrutL) | add(frontStrutR) | add(axleTube) | add(crossBrace) | add(seatPan) | add(backPostL) | add(backPostR) | add(pushHandleL) | add(pushHandleR) | add(backPad) | add(backTrim) | add(antiTip)
+# Neon Circuit race trim: energy line from the axle up to the seat frame, two
+# carbon side guards with a neon top edge, a rear energy pod and horizontal tail light.
+energyTrimL = box(0.034,0.055,0.17) | rot(8,0,0) | move(-0.238,0.0,0.405) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+energyTrimR = box(0.034,0.055,0.17) | rot(8,0,0) | move(0.238,0.0,0.405) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+sideGuardL = box(0.03,0.34,0.24) | move(-0.252,0.05,0.62) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+sideGuardR = box(0.03,0.34,0.24) | move(0.252,0.05,0.62) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+guardNeonL = box(0.034,0.30,0.022) | move(-0.252,0.05,0.742) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+guardNeonR = box(0.034,0.30,0.022) | move(0.252,0.05,0.742) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+energyPod = box(0.20,0.09,0.13) | move(0,0.295,0.60) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+energyPodCore = box(0.16,0.03,0.012) | move(0,0.295,0.668) | mat("energy", color=(1,1,1), metallic=0, roughness=0.5)
+tailLight = box(0.24,0.024,0.042) | move(0,0.348,0.60) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+chairFrame = frontCasters | add(footrest) | add(sideRailL) | add(sideRailR) | add(frontStrutL) | add(frontStrutR) | add(axleTube) | add(crossBrace) | add(seatPan) | add(backPostL) | add(backPostR) | add(pushHandleL) | add(pushHandleR) | add(backPad) | add(backTrim) | add(antiTip) | add(energyTrimL) | add(energyTrimR) | add(sideGuardL) | add(sideGuardR) | add(guardNeonL) | add(guardNeonR) | add(energyPod) | add(energyPodCore) | add(tailLight)
 
 # 1: 16-segment hollow spoked racing wheel (axle along +X, push rim on +X outer face)
 wheelTire = revolve([(0.275,-0.042),(0.33,-0.042),(0.342,-0.022),(0.342,0.022),(0.33,0.042),(0.275,0.042),(0.275,-0.042)], segs=16) | rot(0,90,0) | mat("rubber", color=(0.032,0.036,0.044), metallic=0, roughness=0.85)
@@ -32,9 +45,20 @@ wheelHub = cyl(0.11,0.09,segs=12,axis=x) | mat("alloy", color=(0.62,0.66,0.72), 
 spoke0 = box(0.022,0.50,0.022) | mat("alloy", color=(0.62,0.66,0.72), metallic=0, roughness=0.55)
 spoke1 = box(0.022,0.50,0.022) | rot(60,0,0) | mat("alloy", color=(0.62,0.66,0.72), metallic=0, roughness=0.55)
 spoke2 = box(0.022,0.50,0.022) | rot(120,0,0) | mat("alloy", color=(0.62,0.66,0.72), metallic=0, roughness=0.55)
-pushRim = revolve([(0.268,-0.017),(0.296,-0.017),(0.296,0.017),(0.268,0.017),(0.268,-0.017)], segs=16) | rot(0,90,0) | move(0.056,0,0) | mat("team", color=(1,1,1), metallic=0, roughness=0.65)
+pushRim = revolve([(0.268,-0.017),(0.296,-0.017),(0.296,0.017),(0.268,0.017),(0.268,-0.017)], segs=16) | rot(0,90,0) | move(0.056,0,0) | mat("alloy", color=(0.62,0.66,0.72), metallic=0, roughness=0.55)
 hubCap = cyl(0.085,0.03,segs=12,axis=x) | move(0.05,0,0) | mat("team", color=(1,1,1), metallic=0, roughness=0.65)
-chairWheel = wheelTire | add(wheelRim) | add(wheelHub) | add(spoke0) | add(spoke1) | add(spoke2) | add(pushRim) | add(hubCap)
+# Neon Circuit wheel: continuous outer neon ring, tyre groove rings, turbine blades,
+# glowing axle core, inner energy disc forming a second ring.
+wheelNeonRing = revolve([(0.344,-0.016),(0.362,-0.014),(0.362,0.014),(0.344,0.016),(0.344,-0.016)], segs=16) | rot(0,90,0) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+wheelGrooveA = revolve([(0.342,-0.006),(0.350,-0.004),(0.350,0.004),(0.342,0.006),(0.342,-0.006)], segs=16) | rot(0,90,0) | move(-0.026,0,0) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+wheelGrooveB = revolve([(0.342,-0.006),(0.350,-0.004),(0.350,0.004),(0.342,0.006),(0.342,-0.006)], segs=16) | rot(0,90,0) | move(0.026,0,0) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+turbine0 = box(0.03,0.46,0.07) | rot(30,0,0) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+turbine1 = box(0.03,0.46,0.07) | rot(90,0,0) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+turbine2 = box(0.03,0.46,0.07) | rot(150,0,0) | mat("carbon", color=(0.055,0.068,0.085), metallic=0, roughness=0.75)
+axleCore = cyl(0.072,0.20,segs=12,axis=x) | move(0.04,0,0) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+wheelEnergyDisc = cyl(0.44,0.012,segs=16,axis=x) | move(-0.056,0,0) | mat("energy", color=(1,1,1), metallic=0, roughness=0.5)
+wheelEnergyRing = revolve([(0.222,-0.062),(0.244,-0.062),(0.244,-0.050),(0.222,-0.050),(0.222,-0.062)], segs=16) | rot(0,90,0) | mat("neon", color=(1,1,1), metallic=0, roughness=0.4)
+chairWheel = wheelTire | add(wheelRim) | add(wheelHub) | add(spoke0) | add(spoke1) | add(spoke2) | add(pushRim) | add(hubCap) | add(wheelNeonRing) | add(wheelGrooveA) | add(wheelGrooveB) | add(turbine0) | add(turbine1) | add(turbine2) | add(axleCore) | add(wheelEnergyDisc) | add(wheelEnergyRing)
 
 # 2: Sport racing cap (Chú Bảy / player cap)
 elderCap = revolve([(0,0),(0.18,0),(0.185,0.06),(0.16,0.13),(0.09,0.17),(0,0.18)], segs=12) | mat("team", color=(1,1,1), metallic=0, roughness=0.65) | add(revolve([(0.175,0.01),(0.192,0.01),(0.192,0.045),(0.175,0.045),(0.175,0.01)], segs=12) | mat("cream", color=(0.95,0.88,0.72), metallic=0, roughness=0.8)) | add(extrude2d([(-0.14,-0.12),(0.14,-0.12),(0.11,-0.28),(-0.11,-0.28)], 0.0, 0.03) | mat("team", color=(1,1,1), metallic=0, roughness=0.65))

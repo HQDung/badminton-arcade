@@ -1,0 +1,47 @@
+.goku-review {
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 100%; padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(14px, var(--safe-bottom)) max(16px, var(--safe-left));
+  background: radial-gradient(ellipse at 50% 45%, #526486, #253555 52%, #10192c 90%);
+  color: #fff8e6; user-select: none; -webkit-user-select: none;
+}
+.goku-review header, .goku-review footer, .goku-forms {
+  width: min(100%, 480px); margin-inline: auto;
+}
+.goku-review header { display: flex; align-items: center; justify-content: space-between; padding: 0 3px 11px; gap: 10px; }
+.goku-review small { font-size: 10px; color: #c1d3eb; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+.goku-review h1 { font-size: 34px; margin: 0; letter-spacing: -.045em; line-height: 1.16; font-weight: 900; }
+.goku-review h1 span { font: 700 13px ui-monospace, monospace; color: #ffca6c; vertical-align: middle; }
+.goku-state { text-align: right; max-width: 57%; }
+.goku-state strong { display: block; font-size: 12px; color: var(--honey); margin-top: 4px; }
+.goku-state [data-source=glb] { color: var(--foam); }
+.goku-state strong::before { content: ''; display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; margin-right: 6px; }
+.goku-review button { color: inherit; background: transparent; border: 0; border-radius: 12px; font-weight: 700; font-size: 14px; min-height: 44px; padding: 0 5px; touch-action: manipulation; }
+.goku-review button .ui-icon, .goku-hint .ui-icon { width: 16px; height: 16px; vertical-align: -3px; }
+.goku-review button:disabled { opacity: .42; }
+.goku-review button:active { background: #365178; }
+.goku-review button[aria-pressed=true] { color: #2f1a0c; background: #ffbb57; }
+.goku-forms, .goku-angles, .goku-animation, .goku-tools { display: grid; gap: 6px; }
+.goku-forms { grid-template-columns: 1fr 1fr; border-radius: 16px; background: #0e182b; padding: 4px; }
+.goku-forms button { border-color: transparent; background: transparent; font-size: 15px; }
+.goku-stage { position: relative; margin: 0 -12px; min-height: 0; }
+.goku-stage canvas { display: block; width: 100%; height: calc(100% - 25px); touch-action: none; cursor: grab; }
+.goku-stage canvas:active { cursor: grabbing; }
+.goku-hint { text-align: center; font-size: 12px; font-weight: 600; color: #d5dff2; }
+.goku-hint b { margin-left: 8px; color: white; font-variant-numeric: tabular-nums; }
+.goku-animation { grid-template-columns: 1.4fr 1fr 1fr 1fr; margin-bottom: 8px; }
+.goku-animation button { font-size: 13px; }
+.goku-review .goku-transform { background: #ffbb57; border-color: #ffd582; color: #2f1a0c; }
+.goku-angles { grid-template-columns: repeat(4, 1fr); }
+.goku-angles button { font-size: 13px; }
+.goku-tools { margin-top: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px 44px 42px; align-items: center; gap: 5px; }
+.goku-tools button { font-size: 12px; line-height: 1.12; padding: 0 3px; }
+.goku-tools button:nth-child(n+3) { font-size: 21px; }
+.goku-tools output { text-align: center; font-size: 13px; font-weight: 800; }
+@media (orientation: landscape) and (min-width: 570px) {
+  .goku-review { grid-template-columns: 1fr min(42%, 360px); grid-template-rows: 1fr auto auto 1fr; align-items: center; gap: 12px; }
+  .goku-stage { grid-column: 1; grid-row: 1 / -1; height: 100%; }
+  .goku-review header { align-self: end; padding-bottom: 0; }
+  .goku-review footer { align-self: start; }
+  .goku-animation { grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 4px; }
+  .goku-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px 38px 38px; gap: 3px; }
+}

@@ -1,0 +1,121 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.6499999761581421,
+      0,
+      -0.3499999940395355
+    ],
+    "max": [
+      5.190000057220459,
+      1.4600000381469727,
+      0.550000011920929
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 910,
+  "materials": [
+    {
+      "name": "body robe",
+      "color": [
+        0.478,
+        0.322,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body trim",
+      "color": [
+        0.761,
+        0.604,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms robe",
+      "color": [
+        0.478,
+        0.322,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms skin",
+      "color": [
+        0.624,
+        0.678,
+        0.667
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms wood",
+      "color": [
+        0.29,
+        0.204,
+        0.149
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms trim",
+      "color": [
+        0.761,
+        0.604,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head skin",
+      "color": [
+        0.624,
+        0.678,
+        0.667
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head beard",
+      "color": [
+        0.867,
+        0.867,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

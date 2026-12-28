@@ -2,6 +2,8 @@ import { createWallet, earn, type Wallet } from './cityGame'
 import { phoLevels, phoLevelStars, phoLevelUnlocked } from './phoLevels'
 import { phoAverageSatisfaction, type PhoShift } from './phoShift'
 
+export const phoProgressKey = 'badminton-arcade.pho-progress'
+
 export type CityWallet = Wallet & { version: 2; phoStars: readonly number[]; phoScores: readonly number[] }
 export type PhoReceipt = { stars: number; bonus: number; best: number; bestScore: number }
 
@@ -13,14 +15,21 @@ function readLevelRecords(state: object | null, key: 'phoStars' | 'phoScores', l
   })
 }
 
-export function readPhoWallet(raw: string | null): CityWallet {
+export function readPhoWallet(raw: string | null, progress?: string | null): CityWallet {
   let data: unknown
   try { data = raw === null ? null : JSON.parse(raw) } catch { data = null }
   const state = typeof data === 'object' && data !== null && 'version' in data && (data.version === 1 || data.version === 2) ? data : null
   const xu = typeof data === 'number' ? data : state && 'xu' in state ? state.xu : undefined
+  let records = state
+  if (progress) {
+    try {
+      const saved: unknown = JSON.parse(progress)
+      if (typeof saved === 'object' && saved !== null && 'version' in saved && saved.version === 2) records = saved
+    } catch { /* Fall back to the old combined save. */ }
+  }
   return {
     ...createWallet(typeof xu === 'number' && Number.isFinite(xu) ? xu : undefined), version: 2,
-    phoStars: readLevelRecords(state, 'phoStars', 3), phoScores: readLevelRecords(state, 'phoScores', Number.MAX_SAFE_INTEGER),
+    phoStars: readLevelRecords(records, 'phoStars', 3), phoScores: readLevelRecords(records, 'phoScores', Number.MAX_SAFE_INTEGER),
   }
 }
 

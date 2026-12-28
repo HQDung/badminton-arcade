@@ -1,0 +1,30 @@
+# Safari "ruabien": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_3f7f63_0 = box(1,1.15,0.36) | bevel(all, 0.13) | move(0,0,0.3)
+body_3f7f63 = body_3f7f63_0
+  | mat("body #3f7f63", color=(0.247,0.498,0.388), metallic=0, roughness=0.9)
+body_6fa27a_0 = box(0.3,0.36,0.26) | bevel(all, 0.094) | move(0,-0.705,0.39)
+body_6fa27a_1 = box(0.62,0.3,0.08) | bevel(all, 0.029) | move(-0.72,-0.36,0.2)
+body_6fa27a_2 = box(0.62,0.3,0.08) | bevel(all, 0.029) | move(0.72,-0.36,0.2)
+body_6fa27a = body_6fa27a_0 | add(body_6fa27a_1) | add(body_6fa27a_2)
+  | mat("body #6fa27a", color=(0.435,0.635,0.478), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.05,0.047) | bevel(all, 0.017) | move(-0.15,-0.773,0.429)
+body_1d1712_1 = box(0.05,0.05,0.047) | bevel(all, 0.017) | move(0.15,-0.773,0.429)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_57987a_0 = box(0.7,0.8,0.16) | bevel(all, 0.058) | move(0,0,0.52)
+body_57987a = body_57987a_0
+  | mat("body #57987a", color=(0.341,0.596,0.478), metallic=0, roughness=0.9)
+body_e9dfb6_0 = box(0.86,1,0.1) | bevel(all, 0.036) | move(0,0,0.16)
+body_e9dfb6 = body_e9dfb6_0
+  | mat("body #e9dfb6", color=(0.914,0.875,0.714), metallic=0, roughness=0.9)
+one_6fa27a_0 = box(0.3,0.3,0.12) | bevel(all, 0.043) | move(11.65,0.425,0.06)
+one_6fa27a_1 = box(0.3,0.3,0.12) | bevel(all, 0.043) | move(12.35,-0.425,0.06)
+one_6fa27a = one_6fa27a_0 | add(one_6fa27a_1)
+  | mat("one #6fa27a", color=(0.435,0.635,0.478), metallic=0, roughness=0.9)
+two_6fa27a_0 = box(0.3,0.3,0.12) | bevel(all, 0.043) | move(23.65,-0.425,0.06)
+two_6fa27a_1 = box(0.3,0.3,0.12) | bevel(all, 0.043) | move(24.35,0.425,0.06)
+two_6fa27a = two_6fa27a_0 | add(two_6fa27a_1)
+  | mat("two #6fa27a", color=(0.435,0.635,0.478), metallic=0, roughness=0.9)
+model = body_3f7f63 | add(body_6fa27a) | add(body_1d1712) | add(body_57987a) | add(body_e9dfb6) | add(one_6fa27a) | add(two_6fa27a)

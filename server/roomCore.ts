@@ -1,5 +1,5 @@
 import { Pairs } from './pairs.ts'
-import { pvpShuttlePoint, viewSide } from '../src/multiplayer/pvpScene.ts'
+import { pvpShuttlePoint, viewSide } from '../src/games/badminton/multiplayer/pvpScene.ts'
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -14,6 +14,7 @@ import {
   type ServerMessage,
   type ShotQuality,
 } from '../src/multiplayer/protocol.ts'
+import { shooterPerfectWindowMs, streakTimingWindows } from '../src/games/badminton/gameplay/timingWindows.ts'
 
 export type PvpSocket = {
   isOpen(): boolean
@@ -50,6 +51,7 @@ type Room = {
   streak: number
   currentShot: NextShot | null
   shotTimer: ReturnType<typeof setTimeout> | null
+  reservation?: { host: string; guest: string; expires: number }
   nextStarter: PlayerRole
 }
 
@@ -61,25 +63,8 @@ type RateLimitState = {
 // After the hit window, classify a late press before treating silence as a miss.
 const LATE_INPUT_GRACE_MS = 120
 
-const DEFAULT_HIT_WINDOW_MS = 170
-const DEFAULT_PERFECT_WINDOW_MS = 45
-const PRESSURE_STREAK_START = 10
-const GOOD_WINDOW_FLOOR_MS = 100
-const PERFECT_WINDOW_FLOOR_MS = 28
-
 function oppositeRole(role: PlayerRole): PlayerRole {
   return role === 'host' ? 'guest' : 'host'
-}
-
-function streakWindows(streak: number) {
-  if (streak < PRESSURE_STREAK_START) {
-    return { goodWindow: DEFAULT_HIT_WINDOW_MS, perfectWindow: DEFAULT_PERFECT_WINDOW_MS }
-  }
-  const tier = streak - (PRESSURE_STREAK_START - 1)
-  return {
-    goodWindow: Math.max(GOOD_WINDOW_FLOOR_MS, DEFAULT_HIT_WINDOW_MS - tier * 7),
-    perfectWindow: Math.max(PERFECT_WINDOW_FLOOR_MS, DEFAULT_PERFECT_WINDOW_MS - tier * 2),
-  }
 }
 
 function randomUint32(): number {
@@ -147,6 +132,30 @@ export class PvpRoomEngine {
     this.maxMessagesPerSecond = options.maxMessagesPerSecond ?? 30
     this.now = options.now ?? (() => Date.now())
     this.startedAt = this.now()
+  }
+
+  reserveParkMatch() {
+    for (const [key, room] of this.rooms) {
+      if (room.reservation && room.reservation.expires <= this.now() && !room.players.host && !room.players.guest) this.rooms.delete(key)
+    }
+    const code = generateRoomCode(new Set([...this.rooms.keys(), ...this.pairs.rooms.keys()]))
+    const host = generateToken()
+    const guest = generateToken()
+    const room: Room = {
+      code, venue: 'stadium', state: 'waiting', players: { host: null, guest: null },
+      streak: 0, currentShot: null, shotTimer: null, nextStarter: 'host',
+      reservation: { host, guest, expires: this.now() + 30_000 },
+    }
+    this.rooms.set(code, room)
+    return { code, host, guest }
+  }
+
+  private shotWindows(streak: number) {
+    const windows = streakTimingWindows(streak)
+    return {
+      goodWindow: windows.goodWindow,
+      perfectWindowMs: shooterPerfectWindowMs(windows.perfectWindow, this.perfectCompensationMs),
+    }
   }
 
   getRoomCount(): number {
@@ -330,13 +339,13 @@ export class PvpRoomEngine {
       room.players.guest.rematch = false
     }
 
-    const { goodWindow, perfectWindow } = streakWindows(0)
+    const { goodWindow, perfectWindowMs } = this.shotWindows(0)
     const contactAt = serverStartAt + this.firstShotFlightMs
     const firstShot: NextShot = {
       shotId: 1,
       targetPlayer: firstTurn,
       side: seed % 2 === 0 ? 'left' : 'right',
-      perfectWindowMs: perfectWindow + this.perfectCompensationMs,
+      perfectWindowMs,
       launchedAt: serverStartAt,
       contactAt,
       deadlineAt: contactAt + goodWindow + this.networkCompensationMs,
@@ -471,11 +480,19 @@ export class PvpRoomEngine {
           }
         }
 
-        const openRole: PlayerRole | null = !room.players.guest
+        const reservation = room.reservation
+        const reservedRole = reservation && msg.reconnectToken
+          ? (['host', 'guest'] as const).find(role => reservation[role] === msg.reconnectToken)
+          : undefined
+        if (reservation && (!reservedRole || room.players[reservedRole] || reservation.expires <= this.now())) {
+          sendJson(socket, { type: 'error', code: 'room_full', message: 'The park match seat is unavailable.' })
+          return
+        }
+        const openRole: PlayerRole | null = reservedRole ?? (!room.players.guest
           ? 'guest'
           : !room.players.host
             ? 'host'
-            : null
+            : null)
 
         if (!openRole) {
           sendJson(socket, { type: 'error', code: 'room_full', message: `Room ${msg.roomCode} is full.` })
@@ -558,11 +575,11 @@ export class PvpRoomEngine {
           return
         }
         const offset = serverNow - shot.contactAt
-        const { goodWindow, perfectWindow } = streakWindows(room.streak)
+        const { goodWindow, perfectWindowMs } = this.shotWindows(room.streak)
         const absOffset = Math.abs(offset)
 
         let quality: ShotQuality
-        if (absOffset <= perfectWindow + this.perfectCompensationMs) {
+        if (absOffset <= perfectWindowMs) {
           quality = 'perfect'
         } else if (absOffset <= goodWindow + this.networkCompensationMs) {
           quality = 'good'
@@ -576,7 +593,7 @@ export class PvpRoomEngine {
 
         if (quality === 'perfect' || quality === 'good') {
           room.streak += 1
-          const nextWindows = streakWindows(room.streak)
+          const nextWindows = this.shotWindows(room.streak)
           const speedScale = Math.max(0.53, 0.93 ** room.streak)
           const flightMs = Math.max(this.minShotFlightMs, Math.round(this.baseShotFlightMs * speedScale))
           const contactAt = serverNow + flightMs
@@ -585,7 +602,7 @@ export class PvpRoomEngine {
             targetPlayer: oppositeRole(membership.role),
             side: viewSide(msg.side, membership.role),
             from: pvpShuttlePoint(shot, 'host', serverNow),
-            perfectWindowMs: nextWindows.perfectWindow + this.perfectCompensationMs,
+            perfectWindowMs: nextWindows.perfectWindowMs,
             launchedAt: serverNow,
             contactAt,
             deadlineAt: contactAt + nextWindows.goodWindow + this.networkCompensationMs,

@@ -1,3 +1,0 @@
-coral = box(0.40000,0.36000,0.22000,at=(0.00000,0.00000,0.11000))
-  | mat("coral",color=(0.93725,0.40784,0.30588),metallic=0,roughness=.9)
-model = coral

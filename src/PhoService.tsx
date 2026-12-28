@@ -4,6 +4,7 @@ import { navigatePhoMenu, PhoStars } from './PhoLevelPicker'
 import { phoLevels, type PhoLevel } from './phoLevels'
 import type { PhoReceipt } from './phoWallet'
 import type { Copy } from './i18n'
+import { PauseIcon } from './icons'
 import { Sheet } from './Sheet'
 import { choosePhoIngredient, isPhoConfirmKey, phoArrow, phoCommand } from './phoInput'
 import {
@@ -379,7 +380,7 @@ export function PhoService({ game, text, level, practice, onEarn, onDiscard, onF
             </div>
           </section>
           <button className="game-menu-button pho-pause" type="button" aria-label={copy.pause} title={keyboard.pause} onClick={pause}>
-            <span aria-hidden="true">Ⅱ</span>
+            <PauseIcon />
           </button>
           {!paused && (
             <>
@@ -435,7 +436,7 @@ export function PhoService({ game, text, level, practice, onEarn, onDiscard, onF
                 <button type="button" id="city-action-pill" className="action-pill" onClick={() => useStation('noodles')}>{copy.drain} <kbd>{keyboard.context}</kbd></button>
               )}
               {hint && !canLift && !toppings && serving && (!shift.closing || finalOrders) && (
-                <div className="pho-walk-hint">{hint} <kbd>↑ ↓ ← →</kbd></div>
+                <div className="pho-walk-hint">{hint} <kbd>{keyboard.walk}</kbd></div>
               )}
               {discardable && (
                 <button type="button" className="pho-discard" onClick={discard}>{copy.discard(phoDiscardCost)} <kbd>{keyboard.discard}</kbd></button>

@@ -1,0 +1,37 @@
+{
+  "revision": "R1",
+  "units": "m",
+  "forward": "+Z",
+  "up": "+Y",
+  "forma": "forma/goku.forma",
+  "glb": "goku.glb",
+  "forms": { "base": ["HairBase", "EyesBase"], "gold": ["HairGold", "EyesGold"] },
+  "palette": {
+    "skin": "#ffbd84", "skinLight": "#ffce97", "skinShadow": "#ce683e", "line": "#361929",
+    "white": "#fffdf0", "ink": "#100f1d", "black": "#171724", "slate": "#292a40", "shine": "#43445a",
+    "amber": "#df720b", "gold": "#ffbe10", "sun": "#ffe350", "lemon": "#fff296", "teal": "#00a59f",
+    "gi": "#ff6818", "fold": "#cb3811", "light": "#ff902e", "deep": "#95260e",
+    "blue": "#1644ad", "navy": "#10205e", "cobalt": "#2465d6", "red": "#cd3435"
+  },
+  "joints": {
+    "Pelvis": { "parent": null, "pivot": [0, 0.88, 0] },
+    "Torso": { "parent": "Pelvis", "pivot": [0, 0.99, 0] },
+    "Head": { "parent": "Torso", "pivot": [0, 1.49, 0] },
+    "HairBase": { "parent": "Head", "pivot": [0, 1.81, 0] },
+    "HairGold": { "parent": "Head", "pivot": [0, 1.81, 0] },
+    "EyesBase": { "parent": "Head", "pivot": [0, 1.72, 0.285] },
+    "EyesGold": { "parent": "Head", "pivot": [0, 1.72, 0.285] },
+    "ArmL": { "parent": "Torso", "pivot": [0.288, 1.35, 0] },
+    "ArmR": { "parent": "Torso", "pivot": [-0.288, 1.35, 0] },
+    "ForearmL": { "parent": "ArmL", "pivot": [0.404, 1.107, 0.014] },
+    "ForearmR": { "parent": "ArmR", "pivot": [-0.404, 1.107, 0.014] },
+    "HandL": { "parent": "ForearmL", "pivot": [0.432, 0.91, 0.139] },
+    "HandR": { "parent": "ForearmR", "pivot": [-0.432, 0.91, 0.139] },
+    "ThighL": { "parent": "Pelvis", "pivot": [0.142, 0.862, 0] },
+    "ThighR": { "parent": "Pelvis", "pivot": [-0.142, 0.862, 0] },
+    "ShinL": { "parent": "ThighL", "pivot": [0.225, 0.535, 0.045] },
+    "ShinR": { "parent": "ThighR", "pivot": [-0.225, 0.535, 0.045] },
+    "BootL": { "parent": "ShinL", "pivot": [0.26, 0.18, 0] },
+    "BootR": { "parent": "ShinR", "pivot": [-0.26, 0.18, 0] }
+  }
+}

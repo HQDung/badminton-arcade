@@ -1,0 +1,248 @@
+/* Wheelchair Race — Neon Circuit, Phase 0 concept review screen. */
+.neon-concept {
+  --neon-ink: #04070f;
+  --neon-panel: #0b1426e6;
+  --neon-line: #2a456b;
+  --neon-text: #e8f3ff;
+  --neon-dim: #a6c1dd;
+  --neon-cyan: #00e5ff;
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--neon-text);
+  background: var(--neon-ink);
+  font-family: system-ui, sans-serif;
+}
+.neon-concept *, .neon-concept *::before { box-sizing: border-box; }
+
+.neon-concept-canvas {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 46dvh;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.neon-concept-canvas:active { cursor: grabbing; }
+.neon-concept-canvas:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -4px; }
+
+.neon-concept-status {
+  position: absolute;
+  inset: 20vh 0 auto;
+  margin: 0;
+  text-align: center;
+  font-size: .9rem;
+  color: var(--neon-dim);
+  pointer-events: none;
+}
+
+.neon-concept-head {
+  position: absolute;
+  inset: max(12px, var(--safe-top, 0px)) 12px auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.neon-concept-head > div, .neon-concept-head a { pointer-events: auto; }
+.neon-concept-head p {
+  margin: 0 0 2px;
+  color: var(--neon-cyan);
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px #00e5ff88;
+}
+.neon-concept-head h1 {
+  margin: 0;
+  font-size: clamp(1.1rem, 3.6vw, 1.6rem);
+  line-height: 1;
+  text-shadow: 0 2px 14px #03070f;
+}
+.neon-concept-head a {
+  color: var(--neon-text);
+  background: var(--neon-panel);
+  border: 1px solid var(--neon-line);
+  border-radius: 8px;
+  padding: .5rem .75rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.neon-concept-panel {
+  position: absolute;
+  inset: 46dvh 0 0;
+  overflow-y: auto;
+  padding: 10px 12px calc(54px + var(--safe-bottom, 0px));
+  background: linear-gradient(to top, #04070ff5 70%, #04070fe8);
+  border-top: 1px solid var(--neon-line);
+}
+.neon-concept--bare .neon-concept-panel { display: none; }
+
+.neon-concept-shots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.neon-concept button {
+  min-height: 40px;
+  padding: .4rem .55rem;
+  border-radius: 8px;
+  border: 1px solid var(--neon-line);
+  background: #0e1b31;
+  color: var(--neon-text);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.neon-concept button:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -3px; }
+.neon-concept button[aria-pressed="true"] {
+  border-color: var(--neon-cyan);
+  background: #082b3d;
+  color: var(--neon-cyan);
+  box-shadow: 0 0 12px #00e5ff33, inset 0 0 10px #00e5ff1a;
+}
+
+.neon-concept-note {
+  margin: 9px 0 0;
+  font-size: .82rem;
+  line-height: 1.4;
+  color: var(--neon-text);
+}
+.neon-concept-hint { margin: 4px 0 0; font-size: .7rem; color: var(--neon-dim); }
+
+.neon-concept-rows {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+.neon-concept-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.neon-concept-group legend {
+  padding: 0;
+  margin: 0 0 5px;
+  color: var(--neon-dim);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.neon-concept-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.neon-concept-swatches button {
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #0a1526;
+}
+.neon-concept-swatches i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 10px currentColor;
+}
+.neon-concept-swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--neon-cyan), 0 0 12px #00e5ff55; }
+
+.neon-concept-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.neon-concept-toggle input { width: 20px; height: 20px; accent-color: var(--neon-cyan); }
+
+.neon-concept-palette {
+  margin-top: 10px;
+  border-top: 1px solid #1b3050;
+  padding-top: 8px;
+  font-size: .74rem;
+}
+.neon-concept-palette summary {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  color: var(--neon-dim);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.neon-concept-palette ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.neon-concept-palette li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 1px;
+}
+.neon-concept-palette li i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: 0 0 8px currentColor;
+}
+.neon-concept-palette li span { font-weight: 700; }
+.neon-concept-palette li code { color: var(--neon-dim); font-size: .7rem; }
+.neon-concept-palette li em {
+  grid-column: 2 / 4;
+  font-style: normal;
+  font-size: .7rem;
+  color: var(--neon-dim);
+}
+.neon-concept-tier { margin: 8px 0 0; color: var(--neon-dim); line-height: 1.4; }
+
+.neon-concept-fold {
+  position: absolute;
+  inset: auto 12px calc(8px + var(--safe-bottom, 0px)) auto;
+  min-height: 40px;
+  padding: .4rem .7rem;
+  border-radius: 8px;
+  border: 1px solid var(--neon-line);
+  background: var(--neon-panel);
+  color: var(--neon-text);
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .neon-concept-canvas { inset: 0; height: 100%; }
+  .neon-concept-status { inset: 42% 0 auto; }
+  .neon-concept-panel { inset: 12px 12px 12px auto; width: 360px; max-height: none; border: 1px solid var(--neon-line); border-radius: 12px; padding-bottom: 12px; }
+  .neon-concept-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .neon-concept-fold { inset: 22px auto auto 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neon-concept * { transition: none !important; animation: none !important; }
+}

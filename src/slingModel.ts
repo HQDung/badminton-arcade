@@ -1,7 +1,7 @@
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import url from './assets/club/zinnia-sling.glb?url&no-inline'
+import url from './assets/club/soft/zinnia-sling.glb?url&no-inline'
 import { color } from './geometry'
 import { loadGlb } from './loadGlb'
 

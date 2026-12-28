@@ -1,0 +1,152 @@
+{
+  "name": "Concert Singer",
+  "kind": "articulatedCharacter",
+  "libraryOnly": false,
+  "units": "m",
+  "forward": "+Z",
+  "up": "+Y",
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "source": "Badminton Arcade original design; Forma source and GLB by Arcade 3D Artist, handed off 2026-12-21",
+  "license": "Project-owned original asset (Badminton Arcade)",
+  "verified": "2026-12-21",
+  "glb": "singer.glb",
+  "glbBytes": 96728,
+  "glbSha256": "7e8f8d8c39a1fe7259410ebc1bb5080191846603fb7f2b1a6305d36dd5b76994",
+  "forma": "forma/singer.forma",
+  "formaBytes": 53407,
+  "formaSha256": "e0303bacc6f004c56879ff46d4c00759354433494be9faf99801d140b1da0639",
+  "textures": 0,
+  "materials": 0,
+  "vertexColors": "COLOR_0",
+  "triangles": 6012,
+  "bounds": {
+    "min": [
+      -0.431743,
+      0.003,
+      -0.2498
+    ],
+    "max": [
+      0.431743,
+      2.061,
+      0.27299
+    ]
+  },
+  "nodeNames": [
+    "Pelvis",
+    "Torso",
+    "Head",
+    "NeckRibbon",
+    "ArmR",
+    "ForearmR",
+    "LegR",
+    "ArmL",
+    "ForearmL",
+    "LegL",
+    "Mic"
+  ],
+  "nodes": [
+    {
+      "name": "Pelvis",
+      "parent": null,
+      "translation": [
+        0,
+        0.868,
+        0
+      ]
+    },
+    {
+      "name": "Torso",
+      "parent": "Pelvis",
+      "translation": [
+        0,
+        0.08499999999999996,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Torso",
+      "translation": [
+        0,
+        0.572,
+        0
+      ]
+    },
+    {
+      "name": "NeckRibbon",
+      "parent": "Torso",
+      "translation": [
+        0,
+        0.505,
+        0.184
+      ]
+    },
+    {
+      "name": "ArmR",
+      "parent": "Torso",
+      "translation": [
+        -0.299,
+        0.46699999999999997,
+        0
+      ]
+    },
+    {
+      "name": "ForearmR",
+      "parent": "ArmR",
+      "translation": [
+        0,
+        -0.30999999999999983,
+        0
+      ]
+    },
+    {
+      "name": "LegR",
+      "parent": "Pelvis",
+      "translation": [
+        -0.119,
+        -0.02200000000000002,
+        0
+      ]
+    },
+    {
+      "name": "ArmL",
+      "parent": "Torso",
+      "translation": [
+        0.299,
+        0.46699999999999997,
+        0
+      ]
+    },
+    {
+      "name": "ForearmL",
+      "parent": "ArmL",
+      "translation": [
+        0,
+        -0.30999999999999983,
+        0
+      ]
+    },
+    {
+      "name": "LegL",
+      "parent": "Pelvis",
+      "translation": [
+        0.119,
+        -0.02200000000000002,
+        0
+      ]
+    },
+    {
+      "name": "Mic",
+      "parent": "ForearmR",
+      "translation": [
+        0,
+        -0.30200000000000005,
+        0
+      ]
+    }
+  ]
+}

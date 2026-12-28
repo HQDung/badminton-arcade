@@ -1,4 +1,4 @@
-import { cityEnterables, festivalZ, shipMooring } from './walkmap'
+import { cityEnterables, shipMooring } from './walkmap'
 
 const vertical = Math.PI / 2
 
@@ -12,13 +12,9 @@ export function plazaGateCameraHeight(x: number, z: number, dx: number, dz: numb
   return archCameraHeight(x, z, dx, dz, height, 26.6)
 }
 
-export function festivalGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
-  return archCameraHeight(z - festivalZ, x, dz, dx, height, -18)
-}
-
 // Hold the follow camera under the door header of the enterable city building
 // whose door plane the sightline crosses — the nursing home and the two shops.
-// This is the same rule the plaza and festival arches apply to their gates, so
+// This is the same rule the plaza arch applies to its gate, so
 // walking in through a city door never parks the camera behind the lintel.
 export function cityGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
   let result = height

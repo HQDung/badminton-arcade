@@ -1,0 +1,111 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.23000000417232513,
+      0.029999999329447746,
+      -2.009999990463257
+    ],
+    "max": [
+      5.170000076293945,
+      2.5799999237060547,
+      2.5799999237060547
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1800,
+  "materials": [
+    {
+      "name": "body cloak",
+      "color": [
+        0.227,
+        0.275,
+        0.408
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head hood",
+      "color": [
+        0.325,
+        0.38,
+        0.541
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head eye",
+      "color": [
+        1,
+        0.914,
+        0.722
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms stick",
+      "color": [
+        0.478,
+        0.353,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms red",
+      "color": [
+        1,
+        0.416,
+        0.259
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms lamp",
+      "color": [
+        1,
+        0.69,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms eye",
+      "color": [
+        1,
+        0.914,
+        0.722
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

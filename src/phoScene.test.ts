@@ -149,7 +149,9 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
   vi.stubGlobal('OffscreenCanvas', class {
     getContext() {
       return {
-        fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fillText() {},
+        fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
+        moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {}, strokeRect() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
         measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }),
       }
     }
@@ -165,12 +167,10 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
       into?.push(mesh)
       return mesh
     })
-    const exterior = scene.getTransformNodeByName('pho street exterior')!
-    expect(exterior.getChildMeshes().every(mesh => !(mesh.layerMask & phoViewLayer))).toBe(true)
     expect(city.ground.layerMask & phoViewLayer).toBe(0)
     const furniture = scene.getMeshByName('pho floor and furniture')!
     expect(furniture.layerMask & phoViewLayer).toBe(phoViewLayer)
-    expect(furniture.layerMask & 0x0fffffff).not.toBe(0)
+    expect(furniture.layerMask & 0x0fffffff).toBe(0)
     const cutaway = scene.getTransformNodeByName('pho cutaway walls')!
     const strainer = scene.getTransformNodeByName('voxel noodle strainer')!
     const coin = scene.getMeshByName('floating service Xu')!
@@ -180,11 +180,9 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
     expect(trash.isEnabled()).toBe(true)
     expect(trashGuide.isEnabled()).toBe(false)
     const broth = city.phoCarry.getChildMeshes().find((mesh) => mesh.name === 'pho bowl broth')!
-    expect(exterior.isEnabled()).toBe(true)
     expect(cutaway.isEnabled()).toBe(false)
     city.setPhoRoomActive(true)
     expect(constrainLobbyWalk({ x: phoEntrance.x, z: phoEntrance.z + 2 }, true, true).z).toBeLessThan(phoEntrance.z)
-    expect(exterior.isEnabled()).toBe(false)
     expect(cutaway.isEnabled()).toBe(true)
     expect(cutaway.getChildMeshes().every(mesh => !!(mesh.layerMask & phoViewLayer))).toBe(true)
     expect(broth.layerMask & phoViewLayer).toBe(phoViewLayer)
@@ -222,7 +220,7 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
       function walkTo(target: PhoTarget) {
         const station = typeof target === 'number' ? phoTables[target] : phoKitchen.find((item) => item.id === target)!
         const point = { x: station.x + (typeof target === 'number' ? -1.22 : 1.07), z: station.z }
-        const waypoints = route(position, point, true)
+        const waypoints = route(position, point, true, true)
         expect(waypoints.at(-1)).toEqual(point)
         for (const goal of waypoints) {
           const gap = () => Math.hypot(position.x - goal.x, position.z - goal.z)
@@ -329,7 +327,6 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
     city.setPhoRoomActive(false)
     expect(coin.isEnabled()).toBe(false)
     expect(strainer.isEnabled()).toBe(false)
-    expect(exterior.isEnabled()).toBe(true)
     expect(cutaway.isEnabled()).toBe(false)
   } finally {
     scene.dispose()

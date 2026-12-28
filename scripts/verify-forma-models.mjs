@@ -1,4 +1,6 @@
+import { verifyGoku } from './verify-goku.mjs'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,8 +18,15 @@ const reference = process.argv[3]
 const previousModels = ['court/umpire-chair', 'club/juice-stand']
 const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/gear']
 models.push('skyline/harbor')
+for (const name of ['card', 'deflector', 'crystal', 'wand', 'rabbit', 'quoit', 'lock', 'ball', 'shoe', 'chicken', 'plate', 'unicycle', 'chair', 'pole', 'balloon', 'stick', 'spinner', 'tophat', 'rose', 'scarf', 'trapeze', 'seesaw', 'armchair', 'cabinet', 'motorbike', 'hoop', 'rollball', 'torch', 'finery', 'pillow', 'dartwheel', 'plunger', 'cannon', 'jumpcloth', 'seaband', 'crown', 'barbell', 'dove', 'raven', 'mirror', 'pie']) models.push('circus/' + name)
 models.push('race/kart-items')
 models.push('race/kart-racers')
+models.push('concert/singer')
+models.push('concert/stage')
+for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
+for (const name of 'buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau vang voi volt'.split(' ')) models.push('safari/' + name)
+for (const name of 'duaHau ot sauRieng chuoi chomChom sen zombie zombie-toc gate'.split(' ')) models.push('door/' + name)
+for (const name of 'exterior lobby floor-1 floor-2 floor-3 xi-dach holdem tien-len bowling pool darts chess xiangqi dominoes carrom air-hockey'.split(' ')) models.push('casilo/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {
@@ -53,11 +62,13 @@ async function inspect(path, spec, name) {
       near([material.metallic, material.roughness, material.alpha],
         [specMaterial.metallic, specMaterial.roughness, 1], material.name)
 
-      const indices = mesh.getIndices()
       const positions = mesh.getVerticesData('position')
       const normals = mesh.getVerticesData('normal')
       assert.equal(positions.length, normals.length)
       assert.ok(positions.every(Number.isFinite))
+      // A glTF primitive without an index list draws its corners in order, three to a triangle.
+      const listed = mesh.getIndices()
+      const indices = listed?.length ? listed : Array.from({ length: positions.length / 3 }, (_, corner) => corner)
       assert.equal(indices.length % 3, 0)
       triangles += indices.length / 3
       for (let i = 0; i < normals.length; i += 3) {
@@ -114,9 +125,102 @@ async function inspect(path, spec, name) {
   }
 }
 
+
+async function inspectConcert(path, spec, name) {
+  const scene = new Scene(engine)
+  scene.useRightHandedSystem = true
+  try {
+    const bytes = await readFile(path)
+    const forma = await readFile(join(repoAssets, name.replace(/\/[^/]+$/, ''), spec.forma))
+    const digest = value => createHash('sha256').update(value).digest('hex')
+    assert.equal(bytes.length, spec.glbBytes, `${name} GLB bytes`)
+    assert.equal(forma.length, spec.formaBytes, `${name} Forma bytes`)
+    assert.equal(digest(bytes), spec.glbSha256, `${name} GLB SHA-256`)
+    assert.equal(digest(forma), spec.formaSha256, `${name} Forma SHA-256`)
+    const jsonLength = bytes.readUInt32LE(12)
+    const raw = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
+    assert.equal(raw.materials, undefined, `${name} raw materials`)
+    assert.equal(raw.textures, undefined, `${name} raw textures`)
+    for (const mesh of raw.meshes) {
+      for (const primitive of mesh.primitives) assert.ok(primitive.attributes.COLOR_0 !== undefined, `${name} vertex colours`)
+    }
+    const asset = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: '.glb' })
+    asset.addAllToScene()
+    assert.equal(asset.textures.length, 0, `${name} textures`)
+    const meshes = asset.meshes.filter(mesh => mesh.getTotalVertices())
+    const names = meshes.map(mesh => mesh.name).sort()
+    assert.deepEqual(names, [...spec.nodeNames].sort(), `${name} nodes`)
+    let triangles = 0
+    for (const mesh of meshes) {
+      const indices = mesh.getIndices()
+      assert.ok(indices, `${name}/${mesh.name} indices`)
+      assert.equal(indices.length % 3, 0, `${name}/${mesh.name} triangles`)
+      triangles += indices.length / 3
+    }
+    assert.equal(triangles, spec.triangles, `${name} triangle count`)
+    const { min, max } = asset.rootNodes[0].getHierarchyBoundingVectors(true)
+    near(min.asArray(), spec.bounds.min, `${name} minimum`)
+    near(max.asArray(), spec.bounds.max, `${name} maximum`)
+    return { bytes: bytes.length, triangles }
+  } finally {
+    scene.dispose()
+  }
+}
+
+async function inspectConcertCrowd() {
+  const directory = join(assets, 'concert')
+  const spec = JSON.parse(await readFile(join(repoAssets, 'concert/crowd-props.json'), 'utf8'))
+  const props = [
+    ...spec.banner.files.map(file => ({ file, nodes: spec.banner.faceNodes, triangles: spec.banner.triangles })),
+    spec.phone,
+  ]
+  for (const { file, nodes, triangles } of props) {
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    try {
+      const source = await readFile(join(repoAssets, 'concert/forma', file.replace('.glb', '.forma')), 'utf8')
+      assert.ok(source.includes('extrude2d('), file)
+      const strict = await LoadAssetContainerAsync(await readFile(join(directory, file)), scene, { pluginExtension: '.glb' })
+      assert.ok(strict.meshes.some(mesh => mesh.getTotalVertices() > 0), file)
+      strict.dispose()
+      const smooth = await LoadAssetContainerAsync(await readFile(join(directory, 'soft', file)), scene, { pluginExtension: '.glb' })
+      const meshes = smooth.meshes.filter(mesh => mesh.getTotalVertices())
+      assert.deepEqual(meshes.map(mesh => mesh.name).sort(), [...nodes].sort(), file)
+      let count = 0
+      for (const mesh of meshes) {
+        assert.ok(mesh.getVerticesData('uv')?.length, mesh.name)
+        assert.ok(mesh.getVerticesData('normal')?.length, mesh.name)
+        count += mesh.getTotalIndices() / 3
+      }
+      assert.equal(count, triangles, file)
+      smooth.dispose()
+      console.log('concert/' + file, count, 'triangles with normals and UVs')
+    } finally {
+      scene.dispose()
+    }
+  }
+}
+
 try {
+  await verifyGoku(assets)
+  await inspectConcertCrowd()
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
+    if (name.startsWith('concert/')) {
+      const result = await inspectConcert(join(assets, name + '.glb'), spec, name)
+      console.log(name, result.bytes, 'bytes;', result.triangles, 'triangles;', spec.nodeNames.length, 'nodes')
+      continue
+    }
+    if (name === 'fishing/lagoon') {
+      const rigBytes = await readFile(join(repoAssets, 'fishing/lagoon.rig.json'))
+      const rig = JSON.parse(rigBytes)
+      const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+      assert.equal(digest(await readFile(join(assets, name + '.glb'))), rig.glbSha256)
+      assert.equal(digest(await readFile(join(repoAssets, 'fishing/forma/lagoon.forma'))), rig.formaSha256)
+      assert.equal(digest(rigBytes), spec.rigSha256)
+      assert.equal(spec.glbSha256, rig.glbSha256)
+      assert.equal(spec.formaSha256, rig.formaSha256)
+    }
     const result = await inspect(join(assets, name + '.glb'), spec, name)
     if (reference && previousModels.includes(name)) {
       const old = await inspect(join(reference, name + '.glb'), spec, name)

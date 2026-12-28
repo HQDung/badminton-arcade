@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { StarIcon } from './icons'
 import type { Copy } from './i18n'
 import { phoMenuIntent } from './phoInput'
 import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
@@ -15,7 +16,7 @@ export function navigatePhoMenu(event: KeyboardEvent<HTMLElement>) {
 }
 
 export function PhoStars({ count, label }: { count: number; label: string }) {
-  return <span role="img" aria-label={label} className="pho-star-mark">{'★'.repeat(count)}{'☆'.repeat(3 - count)}</span>
+  return <span role="img" aria-label={label} className="pho-star-mark">{[0, 1, 2].map((star) => <span key={star} data-earned={star < count}><StarIcon /></span>)}</span>
 }
 
 export function PhoLevelPicker({ copy, stars, scores, onStart }: {

@@ -1,0 +1,2 @@
+# Prototype contact root in cell-local Forma coordinates; apply the existing fin material.
+root = box(0.06,0.07,0.04,at=(-0.17,-0.435,-0.18))

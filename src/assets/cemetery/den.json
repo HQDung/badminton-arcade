@@ -1,0 +1,151 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      9.550000190734863,
+      1.3322676295501878e-15,
+      -0.44999998807907104
+    ],
+    "max": [
+      25.25,
+      2.7699999809265137,
+      0.48500001430511475
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 628,
+  "materials": [
+    {
+      "name": "pole pole",
+      "color": [
+        0.208,
+        0.259,
+        0.302
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pole brass",
+      "color": [
+        0.863,
+        0.69,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top wood",
+      "color": [
+        0.357,
+        0.227,
+        0.176
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top skin",
+      "color": [
+        1,
+        0.722,
+        0.392
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top tile",
+      "color": [
+        0.431,
+        0.208,
+        0.173
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top brass",
+      "color": [
+        0.863,
+        0.69,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top shade",
+      "color": [
+        1,
+        0.561,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes ink",
+      "color": [
+        0.09,
+        0.133,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes shine",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "smile ink",
+      "color": [
+        0.09,
+        0.133,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "mouthtop mouth",
+      "color": [
+        0.49,
+        0.153,
+        0.251
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

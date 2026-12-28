@@ -40,3 +40,10 @@ export function blockPattern(hex: string): BlockPattern {
   // Saturated paint: awnings, signs, rackets, chalkboards stay flat.
   return 'plain'
 }
+
+/** Whether a green block is a bush or a tree crown, rather than a painted wall, a board or a lawn. */
+export function isLeafClump(hex: string, width: number, height: number, depth: number) {
+  const { h, s, l } = hslOf(hex)
+  const least = Math.min(width, height, depth), most = Math.max(width, height, depth)
+  return h >= 70 && h <= 150 && s > 0.2 && l < 0.52 && least >= 0.16 && most <= least * 6 && most <= 4
+}

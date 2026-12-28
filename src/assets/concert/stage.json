@@ -1,0 +1,162 @@
+{
+  "name": "T-Shaped Concert Stage",
+  "kind": "articulatedStage",
+  "libraryOnly": false,
+  "units": "m",
+  "forward": "+Z",
+  "up": "+Y",
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "source": "Badminton Arcade original design; Forma source and GLB by Arcade 3D Artist, handed off 2026-12-21",
+  "license": "Project-owned original asset (Badminton Arcade)",
+  "verified": "2026-12-21",
+  "glb": "stage.glb",
+  "glbBytes": 122504,
+  "glbSha256": "45cfbd5c905da5f3b6b451ba103f127dd3c5acca58286eeef923dd2fefa169f9",
+  "forma": "forma/stage.forma",
+  "formaBytes": 91526,
+  "formaSha256": "383feb92fbe01d68161b59f24635361d169369aaf26a0015fe67b1490b712f8f",
+  "textures": 0,
+  "materials": 0,
+  "vertexColors": "COLOR_0",
+  "triangles": 6948,
+  "bounds": {
+    "min": [
+      -6.34,
+      0,
+      -4.83
+    ],
+    "max": [
+      6.34,
+      7.724,
+      4.83
+    ]
+  },
+  "nodeNames": [
+    "Stage",
+    "LedCenter",
+    "LedLeft",
+    "LedRight",
+    "LedLower",
+    "LedHeader",
+    "DeckTrimLed",
+    "SpeakerL",
+    "SpeakerR",
+    "LightRigL",
+    "LightRigR",
+    "LightRigTop"
+  ],
+  "nodes": [
+    {
+      "name": "Stage",
+      "parent": null,
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LedCenter",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LedLeft",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LedRight",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LedLower",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LedHeader",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "DeckTrimLed",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "SpeakerL",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "SpeakerR",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LightRigL",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LightRigR",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LightRigTop",
+      "parent": "Stage",
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

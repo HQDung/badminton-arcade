@@ -1,0 +1,232 @@
+{
+  "name": "Vietnamese Village Dog",
+  "kind": "articulatedCharacter",
+  "libraryOnly": true,
+  "units": "m",
+  "forward": "+Z",
+  "up": "+Y",
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "source": "Badminton Arcade original design; Forma 3D source and GLB by Arcade 3D Artist, handed off 2026-12-21",
+  "license": "Project-owned original asset (Badminton Arcade)",
+  "verified": "2026-12-21",
+  "glb": "vietnamese-dog.glb",
+  "glbBytes": 64476,
+  "glbSha256": "9abcc2f0245654dc9f5e80a8aa39b0ec0f7dc305c346c4e8dca4615e0ff601d1",
+  "forma": "forma/vietnamese-dog.forma",
+  "formaBytes": 20519,
+  "formaSha256": "d919a26a6529c1bf4b0b6ba0d30b9e13c6a04959d066876bdc64471bfca5d540",
+  "textures": 0,
+  "materials": 0,
+  "vertexColors": "COLOR_0",
+  "triangles": 3448,
+  "bounds": {
+    "min": [
+      -0.1555,
+      0,
+      -0.439024
+    ],
+    "max": [
+      0.1555,
+      0.931,
+      0.611
+    ]
+  },
+  "nodeNames": [
+    "Body",
+    "Neck",
+    "Head",
+    "Jaw",
+    "EarL",
+    "EarR",
+    "Tail",
+    "LegFL",
+    "LegFR",
+    "LegBL",
+    "LegBR",
+    "ShinFL",
+    "PawFL",
+    "ShinFR",
+    "PawFR",
+    "ShinBL",
+    "PawBL",
+    "ShinBR",
+    "PawBR"
+  ],
+  "nodes": [
+    {
+      "name": "Body",
+      "parent": null,
+      "translation": [
+        0,
+        0.45,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Body",
+      "translation": [
+        0,
+        0.09000000000000002,
+        0.27
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "translation": [
+        0,
+        0.1499999999999999,
+        0.09499999999999997
+      ]
+    },
+    {
+      "name": "Jaw",
+      "parent": "Head",
+      "translation": [
+        0,
+        -0.03499999999999992,
+        0.07500000000000001
+      ]
+    },
+    {
+      "name": "EarL",
+      "parent": "Head",
+      "translation": [
+        0.085,
+        0.09000000000000008,
+        -0.015000000000000013
+      ]
+    },
+    {
+      "name": "EarR",
+      "parent": "Head",
+      "translation": [
+        -0.085,
+        0.09000000000000008,
+        -0.015000000000000013
+      ]
+    },
+    {
+      "name": "Tail",
+      "parent": "Body",
+      "translation": [
+        0,
+        0.09000000000000002,
+        -0.31
+      ]
+    },
+    {
+      "name": "LegFL",
+      "parent": "Body",
+      "translation": [
+        0.095,
+        -0.030000000000000027,
+        0.21
+      ]
+    },
+    {
+      "name": "LegFR",
+      "parent": "Body",
+      "translation": [
+        -0.095,
+        -0.030000000000000027,
+        0.21
+      ]
+    },
+    {
+      "name": "LegBL",
+      "parent": "Body",
+      "translation": [
+        0.1,
+        -0.020000000000000018,
+        -0.22
+      ]
+    },
+    {
+      "name": "LegBR",
+      "parent": "Body",
+      "translation": [
+        -0.1,
+        -0.020000000000000018,
+        -0.22
+      ]
+    },
+    {
+      "name": "ShinFL",
+      "parent": "LegFL",
+      "translation": [
+        -0.0010000000000000009,
+        -0.16999999999999998,
+        0
+      ]
+    },
+    {
+      "name": "PawFL",
+      "parent": "ShinFL",
+      "translation": [
+        0,
+        -0.19,
+        0.010000000000000009
+      ]
+    },
+    {
+      "name": "ShinFR",
+      "parent": "LegFR",
+      "translation": [
+        0.0010000000000000009,
+        -0.16999999999999998,
+        0
+      ]
+    },
+    {
+      "name": "PawFR",
+      "parent": "ShinFR",
+      "translation": [
+        0,
+        -0.19,
+        0.010000000000000009
+      ]
+    },
+    {
+      "name": "ShinBL",
+      "parent": "LegBL",
+      "translation": [
+        -0.006000000000000005,
+        -0.18,
+        0.021999999999999992
+      ]
+    },
+    {
+      "name": "PawBL",
+      "parent": "ShinBL",
+      "translation": [
+        0,
+        -0.19,
+        -0.055999999999999994
+      ]
+    },
+    {
+      "name": "ShinBR",
+      "parent": "LegBR",
+      "translation": [
+        0.006000000000000005,
+        -0.18,
+        0.021999999999999992
+      ]
+    },
+    {
+      "name": "PawBR",
+      "parent": "ShinBR",
+      "translation": [
+        0,
+        -0.19,
+        -0.055999999999999994
+      ]
+    }
+  ]
+}

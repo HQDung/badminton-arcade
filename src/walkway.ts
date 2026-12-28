@@ -1,8 +1,13 @@
-import { loadFestival, fishingStore } from './fishingSave'
+import {
+  festivalProgressEvent,
+  festivalReturnEvent,
+  fishingPhotosEvent,
+  fishingStore,
+  loadFestival,
+} from './games/sunset-catch'
 import { buildAquarium } from './aquarium'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
-import { festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent } from './fishing'
-import { baseline, singlesSideline } from './rally'
+import { baseline, singlesSideline } from './games/badminton/gameplay/rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { stepFlocks, stepSeaBreeze } from './seaBreeze.hot'
@@ -10,6 +15,7 @@ import { dressCoast } from './coastalDetails'
 import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
@@ -26,34 +32,85 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
+import { makeCasiloCity } from './casiloCity'
+import { makeGate, makeGateDeck } from './farGate'
+import { farGate } from './gateLayout'
+import { cityOnly } from './otherSide'
+import { makeFolkStage, type FolkEvents } from './folkStage'
+import type { ParkPlantId } from './friends'
+import { makeParkStage, type ParkAct, type ParkSpot } from './parkStage'
+import { makeConcertStage } from './games/tuan-tour/rendering/stage'
 import { makeDuck } from './lobbyAvatar'
-import { gymSign } from './gym'
+import { gymSign } from './games/badminton/rendering/court/gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunDisc } from './sunsetSky'
+import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
+import { boostLanternMaterials } from './lanternGlow'
+import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
+import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import { circusTent, tentThings } from './circusLayout'
+import { standingTent } from './circusShapes'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
-import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
+import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
 import { makeBlockAtlas } from './blockAtlas'
 import { attachBlockMaterial } from './blockMaterial'
+import { attachFlatTone, flatTone } from './flatTone'
+import { clubLink } from './cityPlan'
+import { adoptThings, dimGlow, setGhostMaker } from './seeThrough'
+import { blockBounds, groupBlocks } from './sceneObjects'
 import type { ShaderFx } from './perf'
 import { stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
+} from './walkmap'
+import { buildFishingWharf } from './fishingWharf'
+import * as items from './itemShapes'
+import * as club from './clubShapes'
+import * as build from './buildingShapes'
+import { cutIntoCells, thinAfar } from './meshCells'
+import { keepStillShadows } from './stillShadows'
+import { forTheWorld, placed, ringData, roundedRect } from './roundShapes'
+import * as scenes from './sceneryShapes'
+import type { Piece } from './peopleShapes'
+import { dockOrigin, dockTurn, fromWharf, wharfBridge, wharfTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
+export type ParkEvents = { spot(spot: ParkSpot | null): void; done(plant: ParkPlantId, act: ParkAct): void; sound(kind: 'shake' | 'water' | 'fill' | 'please' | 'heart'): void }
+const quietFolk: FolkEvents = { cured() {}, near() {}, sound() {} }
+const quietPark: ParkEvents = { spot() {}, done() {}, sound() {} }
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
-export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
+export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false, folkEvents?: FolkEvents, parkEvents?: ParkEvents) {
+  // Block repeated scene-wide material invalidation during construction. Restoring
+  // the caller's setting keeps Babylon's normal dirty-update behavior.
+  const previousBlockMaterialDirtyMechanism = scene.blockMaterialDirtyMechanism
+  scene.blockMaterialDirtyMechanism = true
+  try {
+    return forTheWorld(() => buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded, neonTrack, folkEvents, parkEvents))
+  } finally {
+    scene.blockMaterialDirtyMechanism = previousBlockMaterialDirtyMechanism
+  }
+}
+
+function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false, folkEvents: FolkEvents = quietFolk, parkEvents: ParkEvents = quietPark) {
   RegisterThinInstanceMesh()
-  const { box, paint } = geometry
+  const { box, prop, leaves: leafClump, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
   const blockAtlas = makeBlockAtlas(scene)
   attachBlockMaterial(solid, blockAtlas)
+  attachFlatTone(solid)
   const glow = paint('walkway glow', '#ffffff', 1)
+  setGhostMaker(solid, () => {
+    const ghost = paint('walkway see-through', '#ffffff')
+    attachBlockMaterial(ghost, blockAtlas)
+    attachFlatTone(ghost)
+    return ghost
+  })
   const fillers: Mesh[] = []
   const lamps: Mesh[] = []
   const props = new TransformNode('club decorations', scene)
@@ -87,13 +144,23 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     return mesh
   }
   const block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into = fillers, pat?: BlockPattern) => {
-    const mesh = tint(box('walkway block', x, y, z, w, h, d, solid), hex, pat)
+    const shape = !pat && isLeafClump(hex, w, h, d) ? leafClump : prop
+    const mesh = tint(shape('walkway block', x, y, z, w, h, d, solid), hex, pat)
+    into.push(mesh)
+    return mesh
+  }
+  // Things with a shape of their own, in the same batches as the blocks.
+  const put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0, into = fillers) => {
+    const mesh = geometry.item('walkway block', yaw ? items.move(pieces, 0, 0, 0, yaw) : pieces, x, y, z, solid)
     into.push(mesh)
     return mesh
   }
   const centre = (r: Rect) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 })
 
   const teal = '#587e78'
+  // Railings match the city's floor: a warm grey stone foot under charcoal metal.
+  const railStone = '#a49a9b'
+  const railMetal = '#403b42'
   const edge = '#284c53'
   function profile(x: number, y: number, z: number, width: number, height: number, depth: number, axis: 'x' | 'y' | 'z') {
     // The model is extruded along local Y. Align it to the original frame or rail span.
@@ -109,7 +176,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
 
   function signFrame(x: number, y: number, z: number, width: number, height: number, depth: number) {
-    block(edge, x, y, z, width, height, depth, addModule('sign', {
+    put([build.panel(edge, roundedRect(width, height, Math.min(width, height) * 0.16, 5), 0, 0, 0, depth)], x, y, z, 0, addModule('sign', {
       position: [x, y, z], scale: [width / 4.52, height / 1.075, depth / 0.12],
     }))
   }
@@ -122,39 +189,36 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     glass.push(box('open glazed door leaf', side * 1.28, 1.30, 18.5, 0.06, 2.6, 1.3, glazing))
     for (const z of [17.88, 19.12]) profile(side * 1.28, 1.30, z, 0.06, 2.6, 0.06, 'y')
     for (const y of [0.035, 2.565]) profile(side * 1.28, y, 18.5, 0.06, 0.07, 1.3, 'z')
-    block('#eac786', side * (doorHalf + 0.06), 1.33, wallZ + 0.30, 0.13, 2.66, 0.09)
+    put([items.bar('#eac786', [[0, 0, 0, 0.075, 0.055], [0, 2.66, 0, 0.075, 0.055]], { sides: 10, square: 4, ends: 0.1 })], side * (doorHalf + 0.06), 0, wallZ + 0.30)
   }
   profile(0, 2.71, wallZ + 0.33, 2.92, 0.14, 0.16, 'x')
   block('#f0d27a', 0, 2.65, wallZ + 0.32, 2.44, 0.035, 0.12, lamps)
   // The canopy has its own posts and front-facing sign.
   const entry = centre(roof)
-  block(edge, entry.x, roofHeight, entry.z, entry.hx * 2, 0.18, entry.hz * 2)
-  block('#eac786', entry.x, roofHeight + 0.12, entry.z, entry.hx * 2 + 0.08, 0.08, entry.hz * 2)
-  block(edge, 0, roofHeight + 0.04, roof.z1, entry.hx * 2 + 0.13, 0.36, 0.22)
+  const [wide, deep] = [entry.hx * 2, entry.hz * 2]
+  put([build.layer(edge, roundedRect(wide, deep, 0.24, 4), 0, 0, 0, 0.18), build.layer('#eac786', roundedRect(wide + 0.1, deep + 0.02, 0.26, 4), 0, 0.12, 0, 0.09)], entry.x, roofHeight, entry.z)
+  put([items.bar(edge, [[-wide / 2 - 0.06, 0, 0, 0.13, 0.19], [wide / 2 + 0.06, 0, 0, 0.13, 0.19]], { sides: 14, square: 3.4, ends: 0.3 })], 0, roofHeight + 0.04, roof.z1)
   signFrame(0, roofHeight + 0.28, roof.z1 + 0.12, 4.18, 0.70, 0.24)
   const sign = gymSign(scene, geometry, 'Neighborhood Badminton Club', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 3.98, 0.54)
   for (const post of scenery.posts) {
     const { x, z, hx } = centre(post)
-    block(edge, x, roofHeight / 2, z, 0.28, roofHeight, 0.28)
-    block('#d4a47c', x, 0.22, z, 2 * hx, 0.44, 2 * hx)
+    put(build.column(hx * 0.62, roofHeight - 0.08, edge, '#d4a47c'), x, 0, z)
   }
-  for (const z of [20.5, 22.15]) block('#ffe5af', 0, roofHeight - 0.25, z, 2.4, 0.065, 0.08, lamps)
+  for (const z of [20.5, 22.15]) put([items.bar('#ffe5af', [[-1.2, 0, 0, 0.04], [1.2, 0, 0, 0.04]], { sides: 10, ends: 0.8 })], 0, roofHeight - 0.25, z, 0, lamps)
 
   const pavilion = centre(shelter)
-  block(edge, pavilion.x, 3.00, pavilion.z, pavilion.hx * 2, 0.18, pavilion.hz * 2)
-  block(copper, pavilion.x, 3.12, pavilion.z, pavilion.hx * 2 + 0.12, 0.08, pavilion.hz * 2 + 0.12)
+  put([build.layer(edge, roundedRect(pavilion.hx * 2, pavilion.hz * 2, 0.2, 4), 0, 3, 0, 0.18), build.layer(copper, roundedRect(pavilion.hx * 2 + 0.14, pavilion.hz * 2 + 0.14, 0.24, 4), 0, 3.12, 0, 0.09)], pavilion.x, 0, pavilion.z)
   for (const post of scenery.shelterPosts) {
     const { x, z, hx } = centre(post)
-    block(timber, x, 1.5, z, hx * 2, 3, hx * 2)
+    put(build.column(hx * 0.6, 2.94, timber, copper), x, 0, z)
   }
   const records = clubStops.records
   const replay = clubStops.replay
   const recordsBoard = centre(records.bounds)
   const replayBoard = centre(replay.bounds)
-  block(edge, records.x, 1.04, recordsBoard.z, recordsBoard.hx * 2, 1.20, 0.20)
-  block(copper, records.x, 0.27, recordsBoard.z, 1.63, 0.55, 0.38)
-  block(edge, replay.x, 1.67, replayBoard.z, 2.36, 1.31, 0.19)
-  block(timber, replay.x, 0.49, replayBoard.z, 1.95, 0.98, 0.24)
+  // Each board stands on a moulded foot: round corners, a raised rim, worn edges.
+  put([build.panel(edge, roundedRect(recordsBoard.hx * 2, 1.2, 0.14, 5), 0, 1.04, 0, 0.2), items.bar(copper, [[0, 0, 0, 0.86, 0.2], [0, 0.08, 0, 0.86, 0.2], [0, 0.13, 0, 0.8, 0.16], [0, 0.46, 0, 0.78, 0.15], [0, 0.53, 0, 0.83, 0.18]], { sides: 24, square: 8, smooth: 1, ends: 0.05 })], records.x, 0, recordsBoard.z)
+  put([build.panel(edge, roundedRect(2.36, 1.31, 0.14, 5), 0, 1.67, 0, 0.19), items.bar(timber, [[0, 0, 0, 1.02, 0.17], [0, 0.1, 0, 1.02, 0.17], [0, 0.16, 0, 0.94, 0.12], [0, 0.9, 0, 0.92, 0.11], [0, 1.0, 0, 1.0, 0.13]], { sides: 24, square: 8, smooth: 1, ends: 0.05 })], replay.x, 0, replayBoard.z)
   const recordsFace = records.bounds.z1 - 0.15
   signFrame(records.x, 1.21, recordsFace - 0.040, 1.73, 0.65, 0.074)
   const recordsSign = gymSign(scene, geometry, 'Records', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
@@ -163,12 +227,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const replaySign = gymSign(scene, geometry, 'Highlights', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
-  const paverTex = makePlazaPaverTexture(scene, 10, 6)
-  const paverMat = paint('sunset plaza pavers', '#dcd5cc')
+  const paverTex = makePlazaPaverTexture(scene)
+  const paverMat = attachFlatTone(paint('sunset plaza pavers', '#ffffff'))
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
 
-  // The stone spine reaches the court gate. Plaza pavers use the crisp 128x128 pixel-art atlas.
+  // The stone spine reaches the court gate. The plaza shares the city's light stone slabs.
   const plot = centre(plaza)
   block('#e3c19a', 0, -0.018, 14.52, 2.08, 0.032, 10.42)
   block('#d1ab85', 0, -0.015, 8.47, 2.08, 0.032, 1.9)
@@ -184,7 +248,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     for (const [x, z] of [[left, front], [right, front], [left, backLeft], [right, backRight]]) {
       positions.push(x, -0.001, z)
       normals.push(0, 1, 0)
-      uvs.push((x + 16.7) / 33.4, (z - 19.7) / 19.6)
+      uvs.push(...plazaPaverUv(x, z))
     }
     indices.push(first + 3, first + 1, first, first + 2, first + 3, first)
   }
@@ -202,6 +266,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     pavement(-outerX, -innerX, outerZ, innerZ, plaza.z0)
   }
   pavement(-doorHalf, doorHalf, wallZ, wallZ, plaza.z0)
+  pavement(concertStageLot.x0, concertStageLot.x1, concertStageLot.z0, concertStageLot.z0, concertStageLot.z1)
   const plazaFloor = new Mesh('sunset plaza pavers', scene)
   plazaFloor.setVerticesData(VertexBuffer.PositionKind, positions)
   plazaFloor.setVerticesData(VertexBuffer.NormalKind, normals)
@@ -210,15 +275,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   plazaFloor.material = paverMat
   plazaFloor.isPickable = false
   plazaFloor.freezeWorldMatrix()
-  // Warm sunlit stone spine accents & planted grass island pads (merged into fillers = 0 extra draw calls).
-  block('#cf9c74', 0, 0.002, 29.5, 3.6, 0.016, 19.4)
-  // Inlaid sandstone borders stop short of the terrace court.
+  // The way in from the sea is laid with the city's streets (city.ts). Its inlaid
+  // sandstone borders stop short of the terrace court, and open for the street
+  // that comes in from the bridge.
   for (const side of [-1, 1]) {
     const x = side * 1.64
-    block('#995e46', x, 0.011, 28.3, 0.19, 0.008, 10.4, fillers, 'plain')
-    block('#f3c58b', x, 0.016, 28.3, 0.09, 0.004, 10.4, fillers, 'plain')
+    const runs = side < 0 ? [[23.1, cityGate.z0], [cityGate.z1, 33.5]] : [[23.1, 33.5]]
+    for (const [from, to] of runs) {
+      block('#995e46', x, 0.011, (from + to) / 2, 0.19, 0.008, to - from, fillers, 'plain')
+      block('#f3c58b', x, 0.016, (from + to) / 2, 0.09, 0.004, to - from, fillers, 'plain')
+    }
     for (let i = 0; i < 9; i++) {
       const z = 23.5 + i * 1.2
+      if (!runs.some(([from, to]) => z > from && z < to)) continue
       block('#ffe1ac', x, 0.019, z, 0.21, 0.006, 0.21, fillers, 'plain').rotation.y = Math.PI / 4
       block(i % 2 ? '#428e89' : '#c45c45', x, 0.023, z, 0.13, 0.005, 0.13, fillers, 'plain').rotation.y = Math.PI / 4
     }
@@ -230,102 +299,92 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // 3-tone stepped voxel hedges framing the flower beds & coastal rail edges.
   for (const bed of scenery.flowerBeds) {
     const { x, z, hx, hz } = centre(bed)
-    block('#2d522a', x, 0.24, z - hz + 0.14, hx * 1.9, 0.16, 0.26)
-    block('#4c7a38', x, 0.35, z - hz + 0.14, hx * 1.8, 0.12, 0.22)
-    block('#78a349', x, 0.43, z - hz + 0.14, hx * 1.65, 0.07, 0.16)
+    put(club.hedge(hx * 1.9, 0.32, 0.27), x, 0.16, z - hz + 0.14)
   }
   for (const planter of scenery.planters) {
     const { x, z, hx, hz } = centre(planter)
     const width = hx * 2 + 0.11
     const depth = hz * 2 + 0.11
     const backup = addModule('planter', { position: [x, 0, z], scale: [width, 1, depth] })
-    block('#bc7b5b', x, 0.21, z, hx * 2, 0.42, hz * 2, backup)
-    block('#efbb8c', x, 0.43, z, width, 0.10, depth, backup)
-    block('#746349', x, 0.488, z, hx * 1.69, 0.018, hz * 1.72)
+    put([items.bar('#bc7b5b', [[0, 0, 0, hx * 0.94, hz * 0.9], [0, 0.42, 0, hx, hz]], { sides: 28, square: 7, ends: 0.08 }), items.bar('#efbb8c', [[0, 0.38, 0, width / 2, depth / 2], [0, 0.48, 0, width / 2, depth / 2]], { sides: 28, square: 7, ends: 0.05 })], x, 0, z, 0, backup)
+    put([build.layer('#746349', roundedRect(hx * 1.76, hz * 1.76, 0.12), 0, 0.5, 0, 0.05)], x, 0, z)
   }
   for (const bed of scenery.flowerBeds) {
     const { x, z, hx, hz } = centre(bed)
-    block('#b97c60', x, 0.084, z, hx * 2, 0.17, hz * 2)
-    block('#e2ad83', x, 0.17, z, hx * 2, 0.08, hz * 2)
-    block('#65754c', x, 0.213, z, hx * 2 - 0.19, 0.012, hz * 2 - 0.19)
+    put([items.bar('#b97c60', [[0, 0, 0, hx, hz], [0, 0.17, 0, hx * 0.98, hz * 0.98]], { sides: 32, square: 9, ends: 0.03 }), build.layer('#e2ad83', roundedRect(hx * 2 + 0.06, hz * 2 + 0.06, 0.16, 5), 0, 0.17, 0, 0.09)], x, 0, z)
+    // The soil is heaped a little in the middle.
+    put([{ hex: '#65754c', shape: scenes.sheetData((u, v) => [(u - 0.5) * (hx * 2 - 0.2), 0.21 + 0.05 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), (0.5 - v) * (hz * 2 - 0.2)], 10, 4, 0.02) }], x, 0, z)
   }
   // Keep rail and camera boundaries at the same site edge, with a gap for the balcony.
+  const railPost = [items.spun(railMetal, [[0, 0], [0.07, 0], [0.065, 0.025], [0.04, 0.05], [0.034, 0.12], [0.032, 0.42], [0.05, 0.47], [0.05, 0.53], [0, 0.53]])]
+  // A low wall of stone: an eased body under a rounded coping, `long` metres along x.
+  const lowWall = (long: number, high: number, deep: number) => [items.bar(railStone, [[-long / 2, high / 2 - 0.03, 0, deep / 2 - 0.03, high / 2 - 0.03], [long / 2, high / 2 - 0.03, 0, deep / 2 - 0.03, high / 2 - 0.03]], { sides: 16, square: 7, ends: 0.04 }),
+    items.bar('#b3a9aa', [[-long / 2 - 0.02, high - 0.04, 0, deep / 2 + 0.015, 0.055], [long / 2 + 0.02, high - 0.04, 0, deep / 2 + 0.015, 0.055]], { sides: 14, square: 3, ends: 0.2 })]
   const sideRail = (x: number, from: number, to: number) => {
     const z = (from + to) / 2
     const depth = to - from
-    block('#c9b48b', x, 0.30, z, 0.35, 0.6, depth)
+    put(lowWall(depth, 0.6, 0.35), x, 0, z, Math.PI / 2)
     profile(x, 1.16, z, 0.115, 0.11, depth, 'z')
     for (let postZ = from + 0.45; postZ < to; postZ += 1.19) {
-      block(teal, x, 0.87, postZ, 0.12, 0.56, 0.10)
+      put(railPost, x, 0.6, postZ)
     }
   }
   const rightRailX = plaza.x1 - 0.18
-  // Left railing splits around the city gate opening and its "KHU PHỐ" arch.
-  sideRail(-rightRailX, aisleEndZ, Math.min(cityGate.z0, festivalWalk.z0))
-  sideRail(-rightRailX, Math.max(cityGate.z1, festivalWalk.z1), plaza.z1)
-  sideRail(rightRailX, aisleEndZ, 27.4)
+  // The left railing opens for the bridge to the city.
+  sideRail(-rightRailX, aisleEndZ, cityGate.z0)
+  sideRail(-rightRailX, cityGate.z1, plaza.z1)
+  for (const [z0, z1] of [[aisleEndZ, wharfBridge.z0], [wharfBridge.z1, 27.4]]) sideRail(rightRailX, z0, z1)
   sideRail(rightRailX, 34.6, plaza.z1)
-  block('#8d6447', -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
-  block('#9e6b48', -28, -0.02, festivalZ, 6, 0.16, 10)
-  for (let x = -30.85; x < -18.15; x += 0.3) {
-    block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
-  }
-  // Leave a gap where the footbridge crosses the pier, in addition to the
-  // festival-walk opening, so the path to the city is not fenced off.
-  sideRail(-31, 25.2, 28.9)
-  sideRail(-31, 31.5, 35.2)
-  sideRail(-25, 25.2, 28.9)
-  sideRail(-25, 31.5, 35.2)
-  for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
-  // Only the far edge keeps a rail: the near edge is the way in from the pier.
-  block('#ab7b56', -22, 0.66, festivalWalk.z1, 6, 0.14, 0.12)
+  // Everything on the dock is placed in its own old frame, turned to its new edge
+  // (see dockTurn in wharfLayout.ts).
   const dockDetails = new TransformNode('festival dock details', scene)
-  const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
-    const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
+  dockDetails.position.set(dockOrigin.x, 0, dockOrigin.z)
+  dockDetails.rotation.y = dockTurn
+  const dockPaint = paint('festival dock items', '#ffffff', 0.15)
+  const dockItem = (name: string, pieces: readonly Piece[], x: number, y: number, z: number) => {
+    const mesh = geometry.item(name, pieces, x, y, z, dockPaint)
     mesh.parent = dockDetails
     mesh.isPickable = false
     return mesh
   }
-  dockBlock('festival flag pole', '#a47856', -21.5, 1.08, 31.29, 0.08, 2.15, 0.08)
-  const flag = dockBlock('festival flag', '#45958b', -21.5, 1.95, 31.29, 0.72, 0.32, 0.05)
+  const puff = (hex: string, w: number, h: number, d: number, sides = 8) => [items.pebble(hex, 0, 0, 0, w * 1.15, h * 1.15, d * 1.15, undefined, sides)]
+  dockItem('festival flag pole', [items.bar('#a47856', [[0, 0, 0, 0.042], [0, 2.14, 0, 0.032]], { sides: 10 }), items.pebble('#ffdc99', 0, 2.18, 0, 0.1, 0.1, 0.1)], -19.54, 0, 33.4)
+  const flag = dockItem('festival flag', club.smallFlag('#45958b', '#ed906b'), -19.85, 1.95, 33.4)
   flag.setPivotPoint(vector(0.31, 0, 0))
-  const stripe = dockBlock('festival flag stripe', '#ed906b', -0.12, -0.065, 0, 0.38, 0.08, 0.06)
-  stripe.parent = flag
   const festivalDuck = new TransformNode('festival slipper duck', scene)
   festivalDuck.parent = dockDetails
   festivalDuck.scaling.setAll(0.38)
   const dockDuck = makeDuck(scene, geometry, festivalDuck, ['#f3c657', '#ffdf9c'])
-  const slipper = dockBlock('festival coral slipper', '#f98974', 0, 1.08, -0.69, 0.26, 0.09, 0.36)
+  const slipper = dockItem('festival coral slipper', club.clog('#f98974'), 0, 1.08, -0.69)
   slipper.parent = festivalDuck
   const fallbackRod = new TransformNode('festival backup rod pivot', scene)
   fallbackRod.parent = dockDetails
   fallbackRod.position.set(-30.42, 0.9, 26.68)
-  const rodStaff = dockBlock('festival backup fishing rod', '#c58b51', -0.24, 0.08, 0, 0.51, 0.045, 0.047)
-  rodStaff.rotation.z = -0.322
+  const rodStaff = dockItem('festival backup fishing rod', [items.bar('#c58b51', [[0.02, 0, 0, 0.024], [-0.24, 0.08, 0, 0.018], [-0.5, 0.17, 0, 0.01]], { sides: 9 })], 0, 0, 0)
   rodStaff.parent = fallbackRod
-  const rodHand = dockBlock('festival backup hand', '#d9a778', 0.12, -0.025, 0, 0.32, 0.11, 0.12)
+  const rodHand = dockItem('festival backup hand', [items.bar('#d9a778', [[0.28, -0.03, 0, 0.055], [0.06, -0.02, 0, 0.042], [0, -0.01, 0, 0.05], [-0.05, 0, 0, 0.035]], { sides: 11, smooth: 3 })], 0, 0, 0)
   rodHand.parent = fallbackRod
   const bobberZ = 27.44
-  const lineFish = dockBlock('angler catch', '#ffd269', -32.1, 0.15, bobberZ, 0.43, 0.23, 0.12)
+  const lineFish = dockItem('angler catch', items.fish('#ffd269', '#ff945a').map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 0, 0, [0, Math.PI / 2, 0]) })), -32.1, 0.15, bobberZ)
   lineFish.rotation.y = Math.PI / 2
-  const tail = dockBlock('angler catch tail', '#ff945a', -0.25, 0, 0, 0.13, 0.28, 0.08)
-  tail.parent = lineFish
   const dockMotion: DockMotion = {
     swimmers: buildAquarium(dockDetails, geometry, tint),
     lineFish, gateNear: false, lastGateX: NaN, lastGateZ: NaN, blinkUntil: 0,
     rodArm: fallbackRod,
-    droppedSlipper: dockBlock('returned coral slipper', '#f98974', -28.97, 0.113, 29.43, 0.18, 0.06, 0.27),
+    droppedSlipper: dockItem('returned coral slipper', club.clog('#f98974'), -28.97, 0.133, 29.43),
     pupilZ: 0, paperY: 0, paperZ: 0, fishY: 0, flag, duck: festivalDuck, slipper,
-    float: dockBlock('angler bobber', '#f47767', -32.1, 0.04, bobberZ, 0.1, 0.15, 0.1),
-    line: dockBlock('angler line', '#e7d6a5', -32.1, 0.48, 26.68, 0.013, 1, 0.013),
-    ripple: dockBlock('angler ripple', '#8eaead', -32.1, 0.002, bobberZ, 0.43, 0.014, 0.04),
-    jump: dockBlock('jumping coastal fish', '#679c9a', -33, 0, 27.85, 0.29, 0.16, 0.07),
-    flame: dockBlock('festival grill ember', '#ffac62', -27.25, 1.12, 33.02, 0.48, 0.15, 0.22),
-    smoke: Array.from({ length: 3 }, (_, i) => dockBlock('grill smoke', '#9f9485', -27, 1.4 + i * 0.18, 33, 0.1, 0.1, 0.1)),
-    sparks: Array.from({ length: 3 }, (_, i) => dockBlock('festival reaction', '#ffdd92', -28.8 - i * 0.2, 1.6, 27.6 + i * 0.22, 0.09, 0.09, 0.09)),
+    float: dockItem('angler bobber', [items.spun('#f47767', [[0, 0], [0.06, 0], [0.05, 0.05], [0.015, 0.08], [0.008, 0.13], [0, 0.13]]), items.spun('#fff5dc', [[0, -0.07], [0.04, -0.055], [0.061, -0.02], [0.061, 0], [0, 0]])], -32.1, 0.04, bobberZ),
+    line: dockItem('angler line', [items.bar('#e7d6a5', [[0, -0.5, 0, 0.005], [0, 0.5, 0, 0.005]], { sides: 5 })], -32.1, 0.48, 26.68),
+    ripple: dockItem('angler ripple', [{ hex: '#8eaead', shape: ringData(0.2, 0.009, 24, 5) }, { hex: '#8eaead', shape: ringData(0.12, 0.006, 20, 5) }], -32.1, 0.002, bobberZ),
+    jump: dockItem('jumping coastal fish', items.fish('#679c9a').map(({ hex, shape }) => ({ hex, shape: { ...placed(shape, 0, 0, 0, [0, Math.PI / 2, 0]), positions: placed(shape, 0, 0, 0, [0, Math.PI / 2, 0]).positions.map((v) => v * 0.6) } })), -33, 0, 27.85),
+    flame: dockItem('festival grill ember', [[-0.16, 0.13, -0.03], [-0.05, 0.19, 0.04], [0.06, 0.15, -0.05], [0.16, 0.12, 0.03]].map(([x, h, z]) => items.bar('#ffac62', [[x, -0.05, z, 0.045], [x + 0.012, h * 0.35, z, 0.036], [x - 0.008, h, z, 0.004]], { sides: 7, smooth: 3 })), -27.25, 1.12, 33.02),
+    smoke: Array.from({ length: 3 }, (_, i) => dockItem('grill smoke', puff('#9f9485', 0.1, 0.1, 0.1), -27, 1.4 + i * 0.18, 33)),
+    sparks: Array.from({ length: 3 }, (_, i) => dockItem('festival reaction', puff('#ffdd92', 0.09, 0.09, 0.09), -28.8 - i * 0.2, 1.6, 27.6 + i * 0.22)),
   }
   const boardInk = new DynamicTexture('festival photo board', { width: 512, height: 256 }, scene, false)
-  const photoBoard = dockBlock('festival photo board', '#ffffff', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12)
+  const photoBoard = box('festival photo board', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12, dockPaint)
+  photoBoard.parent = dockDetails
+  photoBoard.isPickable = false
   const boardMaterial = paint('festival photo display', '#ffffff', 0.45)
   boardInk.vScale = -1
   boardInk.vOffset = 1
@@ -379,56 +438,31 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   scene.onDisposeObservable.addOnce(() => window.removeEventListener(fishingPhotosEvent, onFestivalPhotos))
   window.addEventListener(festivalReturnEvent, onFestivalReturn)
   scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalReturnEvent, onFestivalReturn))
-  const festivalGate: Mesh[] = []
-  // Fish-mouth portal, with the low jaw painted onto the deck.
-  for (const side of [-1, 1]) {
-    block('#187a7a', -18, 1.23, festivalZ + side * 1.63, 0.65, 2.46, 0.36, festivalGate)
-    block('#ffd881', -17.61, 2.33, festivalZ + side * 1.63, 0.18, 0.32, 0.32, festivalGate)
-    block('#fff3ce', -17.98, 2.81, festivalZ + side * 0.74, 0.4, 0.25, 0.24, festivalGate)
-    for (const face of [-1, 1]) {
-      block('#ef684e', -18 + face * 0.35, 2.67, festivalZ + side * 1.3, 0.16, 0.29, 0.42, festivalGate)
-      block('#ffe7b4', -18 + face * 0.37, 3.35, festivalZ + side * 1.26, 0.2, 0.32, 0.33, festivalGate)
-      block('#253344', -18 + face * 0.5, 3.35, festivalZ + side * 1.26, 0.095, 0.13, 0.12, festivalGate)
-    }
-  }
-  block('#319d93', -18, 3.08, festivalZ, 0.74, 0.36, 3.25, festivalGate)
-  block('#ef684e', -18, 2.89, festivalZ, 0.76, 0.16, 2.72, festivalGate)
-  block('#278e89', -18, 3.29, festivalZ, 0.61, 0.24, 2.38, festivalGate)
-  block('#ef8b73', -18, 0.067, festivalZ, 0.6, 0.012, 2.56, festivalGate)
   const festivalAnglers: Mesh[] = []
   // Fishing bench, grill and dockside crane.
-  block('#765038', -29.8, 0.47, 27.15, 0.65, 0.18, 2.2, festivalAnglers)
+  put([items.bar('#765038', [[0, 0.47, -1.1, 0.325, 0.09], [0, 0.47, 1.1, 0.325, 0.09]], { sides: 18, square: 5, ends: 0.2 })], -29.8, 0, 27.15, 0, festivalAnglers)
   for (const z of [26.45, 27.85]) {
-    block('#35696b', -29.8, 0.75, z, 0.38, 0.52, 0.42, festivalAnglers)
-    block('#d9a778', -29.8, 1.11, z, 0.31, 0.31, 0.31, festivalAnglers)
-    block('#edcf79', -29.8, 1.29, z, 0.47, 0.11, 0.51, festivalAnglers)
+    put(items.angler(z < 27 ? '#35696b' : '#b85842', z), -29.8, 0.08, z, -Math.PI / 2, festivalAnglers)
   }
-  block('#ede5c9', -29.47, 0.94, 27.85, 0.04, 0.38, 0.42, festivalAnglers)
   const festivalGrill: Mesh[] = []
-  block('#b85842', -27, 0.6, 33.35, 1.65, 1.08, 0.92, festivalGrill)
-  block('#37383d', -27, 1.18, 33.35, 1.72, 0.14, 0.99, festivalGrill)
-  for (let i = 0; i < 6; i++) block('#e39a61', -27.6 + i * 0.23, 1.26, 33.35, 0.055, 0.03, 0.78, festivalGrill)
-  block('#ffd36e', -27.1, 1.28, 33.35, 0.84, 0.07, 0.27, festivalGrill)
-  block('#ffe6bb', -26.95, 1.25, 34.12, 0.32, 0.44, 0.3, festivalGrill)
-  block('#fff5e4', -26.95, 1.61, 34.12, 0.36, 0.3, 0.34, festivalGrill)
-  block('#fff5e4', -26.63, 1.32, 33.87, 0.2, 0.05, 0.2, festivalGrill)
-  const crane = [
-    tint(box('festival crane chassis', -29.8, 0.43, 33.4, 1.35, 0.52, 0.84, solid), '#e6a949'),
-    tint(box('festival crane cab', -29.45, 0.85, 33.4, 0.48, 0.48, 0.67, solid), '#315762'),
-    tint(box('festival crane boom', -29.72, 1.27, 33.4, 0.22, 1.68, 0.22, solid), '#d18b37'),
-    tint(box('festival crane arm', -30.12, 2.17, 33.4, 1.2, 0.21, 0.19, solid), '#efba55'),
-    tint(box('festival crane cable', -30.65, 1.81, 33.4, 0.04, 0.64, 0.04, solid), '#55413b'),
-    tint(box('festival crane bobber', -30.65, 1.46, 33.4, 0.26, 0.25, 0.26, solid), '#ef684e'),
-  ]
-  for (const dx of [-0.43, 0.43]) for (const dz of [-0.42, 0.42]) {
-    crane.push(tint(box('festival crane wheel', -29.8 + dx, 0.23, 33.4 + dz, 0.31, 0.33, 0.18, solid), '#253344'))
-  }
+  put(items.barbecue(), -27, 0, 33.35, 0, festivalGrill)
+  put(items.cook(), -27.1, 0, 34.12, Math.PI, festivalGrill)
+  const crane = [put(items.dockCrane(), -29.66, 0, 33.4, 0, [])]
 
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
-  for (const x of [-30.65, -25.45]) for (const z of [25.55, festivalZ, 34.85]) {
-    block('#775337', x, foundationY / 2, z, 0.38, -foundationY, 0.38)
-  }
+  buildFishingWharf(
+    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
+    (pieces, x, y, z, yaw = 0) => {
+      const at = fromWharf({ x, z })
+      put(pieces, at.x, y, at.z, yaw + wharfTurn, lamps)
+    },
+    (pieces, x, y, z, yaw = 0) => {
+      const at = fromWharf({ x, z })
+      put(pieces, at.x, y, at.z, yaw + wharfTurn)
+    },
+    seaY,
+  )
 
   // Coastal lookout balcony extending out over the ocean on the right side.
   block('#c49368', 19.3 + balconyOffset, -0.025, 31.0, 5.2, 0.14, 7.4)
@@ -436,7 +470,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + balconyOffset + i * 0.84, 0.05, 31.0, 0.78, 0.024, 7.2)
   }
   for (const pz of [27.6, 31.0, 34.4]) {
-    block('#8c6b51', 21.65 + balconyOffset, foundationY / 2, pz, 0.36, -foundationY, 0.36)
+    put(club.pile('#8c6b51', -foundationY, 0.2), 21.65 + balconyOffset, -0.05, pz)
   }
   // Leave a boarding gap in the outer dock rail.
   sideRail(21.82 + balconyOffset, 27.3, 29.42)
@@ -445,30 +479,26 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const gangwayY = walkSurfaceY(gangwayX, shipMooring.z)
   const pitch = Math.atan(gangwaySlope)
   const slopedLength = Math.hypot(gangwayEndX - gangwayStartX, gangwaySlope * (gangwayEndX - gangwayStartX))
-  const surface = block('#ac7a52', gangwayX + 0.09 * Math.sin(pitch), gangwayY - 0.09 * Math.cos(pitch), shipMooring.z, slopedLength, 0.18, 2.8)
+  // The walking surface stays opaque even when nearby rails fade for the camera.
+  const boardingFloorParts: Mesh[] = []
+  const surface = block('#ac7a52', gangwayX + 0.09 * Math.sin(pitch), gangwayY - 0.09 * Math.cos(pitch), shipMooring.z, slopedLength, 0.18, 2.8, boardingFloorParts)
   surface.rotation.z = pitch
   const landingLength = shipGangway.x1 - gangwayEndX
-  block('#ac7a52', gangwayEndX + landingLength / 2, shipDeckY - 0.09, shipMooring.z, landingLength, 0.18, 2.8)
+  block('#ac7a52', gangwayEndX + landingLength / 2, shipDeckY - 0.09, shipMooring.z, landingLength, 0.18, 2.8, boardingFloorParts)
   for (let x = gangwayStartX + 0.15; x < gangwayEndX - 0.14; x += 0.31) {
-    const plank = block('#d1a375', x, walkSurfaceY(x, shipMooring.z) + 0.008, shipMooring.z, 0.29, 0.018, 2.8)
+    const plank = block('#d1a375', x, walkSurfaceY(x, shipMooring.z) + 0.008, shipMooring.z, 0.29, 0.018, 2.8, boardingFloorParts)
     plank.rotation.z = pitch
   }
   for (const z of [shipMooring.z - 1.4, shipMooring.z + 1.4]) {
-    const rail = block('#6f462e', gangwayX, gangwayY + 0.77, z, slopedLength, 0.12, 0.12)
-    rail.rotation.z = pitch
-    for (const x of [23.6, 25.2, 26.85, 27.75]) {
-      block('#68422d', x, walkSurfaceY(x, shipMooring.z) + 0.4, z, 0.15, 0.9, 0.15)
-    }
+    put(club.ropeRail([23.6, 25.2, 26.85, 27.75].map((x) => [x, walkSurfaceY(x, shipMooring.z) - 0.04] as const)), 0, 0, z)
   }
   for (const bz of [27.3, 34.7]) {
-    block('#c9b48b', 19.3 + balconyOffset, 0.32, bz, 5.2, 0.64, 0.30)
+    put(lowWall(5.2, 0.64, 0.3), 19.3 + balconyOffset, 0, bz)
     profile(19.3 + balconyOffset, 1.16, bz, 5.2, 0.11, 0.11, 'x')
-    for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) block(teal, x, 0.87, bz, 0.10, 0.56, 0.11)
+    for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) put(railPost, x, 0.6, bz)
   }
-  // Cute voxel lookout telescope mounted on the balcony edge facing the ocean & mountains.
-  block('#284c53', 21.25 + balconyOffset, 0.62, 33.5, 0.14, 1.24, 0.14)
-  block('#e5ddcb', 21.32 + balconyOffset, 1.26, 33.5, 0.52, 0.16, 0.18)
-  block('#5eb0ad', 21.58 + balconyOffset, 1.26, 33.5, 0.06, 0.14, 0.14)
+  // A lookout telescope mounted on the balcony edge facing the ocean & mountains.
+  put(club.telescope(), 21.25 + balconyOffset, 0, 33.5)
 
   // Sunset Resort coastal peninsula seawall, animated pixel-ripple ocean with white foam,
   // a glowing voxel sun, and layered coastal mountains.
@@ -503,8 +533,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (const offset of [-4.34, 4.34]) {
     block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 0.04, 0.008, 4.7, fillers, 'plain')
   }
-  for (const offset of [-3.07, 3.07]) block('#334644', shipX + offset, shipDeckY + 0.79, shipZ, 0.12, 1.56, 0.12)
-  block('#fff6dc', shipX, shipDeckY + 1.55, shipZ, 6.14, 0.055, 0.045)
+  for (const offset of [-3.07, 3.07]) put([items.spun('#334644', [[0, 0], [0.17, 0], [0.16, 0.04], [0.06, 0.08], [0.05, 0.14], [0.045, 1.52], [0.06, 1.55], [0, 1.58]])], shipX + offset, shipDeckY + 0.02, shipZ)
+  put([items.bar('#fff6dc', [[-3.07, 0, 0, 0.026, 0.032], [0, -0.012, 0, 0.026, 0.032], [3.07, 0, 0, 0.026, 0.032]], { sides: 8, square: 3, smooth: 4 })], shipX, shipDeckY + 1.55, shipZ)
   const shipNetLines: Vector3[][] = []
   for (let i = 0; i <= 28; i++) {
     const x = shipX + (i / 28 - 0.5) * 6.12
@@ -545,6 +575,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunMesh.material = sunGlowMat
   sunMesh.isPickable = false
   sunMesh.freezeWorldMatrix()
+  sunMesh.layerMask = cityOnly
 
   // Only a few mountains remain: two distant horizon silhouettes that
   // never cross a moving sightline, plus one low cone at the spiral's
@@ -552,7 +583,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // spiral, so the ribbon circles the mountain without it ever blocking
   // the chase view. The nearer ranges that crowded the district and
   // the race corridors were removed.
-  const backdropMesh = makeMountainBackdrop(scene, solid, 'sea side mountain backdrop', [
+  // The far hills have a paint of their own, so that night can darken them with the sky.
+  const backdropMaterial = paint('sea side mountains', '#ffffff')
+  const backdropMesh = makeMountainBackdrop(scene, backdropMaterial, 'sea side mountain backdrop', [
     { x: -53, z: -98, width: 85, depth: 53, height: 46, turn: -0.12, haze: 0.58 },
     { x: -6, z: 121, width: 103, depth: 62, height: 48, turn: -0.35, haze: 0.62 },
     { x: -120, z: 96, width: 56, depth: 44, height: 15, turn: 0.3, haze: 0.25 },
@@ -562,37 +595,75 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (const side of [-1, 1]) {
     sideRail(side * (stadiumHalfWidth - 0.075), aisleEndZ, stadiumSideStart)
     const x = side * (stadiumHalfWidth + endRailWidth / 2)
-    block('#c9b48b', x, 0.3, aisleEndZ, endRailWidth, 0.6, 0.2)
+    put(lowWall(endRailWidth, 0.6, 0.2), x, 0, aisleEndZ)
     profile(x, 1.16, aisleEndZ, endRailWidth, 0.11, 0.115, 'x')
     for (let postX = stadiumHalfWidth; postX < rightRailX; postX += 1.19) {
-      block(teal, side * postX, 0.87, aisleEndZ, 0.10, 0.56, 0.12)
+      put(railPost, side * postX, 0.6, aisleEndZ)
     }
   }
   const railZ = plaza.z1 - 0.18
-  block('#d5b990', 0, 0.31, railZ, plot.hx * 2, 0.62, 0.35)
-  profile(0, 1.20, railZ, plot.hx * 2, 0.11, 0.11, 'x')
+  for (const [x0, x1] of [[-plot.hx, concertBridge.x0], [concertBridge.x1, plot.hx]]) {
+    put(lowWall(x1 - x0, 0.62, 0.35), (x0 + x1) / 2, 0, railZ)
+    profile((x0 + x1) / 2, 1.20, railZ, x1 - x0, 0.11, 0.11, 'x')
+  }
   for (let i = -20; i <= 20; i++) {
     const pier = i % 5 === 0
-    block(pier ? '#c7a780' : teal, i * (plot.hx - 0.35) / 20, pier ? 0.69 : 0.91, railZ,
-      pier ? 0.34 : 0.1, pier ? 1.38 : 0.58, pier ? 0.35 : 0.09)
+    const x = i * (plot.hx - 0.35) / 20
+    if (x > concertBridge.x0 && x < concertBridge.x1) continue
+    // Every fifth post is a stone pier with a ball on its cap.
+    if (pier) put([items.bar('#b8aeae', [[0, 0, 0, 0.2, 0.235], [0, 0.12, 0, 0.2, 0.235], [0, 0.18, 0, 0.17, 0.205], [0, 1.22, 0, 0.16, 0.195], [0, 1.26, 0, 0.205, 0.235], [0, 1.35, 0, 0.205, 0.235]], { sides: 20, square: 6, smooth: 1, ends: 0.05 }), items.spun('#b8aeae', [[0, 1.34], [0.09, 1.34], [0.06, 1.39], [0.1, 1.45], [0.105, 1.51], [0.07, 1.58], [0, 1.6]], 0, 0, 0, 16)], x, 0, railZ)
+    else put(railPost, x, 0.62, railZ)
   }
   const stallParts: Record<StallFallback, Mesh[]> = { juice: [], strings: [], stringMachine: [] }
   let courtyardParts = fillers
   const courtyard = makeCourtyard(scene, geometry,
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, courtyardParts),
     (mesh, hex) => { courtyardParts.push(tint(mesh, hex)) },
-    (stall) => { courtyardParts = stall ? stallParts[stall] : fillers })
+    (stall) => { courtyardParts = stall ? stallParts[stall] : fillers },
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw, courtyardParts))
 
   // Khu phố Bình Minh: the city district across the footbridge, led by the nursing home.
   const city = makeCity(scene, geometry,
     (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
-    (alpha) => { oceanMat.alpha = alpha })
+    (alpha) => { oceanMat.alpha = alpha },
+    fillers,
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
+  for (const { x0, x1, z0, z1 } of [concertStageLot, concertBridge]) {
+    const width = x1 - x0
+    const depth = z1 - z0
+    const floating = z0 === concertStageLot.z0
+    const top = roundedRect(width, depth, floating ? 0.18 : 0.06, 4)
+    const hullDepth = floating ? -seaY + 0.2 : 0.24
+    put([
+      build.layer('#50394e', roundedRect(width - 0.12, depth - 0.12, 0.22, 4), 0, -hullDepth / 2 - 0.06, 0, hullDepth),
+      build.layer(floating ? '#bc8e71' : deckColors.frame, top, 0, -0.066, 0, 0.08),
+    ], (x0 + x1) / 2, 0, (z0 + z1) / 2)
+  }
+  const bridgeLength = concertBridge.z1 - concertBridge.z0
+  const plankStart = plaza.z1
+  const plankCount = Math.ceil((concertStageLot.z0 - plankStart) / 0.32)
+  const plankDepth = (concertStageLot.z0 - plankStart) / plankCount
+  const plankWidth = concertBridge.x1 - concertBridge.x0
+  const plankShape = roundedRect(plankWidth, plankDepth - 0.012, 0.02, 2)
+  for (let i = 0; i < plankCount; i++) {
+    put([build.layer(i % 2 ? deckColors.light : deckColors.dark, plankShape, 0, -0.012, 0, 0.024)], 0, 0, plankStart + (i + 0.5) * plankDepth)
+  }
+  for (const x of [concertBridge.x0, concertBridge.x1]) {
+    put(club.railing(bridgeLength, '#57475b'), x, 0, (concertBridge.z0 + concertBridge.z1) / 2, Math.PI / 2)
+  }
+  const concert = makeConcertStage(scene, geometry)
+  const gate = makeGate(scene, geometry, farGate, 1), gateThings = makeGateDeck(scene, geometry)
+  scene.onDisposeObservable.addOnce(() => concert.dispose())
+  // Casilô, the Forma games house on its approved mainland parcel. The
+  // procedural shell stands at once and the exterior GLB replaces it when it
+  // loads; both join the shared see-through system.
+  const casilo = makeCasiloCity(scene)
+  scene.onDisposeObservable.addOnce(() => casilo.dispose())
 
   // Foyer furniture.
   for (const column of scenery.columns) {
     const { x, z } = centre(column)
-    block('#dadad4', x, 0.51, z, 0.52, 1.02, 0.52)
-    block('#eac786', x, 1.04, z, 0.56, 0.14, 0.56)
+    put([items.bar('#dadad4', [[0, 0, 0, 0.27], [0, 0.1, 0, 0.27], [0, 0.17, 0, 0.225], [0, 0.88, 0, 0.21], [0, 0.96, 0, 0.25]], { sides: 24, square: 6, smooth: 1, ends: 0.04 }), build.layer('#eac786', roundedRect(0.56, 0.56, 0.1, 4), 0, 1.03, 0, 0.14)], x, 0, z)
   }
   for (const bench of scenery.benches) {
     const { x, z, hx, hz } = centre(bench)
@@ -601,22 +672,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     const batch = outside ? addModule('bench', {
       position: [x, 0, z], scale: [hx * 2 / 2.2, 1, hz * 2 / 0.57], rotation: Math.PI,
     }) : fillers
-    block(seat, x, 0.42, z, hx * 2, 0.1, hz * 2, batch)
-    for (const y of [0.64, 0.79]) block(seat, x, y, z + hz - 0.04, hx * 2, 0.123, 0.08, batch)
-    for (const end of [-1, 1]) block('#192c3a', x + end * (hx - 0.15), 0.18, z, 0.1, 0.36, hz * 2 - 0.08, batch)
+    put(club.slatBench(hx * 2, hz * 2, seat), x, 0, z, 0, batch)
   }
   for (const chair of scenery.chairs) {
     const { x, z } = centre(chair)
-    block('#192c3a', x, 0.2, z, 0.12, 0.4, 0.12)
-    block('#6aa6b0', x, 0.43, z, 0.5, 0.07, 0.5)
+    put(club.cafeChair(), x, 0, z, Math.PI)
   }
 
   // Outdoor mini voxel badminton practice wall (flush at rear fence x=12.4, z=38.92; zero walkmap obstruction).
   const wallX = 12.4
   const wallBackZ = 38.92
-  block('#2d7d63', wallX, 1.45, wallBackZ, 3.2, 2.9, 0.24)
-  block('#1f4d43', wallX, 2.96, wallBackZ, 3.36, 0.16, 0.30)
-  for (const side of [-1, 1]) block('#1f4d43', wallX + side * 1.64, 1.45, wallBackZ, 0.16, 2.9, 0.30)
+  put([build.panel('#2d7d63', roundedRect(3.24, 2.94, 0.1, 4), 0, 1.47, 0, 0.24)], wallX, 0, wallBackZ)
+  put([items.bar('#1f4d43', [[-1.76, 0, 0, 0.17, 0.1], [1.76, 0, 0, 0.17, 0.1]], { sides: 14, square: 3, ends: 0.4 })], wallX, 2.98, wallBackZ)
+  for (const side of [-1, 1]) put([items.bar('#1f4d43', [[0, 0, 0, 0.13, 0.18], [0, 0.12, 0, 0.13, 0.18], [0, 0.18, 0, 0.09, 0.15], [0, 2.92, 0, 0.09, 0.15]], { sides: 14, square: 4, smooth: 1, ends: 0.05 })], wallX + side * 1.64, 0, wallBackZ)
   // Net-height white service stripe + target square on the practice wall + mini painted court pad.
   block('#f4f9ef', wallX, 1.55, wallBackZ - 0.13, 3.06, 0.055, 0.025)
   block('#ffe27a', wallX, 2.08, wallBackZ - 0.13, 0.72, 0.05, 0.025)
@@ -628,131 +696,48 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // 3-tone stepped hedges framing the court's plaza side (gap over the stone spine).
   for (const hedge of terrace.hedges) {
     const { x, z, hx, hz } = centre(hedge)
-    block('#2d522a', x, 0.20, z, hx * 2, 0.28, hz * 2)
-    block('#4c7a38', x, 0.38, z, hx * 1.9, 0.14, hz * 1.8)
-    block('#78a349', x, 0.50, z, hx * 1.7, 0.10, hz * 1.5)
+    put(club.hedge(hx * 2, 0.55, hz * 2), x, 0, z)
   }
 
-  const beamBlock = (hex: string, from: Vector3, to: Vector3, width: number) => {
-    const mesh = tint(geometry.blockBeam('terrace beam', from, to, width, solid), hex)
-    fillers.push(mesh)
-    return mesh
-  }
-
-  // Cube stone lanterns flanking the hedges (cores + glow pools come from lanternSpots).
+  // Stone lanterns flanking the hedges (cores + glow pools come from lanternSpots).
   const terraceLanternSpots: { x: number; z: number; y: number; post: boolean }[] = []
   for (const rect of terrace.lanterns) {
     const { x, z } = centre(rect)
-    block('#cdbb9c', x, 0.35, z, 0.5, 0.7, 0.5)
+    put(club.plinth(0.76, 0.27, '#cdbb9c'), x, 0, z)
     terraceLanternSpots.push({ x, z, y: 0.98, post: false })
   }
 
-  // Three voxel rackets leaning back ~15° against the hedge.
-  const racketFrames = ['#d9483b', '#2f9c95', '#2b3f6b']
-  racketFrames.forEach((hex, i) => {
-    const rx = 2.4 + (i - 1) * 0.45
-    const lean = Math.tan(Math.PI / 12)
-    beamBlock('#f4e7c8', vector(rx, 0.02, 32.98), vector(rx, 0.52, 32.98 + lean * 0.5), 0.05)
-    beamBlock(hex, vector(rx, 0.52, 32.98 + lean * 0.5), vector(rx, 0.78, 32.98 + lean * 0.76), 0.035)
-    const headZ = 32.98 + lean * 0.9
-    const frame = block(hex, rx, 0.94, headZ, 0.28, 0.38, 0.045)
-    frame.rotation.x = -Math.PI / 12
-    const strings = block('#f4e7c8', rx, 0.94, headZ, 0.18, 0.28, 0.052)
-    strings.rotation.x = -Math.PI / 12
-  })
-
-  // Chalkboard A-frame with a white voxel shuttlecock icon, facing the plaza (-z).
-  beamBlock('#6b4a32', vector(6.03, 0, 32.72), vector(6.03, 0.62, 32.94), 0.05)
-  beamBlock('#6b4a32', vector(6.47, 0, 32.72), vector(6.47, 0.62, 32.94), 0.05)
-  const board = block('#24453a', 6.25, 0.44, 32.87, 0.56, 0.52, 0.04, fillers, 'plain')
-  board.rotation.x = -0.18
-  const cork = block('#f6efe2', 6.25, 0.33, 32.82, 0.07, 0.07, 0.03)
-  cork.rotation.x = -0.18
-  const skirtA = block('#f6efe2', 6.25, 0.42, 32.83, 0.13, 0.05, 0.02)
-  skirtA.rotation.x = -0.18
-  const skirtB = block('#f6efe2', 6.25, 0.50, 32.84, 0.19, 0.05, 0.02)
-  skirtB.rotation.x = -0.18
-
-  // Striped-awning carts: wooden counter, 4 posts, 6-stripe sloped awning + scalloped valance, produce boxes.
-  for (const [cx, cz, canopy] of [[8.4, 35.2, '#d9483b'], [-9.0, 35.6, '#2f9c95']] as const) {
-    block('#9a6440', cx, 0.5, cz, 2.0, 1.0, 1.0)
-    block('#b77a4c', cx, 1.04, cz, 2.4, 0.08, 1.2)
-    for (const px of [-1.05, 1.05]) {
-      for (const pz of [-0.5, 0.5]) block('#6b4a32', cx + px, 1.15, cz + pz, 0.08, 2.3, 0.08)
-    }
-    const slope = Math.atan2(0.3, 1.5)
-    for (let i = 0; i < 6; i++) {
-      const stripe = block(i % 2 ? '#f6efe2' : canopy, cx - 1.3 + 0.2167 + i * 0.4333, 2.25, cz - 0.1, 0.44, 0.04, 1.55, fillers, 'plain')
-      stripe.rotation.x = slope
-      block(i % 2 ? canopy : '#f6efe2', cx - 1.3 + 0.2167 + i * 0.4333, 2.02, cz - 0.85, 0.36, 0.18, 0.04)
-    }
-    const produce = ['#f28c38', '#d9483b', '#8bc34a', '#ffd166']
-    produce.forEach((hex, i) => {
-      block(hex, cx - 0.72 + i * 0.42, 1.16, cz - 0.22 + (i % 2) * 0.34, 0.16, 0.16, 0.16)
-    })
-    block('#f6efe2', cx + 0.62, 1.18, cz + 0.2, 0.12, 0.2, 0.12)
-    // Hanging lantern + chain on the plaza-side front post of each cart.
-    const lx = cx - 1.05
-    const lz = cz - 0.5
-    block('#3d322c', lx, 2.30, lz, 0.035, 0.30, 0.035)
+  // Three rackets leaning back against the hedge.
+  for (const [i, hex] of ['#d9483b', '#2f9c95', '#2b3f6b'].entries()) {
+    put(club.racketOnEnd(hex).map(({ hex: tone, shape }) => ({ hex: tone, shape: placed(shape, 0, 0, 0, [Math.PI / 12, 0, 0]) })), 2.4 + (i - 1) * 0.45, 0.02, 32.98)
   }
+  put(club.chalkBoard(), 6.25, 0, 32.85)
 
-  // Wooden voxel stools in front of each cart on the plaza side.
+  // Two market carts with fruit, and stools for their guests.
+  for (const [cx, cz, canopy] of [[8.4, 35.2, '#d9483b'], [-9.0, 35.6, '#2f9c95']] as const) {
+    put(club.marketCart(canopy), cx, 0, cz)
+    // The lantern on the front post hangs by a chain.
+    put(club.chain(0.24), cx - 1.05, 2.18, cz - 0.62)
+  }
   for (const rect of terrace.stools) {
     const { x, z } = centre(rect)
-    block('#b77a4c', x, 0.51, z, 0.42, 0.08, 0.42)
-    for (const lx2 of [-0.15, 0.15]) {
-      for (const lz2 of [-0.15, 0.15]) block('#6b4a32', x + lx2, 0.235, z + lz2, 0.07, 0.47, 0.07)
-    }
+    put(items.stool(0.22, 0.55, '#6b4a32', '#b77a4c'), x, 0, z)
   }
-
-  // Juice-cup signboard on a post by the teal cart: glass, orange juice, red straw.
-  block('#6b4a32', -7.4, 0.55, 34.3, 0.07, 1.1, 0.07)
-  block('#f6efe2', -7.4, 1.28, 34.3, 0.5, 0.42, 0.05)
-  block('#e8f4f2', -7.4, 1.27, 34.265, 0.2, 0.26, 0.02)
-  block('#ff9a3c', -7.4, 1.22, 34.252, 0.16, 0.15, 0.015)
-  const juiceStraw = block('#d9483b', -7.34, 1.42, 34.26, 0.03, 0.16, 0.015)
-  juiceStraw.rotation.z = -0.3
-
+  put(club.juiceSign(), -7.4, 0, 34.3)
   // Hanging chain under the remaining coastal hero tree.
-  block('#3d322c', -12.35, 3.30, 29.77, 0.035, 0.5, 0.035)
+  put(club.chain(0.4), -12.35, 3.45, 29.77)
 
   // Dark-wood signboard on both faces of the badminton gate top crossbeam:
   // two voxel racket heads with string grids flanking a white voxel shuttlecock.
   // Own batch: the gate has no procedural fallback, so the sign only appears once the GLB is placed.
   const gateSignParts: Mesh[] = []
-  const signBlock = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, flutter = 0) => {
-    const mesh = tint(box('gate sign block', x, y, z, w, h, d, solid), hex, flutter ? 'plain' : undefined, flutter)
-    gateSignParts.push(mesh)
-    return mesh
-  }
-  const signBeam = (hex: string, from: Vector3, to: Vector3, width: number) => {
-    const mesh = tint(geometry.blockBeam('gate sign beam', from, to, width, solid), hex)
-    gateSignParts.push(mesh)
-    return mesh
-  }
-  for (const zFace of [26.22, 26.98]) {
-    const facing = zFace < 26.6 ? -1 : 1
-    signBlock('#4a3526', 0, 2.95, zFace, 2.4, 0.75, 0.08)
-    const zOut = zFace + facing * 0.055
-    for (const [rx, hex] of [[-0.72, '#d9483b'], [0.72, '#2f9c95']] as const) {
-      // stepped-box oval racket head tilted outward, with a short handle toward the board bottom
-      const head = signBlock(hex, rx, 3.02, zOut, 0.30, 0.36, 0.02)
-      head.rotation.z = -rx * 0.22
-      const headWide = signBlock(hex, rx, 3.02, zOut, 0.38, 0.24, 0.018)
-      headWide.rotation.z = -rx * 0.22
-      for (let gx = -1; gx <= 1; gx++) {
-        const v = signBlock('#f4e7c8', rx + gx * 0.07, 3.02, zOut + facing * 0.006, 0.015, 0.22, 0.02)
-        v.rotation.z = -rx * 0.22
-        const h = signBlock('#f4e7c8', rx, 3.02 + gx * 0.07, zOut + facing * 0.006, 0.22, 0.015, 0.02)
-        h.rotation.z = -rx * 0.22
-      }
-      signBeam('#f4e7c8', vector(rx + rx * 0.1, 2.78, zOut), vector(rx + rx * 0.16, 2.66, zOut), 0.035)
-    }
-    // white voxel shuttlecock in the middle: cork + stepped skirt
-    signBlock('#f6efe2', 0, 2.86, zOut, 0.09, 0.09, 0.02)
-    signBlock('#f6efe2', 0, 2.97, zOut, 0.16, 0.07, 0.02)
-    signBlock('#f6efe2', 0, 3.07, zOut, 0.24, 0.07, 0.02)
+  const signPut = (pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0) => put(pieces, x, y, z, yaw, gateSignParts)
+  for (const side of [-1, 1]) {
+    // A dark board in a round frame: two rackets that lean outward and a shuttle between them.
+    const leaning = (hex: string, x: number) => items.move(club.racketOnEnd(hex), 0, 0, 0, 0, 0.56).map((piece) => ({ hex: piece.hex, shape: placed(piece.shape, x, -0.33, 0.075, [0, 0, -x * 0.42]) }))
+    signPut([build.panel('#4a3526', roundedRect(2.4, 0.75, 0.16, 6), 0, 0, 0, 0.08),
+      items.bar('#6b4a32', [...roundedRect(2.4, 0.75, 0.16, 6), roundedRect(2.4, 0.75, 0.16, 6)[0]].map(([x, y]) => [x, y, 0.03, 0.028]), { sides: 8, ends: 0 }),
+      ...leaning('#d9483b', -0.6), ...leaning('#2f9c95', 0.6), ...items.move(club.shuttleBadge('#f6efe2', '#d9483b'), 0, 0.01, 0.07, 0, 0.66)], 0, 2.95, 26.6 + side * 0.38, side > 0 ? 0 : Math.PI)
   }
 
   // The two strings share the gate batch, so missing gate art never leaves floating flags.
@@ -761,24 +746,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     const { x, z } = centre(lamp)
     const side = Math.sign(x)
     const gateX = side * 1.25
-    signBlock('#67473b', gateX, 3.38, 26.6, 0.085, 0.85, 0.085)
-    signBlock('#67473b', x, 3.12, z, 0.085, 0.84, 0.085)
-    signBlock('#ffc04c', x, 3.56, z, 0.15, 0.13, 0.15)
-    let anchor = vector(gateX, 3.77, 26.6)
-    for (let i = 1; i <= 9; i++) {
-      const t = i / 9
-      const next = vector(gateX + (x - gateX) * t, 3.77 - 0.27 * t - 1.26 * t * (1 - t), 26.6 + (z - 26.6) * t)
-      signBeam('#67473b', anchor, next, 0.035)
-      // Leave the sightlines to the juice and stringing signs clear.
-      if (i >= 4 && i < 9) {
-        const mid = anchor.add(next).scaleInPlace(0.5)
-        for (let row = 0; row < 3; row++) {
-          const flag = signBlock(pennants[(i + side) % pennants.length], mid.x, mid.y - 0.045 - row * 0.1, mid.z,
-            0.32 - row * 0.1, 0.11, 0.045, (row + 0.5) / 2.5)
-          flag.rotation.y = -Math.atan2(next.z - anchor.z, next.x - anchor.x)
-        }
-      }
-      anchor = next
+    const mast = (h: number) => items.spun('#67473b', [[0, -h / 2], [0.055, -h / 2], [0.05, -h / 2 + 0.05], [0.036, h / 2 - 0.04], [0.05, h / 2], [0, h / 2 + 0.03]], 0, 0, 0, 12)
+    signPut([mast(0.85)], gateX, 3.38, 26.6)
+    signPut([mast(0.84), items.pebble('#ffc04c', 0, 0.46, 0, 0.15, 0.15, 0.15)], x, 3.12, z)
+    const at = (t: number) => vector(gateX + (x - gateX) * t, 3.77 - 0.27 * t - 1.26 * t * (1 - t), 26.6 + (z - 26.6) * t)
+    signPut([items.bar('#67473b', Array.from({ length: 19 }, (_, i) => { const p = at(i / 18); return [p.x, p.y, p.z, 0.018] }), { sides: 7, ends: 0 })], 0, 0, 0)
+    // Leave the sightlines to the juice and stringing signs clear.
+    for (let i = 3; i < 8; i++) {
+      const a = at((i + 0.1) / 9), b = at((i + 0.9) / 9)
+      signPut([{ hex: pennants[(i + 1 + side) % pennants.length], shape: scenes.sheetData((u, v) => { const k = 0.5 + (u - 0.5) * (1 - v * 0.94); return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - v * 0.34, a.z + (b.z - a.z) * k] }, 6, 6, 0.014) }], 0, 0, 0)
+      // The further below the string, the more it flutters.
+      const flag = gateSignParts[gateSignParts.length - 1], uv2 = flag.getVerticesData(VertexBuffer.UV2Kind)!, points = flag.getVerticesData(VertexBuffer.PositionKind)!, high = Math.max(a.y, b.y)
+      for (let k = 0; k < uv2.length / 2; k++) uv2[k * 2 + 1] = Math.max(0, high - points[k * 3 + 1]) / 0.36
+      flag.setVerticesData(VertexBuffer.UV2Kind, uv2)
     }
   }
 
@@ -817,13 +797,18 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   ]
   for (const spot of lanternSpots) {
     if (spot.post) {
-      block('#3d322c', spot.x, 1.32, spot.z, 0.18, 2.64, 0.18)
-      block('#56453c', spot.x, 2.66, spot.z, 0.42, 0.12, 0.42)
+      put(club.lanternPost(), spot.x, 0, spot.z)
     }
-    block('#27373d', spot.x, spot.y + 0.18, spot.z, 0.34, 0.08, 0.34)
-    block('#27373d', spot.x, spot.y - 0.18, spot.z, 0.34, 0.08, 0.34)
-    lanternCores.push(box('walkway lantern core', spot.x, spot.y, spot.z, 0.24, 0.28, 0.24, lanternMaterial))
+    put(club.lanternFrame(), spot.x, spot.y, spot.z)
+    lanternCores.push(geometry.shaped('walkway lantern core', spot.x, spot.y, spot.z, club.lampGlass('#ffd884', 0.135, 0.29)[0].shape, lanternMaterial))
   }
+  // The circus tent beside the concert stage. It is wider than one thing may be when things are told apart by touch,
+  // so it is a mesh of its own that brings its outline. Its bulbs go with the lanterns that glow at night.
+  const circus = standingTent()
+  const circusParts: Mesh[] = []
+  put(circus.pieces, circusTent.x, 0, circusTent.z, 0, circusParts)
+  put(circus.carpet, circusTent.x, 0, circusTent.z)
+  for (const bulb of circus.bulbs) lanternCores.push(geometry.shaped('circus bulb', circusTent.x, 0, circusTent.z, bulb, lanternMaterial))
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
   lanternMesh.name = 'walkway lantern cores'
   lanternMesh.material = lanternMaterial
@@ -835,15 +820,47 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // Seamless spherical sunset sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
   const skyDome = makeStadiumSky(scene, geometry)
+  skyDome.mesh.layerMask = skyDome.stars.layerMask = cityOnly
 
   let enabled = false
   let currentNight = 0
+  // Neon Circuit (phase 3): the race swaps the sunset dome for the variant's
+  // own painted sky; the dome stays opaque while it is shown.
+  let neonSkyVariant: CupRaceVariant | null = null
+  let neonSkyTexture: DynamicTexture | null = null
+  function setNeonSky(variant: CupRaceVariant | null) {
+    if (!variant) {
+      if (!neonSkyVariant) return
+      neonSkyVariant = null
+      neonSkyTexture?.dispose()
+      neonSkyTexture = null
+      skyDome.setSkyTexture(null)
+      skyDome.setNight(currentNight, enabled)
+      return
+    }
+    if (neonSkyVariant === variant) return
+    const tex = new DynamicTexture(`neon sky ${variant}`, { width: 32, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
+    tex.wrapU = Texture.WRAP_ADDRESSMODE
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE
+    paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, 32, 512, variant)
+    tex.update()
+    neonSkyTexture?.dispose()
+    neonSkyTexture = tex
+    neonSkyVariant = variant
+    skyDome.setSkyTexture(tex)
+    skyDome.setNight(0, enabled)
+  }
+  const [dayTint, nightHills, nightClouds] = ['#ffffff', '#4a5a8c', '#46548a'].map((hex) => Color3.FromHexString(hex))
+  const cloudMaterial = courtyard.sunsetClouds[0].material as ReturnType<typeof paint>
   function setLanternGlow(nightFactor: number) {
     currentNight = nightFactor
     const glowAmount = lanternGlowLevel(nightFactor)
     Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
     lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
-    skyDome.setNight(nightFactor, enabled)
+    skyDome.setNight(neonSkyVariant ? 0 : nightFactor, enabled)
+    // Clouds and far hills lose the sunset with the sky behind them.
+    Color3.LerpToRef(dayTint, nightHills, nightFactor, backdropMaterial.diffuseColor)
+    Color3.LerpToRef(dayTint, nightClouds, nightFactor, cloudMaterial.emissiveColor)
     sunGlowMat.alpha = oceanSunGlint.strength = Math.max(0, 1 - nightFactor * 1.45)
     if (glbLanternMeshes.length) boostLanternMaterials(glbLanternMeshes, nightFactor)
   }
@@ -882,18 +899,20 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     ],
   }
   const festivalModels = [
-    { name: 'gate', x: -18, y: 0, z: festivalZ, url: new URL('./assets/festival/gate.glb', import.meta.url).href, fallback: merge(festivalGate, solid) },
-    { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
-    { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
-    { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
+    { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/soft/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
+    { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/soft/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
+    { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/soft/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
   ].map(piece => {
     piece.fallback.name = `festival ${piece.name} fallback`
+    piece.fallback.unfreezeWorldMatrix()
+    piece.fallback.parent = dockDetails
+    piece.fallback.freezeWorldMatrix()
     return { ...piece, model: null as TransformNode | null }
   })
 
   dressCoast(
-    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, fillers, 'plain'),
-    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw),
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw, lamps),
   )
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
@@ -904,30 +923,40 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     part.setVerticesData(VertexBuffer.UV2Kind, uv)
   }
   const raceTrim = merge(city.raceTrim, solid)
-  const fillersMerged = merge(fillers, solid)
+  // Lamp heads, lit windows and signs belong to the posts and houses they sit on.
+  const things = groupBlocks(blockBounds([...fillers, ...lamps, ...city.windows, ...city.signs, ...courtyard.villageWindows]),
+    undefined, cityEnterables.map(({ outer }) => outer))
+  const boardingFloor = merge(boardingFloorParts, solid)
+  boardingFloor.name = 'ship boarding floor'
+  boardingFloor.receiveShadows = true
+  const fillersMerged = cutIntoCells(merge(fillers, solid))
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
     (hex, x, y, z, w, h, d, pat) => block(hex, x, y, z, w, h, d, reef, pat),
+    (pieces, x, y, z) => put(pieces, x, y, z, 0, reef),
     seaY,
   )
   // A warm daytime beacon between the red bands, below the elevated deck.
-  block('#ffdf82', beacon.x, beacon.y, beacon.z, beacon.width, beacon.height, beacon.width, lamps, 'plain')
+  put([items.spun('#ffdf82', [[0, 0], [0.86, 0], [0.96, 0.12], [0.96, 0.88], [0.86, 1], [0, 1]].map(([r, y]) => [r * beacon.width / 1.92, y * beacon.height] as const))], beacon.x, beacon.y - beacon.height / 2, beacon.z, 0, lamps)
   const lampsMerged = merge(lamps, glow)
   const lighthouse = merge(reef, solid)
   lighthouse.name = 'festival headland lighthouse'
   const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.winMat)
   const cityWindowsMerged = merge(city.windows, glow)
+  const circusMesh = merge(circusParts, solid)
+  circusMesh.name = 'circus tent'
   const cloudMeshes = [
     merge(courtyard.sunsetClouds, courtyard.sunsetClouds[0].material),
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
-    raceTrim, fillersMerged, lampsMerged, gateSignMesh,
+    skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
+    raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
+  thinAfar(scene, city.extra.filter((mesh): mesh is Mesh => mesh instanceof Mesh && /^(resident|elder) part$/.test(mesh.name)))
   // Clouds drift together and appear in the ocean reflection.
   const summitCloudRoot = new TransformNode('summit cloud drift', scene)
   for (const cloud of courtyard.summitCloud) cloud.parent = summitCloudRoot
@@ -941,6 +970,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
+  // The halo keeps its width on the screen however sharply the scene is drawn.
+  const haloWidth = () => { glowLayer.blurKernelSize = 40 / Math.min(1, scene.getEngine().getHardwareScalingLevel()) }
+  haloWidth()
+  const halo = scene.getEngine().onResizeObservable.add(haloWidth)
+  scene.onDisposeObservable.addOnce(() => { scene.getEngine().onResizeObservable.remove(halo) })
   glowLayer.intensity = 0.38
   for (const mesh of [lanternMesh, sunMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged]) {
     glowLayer.addIncludedOnlyMesh(mesh)
@@ -959,7 +993,13 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   addGlow(raceTrim, 0.11)
   for (const light of city.raceLights) addGlow(light, 0.65)
-  for (const coin of city.coinMeshes) addGlow(coin, 0.55)
+  for (const coin of city.coinMeshes) addGlow(coin, neonTrack ? 0.42 : 0.55)
+  // The lazily built Neon Circuit trial layer registers its emissive skin,
+  // chevrons and wheel rings with the same selective glow layer.
+  city.setGlowHook(addGlow, (mesh) => {
+    glowLayer.removeIncludedOnlyMesh(mesh)
+    glowFactors.delete(mesh)
+  })
   const glowWhite = Color3.White()
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
     const factor = glowFactors.get(mesh) ?? 1
@@ -974,6 +1014,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }
     result.set(emissive.r * factor, emissive.g * factor, emissive.b * factor, 1)
   }
+  dimGlow(scene, glowLayer, [lanternMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged],
+    (mesh, result) => glowLayer.customEmissiveColorSelector(mesh, mesh.subMeshes[0], mesh.material!, result))
 
   const lite: Mesh[] = []
 
@@ -986,31 +1028,25 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     mesh.isPickable = false
     return mesh
   }
-  const vBox = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-    box('voxel foliage', x, y, z, w, h, d, solid)
+  // One mesh of real shapes; `flutter` marks the parts the wind or a wing beat moves.
+  const pieced = (name: string, still: readonly Piece[], moving: readonly Piece[] = [], flutter = 0) => {
+    const parts = [geometry.item(name, still, 0, 0, 0, solid)]
+    if (moving.length) {
+      const mesh = geometry.item(name, moving, 0, 0, 0, solid)
+      const uv2 = mesh.getVerticesData(VertexBuffer.UV2Kind)!
+      for (let i = 1; i < uv2.length; i += 2) uv2[i] = flutter
+      mesh.setVerticesData(VertexBuffer.UV2Kind, uv2)
+      parts.push(mesh)
+    }
+    const mesh = parts.length > 1 ? Mesh.MergeMeshes(parts, true)! : parts[0]
+    mesh.name = name
+    mesh.isPickable = false
+    return mesh
+  }
   const shapes = {
-    round: shape('round tree', [
-      [vBox(0, 1.25, 0, 0.36, 2.5, 0.36), '#6b4531', 'log'],
-      [vBox(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
-      [vBox(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
-      [vBox(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
-      [vBox(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
-    ]),
-    conifer: shape('conifer', [
-      [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#4f3526', 'log'],
-      [vBox(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
-      [vBox(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
-      [vBox(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
-      [vBox(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
-      [vBox(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
-    ]),
-    slender: shape('slender tree', [
-      [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#4f3526', 'log'],
-      [vBox(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
-      [vBox(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
-      [vBox(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
-      [vBox(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
-    ]),
+    round: pieced('round tree', scenes.roundTree()),
+    conifer: pieced('conifer', scenes.conifer()),
+    slender: pieced('slender tree', scenes.slenderTree()),
   }
   const place = (mesh: Mesh, items: { x: number; y?: number; z: number; scale: number[]; turn?: number }[], ground = false) => {
     const data = new Float32Array(items.length * 16)
@@ -1029,17 +1065,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       x: tree.x, z: tree.z, scale: [tree.size, tree.size * (0.92 + (i % 3) * 0.06), tree.size], turn: i * 1.7 }))
     rendered.push(place(shapes[kind], trees))
   }
-  const flowerPart = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-    box('garden plant', x, y, z, w, h, d, solid)
   const blooms = ['#fff1bd', '#f6a089', '#c6a4e6']
   const flowerMeshes: Mesh[] = []
   for (const [color, hex] of blooms.entries()) {
-    const flowers = shape('flower clump', [
-      [flowerPart(0, 0.035, 0, 0.51, 0.13, 0.36), '#657f45'],
-      [flowerPart(0.10, 0.08, 0, 0.29, 0.15, 0.26), '#91a94f'],
-      [flowerPart(-0.06, 0.185, 0, 0.29, 0.1, 0.101), hex],
-      [flowerPart(-0.06, 0.185, 0, 0.101, 0.1, 0.28), hex],
-      [flowerPart(-0.06, 0.235, 0, 0.091, 0.057, 0.091), '#e5a341'],
+    const flowers = pieced('flower clump', [
+      ...[[0, 0.05, 0, 0.5, 0.17, 0.38], [0.12, 0.09, 0.05, 0.3, 0.18, 0.27], [-0.14, 0.08, -0.05, 0.26, 0.17, 0.25]].map(([x, y, z, w, h, d], i) => items.pebble(i ? '#91a94f' : '#657f45', x, y, z, w, h, d, [0, i, 0], 9)),
+      ...scenes.flower(hex, 0.2, '#e5a341', -0.06, 0.02, 2), ...scenes.flower(hex, 0.16, '#e5a341', 0.13, -0.07, 1.6), ...scenes.flower(hex, 0.15, '#e5a341', 0.05, 0.13, 1.5),
     ])
     const clumps = scenery.flowerBeds.flatMap((bed, index) => {
       const { x, z, hx, hz } = centre(bed)
@@ -1057,11 +1088,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
 
   // Small tufts outside the planters, independent of the loaded flower models.
-  const sedge = shape('plaza border sedge', [
-    [vBox(0, 0.09, 0, 0.09, 0.18, 0.09), '#94b94e', 'plain'],
-    [vBox(-0.09, 0.055, 0.04, 0.1, 0.11, 0.09), '#58873c', 'plain'],
-    [vBox(0.08, 0.065, -0.03, 0.08, 0.13, 0.08), '#c6cf63', 'plain'],
-  ])
+  const sedge = pieced('plaza border sedge', scenes.tuft())
   const tufts = scenery.flowerBeds.flatMap((bed, i) => {
     const { x, z, hx, hz } = centre(bed)
     return Array.from({ length: 10 }, (_, j) => {
@@ -1074,6 +1101,47 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     })
   })
   lite.push(place(sedge, tufts))
+
+  // Tall grass on the two lawns, clear of everything that stands there and of the street.
+  const grass = new Mesh('lawn grass', scene)
+  {
+    let seed = 73129
+    const next = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
+    const taken = [...scenery.benches, ...scenery.chairs, ...scenery.flowerBeds, ...scenery.planters, ...scenery.lamps, ...scenery.shelterPosts, scenery.bike, clubLink]
+    const at: number[] = []
+    const up: number[] = []
+    const tint: number[] = []
+    const order: number[] = []
+    for (let i = 0; i < 9000; i++) {
+      const x = (i % 2 ? 1 : -1) * (3.3 + next() * 12)
+      const z = 25.15 + next() * 6.7
+      if (taken.some((r) => x > r.x0 - 0.22 && x < r.x1 + 0.22 && z > r.z0 - 0.22 && z < r.z1 + 0.22)) continue
+      const turn = next() * Math.PI
+      const height = 0.16 + next() * 0.24
+      const width = 0.03 + next() * 0.028
+      const first = at.length / 3
+      at.push(x - Math.cos(turn) * width, 0, z - Math.sin(turn) * width, x + Math.cos(turn) * width, 0, z + Math.sin(turn) * width,
+        x + (next() - 0.5) * 0.14, height, z + (next() - 0.5) * 0.14)
+      const light = 0.75 + next() * 0.35
+      for (const v of [0.5, 0.5, 1.15]) {
+        up.push(0, 1, 0)
+        tint.push(0.3 * v * light, 0.46 * v * light * (v > 1 ? 1 : 0.8), 0.13 * v * light, 1)
+      }
+      order.push(first, first + 1, first + 2)
+    }
+    grass.setVerticesData(VertexBuffer.PositionKind, at)
+    grass.setVerticesData(VertexBuffer.NormalKind, up)
+    grass.setVerticesData(VertexBuffer.ColorKind, tint)
+    grass.setIndices(order)
+    grass.material = flatTone(scene, 'lawn grass', { linear: true, sway: 1 })
+    grass.material.backFaceCulling = false
+    grass.hasVertexAlpha = false
+    grass.position.y = 0.02
+    grass.isPickable = false
+    grass.receiveShadows = true
+    grass.freezeWorldMatrix()
+    adoptThings(scene, [grass], new Float32Array(0))
+  }
 
   function radial(name: string, rgb: string, alpha: number) {
     const texture = new DynamicTexture(name, { width: 64, height: 64 }, scene, true)
@@ -1150,18 +1218,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     ...lanternSpots.map(({ x, y, z }) => ({ x, z, y: 0.018, scale: [y, 1, y] })),
     ...scenery.flowerBeds.flatMap(bed => [bed.x0 + 0.16, bed.x1 - 0.16].map(x =>
       ({ x, z: bed.z1 - 0.16, y: 0.018, scale: [1.12, 1, 1.12] }))),
-    ...[-30.95, -25.08].flatMap(x => [25.2, 35.2].map(z => ({ x, z, y: 0.07, scale: [2, 1, 2] }))),
+    ...wharfLamps.map(({ x, z }) => ({ x, z, y: 0.07, scale: [2, 1, 2] })),
     { x: -1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
     { x: 1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
   ]
-  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,170,60', 0.5), true), lanternGlowSpots))
+  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,170,60', 0.3), true), lanternGlowSpots))
 
-  // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
-  const butterflyMesh = shape('walkway voxel butterflies', [
-    [vBox(0, 0, 0, 0.04, 0.03, 0.11), '#2a2a30'],
-    [vBox(-0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a', 'plain', -2],
-    [vBox(0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a', 'plain', -2],
-  ])
+  // Small butterflies fluttering around the flower beds — 1 draw call via thinInstances.
+  const butterflyMesh = pieced('walkway butterflies', scenes.butterflyBody(), scenes.butterflyWings(), -2)
   const butterflyAnchors = scenery.flowerBeds.flatMap((bed, idx) => {
     const { x, z } = centre(bed)
     return idx < 2 ? [{ x, z, seed: idx * 2 }, { x: x + 0.35, z: z - 0.3, seed: idx * 2 + 1 }] : [{ x, z, seed: idx + 3 }]
@@ -1195,27 +1259,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   updateButterflies(0)
   lite.push(butterflyMesh)
 
-  // 3 detailed stepped voxel sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
-  const sailboatMesh = shape('walkway voxel sailboats', [
-    // Stepped hull (keel, body, bow prow, cream gunwale)
-    [vBox(0, 0.16, 0, 2.6, 0.32, 0.96), '#5e3322'],
-    [vBox(0, 0.44, 0, 3.3, 0.36, 1.28), '#a35836'],
-    [vBox(1.82, 0.52, 0, 0.55, 0.28, 0.76), '#a35836'],
-    [vBox(0, 0.68, 0, 3.1, 0.12, 1.14), '#f0cfa0'],
-    // Mast + boom + tiny stern lantern
-    [vBox(-0.1, 2.25, 0, 0.18, 3.1, 0.18), '#4a2f22'],
-    [vBox(0.55, 1.15, 0, 1.55, 0.12, 0.12), '#6b4430'],
-    [vBox(-1.35, 0.92, 0, 0.18, 0.22, 0.18), '#ffca5c'],
-    // Multi-stepped voxel mainsail
-    [vBox(0.52, 1.48, 0, 1.45, 0.56, 0.14), '#fff5e1'],
-    [vBox(0.36, 2.04, 0, 1.12, 0.56, 0.14), '#ffe9c4'],
-    [vBox(0.22, 2.58, 0, 0.78, 0.54, 0.14), '#ffdcb0'],
-    [vBox(0.10, 3.06, 0, 0.44, 0.44, 0.14), '#fff5e1'],
-    // Front jib sail + pennant
-    [vBox(-0.56, 1.72, 0, 0.74, 1.12, 0.12), '#fff0d4'],
-    [vBox(-0.36, 2.48, 0, 0.38, 0.56, 0.12), '#ffe6bf'],
-    [vBox(-0.42, 3.68, 0, 0.62, 0.24, 0.10), '#e0584d'],
-  ])
+  // Three sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
+  const sailboatMesh = pieced('walkway sailboats', scenes.sailboat())
   const boatRoutes = [
     { z: 66, baseX: -20, speed: 0.45, scale: 1.25 },
     { z: 78, baseX: 10, speed: -0.36, scale: 1.4 },
@@ -1261,32 +1306,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     lite.push(mesh)
     return { mesh, anchors, data }
   }
-  const buoys = driftBatch(shape('harbour channel markers', [
-    [vBox(0, 0, 0, 0.66, 0.36, 0.66), '#293d50', 'plain'],
-    [vBox(0, 0.25, 0, 0.54, 0.24, 0.54), '#fa523b', 'plain'],
-    [vBox(0, 0.46, 0, 0.38, 0.19, 0.38), '#fff5cd', 'plain'],
-    [vBox(0, 0.67, 0, 0.28, 0.24, 0.28), '#fa523b', 'plain'],
-    [vBox(0, 0.92, 0, 0.09, 0.30, 0.09), '#384858', 'plain'],
-    [vBox(0, 1.1, 0, 0.19, 0.14, 0.19), '#ffcb56', 'plain'],
-  ]), [{ x: -36, z: 26 }, { x: -40, z: 34 }, { x: -48, z: 29 }, { x: 42, z: 23 }, { x: 44, z: 36 }])
-  const petals = driftBatch(shape('windblown petals', [
-    [vBox(0, 0, 0, 0.13, 0.035, 0.085), '#ffc153', 'plain'],
-    [vBox(0.07, 0.02, 0, 0.065, 0.03, 0.05), '#ef8241', 'plain'],
-  ]), [...scenery.trees.slice(0, 5), ...scenery.flowerBeds.flatMap(bed => [
+  const buoys = driftBatch(pieced('harbour channel markers', scenes.buoy()), [{ x: -36, z: 26 }, { x: -40, z: 34 }, { x: -48, z: 29 }, { x: 42, z: 23 }, { x: 44, z: 36 }])
+  const petals = driftBatch(pieced('windblown petals', scenes.petal()), [...scenery.trees.slice(0, 5), ...scenery.flowerBeds.flatMap(bed => [
     { x: bed.x0 - 0.6, z: bed.z0 }, { x: bed.x0, z: bed.z1 },
   ])])
   stepSeaBreeze(0, seaY, buoys, petals)
 
   // Both flocks share one wing rig and one dynamic instance buffer.
-  const birdMesh = shape('walkway voxel birds', [
-    [vBox(0, 0, 0, 0.18, 0.15, 0.46), '#f7fafc'],
-    [vBox(0, 0.08, -0.19, 0.16, 0.15, 0.17), '#fff5dd'],
-    [vBox(-0.69, 0.10, 0.045, 0.2, 0.065, 0.14), '#39405a', 'plain', -1],
-    [vBox(0.69, 0.10, 0.045, 0.2, 0.065, 0.14), '#39405a', 'plain', -1],
-    [vBox(-0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5', 'plain', -1],
-    [vBox(0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5', 'plain', -1],
-    [vBox(0, 0.06, -0.3, 0.08, 0.06, 0.10), '#f2a649'],
-  ])
+  const birdMesh = pieced('walkway birds', scenes.flyingGull(), scenes.gullWings(), -1)
   const birdMatrices = new Float32Array(8 * 16)
   birdMesh.alwaysSelectAsActiveMesh = true
   birdMesh.thinInstanceSetBuffer('matrix', birdMatrices, 16, false)
@@ -1305,6 +1332,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     const duck = makeDuck(scene, geometry, root, colors, index + 1)
     return { root, duck, path }
   })
+  const folk = makeFolkStage(scene, geometry, { ...city.kept, ...Object.fromEntries(visitorNodes.map(({ root }, i) => [`vit-${i + 1}`, root])) }, folkEvents)
+  const park = makeParkStage(scene, geometry, parkPlan, parkEvents)
   const pose = visitorStateAt(0, visitors[0], 0)
   let lastVisitorFrame = 0
   function animateVisitors(now: number, moving = true) {
@@ -1346,19 +1375,30 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunsetKey.orthoBottom = -24
   sunsetKey.shadowMinZ = 1
   sunsetKey.shadowMaxZ = 130
+  const stillShadows = keepStillShadows(scene, shadowGen)
+  const addMover = (mesh: AbstractMesh) => {
+    shadowGen.addShadowCaster(mesh, false)
+    stillShadows.moves(mesh)
+  }
   for (const racer of city.racers) {
     for (const mesh of racer.getChildMeshes()) {
-      if (mesh.name !== "racer shadow" && mesh.name !== "racer player ring") shadowGen.addShadowCaster(mesh, false)
+      if (mesh.name !== "racer shadow" && mesh.name !== "racer player ring") addMover(mesh)
     }
   }
   shadowGen.addShadowCaster(fillersMerged, false)
+  shadowGen.addShadowCaster(circusMesh, false)
   shadowGen.addShadowCaster(shapes.round, false)
   shadowGen.addShadowCaster(shapes.conifer, false)
   shadowGen.addShadowCaster(shapes.slender, false)
   shadowGen.addShadowCaster(gateSignMesh, false)
-  for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) shadowGen.addShadowCaster(mesh, false)
+  for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) addMover(mesh)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
+  circusMesh.receiveShadows = true
+  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
+  adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
+  for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
+  for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)
 
   // Mirror the scenery. The water material handles the sun glint at every quality level.
@@ -1403,7 +1443,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   let craneUnlocked = false
   function showFestival() {
     dockDetails.setEnabled(enabled)
-    fallbackRod.setEnabled(!festivalModels[1].model)
+    fallbackRod.setEnabled(!festivalModels[0].model)
     for (const piece of festivalModels) {
       const visible = enabled && (piece.name !== 'crane' || craneUnlocked)
       piece.fallback.setEnabled(visible && !piece.model)
@@ -1427,6 +1467,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
           return
         }
         const model = new TransformNode(`festival ${piece.name}`, scene)
+        model.parent = dockDetails
         model.position.set(piece.x, piece.y, piece.z)
         asset.addAllToScene()
         for (const root of asset.rootNodes) root.parent = model
@@ -1479,7 +1520,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     oceanMat.reflectionTexture = fxState.reflections && enabled ? oceanMirror : null
     for (const mesh of rendered) mesh.setEnabled(enabled)
     city.raceRoot.setEnabled(enabled)
-    skyDome.setNight(currentNight, enabled)
+    skyDome.setNight(neonSkyVariant ? 0 : currentNight, enabled)
     gateSignMesh.setEnabled(enabled && hasGate)
     showFestival()
     entryFallback.setEnabled(enabled)
@@ -1489,8 +1530,15 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     for (const { root } of visitorNodes) root.setEnabled(enabled)
+    folk.setEnabled(enabled)
+    park.setEnabled(enabled)
+    concert.setEnabled(enabled)
+    concert.setLite(reduced)
+    casilo.setEnabled(enabled)
+    casilo.setLite(reduced)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
+    grass.setEnabled(enabled && fxState.bloom)
     blobShadowMesh.setEnabled(enabled)
     // Tight ambient contact remains under the longer sunset shadows.
     blobShadowMesh.visibility = shadowsOn ? 0.52 : 1
@@ -1509,7 +1557,30 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }
   }
   apply()
+  // Far in the west the sky would run into the safari island, so it goes along with
+  // the walker (`share` 1) instead of standing over the club (0).
+  let skyAt = 0
+  let skyX = 0
+  let skyZ = 0
+  function followSky(x: number, z: number, share: number, hidden: boolean) {
+    skyDome.mesh.setEnabled(enabled && !hidden)
+    sunMesh.setEnabled(enabled && !hidden)
+    if (!share && !skyAt) return
+    if (share === skyAt && Math.hypot(x - skyX, z - skyZ) < 0.01) return
+    skyAt = share
+    skyX = x
+    skyZ = z
+    for (const mesh of [skyDome.mesh, skyDome.stars]) {
+      mesh.unfreezeWorldMatrix()
+      mesh.position.set(x * share, 0, z * share)
+      if (mesh === skyDome.mesh) mesh.scaling.setAll(1 + 0.75 * share)
+      mesh.freezeWorldMatrix()
+    }
+  }
+
   return {
+    followSky,
+    oceanMat,
     get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
@@ -1518,6 +1589,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     phoCarry: city.phoCarry,
     showPhoShift: city.showPhoShift,
     setPhoRoomActive: city.setPhoRoomActive,
+    setNeonSky,
     startRace: city.startRace,
     quitRace: city.quitRace,
     setRacePaused: city.setRacePaused,
@@ -1536,7 +1608,13 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     setRaceFxEnabled: city.setRaceFxEnabled,
     clearRaceFx: city.clearRaceFx,
     stepRaceFxIdle: city.stepRaceFxIdle,
+    setCityNeon: city.setCityNeon,
+    stepCityNeon: city.stepCityNeon,
     setUnderwaterQuality: city.setUnderwaterQuality,
+    cemetery: city.cemetery,
+    gate, gateThings,
+    folk,
+    park,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
@@ -1582,8 +1660,23 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         if (!scene.isDisposed) relight()
       }
     },
+    animateConcert(now: number, x: number, z: number, still: boolean) {
+      return concert.update(now, x, z, still)
+    },
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concert.setShowMode(mode)
+    },
+    animateCemetery(now: number, x: number, z: number, still: boolean) {
+      return city.animateCemetery(now, x, z, still)
+    },
+    liftCemetery() {
+      city.liftCemetery()
+    },
+    rebaseCemeteryFog() {
+      city.rebaseCemeteryFog()
+    },
     animateFestival(now: number, x: number, z: number, still: boolean) {
-      const visible = x < -14 && z > 25 && z < 36
+      const visible = Math.abs(x - dockOrigin.x) < 32 && Math.abs(z - dockOrigin.z) < 30
       if (!visible && !dockActive) return false
       if (visible && dockActive && now - previousDockFrame < 33) return false
       if (dockReaction && now > reactAt + 2750) dockReaction = 0
@@ -1593,7 +1686,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       previousDockFrame = now
       previousDockReaction = reaction
       previousDockStill = still
-      animateFestivalDock(dockMotion, now, still, visible, x, z, reaction, now - reactAt, craneUnlocked)
+      animateFestivalDock(dockMotion, now, still, visible, toDockX(x), toDockZ(z), reaction, now - reactAt, craneUnlocked)
       dockDuck.walk(now * 0.0014, !still && visible, 0, now * 0.001, !still && visible)
       return visible
     },
@@ -1613,7 +1706,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       apply()
     },
     addShadowCaster(node: TransformNode) {
-      for (const mesh of node.getChildMeshes()) shadowGen.addShadowCaster(mesh, false)
+      for (const mesh of node.getChildMeshes()) addMover(mesh)
     },
   }
 }

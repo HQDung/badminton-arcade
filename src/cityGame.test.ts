@@ -12,6 +12,8 @@ import {
   questRewardXu,
   questSteps,
   resetQuestIfNewDay,
+  restoreQuest,
+  serializeQuest,
   spend,
   buyItem,
   groceryItems,
@@ -19,15 +21,7 @@ import {
   npcLine,
   questChipText,
   randomWish,
-  fishZone,
-  fishRingProgress,
   walletDelta,
-  marketItems,
-  foodItems,
-  smashTap,
-  harvestAllowed,
-  beatTap,
-  beatFinished,
   claimStampReward,
   collectStamp,
   hasStamp,
@@ -97,6 +91,22 @@ describe('quest chain', () => {
     expect(new Set(questSteps.map((step) => step.id)).size).toBe(questSteps.length)
   })
 
+  it('carries a save from the longer first chain over without skipping or sticking', () => {
+    const day = '2026-12-10'
+    const old = ['bread', 'deliver', 'kite', 'harvest', 'stage', 'market', 'sport', 'race']
+    old.forEach((id, step) => {
+      const restored = restoreQuest(JSON.stringify({ step, done: false, day }), day)
+      const next = old.slice(step).find((later) => questSteps.some((kept) => kept.id === later))
+      expect(currentQuestStep(restored), id).toBe(next)
+    })
+    expect(restoreQuest(JSON.stringify({ step: 8, done: true, day }), day)).toEqual({ step: questSteps.length, done: true, day })
+    for (let step = 0; step <= questSteps.length; step++) {
+      const state = { step, done: step === questSteps.length, day }
+      expect(restoreQuest(serializeQuest(state), day)).toEqual(state)
+    }
+    expect(restoreQuest(JSON.stringify({ step: 7, done: false, day: '2026-12-09' }), day)).toEqual(newQuest(day))
+  })
+
   it('resets on a new day', () => {
     const quest = { step: 3, done: false, day: '2026-12-09' }
     expect(resetQuestIfNewDay(quest, '2026-12-09')).toBe(quest)
@@ -122,51 +132,10 @@ describe('people and flavour', () => {
 
   it('shows the current quest step as a chip', () => {
     expect(questChipText(newQuest('2026-12-10'))).toBe(copyFor.en.city.quests.bread)
-    expect(questChipText(newQuest('2026-12-10'), copyFor.vi)).toContain('phố ẩm thực')
+    expect(questChipText(newQuest('2026-12-10'), copyFor.vi)).toContain('tạp hoá')
     const done = { step: questSteps.length, done: true, day: '2026-12-10' }
     expect(questChipText(done)).toBe(copyFor.en.city.questDone)
     expect(questChipText(done, copyFor.vi)).toContain('Đã xong')
-  })
-})
-
-describe('timing ring', () => {
-  it('clamps ring progress', () => {
-    expect(fishRingProgress(-10)).toBe(0)
-    expect(fishRingProgress(800, 1600)).toBe(0.5)
-    expect(fishRingProgress(99999, 1600)).toBe(1)
-  })
-})
-
-describe('sports and harvest', () => {
-  it('smashes only inside the timing zone', () => {
-    expect(smashTap(0.2).hit).toBe(false)
-    expect(smashTap(0.65).hit).toBe(true)
-    expect(smashTap(0.65, 1).line).not.toBe(smashTap(0.9).line)
-  })
-
-  it('rate-limits harvesting', () => {
-    expect(harvestAllowed(1000, 2000)).toBe(false)
-    expect(harvestAllowed(1000, 6000)).toBe(true)
-  })
-
-  it('scores stage beats and caps the reward at 8 Xu', () => {
-    expect(beatTap(0.1, 0).hit).toBe(false)
-    expect(beatTap(0.65, 0)).toMatchObject({ hit: true, reward: 1 })
-    expect(beatTap(0.65, 8).reward).toBe(0)
-    expect(beatFinished(6)).toEqual({ total: 6, text: '6/8 beats' })
-    expect(beatFinished(6, copyFor.vi)).toEqual({ total: 6, text: '6/8 nhịp' })
-    expect(beatFinished(12).total).toBe(8)
-  })
-})
-
-describe('market and food items', () => {
-  it('keeps prices in range and ids unique across both lists', () => {
-    const all = [...marketItems, ...foodItems]
-    for (const item of all) {
-      expect(item.price).toBeGreaterThanOrEqual(5)
-      expect(item.price).toBeLessThanOrEqual(12)
-    }
-    expect(new Set(all.map((item) => item.id)).size).toBe(all.length)
   })
 })
 
@@ -204,9 +173,9 @@ describe('Xu wallet ledger', () => {
 })
 
 describe('Sổ Bình Minh stamp book', () => {
-  it('has eight fixed stamps and stable storage keys', () => {
-    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'])
-    expect(new Set(stampIds).size).toBe(8)
+  it('has seven fixed stamps and stable storage keys', () => {
+    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'kite', 'fish', 'wish'])
+    expect(new Set(stampIds).size).toBe(7)
     expect(stampsStorageKey).toBe('badminton-arcade.stamps')
     expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
     expect(readOnboardStep(null)).toBe('welcome')

@@ -1,7 +1,6 @@
-import { fishingStore, webStorage } from './fishingSave'
+import { fishingStore, recordsEvent, webStorage } from './games/sunset-catch'
 import { buildAquarium } from './aquarium'
 import { makeGeometry } from './geometry'
-import { recordsEvent } from './fishing'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -101,7 +100,12 @@ it('stocks each aquarium species once, animates it and cleans up the listener', 
   await fishingStore.init(webStorage)
   try {
     const scene = dock.duck.getScene()
-    dock.swimmers = buildAquarium(dock.duck, makeGeometry(scene), mesh => mesh)
+    dock.swimmers = buildAquarium(dock.duck, makeGeometry(scene), (mesh) => {
+      // The walkway's own tint gives every block its colour and pattern corners, as items have.
+      mesh.setVerticesData('color', new Float32Array(mesh.getTotalVertices() * 4))
+      mesh.setVerticesData('uv2', new Float32Array(mesh.getTotalVertices() * 2))
+      return mesh
+    })
     expect(dock.swimmers).toHaveLength(1)
     events.dispatchEvent(new CustomEvent(recordsEvent, { detail: { minnow: 14, gold: 32 } }))
     expect(dock.swimmers).toHaveLength(2)

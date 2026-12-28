@@ -1,0 +1,35 @@
+# Cemetery spirit "chuong": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Same layout as src/cemeterySpiritParts.ts. Material names are "<moving group> <colour>";
+# each moving group is set apart along x (2.5 m) so no surface is lost.
+body_robe_0 = box(0.3,0.34,0.4,at=(-0.26,0,0.2)) | bevel(all, 0.06)
+body_robe_1 = box(0.3,0.34,0.4,at=(0.26,0,0.2)) | bevel(all, 0.06)
+body_robe_2 = box(0.92,0.6,0.5,at=(0,0,0.62)) | bevel(all, 0.12)
+body_robe_3 = box(1.3,0.62,0.38,at=(0,0.04,1.02)) | bevel(all, 0.114)
+body_robe = body_robe_0 | add(body_robe_1) | add(body_robe_2) | add(body_robe_3)
+  | mat("body robe", color=(0.478,0.322,0.212), metallic=0, roughness=0.9)
+body_trim_0 = box(0.96,0.64,0.1,at=(0,0,0.42)) | bevel(all, 0.03)
+body_trim = body_trim_0
+  | mat("body trim", color=(0.761,0.604,0.322), metallic=0, roughness=0.9)
+arms_robe_0 = box(0.28,0.3,0.62,at=(1.74,-0.06,0.76)) | bevel(all, 0.06)
+arms_robe_1 = box(0.28,0.3,0.62,at=(3.26,-0.06,0.76)) | bevel(all, 0.06)
+arms_robe = arms_robe_0 | add(arms_robe_1)
+  | mat("arms robe", color=(0.478,0.322,0.212), metallic=0, roughness=0.9)
+arms_skin_0 = box(0.26,0.28,0.24,at=(1.74,-0.14,0.36)) | bevel(all, 0.06)
+arms_skin_1 = box(0.26,0.28,0.24,at=(3.26,-0.14,0.36)) | bevel(all, 0.06)
+arms_skin = arms_skin_0 | add(arms_skin_1)
+  | mat("arms skin", color=(0.624,0.678,0.667), metallic=0, roughness=0.9)
+arms_wood_0 = box(1.9,0.2,0.2,at=(2.5,-0.42,0.38)) | bevel(all, 0.06)
+arms_wood = arms_wood_0
+  | mat("arms wood", color=(0.29,0.204,0.149), metallic=0, roughness=0.9)
+arms_trim_0 = box(0.12,0.26,0.26,at=(3.48,-0.42,0.38)) | bevel(all, 0.036)
+arms_trim = arms_trim_0
+  | mat("arms trim", color=(0.761,0.604,0.322), metallic=0, roughness=0.9)
+head_skin_0 = box(0.38,0.34,0.32,at=(5,-0.14,1.3)) | bevel(all, 0.06)
+head_skin = head_skin_0
+  | mat("head skin", color=(0.624,0.678,0.667), metallic=0, roughness=0.9)
+head_beard_0 = box(0.3,0.08,0.2,at=(5,-0.34,1.1)) | bevel(all, 0.024)
+head_beard_1 = box(0.12,0.04,0.05,at=(4.88,-0.32,1.36)) | bevel(all, 0.01)
+head_beard_2 = box(0.12,0.04,0.05,at=(5.12,-0.32,1.36)) | bevel(all, 0.01)
+head_beard = head_beard_0 | add(head_beard_1) | add(head_beard_2)
+  | mat("head beard", color=(0.867,0.867,0.824), metallic=0, roughness=0.9)
+spirit = body_robe | add(body_trim) | add(arms_robe) | add(arms_skin) | add(arms_wood) | add(arms_trim) | add(head_skin) | add(head_beard)

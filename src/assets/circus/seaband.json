@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.8309999704360962,
+      -0.25600001215934753,
+      -0.8420000076293945
+    ],
+    "max": [
+      9.267000198364258,
+      0.4490000009536743,
+      0.828000009059906
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 4658,
+  "materials": [
+    {
+      "name": "drum #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "drum #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "drum #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "red #ff5f7f",
+      "color": [
+        1,
+        0.373,
+        0.498
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "red #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "gold #f2b632",
+      "color": [
+        0.949,
+        0.714,
+        0.196
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "gold #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teal #2fb8a8",
+      "color": [
+        0.184,
+        0.722,
+        0.659
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teal #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

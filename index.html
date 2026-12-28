@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#151f33">
+    <link rel="preload" as="image" href="%BASE_URL%splash/plaza.webp" fetchpriority="high">
+    <style>
+      #root:empty, .splash-art:first-child {
+        position: fixed;
+        inset: 0;
+        background: center / cover no-repeat url("/src/plaza-preview.webp?inline");
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg">
     <title>Badminton Arcade</title>
   </head>

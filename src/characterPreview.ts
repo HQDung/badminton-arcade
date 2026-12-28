@@ -1,3 +1,4 @@
+import { flatWorld } from './flatTone'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
@@ -11,10 +12,14 @@ import { renderCharacterPreview } from './characterPreview.hot'
 import { makeGeometry } from './geometry'
 import { loadTun } from './tunModel'
 
-export function mountCharacterPreview(canvas: HTMLCanvasElement) {
+/** `onShown` tells when the player stands on the stage in the chosen look. */
+export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearance, onShown: () => void) {
   if (!Engine.isSupported) throw new Error('WebGL unavailable')
   const engine = new Engine(canvas, true, { alpha: true, premultipliedAlpha: false, stencil: true }, false)
+  // One figure on an empty stage: drawn at the screen's own sharpness, so its edges show no pixels.
+  engine.setHardwareScalingLevel(1 / Math.min(2, Math.max(1, window.devicePixelRatio || 1)))
   try {
+    flatWorld()
     const scene = new Scene(engine)
     scene.useRightHandedSystem = true
     scene.clearColor = new Color4(0, 0, 0, 0)
@@ -41,10 +46,10 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement) {
     const athlete = makeAthlete(scene, makeGeometry(scene), root, true)
     root.position.z = -athlete.baseZ
     athlete.racket.setEnabled(false)
+    // Without the model the procedural figure also covers the original look.
+    void loadTun(scene, athlete, () => athlete.walk(0, false), onShown).catch(() => {})
+    athlete.setAppearance(look)
     athlete.walk(0, false)
-    void loadTun(scene, athlete, () => athlete.walk(0, false)).catch(() => {
-      // The in-game procedural fallback also covers the original look in preview.
-    })
     let reduced = false
     const resize = new ResizeObserver(() => engine.resize())
     resize.observe(canvas)

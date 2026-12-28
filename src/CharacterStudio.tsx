@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import {
-  allowsHairAccessory, availableStyles, changeGender, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
+  allowsHairAccessory, availableStyles, builds, changed, changeGender, customLook, selectClothingStyle, wearCostume, colorPalettes, defaults, genders, randomAppearance, styleId,
   type Appearance, type ColorField, type Gender, type StyleField, type ToggleField,
 } from './characterAppearance'
-import { thumbnails } from './characterThumbnails'
+import { thumbnails, thumbnailSheet } from './characterThumbnails'
+import stylesUrl from './assets/studio/styles.webp'
 import type { mountCharacterPreview } from './characterPreview'
+import type { ActId } from './games/circus/save/circusSave'
 import type { Copy } from './i18n'
+import { CloseIcon } from './icons'
+import { DevicePanel } from './cloudSave/DevicePanel'
+import { playerNameKey, profileName } from './cloudSave/schema'
 import './characterStudio.css'
 
 const categories = [
-  ['Face', '◉'], ['Skin', '◐'], ['Hair', '▟'], ['Top', '▥'],
-  ['Bottom', '◫'], ['Shoes', '▰'], ['Dresses', '▱'], ['Accessories', '◇'],
+  'Face', 'Skin', 'Hair', 'Top',
+  'Bottom', 'Shoes', 'Dresses', 'Accessories', 'Circus',
 ] as const
 
-type Category = typeof categories[number][0]
+type Category = typeof categories[number]
 type View = ReturnType<typeof mountCharacterPreview>
 const previewZoom = { min: 3.15, max: 5.1, step: .32, initial: 4 }
 
@@ -21,18 +26,27 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return <fieldset className="studio-group"><legend>{label}</legend>{children}</fieldset>
 }
 
-export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
+export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark = false, onSave, onCancel, text }: {
   saved: Appearance
   reduced: boolean
-  onSave: (appearance: Appearance) => void
+  /** The costumes earned in the circus. */ costumes?: readonly ActId[]
+  creatingForPark?: boolean
+  onSave: (appearance: Appearance, name: string | null) => void
   onCancel: () => void
   text: Copy
 }) {
   const [draft, setDraft] = useState(saved)
+  // The club player is shown as the choices it is made of.
+  const shown = customLook(draft)
+  const [devicesOpen, setDevicesOpen] = useState(false)
+  const [name, setName] = useState(() => {
+    try { return profileName(localStorage.getItem(playerNameKey) ?? '') ?? '' }
+    catch { return '' }
+  })
   const [category, setCategory] = useState<Category>('Face')
   const [angle, setAngle] = useState(0)
   const [zoom, setZoom] = useState(previewZoom.initial)
-  const [previewState, setPreviewState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
+  const [previewState, setPreviewState] = useState<'loading' | 'dressing' | 'ready' | 'unavailable'>('loading')
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const options = useRef<HTMLElement>(null)
@@ -49,8 +63,8 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
     let active = true
     import('./characterPreview').then(({ mountCharacterPreview }) => {
       if (!active) return
-      view.current = mountCharacterPreview(canvas.current!)
-      setPreviewState('ready')
+      view.current = mountCharacterPreview(canvas.current!, saved, () => { if (active) setPreviewState('ready') })
+      setPreviewState('dressing')
     }).catch(() => { if (active) setPreviewState('unavailable') })
     return () => {
       active = false
@@ -71,7 +85,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
   function edit<K extends keyof Appearance>(field: K, value: Appearance[K]) {
     setDraft(current => {
-      const next = { ...current, original: false, [field]: value }
+      const next = { ...changed(customLook(current), field), [field]: value }
       return field === 'hair' || field === 'headwear' ? clearIncompatibleDraftAccessory(next) : next
     })
   }
@@ -81,9 +95,9 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
   }
 
   function optionsFor(field: StyleField) {
-    const options = availableStyles(field, draft.gender)
+    const options = availableStyles(field, shown.gender)
     return field === 'hairAccessory'
-      ? options.filter(label => allowsHairAccessory(styleId(label), draft))
+      ? options.filter(label => allowsHairAccessory(styleId(label), shown))
       : options
   }
 
@@ -92,13 +106,14 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
       <div className="studio-choices">
         {optionsFor(field).map(name => {
           const id = styleId(name)
-          return <button className="studio-style" type="button" key={id} aria-pressed={draft[field] === id}
+          return <button className="studio-style" type="button" key={id} aria-pressed={shown[field] === id}
             onClick={() => {
               if ((field === 'top' || field === 'bottom') && draft.dress !== 'none') {
                 setDraft(current => selectClothingStyle(current, field, id))
               } else edit(field, id)
             }}>
-            <span className="studio-thumbnail" aria-hidden="true"><i style={{ boxShadow: thumbnails[field][id] }} /></span>
+            <span className="studio-thumbnail" aria-hidden="true"
+              style={{ backgroundImage: `url(${stylesUrl})`, backgroundPosition: thumbnails[field][id], backgroundSize: thumbnailSheet }} />
             {name}
           </button>
         })}
@@ -110,7 +125,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
     return <Group label={label}>
       <div className="studio-swatches">
         {colorPalettes[field].map(([name, hex]) => <button type="button" key={hex} title={name} aria-label={name}
-          aria-pressed={draft[field] === hex} onClick={() => edit(field, hex)}>
+          aria-pressed={shown[field] === hex} onClick={() => edit(field, hex)}>
           <span style={{ backgroundColor: hex }} />
         </button>)}
       </div>
@@ -118,7 +133,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
   }
 
   function toggle(field: ToggleField, label: string) {
-    return <button type="button" aria-pressed={draft[field]} onClick={() => edit(field, !draft[field])}>{label}</button>
+    return <button type="button" aria-pressed={shown[field]} onClick={() => edit(field, !shown[field])}>{label}</button>
   }
 
   function startDrag(event: PointerEvent<HTMLCanvasElement>) {
@@ -143,21 +158,33 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
     setZoom(value => Math.min(previewZoom.max, Math.max(previewZoom.min, value + step)))
   }
 
+  const validName = profileName(name)
+  const canSave = !!validName || (!creatingForPark && !name.trim())
+
   return <dialog ref={dialog} className="character-studio" aria-labelledby="studio-title"
     onCancel={event => { event.preventDefault(); onCancel() }}>
     <header className="studio-header">
       <div>
-        <p>{text.brand.name} {text.brand.subtitle}</p>
-        <h2 id="studio-title">{text.studio.title}</h2>
+        <h2 id="studio-title">{creatingForPark ? text.studio.createTitle : text.studio.title}</h2>
       </div>
-      <button type="button" aria-label={text.studio.close} onClick={onCancel}>×</button>
+      <button type="button" aria-label={text.studio.close} onClick={onCancel}><CloseIcon /></button>
     </header>
 
-    <div className="studio-body">
+    <div className="studio-profile">
+      <label>{text.arcadeCloud.name} <input value={name} onChange={event => setName(event.target.value)}
+        aria-invalid={!canSave} aria-required={creatingForPark || undefined} autoComplete="nickname" /></label>
+      {!canSave && <span>{text.arcadeCloud.nameRule}</span>}
+      {creatingForPark
+        ? <p className="studio-park-disclosure">{text.parkOnline.disclosure}</p>
+        : <button type="button" aria-expanded={devicesOpen} onClick={() => setDevicesOpen(value => !value)}>{text.arcadeCloud.devices}</button>}
+    </div>
+    {devicesOpen && <DevicePanel text={text.arcadeCloud} initialCode="" />}
+    {/* Hidden, not removed: the preview stays on its canvas. */}
+    <div className="studio-body" hidden={devicesOpen}>
       <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
-        {categories.map(([name, symbol]) => <button type="button" key={name} aria-pressed={category === name}
+        {categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
-          <span aria-hidden="true">{symbol}</span>{text.studio.categories[name]}
+          {text.studio.categories[name]}
         </button>)}
       </nav>
 
@@ -171,7 +198,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
             setAngle(value => (value + (event.key === 'ArrowLeft' ? -.24 : .24)) % (Math.PI * 2))
           }} />
         {previewState !== 'ready' && <p className="studio-preview-message" role="status">
-          {previewState === 'loading' ? text.studio.loading : text.studio.unavailable}
+          {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
         </p>}
         <span className="studio-model-state">{draft.original ? text.studio.original : text.studio.custom}</span>
         <div className="studio-camera">
@@ -192,6 +219,10 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
               onClick={() => setDraft(current => changeGender(current, gender))}>{text.studio.genderNames[gender]}</button>
           })}
         </div></Group>
+        <Group label={text.studio.build}><div className="studio-choices">
+          {builds.map(build => <button type="button" key={build} aria-pressed={draft.build === build}
+            onClick={() => setDraft(current => ({ ...current, build }))}>{text.studio.buildNames[build]}</button>)}
+        </div></Group>
         <h3>{text.studio.categories[category]}</h3>
         {category === 'Face' && <>
           {style('eyes', text.studio.eyes)}
@@ -203,10 +234,10 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
           </div></Group>
         </>}
         {category === 'Skin' && swatches('skin', text.studio.skinTone)}
-        {category === 'Hair' && <>{style('hair', text.studio.style)}{draft.hair !== 'bald' && swatches('hairColor', text.studio.hairColor)}</>}
+        {category === 'Hair' && <>{style('hair', text.studio.style)}{shown.hair !== 'bald' && swatches('hairColor', text.studio.hairColor)}</>}
         {category === 'Top' && <>
           {style('top', text.studio.style)}{swatches('topColor', text.studio.primaryColor)}
-          {draft.top !== 'plain-tee' && swatches('trimColor', text.studio.accentColor)}
+          {shown.top !== 'plain-tee' && swatches('trimColor', text.studio.accentColor)}
         </>}
         {category === 'Bottom' && <>{style('bottom', text.studio.style)}{swatches('bottomColor', text.studio.color)}</>}
         {category === 'Shoes' && <>{style('shoes', text.studio.style)}{swatches('shoeColor', text.studio.color)}</>}
@@ -219,17 +250,23 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
           {style('eyewear', text.studio.eyewear)}{style('headwear', text.studio.headwear)}{style('hairAccessory', text.studio.hairAccessories)}
           <Group label={text.studio.carry}><div className="studio-choices">{toggle('backpack', text.studio.backpack)}</div></Group>
         </>}
+        {category === 'Circus' && <Group label={text.studio.costume}><div className="studio-choices">
+          <button type="button" aria-pressed={!draft.costume} onClick={() => setDraft(current => current.costume ? wearCostume(current, null) : current)}>{text.studio.noCostume}</button>
+          {costumes.map(id => <button type="button" key={id} aria-pressed={draft.costume === id}
+            onClick={() => setDraft(current => wearCostume(current, id))}>{text.circus.acts[id]}</button>)}
+        </div></Group>}
       </section>
     </div>
 
     <footer className="studio-footer">
       <div>
-        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender))}>{text.studio.randomize}</button>
+        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}>{text.studio.randomize}</button>
         <button type="button" onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
       </div>
       <div>
         <button type="button" onClick={onCancel}>{text.studio.cancel}</button>
-        <button type="button" className="studio-save" onClick={() => onSave(draft)}>{text.studio.save}</button>
+        <button type="button" className="studio-save" disabled={!canSave}
+          onClick={() => { if (canSave) onSave(draft, validName) }}>{text.studio.save}</button>
       </div>
     </footer>
   </dialog>

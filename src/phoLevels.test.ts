@@ -64,6 +64,16 @@ describe('Phở Cô Mike challenges', () => {
     expect(settlePhoLevel(wallet, result(phoLevels[5])).profile).toBe(wallet)
   })
 
+  it('reads the shared numeric Xu balance separately from migrated Phở progress', () => {
+    const wallet = readPhoWallet('25', '{"version":2,"phoStars":[3,1],"phoScores":[5,8]}')
+    expect(wallet.xu).toBe(25)
+    expect(wallet.phoStars.slice(0, 2)).toEqual([3, 1])
+    expect(wallet.phoScores.slice(0, 2)).toEqual([5, 8])
+    expect(readPhoWallet('{"version":2,"xu":17,"phoStars":[3]}', 'invalid')).toMatchObject({
+      xu: 17, phoStars: [3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    })
+  })
+
   it('stores failed challenge scores without awarding stars or bonuses, and ignores tutorial or manual exits', () => {
     const wallet = readPhoWallet('{"version":1,"xu":20,"phoStars":[1,1]}')
     const timed = { ...result(phoLevels[2], 9), closing: 'expiry' as const }
@@ -154,7 +164,7 @@ function simulate(level: PhoLevel, random: () => number) {
   function travelTime(from: Point, to: Point) {
     let previous = from
     let duration = 0
-    const path = route(from, to, true)
+    const path = route(from, to, true, true)
     expect(path.at(-1)).toEqual(to)
     for (const step of path) {
       duration += Math.ceil(Math.hypot(previous.x - step.x, previous.z - step.z) / walkSpeed * 1000)

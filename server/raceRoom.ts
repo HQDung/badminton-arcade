@@ -1,0 +1,308 @@
+import {
+  createRaceSimulation, raceTickMs, stepRaceSimulation, type RaceSimulation,
+} from '../src/games/wheelchair-race/gameplay/raceSimulation.ts'
+import {
+  parseRaceRoomCommand, raceRoomCapacity, type RaceRoomEvent, type RaceRoomError,
+} from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
+import { useSimulationItem } from '../src/games/wheelchair-race/gameplay/raceSimulationItems.ts'
+import { racePrize } from '../src/games/wheelchair-race/track/grandPrix.ts'
+import type { PaceClass } from '../src/games/wheelchair-race/gameplay/raceRules.ts'
+import type { PvpSocket } from './roomCore.ts'
+import { blocked, type ParkStore } from './park/relationships.ts'
+
+type Seat = {
+  id: string
+  profile: string
+  name?: string
+  look?: string | null
+  socket?: PvpSocket
+  pace: PaceClass
+  ready: boolean
+  steer: number
+  seq: number
+  inputAt: number
+  reconnectUntil: number
+}
+type StateEvent = Extract<RaceRoomEvent, { type: 'race_state' }>
+type Room = {
+  code: string
+  seats: Seat[]
+  reserved: Map<string, { ticket: string; expires: number }>
+  privateMatch: boolean
+  phase: StateEvent['phase']
+  round: number
+  roundId?: string
+  result?: StateEvent['result']
+  countdownMs: number
+  timer?: ReturnType<typeof setInterval>
+  simulation?: RaceSimulation
+}
+
+export class RaceRoomEngine {
+  private readonly rooms = new Map<string, Room>()
+  private readonly sockets = new Map<PvpSocket, { room: Room; seat: Seat }>()
+  private readonly pending = new WeakSet<PvpSocket>()
+  private disposed = false
+
+  private readonly store?: ParkStore
+
+  constructor(store?: ParkStore) {
+    this.store = store
+  }
+
+  private newRoom() {
+    if (this.rooms.size >= 256) return
+    let code: string
+    do { code = crypto.randomUUID().slice(0, 6).toUpperCase() } while (this.rooms.has(code))
+    const room: Room = {
+      code, seats: [], reserved: new Map(), privateMatch: false, phase: 'lobby', round: 0, countdownMs: 0,
+    }
+    this.rooms.set(code, room)
+    return room
+  }
+
+  private inviteRoom(code: string, host: string, guest: string) {
+    const room = this.rooms.get(code)
+    if (!room || room.phase !== 'lobby' || !room.seats.some(seat => seat.profile === host && seat.socket)
+      || room.seats.some(seat => seat.profile === guest)) return
+    this.expireReservations(room)
+    if (room.seats.length + room.reserved.size < raceRoomCapacity && !room.reserved.has(guest)) return room
+  }
+
+  canInvite(code: string, host: string, guest: string) {
+    return !!this.inviteRoom(code, host, guest)
+  }
+
+  reserveParkMatch({ host, guest, room: code }: { host: string; guest: string; room?: string }) {
+    const expires = Date.now() + 30_000
+    if (code) {
+      const current = this.inviteRoom(code, host, guest)
+      if (!current) return
+      const ticket = crypto.randomUUID()
+      current.reserved.set(guest, { ticket, expires })
+      for (const seat of current.seats) seat.ready = false
+      this.broadcast(current)
+      this.schedule(current)
+      return { code, guest: ticket }
+    }
+    const room = this.newRoom()
+    if (!room) return
+    const hostTicket = crypto.randomUUID()
+    const guestTicket = crypto.randomUUID()
+    room.privateMatch = true
+    room.reserved.set(host, { ticket: hostTicket, expires })
+    room.reserved.set(guest, { ticket: guestTicket, expires })
+    this.schedule(room)
+    return { code: room.code, host: hostTicket, guest: guestTicket }
+  }
+
+  private send(socket: PvpSocket | undefined, event: RaceRoomEvent) {
+    if (socket?.isOpen()) socket.send(JSON.stringify(event))
+  }
+
+  private fail(socket: PvpSocket, code: RaceRoomError) {
+    this.send(socket, { type: 'race_error', code })
+  }
+
+  private broadcast(room: Room) {
+    const simulation = room.simulation
+    const event: StateEvent = {
+      type: 'race_state', phase: room.phase, round: room.round, countdownMs: room.countdownMs,
+      result: room.result, reservedSeats: room.reserved.size,
+      tick: simulation?.tick ?? 0, order: simulation?.order ?? [],
+      seats: room.seats.map(({ id, name, look, pace, ready, socket }) => ({ id, name, look, pace, ready, connected: !!socket })),
+      items: simulation && { lanterns: simulation.items.lanterns, hazards: simulation.items.hazards },
+      cars: simulation?.cars.map(car => {
+        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount } = car
+        const now = simulation.tick * raceTickMs
+        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount,
+          boost: now < car.boostUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
+      }) ?? [],
+    }
+    const data = JSON.stringify(event)
+    for (const seat of room.seats) if (seat.socket?.isOpen()) seat.socket.send(data)
+  }
+
+  private drop(room: Room) {
+    clearInterval(room.timer)
+    this.rooms.delete(room.code)
+    for (const seat of room.seats) if (seat.socket) this.sockets.delete(seat.socket)
+  }
+
+  private expireReservations(room: Room, now = Date.now()) {
+    for (const [profile, reservation] of room.reserved)
+      if (reservation.expires <= now) room.reserved.delete(profile)
+    if (!room.reserved.size && room.seats.length) room.privateMatch = false
+  }
+
+  private schedule(room: Room) {
+    room.timer ??= setInterval(() => {
+      const now = Date.now()
+      const reservedBefore = room.reserved.size
+      this.expireReservations(room, now)
+      if (room.reserved.size !== reservedBefore) this.broadcast(room)
+      if (room.phase !== 'running') {
+        room.seats = room.seats.filter(seat => seat.socket || seat.reconnectUntil > now)
+      }
+      if (!room.reserved.size && !room.seats.some(seat => seat.socket || seat.reconnectUntil > now)) {
+        this.drop(room)
+        return
+      }
+      if (room.phase === 'countdown') {
+        room.countdownMs -= raceTickMs
+        if (room.countdownMs === 0) {
+          room.simulation = createRaceSimulation(room.seats.map(seat => ({ id: seat.id, pace: seat.pace })),
+            crypto.getRandomValues(new Uint32Array(1))[0])
+          room.phase = 'running'
+        }
+        if (room.countdownMs % 250 === 0) this.broadcast(room)
+      } else if (room.phase === 'running') {
+        const simulation = room.simulation!
+        const inputs = new Map(room.seats.filter(seat => seat.socket && now - seat.inputAt < 750)
+          .map(seat => [seat.id, { steer: seat.steer }]))
+        stepRaceSimulation(simulation, inputs)
+        if (simulation.cars.every(car => car.finishTick !== null) || simulation.tick >= 6000) {
+          room.phase = 'finished'
+          room.result = {
+            id: room.roundId!,
+            rewards: Object.fromEntries(simulation.order.flatMap((id, index) =>
+              simulation.cars.some(car => car.id === id && car.humanFinish) ? [[id, racePrize(index + 1)]] : [])),
+          }
+        }
+        this.broadcast(room)
+      } else if (!room.reserved.size && room.seats.every(seat => seat.socket)) {
+        clearInterval(room.timer)
+        room.timer = undefined
+      }
+    }, raceTickMs)
+  }
+
+  async handleRawMessage(socket: PvpSocket, raw: string) {
+    if (this.disposed) return
+    const command = parseRaceRoomCommand(raw)
+    if (!command) return this.fail(socket, 'invalid')
+    const membership = this.sockets.get(socket)
+    if (!membership) {
+      if (command.type !== 'race_create' && command.type !== 'race_join') return this.fail(socket, 'unauthorized')
+      if (!this.store) return this.fail(socket, 'unavailable')
+      if (this.pending.has(socket)) return
+      this.pending.add(socket)
+      try {
+        const profile = await this.store.identify(command.token)
+        if (!socket.isOpen() || this.disposed) return
+        if (!profile) return this.fail(socket, 'unauthorized')
+        const links = await this.store.links(profile)
+        if (!socket.isOpen() || this.disposed) return
+        const room = command.type === 'race_create' ? this.newRoom() : this.rooms.get(command.code)
+        if (!room) return this.fail(socket, 'unavailable')
+        let seat = room.seats.find(item => item.profile === profile)
+        if (command.type === 'race_join' && command.resume &&
+          (seat?.id !== command.resume || (!seat.socket && seat.reconnectUntil <= Date.now()))) return this.fail(socket, 'unavailable')
+        if (seat && !seat.socket && seat.reconnectUntil <= Date.now()) return this.fail(socket, 'unavailable')
+        if (!seat) {
+          if (room.phase !== 'lobby') return this.fail(socket, 'in_progress')
+          if (room.seats.some(other => blocked(links, other.profile))) return this.fail(socket, 'unauthorized')
+          this.expireReservations(room)
+          const reservation = room.reserved.get(profile)
+          const ticket = command.type === 'race_join' ? command.ticket : undefined
+          if ((reservation || ticket || room.privateMatch) && (!reservation || ticket !== reservation.ticket))
+            return this.fail(socket, 'unauthorized')
+          if (room.seats.length + room.reserved.size - Number(!!reservation) >= raceRoomCapacity) return this.fail(socket, 'full')
+          room.reserved.delete(profile)
+          if (!room.reserved.size) room.privateMatch = false
+          seat = { id: crypto.randomUUID(), profile, name: command.name, look: command.look, pace: 'brisk', ready: false, steer: 0, seq: -1, inputAt: 0, reconnectUntil: 0 }
+          room.seats.push(seat)
+        } else {
+          if (seat.socket && seat.socket !== socket) {
+            this.sockets.delete(seat.socket)
+            seat.socket.close(4001, 'Race session replaced')
+          }
+          const car = room.simulation?.cars.find(item => item.id === seat!.id)
+          if (car) car.bot = false
+        }
+        seat.seq = -1
+        seat.steer = 0
+        seat.socket = socket
+        this.sockets.set(socket, { room, seat })
+        this.send(socket, { type: 'race_joined', code: room.code, seat: seat.id })
+        this.broadcast(room)
+      } catch {
+        this.fail(socket, 'unavailable')
+      } finally {
+        this.pending.delete(socket)
+      }
+      return
+    }
+    const { room, seat } = membership
+    if (command.type === 'race_leave') return this.detach(socket, true)
+    if (command.type === 'race_item') {
+      if (room.phase === 'running' && command.round === room.round && room.simulation) {
+        const car = room.simulation.cars.find(item => item.id === seat.id)
+        if (car) useSimulationItem(room.simulation, car, room.simulation.tick * raceTickMs)
+      }
+      return
+    }
+    if (command.type === 'race_input') {
+      if (room.phase === 'running' && command.round === room.round && command.seq > seat.seq) {
+        seat.seq = command.seq
+        seat.steer = command.steer
+        seat.inputAt = Date.now()
+      }
+      return
+    }
+    if (command.type === 'race_rematch' && room.phase === 'finished') {
+      room.phase = 'lobby'
+      room.simulation = undefined
+      room.result = undefined
+      room.seats = room.seats.filter(item => item.socket)
+      for (const item of room.seats) item.ready = false
+      this.broadcast(room)
+      return
+    }
+    if (room.phase !== 'lobby') return
+    if (command.type === 'race_car') {
+      seat.pace = command.pace
+      seat.ready = false
+    } else if (command.type === 'race_ready') {
+      this.expireReservations(room)
+      if (room.reserved.size) return
+      seat.ready = command.ready
+      if (!room.reserved.size && room.seats.length >= 2 && room.seats.every(item => item.socket && item.ready)) {
+        room.phase = 'countdown'
+        room.round++
+        room.roundId = crypto.randomUUID()
+        room.countdownMs = 3000
+        for (const item of room.seats) { item.seq = -1; item.inputAt = 0 }
+        this.schedule(room)
+      }
+    } else return
+    this.broadcast(room)
+  }
+
+  private detach(socket: PvpSocket, leave: boolean) {
+    const membership = this.sockets.get(socket)
+    if (!membership) return
+    this.sockets.delete(socket)
+    const { room, seat } = membership
+    seat.socket = undefined
+    seat.ready = false
+    seat.reconnectUntil = leave ? 0 : Date.now() + 15_000
+    if (room.phase === 'countdown') {
+      room.phase = 'lobby'
+      room.countdownMs = 0
+    }
+    if (room.phase === 'running') {
+      const car = room.simulation!.cars.find(item => item.id === seat.id)
+      if (car) car.bot = true
+    } else if (leave) room.seats = room.seats.filter(item => item !== seat)
+    this.broadcast(room)
+    this.schedule(room)
+  }
+
+  handleClose(socket: PvpSocket) { this.detach(socket, false) }
+
+  dispose() {
+    this.disposed = true
+    for (const room of this.rooms.values()) this.drop(room)
+  }
+}

@@ -36,6 +36,11 @@ describe('frame-path modules', () => {
   it('keeps the per-frame modules named .hot.ts', () => {
     expect(Object.keys(hotModules)).toContain('./voxelParticles.hot.ts')
     expect(Object.keys(hotModules)).toContain('./atmosphere.hot.ts')
+    expect(Object.keys(hotModules)).toEqual(expect.arrayContaining([
+      './games/cemetery/gameplay/cemeteryGhosts.hot.ts',
+      './games/cemetery/rendering/cemeteryStage.hot.ts',
+      './games/cemetery/rendering/cemeterySpiritStage.hot.ts',
+    ]))
   })
 
   it('allocates nothing inside a .hot.ts function, so the frame loop makes no garbage', () => {

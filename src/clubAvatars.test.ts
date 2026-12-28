@@ -15,7 +15,7 @@ it('snaps a distant idle target directly to rest without another frame', () => {
     const walk = vi.fn()
     const avatars: ClubAvatar[] = [{
       root, cup: new TransformNode('cup', scene), distance: 0, sipStart: -1, walk, removeTag: vi.fn(),
-      target: { playerId: '1', name: 'Linh', x: 5, z: 32, yaw: 0, moving: false, action: 'idle' },
+      target: { playerId: '1', name: 'Linh', music: null, x: 5, z: 32, yaw: 0, moving: false, action: 'idle' },
     }]
     stepClubAvatars(avatars, .016, 100)
     expect(root.position.x).toBe(5)
@@ -36,7 +36,7 @@ it('interpolates across the yaw seam, lifts and lowers the cup, and settles at r
     const cup = new TransformNode('cup', scene)
     const avatar: ClubAvatar = {
       root, cup, distance: 0, sipStart: 0, walk: vi.fn(), removeTag: vi.fn(),
-      target: { playerId: '1', name: 'Linh', x: 1, z: 32, yaw: -Math.PI + .1, moving: true, action: 'sipJuice' },
+      target: { playerId: '1', name: 'Linh', music: null, x: 1, z: 32, yaw: -Math.PI + .1, moving: true, action: 'sipJuice' },
     }
     const avatars = [avatar]
     stepClubAvatars(avatars, .016, juiceSipDurationMs / 4)

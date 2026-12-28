@@ -1,6 +1,6 @@
 import json,struct,pathlib
 P=pathlib.Path(__file__).parent
-for name in ['gate','anglers','grill','crane']:
+for name in ['anglers','grill','crane']:
  pivots={'static':[0,0,0],**json.loads((P/(name+'-nodes.json')).read_text())}; out={'asset':{'version':'2.0','generator':'Sunset Catch motion-v1'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'materials':[],'accessors':[],'bufferViews':[],'buffers':[{}]}; data=bytearray()
  for part,pivot in pivots.items():
   b=(P/f'{name}-{part}.glb').read_bytes();ln=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+ln]); start=20+ln;bl=struct.unpack_from('<I',b,start)[0];blob=b[start+8:start+8+bl]

@@ -4,7 +4,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { characterMeshes, embeddedCharacter } from './plumberry'
 import type { RigSource } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
-import { readyHipHeight } from './stroke'
+import { readyHipHeight } from './games/badminton/gameplay/stroke'
 
 const modules = import.meta.glob<string>('./zinnia.generated.ts', { eager: true, import: 'default' })
 const turn = Quaternion.FromEulerAngles(0, Math.PI, 0)

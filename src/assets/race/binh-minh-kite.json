@@ -1,0 +1,133 @@
+{
+  "name": "Diều Én Bình Minh (Dawn Swallow Kite)",
+  "assetFile": "binh-minh-kite.glb",
+  "sourceScript": "build_kite.py",
+  "formaSource": "binh-minh-kite.forma",
+  "license": "original-project-asset",
+  "coordinateSystem": "right-handed glTF/Babylon (+X right, +Y up, +Z forward, -Z rear chase cam)",
+  "winding": "CCW outward (glTF standard; keep as-is with Babylon SceneLoader, swap [a,c,b] only if copying triangles manually)",
+  "dimensionsMeters": {
+    "chairWidthRef": 0.96,
+    "wingspanOpen": 1.54,
+    "wingspanRatio": 1.604,
+    "wingPivotX": 0.18,
+    "singleWingLength": 0.59,
+    "centralVNotchGap": 0.36,
+    "lowArchPeakY": 0.078,
+    "sweptBackTipZ": -0.295
+  },
+  "colors": {
+    "fabric": {
+      "hex": "#F4E6C4",
+      "linear": [
+        0.90466,
+        0.7913,
+        0.55201
+      ],
+      "roughness": 0.88
+    },
+    "sun": {
+      "hex": "#F79C18",
+      "linear": [
+        0.93011,
+        0.33245,
+        0.00913
+      ],
+      "roughness": 0.82
+    },
+    "rib": {
+      "hex": "#151B24",
+      "linear": [
+        0.0075,
+        0.01096,
+        0.01764
+      ],
+      "roughness": 0.72
+    }
+  },
+  "mountPoint": {
+    "parent": "racers[0]",
+    "festivalKiteRootPosition": [
+      0.0,
+      1.32,
+      -0.34
+    ],
+    "note": "Matches src/games/wheelchair-race/app/cityRace.ts:641"
+  },
+  "nodeMapping": {
+    "festivalKiteFrame": "festival_kite_frame",
+    "yoke": "kite_yoke",
+    "kiteWingPivotL": "kite_wing_L_pivot",
+    "kiteWingPivotR": "kite_wing_R_pivot",
+    "ribsL": "kite_ribs_L",
+    "ribsR": "kite_ribs_R",
+    "kiteFabricGroupL": "kite_fabric_L_group",
+    "kiteFabricGroupR": "kite_fabric_R_group",
+    "fabricL": "kite_fabric_L",
+    "fabricR": "kite_fabric_R",
+    "sunL": "kite_sun_L",
+    "sunR": "kite_sun_R"
+  },
+  "animationContract": {
+    "foldAngleDeg": 75.0,
+    "openDurationMs": 180,
+    "fabricLagMs": 60,
+    "hingeNote": "In glTF RHS (+X right, +Y up, +Z forward), +Z rotation moves +X UP and -X DOWN. So to fold both wings DOWN behind the back, rotate left wing +sweep and right wing -sweep (check Babylon LHS/RHS conversion when integrating into cityRace.ts:1387-1388).",
+    "hingeFormula": {
+      "sweep": "(1 - openFactor) * KITE_OPEN_RAD",
+      "kite_wing_L_pivot.rotation.z": "+sweep + bank * 0.3 + fabricFlutter * 0.4",
+      "kite_wing_R_pivot.rotation.z": "-sweep + bank * 0.3 - fabricFlutter * 0.4",
+      "kite_fabric_L_group.scaling": "[max(0.01, fabricFactor), 1, 0.35 + 0.65 * max(0.01, fabricFactor)]",
+      "kite_fabric_R_group.scaling": "[max(0.01, fabricFactor), 1, 0.35 + 0.65 * max(0.01, fabricFactor)]"
+    }
+  },
+  "features": {
+    "strings": false,
+    "tail": false,
+    "centralVNotch": true,
+    "outerHalfSunDecals": true,
+    "decalSurfaceLiftMeters": 0.008
+  },
+  "geometryStats": {
+    "bytes": 84332,
+    "triangles": 4264,
+    "perPartTris": {
+      "yoke": 300,
+      "ribs_L": 790,
+      "ribs_R": 790,
+      "fabric_L": 796,
+      "fabric_R": 796,
+      "sun_L": 396,
+      "sun_R": 396
+    },
+    "materials": {
+      "rib": {
+        "name": "rib",
+        "hex": "#151B24",
+        "doubleSided": false,
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.72
+      },
+      "fabric": {
+        "name": "fabric",
+        "hex": "#F4E6C4",
+        "doubleSided": true,
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.88
+      },
+      "sun": {
+        "name": "sun",
+        "hex": "#F79C18",
+        "doubleSided": true,
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.82
+      }
+    }
+  },
+  "lookRulesChecked": [
+    "Smooth curved wing sheet with real thickness and gentle camber (no voxel/box plates)",
+    "Round tapered charcoal ribs with hinge collar",
+    "Outer half-sun decals conformed to curved wing surface lifted +0.012m to avoid z-fighting",
+    "Original colors (#F4E6C4 cream, #F79C18 orange, #151B24 rib) with flatTone.ts lighting"
+  ]
+}

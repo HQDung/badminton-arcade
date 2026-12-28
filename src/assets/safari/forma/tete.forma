@@ -1,0 +1,31 @@
+# Safari "tete": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_9b7449_0 = box(0.5,0.8,0.42) | bevel(all, 0.145) | move(0,0,0.41)
+body_9b7449 = body_9b7449_0
+  | mat("body #9b7449", color=(0.608,0.455,0.286), metallic=0, roughness=0.9)
+body_b99468_0 = box(0.24,0.42,0.22) | bevel(all, 0.079) | move(0,-0.56,0.515)
+body_b99468 = body_b99468_0
+  | mat("body #b99468", color=(0.725,0.58,0.408), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.059,0.04) | bevel(all, 0.014) | move(-0.12,-0.631,0.548)
+body_1d1712_1 = box(0.05,0.059,0.04) | bevel(all, 0.014) | move(0.12,-0.631,0.548)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_b38a58_0 = box(0.44,0.24,0.06) | bevel(all, 0.022) | move(0,-0.22,0.62)
+body_b38a58_1 = box(0.44,0.24,0.06) | bevel(all, 0.022) | move(0,0.06,0.64)
+body_b38a58_2 = box(0.4,0.2,0.06) | bevel(all, 0.022) | move(0,0.32,0.62)
+body_b38a58_3 = box(0.26,0.5,0.05) | bevel(all, 0.018) | move(0,0.7,0.41)
+body_b38a58 = body_b38a58_0 | add(body_b38a58_1) | add(body_b38a58_2) | add(body_b38a58_3)
+  | mat("body #b38a58", color=(0.702,0.541,0.345), metallic=0, roughness=0.9)
+body_8a6640_0 = box(0.34,0.7,0.18) | bevel(all, 0.065) | move(0,0.72,0.3)
+body_8a6640 = body_8a6640_0
+  | mat("body #8a6640", color=(0.541,0.4,0.251), metallic=0, roughness=0.9)
+one_7b5a39_0 = box(0.16,0.16,0.2) | bevel(all, 0.058) | move(11.83,0.32,0.1)
+one_7b5a39_1 = box(0.16,0.16,0.2) | bevel(all, 0.058) | move(12.17,-0.32,0.1)
+one_7b5a39 = one_7b5a39_0 | add(one_7b5a39_1)
+  | mat("one #7b5a39", color=(0.482,0.353,0.224), metallic=0, roughness=0.9)
+two_7b5a39_0 = box(0.16,0.16,0.2) | bevel(all, 0.058) | move(23.83,-0.32,0.1)
+two_7b5a39_1 = box(0.16,0.16,0.2) | bevel(all, 0.058) | move(24.17,0.32,0.1)
+two_7b5a39 = two_7b5a39_0 | add(two_7b5a39_1)
+  | mat("two #7b5a39", color=(0.482,0.353,0.224), metallic=0, roughness=0.9)
+model = body_9b7449 | add(body_b99468) | add(body_1d1712) | add(body_b38a58) | add(body_8a6640) | add(one_7b5a39) | add(two_7b5a39)

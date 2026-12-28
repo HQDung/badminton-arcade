@@ -37,5 +37,5 @@ export function constrainLobbyWalk(point: Point, open: boolean, insidePho: boole
     point.x = Math.min(phoRoom.x1 - 0.48, Math.max(phoRoom.x0 + 0.48, point.x))
     point.z = Math.min(phoRoom.z1 - 0.48, Math.max(phoRoom.z0 + 0.48, point.z))
   }
-  return constrain(point, open)
+  return constrain(point, open, insidePho)
 }

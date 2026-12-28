@@ -11,7 +11,7 @@
 bash formal/check.sh   # every invariant in PvpRoom.cfg must hold
 ```
 
-The script uses Java and downloads TLA+ tools v1.8.0 (`tla2tools.jar`, SHA-256
+The script uses Java and downloads TLA+ tools v1.7.4 (`tla2tools.jar`, SHA-256
 checked) into `formal/.tla/` when `TLA2TOOLS_JAR` is not set. The jar is not
 committed.
 

@@ -298,13 +298,13 @@ describe('Cô Mike’s shift', () => {
     for (const { target, x, z } of [...stations, ...tables]) {
       expect(nearbyPhoTarget(x, z)).toBe(target)
       expect(nearbyPhoTarget(x, z, shift)).toBe(target === 'noodles' ? target : null)
-      expect(route(phoStart, { x, z }, true).at(-1)).toEqual({ x, z })
+      expect(route(phoStart, { x, z }, true, true).at(-1)).toEqual({ x, z })
     }
     expect(discardPhoBowl(shift)).toBe(false)
     advancePhoShift(shift, 2_000)
     cook(shift, 0)
     const spot = { x: phoTrash.x + phoTableApproach, z: phoTrash.z }
-    expect(route(phoStart, spot, true).at(-1)).toEqual(spot)
+    expect(route(phoStart, spot, true, true).at(-1)).toEqual(spot)
     const zone = phoInteractionZone(spot.x, spot.z)
     expect(zone).toBe('trash')
     expect(phoArrivalAction(shift, zone, null)).toBe('trash')

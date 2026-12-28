@@ -1,0 +1,56 @@
+/* After a lost level: the film of the flood, then how to help. Plum over the scene, no boxes, one coral button. */
+html:has(.door-overlay) { overflow: hidden; }
+.door-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: #3f7480;
+  color: #fff;
+  font: 600 17px/1.3 var(--w-font);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.door-overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
+.door-overlay button:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
+.door-overlay img { display: block; pointer-events: none; }
+
+.door-overlay .door-go { width: 100%; min-height: 64px; flex: none; border-radius: 32px; background: var(--m-go, #f2583c); font: 800 24px/1 var(--w-font); }
+.door-go:active { transform: scale(0.97); }
+.door-overlay .door-word { width: 100%; min-height: 48px; flex: none; border-radius: 24px; font: 700 18px/1.1 var(--w-font); }
+
+/* Plum over the scene. */
+.door-plum {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top) + 72px) max(24px, calc(50% - 216px)) calc(var(--safe-bottom) + 24px);
+  background: linear-gradient(rgba(74, 42, 99, 0.76), rgba(91, 47, 94, 0.74) 45%, rgba(47, 33, 69, 0.87));
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+}
+
+.door-overlay.door-film { background: none; }
+.door-overlay .door-skip { position: absolute; right: 16px; bottom: calc(var(--safe-bottom) + 20px); min-width: 96px; min-height: 48px; padding: 0 20px; font: 800 20px/1 var(--w-font); filter: var(--w-lift); }
+.door-guide { align-items: center; justify-content: flex-end; gap: 12px; }
+.door-guide p { max-width: 22ch; margin: 0 0 16px; font: 800 24px/1.3 var(--w-font); text-align: center; text-wrap: balance; }
+.door-cure { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 0; }
+.door-cure img { width: 36%; max-width: 160px; max-height: 100%; object-fit: contain; }
+.door-cure svg { width: 40px; flex: none; }
+.door-cure .door-thrown { position: absolute; left: 14%; top: 50%; width: 56px; animation: door-thrown 1.6s ease-in infinite; }
+@keyframes door-thrown {
+  0% { transform: translate(-60px, 150px) scale(1.5) rotate(-200deg); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translate(0, -40px) scale(1) rotate(0); opacity: 1; }
+  62%, 100% { transform: translate(0, -40px) scale(0.3); opacity: 0; }
+}
+
+@media (max-height: 700px) {
+  .door-plum { padding-top: calc(var(--safe-top) + 64px); padding-bottom: calc(var(--safe-bottom) + 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door-overlay * { animation: none !important; transition: none !important; }
+}
