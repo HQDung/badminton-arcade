@@ -23,6 +23,8 @@ import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlocking
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
 import type { CasiloGameId } from './casiloLayout'
+import { readCasiloRoundRecovery, type CasiloCardGame } from './casiloResume'
+import { useCasiloBeforeUnload } from './useCasiloRound'
 import { Sheet } from './Sheet'
 import { SplashScreen } from './SplashScreen'
 import type { SplashStage } from './bootSplash'
@@ -376,6 +378,10 @@ function warmDeferredScreens() {
 
 const onboardArt = { play: 'court', city: 'garden', arcade: 'square' } as const
 
+export function casiloRecoveredGame(): CasiloCardGame | null {
+  for (const game of ['xi-dach', 'holdem', 'tien-len'] as const) if (readCasiloRoundRecovery(game)) return game
+  return null
+}
 export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One stored choice drives every dictionary lookup below, so a screen never
   // mixes locales. English is the default (AGENTS.md); Vietnamese loads as its
@@ -409,11 +415,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const studioOpen = studio !== null
   const studioOpenRef = useRef(studioOpen)
   studioOpenRef.current = studioOpen
-  const [casiloOpen, setCasiloOpen] = useState(false)
+  const [casiloOpen, setCasiloOpen] = useState(() => casiloRecoveredGame() !== null)
   const casiloOpenRef = useRef(casiloOpen)
   casiloOpenRef.current = casiloOpen
   // Which playable Casilô table is open above the floor directory, if any.
-  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi' | 'chess' | null>(null)
+  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi' | 'chess' | null>(() => casiloRecoveredGame())
+  const [casiloCardLocked, setCasiloCardLocked] = useState(() => casiloRecoveredGame() !== null)
+  const casiloCardLockedRef = useRef(casiloCardLocked)
+  casiloCardLockedRef.current = casiloCardLocked
+  // Recovery owns this warning immediately; the lazy table needn't finish loading.
+  useCasiloBeforeUnload(casiloCardLocked)
   const [appearance, setAppearance] = useState(readStoredAppearance)
   const gokuSelected = appearance.character === 'goku'
   const [gokuForm, setGokuForm] = useState<'base' | 'gold' | 'transforming'>('base')
@@ -1107,9 +1118,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.setStudioOpen(false)
       setStudio(null)
     }
-    if (casiloOpenRef.current) {
+    if (casiloOpenRef.current || casiloCardLocked) {
       controller.current?.setStudioOpen(false)
-      setCasiloOpen(false)
+      if (!casiloCardLockedRef.current) {
+        setCasiloGame(null)
+        setCasiloOpen(false)
+      }
     }
   }
 
@@ -1119,7 +1133,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       { enter?: boolean; teachMovement?: boolean; ship?: boolean; challenge?: boolean; quickPlay?: boolean } = {},
   ) {
     const game = controller.current
-    if (!game) return
+    if (casiloCardLockedRef.current || !game) return
     game.unlockAudio()
     setStingerQueue(clearResultStingers)
     clearCityOverlaysForCourt()
@@ -2349,6 +2363,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function openMenu(tab?: MenuTab) {
+    if (casiloCardLockedRef.current) return
     dismissCoach()
     controller.current?.unlockAudio()
     joystickPointer.current = null
@@ -2407,6 +2422,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // Play pane, so the gate closes on its own; the Menu closes itself and any
   // court step or room sheet it carries with it.
   function closeMenuSheet() {
+    if (casiloCardLocked) return
     if (courtOpen && !(gameMenuOpen && !inRace)) {
       closeCourtMenu(true)
       return
@@ -2658,6 +2674,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function goToPlace(place: CityStop | 'gate', friend?: FriendId) {
+    if (casiloCardLockedRef.current) return
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
@@ -2918,6 +2935,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function openStudio() { openCharacterStudio() }
 
   function openCharacterStudio(onParkReady?: (name: string) => void) {
+    if (casiloCardLockedRef.current) return
     releaseLobbyLook()
     if (trip) cancelTravel()
     setGameMenuOpen(false)
@@ -2938,6 +2956,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setCasiloOpen(true)
   }
   function closeCasilo() {
+    if (casiloCardLocked) return
+    if (activeCardTable() && casiloGame !== null) { closeCasiloGame(); return }
     setCasiloGame(null)
     controller.current?.setStudioOpen(false)
     setCasiloOpen(false)
@@ -2947,15 +2967,32 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // above Casilô's floor directory; the directory stays open behind it, so
   // the world controls keep belonging to the overlay stack.
   function openCasiloGame(game: CasiloGameId) {
+    if (casiloCardLocked) return
     if (game === 'xi-dach' || game === 'holdem' || game === 'tien-len' || game === 'bowling' || game === 'xiangqi' || game === 'chess') setCasiloGame(game)
   }
+  function activeCardTable(): 'xi-dach' | 'holdem' | 'tien-len' | null {
+    return casiloGame === 'xi-dach' || casiloGame === 'holdem' || casiloGame === 'tien-len' ? casiloGame : null
+  }
   function closeCasiloGame() {
+    if (casiloCardLocked) return
+    const active = activeCardTable()
+    if (active && readCasiloRoundRecovery(active)) return
     setCasiloGame(null)
     requestAnimationFrame(() => {
       const back = document.querySelector<HTMLElement>('dialog.casilo-viewer .casilo-close')
       if (back) back.focus({ preventScroll: true })
     })
   }
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (!casiloCardLocked || event.code !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => window.removeEventListener('keydown', escape, true)
+  }, [casiloCardLocked])
+
   function saveAppearance(next: Appearance, name: string | null) {
     saveSetting(appearanceKey, JSON.stringify(next))
     controller.current?.setAppearance(next)
@@ -3783,7 +3820,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </main>
     {walking && (
       <LazyChunk load={loadArcadeRuntime} text={text}>
-        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen && !casiloOpen}
+        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen && !casiloOpen && !casiloCardLocked}
           text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
       </LazyChunk>
     )}
@@ -3799,22 +3836,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {casiloOpen && (
       <LazyChunk load={loadCasiloOverlay} text={text} onDismiss={closeCasilo}>
-        {(Casilo) => <Casilo text={text} reduced={reduced} onPlay={openCasiloGame} onClose={closeCasilo} />}
+        {(Casilo) => <Casilo text={text} reduced={reduced} onPlay={openCasiloGame} onClose={closeCasilo} closeDisabled={casiloCardLocked} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'xi-dach' && (
       <LazyChunk load={loadXiDachTable} text={text} onDismiss={closeCasiloGame}>
-        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
+        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} onRoundLockChange={setCasiloCardLocked} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'holdem' && (
       <LazyChunk load={loadHoldemTable} text={text} onDismiss={closeCasiloGame}>
-        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
+        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} onRoundLockChange={setCasiloCardLocked} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'tien-len' && (
       <LazyChunk load={loadTienLenTable} text={text} onDismiss={closeCasiloGame}>
-        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
+        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} onRoundLockChange={setCasiloCardLocked} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'bowling' && (

@@ -27,9 +27,11 @@ export type CasiloOverlayProps = {
   /** Opens a playable game from the floor directory (Xì dách for now). */
   onPlay?: (game: CasiloGameId) => void
   onClose: () => void
+  /** A child card table owns its live hand; keep the viewer behind it too. */
+  closeDisabled?: boolean
 }
 
-export function CasiloOverlay({ text, initialView = 'exterior', reduced = false, onPlay, onClose }: CasiloOverlayProps) {
+export function CasiloOverlay({ text, initialView = 'exterior', reduced = false, onPlay, onClose, closeDisabled = false }: CasiloOverlayProps) {
   const copy = text.casilo
   const [view, setView] = useState<CasiloViewId>(initialView)
   const [state, setState] = useState<PreviewState>('loading')
@@ -81,7 +83,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
     : copy.floorNames[casiloFloors[activeFloor!].model]
 
   return (
-    <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
+    <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} dismissible={!closeDisabled} closeDisabled={closeDisabled} placement="center"
       className="casilo-sheet casilo-viewer" badge={<span className="casilo-kicker">{copy.kicker}</span>}>
       <div className="casilo-body">
         <section className="casilo-stage" aria-label={copy.previewAria} data-view={view}>

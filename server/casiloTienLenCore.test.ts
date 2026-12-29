@@ -49,7 +49,7 @@ function setup(options: CasiloRoomEngineOptions = {}) {
     reconnectGraceMs: 1000, turnTimeoutMs: 5000, roomIdleMs: 2000, roomTtlMs: 60000,
     ...options,
   })
-  const client = () => {
+  const client = (autoAcknowledge = true) => {
     const messages: CasiloServerMessage[] = []
     const socket = {
       open: true,
@@ -59,6 +59,11 @@ function setup(options: CasiloRoomEngineOptions = {}) {
         const parsed = parseCasiloServerMessage(raw)
         if (!parsed.ok) throw new Error(`server sent an invalid frame: ${parsed.code}`)
         messages.push(parsed.value)
+        // A normal table acknowledges after reconciling its wallet, including
+        // a terminal snapshot delivered by a reconnection's joined packet.
+        if (autoAcknowledge && (parsed.value.type === 'casilo_view' || parsed.value.type === 'casilo_joined') && (parsed.value.view?.phase === 'handOver' || parsed.value.view?.phase === 'matchOver') && parsed.value.matchId) {
+          engine.handleRawMessage(socket, JSON.stringify({ v: 1, type: 'casilo_result_ack', matchId: parsed.value.matchId, handNumber: parsed.value.view.handNumber }))
+        }
       },
     }
     return {
@@ -184,6 +189,9 @@ describe('Casilô Tiến lên room engine — hands, passing, stakes and rematch
 
     // Hand 2: the winner leads; no 3♠ requirement; the player wins again with the next deck.
     act(host, matchId, ++hostSeq, { type: 'nextHand' })
+    // Keep this long synchronous script under the server's real per-second
+    // command budget; settlement receipts consume that budget as actions do.
+    vi.advanceTimersByTime(1100)
     expect(hostView()).toMatchObject({ phase: 'playing', handNumber: 2, turn: 'player', chips: { player: 125, dealer: 75 }, opening: false, trick: null, reveal: null })
     expect(hostView().yourHand[0]).toEqual({ rank: 3, suit: 0 })
     playHost('3S')
@@ -201,6 +209,7 @@ describe('Casilô Tiến lên room engine — hands, passing, stakes and rematch
 
     // Hands 3 and 4 finish the match at 200 / 0.
     act(guest, matchId, ++guestSeq, { type: 'nextHand' }) // the non-leader seat may ask too
+    vi.advanceTimersByTime(1100)
     expect(hostView()).toMatchObject({ phase: 'playing', handNumber: 3, turn: 'player' })
     playHost('3S'); passGuest()
     playHost('4D 5C 6S 7H'); passGuest()
@@ -210,6 +219,7 @@ describe('Casilô Tiến lên room engine — hands, passing, stakes and rematch
     playHost('2D')
     expect(hostView()).toMatchObject({ phase: 'handOver', chips: { player: 175, dealer: 25 } })
     act(host, matchId, ++hostSeq, { type: 'nextHand' })
+    vi.advanceTimersByTime(1100)
     playHost('3S'); passGuest()
     playHost('4H 5S 6C 7D'); passGuest()
     playHost('8H 9S 10C JD QH'); passGuest()

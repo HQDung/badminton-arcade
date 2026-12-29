@@ -112,6 +112,64 @@ describe('Tiến lên combos', () => {
     expect(classifyTienLen([])).toBeNull()
   })
 
+  it('recognises three and four consecutive pairs, rejecting broken runs and any pair of 2s', () => {
+    const three = classifyTienLen(hand('8H 8S 9H 9S 10H 10S'))
+    const four = classifyTienLen(hand('3S 3C 4S 4C 5S 5C 6S 6C'))
+    expect(three).toMatchObject({ kind: 'threePairs', length: 6, high: 31 })
+    expect(four).toMatchObject({ kind: 'fourPairs', length: 8, high: 13 })
+    expect(classifyTienLen(hand('8S 8C 9S 9C 10S 10H 11'))).toBeNull() // invalid rank
+    expect(classifyTienLen(hand('8S 8C 9S 9C 10S 11C'))).toBeNull() // not pairs
+    expect(classifyTienLen(hand('8S 8C 9S 9C 11S 11H'))).toBeNull() // broken run
+    expect(classifyTienLen(hand('8S 8C 9S 9C 9D 9H 10S 10C'))).toBeNull() // not exactly four pairs
+    expect(classifyTienLen(hand('10S 10C JS JC 2S 2H'))).toBeNull() // 2 never joins
+    expect(classifyTienLen(hand('KS KC AS AH 2S 2H'))).toBeNull() // no wrap either
+    expect(classifyTienLen(hand('3S 4C 5H 6D 7S 8C 9H 10D'))).toMatchObject({ kind: 'sequence', length: 8 })
+  })
+
+  it('applies the Southern chopping hierarchy in both directions', () => {
+    const one2 = classifyTienLen(hand('2H'))!
+    const two2 = classifyTienLen(hand('2S 2H'))!
+    const ace = classifyTienLen(hand('AH'))!
+    const quadLow = classifyTienLen(hand('4S 4C 4D 4H'))!
+    const quadHigh = classifyTienLen(hand('5S 5C 5D 5H'))!
+    const threeLow = classifyTienLen(hand('3S 3C 4S 4C 5S 5C'))!
+    const threeHigh = classifyTienLen(hand('4S 4D 5S 5D 6S 6D'))!
+    const fourLow = classifyTienLen(hand('3S 3H 4S 4H 5S 5H 6S 6H'))!
+    const fourHigh = classifyTienLen(hand('4S 4H 5S 5H 6S 6H 7S 7H'))!
+    for (const fourPairs of [fourLow, fourHigh]) {
+      for (const beaten of [one2, two2, threeLow, quadLow]) {
+        if (fourPairs === fourHigh || beaten !== threeLow) expect(tienLenBeats(fourPairs!, beaten)).toBe(true)
+        expect(tienLenBeats(beaten, fourPairs!)).toBe(false)
+      }
+    }
+    expect(tienLenBeats(threeLow!, one2)).toBe(true)
+    expect(tienLenBeats(threeLow!, two2)).toBe(false)
+    expect(tienLenBeats(threeLow!, ace)).toBe(false)
+    expect(tienLenBeats(one2, threeLow!)).toBe(false)
+    expect(tienLenBeats(two2, threeLow!)).toBe(false)
+    expect(tienLenBeats(threeHigh!, threeLow!)).toBe(true)
+    expect(tienLenBeats(threeLow!, threeHigh!)).toBe(false)
+    expect(tienLenBeats(fourHigh!, fourLow!)).toBe(true)
+    expect(tienLenBeats(fourLow!, fourHigh!)).toBe(false)
+    expect(tienLenBeats(quadLow, threeLow!)).toBe(false)
+    expect(tienLenBeats(quadHigh, quadLow)).toBe(true)
+  })
+
+  it('enumerates complete consecutive-pair chops and lets the reducer accept them', () => {
+    const low3 = hand('3S 3C 4S 4C 5S 5C')
+    const low4 = hand('3S 3H 4S 4H 5S 5H 6S 6H')
+    expect(tienLenLegalPlays(low3, classifyTienLen(hand('2H')), false)).toHaveLength(1)
+    expect(tienLenLegalPlays(low3, classifyTienLen(hand('2S 2H')), false)).toEqual([])
+    expect(tienLenLegalPlays(low4, classifyTienLen(hand('2S 2H')), false).map((combo) => combo.kind)).toEqual(['fourPairs'])
+    expect(tienLenLegalPlays([...low4, ...hand('7S 7C')], classifyTienLen(hand('2S')), false).filter((combo) => combo.kind === 'fourPairs')).toHaveLength(2)
+    expect(tienLenLegalPlays([...low4, ...hand('7S 7C')], classifyTienLen(hand('4S 4D 4H 4C')), false).map((combo) => combo.kind)).toEqual(['fourPairs', 'fourPairs'])
+    const state = matchWith('3S 3C 4S 4C 5S 5C 7C 8D 9H 10S JC QD KH', '3D 4H 5D 6S 7D 8C 9S 10C JD QH KD AC 2D')
+    expect(tienLenView(state, 'player').opening).toBe(true)
+    const applied = applyTienLen(state, 'player', { type: 'play', cards: low3 })
+    expect(applied.ok).toBe(true)
+    if (applied.ok) expect(applied.state.trick).toMatchObject({ kind: 'threePairs', length: 6, by: 'player' })
+  })
+
   it('beats only with the same combo type and length at a higher key, plus four of a kind on the 2s', () => {
     const single = (c: string) => classifyTienLen(hand(c))!
     const pair = (c: string) => classifyTienLen(hand(c))!

@@ -294,6 +294,16 @@ describe('Casilô session protocol — Tiến lên game and views', () => {
     }
   })
 
+  it('accepts three and four consecutive pairs in a recoverable online view', () => {
+    const view = tienLenViewFixture()
+    const shown = { v: 1, type: 'casilo_view', game: 'tien-len', matchId: 'm1', serverSeq: 3, view, players: seats }
+    for (const [kind, count] of [['threePairs', 3], ['fourPairs', 4]] as const) {
+      const cards = Array.from({ length: count * 2 }, (_, index) => tlCard(3 + Math.floor(index / 2), index % 2))
+      const withTrick = { ...shown, view: { ...view, trick: { cards, kind, length: count, high: 1, by: 'player' } } }
+      expect(roundTrip(withTrick).ok).toBe(true)
+    }
+  })
+
   it('rejects malformed Tiến lên views', () => {
     const view = tienLenViewFixture()
     const shown = { v: 1, type: 'casilo_view', game: 'tien-len', matchId: 'm1', serverSeq: 3, view, players: seats }

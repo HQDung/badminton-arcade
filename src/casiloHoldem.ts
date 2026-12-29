@@ -659,7 +659,13 @@ function applyRaise(state: HoldemState, me: HoldemRole, to: number): HoldemApply
 
 export type HoldemRevealedHand = { hole: HoldemCard[]; value: HoldemHandValue }
 
-export type HoldemView = {
+export type HoldemOpeningView = {
+  /** Server-authoritative stacks before this hand's blinds, for reconnecting seats. */
+  startingChips?: number
+  opponentStartingChips?: number
+}
+
+export type HoldemView = HoldemOpeningView & {
   you: HoldemRole
   phase: HoldemPhase
   turn: HoldemRole | null

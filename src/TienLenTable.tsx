@@ -4,6 +4,7 @@
 // protocol. The shared wallet is debited per hand and settled only once.
 // Every visible string comes from the locale dictionary.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import {
   TIEN_LEN_STAKE, TIEN_LEN_START_CHIPS,
   applyTienLen, classifyTienLen, newTienLenMatch, randomTienLenSeed, shuffledTienLenDeck,
@@ -17,7 +18,9 @@ import { isValidCasiloCode, normalizeCasiloCode } from './multiplayer/casiloProt
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
-import { useCasiloEscrow, type CasiloEscrow, type CasiloWalletProps } from './casiloWallet'
+import { type CasiloEscrow, type CasiloWalletProps } from './casiloWallet'
+import { clearCasiloRoundRecovery, saveCasiloOnlineRound, saveCasiloOnlineSeat } from './casiloResume'
+import { useCasiloCardScreen, useLocalCasiloRound, useOnlineCasiloRound } from './useCasiloRound'
 import './casiloTable.css'
 
 type TienLenCopy = Copy['casilo']['tienLen']
@@ -243,8 +246,12 @@ export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled
   )
 }
 
-function LocalTable({ copy, onBack, wallet }: { copy: TienLenCopy; onBack: () => void; wallet: CasiloEscrow }) {
-  const [state, setState] = useState<TienLenState>(() => newTienLenMatch(shuffledTienLenDeck(randomTienLenSeed())))
+function LocalTable({ copy, onBack, wallet, onActive }: { copy: TienLenCopy; onBack: () => void; wallet: CasiloEscrow; onActive: (active: boolean) => void }) {
+  const [state, setState, locked] = useLocalCasiloRound('tien-len', () => newTienLenMatch(shuffledTienLenDeck(randomTienLenSeed())), wallet, onActive)
+  // The opening deal already commits this hand, before its first play.
+  useEffect(() => {
+    if (state.phase === 'playing' && !wallet.entered(state.handNumber)) wallet.beginHand(state.handNumber, TIEN_LEN_STAKE)
+  }, [state.phase, state.handNumber, wallet])
   useEffect(() => () => wallet.reset(), [wallet])
   const advance = (actor: 'player' | 'dealer', action: TienLenAction): void => {
     if (!wallet.beginHand(state.handNumber, TIEN_LEN_STAKE)) return
@@ -295,12 +302,12 @@ function LocalTable({ copy, onBack, wallet }: { copy: TienLenCopy; onBack: () =>
           <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
-      <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>
+      <button type="button" className="xd-secondary xd-back" disabled={locked} onClick={onBack}>{copy.back}</button>
     </>
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow }) {
+function OnlineTable({ copy, onBack, endpoint, wallet, onActive, initialRequest, initialView, finishHint, guardExit }: { copy: TienLenCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow; onActive: (active: boolean) => void; initialRequest: CasiloRequest | null; initialView: TienLenView | null; finishHint: string; guardExit: (request: (() => void) | null) => void }) {
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -309,16 +316,31 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; on
   const [notice, setNotice] = useState('')
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
-  const previous = useRef<TienLenView | null>(null)
-  useEffect(() => {
-    const next = seat?.view
-    if (!next) return
-    if (!next.result && !wallet.entered(next.handNumber)) {
-      if (!wallet.beginHand(next.handNumber, TIEN_LEN_STAKE)) return
+  const previous = useRef<TienLenView | null>(initialView)
+  const attempted = useRef<TienLenView | null>(null)
+  const [navigationPending, setNavigationPending] = useState(false)
+  const leaving = useRef(false)
+  const accept = (next: Omit<CasiloSeatView, 'view'> & { view: TienLenView }) => {
+    leaving.current = false
+    wallet.reserveTable(next.matchId, next.view.handNumber)
+    if (next.inheritedHand) {
+      // The replacement's receipt is free; the former occupant owns its wager.
+      wallet.acknowledgeFree(next.view.handNumber)
+    } else if (!next.view.result && !next.view.matchEndReason && !wallet.entered(next.view.handNumber)) {
+      if (!wallet.beginHand(next.view.handNumber, TIEN_LEN_STAKE)) { setSeat(next); return }
     }
-    if (next.result && next.result !== previous.current?.result) wallet.syncFixed(next)
-    previous.current = next
-  }, [seat, wallet])
+    if (!next.inheritedHand && (next.view.result || next.view.matchEndReason === 'forfeit')) wallet.syncFixed(next.view)
+    previous.current = next.view
+    saveCasiloOnlineRound('tien-len', next.code, reconnectToken.current, next.view, wallet.recovery, undefined, false, undefined, next.matchId)
+    attempted.current = next.view
+    setNavigationPending(false)
+    if (next.view.phase === 'handOver' || next.view.phase === 'matchOver') {
+      connection.current?.acknowledgeSettlement(next.view.handNumber)
+    }
+    setSeat(next)
+  }
+  const reconnectToken = useRef(initialRequest?.type === 'join' ? initialRequest.reconnectToken ?? '' : '')
+  const locked = useOnlineCasiloRound('tien-len', status, wallet, onActive, seat?.view === attempted.current, seat?.view ?? null, navigationPending)
 
   useEffect(() => () => {
     wallet.reset()
@@ -329,47 +351,79 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; on
 
   const errorText = (failure: CasiloFailure): string => {
     const key = failure.code as keyof typeof copy.errors | undefined
-    return (key && copy.errors[key]) || copy.errors.connectionLost
+    return failure.code === 'round_active' ? finishHint : (key && copy.errors[key]) || copy.errors.connectionLost
   }
 
-  const start = (request: CasiloRequest) => {
+  const start = (request: CasiloRequest, recovering = false) => {
+    if (!recovering) {
+      clearCasiloRoundRecovery('tien-len')
+      previous.current = null
+      wallet.reset()
+    }
     connection.current?.leave()
     setProblem('')
     setNotice('')
-    previous.current = null
-    wallet.reset()
     setSeat(null)
     setCopied(false)
     setStatus({ state: 'connecting' })
     connection.current = connectCasilo(request, {
       view: (next) => {
         // This table only ever runs Tiến lên rooms; the protocol also carries other games' views.
-        if ('trick' in next.view && 'yourHand' in next.view) setSeat({ ...next, view: next.view as TienLenView })
+        if ('trick' in next.view && 'yourHand' in next.view) accept({ ...next, view: next.view as TienLenView })
         setNotice('')
       },
-      status: (next) => { setStatus(next) },
+      status: (next) => {
+        setStatus(next)
+        if (next.state !== 'connecting' && typeof next.reconnectToken === 'string') reconnectToken.current = next.reconnectToken
+        if (next.state === 'waiting' && next.reconnectToken) {
+          saveCasiloOnlineSeat('tien-len', next.code, next.reconnectToken, wallet.recovery, next.matchId ?? undefined)
+        }
+      },
       error: (failure) => { setNotice(errorText(failure)) },
       closed: (failure) => {
         connection.current = null
         setStatus(null)
         setSeat(null)
         setProblem(errorText(failure))
+        clearCasiloRoundRecovery('tien-len')
+        onActive(false)
       },
     }, endpoint)
   }
+  useEffect(() => {
+    if (initialRequest) start(initialRequest, true)
+    // A saved room is joined once, when this table is mounted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const resetToForm = () => {
-    connection.current?.leave()
-    connection.current = null
-    setStatus(null)
-    setSeat(null)
-    setNotice('')
+  const resetToForm = () => finishLeave(true)
+  const finishLeave = (toForm = false) => {
+    if (locked || navigationPending || leaving.current) return
+    leaving.current = true
+    const current = connection.current
+    if (!current) { leaving.current = false; onBack(); return }
+    // The acknowledgement can be synchronous; never batch away its pending transition.
+    flushSync(() => {
+      setNavigationPending(true)
+      onActive(true)
+    })
+    current.leave((left) => {
+      leaving.current = false
+      if (!left) { setNavigationPending(false); onActive(false); return } // Refusal: retain the socket, token and saved hand.
+      if (connection.current === current) connection.current = null
+      wallet.reset()
+      clearCasiloRoundRecovery('tien-len')
+      onActive(false)
+      if (toForm) { setStatus(null); setSeat(null); setNotice('') }
+      else onBack()
+    })
   }
-  const leaveAndBack = () => {
-    connection.current?.leave()
-    connection.current = null
-    onBack()
-  }
+  const leaveAndBack = () => finishLeave()
+  useEffect(() => {
+    if (!status && !seat && initialRequest) return
+    guardExit(() => leaveAndBack())
+    return () => guardExit(null)
+  })
   const copyCode = (value: string) => {
     void navigator.clipboard?.writeText(value).then(() => {
       setCopied(true)
@@ -401,7 +455,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; on
     return (
       <div className="xd-online-form">
         <p className="xd-hint" role="status">{copy.connecting}</p>
-        <button type="button" className="xd-secondary xd-back" onClick={resetToForm}>{copy.back}</button>
+        <button type="button" className="xd-secondary xd-back" disabled={locked} onClick={resetToForm}>{copy.back}</button>
       </div>
     )
   }
@@ -412,7 +466,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; on
         <RoomCodeBox code={status.code} label={copy.roomCode} copyLabel={copied ? copy.copied : copy.copyCode}
           onCopy={() => copyCode(status.code)} />
         <p className="xd-hint" role="status">{copy.waitingFriend}</p>
-        <button type="button" className="xd-secondary xd-back" onClick={resetToForm}>{copy.leave}</button>
+        <button type="button" className="xd-secondary xd-back" disabled={locked || navigationPending} onClick={resetToForm}>{copy.leave}</button>
       </div>
     )
   }
@@ -421,7 +475,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; on
     return (
       <div className="xd-online-form">
         <p className="xd-hint" role="status">{status.state === 'reconnecting' ? copy.reconnecting : copy.connecting}</p>
-        <button type="button" className="xd-secondary xd-back" onClick={leaveAndBack}>{copy.leave}</button>
+        <button type="button" className="xd-secondary xd-back" disabled={locked} onClick={leaveAndBack}>{copy.leave}</button>
       </div>
     )
   }
@@ -447,22 +501,30 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; on
         copy={copy}
         view={view}
         onCommand={(command) => {
-          if (!wallet.beginHand(view.handNumber, TIEN_LEN_STAKE)) return
+          if (command.type !== 'nextHand' && !wallet.beginHand(view.handNumber, TIEN_LEN_STAKE)) return
+          if (command.type === 'nextHand' && reconnectToken.current) {
+            saveCasiloOnlineRound('tien-len', seat.code, reconnectToken.current, view, wallet.recovery, undefined, false, seat.matchId, seat.matchId)
+            setNavigationPending(true)
+          }
           connection.current?.act(command)
         }}
         busyText={busyText}
         wallet={wallet}
-        commandsDisabled={reconnecting}
+        commandsDisabled={reconnecting || navigationPending}
         footer={over ? (
           <>
-            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { wallet.reset(); connection.current?.rematch() }}>
+            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || navigationPending || !opponent?.connected}
+              onClick={() => {
+                if (reconnectToken.current) saveCasiloOnlineRound('tien-len', seat.code, reconnectToken.current, view, wallet.recovery, undefined, false, seat.matchId, seat.matchId)
+                setNavigationPending(true)
+                connection.current?.rematch()
+              }}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
-            <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
+            <button type="button" className="xd-secondary" disabled={locked} onClick={leaveAndBack}>{copy.leave}</button>
           </>
         ) : (
-          <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
+          <button type="button" className="xd-secondary" disabled={locked} onClick={leaveAndBack}>{copy.leave}</button>
         )}
       />
     </>
@@ -486,26 +548,29 @@ export type TienLenTableProps = CasiloWalletProps & {
   onClose: () => void
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
+  onRoundLockChange?: (active: boolean) => void
 }
 
-export function TienLenTable({ text, onClose, endpoint, ...money }: TienLenTableProps) {
+export function TienLenTable({ text, onClose, endpoint, onRoundLockChange, ...money }: TienLenTableProps) {
   const copy = text.casilo.tienLen
-  const wallet = useCasiloEscrow(money.wallet)
-  const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
+  const table = useCasiloCardScreen('tien-len', money.wallet, onClose, onRoundLockChange)
+  const wallet = table.wallet
+  const [screen, setScreen] = useState<'menu' | 'local' | 'online'>(table.initialScreen ?? 'menu')
 
   return (
-    <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
+    <Sheet title={copy.title} closeLabel={copy.close} onClose={table.dismiss} onCancel={table.dismiss} closeDisabled={table.locked} dismissible={!table.locked} placement="center"
       className="casilo-sheet casilo-table-sheet">
       <div className="xd-body">
         {money.wallet && (
           <p className="casilo-wallet">{copy.wallet(wallet.available)}{wallet.committed > 0 ? ` · ${copy.inPlay(wallet.committed)}` : ''}</p>
         )}
         <p className="casilo-kicker">{copy.kicker}</p>
+        {table.locked && <p className="xd-problem" role="status">{text.casilo.finishRoundHint}</p>}
         {screen === 'menu' && (
-          <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
+          <ModeMenu copy={copy} onLocal={() => { clearCasiloRoundRecovery('tien-len'); table.setLocked(false); setScreen('local') }} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} />}
+        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} onActive={table.setLocked} />}
+        {screen === 'online' && <OnlineTable copy={copy} finishHint={text.casilo.finishRoundHint} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} onActive={table.setLocked} initialRequest={table.request} guardExit={table.guardExit} initialView={table.recovery?.mode === 'online' ? table.recovery.view as TienLenView ?? null : null} />}
       </div>
     </Sheet>
   )

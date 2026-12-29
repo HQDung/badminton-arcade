@@ -21,6 +21,8 @@ export type XiDachMatchEndReason = 'chips' | 'forfeit'
 // The owner's house rule. Everything that depends on these choices reads the
 // policy passed into the reducer; no rule is derived from a random deal.
 export type XiDachPolicy = {
+  /** Players must reach 16 before they may stand. */
+  playerStandBelow: number
   /** The dealer must draw while its best total is below this; from here up it may hit or stand. */
   dealerDrawBelow: number
   /** Special-hand order: standard = xì bàng > xì dách > ngũ linh > normal. */
@@ -37,11 +39,12 @@ export const XI_DACH_RANKS = 13
 export const XI_DACH_SUITS = 4
 export const XI_DACH_DECK_SIZE = XI_DACH_RANKS * XI_DACH_SUITS
 
-// House rule chosen by the project owner (answered 26/12/2026): the dealer
-// draws below 15 and may hit or stand from 15 up; xì bàng > xì dách > ngũ linh
-// > normal; equal hands push and the stake goes back. The table's rules help
-// and every test read these three fields, so another choice is one edit here.
+// Southern Vietnamese heads-up Xì dách (not international casino blackjack):
+// the player needs 16, the dealer needs 15; xì bàng > xì dách > ngũ linh
+// > normal; equal hands push and the stake goes back. Variants of this folk
+// game exist, so the table help discloses the exact rules used by the reducer.
 export const XI_DACH_POLICY: XiDachPolicy = {
+  playerStandBelow: 16,
   dealerDrawBelow: 15,
   ranking: 'standard',
   ties: 'push',
@@ -179,12 +182,12 @@ export function xiDachHandTier(kind: XiDachHandKind, policy: XiDachPolicy): numb
   return kind === 'xiDach' ? 5 : kind === 'nguLinh' ? 4 : 3
 }
 
-export type XiDachCompareReason = 'playerBust' | 'dealerBust' | 'hand' | 'total' | 'tie'
+export type XiDachCompareReason = 'playerBust' | 'dealerBust' | 'hand' | 'total' | 'lowerTotal' | 'tie'
 
 const tieOutcome = (policy: XiDachPolicy): XiDachOutcome =>
   policy.ties === 'dealerWins' ? 'dealer' : policy.ties === 'playerWins' ? 'player' : 'push'
 
-/** Compare both hands. Busts still rank below every live hand. */
+/** Compare both hands; both ngũ linh or both bust compare the lower total. */
 export function xiDachCompare(
   player: readonly XiDachCard[],
   dealer: readonly XiDachCard[],
@@ -192,7 +195,10 @@ export function xiDachCompare(
 ): { outcome: XiDachOutcome; reason: XiDachCompareReason } {
   const playerScore = scoreXiDach(player)
   const dealerScore = scoreXiDach(dealer)
-  if (playerScore.bust && dealerScore.bust) return { outcome: 'push', reason: 'tie' }
+  if (playerScore.bust && dealerScore.bust) {
+    if (playerScore.total === dealerScore.total) return { outcome: tieOutcome(policy), reason: 'tie' }
+    return { outcome: playerScore.total < dealerScore.total ? 'player' : 'dealer', reason: 'lowerTotal' }
+  }
   if (playerScore.bust) return { outcome: 'dealer', reason: 'playerBust' }
   if (dealerScore.bust) return { outcome: 'player', reason: 'dealerBust' }
   const playerKind = xiDachHandKind(player)
@@ -200,8 +206,11 @@ export function xiDachCompare(
   const playerTier = xiDachHandTier(playerKind, policy)
   const dealerTier = xiDachHandTier(dealerKind, policy)
   if (playerTier !== dealerTier) return { outcome: playerTier > dealerTier ? 'player' : 'dealer', reason: 'hand' }
-  // Matching special hands are settled by the tie rule, not by a kicker.
-  if (playerTier >= 4) return { outcome: tieOutcome(policy), reason: 'tie' }
+  if (policy.ranking !== 'noNguLinh' && playerKind === 'nguLinh' && dealerKind === 'nguLinh' && playerScore.total !== dealerScore.total) {
+    return { outcome: playerScore.total < dealerScore.total ? 'player' : 'dealer', reason: 'lowerTotal' }
+  }
+  // Matching two-card special hands are settled by the tie rule, not by a kicker.
+  if (playerTier >= 5) return { outcome: tieOutcome(policy), reason: 'tie' }
   if (playerScore.total !== dealerScore.total) {
     return { outcome: playerScore.total > dealerScore.total ? 'player' : 'dealer', reason: 'total' }
   }
@@ -277,9 +286,9 @@ export function xiDachTurn(state: XiDachState): XiDachRole | null {
 }
 
 /**
- * Legal action kinds for one role. The player may hit or stand at any total
- * (except on a natural or five-card hand, which are final); the dealer must
- * draw below the policy threshold and may hit or stand from it up.
+ * Legal action kinds for one role. In Vietnamese Xì dách the player must hit
+ * below 16 (unlike casino blackjack). Naturals and five-card hands are final;
+ * the dealer draws below the policy threshold and may hit or stand from it up.
  */
 export function xiDachLegal(state: XiDachState, role: XiDachRole, policy: XiDachPolicy = XI_DACH_POLICY): XiDachActionKind[] {
   if (state.phase === 'betting') {
@@ -287,7 +296,8 @@ export function xiDachLegal(state: XiDachState, role: XiDachRole, policy: XiDach
   }
   if (state.phase === 'playerTurn') {
     if (role !== 'player') return []
-    return xiDachIsFinalHand(state.hands.player) ? ['stand'] : ['hit', 'stand']
+    if (xiDachIsFinalHand(state.hands.player)) return ['stand']
+    return scoreXiDach(state.hands.player).total < policy.playerStandBelow ? ['hit'] : ['hit', 'stand']
   }
   if (state.phase === 'dealerTurn') {
     if (role !== 'dealer') return []
