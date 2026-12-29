@@ -401,7 +401,7 @@ const en = {
     punch: 'PUNCH',
     dash: 'DASH',
     moveAria: 'Move fighter',
-    suddenDeath: 'SUDDEN DEATH ×1.5',
+    suddenDeath: 'SUDDEN DEATH x1.5',
     aliveCount: (n: number) => `${n} left`,
     koNotice: (name: string) => `${name} knocked out!`,
     youWin: 'Champion!',
