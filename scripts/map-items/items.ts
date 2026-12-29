@@ -217,6 +217,15 @@ export const items: Record<string, () => void> = {
     rod([[0, 1.3, 0], [0, 2, 0]], .04, gold); ball(.15, gold, [0, 2.05, 0])
     block([.72, .4, .07], red, [.4, 1.78, 0], undefined, .035, (p) => { const t = p.x / .72 + .5; p.y *= 1 - .75 * t; p.z += .07 * sin(t * 5) })
   },
+  // The ring flight: a green ring on its post, and the yellow bird coming through.
+  'vong-bay'() {
+    const green = '#2f9a5a', yellow = '#ffc53d'
+    rod([[0, -2, 0], [0, -1.2, 0]], .15, '#1f7a45')
+    ring(2.5, .34, green, [0, 0, 0], [PI / 2, 0, 0])
+    ball([1.35, 1.35, 1.35], yellow, [0, 0, .25])
+    for (const s of [-1, 1]) { ball([.72, .14, .5], '#e9a527', [s * .85, .02, .2], [0, 0, s * .35]); ball(.38, white, [s * .27, .4, .72]); ball(.18, dark, [s * .28, .42, .9]) }
+    turned([[0, 0], [.2, 0], [.03, .42], [0, .44]], red, [0, .06, .86], [PI / 2, 0, 0])
+  },
   // A concert stage: a round-nosed deck, a bright wall between two towers, a singer and the first row.
   'tuan-tour'() {
     const deck = '#8b5cf6', iron = '#3a3350', cyan = '#4fd8f0', pink = '#ff5f9e', steel = '#9aa2b8'

@@ -322,7 +322,7 @@ const en = {
     enterShipCourt: 'Enter Ship Court',
     tabs: { city: 'Map', play: 'Play', book: 'Book', me: 'Me' },
     groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls' },
-    games: { court: 'Badminton', race: 'Racing', 'rap-xiec': 'Circus', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour' },
+    games: { court: 'Badminton', race: 'Racing', 'rap-xiec': 'Circus', 'vong-bay': 'Ring Flight', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour' },
     onMap: 'On the map', more: 'More',
     tabsAria: 'Menu sections',
   },
@@ -380,6 +380,23 @@ const en = {
     next: 'Next',
     again: 'Again',
     failed: 'The circus could not open. Please try again.',
+  },
+
+  // --- The ring flight --------------------------------------------------------
+  flight: {
+    name: 'Ring Flight',
+    how: 'Ring Flight. Click, touch or press the space bar to flap. The bird finds its own way: keep it at the height of the rings.',
+    start: 'Click or tap to flap',
+    goOn: 'Click or tap to go on',
+    score: (n: number) => `Score ${n}`,
+    over: 'GAME OVER',
+    scored: 'Score:',
+    causes: { rim: 'Crashed into the ring rim!', sea: 'Fell into the sea!' },
+    best: (n: number) => `Best: ${n}`,
+    again: 'Play Again',
+    exit: 'Exit',
+    leave: 'Leave the ring flight',
+    failed: 'The game could not open. Please try again.',
   },
 
   // --- 1v1 rooms -----------------------------------------------------------
@@ -1323,7 +1340,7 @@ const en = {
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing', gate: 'Zombie Gate' },
       // Shorter names for under the pictures, where neighbours are close.
-      short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Circus', casilo: 'Casilô' } as Partial<Record<string, string>>,
+      short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Circus', 'vong-bay': 'Ring Flight', casilo: 'Casilô' } as Partial<Record<string, string>>,
     },
     awake: 'Awake',
     xuBalance: (xu: number) => `Xu balance ${xu}`,
@@ -1468,6 +1485,7 @@ const en = {
       'cu-che': { label: 'Tea corner', pill: 'Hear the gossip', tagline: 'Tea and news' },
       'tuan-tour': { label: 'Tuấn Tour', pill: 'Watch the show', tagline: 'Concert stage on Lot 14' },
       'rap-xiec': { label: 'Circus', pill: 'Go in', tagline: 'Tonight the artist is you' },
+      'vong-bay': { label: 'Ring Flight', pill: 'Fly', tagline: 'How many rings can one bird cross?' },
       casilo: { label: 'Casilô', pill: 'Step inside', tagline: 'Games house on the mainland' },
     } as Record<CityStop, StopCopy>,
     items: {

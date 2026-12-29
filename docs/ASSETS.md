@@ -464,3 +464,14 @@ Khỉ, voi, chim cánh cụt, hải cẩu, sư tử, đà điểu, hươu cao c�
 - Dùng cho toàn bộ HUD và popup (`--w-font` trong `src/hud.css`), hai tệp không chỉnh sửa trong `src/assets/fonts/`:
   - `baloo-2-latin-wght-normal.woff2`: 33.188 byte.
   - `baloo-2-vietnamese-wght-normal.woff2`: 9.888 byte.
+
+## Chim bay qua vòng (Ring Flight)
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 29/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/ring-flight/forma/`, spec ở `src/assets/ring-flight/<tên>.json`. Game nạp bản mịn trong `src/assets/ring-flight/soft/`.
+
+| Model | Bản Forma | Bản mịn |
+|---|---|---|
+| `bird` | 144.784 byte, 2.718 tam giác | 39.828 byte, 2.224 tam giác |
+| `ring` | 59.952 byte, 1.100 tam giác | 23.008 byte, 1.404 tam giác |
+
+- `node scripts/make-flight-forma.mjs` xuất lại GLB và spec từ nguồn Forma, rồi làm bản mịn từ `src/games/ring-flight/rendering/shapes.ts`. Kiểm tra bằng `node scripts/verify-forma-models.mjs`.

@@ -52,6 +52,9 @@ import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { circusTent, tentThings } from './circusLayout'
 import { standingTent } from './circusShapes'
+import { flightRing } from './flightLayout'
+import { flightLandmark } from './flightShapes'
+import { makeFlightSign } from './flightSign'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
@@ -809,6 +812,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   put(circus.pieces, circusTent.x, 0, circusTent.z, 0, circusParts)
   put(circus.carpet, circusTent.x, 0, circusTent.z)
   for (const bulb of circus.bulbs) lanternCores.push(geometry.shaped('circus bulb', circusTent.x, 0, circusTent.z, bulb, lanternMaterial))
+  // The ring flight, behind the pho shop.
+  put(flightLandmark(), flightRing.x, 0, flightRing.z)
+  const flightSign = makeFlightSign(scene, geometry, solid)
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
   lanternMesh.name = 'walkway lantern cores'
   lanternMesh.material = lanternMaterial
@@ -953,7 +959,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
     raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
-    lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
+    lanternMesh, ...flightSign.lights, flightSign.beams, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
   thinAfar(scene, city.extra.filter((mesh): mesh is Mesh => mesh instanceof Mesh && /^(resident|elder) part$/.test(mesh.name)))
@@ -992,6 +998,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     glowFactors.set(mesh, factor)
   }
   addGlow(raceTrim, 0.11)
+  for (const mesh of flightSign.lights) addGlow(mesh, 0.7)
   for (const light of city.raceLights) addGlow(light, 0.65)
   for (const coin of city.coinMeshes) addGlow(coin, neonTrack ? 0.42 : 0.55)
   // The lazily built Neon Circuit trial layer registers its emissive skin,
@@ -1392,10 +1399,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   shadowGen.addShadowCaster(shapes.slender, false)
   shadowGen.addShadowCaster(gateSignMesh, false)
   for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) addMover(mesh)
+  for (const mesh of flightSign.bird.getChildMeshes()) addMover(mesh)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
   circusMesh.receiveShadows = true
-  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
+  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...flightSign.lights, ...city.signs], things)
   adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
   for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
   for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
@@ -1530,6 +1538,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     for (const { root } of visitorNodes) root.setEnabled(enabled)
+    flightSign.bird.setEnabled(enabled)
     folk.setEnabled(enabled)
     park.setEnabled(enabled)
     concert.setEnabled(enabled)
@@ -1656,6 +1665,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
         await loadEntryModules(scene, stallModules[stall], onLoaded, props)
         if (!scene.isDisposed) relight()
       }
+    },
+    animateFlight(now: number, x: number, z: number, still: boolean) {
+      return flightSign.step(now, x, z, still)
     },
     animateConcert(now: number, x: number, z: number, still: boolean) {
       return concert.update(now, x, z, still)

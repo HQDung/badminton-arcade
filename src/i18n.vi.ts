@@ -268,9 +268,25 @@ export const vi: Copy = {
     enterShipCourt: 'Vào sân trên tàu',
     tabs: { city: 'Bản đồ', play: 'Chơi', book: 'Sổ', me: 'Tôi' },
     groups: { court: 'Cầu lông', mini: 'Trò nhỏ', friends: 'Chơi cùng bạn', character: 'Nhân vật', gestures: 'Cử chỉ', audio: 'Âm thanh', display: 'Hiển thị', controls: 'Điều khiển' },
-    games: { court: 'Cầu lông', race: 'Đua xe', 'rap-xiec': 'Xiếc', gate: 'Zombie', safari: 'Safari', 'nghia-trang': 'Nghĩa trang', casilo: 'Casilô', fish: 'Câu cá', 'tuan-tour': 'Tuấn Tour' },
+    games: { court: 'Cầu lông', race: 'Đua xe', 'rap-xiec': 'Xiếc', 'vong-bay': 'Chim bay', gate: 'Zombie', safari: 'Safari', 'nghia-trang': 'Nghĩa trang', casilo: 'Casilô', fish: 'Câu cá', 'tuan-tour': 'Tuấn Tour' },
     onMap: 'Trên bản đồ', more: 'Thêm',
     tabsAria: 'Các mục của menu',
+  },
+
+  flight: {
+    name: 'Chim Bay Qua Vòng',
+    how: 'Chim Bay Qua Vòng. Nhấp chuột, chạm hoặc nhấn phím cách để vỗ cánh. Chim tự tìm đường, bạn chỉ cần giữ độ cao để bay lọt qua các vòng.',
+    start: 'Nhấp hoặc chạm để vỗ cánh',
+    goOn: 'Nhấp hoặc chạm để bay tiếp',
+    score: (n: number) => `${n} điểm`,
+    over: 'THUA RỒI',
+    scored: 'Điểm:',
+    causes: { rim: 'Đâm vào vòng!', sea: 'Rơi xuống biển!' },
+    best: (n: number) => `Cao nhất: ${n}`,
+    again: 'Chơi lại',
+    exit: 'Thoát',
+    leave: 'Rời trò chơi',
+    failed: 'Không mở được trò chơi. Vui lòng thử lại.',
   },
 
   circus: {
@@ -1259,7 +1275,7 @@ export const vi: Copy = {
       whole: 'Toàn bản đồ', closer: 'Phóng to', further: 'Thu nhỏ',
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Sân cầu lông', ship: 'Boong tàu', fish: 'Câu cá', gate: 'Cổng Zombie' },
-      short: { race: 'Đua xe lăn', 'khu-dan-cu': 'Khu dân cư', pho: 'Phở', nursing: 'Dưỡng lão', court: 'Sân cầu', ship: 'Tàu', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Rạp Xiếc', casilo: 'Casilô' },
+      short: { race: 'Đua xe lăn', 'khu-dan-cu': 'Khu dân cư', pho: 'Phở', nursing: 'Dưỡng lão', court: 'Sân cầu', ship: 'Tàu', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', 'rap-xiec': 'Rạp Xiếc', 'vong-bay': 'Chim bay', casilo: 'Casilô' },
     },
     awake: 'Tỉnh táo',
     xuBalance: (xu: number) => `Số Xu ${xu}`,
@@ -1404,6 +1420,7 @@ export const vi: Copy = {
       'cu-che': { label: 'Góc trà', pill: 'Nghe chuyện phiếm', tagline: 'Trà và chuyện' },
       'tuan-tour': { label: 'Tuấn Tour', pill: 'Xem ca nhạc', tagline: 'Sân khấu ca nhạc ở lô 14' },
       'rap-xiec': { label: 'Rạp Xiếc', pill: 'Vào rạp', tagline: 'Đêm nay bạn là nghệ sĩ' },
+      'vong-bay': { label: 'Chim Bay Qua Vòng', pill: 'Bay thử', tagline: 'Một chú chim qua được mấy vòng?' },
       casilo: { label: 'Casilô', pill: 'Bước vào', tagline: 'Nhà trò chơi trên đất liền' },
     },
     items: {

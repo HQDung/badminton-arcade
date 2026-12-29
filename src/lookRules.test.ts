@@ -25,7 +25,7 @@ const characters = [
 ]
 const animals = [
   ...['baotuyet', 'canhcut', 'casau', 'cay', 'chuottui', 'cong', 'cuu', 'dadieu', 'denui', 'gaudo', 'gaunau', 'gautrang', 'gautruc', 'haicau', 'hama', 'heovoi', 'ho', 'honghac', 'hotrang', 'huou', 'khi', 'lacda', 'nai', 'okapi', 'rongdat', 'ruabien', 'ruadat', 'saola', 'sutu', 'tegiac', 'tete', 'trau', 'vang', 'voi', 'vooc'].map((name) => `safari/soft/${name}.glb`),
-  'club/soft/duck.glb', 'club/soft/vietnamese-dog.glb', 'fishing/soft/lagoon.glb.gz', 'fishing/soft/voyage.glb.gz',
+  'club/soft/duck.glb', 'club/soft/vietnamese-dog.glb', 'ring-flight/soft/bird.glb', 'fishing/soft/lagoon.glb.gz', 'fishing/soft/voyage.glb.gz',
 ]
 const things = [
   ...['armchair', 'ball', 'balloon', 'barbell', 'cabinet', 'cannon', 'chair', 'chicken', 'crown', 'dartwheel', 'finery', 'hoop', 'jumpcloth', 'lock', 'card', 'deflector', 'crystal', 'wand', 'quoit', 'rabbit', 'dove', 'mirror', 'motorbike', 'pie', 'pillow', 'plate', 'plunger', 'seaband', 'pole', 'raven', 'rollball', 'rose', 'scarf', 'seesaw', 'shoe', 'spinner', 'stick', 'tophat', 'torch', 'trapeze', 'unicycle'].map((name) => `circus/soft/${name}.glb`),
@@ -34,7 +34,7 @@ const things = [
   ...['buggy', 'goods', 'jeep', 'volt'].map((name) => `safari/soft/${name}.glb`),
   ...['chomChom', 'chuoi', 'duaHau', 'gate', 'ot', 'sauRieng', 'sen'].map((name) => `door/soft/${name}.glb`),
   ...['banner-pink', 'banner-yellow', 'phone'].map((name) => `concert/soft/${name}.glb`),
-  'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb.gz', 'race/soft/kart-items.glb',
+  'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb.gz', 'race/soft/kart-items.glb', 'ring-flight/soft/ring.glb',
 ]
 // The share of sharp creases, in percent. Stacked blocks have 25 to 40, a smooth model under 3.
 const smooth = 3

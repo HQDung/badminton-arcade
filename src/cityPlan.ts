@@ -3,6 +3,7 @@
 // Empty lots carry a number and stay free for what comes next. No DOM or Babylon.
 import { gateBridge } from './gateLayout'
 import { casiloSite } from './casiloLayout'
+import { flightWay } from './flightLayout'
 import { cityHomesLot, cityKitePark, festivalZ, type Rect } from './walkmap'
 
 export type CityArea = 'play' | 'shop' | 'care' | 'home' | 'sea'
@@ -25,6 +26,8 @@ export const cityLanes: readonly Rect[] = [
   // The ways up to the race gate, the nursing-home door and the lighthouse.
   // The first runs on under the gate and ends below the dark floor of the bowl.
   strip(-57, -53, cityAvenue.z1, 42.7), strip(-76.4, -73.2, 19.3, 22.5), strip(-157.4, -154.6, 54, 57),
+  // From the lane behind the shops to the ring flight.
+  flightWay,
 ]
 
 // On the club side of the bridge: straight on from its foot to the way in to the gate.
@@ -54,9 +57,10 @@ const free = [
   ...lots('B', 'N1', 'play', 2), ...lots('B', 'S2', 'care', 2),
   ...lots('C', 'S1', 'home', 2), ...lots('C', 'S2', 'home', 2),
 ].map((lot, i): CityLot => ({ ...lot, free: i + 1 })).filter((lot) => !overlaps(lot.rect, casiloParcel))
-// Lot 6 holds the lake (`parkLake`); the others keep their numbers.
-const lakeNumber = 6
+// Lot 6 holds the lake (`parkLake`) and lot 3 the ring flight (flightLayout.ts); the others keep their numbers.
+const lakeNumber = 6, flightNumber = 3
 export const lakeLot: Rect = free.find((lot) => lot.free === lakeNumber)!.rect
+export const flightLot: Rect = free.find((lot) => lot.free === flightNumber)!.rect
 
 const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
@@ -73,8 +77,8 @@ export const cityLots: readonly CityLot[] = [
   { rect: spareLot, area: 'play' },
   { rect: circusLot, area: 'play' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
-  { rect: lakeLot, area: 'play' },
+  { rect: lakeLot, area: 'play' }, { rect: flightLot, area: 'play' },
   { rect: casiloParcel, area: 'play' },
-  ...free.filter((lot) => lot.free !== lakeNumber),
+  ...free.filter((lot) => lot.free !== lakeNumber && lot.free !== flightNumber),
 ]
 export const freeLots = cityLots.filter((lot) => lot.free !== undefined)

@@ -8,6 +8,7 @@ import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadi
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
 import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { casiloSite, casiloStop } from './casiloLayout'
+import { flightSolids, flightStop } from './flightLayout'
 import { circusDoor, circusFront, circusSolids } from './circusLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
 import {
@@ -535,6 +536,8 @@ export const cityStops = {
   'tuan-tour': { x: concertStageAnchor.x, z: concertStageLot.z0 + 1.05, bounds: around(concertStageAnchor.x, concertStageLot.z0 + 1.05, 2.4, 0.75) },
   // From the end of the carpet to the velvet of the circus tent. Whoever goes on is in (`insideCircus`).
   'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
+  // Before the pool of the ring flight.
+  'vong-bay': flightStop,
   // The pavement in front of Casilô's south door, on its approved parcel.
   casilo: casiloStop,
 }
@@ -560,7 +563,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
-  'tuan-tour': 'play', 'rap-xiec': 'play',
+  'tuan-tour': 'play', 'rap-xiec': 'play', 'vong-bay': 'play',
   casilo: 'play',
 }
 
@@ -594,7 +597,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids,
+  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids, ...flightSolids,
   casiloSite,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   { x0: concertBridge.x0, x1: concertBridge.x0 + 0.36, z0: concertBridge.z0, z1: concertBridge.z1 },
