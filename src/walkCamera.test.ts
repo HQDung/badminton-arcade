@@ -16,7 +16,7 @@ describe('walk camera', () => {
     const mastZ = shipMooring.z - aftMast.z
     expect(mastX).toBeCloseTo(28.2, 6)
     expect(mastZ).toBeCloseTo(40.9, 6)
-    expect(clipShipRig(mastX, 1.25, shipMooring.z + 4, 0, 4.25, 8)).toBeCloseTo(5 / 8)
+    expect(clipShipRig(mastX, 1.25, shipMooring.z + 4, 0, 4.25, 8)).toBeCloseTo(5.5 / 8)
 
     // A sightline from the deck to the starboard gaff sail's luff hits the rig box.
     const sail = aftSailPoint(0, 0.5)
@@ -24,7 +24,7 @@ describe('walk camera', () => {
     const sailZ = shipMooring.z - sail[2]
     const fromZ = shipMooring.z + 3.4
     expect(clipShipRig(shipMooring.x, 1.25, fromZ, sailX - shipMooring.x, 4.25, sailZ - fromZ))
-      .toBeCloseTo((9 - 3.4) / (sailZ - fromZ))
+      .toBeCloseTo((9.5 - 3.4) / (sailZ - fromZ))
 
     // The old centreline aft sightline is now clear of the rig.
     expect(clipShipRig(32.6, 1.25, 34.4, 0, 4.25, 8.16)).toBe(1)
@@ -42,18 +42,17 @@ describe('walk camera', () => {
     const edge = clipShipRig(mastX, 1.25, edgeZ, 0, 4.25, 8)
     const nearEdge = clipShipRig(mastX, 1.25, 39.99, 0, 4.25, 8)
     const approaching = clipShipRig(mastX, 1.25, 39.90, 0, 4.25, 8)
-    expect(edge).toBeGreaterThan(0)
-    expect(edge).toBeLessThanOrEqual(0.002)
-    expect(nearEdge).toBeCloseTo(0.01 / 8, 6)
-    expect(approaching).toBeCloseTo(0.1 / 8, 6)
+    expect(edge).toBeCloseTo(0.5 / 8, 6)
+    expect(nearEdge).toBeCloseTo(0.51 / 8, 6)
+    expect(approaching).toBeCloseTo(0.6 / 8, 6)
     expect(edge).toBeLessThan(nearEdge)
     expect(nearEdge).toBeLessThan(approaching)
+    expect(edge).toBeLessThan(1)
     // Looking forward or inboard away from the rig at the deck edge stays clear.
     expect(clipShipRig(mastX, 1.25, edgeZ, 0, 4.25, -8)).toBe(1)
     expect(clipShipRig(mastX, 1.25, edgeZ, 8, 4.25, 0)).toBe(1)
-    // The clamped edge clip still places the camera off the walker's shoulder.
-    expect(edge).toBeGreaterThanOrEqual(0.001)
-    expect(Math.hypot(4.25 * edge, 8 * edge)).toBeGreaterThan(0)
+    // The clipped follow offset keeps a real distance off the walker's shoulder.
+    expect(Math.hypot(4.25 * edge, 8 * edge)).toBeGreaterThan(0.5)
   })
 
   it('keeps the following view at reset and reaches both vertical directions without flipping', () => {

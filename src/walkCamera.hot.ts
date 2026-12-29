@@ -44,15 +44,16 @@ function archCameraHeight(x: number, z: number, dx: number, dz: number, height: 
 // Deck-relative bounds after the lobby ship's half-turn. Leave room for the near
 // plane and the rig's small cosmetic sway. The half-turn puts the starboard aft
 // rig from courtShipRig.ts (aftMast x=4.4, gaff sail inboard to x~1.2, bunting
-// and spars between) at local -x, so the aft box is offset to starboard.
+// and spars between) at local -x, so the aft box is offset to starboard. Its
+// inboard face sits half a metre past the deck's inclusive z=40 limit, keeping
+// the follow camera at a real distance when the walker stands on the very edge.
 const shipRigBounds = [
-  { x0: -5.3, x1: -0.6, z0: 9, z1: 13, y0: 0, y1: 11.1 },
+  { x0: -5.3, x1: -0.6, z0: 9.5, z1: 13, y0: 0, y1: 11.1 },
   { x0: -0.8, x1: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
   { x0: -0.7, x1: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
 ]
-// The walkable deck ends on the aft box's inboard face (local z = 9), so a
-// sightline from the deck edge starts on the boundary. Keep a small positive
-// clip there so the follow camera never collapses onto the walker's shoulder.
+// If a sightline still starts inside a box, keep a small positive clip so the
+// follow camera never collapses to a zero-length offset.
 const minShipRigClip = 0.001
 
 export function clipShipRig(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
