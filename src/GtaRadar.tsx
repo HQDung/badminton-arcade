@@ -148,10 +148,10 @@ export function GtaCityRadar({
         const moved = Math.hypot(next.x - prev.x, next.z - prev.z)
         const turnedBody = angleDiffDeg(next.yaw, prev.yaw)
         const turnedCam = angleDiffDeg(next.cameraYaw, prev.cameraYaw)
-        if (moved < 0.15 && turnedBody < 3 && turnedCam < 2) return prev
+        if (moved < 0.2 && turnedBody < 3.5 && turnedCam < 2.5) return prev
         return { x: next.x, z: next.z, yaw: next.yaw, cameraYaw: next.cameraYaw }
       })
-    }, 120)
+    }, 160)
     return () => window.clearInterval(id)
   }, [getPose])
 
@@ -167,10 +167,18 @@ export function GtaCityRadar({
   const isTripRoute = !over && gpsTarget !== null
 
   const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
+  const qx = Math.round(pose.x * 2)
+  const qz = Math.round(pose.z * 2)
+  const gx = routeGoal ? routeGoal.x : Number.NaN
+  const gz = routeGoal ? routeGoal.z : Number.NaN
+  const cachedRoute = useMemo(() => {
+    if (!routeGoal || over) return null
+    return resolveCityGpsRoute({ x: qx * 0.5, z: qz * 0.5 }, routeGoal)
+  }, [qx, qz, gx, gz, over])
   const gpsPath = routeGoal
     ? liveTripWaypoints && liveTripWaypoints.length > 0
       ? [pose, ...liveTripWaypoints]
-      : over ? [] : resolveCityGpsRoute(pose, routeGoal)
+      : cachedRoute
     : null
   const gpsPoints = gpsPath
     ? gpsPath.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')

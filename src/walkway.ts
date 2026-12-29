@@ -34,7 +34,8 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
-import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
+import { concertBridge, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
+import { casiloSite } from './casiloLayout'
 import { makeCasiloCity } from './casiloCity'
 import { makeGate, makeGateDeck } from './farGate'
 import { farGate } from './gateLayout'
@@ -53,7 +54,7 @@ import { NEON_SKY_WIDTH, neonRaceViewLayer, paintNeonSkyDome, type SkyCanvas } f
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { circusTent, tentThings } from './circusLayout'
-import { boxingThings } from './boxingLayout'
+import { boxingRing, boxingThings } from './boxingLayout'
 import { buildCityBoxingRing } from './games/boxing/rendering/boxingRingMeshes'
 import { standingTent } from './circusShapes'
 import { flightRing } from './flightLayout'
@@ -75,7 +76,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
+import { aisleEndZ, cityEnterables, cityKitePark, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
 } from './walkmap'
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
@@ -994,11 +995,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   cloudMeshes.push(...courtyard.summitCloud)
 
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
-  const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
-  // Keep a broad halo without doubling the neon blur kernel on high-DPR views.
+  const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.25, blurKernelSize: 28 })
+  // Keep Neon Sync's broader halo during neon races, while capping lobby blur <= 32 on high-DPR views.
   const haloWidth = () => {
     const scale = Math.min(1, scene.getEngine().getHardwareScalingLevel())
-    glowLayer.blurKernelSize = neonSkyVariant ? Math.min(84, 68 / scale) : 40 / scale
+    glowLayer.blurKernelSize = neonSkyVariant ? Math.min(84, 68 / scale) : Math.min(32, Math.round(24 / scale))
   }
   haloWidth()
   const halo = scene.getEngine().onResizeObservable.add(haloWidth)
@@ -1427,11 +1428,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
   circusMesh.receiveShadows = true
+  circusMesh.freezeWorldMatrix()
   adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...flightSign.lights, ...city.signs], things)
   adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
-  const cityBoxing = buildCityBoxingRing(scene)
-  for (const m of cityBoxing.meshes) m.receiveShadows = true
-  adoptThings(scene, cityBoxing.meshes, new Float32Array(boxingThings()))
+  const cityBoxingMesh = buildCityBoxingRing(scene, solid)
+  adoptThings(scene, [cityBoxingMesh], new Float32Array(boxingThings()))
   for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
   for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)
@@ -1576,6 +1577,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     concert.setLite(reduced)
     casilo.setEnabled(showTown)
     casilo.setLite(reduced)
+    cityBoxingMesh.setEnabled(enabled)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(showTown && !reduced)
     grass.setEnabled(showTown && fxState.bloom)
@@ -1618,8 +1620,32 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
 
+  // Distance-based zone culling (docs/LOOK.md section 6): switch far sub-scenes
+  // off while the walker is on the other side of the city so Babylon skips them.
+  let zoneX = Number.NaN
+  let zoneZ = Number.NaN
+  const parkMidX = (cityKitePark.x0 + cityKitePark.x1) * 0.5
+  const parkMidZ = (cityKitePark.z0 + cityKitePark.z1) * 0.5
+  const casiloMidX = (casiloSite.x0 + casiloSite.x1) * 0.5
+  const casiloMidZ = (casiloSite.z0 + casiloSite.z1) * 0.5
+  function updateCityZones(x: number, z: number) {
+    if (!enabled) return
+    if (Math.abs(x - zoneX) < 2 && Math.abs(z - zoneZ) < 2) return
+    zoneX = x
+    zoneZ = z
+    const nearBox = Math.hypot(x - boxingRing.x, z - boxingRing.z) < 88
+    const nearCasilo = Math.hypot(x - casiloMidX, z - casiloMidZ) < 88
+    const nearPark = Math.hypot(x - parkMidX, z - parkMidZ) < 92
+    const nearConcert = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) < 95
+    if (cityBoxingMesh.isEnabled(false) !== nearBox) cityBoxingMesh.setEnabled(nearBox)
+    casilo.setEnabled(nearCasilo)
+    park.setEnabled(nearPark)
+    concert.setEnabled(nearConcert)
+  }
+
   return {
     followSky,
+    updateCityZones,
     oceanMat,
     get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,

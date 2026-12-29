@@ -537,6 +537,7 @@ export const vi: Copy = {
     bgmStations: { all: 'Tổng hợp', j97: 'J97', mtp: 'Sơn Tùng M-TP', newyear: 'Nhạc Tết & Năm mới', stage: 'Chỉ sân khấu' },
     bgmHint: 'Tự động phát nhạc nền khắp thành phố và khi thi đấu. Chọn kênh hoặc bài hát bên dưới.',
     effects: 'Hiệu ứng',
+    fps: 'Hiện FPS',
     on: 'Bật',
     off: 'Tắt',
     reduced: 'Tắt vì thiết bị của bạn đang bật giảm chuyển động',

@@ -78,6 +78,8 @@ export type MenuSheetProps = {
     onMotion: () => void
     softFrights: boolean
     onFrights: () => void
+    showFps?: boolean
+    onShowFps?: () => void
     fullscreen: FullscreenState
     fullscreenBlocked: boolean
     fullscreenLabel: string
@@ -381,6 +383,7 @@ function MePane({ group, onOpen, s, arcade, text }: {
         onClick: s.onFullscreen, pressed: s.fullscreen === 'on', disabled: s.fullscreen === 'unsupported', aria: s.fullscreenLabel, note: s.fullscreenMessage || undefined,
       },
       { key: 'frights', icon: 'ghost', label: text.settings.frights, value: s.softFrights ? text.settings.frightsSoft : text.settings.frightsFull, onClick: s.onFrights },
+      ...(s.onShowFps ? [{ key: 'fps', icon: 'spark' as const, label: text.settings.fps, onClick: s.onShowFps, pressed: Boolean(s.showFps) }] : []),
     ],
     controls: [
       { key: 'movement', icon: 'swipe', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
@@ -395,7 +398,7 @@ function MePane({ group, onOpen, s, arcade, text }: {
           <GroupRow id="character" icon="shirt" hint={[text.settings.characterStudio]} onOpen={onOpen} text={text} />
           <GroupRow id="gestures" icon="hand" hint={[text.arcade.hideRudeLabel]} onOpen={onOpen} text={text} />
           <GroupRow id="audio" icon="sound" hint={[text.settings.sound, text.settings.bgm, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
-          <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen]} onOpen={onOpen} text={text} />
+          <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen, text.settings.fps]} onOpen={onOpen} text={text} />
           <GroupRow id="controls" icon="keys" hint={[text.settings.movement, text.arcade.controls]} onOpen={onOpen} text={text} />
           <SettingRows rows={[{ key: 'language', icon: 'globe', label: text.settings.language, value: s.localeName, onClick: s.onLocale, aria: text.settings.languageAria(s.localeName) }]} />
         </div>

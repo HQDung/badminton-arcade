@@ -82,11 +82,13 @@ function buildFighterRig(scene: Scene, index: number, shirtHex: string, geo: Ret
 
 export function mountBoxingStage(canvas: HTMLCanvasElement): BoxingStageController {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false }, false)
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const dpr = Math.min(coarse ? 1.5 : 2, window.devicePixelRatio || 1)
   engine.setHardwareScalingLevel(1 / dpr)
 
   const scene = new Scene(engine)
   scene.useRightHandedSystem = true
+  scene.skipPointerMovePicking = true
   scene.clearColor = new Color4(0.14, 0.16, 0.26, 1)
   flatWorld()
 
@@ -101,11 +103,16 @@ export function mountBoxingStage(canvas: HTMLCanvasElement): BoxingStageControll
   camera.fov = 0.68
 
   const geo = makeGeometry(scene)
-  // Wide stadium floor + soft drop-zone ring mats + outer arena wall ring
-  geo.shaped('boxing-floor', 0, -0.06, 0, drumData(58, 0.12, 58, 36), geo.paint('boxing-floor-mat', '#21273b'))
-  geo.shaped('boxing-mat-ring', 0, 0.01, 0, ringData(13.2, 0.1, 36), geo.paint('boxing-mat-accent', '#313a54'))
-  geo.shaped('boxing-bleacher-low', 0, 0.55, 0, ringData(20.5, 0.95, 32), geo.paint('boxing-bleacher-1', '#2a3149'))
-  geo.shaped('boxing-bleacher-high', 0, 1.9, 0, ringData(23.2, 1.1, 32), geo.paint('boxing-bleacher-2', '#22283d'))
+  // Wide stadium floor + soft drop-zone ring mats + outer arena wall ring (all frozen static meshes)
+  for (const staticMesh of [
+    geo.shaped('boxing-floor', 0, -0.06, 0, drumData(58, 0.12, 58, 36), geo.paint('boxing-floor-mat', '#21273b')),
+    geo.shaped('boxing-mat-ring', 0, 0.01, 0, ringData(13.2, 0.1, 36), geo.paint('boxing-mat-accent', '#313a54')),
+    geo.shaped('boxing-bleacher-low', 0, 0.55, 0, ringData(20.5, 0.95, 32), geo.paint('boxing-bleacher-1', '#2a3149')),
+    geo.shaped('boxing-bleacher-high', 0, 1.9, 0, ringData(23.2, 1.1, 32), geo.paint('boxing-bleacher-2', '#22283d')),
+  ]) {
+    staticMesh.isPickable = false
+    staticMesh.freezeWorldMatrix()
+  }
 
   buildBoxingRing(scene, 0, 0, 'arena-boxing', RING_HALF)
 

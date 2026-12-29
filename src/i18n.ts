@@ -595,6 +595,7 @@ const en = {
     bgmStations: { all: 'All mix', j97: 'J97', mtp: 'Son Tung M-TP', newyear: 'New Year', stage: 'Stage only' },
     bgmHint: 'Auto-plays across the city and matches. Pick a station or song below.',
     effects: 'Effects',
+    fps: 'Show FPS',
     on: 'On',
     off: 'Off',
     reduced: 'Off because your device has reduced motion enabled',

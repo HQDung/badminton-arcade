@@ -1695,6 +1695,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (direct) streetTurn = 0
     const riding = rideAlong()
     const filming = walkway?.folk.movie.on === true
+    if (open && walkway && !raceActive) walkway.updateCityZones(player.position.x, player.position.z)
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     // Nor does the player stand in the way of a tour or of the crowd; they are back as the view comes home.
