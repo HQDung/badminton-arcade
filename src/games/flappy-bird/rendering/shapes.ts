@@ -1,5 +1,6 @@
-// The bird and the ring of the ring flight, in metres. The bird faces +z round its own middle, each wing round its
+// The bird and the ring of Flappy Bird, in metres. The bird faces +z round its own middle, each wing round its
 // joint; the ring stands across z round its middle; its post is one metre long and hangs from y = 0. Pure numbers.
+import { coin, panel } from '../../../buildingShapes'
 import { bar, pebble } from '../../../itemShapes'
 import type { Piece } from '../../../peopleShapes'
 import { placed, ringData } from '../../../roundShapes'
@@ -40,3 +41,12 @@ export type ModelName = keyof typeof shapes
 export const modelNames = Object.keys(shapes) as ModelName[]
 export const groupsOf = (name: ModelName): string[] => Object.keys(shapes[name])
 export const piecesOf = (name: ModelName, group: string): Piece[] => (shapes[name] as Record<string, Piece[]>)[group]
+
+/** A Xu, standing across z round its middle: a rim, a paler face and a raised ring on both sides, as on its icon. */
+export const coinPieces = (): Piece[] => [
+  panel('#e8982a', coin(0.5, 32), 0, 0, 0, 0.1), panel('#e8982a', coin(0.5, 32), 0, 0, 0, 0.1, [0, Math.PI, 0]),
+  ...[0, Math.PI].flatMap((yaw) => { const s = yaw ? -1 : 1; return [
+    panel('#ffd45c', coin(0.42, 32), 0, 0, s * 0.055, 0.04, [0, yaw, 0]),
+    { hex: '#e8982a', shape: placed(ringData(0.24, 0.035, 28, 6), 0, 0, s * 0.08, [Math.PI / 2, 0, 0]) },
+  ] }),
+]

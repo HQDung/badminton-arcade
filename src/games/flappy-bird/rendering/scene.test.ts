@@ -9,7 +9,7 @@ import { loadModels } from './models'
 import { mountFlight, type Seen } from './scene'
 import { groupsOf, modelNames, piecesOf } from './shapes'
 
-const file = (path: string) => readFileSync(new URL(`../../../assets/ring-flight/${path}`, import.meta.url))
+const file = (path: string) => readFileSync(new URL(`../../../assets/flappy-bird/${path}`, import.meta.url))
 const noFiles: typeof loadModels = async (scene) => {
   const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const models = await loadModels(scene, async () => { throw new Error('gone') })
@@ -47,7 +47,7 @@ it('puts a ring at every place ahead and moves on with the score', async () => {
     Object.assign(view.flight, { x: ring.x - Math.sin(ring.yaw), y: ring.y, z: ring.z - Math.cos(ring.yaw), heading: ring.yaw, vy: 1 })
     view.step(0.2)
   }
-  expect(seen.at(-1)).toEqual({ state: 'flying', score: 5, cause: null })
+  expect(seen.at(-1)).toEqual({ state: 'flying', score: 5, coins: 1, cause: null })
   view.scene.render()
   for (const { z } of view.flight.rings.slice(5)) expect(places().some((at) => Math.abs(at - z) < 1e-3)).toBe(true)
   view.dispose()
@@ -68,13 +68,13 @@ it('turns only the ring that was hit red, and clears it for the next round', asy
   view.flap()
   Object.assign(view.flight, { z: ring.z - 1, y: ring.y + 2.4, vy: 0 })
   view.step(0.2)
-  expect(seen.at(-1)).toEqual({ state: 'over', score: 0, cause: 'rim' })
+  expect(seen.at(-1)).toEqual({ state: 'over', score: 0, coins: 0, cause: 'rim' })
   expect(on(view, 'hit ring')).toHaveLength(1)
   expect(on(view, 'ring')).toHaveLength(many - 1)
   view.again()
   expect(on(view, 'hit ring')).toHaveLength(0)
   expect(on(view, 'ring')).toHaveLength(many)
-  expect(seen.at(-1)).toEqual({ state: 'ready', score: 0, cause: null })
+  expect(seen.at(-1)).toEqual({ state: 'ready', score: 0, coins: 0, cause: null })
   view.dispose()
   expect(view.scene.isDisposed).toBe(true)
 })
@@ -147,5 +147,16 @@ it('draws the body of the bird as big as it is in the rules', async () => {
   body.computeWorldMatrix(true)
   const { minimumWorld, maximumWorld } = body.getBoundingInfo().boundingBox
   expect((maximumWorld.x - minimumWorld.x) / 2).toBeCloseTo(birdRadius, 2)
+  view.dispose()
+})
+
+it('hangs a coin in the rings that have one, and takes it down behind the bird', async () => {
+  const { view, seen } = await open()
+  const where = () => on(view, 'coin').map((mesh) => view.flight.rings.findIndex(({ z }) => Math.abs(z - (mesh.parent as TransformNode).position.z) < 1e-3)).sort((a, b) => a - b)
+  expect(where()).toEqual([2, 5])
+  const ring = view.flight.rings[2]
+  view.flap(); Object.assign(view.flight, { next: 2, x: ring.x - Math.sin(ring.yaw) * 0.1, y: ring.y, z: ring.z - Math.cos(ring.yaw) * 0.1, heading: ring.yaw, vy: 1 })
+  view.step(0.1)
+  expect(seen.at(-1)).toMatchObject({ coins: 1 }); expect(where()).not.toContain(2); expect(where()).toContain(5)
   view.dispose()
 })

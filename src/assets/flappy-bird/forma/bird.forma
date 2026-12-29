@@ -1,4 +1,4 @@
-# The bird of the ring flight. Front is -Y, Z up. Material names are "<group> <colour>";
+# The bird of Flappy Bird. Front is -Y, Z up. Material names are "<group> <colour>";
 # the groups stand 12 m apart along x, each round its own joint, as src/safariParts.ts says.
 body = sphere(0.5, segs=28) | add(cone(0.075, 0.03, 0.2) | rot(80,0,0) | move(0,0.44,0.03))
   | mat("body #dfa927", color=(0.875,0.663,0.153), metallic=0, roughness=0.9)

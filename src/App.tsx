@@ -35,7 +35,7 @@ import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
 import type { Side } from './games/badminton/gameplay/game'
 import { actIds, circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
-import { flightStorageKey, loadFlight, readBest } from './games/ring-flight'
+import { flightStorageKey, loadFlight, readBest } from './games/flappy-bird'
 import { loadBoxing } from './games/boxing'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
@@ -2831,13 +2831,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
-  // The ring flight takes the screen in the same way.
+  // Flappy Bird takes the screen in the same way.
   function openFlight() {
     if (!canOpenFishing(chromeRef.current)) return
     openFishingNow()
     setFlightOpen(true)
   }
-  useEffect(() => { if (cityStop === 'vong-bay') void loadFlight().catch(() => {}) }, [cityStop])
+  useEffect(() => { if (cityStop === 'flappy-bird') void loadFlight().catch(() => {}) }, [cityStop])
 
   function closeFlight() {
     controller.current?.setFishingOpen(false)
@@ -3044,8 +3044,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       })
     } else if (cityStop === 'rap-xiec') {
       pill = pillButton('tent', text.city.stops['rap-xiec'].pill, text.city.stops['rap-xiec'].label, openCircus, undefined, 'circus')
-    } else if (cityStop === 'vong-bay') {
-      pill = pillButton('flight', text.city.stops['vong-bay'].pill, text.city.stops['vong-bay'].label, openFlight, undefined, 'flight')
+    } else if (cityStop === 'flappy-bird') {
+      pill = pillButton('flight', text.city.stops['flappy-bird'].pill, text.city.stops['flappy-bird'].label, openFlight, undefined, 'flight')
     } else if (cityStop === 'boxing') {
       pill = pillButton('glove', text.city.stops.boxing.pill, text.city.stops.boxing.label, openBoxing, undefined, 'boxing')
     } else if (atNursingHome) {
@@ -3767,7 +3767,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {chrome.overlay === 'fishing' && flightOpen && (
       <LazyChunk load={loadFlight} text={text} onDismiss={closeFlight}>
-        {(Flight) => <Flight text={text} reduced={reduced} muted={muted} best={flightBest} onBest={keepFlightBest} onClose={closeFlight} />}
+        {(Flight) => <Flight text={text} reduced={reduced} muted={muted} best={flightBest} onBest={keepFlightBest} onEarnXu={earnXu} onClose={closeFlight} />}
       </LazyChunk>
     )}
     {chrome.overlay === 'fishing' && boxingOpen && (

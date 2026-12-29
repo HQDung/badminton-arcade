@@ -16,12 +16,13 @@ import { Scene } from '@babylonjs/core/scene'
 import { attachFlatTone, flatWorld } from '../../../flatTone'
 import { makeGeometry } from '../../../geometry'
 import { createEye } from '../gameplay/camera'
+import { coinIn } from '../gameplay/coins'
 import { ahead, birdRadius, createFlight, flap as flapNow, ringRadius, type Flight } from '../gameplay/flight'
 import { loadModels, type ColoredShape } from './models'
 import { drawFlight, gridStep, type FlightState } from './scene.hot'
-import { modelRadius, red, redPost, wingAt } from './shapes'
+import { coinPieces, modelRadius, red, redPost, wingAt } from './shapes'
 
-export type Seen = { state: Flight['state']; score: number; cause: Flight['cause'] }
+export type Seen = { state: Flight['state']; score: number; coins: number; cause: Flight['cause'] }
 export type FlightOptions = {
   calm: boolean
   onSeen: (seen: Seen) => void
@@ -83,7 +84,7 @@ export function mountFlight(canvas: HTMLCanvasElement, options: FlightOptions): 
   sun.diffuse.set(1.074, 0.828, 0.66)
   air.diffuse.set(0.716, 0.552, 0.44)
 
-  const { paint } = makeGeometry(scene)
+  const geometry = makeGeometry(scene), { paint } = geometry
   const water = new TransformNode('water', scene), wide = 220
   const sheet = flatMesh('sea', scene, [[-wide, -wide, wide, wide]], 0)
   const lines = Array.from({ length: Math.floor(wide / gridStep) * 2 + 1 }, (_, i) => (i - Math.floor(wide / gridStep)) * gridStep)
@@ -137,9 +138,11 @@ export function mountFlight(canvas: HTMLCanvasElement, options: FlightOptions): 
   right.position.x = wingAt
   const seed = options.seed ?? (() => Math.floor(Math.random() * 2 ** 31))
   let flight = createFlight(seed())
-  const s: FlightState = { flight, eye: createEye(flight), camera, sun, bird, left, right, sea: water, disc, glint, calm: options.calm, sinceFlap: 1, bank: 0, was: 0 }
 
   const birdMeshes: Mesh[] = [], rings: { root: TransformNode; ring: Mesh; post: Mesh }[] = []
+  /** The coin of each ring in the pool, at the same place in the list. */
+  const coins: Mesh[] = []
+  const s: FlightState = { flight, eye: createEye(flight), camera, sun, bird, left, right, sea: water, disc, glint, coins, spin: 0, calm: options.calm, sinceFlap: 1, bank: 0, was: 0 }
   let hit: (typeof rings)[number] | null = null, laid = -1, told: Seen | null = null, gone = false, paused = false
 
   function put({ root, ring, post }: (typeof rings)[number], n: number) {
@@ -157,14 +160,19 @@ export function mountFlight(canvas: HTMLCanvasElement, options: FlightOptions): 
     for (let n = from; n < from + rings.length; n++) {
       const one = rings[n % rings.length]
       put(one, n)
+      const worth = n < flight.next ? 0 : coinIn(n), coin = coins[n % rings.length]
+      coin.setEnabled(worth > 0)
+      // Worth more, and so a little bigger.
+      if (worth) coin.scaling.setAll(0.85 + worth * 0.15)
+      if (worth && n < flight.next + shaded) casters.push(coin)
       if (n < flight.next + shaded) casters.push(one.ring, one.post)
     }
     shadow.getShadowMap()!.renderList = casters
   }
   function tell() {
-    const { state, score, cause } = flight
-    if (told && told.state === state && told.score === score && told.cause === cause) return
-    told = { state, score, cause }
+    const { state, score, coins: got, cause } = flight
+    if (told && told.state === state && told.score === score && told.coins === got && told.cause === cause) return
+    told = { state, score, coins: got, cause }
     options.onSeen(told)
   }
 
@@ -189,6 +197,16 @@ export function mountFlight(canvas: HTMLCanvasElement, options: FlightOptions): 
       const post = first ? first.post.clone('post', root) : build('post', models.ring.post, root)
       post.position.y = -ringRadius
       rings.push({ root, ring, post })
+    }
+    // As bright as on its icon from every side: a coin is there to be seen.
+    const gold = paint('flappy bird coin', '#ffffff')
+    gold.disableLighting = true
+    gold.emissiveColor.set(1, 1, 1)
+    for (const { root } of rings) {
+      const coin = coins[0] ? coins[0].clone('coin', root) : geometry.item('coin', coinPieces(), 0, 0, 0, gold)
+      coin.parent = root
+      coin.isPickable = false
+      coins.push(coin)
     }
     const root = new TransformNode('hit ring', scene)
     hit = { root, ring: build('hit ring', models.ring.ring, root, red), post: build('hit post', models.ring.post, root, redPost) }

@@ -545,8 +545,8 @@ export const cityStops = {
   'tuan-tour': { x: concertStageAnchor.x, z: concertStageLot.z0 + 1.05, bounds: around(concertStageAnchor.x, concertStageLot.z0 + 1.05, 2.4, 0.75) },
   // From the end of the carpet to the velvet of the circus tent. Whoever goes on is in (`insideCircus`).
   'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
-  // Before the pool of the ring flight.
-  'vong-bay': flightStop,
+  // Before the pool of Flappy Bird.
+  'flappy-bird': flightStop,
   // The pavement in front of Casilô's south door, on its approved parcel.
   casilo: casiloStop,
   // The apron steps in front of the Jawbreaker Ring on column C, row N2.
@@ -574,7 +574,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
-  'tuan-tour': 'play', 'rap-xiec': 'play', 'vong-bay': 'play',
+  'tuan-tour': 'play', 'rap-xiec': 'play', 'flappy-bird': 'play',
   casilo: 'play',
   boxing: 'sport',
 }

@@ -1,9 +1,9 @@
-// The bird and the ring of the ring flight, from src/games/ring-flight/rendering/shapes.ts: node scripts/soft/flight.mjs
+// The bird and the ring of Flappy Bird, from src/games/flappy-bird/rendering/shapes.ts: node scripts/soft/flight.mjs
 // Every surface is named "<group> <colour>", and the groups stand modelSpread apart along x, as the safari's do.
 import '../game-modules.mjs'
 import { pack, rgb } from './pack.mjs'
 
-const { groupsOf, modelNames, piecesOf } = await import('../../src/games/ring-flight/rendering/shapes.ts')
+const { groupsOf, modelNames, piecesOf } = await import('../../src/games/flappy-bird/rendering/shapes.ts')
 const { modelSpread } = await import('../../src/safariParts.ts')
 
 for (const name of modelNames) {
@@ -14,5 +14,5 @@ for (const name of modelNames) {
     for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]]
     return { material: label, positions: shape.positions.map((v, i) => i % 3 ? v : v + place * modelSpread), normals: shape.normals, indices }
   }))
-  pack(`ring-flight/soft/${name}.glb`, [{ name: 'forma_mesh', surfaces }], materials, 'scripts/soft/flight.mjs')
+  pack(`flappy-bird/soft/${name}.glb`, [{ name: 'forma_mesh', surfaces }], materials, 'scripts/soft/flight.mjs')
 }

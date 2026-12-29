@@ -1,10 +1,10 @@
-// Where the ring of the ring flight stands: on lot 3 (`flightLot` in cityPlan.ts), behind the pho shop, across the lane
+// Where the ring of Flappy Bird stands: on lot 3 (`flightLot` in cityPlan.ts), behind the pho shop, across the lane
 // from its back wall. Pure numbers, read by the walking rules, both maps and the ring itself.
 type Rect = { x0: number; x1: number; z0: number; z1: number }
 type Point = { x: number; z: number }
 
 /** The ring faces the lane, on a post in a small round pool, with the bird sitting in it. */
-export const flightRing = { x: -42.18, z: 0.4, radius: 1.9, tube: 0.15, post: 1.15, pool: 3.1 } as const
+export const flightRing = { x: -42.18, z: 0.4, radius: 1.45, tube: 0.13, post: 0.75, pool: 3.1 } as const
 /** Where one stands to play. */
 export const flightDoor = { x: flightRing.x, z: 5.4 } as const
 export const flightStop = { ...flightDoor, bounds: { x0: flightDoor.x - 2.4, x1: flightDoor.x + 2.4, z0: flightDoor.z - 1.2, z1: 8 } } as const

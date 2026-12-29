@@ -839,7 +839,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   put(circus.pieces, circusTent.x, 0, circusTent.z, 0, circusParts)
   put(circus.carpet, circusTent.x, 0, circusTent.z)
   for (const bulb of circus.bulbs) lanternCores.push(geometry.shaped('circus bulb', circusTent.x, 0, circusTent.z, bulb, lanternMaterial))
-  // The ring flight, behind the pho shop.
+  // Flappy Bird, behind the pho shop.
   put(flightLandmark(), flightRing.x, 0, flightRing.z)
   const flightSign = makeFlightSign(scene, geometry, solid)
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
@@ -1015,7 +1015,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
     raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
-    lanternMesh, ...flightSign.lights, flightSign.beams, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
+    lanternMesh, ...flightSign.lights, flightSign.beams, ...flightSign.coins, flightSign.sparks, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
   thinAfar(scene, city.extra.filter((mesh): mesh is Mesh => mesh instanceof Mesh && /^(resident|elder) part$/.test(mesh.name)))
@@ -1455,7 +1455,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   shadowGen.addShadowCaster(shapes.slender, false)
   shadowGen.addShadowCaster(gateSignMesh, false)
   for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) addMover(mesh)
-  for (const mesh of flightSign.bird.getChildMeshes()) addMover(mesh)
+  for (const mesh of [...flightSign.bird.getChildMeshes(), ...flightSign.coins]) addMover(mesh)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
   circusMesh.receiveShadows = true

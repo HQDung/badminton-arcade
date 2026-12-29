@@ -1,5 +1,5 @@
-// Exports the Forma models of the ring flight, writes their specs, then packs the smooth ones the game loads,
-// whose shapes come from src/games/ring-flight/rendering/shapes.ts. Usage: node scripts/make-flight-forma.mjs
+// Exports the Forma models of Flappy Bird, writes their specs, then packs the smooth ones the game loads,
+// whose shapes come from src/games/flappy-bird/rendering/shapes.ts. Usage: node scripts/make-flight-forma.mjs
 import './game-modules.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const { modelNames } = await import('../src/games/ring-flight/rendering/shapes.ts')
-const repo = fileURLToPath(new URL('..', import.meta.url)), folder = join(repo, 'src/assets/ring-flight')
+const { modelNames } = await import('../src/games/flappy-bird/rendering/shapes.ts')
+const repo = fileURLToPath(new URL('..', import.meta.url)), folder = join(repo, 'src/assets/flappy-bird')
 const work = mkdtempSync(join(tmpdir(), 'flight-forma-'))
 try {
   for (const name of modelNames) {

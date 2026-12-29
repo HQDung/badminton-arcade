@@ -1,9 +1,11 @@
-// The rules of the ring flight: a bird that finds its own way from ring to ring; the player only flaps. Rings stand on posts in the sea. y is up. No DOM or Babylon.
+// The rules of Flappy Bird: a bird that finds its own way from ring to ring; the player only flaps. Rings stand on posts in the sea. y is up. No DOM or Babylon.
+import { coinIn } from './coins'
+
 /** A ring stands upright; one flies through it along `yaw`, 0 being towards +z. */
 export type Ring = { x: number; y: number; z: number; yaw: number }
 export type Flight = {
   x: number; y: number; z: number; heading: number; vy: number
-  score: number; /** The ring it flies to: those it went over the top of are behind it, without a point. */ next: number; time: number; rings: Ring[]
+  score: number; /** Xu picked up. */ coins: number; /** The ring it flies to: those it went over the top of are behind it, without a point. */ next: number; time: number; rings: Ring[]
   state: 'ready' | 'flying' | 'over'; cause: 'rim' | 'sea' | null; /** The ring that was touched. */ hit: number | null
   /** Time not yet stepped, and where the row of random numbers is. */ rest: number; seed: number
 }
@@ -49,7 +51,7 @@ function addRing(f: Flight) {
 }
 
 export function createFlight(seed: number): Flight {
-  const f: Flight = { x: 0, y: startHeight, z: 0, heading: 0, vy: 0, score: 0, next: 0, time: 0, rings: [], state: 'ready', cause: null, hit: null, rest: 0, seed: seed | 0 }
+  const f: Flight = { x: 0, y: startHeight, z: 0, heading: 0, vy: 0, score: 0, coins: 0, next: 0, time: 0, rings: [], state: 'ready', cause: null, hit: null, rest: 0, seed: seed | 0 }
   while (f.rings.length < ahead) addRing(f)
   return f
 }
@@ -94,7 +96,7 @@ function step(f: Flight) {
   for (let i = Math.max(0, f.next - 2); i < f.rings.length; i++) if (touches(f, f.rings[i])) { end(f, 'rim', i); return }
   const now = (f.x - next.x) * sin + (f.z - next.z) * cos
   if (was < 0 && now >= 0) {
-    if (Math.hypot((f.x - next.x) * cos - (f.z - next.z) * sin, f.y - next.y) < ringRadius) f.score++
+    if (Math.hypot((f.x - next.x) * cos - (f.z - next.z) * sin, f.y - next.y) < ringRadius) { f.score++; f.coins += coinIn(f.next) }
     f.next++
     while (f.rings.length < f.next + ahead) addRing(f)
   }

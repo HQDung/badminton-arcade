@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import { cityLots, flightLot, freeLots } from './cityPlan'
 import { gamePlaces, places } from './cityPlaces'
 import { flightDoor, flightRing, flightSolids, flightWay } from './flightLayout'
-import { callIn, lightAt, turnBeacon } from './flightCaller.hot'
-import { callerSeat, callerSize, field, flightBulbs, flightLandmark, lightSteps, signFace } from './flightShapes'
+import { callIn, lightAt, sprayFireworks, turnBeacon, turnCoins } from './flightCaller.hot'
+import { callerSeat, callerSize, field, fireworks, flightBulbs, flightLandmark, lightSteps, signFace } from './flightShapes'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
@@ -25,8 +25,8 @@ it('takes lot 3, right behind the pho shop, and no other number moved', () => {
 
 it('has nothing on its way, and can be walked to from the bridge and the circus', () => {
   for (const { x, z } of [...cityProps.lamps, ...cityProps.trees]) expect(x > flightWay.x0 && x < flightWay.x1 && z > flightWay.z0 && z < flightWay.z1).toBe(false)
-  expect(nearbyCityStop(flightDoor)).toBe('vong-bay')
-  expect(cityStops['vong-bay']).toMatchObject(flightDoor)
+  expect(nearbyCityStop(flightDoor)).toBe('flappy-bird')
+  expect(cityStops['flappy-bird']).toMatchObject(flightDoor)
   for (const from of [{ x: -41.5, z: 30.2 }, cityStops['rap-xiec']]) {
     const end = route(from, flightDoor, true).at(-1)!
     expect(Math.hypot(end.x - flightDoor.x, end.z - flightDoor.z)).toBeLessThan(0.6)
@@ -38,8 +38,8 @@ it('has nothing on its way, and can be walked to from the bridge and the circus'
 })
 
 it('is a game on the map', () => {
-  expect(gamePlaces).toContain('vong-bay')
-  expect(places.filter(({ id }) => id === 'vong-bay')).toHaveLength(1)
+  expect(gamePlaces).toContain('flappy-bird')
+  expect(places.filter(({ id }) => id === 'flappy-bird')).toHaveLength(1)
 })
 
 it('has a sign whose words stay inside its blue field, with bulbs on both sides', () => {
@@ -83,4 +83,27 @@ it('has an alarm lamp that turns with under three flares a second, and only glow
   expect(flares / 10).toBeGreaterThan(1); expect(flares / 10).toBeLessThan(3)
   turnBeacon(beams, glass, 3.3, true)
   expect([beams.visibility, beams.rotation.y]).toEqual([0, 0])
+})
+
+it('has a firework on either side of the bird that sprays above the pool and under the sign', () => {
+  const many = 112, data = new Float32Array(many * 16), { x, y, z } = fireworks
+  let top = 0
+  for (let t = 0; t < 12; t += 0.05) {
+    sprayFireworks(data, 0, y, z, x, t, false)
+    for (let i = 0; i < many; i++) {
+      const at = i * 16, side = i < many / 2 ? -x : x
+      expect(Math.hypot(data[at + 12] - side, data[at + 14] - z)).toBeLessThan(1.2)
+      expect(data[at + 13]).toBeGreaterThan(0.4); expect(data[at]).toBeGreaterThanOrEqual(0)
+      top = Math.max(top, data[at + 13])
+    }
+  }
+  expect(top).toBeGreaterThan(2.4); expect(top).toBeLessThan(3.6)
+  sprayFireworks(data, 0, y, z, x, 5, true); const rest = data.slice()
+  sprayFireworks(data, 0, y, z, x, 9, true); expect(data).toEqual(rest)
+})
+
+it('has a big coin on each mast that turns, and stands still when motion is reduced', () => {
+  const coins = [{ rotation: { y: 0 } }, { rotation: { y: 0 } }]
+  turnCoins(coins, 1, false); expect(coins[0].rotation.y).toBeCloseTo(2.4)
+  turnCoins(coins, 9, true); expect(coins[0].rotation.y).toBe(0)
 })

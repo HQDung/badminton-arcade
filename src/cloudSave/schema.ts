@@ -8,7 +8,7 @@ export const groups = {
   circus: ['circus'],
   cemetery: ['ghosts-met'],
   safari: ['safari-met'],
-  arcade: ['five.v1', 'skyline.v1', 'ring-flight-best'],
+  arcade: ['five.v1', 'skyline.v1', 'flappy-bird-best'],
 } as const
 
 export type Group = keyof typeof groups

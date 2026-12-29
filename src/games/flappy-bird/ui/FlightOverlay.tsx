@@ -1,9 +1,10 @@
-// The ring flight over the city: its canvas, the score, and what is said when a round is over.
+// Flappy Bird over the city: its canvas, the score, and what is said when a round is over.
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Copy } from '../../../i18n'
-import { CloseIcon, PlayIcon } from '../../../icons'
+import { CloseIcon, CoinIcon, PlayIcon } from '../../../icons'
 import { usePlayed } from '../../../plays'
 import { makeFlightSound, type FlightSound } from '../audio/flightSound'
+import { prizeFor } from '../gameplay/coins'
 import { mountFlight, type FlightView, type Seen } from '../rendering/scene'
 import './flight.css'
 
@@ -13,19 +14,22 @@ export type FlightOverlayProps = {
   muted: boolean
   best: number
   onBest: (score: number) => void
+  /** Called at once with every coin, so that a lost round keeps them. */
+  onEarnXu: (xu: number) => void
   onClose: () => void
   mount?: typeof mountFlight
   makeSound?: () => FlightSound
 }
-export default function FlightOverlay({ text, reduced, muted, best, onBest, onClose, mount = mountFlight, makeSound = makeFlightSound }: FlightOverlayProps) {
+export default function FlightOverlay({ text, reduced, muted, best, onBest, onEarnXu, onClose, mount = mountFlight, makeSound = makeFlightSound }: FlightOverlayProps) {
   const copy = text.flight
   const canvas = useRef<HTMLCanvasElement>(null), view = useRef<FlightView | null>(null)
   const sound = useRef<FlightSound | null>(null)
-  const [seen, setSeen] = useState<Seen>({ state: 'ready', score: 0, cause: null })
+  const [seen, setSeen] = useState<Seen>({ state: 'ready', score: 0, coins: 0, cause: null })
+  const [prize, setPrize] = useState(0)
   const [built, setBuilt] = useState(false), [failed, setFailed] = useState(false), [paused, setPaused] = useState(false)
   const over = seen.state === 'over'
-  const now = useRef({ seen, paused, best, onBest, onClose, open: mount, calm: reduced, makeSound })
-  Object.assign(now.current, { seen, paused, best, onBest, onClose })
+  const now = useRef({ seen, paused, best, onBest, onEarnXu, onClose, open: mount, calm: reduced, makeSound })
+  Object.assign(now.current, { seen, paused, best, onBest, onEarnXu, onClose })
   usePlayed(over)
 
   function rest() {
@@ -49,16 +53,21 @@ export default function FlightOverlay({ text, reduced, muted, best, onBest, onCl
           const was = now.current.seen
           now.current.seen = next
           if (next.score > was.score) sound.current?.score(next.score)
+          if (next.coins > was.coins) { sound.current?.coin(); now.current.onEarnXu(next.coins - was.coins) }
+          if (next.state === 'ready') setPrize(0)
           if (next.state === 'over' && was.state !== 'over') sound.current?.end(next.cause ?? 'sea')
           setSeen(next)
           if (next.state !== 'over') return
+          const won = prizeFor(next.score, now.current.best)
+          setPrize(won)
+          if (won) now.current.onEarnXu(won)
           if (next.score > now.current.best) now.current.onBest(next.score)
         },
       })
       view.current = made
       made.ready.then(() => { if (!gone) setBuilt(true) }, () => { if (!gone) setFailed(true) })
     } catch (error) {
-      console.warn('The ring flight could not be opened.', error)
+      console.warn('Flappy Bird could not be opened.', error)
       setFailed(true)
     }
     const fit = () => made?.resize()
@@ -103,6 +112,7 @@ export default function FlightOverlay({ text, reduced, muted, best, onBest, onCl
     <section className="flight" role="dialog" aria-modal="true" aria-label={copy.name} data-state={seen.state}>
       <canvas ref={canvas} aria-label={copy.how} onPointerDown={press} onContextMenu={(event) => event.preventDefault()} />
       {built && <p className="flight-score" role="status" aria-label={copy.score(seen.score)}>{seen.score}</p>}
+      {built && !over && seen.coins > 0 && <p className="flight-xu" aria-label={copy.xu(seen.coins)}><CoinIcon />{seen.coins}</p>}
       {!over && <button type="button" className="flight-close" onClick={onClose} aria-label={copy.leave}><CloseIcon /></button>}
       {built && !over && (seen.state === 'ready' || paused) && <p className="flight-how">{paused ? copy.goOn : copy.start}</p>}
       {over && (
@@ -110,6 +120,7 @@ export default function FlightOverlay({ text, reduced, muted, best, onBest, onCl
           <h2>{copy.over}</h2>
           <p className="flight-got">{copy.scored} <b>{seen.score}</b></p>
           <p className="flight-cause">{copy.causes[seen.cause ?? 'sea']}</p>
+          {seen.coins + prize > 0 && <p className="flight-won"><CoinIcon />{copy.xu(seen.coins + prize)}{prize > 0 && <small>{copy.record(prize)}</small>}</p>}
           <p className="flight-best">{copy.best(Math.max(best, seen.score))}</p>
           <div>
             <button type="button" className="flight-again" autoFocus onClick={() => view.current?.again()}><PlayIcon />{copy.again}</button>

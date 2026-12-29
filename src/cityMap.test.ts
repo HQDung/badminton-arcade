@@ -15,7 +15,7 @@ describe('Bình Minh City map', () => {
   it('keeps the planned stop order inside each group', () => {
     expect(cityMapGroups[0].stops).toEqual(['pho', 'chi-che', 'cu-an'])
     expect(cityMapGroups[1].stops).toEqual(['grocery'])
-    expect(cityMapGroups[2].stops).toEqual(['square', 'bin', 'ong-tu', 'tuan-tour', 'rap-xiec', 'vong-bay', 'casilo'])
+    expect(cityMapGroups[2].stops).toEqual(['square', 'bin', 'ong-tu', 'tuan-tour', 'rap-xiec', 'flappy-bird', 'casilo'])
     expect(cityMapGroups[3].stops).toEqual(['garden', 'park', 'nghia-trang', 'safari'])
     expect(cityMapGroups[4].stops).toEqual(['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'])
     expect(cityMapGroups[5].stops).toEqual(['race', 'boxing', 'cu-tap'])

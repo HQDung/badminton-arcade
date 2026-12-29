@@ -19,7 +19,7 @@ const previousModels = ['court/umpire-chair', 'club/juice-stand']
 const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/gear']
 models.push('skyline/harbor')
 for (const name of ['card', 'deflector', 'crystal', 'wand', 'rabbit', 'quoit', 'lock', 'ball', 'shoe', 'chicken', 'plate', 'unicycle', 'chair', 'pole', 'balloon', 'stick', 'spinner', 'tophat', 'rose', 'scarf', 'trapeze', 'seesaw', 'armchair', 'cabinet', 'motorbike', 'hoop', 'rollball', 'torch', 'finery', 'pillow', 'dartwheel', 'plunger', 'cannon', 'jumpcloth', 'seaband', 'crown', 'barbell', 'dove', 'raven', 'mirror', 'pie']) models.push('circus/' + name)
-for (const name of ['bird', 'ring']) models.push('ring-flight/' + name)
+for (const name of ['bird', 'ring']) models.push('flappy-bird/' + name)
 models.push('race/kart-items')
 models.push('race/kart-racers')
 models.push('concert/singer')

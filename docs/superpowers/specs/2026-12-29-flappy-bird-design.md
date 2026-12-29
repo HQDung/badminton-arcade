@@ -1,4 +1,4 @@
-# Ring Flight: a 3D flappy bird (design, approved 2026-12-29)
+# Flappy Bird in 3D (design, approved 2026-12-29)
 
 **Why:** a small, addictive one-more-go game beside the circus and the wheelchair race.
 
@@ -14,7 +14,7 @@
 - The sun stands in the sky, lies as a bright patch on the sea, and throws the shadows of bird and rings, as in the clip. (The user asked for this gleam, which `docs/LOOK.md` does not otherwise allow.)
 - Best score is kept. A finished round counts for the park (`tellPlayed`). English and Vietnamese.
 
-**Non-goals:** coins for playing, online play, levels, sound beyond what exists.
+**Non-goals:** online play, levels, sound beyond what exists.
 
 **Place (first; see "Its place in the city"):** free lot 7, across the lane from the circus, with the lake between it and the race. A large green ring and the yellow bird stand there. It is a stop, on both maps and on the Play tab.
 
@@ -28,9 +28,17 @@
 ## Its place in the city (2026-12-29, the user's word)
 
 - It moved from lot 7 to lot 3, right behind the pho shop. Lot 7 is free again.
-- Two striped masts carry a red sign with bulbs, readable from both sides: "Ở đây có FLAPPY BIRD nè" in round letters, the same in every language. A light runs round its rim through bulbs in Christmas colours, and a red alarm lamp turns on top, with under two flares a second; with reduced motion all burn evenly.
+- Two striped masts carry a red sign with bulbs, readable from both sides: "Kiếm lúa khum? Zô đey!" ("Earn some coins? Come on in!") in round letters, the same in every language. A light runs round its rim through bulbs in Christmas colours, and a red alarm lamp turns on top, with under two flares a second; with reduced motion all burn evenly.
+- A firework sprays sparks on either side of the bird, and a big golden coin turns on each mast.
+- All words of the game itself are English, also when the arcade is in Vietnamese; only the sign keeps its Vietnamese call.
 - In the ring below, a big bird hops, flaps and turns to whoever comes by; every fourth hop is high, with a turn right round. With reduced motion it sits still.
 
 ## Sound
 
 - Each flap, each ring (a bell that climbs over eight rings), the rim and the sea are heard, made with `audioEngine.ts`. The sound button of the menu turns them off too.
+
+## Xu (approved 2026-12-29)
+
+- A coin hangs in every third ring; flying through takes it. It is worth 1, from the 10th ring on 2, from the 25th on 3 (`gameplay/coins.ts`).
+- A new best of ten rings or more gives 5 more.
+- Coins go to the wallet at once, so a lost round keeps them.

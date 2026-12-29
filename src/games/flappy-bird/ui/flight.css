@@ -1,10 +1,14 @@
-/* The ring flight: a canvas over the whole screen, the score on it, and the end of a round. */
+/* Flappy Bird: a canvas over the whole screen, the score on it, and the end of a round. */
 .flight { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #96d3ec; color: #fff; font-family: var(--w-font); }
 .flight canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .flight p, .flight h2 { margin: 0; }
 .flight button { border: 0; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .flight button:focus-visible { outline: 3px solid #ffd84a; outline-offset: 2px; }
 .flight-score { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 36px; font-weight: 800; line-height: 1.1; text-shadow: 0 2px 5px rgba(20, 50, 80, 0.55); pointer-events: none; }
+.flight-xu { position: absolute; top: calc(18px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800; text-shadow: 0 2px 5px rgba(20, 50, 80, 0.55); pointer-events: none; }
+.flight-xu svg, .flight-won svg { width: 28px; height: 28px; }
+.flight-won { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-size: 24px; font-weight: 800; color: #ffd84a; }
+.flight-won small { font-size: 15px; font-weight: 600; color: #fff; }
 .flight .flight-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(29, 43, 74, 0.45); }
 .flight-close svg { width: 24px; height: 24px; }
 .flight-how { position: absolute; top: 24%; left: 24px; right: 24px; text-align: center; font-size: 20px; font-weight: 700; text-wrap: balance; text-shadow: 0 1px 2px rgba(20, 50, 80, 0.8), 0 2px 8px rgba(20, 50, 80, 0.6); pointer-events: none; }

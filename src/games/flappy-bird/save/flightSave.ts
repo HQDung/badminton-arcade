@@ -1,4 +1,4 @@
-export const flightStorageKey = 'badminton-arcade.ring-flight-best'
+export const flightStorageKey = 'badminton-arcade.flappy-bird-best'
 /** The best score so far; anything that is not one counts as none. */
 export function readBest(raw: string | null | undefined): number {
   const best = Number(raw || 0)

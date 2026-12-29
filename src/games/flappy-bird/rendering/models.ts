@@ -9,8 +9,8 @@ import { groupsOf, modelNames, piecesOf, type ModelName } from './shapes'
 export type ColoredShape = { positions: number[]; normals: number[]; colors: number[]; indices: number[] }
 export type Models = Record<ModelName, Record<string, ColoredShape>>
 export const modelUrls: Record<ModelName, string> = {
-  bird: new URL('../../../assets/ring-flight/soft/bird.glb', import.meta.url).href,
-  ring: new URL('../../../assets/ring-flight/soft/ring.glb', import.meta.url).href,
+  bird: new URL('../../../assets/flappy-bird/soft/bird.glb', import.meta.url).href,
+  ring: new URL('../../../assets/flappy-bird/soft/ring.glb', import.meta.url).href,
 }
 const patience = 8000
 
@@ -39,7 +39,7 @@ export async function loadModels(scene: Scene, read: (url: string, scene: Scene)
       const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('too slow')), patience) })
       return await Promise.race([file, late])
     } catch (error) {
-      if (!scene.isDisposed) console.warn(`Ring flight model ${name} unusable.`, error)
+      if (!scene.isDisposed) console.warn(`Flappy Bird model ${name} unusable.`, error)
       return Object.fromEntries(groups.map((group) => [group, joined(piecesOf(name, group))]))
     } finally {
       clearTimeout(timer)

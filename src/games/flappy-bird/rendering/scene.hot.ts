@@ -10,6 +10,7 @@ export type FlightState = {
   flight: Flight; eye: Eye; camera: FreeCamera; sun: DirectionalLight
   bird: TransformNode; left: TransformNode; right: TransformNode; sea: TransformNode
   /** The sun in the sky, and its light lying on the sea. */ disc: TransformNode; glint: TransformNode
+  /** One coin for each ring that is drawn. */ coins: readonly TransformNode[]; spin: number
   calm: boolean; sinceFlap: number; bank: number; was: number
 }
 /** Lines on the sea are this far apart; the sea goes along with the bird from line to line. */
@@ -32,6 +33,9 @@ export function drawFlight(s: FlightState, seconds: number) {
   const wing = s.sinceFlap < beat ? Math.sin(s.sinceFlap / beat * Math.PI * 2) * 0.9 : f.state === 'ready' ? Math.sin(s.sinceFlap * 5) * 0.25 : -0.12
   s.left.rotation.z = wing
   s.right.rotation.z = -wing
+
+  s.spin = (s.spin + seconds * (s.calm ? 0 : 3.4)) % (Math.PI * 2)
+  for (let i = 0; i < s.coins.length; i++) s.coins[i].rotation.y = s.spin
 
   const pitch = eye.pitch + lookUp, flat = Math.cos(pitch)
   camera.position.set(eye.x, eye.y, eye.z)

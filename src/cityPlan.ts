@@ -26,7 +26,7 @@ export const cityLanes: readonly Rect[] = [
   // The ways up to the race gate, the nursing-home door and the lighthouse.
   // The first runs on under the gate and ends below the dark floor of the bowl.
   strip(-57, -53, cityAvenue.z1, 42.7), strip(-76.4, -73.2, 19.3, 22.5), strip(-157.4, -154.6, 54, 57),
-  // From the lane behind the shops to the ring flight.
+  // From the lane behind the shops to Flappy Bird.
   flightWay,
 ]
 
@@ -57,7 +57,7 @@ const free = [
   ...lots('B', 'N1', 'play', 2), ...lots('B', 'S2', 'care', 2),
   ...lots('C', 'S1', 'home', 2), ...lots('C', 'S2', 'home', 2),
 ].map((lot, i): CityLot => ({ ...lot, free: i + 1 })).filter((lot) => !overlaps(lot.rect, casiloParcel))
-// Lot 6 holds the lake (`parkLake`) and lot 3 the ring flight (flightLayout.ts); the others keep their numbers.
+// Lot 6 holds the lake (`parkLake`) and lot 3 Flappy Bird (flightLayout.ts); the others keep their numbers.
 const lakeNumber = 6, flightNumber = 3
 export const lakeLot: Rect = free.find((lot) => lot.free === lakeNumber)!.rect
 export const flightLot: Rect = free.find((lot) => lot.free === flightNumber)!.rect

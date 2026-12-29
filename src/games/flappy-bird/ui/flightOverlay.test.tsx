@@ -10,10 +10,10 @@ import FlightOverlay, { type FlightOverlayProps } from './FlightOverlay'
 
 let host: HTMLDivElement, root: Root, told: FlightOptions
 const view = { ready: Promise.resolve(), flap: vi.fn(), again: vi.fn(), pause: vi.fn(), resume: vi.fn(), resize: vi.fn(), step: vi.fn(), dispose: vi.fn() }
-const sound = { unlock: vi.fn(), dispose: vi.fn(), setMuted: vi.fn(), flap: vi.fn(), score: vi.fn(), end: vi.fn() }
+const sound = { unlock: vi.fn(), dispose: vi.fn(), setMuted: vi.fn(), flap: vi.fn(), score: vi.fn(), coin: vi.fn(), end: vi.fn() }
 const copy = copyFor.en.flight
-const props = (best = 0): FlightOverlayProps => ({ text: copyFor.en, reduced: false, muted: false, makeSound: () => sound, best, onBest: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as FlightView } })
-const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ state: 'flying', score: 0, cause: null, ...seen }))
+const props = (best = 0): FlightOverlayProps => ({ text: copyFor.en, reduced: false, muted: false, makeSound: () => sound, best, onBest: vi.fn(), onEarnXu: vi.fn(), onClose: vi.fn(), mount: (_canvas, options) => { told = options; return view as unknown as FlightView } })
+const see = (seen: Partial<Seen>) => act(async () => told.onSeen({ state: 'flying', score: 0, coins: 0, cause: null, ...seen }))
 const show = (p: FlightOverlayProps) => act(async () => root.render(<FlightOverlay {...p} />))
 const point = (type: string, more: PointerEventInit = {}) => act(async () => { host.querySelector('canvas')!.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', ...more })) })
 const key = (code: string, type = 'keydown') => act(async () => { window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })) })
@@ -85,4 +85,15 @@ it('is heard: each flap, each ring once, the end once, and not when sound is off
   await see({ state: 'over', score: 1, cause: 'rim' }); expect(sound.end).toHaveBeenCalledExactlyOnceWith('rim')
   await key('Space'); expect(sound.flap).toHaveBeenCalledTimes(1)
   await show({ ...p, muted: true }); expect(sound.setMuted).toHaveBeenLastCalledWith(true)
+})
+
+it('pays each coin at once and once, and a new best at the end', async () => {
+  const p = props(4), paid = () => vi.mocked(p.onEarnXu).mock.calls.map(([xu]) => xu)
+  await show(p); await see({ score: 2 }); expect(paid()).toEqual([])
+  await see({ score: 3, coins: 1 }); await see({ score: 4, coins: 1 }); expect(paid()).toEqual([1]); expect(sound.coin).toHaveBeenCalledTimes(1)
+  await see({ score: 12, coins: 5 }); expect(paid()).toEqual([1, 4])
+  await see({ state: 'over', score: 12, coins: 5, cause: 'sea' }); expect(paid()).toEqual([1, 4, 5])
+  expect(host.textContent).toContain(copy.xu(10)); expect(host.textContent).toContain(copy.record(5))
+  await see({ state: 'ready' }); await see({ score: 3, coins: 1 }); expect(paid()).toEqual([1, 4, 5, 1])
+  await see({ state: 'over', score: 3, coins: 1, cause: 'sea' }); expect(paid()).toEqual([1, 4, 5, 1]); expect(host.textContent).not.toContain(copy.record(5))
 })

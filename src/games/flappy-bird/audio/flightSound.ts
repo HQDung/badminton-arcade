@@ -1,4 +1,4 @@
-// What one hears in the ring flight, made with the game's own sound engine: wings, a bell for each ring, the rim and the sea.
+// What one hears in Flappy Bird, made with the game's own sound engine: wings, a bell for each ring, the rim and the sea.
 import { createAudioCore } from '../../../audioEngine'
 
 export type FlightSound = {
@@ -7,6 +7,7 @@ export type FlightSound = {
   setMuted(on: boolean): void
   /** A beat of the wings and a small chirp. */ flap(): void
   /** Two bells for a ring, higher and higher up to every eighth. */ score(score: number): void
+  /** A coin: bright and quick, on top of the bell. */ coin(): void
   /** How the round ended. */ end(cause: 'rim' | 'sea'): void
 }
 
@@ -32,6 +33,10 @@ export function makeFlightSound(): FlightSound {
       core.layer('tone', at, 0.13, note, note, 0.15, 0.003)
       core.layer('tone', at + 0.085, 0.42, note * 1.5, note * 1.5, 0.15, 0.003)
       core.layer('tone', at + 0.085, 0.24, note * 3, note * 3, 0.035, 0.003)
+    },
+    coin() {
+      const at = now() + 0.05
+      for (const [wait, note] of [[0, 1976], [0.07, 2637]]) core.layer('tone', at + wait, 0.3, note, note, 0.11, 0.002)
     },
     end(cause) {
       const at = now()
