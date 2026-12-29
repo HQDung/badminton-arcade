@@ -41,7 +41,8 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { circusDoor, insideCircus } from './circusLayout'
-import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
+import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
@@ -539,6 +540,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let localGoku = false
   let gokuTransformSeq = 0
   let gokuKamehamehaSeq = 0
+  const kamehamehaClipAt = (x: number, z: number, yaw: number) => {
+    const hit = clipKamehameha(
+      { x, z },
+      -Math.sin(yaw),
+      -Math.cos(yaw),
+      GOKU_KAME_START_OFFSET + GOKU_KAME_MAX_METERS,
+      open,
+    )
+    if (!hit.hit) return { stopMeters: GOKU_KAME_MAX_METERS, hitObstacle: false }
+    return {
+      stopMeters: Math.max(-GOKU_KAME_START_OFFSET, hit.distance - GOKU_KAME_START_OFFSET),
+      hitObstacle: true,
+    }
+  }
   const query = new URLSearchParams(location.search)
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
   const closeView = import.meta.env.DEV && query.get('lobbyClose') === '1'
@@ -1273,8 +1288,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
           shownGokuForm = event.applyForm
         }
         if (event.kamehameha) {
+          root.position.set(avatar.target.x, walkSurfaceY(avatar.target.x, avatar.target.z), avatar.target.z)
+          root.rotation.y = avatar.target.yaw
+          const clip = kamehamehaClipAt(avatar.target.x, avatar.target.z, avatar.target.yaw)
           body.cancelGokuKamehameha()
-          body.startGokuKamehameha(now)
+          body.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
         }
         if (body.gokuState() !== 'transforming' && shownGokuForm !== goku.form) {
           body.setGokuForm(goku.form)
@@ -2203,7 +2221,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return started
     },
     startGokuKamehameha(now: number) {
-      const started = athlete.startGokuKamehameha(now)
+      const clip = kamehamehaClipAt(player.position.x, player.position.z, player.rotation.y)
+      const started = athlete.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
       if (started) gokuKamehamehaSeq++
       dirty = true
       return started
