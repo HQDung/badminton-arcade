@@ -196,7 +196,7 @@ export const driverSeat = { y: 0.72, z: 0.35 }
 export const carRoof = (id: CarId) => cars[id].roof
 
 // --- goods -----------------------------------------------------------------
-export const goodParts: Record<GoodId, Part[]> = {
+export const goodParts: Record<GoodId | 'shoes', Part[]> = {
   fruit: rows(['#e0453a', 0, 0.18, 0, 0.4, 0.36, 0.4], ['#5b8a3a', 0, 0.42, 0, 0.12, 0.14, 0.12]),
   fish: rows(['#7fb6c9', 0, 0.16, 0, 0.2, 0.26, 0.55], ['#a9d3de', 0, 0.12, 0.05, 0.21, 0.14, 0.4], ['#5f97ab', 0, 0.18, -0.36, 0.06, 0.32, 0.2], ['#1d1712', 0.11, 0.2, 0.18, 0.02, 0.05, 0.05], ['#1d1712', -0.11, 0.2, 0.18, 0.02, 0.05, 0.05]),
   air: rows(['#d8492f', 0, 0.35, 0, 0.4, 0.7, 0.4], [dark, 0, 0.76, 0, 0.2, 0.14, 0.2], ['#f6d36b', 0, 0.88, 0.2, 0.24, 0.24, 0.4], ['#f6d36b', 0, 0.88, 0.48, 0.5, 0.5, 0.16]),
@@ -206,7 +206,7 @@ export const goodParts: Record<GoodId, Part[]> = {
   ],
   shoes: [-0.22, 0.22].flatMap((x) => rows(['#ffffff', x, 0.06, 0, 0.3, 0.12, 0.85], ['#3f7bb8', x, 0.22, -0.08, 0.28, 0.22, 0.62], ['#3f7bb8', x, 0.38, -0.26, 0.26, 0.26, 0.28], ['#f6d36b', x, 0.24, 0.06, 0.3, 0.06, 0.3])),
 }
-export const goodSoftness = (id: GoodId) => id === 'zebra' ? 0.28 : 0.12
+export const goodSoftness = (id: GoodId | 'shoes') => id === 'zebra' ? 0.28 : 0.12
 
 // --- plants and rocks --------------------------------------------------------
 const leaves = (colors: readonly string[], count: number, y: number, long: number, wide: number, rise: number, droop: number, from = 0): Part[] =>

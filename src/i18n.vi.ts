@@ -1520,7 +1520,7 @@ export const vi: Copy = {
     safari: {
       desk: 'Quầy vé',
       close: 'Đóng',
-      rides: 'Phương tiện, mua một lần',
+      rides: 'Phương tiện, mua mỗi lần vào',
       goods: 'Đồ mang theo',
       speed: 'Tốc độ',
       safety: 'An toàn',
@@ -1533,6 +1533,7 @@ export const vi: Copy = {
       short: (xu: number) => `Còn thiếu ${xu} Xu`,
       ride: {
         foot: { name: 'Đi bộ', note: 'Trốn nhờ xe đậu ven đường' },
+        shoes: { name: 'Giày chạy', note: 'Đi bộ nhanh gần gấp đôi, vẫn trốn được' },
         jeep: { name: 'Jeep cũ', note: 'Thoáng, dễ ngắm thú' },
         buggy: { name: 'Xe địa hình', note: 'Bền, bị húc không lay' },
         volt: { name: 'Xe điện Volt', note: 'Bền nhất, lại chích điện cù lét thú' },
@@ -1542,7 +1543,6 @@ export const vi: Copy = {
         fish: { name: 'Cá, 3 con', note: 'Dụ thú dữ đi chỗ khác' },
         air: { name: 'Còi hơi, 3 lần', note: 'Dọa thú dữ khi đi bộ' },
         zebra: { name: 'Ngựa vằn bơm hơi', note: 'Thú mải vờn nó, quên bạn' },
-        shoes: { name: 'Giày chạy', note: 'Đi và chạy nhanh hơn' },
       },
       actions: 'Safari', bag: 'Túi đồ',
       swapCar: 'Đổi xe?', swapAsk: (name: string) => `Đổi sang xe này: ${name}`, stay: 'Giữ xe đang đi',

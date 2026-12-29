@@ -79,6 +79,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **A quick run is never broken off:** while a trip to a picked place (`safari.run` on foot, `drive.goal` by car) is on, no animal hunts, rides, visits, performs, sprays or offers a car swap, and the car takes no scratch, push or slowdown (`quickRun` in `safariSim.hot.ts`). New animal behaviours must check it.
 - **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one takes no harm for 35 seconds.
 - **Three cars, one feel** (`cars`): jeep, buggy and volt steer alike and cruise at 9, 9.5 and 10. The dearer two are clearly faster only while a key is held or the stick is pushed (`rush`: 9.9, 11.5, 13.5).
+- **Everything is paid for on each visit** (`Pass` in `src/safariKinds.ts`): ticket, running shoes, cars and goods are all gone once the visitor is out through the boom again, after a full lap, or back in the city after a reload. Turning round on the bridge before the island costs nothing. Running shoes are a ride like the cars, the cheapest one, never one of the goods.
 - **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
 - The two round buttons for changing cars carry no key letters; the Y and X keys still work.
 

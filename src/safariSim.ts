@@ -51,7 +51,8 @@ export type Safari = {
   food: Morsel[]
   decoys: Decoy[]
   bag: Bag
-  // The running shoes are on, for one who has them.
+  // Running shoes paid for on this visit, and whether they are on.
+  shoes: boolean
   worn: boolean
   // The person. Their steps are taken by the lobby; being tossed or driven by the safari.
   visitor: { x: number; y: number; z: number; yaw: number; car: CarState | null; inAir: boolean; rise: number; fallX: number; fallZ: number; spin: number; hunted: boolean; calm: number; lastX: number; lastZ: number }
@@ -110,7 +111,7 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
     animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, run: false, showIn: Infinity, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
-    bag: emptyBag(), worn: true,
+    bag: emptyBag(), shoes: false, worn: true,
     visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false, calm: 0, lastX: 0, lastZ: 0 },
     trail: { x: new Float32Array(180), z: new Float32Array(180), head: 0, count: 0 }, line: [],
     drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false },
@@ -222,7 +223,10 @@ export function giveRide(safari: Safari, ride: RideId) {
     safari.cars.splice(safari.cars.indexOf(safari.own), 1)
     safari.own = null
   }
-  if (ride === 'foot') return
+  // New shoes are on, whatever was done with the last pair.
+  safari.shoes = ride === 'shoes'
+  safari.worn = true
+  if (ride === 'foot' || ride === 'shoes') return
   safari.own = car(ride, -181.5, safariMiddleZ + 1.6, -Math.PI / 2)
   safari.cars.push(safari.own)
 }
