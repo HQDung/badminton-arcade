@@ -7,6 +7,20 @@ export function walkElevation(base: number, look: number) {
   return base + look * (vertical - Math.sign(look) * base)
 }
 
+// The follow camera's state once a clip has pulled the horizontal follow in.
+export type FollowFraming = { height: number; pitch: number }
+// The lobby's wall and roof clips only shorten the horizontal follow; the ship
+// rig does the same instead of sliding the camera down the clipped sightline
+// into the walker's head. A minimum look-ahead keeps the camera framing the
+// court ahead when the follow is pulled in to half a metre at the deck edge.
+const minFollowLook = 2
+const wideLookAhead = 1.5
+
+export function walkFollowFraming(out: FollowFraming, camHeight: number, targetY: number, reach: number, clip: number, wide: number) {
+  out.height = camHeight
+  out.pitch = Math.atan2(targetY - camHeight, Math.max(reach * clip, minFollowLook) + wideLookAhead * wide)
+}
+
 // Lower the follow camera before its sightline crosses the plaza arch.
 export function plazaGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
   return archCameraHeight(x, z, dx, dz, height, 26.6)
@@ -45,16 +59,16 @@ function archCameraHeight(x: number, z: number, dx: number, dz: number, height: 
 // plane and the rig's small cosmetic sway. The half-turn puts the starboard aft
 // rig from courtShipRig.ts (aftMast x=4.4, gaff sail inboard to x~1.2, bunting
 // and spars between) at local -x, so the aft box is offset to starboard. Its
-// inboard face sits half a metre past the deck's inclusive z=40 limit, keeping
-// the follow camera at a real distance when the walker stands on the very edge.
-const shipRigBounds = [
+// inboard face sits half a metre past the deck's inclusive z=40 limit so the
+// horizontal follow stops in front of the rig on the very edge.
+export const shipRigBounds = [
   { x0: -5.3, x1: -0.6, z0: 9.5, z1: 13, y0: 0, y1: 11.1 },
   { x0: -0.8, x1: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
   { x0: -0.7, x1: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
 ]
 // If a sightline still starts inside a box, keep a small positive clip so the
 // follow camera never collapses to a zero-length offset.
-const minShipRigClip = 0.001
+export const minShipRigClip = 0.001
 
 export function clipShipRig(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
   const localX = x - shipMooring.x

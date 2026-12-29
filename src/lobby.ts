@@ -56,7 +56,8 @@ import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
 import type { RaceSound } from './audio'
-import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { clipShipRig, walkElevation, walkFollowFraming } from './walkCamera.hot'
+import type { FollowFraming } from './walkCamera.hot'
 import { makeFarLooks } from './meshCells'
 import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
@@ -610,6 +611,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let camReach = 1
   let camHeight = 0
   let settled = true
+  const follow: FollowFraming = { height: 0, pitch: 0 }
 
   let warm!: () => void
   const warmed = new Promise<void>((resolve) => { warm = resolve })
@@ -725,12 +727,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const shipClip = clipShipRig(x, (shoulderY - shipDeckY) / mooredShipHeightScale, z, offsetX,
       (camHeight - shoulderY) / mooredShipHeightScale, offsetZ)
     const followX = x + offsetX * shipClip
-    const followY = shoulderY + (camHeight - shoulderY) * shipClip
     const followZ = z + offsetZ * shipClip
     // At close zoom frame the walker instead of looking over their head at the sign.
     const wide = clamp((cameraZoom - 4.2) / (defaultZoom - 4.2), 0, 1)
     const signLift = outside && !closeView ? signFraming * wide * clamp((z - 19.5) / 4, 0, 1) : 0
     const targetY = player.position.y + 0.85 + signLift
+    // The ship rig clips only the horizontal follow: keep the camera at its
+    // full follow height and look down the court instead of sliding it into
+    // the walker's head (see walkFollowFraming).
+    walkFollowFraming(follow, camHeight, targetY, reach * camReach, shipClip, wide)
+    const followY = follow.height
     if (intro.active) {
       const k = intro.eased
       const startX = x + 26
@@ -743,8 +749,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.rotation.set(Math.atan2(viewY, Math.hypot(viewX, viewZ)), Math.atan2(-viewX, -viewZ), 0)
     } else {
       camera.position.set(followX, followY, followZ)
-      const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
-      camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
+      camera.rotation.set(walkElevation(follow.pitch, look), cameraHeading, 0)
     }
     // On a first visit and as a level is lost, the camera leaves the walker for a moment.
     const away = house.look
