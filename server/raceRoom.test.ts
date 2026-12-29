@@ -75,6 +75,12 @@ describe('RaceRoomEngine', () => {
 
     await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_car', pace: 'express' }))
     await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_car', pace: 'stroll' }))
+    await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_config', trackId: 'skySerpent', laps: 2 }))
+    await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_config', trackId: 'city', laps: 3 }))
+    expect(host.lastState()?.pace).toBe('express')
+    expect(host.lastState()?.seats.every(s => s.pace === 'express')).toBe(true)
+    expect(host.lastState()?.trackId).toBe('skySerpent')
+    expect(host.lastState()?.laps).toBe(2)
     await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_ready', ready: true }))
     await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_ready', ready: true }))
 
@@ -160,5 +166,33 @@ describe('RaceRoomEngine', () => {
 
     await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_leave' }))
     engine.dispose()
+  })
+
+  it('pairs quick-match players, applies push-off boost at race start, and broadcasts emotes', async () => {
+    vi.useFakeTimers()
+    const engine = new RaceRoomEngine(createMockStore())
+    try {
+      const p1 = createSocket()
+      const p2 = createSocket()
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_quick_match', token: tokenFor(1), name: 'Minh' }))
+      await engine.handleRawMessage(p2.socket, JSON.stringify({ type: 'race_quick_match', token: tokenFor(2), name: 'Lan' }))
+      expect(p1.joined()?.code).toBe(p2.joined()?.code)
+
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_emote', emote: 'wave' }))
+      expect(p2.lastState()?.seats[0].emote).toBe('wave')
+
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await engine.handleRawMessage(p2.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      expect(p1.lastState()?.phase).toBe('countdown')
+
+      // Advance into the push-off window (1350..1600 ms remaining out of 3000 ms).
+      await vi.advanceTimersByTimeAsync(1500)
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_push_off' }))
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(p1.lastState()?.phase).toBe('running')
+      expect(p1.lastState()?.cars.find(c => c.id === p1.joined()!.seat)?.boost).toBe(true)
+    } finally {
+      engine.dispose()
+    }
   })
 })

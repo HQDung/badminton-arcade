@@ -198,7 +198,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
   // From over there the city begins at the gate.
   const playerPos = over ? gateArrival : real
   const [inCity, setInCity] = useState(!over)
-  const map = text.city.map
   const questTotal = questSteps.length
   if (over && spots && !inCity) return (
     <div className="city-map">

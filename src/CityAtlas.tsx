@@ -6,7 +6,7 @@ import { cityMapDistance, questMarks, questTargetStop } from './cityMap'
 import { groceryItems, itemName, phoMenu, type QuestState } from './cityGame'
 import { CheckIcon, PlayIcon } from './icons'
 import { placeItem } from './cityPlaceArt'
-import { cityView, cityWindow, nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, streetWay, type PlaceId } from './cityPlaces'
+import { cityView, cityWindow, nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, streetWay, viewHeight, type PlaceId } from './cityPlaces'
 import { islandScenery, livingScenery, stillScenery } from './cityScenery'
 import type { Copy } from './i18n'
 import { metStorageKey, readMet } from './safariKinds'
@@ -40,6 +40,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
   const [picked, setPicked] = useState<{ place: PlaceId; stop?: CityStop }>(() => (
     start ? { place: start } : target ? { place: placeOfStop(target).id, stop: target } : { place: here.id }
   ))
+  const [hovered, setHovered] = useState<PlaceId | null>(null)
   // The list under the map waits for a tap, then shows only what that place holds.
   const [opened, setOpened] = useState(false)
   const pick = (id: PlaceId) => {
@@ -61,10 +62,20 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
   }
   const go = () => run(chosen)
   const me = onSheet(player)
-  const { view, box, sheet, steer, zoom, home } = useSheetView(cityWindow, cityView)
+  const initialView = useMemo(() => (player.x < safariGateX ? cityWindow.whole : cityView), [])
+  const { view, box, sheet, steer, zoom, home } = useSheetView(cityWindow, initialView)
   // Items and the visitor keep their size on screen once more than the city shows.
   const grown = Math.max(1, view.w / cityView.w)
   const crowded = grown > wideFrom
+  const labelPlace = hovered ? at(hovered) : place
+  const labelPadX = 84 * grown
+  const labelX = Math.min(
+    Math.min(sheetSize.w - 90, view.x + view.w - labelPadX),
+    Math.max(Math.max(90, view.x + labelPadX), labelPlace.mark.x),
+  )
+  const labelY = labelPlace.mark.y + 64 * grown > view.y + viewHeight(view)
+    ? labelPlace.mark.y - 46 * grown
+    : labelPlace.mark.y + 56 * grown
   const island = useMemo(() => islandScenery(loadMet()), [])
   const out = player.x < safariGateX
   const back = useMemo(() => (out ? leaveLand(player) : []), [out, player])
@@ -97,12 +108,15 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
         {places.filter(({ id }) => !crowded || id === place.id || id === 'court' || id === 'safari').map((item) => (
           <g key={item.id} className="city-atlas-place" data-place={item.id} role="button" tabIndex={0} aria-label={nameOf(item.id)}
             aria-pressed={item.id === place.id} transform={`translate(${item.mark.x} ${item.mark.y}) scale(${grown.toFixed(2)})`}
+            onPointerEnter={() => setHovered(item.id)}
+            onPointerLeave={() => setHovered((cur) => (cur === item.id ? null : cur))}
             onClick={() => pick(item.id)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return
               event.preventDefault()
               pick(item.id)
             }}>
+            <title>{nameOf(item.id)}</title>
             <circle r="34" />
             <g className="city-atlas-art">
               <ellipse cy="12" rx="35" ry="21" />
@@ -124,7 +138,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text, 
           <circle r="11" />
         </g>
         {/* Over everything else, and held inside the sheet. */}
-        <text className="city-atlas-name" x="0" y="0" transform={`translate(${crowded ? place.mark.x + 60 * grown : Math.min(sheetSize.w - 90, Math.max(90, place.mark.x))} ${place.mark.y + 56 * grown}) scale(${grown.toFixed(2)})`} textAnchor="middle" aria-hidden="true">{shortName(place.id)}</text>
+        <text className="city-atlas-name" x="0" y="0" transform={`translate(${labelX.toFixed(1)} ${labelY.toFixed(1)}) scale(${grown.toFixed(2)})`} textAnchor="middle" aria-hidden="true">{shortName(labelPlace.id)}</text>
       </svg>
       <SheetZoom whole={crowded} home={home} zoom={zoom} text={text} />
       </div>

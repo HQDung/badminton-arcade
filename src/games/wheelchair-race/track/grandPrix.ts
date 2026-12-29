@@ -360,6 +360,11 @@ function chaikin(points: readonly TrackPoint[], iterations = 4): TrackPoint[] {
   })
 }
 
+const smoothedSources = new WeakSet<readonly TrackPoint[]>()
+export function registerSmoothedPath(points: readonly TrackPoint[]): void {
+  smoothedSources.add(points)
+}
+
 const smoothedCache = new WeakMap<readonly TrackPoint[], TrackPoint[]>()
 function smoothedPoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
   let pts = smoothedCache.get(points)
@@ -371,7 +376,7 @@ function smoothedPoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
 }
 
 function effectivePoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
-  return points === grandPrixPath ? smoothedPoints(points) : points
+  return points === grandPrixPath || smoothedSources.has(points) ? smoothedPoints(points) : points
 }
 
 // Loop length per source path. Recomputing the whole loop on every pointAt was
@@ -667,8 +672,9 @@ export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): Ro
   const length = trackLength(points)
   const lats = [-1.2, 1.25, -1.25, 0, 1.2, -1.2, 1.25, 0, -1.25, 1.2, -1.25]
   const clearBeforeSplash = points === grandPrixPath
+  const clearGlideCorridor = points === grandPrixPath || smoothedSources.has(points)
   let peakS = -1
-  if (clearBeforeSplash) {
+  if (clearGlideCorridor) {
     let peakY = -Infinity
     for (let s = 0; s <= length; s += 1) {
       const y = pointAt(s, points).y
@@ -840,11 +846,15 @@ function nearestS(x: number, z: number): number {
 export const bankRoll = 0.75
 let stunt: { banks: number; flip: number; end: number } | undefined
 /** Where the deck is cut into slabs from the start line to the lap's end: finer where it turns or twists, so both skins read as one curve. */
-export function trackCuts(length = trackLength()): number[] {
+export function trackCuts(
+  length = trackLength(),
+  points: readonly TrackPoint[] = grandPrixPath,
+  rollFn: (s: number) => number = rollAt,
+): number[] {
   const cuts = [0]
   for (let s = 0; s < length;) {
-    const turning = Math.abs(turnDelta(pointAt(s).yaw, pointAt(Math.min(length, s + 2)).yaw))
-    s += Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollAt(s) || rollAt(s + 2) ? 1 : 2)
+    const turning = Math.abs(turnDelta(pointAt(s, points).yaw, pointAt(Math.min(length, s + 2), points).yaw))
+    s += Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollFn(s) || rollFn(s + 2) ? 1 : 2)
     cuts.push(s)
   }
   return cuts

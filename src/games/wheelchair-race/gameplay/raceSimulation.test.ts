@@ -114,3 +114,23 @@ it('lets even gentle input steer away from either rail while retaining the outwa
     expect(onlineRaceLat(edge, -side * 0.2, side, 0.05, 3)).toBe(edge)
   }
 })
+
+it('supports Sky Serpent online, tracks coin pickups, and triggers drafting slipstream', () => {
+  const state = createRaceSimulation(seats, 42, 2, 2, 'skySerpent')
+  expect(state.trackId).toBe('skySerpent')
+  expect(state.coinS.length).toBeGreaterThan(8)
+  const [rear, lead] = state.cars
+  lead.total = 14
+  rear.total = 10
+  lead.lat = 0
+  rear.lat = 0
+  stepRaceSimulation(state, new Map())
+  expect(rear.drafting).toBe(true)
+  expect(rear.draftTimer).toBeGreaterThan(0)
+
+  // Place rear car right on the first track coin and verify xuCount increments.
+  rear.total = state.coinS[0]
+  rear.lat = 0
+  stepRaceSimulation(state, new Map())
+  expect(rear.xuCount).toBeGreaterThanOrEqual(1)
+})

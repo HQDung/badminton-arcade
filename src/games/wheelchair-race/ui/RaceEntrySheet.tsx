@@ -1,7 +1,7 @@
 import { RaceModeIcon } from '../../../actionIcons'
 import { placeItem } from '../../../cityPlaceArt'
 import { MenuIcon } from '../../../menuIcons'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '../../../Sheet'
 import { CheckIcon, CoinIcon } from '../../../icons'
 import type { Copy } from '../../../i18n'
@@ -10,6 +10,8 @@ import {
   CHAIR_PARTS,
   FESTIVAL_CUP_RACES,
   isPaceUnlocked,
+  medalForTime,
+  medalTargets,
   type ChairPartId,
   type ChairPartsState,
   type CupStandings,
@@ -20,6 +22,7 @@ import {
   type RaceProgress,
 } from '../modes/raceModes'
 import type { PaceClass } from '../gameplay/raceRules'
+import { RACE_TRACK_IDS, type RaceTrackId } from '../track/tracks'
 
 type RaceEntrySheetProps = {
   onMultiplayer?: () => void
@@ -101,20 +104,35 @@ export function RaceEntrySheet({
 }: RaceEntrySheetProps) {
   const [tab, setTab] = useState<'race' | 'shop'>('race')
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const togglesRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (optionsOpen) togglesRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [optionsOpen])
   const paceClasses: readonly PaceClass[] = ['stroll', 'brisk', 'express']
   const modes: readonly RaceMode[] = ['quick', 'cup', 'timeTrial']
+  const activeTrack: RaceTrackId = prefs.trackId === 'skySerpent' ? 'skySerpent' : 'city'
   const cupStep = cupStandings && cupStandings.raceIndex < 3 ? FESTIVAL_CUP_RACES[cupStandings.raceIndex] : FESTIVAL_CUP_RACES[0]
   const activeOptionCount =
     Number(prefs.steadyHands) +
     Number(prefs.classicEdge) +
     Number(mode === 'timeTrial' && ghostSeconds !== null && prefs.showGhost)
 
+  const bestMedal = mode === 'timeTrial' && best ? medalForTime(best.total, prefs.paceClass, activeTrack) : null
+  const goldTarget = mode === 'timeTrial' ? medalTargets(prefs.paceClass, activeTrack).gold : null
   const go = (
     <>
       {onMultiplayer && <button type="button" className="mode-secondary race-entry-go" onClick={onMultiplayer}>
         {text.raceOnline.title}
       </button>}
-      {best && <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>}
+      {mode === 'timeTrial' ? (
+        <p className="race-entry-best">
+          {best
+            ? `${text.race.personalBest(formatRaceClock(best.total))}${bestMedal ? ` · ${text.race.medals[bestMedal]}` : ''}`
+            : goldTarget !== null ? text.race.goldTarget(formatRaceClock(goldTarget)) : null}
+        </p>
+      ) : (
+        best && <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>
+      )}
       <button type="button" className="primary race-entry-go" onClick={onStart}>
         {mode === 'cup' && cupStandings && cupStandings.raceIndex > 0 && cupStandings.raceIndex < 3
           ? text.race.nextCupRace
@@ -151,6 +169,7 @@ export function RaceEntrySheet({
               >
                 <span className="race-choice-icon" aria-hidden="true"><RaceModeIcon mode={m} /></span>
                 <strong>{text.race.modes[m]}</strong>
+                <small className="race-choice-hint">{text.race.modeHints[m]}</small>
               </button>
             ))}
           </div>
@@ -165,6 +184,25 @@ export function RaceEntrySheet({
                   <dd>{text.race.cupProgress(cupStandings.raceIndex + 1, cupStandings.scores[0])}</dd>
                 </dl>
               )}
+            </div>
+          )}
+
+          {mode !== 'cup' && (
+            <div className="race-entry-group">
+              <div className="race-pace-grid" role="group" aria-label={text.race.trackLabel}>
+                {RACE_TRACK_IDS.map((trackId) => (
+                  <button
+                    key={trackId}
+                    type="button"
+                    className="race-pace-pill"
+                    data-selected={activeTrack === trackId}
+                    aria-pressed={activeTrack === trackId}
+                    onClick={() => onPrefsChange({ ...prefs, trackId })}
+                  >
+                    {text.race.tracks[trackId]}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -189,7 +227,7 @@ export function RaceEntrySheet({
               })}
             </div>
             {!isPaceUnlocked(progress, 'express') && (
-              <small className="race-entry-note visually-hidden">{text.race.paceLocked}</small>
+              <small className="race-entry-note">{text.race.paceLocked}</small>
             )}
           </div>
 
@@ -207,7 +245,7 @@ export function RaceEntrySheet({
               {activeOptionCount > 0 && <b>{activeOptionCount}</b>}<MenuIcon kind="more" />
             </button>
             {optionsOpen && (
-              <div className="race-entry-toggles">
+              <div ref={togglesRef} className="race-entry-toggles">
                 {mode === 'timeTrial' && ghostSeconds !== null && (
                   <label className="race-toggle">
                     <input
