@@ -122,4 +122,3 @@ export function useOnlineCasiloRound(
   }, [game, status === null, status?.state, reconciled, incoming, locked, connecting, pending, serverActive, waitingForAcceptedView, wallet.hasRisk])
   return locked
 }
-
