@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { resolveRaceControlHint, type RaceHudState } from './RaceHud'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { copyFor } from '../../../i18n'
+import { vi } from '../../../i18n.vi'
+import { RaceHud, resolveRaceControlHint, type RaceHudState } from './RaceHud'
 
 function makeHud(overrides: Partial<RaceHudState> = {}): RaceHudState {
   return {
@@ -66,5 +70,32 @@ describe('resolveRaceControlHint', () => {
   it('shows steer hint from 4s to 9s and auto-hides afterwards', () => {
     expect(resolveRaceControlHint({ hud: makeHud(), hint: true, elapsedSec: 5, hasUsedItem: false })).toBe('steer')
     expect(resolveRaceControlHint({ hud: makeHud(), hint: true, elapsedSec: 9.1, hasUsedItem: false })).toBe('none')
+  })
+})
+
+
+describe('RaceHud effective xu', () => {
+  function render(hud: RaceHudState, text = copyFor.en) {
+    const noop = () => {}
+    return renderToStaticMarkup(createElement(RaceHud, {
+      text, hud, xu: 42, delta: null,
+      onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
+    }))
+  }
+
+  it('keeps the capped count separate from temporary boost and updates after losing xu', () => {
+    const boosted = render(makeHud({ xuCount: 11, boost: true }))
+    expect(boosted).toContain('10/10')
+    expect(boosted).toContain('gta-race-boost-cue')
+    expect(boosted).toContain('+1% top speed per coin')
+
+    const afterRock = render(makeHud({ xuCount: 8, boost: true, rock: true }), vi)
+    expect(afterRock).toContain('8/10')
+    expect(afterRock).toContain('gta-race-boost-cue')
+    expect(afterRock).toContain('Va đá có thể mất 2 xu')
+  })
+
+  it('omits the count when the authoritative value is unavailable', () => {
+    expect(render(makeHud({ xuCount: undefined }))).not.toContain('gta-race-xu')
   })
 })

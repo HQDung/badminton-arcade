@@ -1108,6 +1108,8 @@ export const vi: Copy = {
     rock: 'Vướng đá',
     edge: 'Rung mép đường',
     boost: 'Tăng tốc',
+    xuTip: '+1% tốc độ tối đa mỗi xu',
+    xuAria: (count: number, cap: number) => `${count} trên ${cap} xu có hiệu lực. Mỗi xu tự tăng 1% tốc độ tối đa, tối đa 10%. Va đá có thể mất 2 xu.`,
     boostReady: 'Ôm cua hoặc cán vạch gió để tăng tốc',
     time: 'Thời gian',
     prize: (xu: number) => `Thưởng +${xu} xu`,

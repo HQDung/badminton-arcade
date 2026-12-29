@@ -4,6 +4,7 @@ import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
 import type { Copy } from '../../../i18n'
 import type { CityRaceHudState } from '../../../city'
+import { XU_SPEED_CAP } from '../gameplay/raceRules'
 import { formatRaceClock } from '../track/grandPrix'
 
 export type RaceHudState = CityRaceHudState
@@ -40,8 +41,8 @@ type RaceHudProps = {
   onRearView: (down: boolean) => void
 }
 
-// Three quarters of a circle, filled as the boost charges.
-const boostArc = 2 * Math.PI * 46 * 0.75
+// Three quarters of a circle, filled as effective xu increases.
+const xuArc = 2 * Math.PI * 46 * 0.75
 
 export function RaceHud({
   text,
@@ -81,8 +82,7 @@ export function RaceHud({
           ? (keyboardHint ? text.race.hintSteerDesk : text.race.hintSteerTouch)
           : ''
   const boost = hud?.boost === true
-  const boostLabel = boost ? text.race.boost : text.race.boostReady
-  const xuPips = Math.min(10, Math.max(0, hud?.xuCount ?? 0))
+  const xuPips = hud?.xuCount === undefined ? undefined : Math.min(XU_SPEED_CAP, Math.max(0, hud.xuCount))
   const total = hud?.total ?? 6
   const item = hud?.item ?? null
   const itemTitle = item ? text.race.items[item] ?? item : text.race.useItem
@@ -227,6 +227,7 @@ export function RaceHud({
 
       {showLiveChrome && (
         <div className="gta-race-br">
+          {boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
           <div className="gta-race-item-row">
             <button
               type="button"
@@ -254,20 +255,26 @@ export function RaceHud({
               <span className="race-item-arrival" aria-hidden="true">
                 <span className="race-item-icon"><RaceItemIcon item={item} /></span>
               </span>
-              {item && (hud?.itemCharges ?? 1) > 1 && (
-                <span className="race-item-count">×{hud?.itemCharges}</span>
-              )}
+              {item && <span className="race-item-count">×{hud?.itemCharges ?? 1}</span>}
             </button>
           </div>
 
-          <div className="gta-race-boost" data-on={boost} role="img" aria-label={boostLabel} title={boostLabel}>
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <g fill="none" strokeWidth="6" strokeLinecap="round" transform="rotate(135 50 50)">
-                <circle cx="50" cy="50" r="46" stroke="#ffffff40" strokeDasharray={`${boostArc} 999`} />
-                <circle className="gta-race-boost-fill" cx="50" cy="50" r="46" strokeDasharray={`${boostArc * (boost ? 1 : xuPips / 10)} 999`} />
-              </g>
-            </svg>
-          </div>
+          {xuPips !== undefined && (
+            <div className="gta-race-xu" role="img"
+              aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}
+              title={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
+              <span className="gta-race-xu-tip" aria-hidden="true">{text.race.xuTip}</span>
+              <div className="gta-race-xu-ring" aria-hidden="true">
+                <svg viewBox="0 0 100 100">
+                  <g fill="none" strokeWidth="6" transform="rotate(135 50 50)">
+                    <circle cx="50" cy="50" r="46" stroke="#ffc53d55" strokeDasharray={`${xuArc} 999`} />
+                    <circle className="gta-race-xu-fill" cx="50" cy="50" r="46" strokeDasharray={`${xuArc * xuPips / XU_SPEED_CAP} 999`} />
+                  </g>
+                </svg>
+                <strong>{xuPips}/{XU_SPEED_CAP}</strong>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

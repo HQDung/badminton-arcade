@@ -1,3 +1,4 @@
+import { neonRaceViewLayer } from './games/wheelchair-race/rendering/neon/raceNeon'
 import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
 import { posePhoPlayerCelebration } from './phoScene.hot'
 import { makeVoxelParticles } from './voxelParticles'
@@ -810,12 +811,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const fx = Math.sin(viewYaw)
         const fz = Math.cos(viewYaw)
         const airLiftPeek = (pose as { flightLift?: number }).flightLift ?? 0
-        const back = (rear ? raceCamBack : raceChaseBack(aspect)) + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0)
-        const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
+        const neonChase = neonRaceAtmosphere !== null && !rear
+        const wingFraming = neonChase ? pose.wingOpen : 0
+        const back = (rear ? raceCamBack : raceChaseBack(aspect) * (neonChase ? 0.85 : 1)) + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0) + wingFraming * 1.35
+        const clip = pose.y > 6 || neonChase ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
         raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
         const dist = raceCamDist
-        const targetY = chaseCamY(pose.dist, dist, pose.y)
+        const targetY = chaseCamY(pose.dist, dist, pose.y, undefined, neonChase ? 2.65 : raceCamHeight)
         const rate = targetY > raceCamY ? 18 : (Math.abs(pose.roll) < 0.15 ? 4.2 : 2.5)
         raceCamY += (targetY - raceCamY) * (1 - Math.exp(-frameDt * rate))
         const sinRoll = Math.sin(pose.roll)
@@ -827,8 +830,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
         camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
         const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
-        const lookDrop = rear ? 0 : raceChaseLookDrop(aspect)
-        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - lookDrop - camera.position.y
+        const lookDrop = rear ? 0 : raceChaseLookDrop(aspect) + (neonChase ? (aspect < 0.75 ? 2.0 : 1.3) : 0)
+        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - lookDrop + wingFraming * 1.15 - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
       } else camera.fov = raceFov(walkFov)
@@ -1662,7 +1665,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     // Nor does the player stand in the way of a tour; they are back as the view comes home.
-    const unseen = filming || (house.look.on === 1 && house.look.share === 1)
+    const unseen = filming || raceActive || (house.look.on === 1 && house.look.share === 1)
     if (player.isEnabled(false) === unseen) player.setEnabled(!unseen)
     if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
@@ -1732,12 +1735,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (open && !lite && (raceActive || player.position.z > wallZ)) dirty = walkway?.animateVisitors(now) || dirty
-    if (raceActive && neonRaceAtmosphere) walkway?.stepRaceCoast(now, lite || reduceShipMotion)
     // Lite quality keeps the concert stage show, its light beams and its
     // fireworks; only the reduced-motion setting calms the show down.
     if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
-    if (open && walkway) {
+    if (open && walkway && !neonRaceAtmosphere) {
       const ghosts = walkway.cemetery
       // The walker faces -z at rotation 0; the ghosts count from +z.
       ghosts.face(player.rotation.y + Math.PI)
@@ -1830,7 +1832,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (phoReturn) renderLobbyScene()
     else {
       portal.fit()
-      drawPortal(portal)
+      if (neonRaceAtmosphere) scene.render()
+      else drawPortal(portal)
       requestVisibleArchitecture()
     }
     return true
@@ -1935,7 +1938,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // setAtmosphere() restores the plaza palette when the race ends.
   function applyNeonAtmosphere(variant: RaceStartOptions['neonVariant']) {
     const key = variant ?? 'lanternNight'
-    const atm = neonAtmosphereFor(key)
+    const atm = neonAtmosphereFor('lanternNight')
     scene.clearColor = new Color4().fromHexString(atm.skyMid + 'FF')
     scene.fogColor = Color3.FromHexString(atm.fog)
     lighting.ambient.diffuse = Color3.FromHexString(atm.ambient)
@@ -1951,7 +1954,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const race = neonRaceAtmosphere
     nightLevel = race ? neonNightLevelFor(race) : Math.max(0, Math.min(1, night))
     lighting.setAtmosphere(nightLevel)
-    if (race) lighting.sun.intensity *= neonAtmosphereFor(race).citySunGain
+    if (race) lighting.sun.intensity *= neonAtmosphereFor('lanternNight').citySunGain
     // Outside a race the sunset dome is always the sky.
     if (!race) walkway?.setNeonSky(null)
     if (race) applyNeonAtmosphere(race)
@@ -2228,8 +2231,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       // under its variant atmosphere; `?neon=off` races keep the old night rule.
       const neonOn = opts?.neon !== false
       const neonVariant = opts?.neonVariant ?? 'lanternNight'
+      const previousCameraLayers = camera.layerMask
       if (neonOn) {
         neonRaceAtmosphere = neonVariant
+        camera.layerMask = previousCameraLayers | neonRaceViewLayer
         setAtmosphere(neonNightLevelFor(neonVariant))
       } else if (opts?.nightLighting) setAtmosphere(1)
       raceFrameReady = false
@@ -2247,6 +2252,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         raceFovKick = 0
         raceCamLean = 0
         neonRaceAtmosphere = null
+        if (neonOn) camera.layerMask = previousCameraLayers
         if (neonOn || opts?.nightLighting) setAtmosphere(prevNight)
         if (!disposed) frame()
         dirty = true

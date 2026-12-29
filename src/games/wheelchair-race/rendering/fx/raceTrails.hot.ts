@@ -14,6 +14,7 @@ const py = new Float32Array(TRAIL_STRIPS * TRAIL_SAMPLES)
 const pz = new Float32Array(TRAIL_STRIPS * TRAIL_SAMPLES)
 // Half-width direction (unit right vector on the deck) captured with the point.
 const wx = new Float32Array(TRAIL_STRIPS * TRAIL_SAMPLES)
+const wy = new Float32Array(TRAIL_STRIPS * TRAIL_SAMPLES)
 const wz = new Float32Array(TRAIL_STRIPS * TRAIL_SAMPLES)
 const stamp = new Float32Array(TRAIL_STRIPS * TRAIL_SAMPLES)
 const cursor = new Int32Array(TRAIL_STRIPS)
@@ -33,9 +34,9 @@ export function resetTrailStrip(strip: number) {
 }
 
 // Record the wheel's contact point for this frame. `rightX/rightZ` is the
-// unit lateral direction of the chair, so each edge vertex is a plain offset.
+// unit lateral direction of the deck for ground trails, including its bank.
 export function pushTrailSample(strip: number, x: number, y: number, z: number,
-  rightX: number, rightZ: number, now: number) {
+  rightX: number, rightZ: number, now: number, rightY = 0) {
   if (strip < 0 || strip >= TRAIL_STRIPS) return
   let i = cursor[strip] + 1
   if (i >= TRAIL_SAMPLES) i = 0
@@ -45,6 +46,7 @@ export function pushTrailSample(strip: number, x: number, y: number, z: number,
   py[at] = y
   pz[at] = z
   wx[at] = rightX
+  wy[at] = rightY
   wz[at] = rightZ
   stamp[at] = now
   if (filled[strip] < TRAIL_SAMPLES) filled[strip] += 1
@@ -66,6 +68,7 @@ export function writeTrailStrip(strip: number, now: number, lifeMs: number, half
   let lastY = 0
   let lastZ = 0
   let lastWX = 0
+  let lastWY = 0
   let lastWZ = 0
   let lastV = 1
   for (let k = 0; k < count; k++) {
@@ -79,13 +82,14 @@ export function writeTrailStrip(strip: number, now: number, lifeMs: number, half
     const y = py[at]
     const z = pz[at]
     const dx = wx[at] * halfWidth
+    const dy = wy[at] * halfWidth
     const dz = wz[at] * halfWidth
     const vi = (vertexOffset + k * 2) * 3
     positions[vi] = x + dx
-    positions[vi + 1] = y
+    positions[vi + 1] = y + dy
     positions[vi + 2] = z + dz
     positions[vi + 3] = x - dx
-    positions[vi + 4] = y
+    positions[vi + 4] = y - dy
     positions[vi + 5] = z - dz
     const ui = (vertexOffset + k * 2) * 2
     uvs[ui] = 0
@@ -96,6 +100,7 @@ export function writeTrailStrip(strip: number, now: number, lifeMs: number, half
     lastY = y
     lastZ = z
     lastWX = dx
+    lastWY = dy
     lastWZ = dz
     lastV = v
     active++
@@ -103,10 +108,10 @@ export function writeTrailStrip(strip: number, now: number, lifeMs: number, half
   for (let k = active; k < TRAIL_SAMPLES; k++) {
     const vi = (vertexOffset + k * 2) * 3
     positions[vi] = lastX + lastWX
-    positions[vi + 1] = lastY
+    positions[vi + 1] = lastY + lastWY
     positions[vi + 2] = lastZ + lastWZ
     positions[vi + 3] = lastX - lastWX
-    positions[vi + 4] = lastY
+    positions[vi + 4] = lastY - lastWY
     positions[vi + 5] = lastZ - lastWZ
     const ui = (vertexOffset + k * 2) * 2
     uvs[ui] = 0

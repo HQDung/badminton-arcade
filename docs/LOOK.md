@@ -279,6 +279,11 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - The race stands wear the colours of the track and its gate (owner, 2026-12-26): navy risers and rim, white seats, columns,
   canopy and lamps, dark steel masts. New things in the race area take from these and the gate's cyan, not the city's sandstone.
   The round floor is outlined in glowing cyan, as lines laid on it and never as a second plate.
+- The Neon Circuit road is opaque and keeps its hex and circuit pattern through bends and slopes. Cyan arrows mark boost
+  strips, and the opening in the road is reserved for the flight gap. Rocks and deployed gliders must read against the dark
+  track, including when their meshes arrive after the race camera switches layers.
+- The gold race HUD ring counts effective xu (up to 10). Each effective xu adds 1% to top speed automatically. A temporary
+  boost has its own cue. Show the xu ring only when the race supplies the effective count.
 - A floor's top is level with the feet (y about 0.02). A thicker floor swallows shoes, mats and table legs.
 - `src/stadiumShapes.ts` has the arena's parts: `runData` (a moulding, step or sill from its profile), `archBay`, `standStep`, `aisleStep`, `stonePier`, `pilaster`, `balconyFront`, `courtWall`, `lampBank`. An opening in a wall ends in a round arch with a ring and a keystone, never in stepped blocks.
 - Two walls that meet share one round pier at their corner. A rail that turns gets a post at each turn.
