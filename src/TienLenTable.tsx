@@ -116,7 +116,7 @@ export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled
         <header className="tl-seat-head">
           <strong>{opponentName}</strong>
           <span className="tl-badge">{copy.cardsLeft(view.opponentCards)}</span>
-          <span className="tl-chips">{copy.chips(view.chips[other])}</span>
+          <span className="tl-chips">{copy.table(view.chips[other])}</span>
         </header>
         <div className="tl-backs" aria-label={revealedOther ? copy.cardsLeft(revealedOther.length) : copy.hiddenCards(view.opponentCards)}>
           {revealedOther
@@ -173,7 +173,7 @@ export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled
         <header className="tl-seat-head">
           <strong>{copy.you}</strong>
           {view.opening && isPlaying && <span className="tl-badge">{copy.openingBadge}</span>}
-          <span className="tl-chips">{copy.chips(view.chips[mine])}</span>
+          <span className="tl-chips">{copy.table(view.chips[mine])}</span>
         </header>
         <div className="tl-own-hand" role="group" aria-label={copy.yourHand}>
           {view.yourHand.map((card) => {

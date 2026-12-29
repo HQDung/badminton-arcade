@@ -95,7 +95,7 @@ export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled,
         <header className="he-seat-head">
           <strong>{opponentName}</strong>
           <span className="he-position">{positionText(other, view.button, copy)}</span>
-          <span className="he-chips">{copy.chips(view.chips[other])}</span>
+          <span className="he-chips">{copy.table(view.chips[other])}</span>
         </header>
         <div className="he-hand">
           {revealedOther
@@ -149,7 +149,7 @@ export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled,
         <header className="he-seat-head">
           <strong>{copy.you}</strong>
           <span className="he-position">{positionText(mine, view.button, copy)}</span>
-          <span className="he-chips">{copy.chips(view.chips[mine])}</span>
+          <span className="he-chips">{copy.table(view.chips[mine])}</span>
         </header>
         <div className="he-hand" aria-label={copy.yourHole}>
           {view.yourHole.map((card, index) => <HoldemCardFace key={index} card={card} copy={copy} />)}

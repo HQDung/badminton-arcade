@@ -67,8 +67,8 @@ describe('Heads-up Hold’em table UI', () => {
       expect(html).toContain(copy.opponent)
       expect(html).toContain(copy.positions.button)
       expect(html).toContain(copy.positions.bigBlind)
-      expect(html).toContain(copy.chips(98))
-      expect(html).toContain(copy.chips(96))
+      expect(html).toContain(copy.table(98))
+      expect(html).toContain(copy.table(96))
       expect(html).toContain(copy.handLabel(1))
       expect(html).toContain(copy.potLabel(6))
       // Own hole cards are face-up; the opponent's two are face-down.

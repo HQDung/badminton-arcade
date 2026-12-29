@@ -8,12 +8,41 @@ export type CasiloMoney = {
   spend: (amount: number, reason: string) => void
   earn: (amount: number, reason: string) => void
 }
+/** Fund an accepted fixed-stake game and settle its result exactly once. */
+export function useCasiloStakeEscrow<W extends string>(
+  view: CasiloFixedView<W> | null,
+  escrow: CasiloEscrow,
+  stake: number,
+  you?: W,
+  tableId = '',
+  seat?: W,
+): { funded: boolean; shortOfStake: boolean } {
+  const [shortHand, setShortHand] = useState<number | null>(null)
+  useEffect(() => {
+    if (!view) return
+    if (tableId) escrow.reserveTable(tableId)
+    // A delayed terminal/rematch snapshot must preserve its settlement marker,
+    // never fund the same result again while the opponent considers a rematch.
+    if (!view.result && !view.matchEndReason && !escrow.entered(view.handNumber)) {
+      setShortHand(escrow.beginHand(view.handNumber, stake) ? null : view.handNumber)
+    }
+    escrow.syncFixed(view, you ?? seat ?? view.side, seat ?? view.side)
+  }, [view, escrow, stake, you, tableId, seat])
+  const funded = view ? escrow.entered(view.handNumber) : false
+  return { funded, shortOfStake: shortHand === view?.handNumber && !funded }
+}
+
 export type CasiloWalletProps = { wallet?: CasiloMoney }
 export type CasiloSeat = 'player' | 'dealer'
 /** The common fixed-stake shape shared by Tiến lên, bowling and both chess games. */
 export type CasiloFixedView<Winner extends string = CasiloSeat> = {
   handNumber: number
   you?: Winner
+  /** Chess results use colours, rather than the player's table seat. */
+  side?: Winner
+  matchEndReason?: string | null
+  /** Color for chess, table seat for bowling. The hook maps the viewer's side. */
+  winner?: Winner | null
   result: { winner: Winner | null; stake: number } | null
 }
 export type HoldemStackView = {
@@ -37,6 +66,7 @@ export class CasiloEscrow {
   private held = 0
   private participating = false
   private settledHand = 0
+  private table = ''
   private reservedViews = new WeakSet<object>()
   private fundedViews = new WeakSet<object>()
   private listeners = new Set<() => void>()
@@ -122,9 +152,20 @@ export class CasiloEscrow {
   }
 
   /** Reconcile a fixed stake after a funded hand; observers are never paid. */
-  syncFixed<Winner extends string>(view: CasiloFixedView<Winner> | null, you: Winner | undefined = view?.you): void {
+  syncFixed<Winner extends string>(
+    view: CasiloFixedView<Winner> | null,
+    you: Winner | undefined = view?.side ?? view?.you,
+    seat: Winner | undefined = view?.side ?? view?.you,
+  ): void {
     if (!view || !this.hasRisk || view.handNumber !== this.hand) return
-    if (view.result) this.settle(view.handNumber, view.result.winner === null ? view.result.stake : view.result.winner === you ? view.result.stake * 2 : 0)
+    if (view.result) {
+      // Draw rules deliberately have no match-unit winner's stake. The real
+      // Xu reserve still belongs to its owner and must be refunded in full.
+      const payout = view.result.winner === null ? this.held : view.result.winner === you ? view.result.stake * 2 : 0
+      this.settle(view.handNumber, payout)
+    } else if (view.matchEndReason === 'forfeit') {
+      this.settle(view.handNumber, view.winner === null ? this.held : view.winner === seat ? this.held * 2 : 0)
+    }
   }
 
   /**
@@ -175,6 +216,29 @@ export class CasiloEscrow {
     this.held = 0
     this.participating = false
     this.credit(payout)
+  }
+
+  /**
+   * Switch tables without releasing a stake on a match-id arrival/rebind.
+   * A superseded table's reserve is recovered only once its bet was abandoned.
+   */
+  reserveTable(tableId: string): void {
+    if (tableId === this.table || (this.hand && this.participating && !this.settledHand)) {
+      this.table = tableId
+      return
+    }
+    this.replaceTable(tableId)
+  }
+
+  /**
+   * Reset a superseded online table's marker, returning its unfinished reserve.
+   * A rematch restarts at hand one, so its match id is part of the identity.
+   */
+  replaceTable(tableId: string): void {
+    if (tableId === this.table) return
+    this.credit(this.held)
+    this.reset()
+    this.table = tableId
   }
 
   reset(): void {

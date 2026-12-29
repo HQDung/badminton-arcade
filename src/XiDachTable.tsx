@@ -70,7 +70,7 @@ export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled,
       <section className="xd-seat xd-opponent" aria-label={copy.seatAria(otherName)}>
         <header className="xd-seat-head">
           <strong>{otherName}</strong>
-          <span className="xd-chips">{copy.chips(view.chips[other])}</span>
+          <span className="xd-chips">{copy.table(view.chips[other])}</span>
         </header>
         <div className="xd-hand">
           {revealedOpponent
@@ -111,7 +111,7 @@ export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled,
       <section className="xd-seat xd-own" aria-label={copy.seatAria(`${ownName} · ${copy.you}`)}>
         <header className="xd-seat-head">
           <strong>{ownName} <em>{copy.you}</em></strong>
-          <span className="xd-chips">{copy.chips(view.chips[view.you])}</span>
+          <span className="xd-chips">{copy.table(view.chips[view.you])}</span>
         </header>
         <div className="xd-hand">
           {ownHand.map((card, index) => <CardFace key={index} card={card} copy={copy} />)}

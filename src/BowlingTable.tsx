@@ -1,8 +1,8 @@
 // Casilô's ten-pin bowling table. Offline it runs the shared bowling reducer
 // with the bot reading only its own redacted view; online it renders the
 // server's per-seat redacted views from the versioned Casilô session protocol.
-// Play chips live only inside a match: no saved balance, no Xu change. Every
-// visible string comes from the locale dictionary.
+// Every stake comes from App's shared Xu wallet. Table stacks are protocol
+// game state, and visible copy comes from the locale dictionary.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BOWLING_DELIVERIES, BOWLING_PINS, BOWLING_PROFILES, BOWLING_STAKE, BOWLING_START_CHIPS,
@@ -15,6 +15,8 @@ import { isValidCasiloCode, normalizeCasiloCode } from './multiplayer/casiloProt
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
+import { useCasiloEscrow, useCasiloStakeEscrow, type CasiloMoney } from './casiloWallet'
+import { isolatedCasiloWallet } from './casiloTestWallet'
 import './casiloTable.css'
 
 type BowlingCopy = Copy['casilo']['bowling']
@@ -115,7 +117,7 @@ export function BowlingBoard({ copy, view, onCommand, busyText, commandsDisabled
         <header className="bw-seat-head">
           <strong>{opponentName}</strong>
           <span className="bw-total">{totalText(other)}</span>
-          <span className="bw-chips">{copy.chips(view.chips[other])}</span>
+          <span className="bw-chips">{copy.table(view.chips[other])}</span>
         </header>
         <ScorecardStrip cards={view.frames[other]} activeFrame={opponentFrame} copy={copy} />
       </section>
@@ -168,7 +170,7 @@ export function BowlingBoard({ copy, view, onCommand, busyText, commandsDisabled
         <header className="bw-seat-head">
           <strong>{copy.you}</strong>
           <span className="bw-total">{totalText(mine)}</span>
-          <span className="bw-chips">{copy.chips(view.chips[mine])}</span>
+          <span className="bw-chips">{copy.table(view.chips[mine])}</span>
         </header>
         <ScorecardStrip cards={view.frames[mine]} activeFrame={activeFrame} copy={copy} />
       </section>
@@ -218,13 +220,28 @@ export function BowlingBoard({ copy, view, onCommand, busyText, commandsDisabled
   )
 }
 
-function LocalTable({ copy, onBack }: { copy: BowlingCopy; onBack: () => void }) {
+function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () => void; wallet: CasiloMoney }) {
+  const escrow = useCasiloEscrow(wallet)
   const [state, setState] = useState<BowlingState>(() => newBowlingMatch(bowlingRolls(randomBowlingSeed())))
+  const view = bowlingView(state, 'player')
+  const funds = useCasiloStakeEscrow(view, escrow, BOWLING_STAKE)
+  const canPlay = funds.funded
+  const canStartNext = escrow.canDebit(BOWLING_STAKE)
   // Between games the human seat asks for the next one; the bot only ever bowls its own turns.
   const botTurn = state.phase === 'playing' && state.turn === 'dealer'
 
+  const applyWithWallet = (current: BowlingState, actor: 'player' | 'dealer', action: BowlingAction): BowlingState => {
+    if (action.type === 'nextHand') escrow.syncFixed(bowlingView(current, 'player'))
+    const applied = applyBowling(current, actor, action)
+    if (!applied.ok) return current
+    if (applied.state.handNumber !== current.handNumber
+      && !escrow.beginHand(applied.state.handNumber, BOWLING_STAKE)) return current
+    escrow.syncFixed(bowlingView(applied.state, 'player'))
+    return applied.state
+  }
+
   useEffect(() => {
-    if (!botTurn) return
+    if (!botTurn || !canPlay) return
     const timer = setTimeout(() => {
       setState((current) => {
         if (current.phase !== 'playing' || current.turn !== 'dealer') return current
@@ -235,24 +252,27 @@ function LocalTable({ copy, onBack }: { copy: BowlingCopy; onBack: () => void })
         const action: BowlingAction = choice.type === 'nextHand'
           ? { type: 'nextHand', rolls: bowlingRolls(randomBowlingSeed()) }
           : choice
-        const applied = applyBowling(current, 'dealer', action)
-        return applied.ok ? applied.state : current
+        return applyWithWallet(current, 'dealer', action)
       })
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
-  }, [botTurn, state])
+  }, [botTurn, canPlay, escrow, state])
 
   const play = (command: BowlingCommand) => {
     const action: BowlingAction = command.type === 'nextHand'
       ? { type: 'nextHand', rolls: bowlingRolls(randomBowlingSeed()) }
       : command
     setState((current) => {
-      const applied = applyBowling(current, 'player', action)
-      return applied.ok ? applied.state : current
+      return applyWithWallet(current, 'player', action)
     })
   }
-  const view = bowlingView(state, 'player')
-  const restart = () => setState(newBowlingMatch(bowlingRolls(randomBowlingSeed())))
+  const restart = () => {
+    escrow.syncFixed(view)
+    escrow.reset()
+    const next = newBowlingMatch(bowlingRolls(randomBowlingSeed()))
+    if (!escrow.beginHand(next.handNumber, BOWLING_STAKE)) return
+    setState(next)
+  }
 
   // While the bot bowls its frame the human seat waits on it.
   const botThinking = botTurn
@@ -260,13 +280,16 @@ function LocalTable({ copy, onBack }: { copy: BowlingCopy; onBack: () => void })
   return (
     <>
       <p className="xd-hint">{copy.offlineHint}</p>
+      <p className="xd-wallet-line">{copy.wallet(wallet.xu)}</p>
+      {(view.phase === 'playing' ? !funds.funded : !canStartNext) && <p className="xd-problem" role="alert">{copy.walletError(BOWLING_STAKE)}</p>}
       <BowlingBoard
         copy={copy}
         view={view}
         onCommand={play}
         busyText={botThinking ? copy.waitingFor(copy.opponent) : undefined}
+        commandsDisabled={view.phase === 'playing' ? !canPlay : !canStartNext}
         footer={view.phase === 'matchOver' ? (
-          <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
+          <button type="button" className="xd-primary" disabled={!canStartNext} onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
       <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>
@@ -274,7 +297,8 @@ function LocalTable({ copy, onBack }: { copy: BowlingCopy; onBack: () => void })
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint }: { copy: BowlingCopy; onBack: () => void; endpoint?: string }) {
+function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: BowlingCopy; onBack: () => void; endpoint?: string; wallet: CasiloMoney }) {
+  const escrow = useCasiloEscrow(wallet)
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -284,11 +308,21 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: BowlingCopy; onBack: ()
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
+  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, BOWLING_STAKE, seat?.view.you, seat?.matchId, seat?.view.you)
+  const rematch = () => {
+    const view = seat?.view
+    if (!view) return
+    escrow.syncFixed(view, view.you, view.you)
+    if (escrow.canDebit(BOWLING_STAKE)) connection.current?.rematch()
+  }
+  const canStart = funds.funded || escrow.canDebit(BOWLING_STAKE)
+
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
-  }, [])
+  }, [escrow])
 
   const errorText = (failure: CasiloFailure): string => {
     const key = failure.code as keyof typeof copy.errors | undefined
@@ -297,6 +331,11 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: BowlingCopy; onBack: ()
 
   const start = (request: CasiloRequest) => {
     connection.current?.leave()
+    escrow.reset()
+    if (!escrow.canDebit(BOWLING_STAKE)) {
+      setProblem(copy.walletError(BOWLING_STAKE))
+      return
+    }
     setProblem('')
     setNotice('')
     setSeat(null)
@@ -321,6 +360,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: BowlingCopy; onBack: ()
 
   const resetToForm = () => {
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
     setStatus(null)
     setSeat(null)
@@ -328,6 +368,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: BowlingCopy; onBack: ()
   }
   const leaveAndBack = () => {
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
     onBack()
   }
@@ -404,16 +445,18 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: BowlingCopy; onBack: ()
         <span>{copy.roomCode} <b className="xd-room-code">{seat.code}</b></span>
         {notice && <span className="xd-notice" role="alert">{notice}</span>}
       </p>
+      <p className="xd-hint">{copy.wallet(wallet.xu)}</p>
+      {funds.shortOfStake && <p className="xd-problem" role="alert">{copy.walletError(BOWLING_STAKE)}</p>}
       <BowlingBoard
         copy={copy}
         view={view}
         onCommand={(command) => { connection.current?.act(command) }}
         busyText={busyText}
-        commandsDisabled={reconnecting}
+        commandsDisabled={reconnecting || !canStart}
         footer={over ? (
           <>
-            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { connection.current?.rematch() }}>
+            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected || !canStart}
+              onClick={rematch}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
             <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
@@ -441,11 +484,12 @@ function ModeMenu({ copy, onLocal, onOnline }: { copy: BowlingCopy; onLocal: () 
 export type BowlingTableProps = {
   text: Copy
   onClose: () => void
+  wallet?: CasiloMoney
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
 }
 
-export function BowlingTable({ text, onClose, endpoint }: BowlingTableProps) {
+export function BowlingTable({ text, onClose, endpoint, wallet = isolatedCasiloWallet }: BowlingTableProps) {
   const copy = text.casilo.bowling
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
 
@@ -458,8 +502,8 @@ export function BowlingTable({ text, onClose, endpoint }: BowlingTableProps) {
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
+        {screen === 'local' && <LocalTable copy={copy} wallet={wallet} onBack={() => setScreen('menu')} />}
+        {screen === 'online' && <OnlineTable copy={copy} wallet={wallet} onBack={() => setScreen('menu')} endpoint={endpoint} />}
       </div>
     </Sheet>
   )
