@@ -1,3 +1,4 @@
+import { snapshotRaceHud } from './games/wheelchair-race/ui/raceHudSnapshot'
 import { phoDiscardCost, type PhoShift } from './phoShift'
 import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
 import { phoProgressKey, readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
@@ -1646,10 +1647,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   useEffect(() => {
     if (!raceRunning || raceRoom) return
+    let previousHud: RaceHudState | null = null
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ ...h, progress: [...h.progress] })
+        const next = snapshotRaceHud(previousHud, h)
+        if (next !== previousHud) setRaceHud(next)
+        previousHud = next
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
@@ -2987,11 +2991,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
   const arcadeOnAction = useCallback(() => arcadeCallbacks.current.onAction(), [])
   const arcadeOnOpen = useCallback(() => arcadeCallbacks.current.onOpenArcade(), [])
-  const getRadarPose = useCallback(() => {
-    const pose = controller.current?.club.getLocalPlayerPose()
-    const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
-    return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
-  }, [])
+  const getRadarPose = useCallback(() =>
+    controller.current?.getRadarPose() ?? { x: 0, z: 32, yaw: 0, cameraYaw: 0 }, [])
   // Inside the cemetery the whole HUD stays; the radar also marks the ghost.
   const haunted = walking && !raceRunning && cityStop === 'nghia-trang'
   const getBlip = useCallback(() => {

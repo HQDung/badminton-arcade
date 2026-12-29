@@ -1382,9 +1382,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       duck.walk(pose.stride, pose.moving, pose.bounceY, now * 0.001, moving && near)
     }
     if (moving) {
-      updateButterflies(now)
+      if (butterflyMesh.isEnabled()) updateButterflies(now)
       updateCoastalBoats(now)
-      stepFlocks(fxUniforms.time, birdMesh, birdMatrices)
+      if (birdMesh.isEnabled()) stepFlocks(fxUniforms.time, birdMesh, birdMatrices)
       stepSeaBreeze(fxUniforms.time, seaY, buoys, petals)
     }
     return true
