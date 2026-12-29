@@ -250,6 +250,7 @@ function LocalTable({ copy, onBack, wallet }: { copy: XiangqiCopy; onBack: () =>
   const view = xiangqiView(state, 'player')
   const funds = useCasiloStakeEscrow(view, escrow, XIANGQI_STAKE, view.side)
   const canPlay = funds.funded
+  const canStartNext = escrow.canDebit(XIANGQI_STAKE)
   const botColor = 'black' as const
   const botTurn = state.phase === 'playing' && state.turn === botColor
 
@@ -297,9 +298,9 @@ function LocalTable({ copy, onBack, wallet }: { copy: XiangqiCopy; onBack: () =>
         view={view}
         onCommand={play}
         busyText={botTurn ? copy.waitingFor(copy.opponent) : undefined}
-        commandsDisabled={!canPlay}
+        commandsDisabled={view.phase === 'playing' ? !canPlay : !canStartNext}
         footer={view.phase === 'matchOver' ? (
-          <button type="button" className="xd-primary" disabled={!canPlay} onClick={restart}>{copy.playAgain}</button>
+          <button type="button" className="xd-primary" disabled={!canStartNext} onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
       <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>

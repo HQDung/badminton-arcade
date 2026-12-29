@@ -290,8 +290,8 @@ function LocalTable({ copy, onBack, wallet }: { copy: ChessCopy; onBack: () => v
   const [state, setState] = useState<ChessState>(() => newChessMatch())
   const view = chessView(state, 'player')
   const funds = useCasiloStakeEscrow(view, escrow, CHESS_STAKE, view.side)
-  const canFund = funds.funded
   const canPlay = funds.funded
+  const canStartNext = escrow.canDebit(CHESS_STAKE)
   const botTurn = state.phase === 'playing' && state.turn === 'black'
 
   useEffect(() => {
@@ -339,9 +339,9 @@ function LocalTable({ copy, onBack, wallet }: { copy: ChessCopy; onBack: () => v
         view={view}
         onCommand={play}
         busyText={botTurn ? copy.waitingFor(copy.opponent) : undefined}
-        commandsDisabled={!canFund}
+        commandsDisabled={view.phase === 'playing' ? !canPlay : !canStartNext}
         footer={view.phase === 'matchOver' ? (
-          <button type="button" className="xd-primary" disabled={!canFund} onClick={restart}>{copy.playAgain}</button>
+          <button type="button" className="xd-primary" disabled={!canStartNext} onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
       <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>

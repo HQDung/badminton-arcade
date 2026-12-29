@@ -226,6 +226,7 @@ function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () =>
   const view = bowlingView(state, 'player')
   const funds = useCasiloStakeEscrow(view, escrow, BOWLING_STAKE)
   const canPlay = funds.funded
+  const canStartNext = escrow.canDebit(BOWLING_STAKE)
   // Between games the human seat asks for the next one; the bot only ever bowls its own turns.
   const botTurn = state.phase === 'playing' && state.turn === 'dealer'
 
@@ -280,15 +281,15 @@ function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () =>
     <>
       <p className="xd-hint">{copy.offlineHint}</p>
       <p className="xd-wallet-line">{copy.wallet(wallet.xu)}</p>
-      {!funds.funded && <p className="xd-problem" role="alert">{copy.walletError(BOWLING_STAKE)}</p>}
+      {(view.phase === 'playing' ? !funds.funded : !canStartNext) && <p className="xd-problem" role="alert">{copy.walletError(BOWLING_STAKE)}</p>}
       <BowlingBoard
         copy={copy}
         view={view}
         onCommand={play}
         busyText={botThinking ? copy.waitingFor(copy.opponent) : undefined}
-        commandsDisabled={!canPlay}
+        commandsDisabled={view.phase === 'playing' ? !canPlay : !canStartNext}
         footer={view.phase === 'matchOver' ? (
-          <button type="button" className="xd-primary" disabled={!canPlay} onClick={restart}>{copy.playAgain}</button>
+          <button type="button" className="xd-primary" disabled={!canStartNext} onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
       <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>
