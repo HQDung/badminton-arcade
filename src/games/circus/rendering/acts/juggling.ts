@@ -19,7 +19,7 @@ export async function makeJuggling(back: Backstage): Promise<ActView> {
     return mesh
   })
   stage.keepLit([...root.getChildMeshes()])
-  const s: JugglingScene = { stage, who, hat, things, floor: tub.height, time: 0, place: new Float32Array(15), speed: new Float32Array(15), was: 'play', hatUp: 0, hatSpeed: 0, bounced: false, spin: 0, part: 'learn', old: new Float32Array(15), blend: 1, headTop: who.overHead(0.4) }
+  const s: JugglingScene = { stage, who, hat, things, floor: tub.height, time: 0, place: new Float32Array(15), speed: new Float32Array(15), was: 'play', hatUp: 0, hatSpeed: 0, bounced: false, spin: 0, part: 'learn', way: 1, old: new Float32Array(15), blend: 1, headTop: who.overHead(0.4) }
   return {
     who, root, width: 5,
     hues: ['#ffd45c', '#ff9f5c', '#ffe3a0', '#ffb84c', '#ff8a5c', '#ffd45c'],

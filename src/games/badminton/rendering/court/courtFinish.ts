@@ -74,17 +74,17 @@ export class NetWeave extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_BEFORE_FOG: `
         vec2 localNet = vPositionW.xy + vec2(3.045, -0.79);
-        vec2 cell = localNet / 0.018;
+        vec2 cell = localNet / 0.03;
         vec2 footprint = max(fwidth(cell), vec2(0.001));
-        // Blend unresolved 2 mm cords into their average coverage before they alias.
-        vec2 resolved = 1.0 - smoothstep(vec2(0.25), vec2(0.75), footprint);
+        // Blend unresolved 6 mm cords into their average coverage before they alias.
+        vec2 resolved = 1.0 - smoothstep(vec2(0.3), vec2(0.85), footprint);
         vec2 distanceToCord = abs(fract(cell + 0.5) - 0.5);
-        vec2 cord = clamp((0.05556 - distanceToCord) / footprint + 0.5, 0.0, 1.0);
-        vec2 coverage = mix(vec2(0.111), cord, resolved);
+        vec2 cord = clamp((0.1 - distanceToCord) / footprint + 0.5, 0.0, 1.0);
+        vec2 coverage = mix(vec2(0.2), cord, resolved);
         float weave = 1.0 - (1.0 - coverage.x) * (1.0 - coverage.y);
         float hem = min(localNet.y, 3.045 - abs(vPositionW.x));
         float blur = max(fwidth(hem), 0.001);
-        color.a = mix(0.82, weave, smoothstep(0.022 - blur, 0.022 + blur, hem));`,
+        color.a = mix(0.94, weave, smoothstep(0.03 - blur, 0.03 + blur, hem));`,
     }
   }
 }

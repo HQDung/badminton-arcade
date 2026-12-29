@@ -4,23 +4,48 @@ import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from '../../../geometry'
 import { makeCity } from '../../../city'
 import type { Piece } from '../../../peopleShapes'
-import { ARENA, pointAt, raceCamBack, raceCamHeight, raceFov, rollAt, trackLength } from '../track/grandPrix'
+import { ARENA, pointAt, rollAt, streetHalfWidth, trackLength } from '../track/grandPrix'
 import { trackSigns } from '../track/raceNeonTrack'
 import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
-import { aimRaceView, computePodiumCameraDistance, pushPose, raceView, racerRigPose, samplePush, sampleRacerRig } from '../rendering/racers/raceView.hot'
+import { buildRacerCharacterMeshes, ELDER_LOOKS, lookFromAppearance } from '../rendering/racers/raceRacerArt'
+import { computePodiumCameraDistance, pushPose, racerRigPose, samplePush, sampleRacerRig } from '../rendering/racers/raceView.hot'
+
+it('builds a race jersey mesh for each of the six racers', () => {
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  try {
+    const material = makeGeometry(scene).paint('race jersey test', '#ffffff')
+    const looks = [lookFromAppearance(), ...Object.values(ELDER_LOOKS)]
+    expect(looks.map(look => look.number).sort()).toEqual(['1', '2', '3', '4', '5', '6'])
+    for (const look of looks) {
+      const { torsoMesh } = buildRacerCharacterMeshes(scene, look.number, look, material, true)
+      expect(torsoMesh.getTotalVertices(), `jersey ${look.number}`).toBeGreaterThan(0)
+    }
+  } finally {
+    scene.dispose()
+    engine.dispose()
+  }
+})
 
 it('pushes and recovers with fixed arm lengths, resting when stopped or reduced', () => {
   samplePush(0, 0, false, false)
   const rest = { ...pushPose }
   samplePush(2, 10, true, true)
   expect(pushPose).toEqual(rest)
+  const wrist = () => {
+    const { lean, shoulder, elbow } = pushPose
+    return {
+      y: 0.49 + 0.32 * Math.cos(lean) - 0.23 * (Math.cos(shoulder) + Math.cos(shoulder + elbow)),
+      z: -0.03 + 0.32 * Math.sin(lean) - 0.23 * (Math.sin(shoulder) + Math.sin(shoulder + elbow)),
+    }
+  }
   for (const distance of [0, 0.3, 0.5]) {
     samplePush(distance, 10, true, false)
-    const { lean, shoulder, elbow } = pushPose
-    const y = 0.58 + 0.32 * Math.cos(lean) - 0.23 * (Math.cos(shoulder) + Math.cos(shoulder + elbow))
-    const z = 0.03 + 0.32 * Math.sin(lean) - 0.23 * (Math.sin(shoulder) + Math.sin(shoulder + elbow))
-    expect(Math.hypot(y - 0.33, z + 0.02)).toBeCloseTo(0.29, 3)
+    const { y, z } = wrist()
+    expect(Math.hypot((y - 0.347) / 0.240, (z + 0.02) / 0.245)).toBeCloseTo(1, 3)
   }
+  samplePush(1.5, 10, true, false)
+  expect(wrist().y).toBeGreaterThan(0.68)
 })
 
 it('anchors two trails to the inverted deck and emits only one burst per impact', () => {
@@ -99,6 +124,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     }
     vi.useFakeTimers()
     const run = city.startRace()
+    expect(scene.meshes.filter((mesh) => mesh.name.startsWith('helix dragon seg '))).toHaveLength(10)
     city.setBoost(true)
     vi.advanceTimersByTime(3000)
     city.stepRaceFrame()
@@ -130,7 +156,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
   }
 }, 15000)
 
-it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon Circuit while keeping ?neon=off legacy', async () => {
+it('swaps road markings, coins, boost pads and lanterns in Neon Circuit, keeping only bright-turquoise boost chevrons while ?neon=off legacy stays', async () => {
   vi.stubGlobal('OffscreenCanvas', class {
     getContext() {
       return {
@@ -166,9 +192,10 @@ it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon C
 
     city.setCityNeon(true)
     expect(scene.getMeshByName('neon track boost pads')?.getTotalVertices()).toBeGreaterThan(0)
-    expect(scene.getMeshByName('neon track rock warnings')?.getTotalVertices()).toBeGreaterThan(0)
-    expect(scene.getMeshByName('neon track chevrons')?.getTotalVertices()).toBeGreaterThan(0)
-    expect(scene.getMeshByName('neon track sharp chevrons')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track lips')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track rock warnings')).toBeNull()
+    expect(scene.getMeshByName('neon track chevrons')).toBeNull()
+    expect(scene.getMeshByName('neon track sharp chevrons')).toBeNull()
     const signs = trackSigns(trackLength())
     expect(signs.length).toBeGreaterThan(0)
     for (const sign of signs) {
@@ -241,7 +268,7 @@ it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon C
     expect(halfW / (landscape.distance * Math.tan(fov * 0.5) * (829 / 390))).toBeLessThanOrEqual(0.84 + 1e-4)
     expect(halfH / (landscape.distance * Math.tan(fov * 0.5))).toBeLessThanOrEqual(1 - (32 / 390) + 1e-4)
 
-    // P1.1 QA fixes: grounded market stalls/links at s105 & s135 + dragon kite inside both portrait & landscape chase views.
+    // The Neon helix keeps its road cues and foreground clear of legacy dragon pieces.
     for (const s of [105, 135]) {
       expect(scene.getMeshByName(`cloud market floor ${s}`)).toBeTruthy()
       expect(scene.getMeshByName(`cloud market link ${s}`)).toBeTruthy()
@@ -250,47 +277,17 @@ it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon C
       expect(scene.getMeshByName(`cloud market pier ${s} -1`)).toBeTruthy()
       expect(scene.getMeshByName(`cloud market pier ${s} 1`)).toBeTruthy()
     }
-    const camAt = (playerS: number) => {
-      const p = pointAt(playerS)
-      aimRaceView(playerS, p.yaw, false)
-      const viewYaw = raceView.yaw
-      const fx = Math.sin(viewYaw), fz = Math.cos(viewYaw)
-      const pos = { x: p.x - fx * raceCamBack, y: p.y + raceCamHeight, z: p.z - fz * raceCamBack }
-      const look = { x: p.x + fx * 10, y: p.y + 1.1 + raceView.lift, z: p.z + fz * 10 }
-      return { pos, look, fov: raceFov(0.8) }
+    expect(scene.meshes.filter((mesh) => mesh.name.startsWith('helix dragon seg '))).toHaveLength(0)
+    const gatePositions = scene.getMeshByName('neon track gate')?.getVerticesData('position') ?? []
+    expect(gatePositions.length).toBeGreaterThan(0)
+    const seam = pointAt(0)
+    const gateOffsets = []
+    for (let i = 0; i < gatePositions.length; i += 3) {
+      gateOffsets.push((gatePositions[i] - seam.x) * Math.cos(seam.yaw) - (gatePositions[i + 2] - seam.z) * Math.sin(seam.yaw))
     }
-    const projectNdc = (cam: ReturnType<typeof camAt>, aspect: number, pt: { x: number; y: number; z: number }) => {
-      const fx = cam.look.x - cam.pos.x, fy = cam.look.y - cam.pos.y, fz = cam.look.z - cam.pos.z
-      const fL = Math.hypot(fx, fy, fz)
-      const f = { x: fx / fL, y: fy / fL, z: fz / fL }
-      // Right-handed camera basis matching scene.useRightHandedSystem = true: right = forward × up, up = right × forward.
-      const rx = -f.z, rz = f.x
-      const rL = Math.hypot(rx, rz)
-      const r = { x: rx / rL, y: 0, z: rz / rL }
-      const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x }
-      const dx = pt.x - cam.pos.x, dy = pt.y - cam.pos.y, dz = pt.z - cam.pos.z
-      const z = dx * f.x + dy * f.y + dz * f.z
-      const x = dx * r.x + dy * r.y + dz * r.z
-      const y = dx * u.x + dy * u.y + dz * u.z
-      const tanHalf = Math.tan(cam.fov / 2)
-      return { z, x: x / (z * tanHalf * aspect), y: y / (z * tanHalf) }
-    }
-    const camDragon = camAt(292)
-    for (let i = 0; i < 10; i++) {
-      const seg = scene.getMeshByName(`helix dragon seg ${i}`)
-      expect(seg).toBeTruthy()
-      const pt = { x: seg!.position.x, y: seg!.position.y, z: seg!.position.z }
-      const port = projectNdc(camDragon, 375 / 844, pt)
-      const land = projectNdc(camDragon, 829 / 390, pt)
-      expect(port.z).toBeGreaterThan(1)
-      expect(Math.abs(port.x)).toBeLessThanOrEqual(0.85)
-      expect(port.y).toBeGreaterThan(0.25)
-      expect(port.y).toBeLessThanOrEqual(0.85)
-      expect(land.x).toBeGreaterThan(-0.45) // clear of landscape left minimap
-      expect(land.x).toBeLessThanOrEqual(0.85)
-      expect(land.y).toBeGreaterThan(0.25)
-      expect(land.y).toBeLessThanOrEqual(0.85)
-    }
+    expect(gateOffsets.every((lat) => Math.abs(lat) > streetHalfWidth)).toBe(true)
+    expect(gateOffsets.some((lat) => lat < -streetHalfWidth)).toBe(true)
+    expect(gateOffsets.some((lat) => lat > streetHalfWidth)).toBe(true)
     // Podium blocks face the -Z camera (looking +Z in right-handed space), yielding 2-1-3 left-to-right.
     const podium = scene.getMeshByName('arena podium')
     expect(podium).toBeTruthy()

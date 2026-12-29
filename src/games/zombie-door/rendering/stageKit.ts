@@ -21,6 +21,8 @@ export type Raised = {
   root: TransformNode; meshes: Mesh[]; sky: Mesh
   /** The lights of a place, by its order in `areas`. */
   setPlace(area: number, on: boolean): void
+  /** What stands behind the gate, away while the map is shown from above and behind. */
+  behind?: Mesh
   /** Every level held brings some light back. */
   setHeld?(levels: number): void
 }
@@ -70,6 +72,7 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
       if (cells) cutIntoCells(mesh, 10, false)
       batch = []
       boxes = []
+      return mesh
     },
     /** The lights and the pools of each place, once all are set. */
     lights: () => lit.map((pieces, i) => [

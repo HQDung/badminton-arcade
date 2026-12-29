@@ -83,7 +83,8 @@ describe('safari Forma models', () => {
       asset.dispose()
     }
     const asset = await load('goods')
-    groupShapes(asset, goodIds).forEach((shape, i) => same(shape, buildShape(goodParts[goodIds[i]]), goodIds[i]))
+    const sold = [...goodIds, 'shoes'] as const
+    groupShapes(asset, sold).forEach((shape, i) => same(shape, buildShape(goodParts[sold[i]]), sold[i]))
     asset.dispose()
   }, 60000)
 

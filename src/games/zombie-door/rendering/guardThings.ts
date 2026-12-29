@@ -11,12 +11,16 @@ import { ringData } from '../../../roundShapes'
 const round = (n: number) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2), Math.sin(i / n * Math.PI * 2), i] as const)
 export type Guarded = { stays: () => Piece[]; lives: () => Piece[] }
 
+// A red paper lantern on a wooden post.
+const lantern: Guarded = {
+  stays: () => [bar('#6a4a34', [[-0.55, 0, 0, 0.11], [-0.55, 2.3, 0, 0.08]], { sides: 10 }), bar('#6a4a34', [[-0.6, 2.28, 0, 0.06], [0.2, 2.28, 0, 0.05]], { sides: 8 }), bar('#3a2a22', [[0.1, 2.25, 0, 0.015], [0.1, 2, 0, 0.015]], { sides: 6 })],
+  lives: () => [spun('#d8453a', [[0, 1], [0.28, 1.04], [0.56, 1.35], [0.56, 1.6], [0.28, 1.94], [0, 1.98]], 0.1, 0, 0, 20), ...[1, 1.94].map((y) => spun('#e7b04e', [[0, y], [0.3, y], [0.3, y + 0.1], [0, y + 0.1]], 0.1, 0, 0, 16)), bar('#e7b04e', [[0.1, 1, 0, 0.05], [0.1, 0.62, 0, 0.09]], { sides: 8 })],
+}
+
 export const guardThings: Record<MapId, Guarded> = {
-  // A red paper lantern on a wooden post.
-  1: {
-    stays: () => [bar('#6a4a34', [[-0.55, 0, 0, 0.11], [-0.55, 2.3, 0, 0.08]], { sides: 10 }), bar('#6a4a34', [[-0.6, 2.28, 0, 0.06], [0.2, 2.28, 0, 0.05]], { sides: 8 }), bar('#3a2a22', [[0.1, 2.25, 0, 0.015], [0.1, 2, 0, 0.015]], { sides: 6 })],
-    lives: () => [spun('#d8453a', [[0, 1], [0.28, 1.04], [0.56, 1.35], [0.56, 1.6], [0.28, 1.94], [0, 1.98]], 0.1, 0, 0, 20), ...[1, 1.94].map((y) => spun('#e7b04e', [[0, y], [0.3, y], [0.3, y + 0.1], [0, y + 0.1]], 0.1, 0, 0, 16)), bar('#e7b04e', [[0.1, 1, 0, 0.05], [0.1, 0.62, 0, 0.09]], { sides: 8 })],
-  },
+  // The lesson has the lantern of the first map.
+  0: lantern,
+  1: lantern,
   // The broth pot on its stove.
   2: {
     stays: () => [spun('#8a5a44', [[0, 0], [0.75, 0], [0.62, 0.55], [0, 0.55]], 0, 0, 0, 24), spun('#aeb6c2', [[0, 0.55], [0.66, 0.55], [0.78, 0.7], [0.8, 1.45], [0.86, 1.52], [0.74, 1.55], [0, 1.5]], 0, 0, 0, 30),

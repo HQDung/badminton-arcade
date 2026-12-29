@@ -25,13 +25,15 @@ export async function makePenguins(back: Backstage): Promise<ActView> {
   who.root.parent = root
   const stand = stage.geometry.item('tower', tower(), 0, 0, 0, white), pool = layShape(stage, 'pool', props.jumpcloth.pool, root, white), cloth = layShape(stage, 'cloth', props.jumpcloth.cloth, root, white)
   stand.parent = root
-  stand.freezeWorldMatrix()
   pool.position.x = poolX
+  const other = stand.clone('tower', root), pool2 = pool.clone('pool', root)
+  other.rotation.y = Math.PI
+  pool2.position.x = -poolX
   // Each wears a bow tie of its own colour.
   birds.forEach(({ root: bird }, i) => { const tie = stage.geometry.item('bow tie', [pebble(['#ff7fa8', '#ffd45c', '#5fe0d0', '#a98bff'][i], -0.07, 0, 0, 0.13, 0.11, 0.06), pebble(['#ff7fa8', '#ffd45c', '#5fe0d0', '#a98bff'][i], 0.07, 0, 0, 0.13, 0.11, 0.06), pebble(cream, 0, 0, 0.02, 0.06, 0.06, 0.05)], 0, 0.72, 0.23, white); tie.parent = bird })
   const light = (hex: string, flat: Flat) => stage.light(hex, flat.points, flat.triangles, root), splash = light('#bfeeff', flatten(patch(0.9, 0.4), 0.7))
   splash.mesh.position.set(poolX, 0.9, 0.4)
-  const s: PenguinsScene = { stage, who, birds, cloth, spot: light('#8fd0ff', flatten(patch(0.8, 0.5), 0.3)), gold: light('#ffd45c', flatten(patch(0.95, 0.5), 0.3)), splash, time: 0, walk: 0, before: 0, dip: 0, splashed: 9 }
+  const s: PenguinsScene = { stage, who, birds, cloth, tower: stand, tower2: other, pool, pool2, spot: light('#8fd0ff', flatten(patch(0.8, 0.5), 0.3)), gold: light('#ffd45c', flatten(patch(0.95, 0.5), 0.3)), splash, time: 0, walk: 0, before: 0, dip: 0, splashed: 9 }
   stage.keepLit([...root.getChildMeshes()])
   const shown: [number, number, number] = [0, 0, 0]
   return {

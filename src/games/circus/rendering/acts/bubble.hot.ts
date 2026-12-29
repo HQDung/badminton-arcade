@@ -14,6 +14,7 @@ export type BubbleScene = {
   who: Performer
   wand: Mesh
   /** The golden ring to fill, as wide as what still counts. */ goal: Light[]
+  /** Level 3: how long it has been kept. */ fill: Light
   skin: Light
   rim: Light
   shine: Light
@@ -31,7 +32,7 @@ const hand = new Vector3()
 export function drawBubble(s: BubbleScene, show: Show<Bubble>, seconds: number) {
   const { act } = show, { stage, who } = s, fallen = show.phase === 'fall', won = show.phase === 'won', playing = show.phase === 'play'
   s.time += seconds
-  who.pose(fallen ? wet : won ? cheer : act.blowing ? blow : rest, seconds, 14)
+  who.pose(fallen ? wet : won ? cheer : act.blowing || act.clock - act.puffAt < 0.18 ? blow : rest, seconds, 14)
   who.mood(fallen ? 'miss' : won || show.part === 'breath' ? 'fire' : 'normal')
   who.turn(Math.sin(s.time * 2) * 0.03, Math.PI)
   who.root.position.set(0, won ? Math.abs(Math.sin(show.at * 5)) * 0.14 : 0, 0)
@@ -48,6 +49,10 @@ export function drawBubble(s: BubbleScene, show: Show<Bubble>, seconds: number) 
     s.goal[i].mesh.position.set(0, height, -0.1)
     s.goal[i].glow(!asks ? 0 : inside ? 0.95 : i === 1 ? 0.65 + 0.15 * Math.sin(s.time * 4) : 0.25)
   }
+  // Kept in it on level 3, the ring fills with gold.
+  s.fill.mesh.position.set(0, height, -0.12)
+  s.fill.mesh.scaling.setAll(want * (0.2 + 0.8 * act.kept))
+  s.fill.glow(asks && act.way === 3 ? act.kept * 0.55 : 0)
   // --- the bubble: at the wand it is small, and it rises to the middle of the ring as it grows ---
   const flying = act.away >= 0 && playing, size = flying ? act.flew : act.size, grown = clamp(size / Math.max(0.05, act.target)), t = flying ? clamp(act.away / 0.9) : 0
   const r = size * half * (1 + Math.sin(s.time * 13) * 0.018), x = Math.sin(s.time * 2.6) * 0.05 + t * t * 1.4, y = hand.y + 0.5 + (height - hand.y - 0.5) * grown + t * t * 3.4

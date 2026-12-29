@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
 import { areas, bedSide, inWater, layouts, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachNow, spawnGap, wayNow, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { armorOf, brothSlows, downFor, dropLight, foeKinds, fullPower, heldLight, lampHold, news, passes, reachNow, spawnGap, wayNow, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
 import { act, linger } from './skills.hot'
 
 const sight = 1.25
@@ -16,7 +16,6 @@ const biteEvery = 1.5
 const elbow = 0.7
 const foeWide = 0.28
 const racketFar = 1.6
-const dropLight = 25
 // It lies a moment to be seen, then comes to the player by itself, faster and faster.
 const dropLies = 0.5
 const dropGains = 30
@@ -497,7 +496,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     x = post.x
     z = post.z
   }
-  if (prey === -2) {
+  if (prey === -2 && !g.past) {
     near = lampSight
     const past = passes[foe.way]
     for (let k = 0; k < past.length; k++) {
@@ -526,6 +525,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
       foe.on = false
       g.lamps--
       g.struck = 0
+      g.through = g.foes.indexOf(foe)
       g.news |= news.lamp
       return
     }

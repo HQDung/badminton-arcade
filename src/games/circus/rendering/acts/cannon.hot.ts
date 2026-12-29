@@ -18,6 +18,7 @@ export type CannonScene = {
   ring: Mesh
   rim: Light
   gold: Light
+  /** Level 2: where the shot crosses the way of the ring. */ mark: Light
   arc: Light
   arcAt: Float32Array
   puff: Light
@@ -56,7 +57,7 @@ export function drawCannon(s: CannonScene, show: Show<Cannon>, seconds: number) 
   s.kick *= Math.exp(-seconds * 7)
   s.flash *= Math.exp(-seconds * 4.5)
   const aim = away || fallen ? act.shot : act.aim
-  s.angle += (angleOf(aim) - s.angle) * (1 - Math.exp(-seconds * 40))
+  s.angle += (angleOf(aim) - s.angle) * (1 - Math.exp(-seconds * (act.way === 2 ? 12 : 40)))
   s.barrel.rotation.z = s.angle
   s.barrel.position.set(cannonX - Math.cos(s.angle) * s.kick * 0.28, cannonAxis - Math.sin(s.angle) * s.kick * 0.12, 0)
   s.barrel.scaling.set(1 + s.kick * 0.1, 1 - s.kick * 0.06, 1 - s.kick * 0.06)
@@ -92,13 +93,17 @@ export function drawCannon(s: CannonScene, show: Show<Cannon>, seconds: number) 
   // --- the ring and the arc: gold while the way leads through it ---
   const now = playing && fireNow(act)
   s.ready += ((now ? 1 : 0) - s.ready) * (1 - Math.exp(-seconds * 28))
-  s.ringAt += (ringY(act.target) - s.ringAt) * (1 - Math.exp(-seconds * 10))
+  s.ringAt += (ringY(act.target) - s.ringAt) * (1 - Math.exp(-seconds * (act.way === 2 ? 40 : 10)))
   s.ring.setEnabled(!won)
   s.ring.position.set(ringX, s.ringAt, 0)
   s.rim.mesh.position.copyFrom(s.ring.position)
   s.gold.mesh.position.copyFrom(s.ring.position)
+  // The ring is not there yet when it is time to fire: the gold shows where the two will meet.
+  if (act.way === 2 && !away) s.gold.mesh.position.y = ringY(act.aim)
+  s.mark.mesh.position.set(ringX, ringY(act.aim), 0)
+  s.mark.glow(act.way === 2 && playing ? 0.55 * (1 - s.ready) : 0)
   const through = away && act.flown > toRing && act.flown < toRing + 0.35 ? 1 : 0
-  s.rim.glow(won ? 0 : 0.6 * (1 - s.ready))
+  s.rim.glow(won ? 0 : act.way === 2 ? 0.8 : 0.6 * (1 - s.ready))
   s.gold.glow(playing ? Math.max(s.ready, through) : 0)
   s.gold.mesh.scaling.setAll(1 + 0.12 * Math.max(s.ready, through))
   if (playing && !away) {

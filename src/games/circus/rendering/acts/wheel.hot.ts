@@ -15,6 +15,8 @@ export type WheelScene = {
   wheel: TransformNode
   balloons: Mesh[]
   halos: Light[]
+  /** Level 3: what shines behind the golden one, and the ring round it. */ prize: Light
+  crown: Light
   bursts: Light[]
   dart: Mesh
   stuck: Mesh[]
@@ -81,11 +83,16 @@ export function drawWheel(s: WheelScene, show: Show<Wheel>, seconds: number) {
     const grown = clamp(act.clock * 4)
     balloon.scaling.setAll(1.55 * (0.4 + 0.6 * grown))
     halo.mesh.position.set(x, y + 0.04, 0.15)
-    halo.glow(live && !fallen ? 0.42 : 0)
+    halo.glow(live && !fallen ? act.way === 3 ? 0.12 : 0.42 : 0)
+    if (act.way === 3 && i === act.gold) { s.prize.mesh.position.set(x, y + 0.04, 0.16); s.crown.mesh.position.set(x, y + 0.04, 0.5) }
     burst.mesh.position.set(x, y, 0.35)
     burst.mesh.scaling.setAll(0.5 + gone * 5)
     burst.glow(!live && gone < 0.3 ? 1 - gone / 0.3 : 0)
   }
+  const prize = playing && act.way === 3 && act.gold >= 0
+  s.prize.glow(prize ? 1 : 0)
+  s.crown.glow(prize ? 0.85 + 0.15 * Math.sin(s.time * 8) : 0)
+  s.crown.mesh.scaling.setAll(1 + 0.08 * Math.sin(s.time * 8))
   // A beam runs up from the hands to the place that is hit; it turns to gold while a throw would meet a balloon.
   s.beam.glow(playing && act.thrown < 0 && act.calm < 0 ? 0.3 + 0.55 * s.ready : 0)
   s.spot.glow(playing ? 0.5 * (1 - s.ready) : 0)

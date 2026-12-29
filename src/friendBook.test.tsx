@@ -13,6 +13,7 @@ import { copyFor, loadCopy } from './i18n'
 import { MenuSheet } from './MenuSheet'
 import { newQuest } from './cityGame'
 import { shellChrome } from './shellUi'
+import { setSafariOpen } from './safariLand'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root
@@ -67,19 +68,44 @@ it('gathers the friends by map, with a lock over those still shut', async () => 
   expect(host.querySelectorAll('[data-friend]')).toHaveLength(10)
 })
 
-it('leads the way only to the park for now', async () => {
+it('leads the way to a plant, an animal and a ghost alike', async () => {
   await show({ ...one, chapter: 16 })
   await click('[data-friend="plant:sen"]')
   await click('[data-way]')
-  expect(onGo).toHaveBeenCalledWith('park', 'sen')
-  await click('.sheet-back')
-  await click('[data-friend="plant:acacia"]')
-  expect(host.querySelector('[data-way]')).toBeNull()
-  await click('.sheet-back')
-  await click('[data-friend="animal:voi"]')
-  expect(host.querySelector('[data-way]')).toBeNull()
+  expect(onGo).toHaveBeenCalledWith('park', 'plant:sen')
+  for (const [id, place] of [['ghost:phong', 'nghia-trang'], ['ghost:gieng', 'nghia-trang'], ['plant:acacia', 'safari'], ['animal:sutu', 'safari'], ['animal:voi', 'safari']]) {
+    await click('.sheet-back')
+    await click(`[data-friend="${id}"]`)
+    expect(host.querySelector('[data-way]')!.textContent).toBe(copyFor.vi.friends.run)
+    await click('[data-way]')
+    expect(onGo).toHaveBeenLastCalledWith(place, id)
+  }
   // Everyone else says what is to be done.
   expect(host.textContent).toContain(copyFor.vi.friends.meet.gentle)
+})
+
+it('says that the safari needs a ticket, only while there is none', async () => {
+  setSafariOpen(false)
+  await show({ ...one, chapter: 16 })
+  await click('[data-friend="animal:voi"]')
+  expect(host.querySelector('[data-ticket]')!.textContent).toBe(copyFor.vi.friends.ticket)
+  setSafariOpen(true)
+  await show({ ...one, chapter: 16 })
+  expect(host.querySelector('[data-ticket]')).toBeNull()
+  setSafariOpen(false)
+  await click('.sheet-back')
+  await click('[data-friend="ghost:phong"]')
+  expect(host.querySelector('[data-ticket]')).toBeNull()
+})
+
+it('sends nobody off before level 1 is won, when no heart can be earned', async () => {
+  await show(emptyFriends())
+  for (const id of ['plant:sen', 'animal:cuu', 'ghost:phong']) {
+    await click(`[data-friend="${id}"]`)
+    expect(host.querySelector('[data-way]')).toBeNull()
+    expect(host.textContent).toContain(copyFor.vi.friends.locked(1))
+    await click('.sheet-back')
+  }
 })
 
 

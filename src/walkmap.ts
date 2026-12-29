@@ -1,7 +1,8 @@
+import { phoCashierCounter, phoKitchen, phoRoom, phoTables, phoTrash } from './phoShift'
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { parkLayout } from './parkLayout'
 import {
-  enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland,
+  enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland, safariObstaclesAlong,
   safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
 } from './safariLand'
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
@@ -9,6 +10,7 @@ import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/cl
 import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { casiloSite, casiloStop } from './casiloLayout'
 import { circusDoor, circusFront, circusSolids } from './circusLayout'
+import { boxingDoor, boxingSolids, boxingStopBounds } from './boxingLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
 import {
   craneFootprint, onWharf, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
@@ -16,7 +18,7 @@ import {
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
 import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
-import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherStep, settleOver, toTheGate } from './otherSide'
+import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherSolids, otherStep, settleOver, toTheGate } from './otherSide'
 export { playerRadius }
 import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -349,7 +351,7 @@ export const nursingHome = {
 // land, closer to the nursing home in the middle of the district.)
 export const cityBuildings = [
   { id: 'grocery', x0: -52.4, x1: -45.2, z0: 13.0, z1: 24.9, height: 4.9 },
-  { id: 'pho', x0: -44.6, x1: -38.4, z0: 13.0, z1: 24.9, height: 5.5 },
+  { id: 'pho', ...phoRoom, height: 5.5 },
 ] as const
 // A back lane behind the shops turns the district into a loop instead of a single corridor.
 export const cityBackLane: Rect = { x0: -70.0, x1: -37.2, z0: 9.6, z1: 12.8 }
@@ -421,6 +423,13 @@ export const cityInteriorSolids: Rect[] = [
   around(-92.2, 15.2, 2.35, 0.75),
   around(-81.9, 23.6, 1.0, 0.85),
   around(-82, 16.2, 1.15, 0.4),
+]
+const phoServiceSolids: Rect[] = [
+  ...cityEnterables.find(({ id }) => id === 'pho')!.walls,
+  ...phoKitchen.map(({ x, z }) => around(x, z, 0.46, 0.67)),
+  ...phoTables.map(({ x, z }) => around(x, z, 0.5, 0.43)),
+  around(phoCashierCounter.x, phoCashierCounter.z, 0.34, 0.42),
+  around(phoTrash.x, phoTrash.z, phoTrash.halfWidth, phoTrash.halfDepth),
 ]
 // The garden south of the square is gone: its land is now a paved
 // spectator plaza adjoining the square (see city.ts), and the old hedge
@@ -537,6 +546,8 @@ export const cityStops = {
   'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
   // The pavement in front of Casilô's south door, on its approved parcel.
   casilo: casiloStop,
+  // The apron steps in front of the Jawbreaker Ring on column C, row N2.
+  boxing: { ...boxingDoor, bounds: boxingStopBounds },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -562,6 +573,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
   'tuan-tour': 'play', 'rap-xiec': 'play',
   casilo: 'play',
+  boxing: 'sport',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -594,7 +606,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids,
+  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids, ...boxingSolids,
   casiloSite,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   { x0: concertBridge.x0, x1: concertBridge.x0 + 0.36, z0: concertBridge.z0, z1: concertBridge.z1 },
@@ -751,24 +763,27 @@ const wallBlockers = stadiumWalls.map(({ x, z, yaw, length }) => ({
   x, z, sin: Math.sin(yaw), cos: Math.cos(yaw),
   bounds: around(0, 0, length / 2 + 0.06, stadiumWallHalfDepth),
 }))
+const perimeterBlockers: Rect[] = [
+  { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
+  { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
+  { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: wharfBridge.z0 },
+  { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: wharfBridge.z1, z1: 27.4 },
+  { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
+  { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
+  { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 32.55, z1: 34.8 },
+  { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 27.1, z1: 27.45 },
+  { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 34.55, z1: 34.9 },
+  { x0: plaza.x0, x1: -stadiumHalfWidth, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
+  { x0: stadiumHalfWidth, x1: plaza.x1, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
+  { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
+  { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
+  { x0: plaza.x0, x1: concertBridge.x0, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+  { x0: concertBridge.x1, x1: plaza.x1, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+]
 export const blockers = {
   closed: [around(0, wallZ, doorHalf, stadiumWallHalfDepth)],
   open: [
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: wharfBridge.z0 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: wharfBridge.z1, z1: 27.4 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
-    { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
-    { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 32.55, z1: 34.8 },
-    { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 27.1, z1: 27.45 },
-    { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 34.55, z1: 34.9 },
-    { x0: plaza.x0, x1: -stadiumHalfWidth, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
-    { x0: stadiumHalfWidth, x1: plaza.x1, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
-    { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
-    { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
-    { x0: plaza.x0, x1: concertBridge.x0, z0: plaza.z1 - 0.36, z1: plaza.z1 },
-    { x0: concertBridge.x1, x1: plaza.x1, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+    ...perimeterBlockers,
     ...structuralPosts, ...cameraTrees, ...wharfSolids, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
     // The enterable shops and the nursing home block the camera with their
     // walls, not with the whole footprint: walking in through the door, the
@@ -802,12 +817,12 @@ function toRegion(point: Point, list: Rect[]) {
 }
 
 // Keeps a position inside the walkable area and out of every obstacle; sliding along edges falls out of the projection.
-export function constrain(point: Point, open: boolean) {
+export function constrain(point: Point, open: boolean, phoService = false) {
   if (open && onOtherSide(point.x)) return settleOver(point)
   const key = open ? 'open' : 'closed'
   for (let pass = 0; pass < 3; pass++) {
     toRegion(point, regions[key])
-    for (const rect of solids[key]) pushOut(point, rect)
+    for (const rect of phoService ? phoServiceSolids : solids[key]) pushOut(point, rect)
   }
   toRegion(point, regions[key])
   if (open && point.x < safariGateX) settleOnLand(point)
@@ -816,7 +831,8 @@ export function constrain(point: Point, open: boolean) {
 
 // One step from where the walker stands. The safari's hills, water and trunks
 // decide there, since rectangles cannot describe them.
-export function walkStep(from: Point, x: number, z: number, open: boolean): Point {
+export function walkStep(from: Point, x: number, z: number, open: boolean, phoService = false): Point {
+  if (phoService) return constrain({ x, z }, open, true)
   if (open && onOtherSide(from.x)) return otherStep(x, z)
   if (!open || !onSafari(from.x, from.z)) return constrain({ x, z }, open)
   const next = { x: from.x, z: from.z }
@@ -1059,12 +1075,13 @@ function portalNodes(): Point[] {
 // they are worked out once, and which corner sees which is remembered as it is asked.
 type Corners = { obstacles: Rect[]; nodes: Point[]; sees: Int8Array }
 const cornerCache = new Map<string, Corners>()
-function cornersIn(rect: Rect): Corners {
-  const key = `${rect.x0},${rect.x1},${rect.z0},${rect.z1},${solids.open.length}`
+function cornersIn(rect: Rect, phoService = false): Corners {
+  const blockers = phoService ? phoServiceSolids : solids.open
+  const key = `${rect.x0},${rect.x1},${rect.z0},${rect.z1},${blockers.length},${phoService}`
   const known = cornerCache.get(key)
   if (known) return known
   const padding = playerRadius + 0.035
-  const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
+  const obstacles = blockers.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
     && b.x1 + padding >= rect.x0 && b.x0 - padding <= rect.x1)
   const nodes: Point[] = []
   for (const b of obstacles) {
@@ -1072,12 +1089,12 @@ function cornersIn(rect: Rect): Corners {
       if (x < rect.x0 || x > rect.x1) continue
       for (const z of [b.z0 - padding, b.z1 + padding]) {
         if (z < rect.z0 || z > rect.z1) continue
-        const point = constrain({ x, z }, true)
+        const point = constrain({ x, z }, true, phoService)
         if (point.x === x && point.z === z) nodes.push(point)
       }
     }
   }
-  nodes.push(...portalNodes())
+  if (!phoService) nodes.push(...portalNodes())
   const corners = { obstacles, nodes, sees: new Int8Array(nodes.length * nodes.length) }
   cornerCache.set(key, corners)
   return corners
@@ -1102,12 +1119,13 @@ function clearLeg(a: Point, b: Point, obstacles: readonly Rect[]): boolean {
 }
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
-function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
-  const { obstacles, nodes, sees } = cornersIn(rect)
+function avoidSolids(from: Point, to: Point, rect: Rect, phoService = false): Point[] {
+  const { obstacles, nodes, sees } = cornersIn(rect, phoService)
   return shortestWay(from, to, nodes, sees, (a, b) => clearLeg(a, b, obstacles))
 }
 
-export function route(from: Point, to: Point, open: boolean): Point[] {
+export function route(from: Point, to: Point, open: boolean, phoService = false): Point[] {
+  if (phoService) return avoidSolids(constrain({ ...from }, true, true), constrain({ ...to }, true, true), phoRoom, true)
   if (!open) return [to]
   // From one world to the other the way leads to the gate, and through it.
   if (onOtherSide(from.x)) return onOtherSide(to.x) ? otherRoute(from, to) : toTheGate(from)
@@ -1262,7 +1280,7 @@ export function nearbyStall(point: Point) {
   return stop === 'juice' || stop === 'strings' ? stop : undefined
 }
 
-export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean, speedMultiplier = 1) {
+export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean, speedMultiplier = 1, phoService = false) {
   let remaining = Math.min(seconds, 1) * speedMultiplier
   let distance = 0
   let heading: number | undefined
@@ -1278,7 +1296,7 @@ export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedF
     }
     const duration = Math.min(remaining, 0.1, left / walkSpeed)
     const step = duration * walkSpeed
-    const next = walkStep(at, at.x + dx / left * step, at.z + dz / left * step, open)
+    const next = walkStep(at, at.x + dx / left * step, at.z + dz / left * step, open, phoService)
     const traveled = Math.hypot(next.x - at.x, next.z - at.z)
     at.x = next.x
     at.z = next.z
@@ -1311,6 +1329,78 @@ export function clipCamera(from: Point, delta: Point, open: boolean, sealed = fa
     if (enter !== undefined && enter > 0) best = Math.min(best, enter)
   }
   return best < 1 ? Math.max(0, best - 0.002) : 1
+}
+
+export const kamehamehaMargin = 0.08
+const safariBoothRect: Rect = around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ)
+const safariBoomRect: Rect = { x0: safariBoomX - 0.15, x1: safariBoomX + 0.15, z0: safariBridge.z0, z1: safariBridge.z1 }
+
+/**
+ * Pure deterministic ray clip for Goku's Kamehameha beam in world XZ.
+ * Uses a slim 0.08 m beam margin so beams pass cleanly through doorways
+ * while stopping at walls, pillars, trees, stalls, buildings, and other-side solids.
+ * Excludes leafy cameraTrees canopies (waist-high trunks are already in solids.open).
+ */
+export function clipKamehameha(
+  from: Point,
+  dirX: number,
+  dirZ: number,
+  maxReach: number,
+  open: boolean,
+  extra: readonly Rect[] = [],
+): { distance: number; hit: boolean } {
+  if (!(maxReach > 0)) return { distance: 0, hit: false }
+  const len = Math.hypot(dirX, dirZ)
+  if (len < 1e-9) return { distance: maxReach, hit: false }
+  const nx = dirX / len
+  const nz = dirZ / len
+  const delta: Point = { x: nx * maxReach, z: nz * maxReach }
+  let best = 1
+  let hit = false
+  const checkRect = (rect: Rect) => {
+    const enter = segmentHits(from, delta, rect, kamehamehaMargin)
+    if (enter !== undefined && enter >= 0 && enter < best) {
+      best = enter
+      hit = true
+    }
+  }
+  const checkWalls = () => {
+    for (const { x, z, sin, cos, bounds } of wallBlockers) {
+      const startX = from.x - x
+      const startZ = from.z - z
+      const enter = segmentHits(
+        { x: cos * startX - sin * startZ, z: sin * startX + cos * startZ },
+        { x: cos * delta.x - sin * delta.z, z: sin * delta.x + cos * delta.z },
+        bounds, kamehamehaMargin,
+      )
+      if (enter !== undefined && enter >= 0 && enter < best) {
+        best = enter
+        hit = true
+      }
+    }
+  }
+  if (open && onOtherSide(from.x)) {
+    for (const rect of otherSolids) checkRect(rect)
+  } else if (open) {
+    checkWalls()
+    for (const rect of perimeterBlockers) checkRect(rect)
+    for (const rect of solids.open) checkRect(rect)
+    if (onSafari(from.x, from.z)) {
+      checkRect(safariBoothRect)
+      if (!safariOpen()) checkRect(safariBoomRect)
+      const obstacles = safariObstaclesAlong(from.x, from.z, from.x + delta.x, from.z + delta.z)
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i]
+        checkRect(around(obs.x, obs.z, obs.r, obs.r))
+      }
+    }
+  } else {
+    checkWalls()
+    for (const rect of blockers.closed) checkRect(rect)
+    for (const rect of solids.closed) checkRect(rect)
+  }
+  for (const rect of extra) checkRect(rect)
+  return { distance: hit ? best * maxReach : maxReach, hit }
 }
 
 // Player is still in the foyer, not yet in the doorway.

@@ -166,7 +166,8 @@ describe('Casilô online 1v1 over real sockets', () => {
     const hostCards = [card('AS'), card('KH')]
     const dealerCards = [card('JS'), card('9H')]
     const live = viewed.filter(({ seat }) => seat.view.phase === 'betting' || seat.view.phase === 'playerTurn' || seat.view.phase === 'dealerTurn')
-    expect(live.length).toBeGreaterThan(10)
+    // With Fibonacci's larger bets the match has fewer rounds; assert every
+    // captured live view instead of assuming the old 10/20-chip round count.
     for (const label of ['host', 'guest']) {
       for (const phase of ['playerTurn', 'dealerTurn']) {
         expect(live.some((entry) => entry.label === label && entry.seat.view.phase === phase)).toBe(true)
@@ -209,7 +210,7 @@ describe('Casilô online 1v1 over real sockets', () => {
     expect(nextGuest.view.legal).toEqual(['bet'])
     expect(nextHost.view.legal).toEqual([])
     // The old guest is the new bettor and receives the first two cards.
-    expect(guest.conn.act({ type: 'bet', stake: 10 })).toBe(true)
+    expect(guest.conn.act({ type: 'bet', stake: 8 })).toBe(true)
     await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('handOver'), { timeout: 3000 })
     expect(guest.views.at(-1)!.view.yourHand).toEqual(hostCards)
     expect(host.views.at(-1)!.view.yourHand).toEqual(dealerCards)
@@ -251,7 +252,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     outsider.send({ v: 1, type: 'casilo_join', game: 'xi-dach', code })
     await vi.waitFor(() => expect(outsider.errors()).toHaveLength(1))
     expect(outsider.lastError()).toBe('room_full')
-    outsider.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 10 } })
+    outsider.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => expect(outsider.errors()).toHaveLength(2))
     expect(outsider.lastError()).toBe('not_in_room')
 
@@ -260,7 +261,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     // Dealer acts out of turn; player bets an illegal amount; forged match id.
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'stand' } })
     host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 7 } })
-    host.send({ v: 1, type: 'casilo_action', matchId: 'forged-match', seq: 1, action: { type: 'bet', stake: 10 } })
+    host.send({ v: 1, type: 'casilo_action', matchId: 'forged-match', seq: 1, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => {
       expect(guest.errors().length).toBe(1)
       expect(host.errors().length).toBe(2)
@@ -272,11 +273,11 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     expect(guest.views()).toHaveLength(guestViewsBefore)
 
     // The legal bet starts hand 1: player 10S+7D=17, dealer 9H+5C=14.
-    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 10 } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => expect(host.views()).toHaveLength(hostViewsBefore + 1))
-    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'playerTurn', stake: 10 })
+    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'playerTurn', stake: 8 })
     // Replaying the exact same frame is refused as a stale sequence.
-    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 10 } })
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => expect(host.lastError()).toBe('stale_sequence'))
     // The dealer still cannot act while the player holds the turn.
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'stand' } })
@@ -297,9 +298,9 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     // The dealer's required hit draws 9S: 14 + 9 = 23 bust → the player wins the hand.
     guest.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'hit' } })
     await vi.waitFor(() => expect(host.views().at(-1)!.view.phase).toBe('handOver'))
-    expect(host.views().at(-1)!.view.result).toEqual({ outcome: 'player', reason: 'dealerBust', stake: 10 })
+    expect(host.views().at(-1)!.view.result).toEqual({ outcome: 'player', reason: 'dealerBust', stake: 8 })
     expect(host.views().at(-1)!.view.reveal?.dealer.cards).toEqual([card('9H'), card('5C'), card('9S')])
-    expect(host.views().at(-1)!.view.chips).toEqual({ player: 110, dealer: 90 })
+    expect(host.views().at(-1)!.view.chips).toEqual({ player: 108, dealer: 92 })
 
     // Host drops mid-game: the dealer sees the seat offline and the turn timer pauses.
     host.ws.terminate()
@@ -313,20 +314,20 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     const rejoined = host2.joined()[0]!
     expect(rejoined).toMatchObject({ code, seat: 0, role: 'player', matchId, reconnectToken: hostToken })
     expect(rejoined.view?.phase).toBe('handOver')
-    expect(rejoined.view?.chips).toEqual({ player: 110, dealer: 90 })
+    expect(rejoined.view?.chips).toEqual({ player: 108, dealer: 92 })
     expect(rejoined.view).not.toBeNull() // joined already carried the live view
     await vi.waitFor(() => expect(guest.views().at(-1)!.players.find((p) => p.seat === 0)?.connected).toBe(true), { timeout: 3000 })
     // The reattached connection counts its commands from 1 again.
     host2.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'nextHand' } })
     await vi.waitFor(() => expect(host2.views().at(-1)!.view.phase).toBe('betting'), { timeout: 3000 })
     // Duplicated sequence on the new connection is still refused.
-    host2.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 10 } })
+    host2.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => expect(host2.lastError()).toBe('stale_sequence'))
     // A natural immediately settles the shared drawing phase and refuses all remaining draws.
-    host2.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'bet', stake: 10 } })
+    host2.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => expect(host2.views().at(-1)!.view.phase).toBe('handOver'), { timeout: 3000 })
     expect(host2.views().at(-1)!.view.reveal?.dealer.cards).toEqual([card('10S'), card('9H')])
-    expect(host2.views().at(-1)!.view.chips).toEqual({ player: 120, dealer: 80 })
+    expect(host2.views().at(-1)!.view.chips).toEqual({ player: 116, dealer: 84 })
     host2.send({ v: 1, type: 'casilo_action', matchId, seq: 3, action: { type: 'hit' } })
     await vi.waitFor(() => expect(host2.lastError()).toBe('illegal_action'), { timeout: 3000 })
     expect(host2.views().at(-1)!.view.yourHand).toEqual([card('AS'), card('KH')])

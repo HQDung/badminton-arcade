@@ -62,8 +62,9 @@ const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
 )
 export const cityBeach: Rect = block('D', 'N1')
-// Empty since the circus moved to the lot the concert left; it has no number until the owner gives it one.
+// Column C, row N2: holds the Jawbreaker Ring ("Đấm vào mồm", boxingLayout.ts); spareLot kept as an alias for existing tests.
 export const spareLot: Rect = block('C', 'N2')
+export const boxingLot: Rect = spareLot
 // The circus tent (circusLayout.ts), beside the race track, behind the lake.
 export const circusLot: Rect = block('B', 'N2')
 export const cityLots: readonly CityLot[] = [

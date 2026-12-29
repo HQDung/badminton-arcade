@@ -14,6 +14,10 @@ export async function makeMirror(back: Backstage): Promise<ActView> {
   frame.parent = root
   layShape(stage, 'mirror', props.mirror.rim, frame, white)
   layShape(stage, 'mirror', props.mirror.glass, frame, white).scaling.set(1.1, 1.03, 1)
+  // The same gold round its back, seen once it has turned away.
+  const rear = layShape(stage, 'mirror', props.mirror.rim, frame, white)
+  rear.rotation.y = Math.PI
+  rear.position.z = -0.36
   const wearer = async (): Promise<Wearer> => {
     // Only the plain clothes below: what is tried on lies over them.
     const who = await makePerformer(stage.scene, stage.geometry, inCostume(look, 'mirror'), { cuffs: costumes.mirror.trimmings.cuffs })
@@ -27,7 +31,7 @@ export async function makeMirror(back: Backstage): Promise<ActView> {
   const line = timeBar(aside * 0.52, 0.09), puff = patch(0.62, 0.3), bar = timeBar(2.1), clock = stage.light('#fff1d0', bar.points, bar.triangles, root)
   clock.mesh.position.set(0, mirrorTop + 0.75, 0)
   const s: MirrorScene = {
-    stage, player, twin, frame, links: slots.map(() => stage.light('#ffd45c', line.points, line.triangles, root)), puffs: slots.map(() => stage.light('#fff1d0', puff.points, puff.triangles, root)), clock, heights, time: 0,
+    stage, player, twin, frame, links: slots.map(() => stage.light('#ffd45c', line.points, line.triangles, root)), puffs: slots.map(() => stage.light('#fff1d0', puff.points, puff.triangles, root)), minds: slots.map(() => stage.light('#ff7fa8', puff.points, puff.triangles, root)), turned: 0, clock, heights, time: 0,
   }
   stage.keepLit([...root.getChildMeshes()])
   const shown: [number, number, number] = [0, 0, 0.3]

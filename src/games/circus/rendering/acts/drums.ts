@@ -21,7 +21,9 @@ export async function makeDrums(back: Backstage): Promise<ActView> {
     stage, who, panda, time: 0,
     drums: [0, 1].map(() => layShape(stage, 'drum', props.seaband.drum, root, white)),
     skins: hexes.map((hex) => light(hex, patch(0.8, 0.5))), rings: hexes.map((hex) => light(hex, arcBand(0.46, 0, Math.PI * 2, 0.08, 44))), lanes: hexes.map((hex) => light(hex, lane(0.45))),
-    notes: Array.from({ length: 8 }, () => light('#ffd45c', patch(0.38, 0.7))), wrong: light('#ff4f3a', patch(2.6, 0.2)),
+    notes: Array.from({ length: 8 }, () => light('#ffd45c', patch(0.38, 0.7))), own: hexes.map((hex) => Array.from({ length: 8 }, () => light(hex, patch(0.42, 0.75)))), reds: [0, 1, 2, 3].map(() => light('#ff3b2a', patch(0.42, 0.75))),
+    // A dark cross would not shine: two white strokes say that it is to be left alone.
+    crosses: [0, 1, 2, 3].map(() => light('#ffffff', { points: [[-0.2, -0.13, 1], [-0.13, -0.2, 1], [0.2, 0.13, 1], [0.13, 0.2, 1], [-0.2, 0.13, 1], [-0.13, 0.2, 1], [0.2, -0.13, 1], [0.13, -0.2, 1]], triangles: [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6] })), wrong: light('#ff4f3a', patch(2.6, 0.2)),
   }
   stage.keepLit([...root.getChildMeshes()])
   const shown: [number, number, number] = [0, hitY, 1]
@@ -31,7 +33,7 @@ export async function makeDrums(back: Backstage): Promise<ActView> {
     hues: ['#ff7f9c', '#ffd45c', '#5fe0d0', '#ff7f9c', '#ffd45c', '#5fe0d0'],
     /** The hand strikes the drum as the note reaches it. */
     points(show) {
-      const act = show.act as Drums, note = act.notes.find((n) => n.hit < 0 && Math.abs(n.at - act.clock) < 0.3)
+      const act = show.act as Drums, note = act.notes.find((n) => n.hit < 0 && !n.red && Math.abs(n.at - act.clock) < 0.3)
       if (!note) return null
       shown[0] = sides[note.side] * half
       return shown

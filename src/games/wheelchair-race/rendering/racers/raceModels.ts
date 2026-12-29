@@ -199,8 +199,6 @@ export function createProceduralRaceModels(scene: Scene): KartModelTemplates {
 function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPart {
   const baseParts: BakedPart[] = []
   const teamParts: BakedPart[] = []
-  const neonParts: BakedPart[] = []
-  const energyParts: BakedPart[] = []
   const addBox = (target: BakedPart[], w: number, h: number, d: number, x: number, y: number, z: number, hex: string) => {
     const m = CreateBox(`rfb_${key}_${target.length}`, { width: w, height: h, depth: d }, scene)
     m.position.set(x, y, z)
@@ -219,38 +217,23 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
 
   switch (key) {
     case 'chairFrame':
-      addBox(baseParts, 0.42, 0.08, 0.40, 0, 0.50, 0.02, '#242b38')
-      addBox(baseParts, 0.40, 0.26, 0.06, 0, 0.64, -0.21, '#242b38')
-      addBox(baseParts, 0.42, 0.04, 0.16, 0, 0.19, 0.36, '#262e38')
-      addCyl(baseParts, 0.045, 0.56, 0, 0.33, -0.02, '#9ba3b0', 10)
+      addBox(baseParts, 0.38, 0.064, 0.31, 0, 0.455, -0.035, '#242b38')
+      addBox(baseParts, 0.32, 0.056, 0.18, 0, 0.368, 0.34, '#242b38')
+      addCyl(baseParts, 0.044, 0.76, 0, 0.335, -0.02, '#717987', 10)
       baseParts[baseParts.length - 1].mesh.rotation.z = Math.PI / 2
-      addBox(teamParts, 0.04, 0.04, 0.58, -0.23, 0.44, 0.08, '#ffffff')
-      addBox(teamParts, 0.04, 0.04, 0.58, 0.23, 0.44, 0.08, '#ffffff')
-      addBox(teamParts, 0.44, 0.05, 0.07, 0, 0.77, -0.21, '#ffffff')
-      // Neon Circuit fallback trim: energy line axle->seat, guard edges, rear pod and tail light.
       for (const side of [-1, 1]) {
-        addBox(neonParts, 0.036, 0.065, 0.19, side * 0.266, 0.335, 0.02, '#ffffff')
-        addBox(neonParts, 0.036, 0.32, 0.024, side * 0.282, 0.68, -0.02, '#ffffff')
+        addBox(baseParts, 0.036, 0.036, 0.96, side * 0.125, 0.315, 0.62, '#343b46')
+        baseParts[baseParts.length - 1].mesh.rotation.set(0.15, -side * 0.16, 0)
       }
-      addBox(neonParts, 0.26, 0.032, 0.045, 0, 0.60, 0.356, '#ffffff')
-      addBox(energyParts, 0.18, 0.035, 0.02, 0, 0.67, 0.35, '#ffffff')
+      addBox(teamParts, 0.32, 0.027, 0.028, 0, 0.446, -0.21, '#ffffff')
       break
     case 'chairWheel':
-      addTorus(baseParts, 0.62, 0.07, 0, 0, 0, '#22262e', 16)
+      addTorus(baseParts, 0.62, 0.064, 0, 0, 0, '#22262e', 16)
       baseParts[baseParts.length - 1].mesh.rotation.z = Math.PI / 2
       addBox(baseParts, 0.02, 0.50, 0.02, 0, 0, 0, '#a4acb8')
       addBox(baseParts, 0.02, 0.02, 0.50, 0, 0, 0, '#a4acb8')
-      addTorus(teamParts, 0.56, 0.032, 0.055, 0, 0, '#ffffff', 16)
+      addTorus(teamParts, 0.47, 0.026, 0.057, 0, 0, '#757e8b', 16)
       teamParts[teamParts.length - 1].mesh.rotation.z = Math.PI / 2
-      // Neon Circuit fallback wheel: outer neon ring, inner energy ring, axle core.
-      addTorus(neonParts, 0.72, 0.036, 0, 0, 0, '#ffffff', 16)
-      neonParts[neonParts.length - 1].mesh.rotation.z = Math.PI / 2
-      addTorus(neonParts, 0.47, 0.024, -0.056, 0, 0, '#ffffff', 16)
-      neonParts[neonParts.length - 1].mesh.rotation.z = Math.PI / 2
-      addCyl(neonParts, 0.072, 0.20, 0.04, 0, 0, '#ffffff', 12)
-      neonParts[neonParts.length - 1].mesh.rotation.z = Math.PI / 2
-      addCyl(energyParts, 0.44, 0.012, -0.056, 0, 0, '#ffffff', 16)
-      energyParts[energyParts.length - 1].mesh.rotation.z = Math.PI / 2
       break
     case 'elderCap':
       addBox(baseParts, 0.38, 0.04, 0.35, 0, 0.02, 0, '#f4e6c4')
@@ -283,14 +266,7 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
   const team = teamParts.length > 0
     ? bakePartsToMesh(scene, `racer_fb_${key}_team`, teamParts, baseMat)
     : null
-  const glowMat = createVertexColorMat(scene, `racer_fb_glow_mat_${key}`, 0.9)
-  const neon = neonParts.length > 0
-    ? bakePartsToMesh(scene, `racer_fb_${key}_neon`, neonParts, glowMat)
-    : null
-  const energy = energyParts.length > 0
-    ? bakePartsToMesh(scene, `racer_fb_${key}_energy`, energyParts, glowMat)
-    : null
-  return { base, team, neon, energy }
+  return { base, team, neon: null, energy: null }
 }
 
 export function createProceduralRacerModels(scene: Scene): RacerModelTemplates {

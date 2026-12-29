@@ -1,7 +1,7 @@
 // The rider under the falling plates, in every frame. Nothing is made here.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import type { Plates } from '../../gameplay/plates'
+import { comesBack, plateX, type Plates } from '../../gameplay/plates'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import { size, type Pose } from '../performer.hot'
@@ -127,17 +127,19 @@ export function drawPlates(s: PlatesScene, show: Show<Plates>, seconds: number) 
     }
     for (let i = 0; i < act.falling.length; i++) {
       const plate = act.falling[i], t = (act.clock - plate.up) / (plate.down - plate.up), top = headY + (n + i) * between, across = plate.from !== plate.x
-      const y = across ? top + 0.6 * (1 - t) + 4 * 2.6 * t * (1 - t) : top + (8.6 - top) * (1 - t * t)
-      show1(s, plate.look, plate.from + (plate.x - plate.from) * t, y, 0, across ? 0.35 * (1 - t) : Math.sin(act.clock * 6 + i) * 0.12, act.clock * 7)
+      const px = plateX(plate, act.way, t), back = comesBack(act.way, t)
+      const y = across && act.way === 3 ? top + 2.7 * (1 - t * t) : across ? top + 0.6 * (1 - t) + 4 * 2.6 * t * (1 - t) : top + (8.6 - top) * (1 - t * t)
+      show1(s, plate.look, px, y, 0, act.way === 3 ? Math.sin(t * Math.PI * 2) * 0.5 : across ? 0.35 * (1 - t) : Math.sin(act.clock * 6 + i) * 0.12, act.clock * 7)
       // Where it comes down: a round of light on the sand that closes in.
-      stage.marks[i].place(plate.x, 0.09, 0, 1.15 - 0.65 * t, 0.25 + 0.6 * t)
+      // Until a boomerang has turned, the light runs along under it.
+      stage.marks[i].place(back ? plate.x : px, 0.09, 0, 1.15 - 0.65 * t, 0.25 + 0.6 * t)
     }
   }
   for (let i = fallen ? 0 : act.falling.length; i < 2; i++) stage.marks[i].place(0, 0, 0, 1, 0)
   stage.sparks[0].place(0, 0, 0, 1, 0)
   stage.sparks[1].place(0, 0, 0, 1, 0)
   const last = show.part === 'breath' && show.phase === 'play' ? act.falling[0] : undefined
-  if (last) { const t = (act.clock - last.up) / (last.down - last.up); stage.follow(last.from + (last.x - last.from) * t, 4) } else stage.follow(x, 2)
+  if (last) { const t = (act.clock - last.up) / (last.down - last.up); stage.follow(plateX(last, act.way, t), 4) } else stage.follow(x, 2)
   who.root.computeWorldMatrix(true)
   who.settle()
 }

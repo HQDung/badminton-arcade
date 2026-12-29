@@ -29,7 +29,7 @@ export async function makeWheel(back: Backstage): Promise<ActView> {
   const s: WheelScene = {
     stage, who, wheel, balloons: five.map(() => layShape(stage, 'balloon', props.balloon.balloon, root, white)), halos: five.map(() => light('#ff9ac0', patch(0.62, 0.45))), bursts: five.map(() => light('#fff1d0', patch(0.6, 0.3))),
     dart: layShape(stage, 'plunger', props.plunger.plunger, root, white), stuck: Array.from({ length: stuckMost }, () => layShape(stage, 'plunger', props.plunger.plunger, wheel, white)),
-    spot: light('#fff1d0', arcBand(0.44, 0, tau, 0.09, 40), hitY, 0.45), gold: light('#ffd45c', arcBand(0.46, 0, tau, 0.17, 40), hitY, 0.46),
+    prize: light('#ffd45c', patch(0.95, 0.5)), crown: light('#ffd45c', arcBand(0.5, 0, tau, 0.13, 40)), spot: light('#fff1d0', arcBand(0.44, 0, tau, 0.09, 40), hitY, 0.45), gold: light('#ffd45c', arcBand(0.46, 0, tau, 0.17, 40), hitY, 0.46),
     beam: stage.light('#ffe2a0', [[-0.13, 2.75, 0], [0, 2.75, 0.2], [0.13, 2.75, 0], [-0.13, hitY - 0.45, 0], [0, hitY - 0.45, 1], [0.13, hitY - 0.45, 0]], [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4], root),
     time: 0, ready: 0, since: 9, was: 0, hands,
   }

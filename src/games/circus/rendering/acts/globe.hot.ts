@@ -95,6 +95,19 @@ export function drawGlobe(s: GlobeScene, show: Show<Globe>, seconds: number) {
     other.position.set(-up.x * rideR, centreY - up.y * rideR, -up.z * rideR)
   }
 
+  // --- level 3: it rides on the same round, after the player, in a red light of its own ---
+  if (act.mode === 3) {
+    const other = s.others[0], cos = Math.cos(act.chaser), sin = Math.sin(act.chaser), dir = act.chasing < 0 ? -1 : 1
+    other.setEnabled(playing || (fallen && show.at < 1.6))
+    up.set(-cos, -sin, 0)
+    along.set(-sin * dir, cos * dir, 0)
+    Vector3.CrossToRef(along, up, side)
+    Quaternion.RotationQuaternionFromAxisToRef(along, up, side, other.rotationQuaternion!)
+    other.position.set(cos * rideR, centreY + sin * rideR, 0)
+    s.danger[0].mesh.rotation.z = act.chaser
+    s.danger[0].glow(playing ? 0.55 + 0.25 * Math.sin(s.time * 8) : 0)
+  }
+
   // --- the ten in the middle: each flies there from where it was picked ---
   if (show.bulbs > s.had) s.flown = 0
   s.had = show.bulbs

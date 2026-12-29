@@ -1,7 +1,7 @@
 // The seesaw, in every frame: the board, the one who flies, the partner and the arrow of light. Nothing is made here.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { calling, tooLate, ways, type Seesaw } from '../../gameplay/seesaw'
+import { pointing, tooLate, ways, type Seesaw } from '../../gameplay/seesaw'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import { size, type Pose } from '../performer.hot'
@@ -19,6 +19,7 @@ export type SeesawScene = {
   board: TransformNode
   chair: TransformNode
   arrow: Light
+  /** Level 3: the arrow that means the other way. */ arrowBlue: Light
   arrowGlow: Light
   burst: Light
   time: number
@@ -135,7 +136,7 @@ export function drawSeesaw(s: SeesawScene, show: Show<Seesaw>, seconds: number) 
   s.chair.scaling.set(1.12 + squash * 0.5, 1.12 * (1 - squash), 1.12)
 
   // --- the arrow: beside them, the way that is asked for, and the brightest thing there is ---
-  const way = calling(act), seen = flight && way >= 0
+  const way = show.phase === 'play' ? pointing(act) : -1, seen = way >= 0, blue = act.way === 3 && act.blue[act.done] === true
   if (seen) s.shown = way
   s.arrowSize += ((seen ? 1 : 0) - s.arrowSize) * (1 - Math.exp(-seconds * (seen ? 18 : 30)))
   const dir = ways[s.shown], beat = 0.5 + 0.5 * Math.sin(s.time * 9), locked = act.clock < act.stuck, shake = locked ? Math.sin(s.time * 60) * 0.06 : 0, off = (dir[0] ? 1.35 : 1.75) + 0.16 * beat
@@ -145,8 +146,12 @@ export function drawSeesaw(s: SeesawScene, show: Show<Seesaw>, seconds: number) 
     mesh.rotation.z = s.shown * Math.PI / 2
     mesh.scaling.setAll((0.7 + 0.3 * s.arrowSize) * (i ? 1.25 : 1))
   }
-  s.arrow.glow(s.arrowSize * (locked ? 0.35 : 1))
-  s.arrowGlow.glow(s.arrowSize * (locked ? 0.1 : 0.3 + 0.3 * beat))
+  s.arrowBlue.mesh.position.copyFrom(s.arrow.mesh.position)
+  s.arrowBlue.mesh.rotation.z = s.arrow.mesh.rotation.z
+  s.arrowBlue.mesh.scaling.copyFrom(s.arrow.mesh.scaling)
+  s.arrowBlue.glow(blue ? s.arrowSize * (locked ? 0.35 : 1) : 0)
+  s.arrow.glow(blue ? 0 : s.arrowSize * (locked ? 0.35 : 1))
+  s.arrowGlow.glow(blue ? 0 : s.arrowSize * (locked ? 0.1 : 0.3 + 0.3 * beat))
 
   // --- light thrown up by each launch, and a flash for each trick ---
   const gone = s.time - s.launchedAt, up = flight ? clamp(1 - gone / 0.7) : 0

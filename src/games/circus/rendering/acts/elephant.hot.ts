@@ -8,6 +8,7 @@ import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
 import type { Light, Stage } from '../stage'
 import type { Beast } from './animal'
+import { flap, fold, type Winged } from './doves.hot'
 
 /** The torches: how far they stand to the sides, how far ahead, and how high the fire is. */
 export const half = 2.1, torchZ = 1.7, fireY = 0.92, torchSize = 1.12, middle = 1.6
@@ -27,6 +28,8 @@ export type ElephantScene = {
   waterAt: Float32Array
   splash: Light
   drops: Mesh[]
+  /** Level 3: those that must stay dry. */ doves: Omit<Winged, 'glow'>[]
+  stools: Mesh[]
   heat: Float32Array
   time: number
   lift: number
@@ -83,7 +86,7 @@ export function drawElephant(s: ElephantScene, show: Show<Elephant>, seconds: nu
   }
 
   // --- the water ---
-  const wet = playing && (act.led || act.part !== 'learn' || act.clock > 0.3) && act.calm < 0
+  const wet = playing && act.flows && (act.led || act.part !== 'learn' || act.clock > 0.3) && act.calm < 0
   s.flow += ((wet ? 1 : won ? 0.7 : 0) - s.flow) * (1 - Math.exp(-seconds * 9))
   const toX = won ? Math.sin(show.at * 2.4) * half : aimX, toY = won ? 2.4 : fireY + 0.12, bright = clamp(s.flow * 1.3 - 0.15)
   bow(s.waterAt, toX, toY, 1)
@@ -107,9 +110,11 @@ export function drawElephant(s: ElephantScene, show: Show<Elephant>, seconds: nu
     const fire = act.fires[i], x = fire.x * half, burst = fallen && act.lost === i, late = act.part === 'learn' ? 0 : clamp(1.25 - fire.left * 1.4)
     s.heat[i] += ((on && !burst ? fire.heat : 0) - s.heat[i]) * (1 - Math.exp(-seconds * 16))
     const heat = s.heat[i], size = heat <= 0.02 ? 0 : (0.45 + 0.55 * heat) * (1.15 + 0.75 * late), waver = Math.sin(time * 13 + i * 2)
-    stand.position.set(x, 0, torchZ)
+    const hop = fire.speed && on && fire.heat > 0 ? Math.abs(Math.sin(time * 7 + i)) * 0.13 : 0, sideways = fire.speed && on && fire.heat > 0 ? Math.sin(time * 7 + i) * 0.07 : 0
+    stand.position.set(x, hop, torchZ)
+    stand.rotation.z = sideways
     flame.setEnabled(size > 0)
-    flame.position.set(x, fireY - 0.06, torchZ)
+    flame.position.set(x - sideways * 0.9, fireY - 0.06 + hop, torchZ)
     flame.scaling.set(size * (1 + 0.06 * waver), size * (1 + 0.12 * Math.sin(time * 17 + i)), size)
     flame.rotation.z = 0.06 * Math.sin(time * 9 + i)
     halo.mesh.position.set(x, fireY + 0.25 * size, torchZ - 0.15)
@@ -124,8 +129,21 @@ export function drawElephant(s: ElephantScene, show: Show<Elephant>, seconds: nu
     paper.position.set(x, fireY + 0.2 + 0.15 * Math.sin(clamp(show.at / 0.4) * Math.PI), torchZ + 0.05)
     paper.scaling.setAll(bloom)
   }
-  const lost = fallen && act.lost !== null && act.lost < act.fires.length ? act.fires[act.lost].x * half : 0
-  stage.sparks[0].place(lost, fireY + 0.4, torchZ + 0.2, 2.4, fallen ? 0.9 * Math.exp(-show.at * 4) : 0)
+  // --- the doves: they sit on their stools, and one that got wet shakes itself and flies up ---
+  for (let i = 0; i < s.doves.length; i++) {
+    const dove = s.doves[i], stool = s.stools[i], bird = i < act.birds.length ? act.birds[i] : null
+    dove.root.setEnabled(!!bird)
+    stool.setEnabled(!!bird)
+    if (!bird) continue
+    const x = bird.x * half, off = bird.wet < 0 ? 0 : (fallen ? show.at : 0) + act.clock - bird.wet, up = off > 0.25 ? off - 0.25 : 0
+    stool.position.set(x, 0, torchZ)
+    dove.root.position.set(x + (off > 0 && up === 0 ? Math.sin(time * 60) * 0.03 : 0) + up * up * 0.8 * (x < 0 ? -1 : 1), 0.72 + up * up * 2.6, torchZ + 0.05)
+    dove.root.rotation.set(-0.15, Math.sin(time * 1.3 + i * 2) * 0.5, 0)
+    if (off > 0 || won) flap(dove, time * (off > 0 ? 18 : 14), 0.7)
+    else fold(dove)
+  }
+  const lost = fallen && act.lost !== null && act.lost >= 0 && act.lost < act.fires.length ? act.fires[act.lost].x * half : 0
+  stage.sparks[0].place(lost, fireY + 0.4, torchZ + 0.2, 2.4, fallen && act.lost !== -1 ? 0.9 * Math.exp(-show.at * 4) : 0)
   stage.sparks[1].place(0, 0, 0, 1, 0)
   for (let i = 0; i < 2; i++) stage.marks[i].place(0, 0, 0, 1, 0)
   stage.follow(0, 3)

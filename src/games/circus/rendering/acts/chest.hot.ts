@@ -25,6 +25,7 @@ export type ChestScene = {
   cold: Light[]
   warm: Light[]
   finger: Light
+  /** Level 3: what runs round the ring. */ bolt: Light
   clock: Light
   clockStrength: Float32Array
   time: number
@@ -82,7 +83,12 @@ export function drawChest(s: ChestScene, show: Show<Chest>, seconds: number) {
   s.shackle.rotation.y = opened ? Math.min(0.7, act.opened * 3) : 0
   s.halo.mesh.position.set(hx, hy, front - 0.12)
   s.halo.glow(there * (locked ? 0.6 + 0.3 * Math.sin(s.time * 6) : 0))
-  const x = Math.sin(act.angle) * r, y = middle + Math.cos(act.angle) * r, inside = locked && act.held > 0
+  const flies = locked && act.way === 3
+  s.bolt.mesh.position.set(Math.sin(act.bolt) * r, middle + Math.cos(act.bolt) * r, front + 0.2)
+  s.bolt.mesh.scaling.setAll(1 + 0.18 * Math.sin(s.time * 23))
+  s.bolt.glow(flies ? 1 : 0)
+  const shake = act.clock < act.shaken + 0.3 && locked ? Math.sin(s.time * 70) * 0.05 : 0
+  const x = Math.sin(act.angle) * r + shake, y = middle + Math.cos(act.angle) * r, inside = locked && act.held > 0
   s.key.setEnabled(locked)
   // In the keyhole the key turns over as the stay runs out.
   s.key.position.set(x, y + (inside ? 0.02 : 0), front + 0.16)
