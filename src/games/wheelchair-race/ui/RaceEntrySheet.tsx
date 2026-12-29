@@ -160,7 +160,10 @@ export function RaceEntrySheet({
               <strong>{text.race.cupVariants[cupStep.variant]}</strong>
               <span>{text.race.cupFocus[cupStep.variant]}</span>
               {cupStandings && cupStandings.raceIndex > 0 && (
-                <span>{text.race.cupProgress(cupStandings.raceIndex + 1, cupStandings.scores[0])}</span>
+                <dl className="race-entry-stat">
+                  <dt>{text.race.cupStandingsTitle}</dt>
+                  <dd>{text.race.cupProgress(cupStandings.raceIndex + 1, cupStandings.scores[0])}</dd>
+                </dl>
               )}
             </div>
           )}

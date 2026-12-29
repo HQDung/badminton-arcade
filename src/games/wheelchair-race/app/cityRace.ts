@@ -20,7 +20,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { clearRaceFx, emitDriftRelease, emitFinishConfetti, emitKiteWingBurst, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
 import {
   ARENA, SEABED_TOP, approachYaw, countdownSeconds, createRaceClock,
-  driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, raceCamBack, rockBlocks, rockObstacles, rollAt, SEA_Y,
+  raceCameraEase, driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, raceCamBack, rockBlocks, rockObstacles, rollAt, SEA_Y,
   seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta,
 } from '../track/grandPrix'
 import type { TrackSample } from '../track/grandPrix'
@@ -42,10 +42,10 @@ import {
   type RacerModelKey,
   type RacerModelTemplates,
 } from '../rendering/racers/raceModels'
-import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, racerArm, type RacerLook } from '../rendering/racers/raceRacerArt'
+import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, buildRacerTireMarks, ELDER_LOOKS, lookFromAppearance, racerArm, type RacerLook } from '../rendering/racers/raceRacerArt'
 import {
   advanceRaceCar, applySteadyHands, BELL_RANGE_M, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
-  closestDraftTarget, decideBotItemUse, DRAFT_BOOST_MS, DRAFT_REQUIRED_SEC, driftBranchCount, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
+  closestDraftTarget, decideBotItemUse, DRAFT_BOOST_MS, DRAFT_REQUIRED_SEC, PUSH_OFF_WINDOW, driftBranchCount, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
   inTrickZone, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
   PEEL_WOBBLE_MS, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, RACER_PROFILES, resetCarveState,
   resolveChairContact, stepChairContactMotion, ROCK_WOBBLE_MS, ROCK_XU_DROP, rollRaceItem, rubberBandFactor, seabedShortcutRange,
@@ -150,13 +150,18 @@ export type CityRaceHudState = {
   underwater: boolean
   countdown: number
   pushOffOpen: boolean
+  pushOffClosesAt?: number
   flyover: boolean
   finalStretch: boolean
+  cameraBlendAt?: number
   podium: boolean
   boost: boolean
   carveLevel: CarveLevel
   carveSign: number
   drafting: boolean
+  draftFill?: number
+  draftSuccess?: boolean
+  finish?: { place: number; seconds: number; show: boolean }
   trickOpen: boolean
   wobble: boolean
   xuCount: number
@@ -256,9 +261,6 @@ export function createCityRace(host: CityRaceHost) {
   // pick a custom outfit colour; each rival keeps its own jersey hue lifted into
   // a luminous neon so its wheels, tail light, number and trail identify it.
   const racerAccents: string[] = []
-  const racerNeonMats: StandardMaterial[] = []
-  const racerEnergyMats: StandardMaterial[] = []
-  const racerNumberMats: StandardMaterial[] = []
   // Selective bloom plumbing; declared before the racer builders because
   // makeCity mounts racer meshes before the trial layer installs the hook.
   let glowHook: ((mesh: Mesh, factor: number) => void) | undefined
@@ -270,43 +272,19 @@ export function createCityRace(host: CityRaceHost) {
   function racerAccentFor(index: number): string {
     return index === 0 ? NEON.cyan : rivalNeon(index)
   }
-  function makeRacerAccentMats(index: number, accent: string) {
-    const neonMat = new StandardMaterial(`racer ${index} neon`, scene)
-    neonMat.diffuseColor = Color3.Black()
-    neonMat.specularColor = Color3.Black()
-    neonMat.disableLighting = true
-    neonMat.emissiveColor = Color3.FromHexString(accent)
-    const energyMat = new StandardMaterial(`racer ${index} energy`, scene)
-    energyMat.diffuseColor = Color3.Black()
-    energyMat.specularColor = Color3.Black()
-    energyMat.disableLighting = true
-    energyMat.disableDepthWrite = true
-    energyMat.backFaceCulling = false
-    energyMat.alphaMode = Constants.ALPHA_ADD
-    energyMat.alpha = 0.55
-    energyMat.emissiveColor = Color3.FromHexString(accent)
-    const numberMat = new StandardMaterial(`racer ${index} number`, scene)
-    numberMat.diffuseColor = Color3.Black()
-    numberMat.specularColor = Color3.Black()
-    numberMat.disableLighting = true
-    numberMat.emissiveColor = Color3.FromHexString(accent)
-    racerNeonMats[index] = neonMat
-    racerEnergyMats[index] = energyMat
-    racerNumberMats[index] = numberMat
-  }
   function applyRacerAccent(index: number, hex: string) {
-    const c = Color3.FromHexString(hex)
     racerAccents[index] = hex
-    const neonMat = racerNeonMats[index]
-    if (neonMat) neonMat.emissiveColor.copyFrom(c.scale(1.12))
-    const energyMat = racerEnergyMats[index]
-    if (energyMat) energyMat.emissiveColor.copyFrom(c.scale(0.9))
-    const numberMat = racerNumberMats[index]
-    if (numberMat) numberMat.emissiveColor.copyFrom(c.scale(1.2))
   }
 
-  // Rolling wheels per racer, spun in stepDrive from the distance driven so the
+  const plateMat = racerMat('#181e27')
+  const digitMat = new StandardMaterial('racer number ink', scene)
+  digitMat.disableLighting = true
+  digitMat.emissiveColor = Color3.FromHexString('#e4ecee').scale(0.78)
+
+  // Rolling wheels per racer, spun from the distance driven so the
   // chair reads as a wheelchair in motion from the chase camera.
+  const racerBlur: Mesh[][] = []
+  const racerBoostRims: Mesh[][] = []
   const racerWheels: TransformNode[][] = []
   const rigs: { torso: TransformNode; shoulders: TransformNode[]; elbows: TransformNode[] }[] = []
   type RacerVisualSlots = {
@@ -314,7 +292,9 @@ export function createCityRace(host: CityRaceHost) {
     index: number
     torso: TransformNode
     chairSlot: TransformNode
+    frontWheel: TransformNode
     wheelSlots: TransformNode[]
+    headMesh?: Mesh
     charSlot: TransformNode
     legsSlot: TransformNode
     hatSlot: TransformNode
@@ -347,7 +327,6 @@ export function createCityRace(host: CityRaceHost) {
     parent: TransformNode,
     teamMat: StandardMaterial,
     teamMeshName?: string,
-    accentIndex = -1,
   ) {
     const tpl = racerTemplates[key]
     const base = tpl.base.clone(`${key}_base`)
@@ -362,24 +341,15 @@ export function createCityRace(host: CityRaceHost) {
       team.setEnabled(true)
       team.isPickable = false
     }
-    if (accentIndex >= 0) {
-      if (tpl.neon) {
-        const neon = tpl.neon.clone(`${key}_neon`)
-        neon.parent = parent
-        neon.material = racerNeonMats[accentIndex]
-        neon.setEnabled(true)
-        neon.isPickable = false
-        registerRacerGlow(neon, 0.78)
-      }
-      if (tpl.energy) {
-        const energy = tpl.energy.clone(`${key}_energy`)
-        energy.parent = parent
-        energy.material = racerEnergyMats[accentIndex]
-        energy.setEnabled(true)
-        energy.isPickable = false
-        registerRacerGlow(energy, 0.55)
-      }
-    }
+  }
+
+  function mountFrontWheel(parent: TransformNode, material?: StandardMaterial) {
+    const wheel = racerTemplates.chairWheel.base.clone('racer front wheel')
+    wheel.parent = parent
+    wheel.scaling.setAll(0.714)
+    wheel.isPickable = false
+    if (material) wheel.material = material
+    wheel.setEnabled(true)
   }
 
   function populateRacerVisuals(slot: RacerVisualSlots) {
@@ -387,31 +357,36 @@ export function createCityRace(host: CityRaceHost) {
     const teamMat = racerMat(look.jersey, 0.2)
     const skinMat = racerMat(look.skin)
 
-    // 1) Sport wheelchair frame with the racer's neon trim, guards, pod and tail light
+    // Opaque painted frame and separate, freely rolling front wheel.
     disposeSlotChildren(slot.chairSlot)
-    mountRacerFormaPart('chairFrame', slot.chairSlot, teamMat, undefined, slot.index)
+    mountRacerFormaPart('chairFrame', slot.chairSlot, racerMat('#626b75'))
+    disposeSlotChildren(slot.frontWheel)
+    mountFrontWheel(slot.frontWheel)
 
     // 2) Twin spoked racing wheels (keep team mesh named 'push rim' for tests)
     for (let w = 0; w < slot.wheelSlots.length; w++) {
       disposeSlotChildren(slot.wheelSlots[w])
-      mountRacerFormaPart('chairWheel', slot.wheelSlots[w], teamMat, 'push rim', slot.index)
+      mountRacerFormaPart('chairWheel', slot.wheelSlots[w], racerMat('#8a949d'), 'push rim')
+      if (neonTrack) buildRacerTireMarks(scene, look, racerCharMat).parent = slot.wheelSlots[w]
     }
 
     // 3) Baked character torso, head, and seated legs
     disposeSlotChildren(slot.charSlot)
     disposeSlotChildren(slot.legsSlot)
-    const charMeshes = buildRacerCharacterMeshes(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}_${slot.index}`, look, racerCharMat)
+    const charMeshes = buildRacerCharacterMeshes(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}_${slot.index}`, look, racerCharMat, neonTrack)
     charMeshes.torsoMesh.parent = slot.charSlot
     charMeshes.headMesh.parent = slot.charSlot
+    slot.headMesh = charMeshes.headMesh
     charMeshes.legsMesh.parent = slot.legsSlot
-    // Luminous racer number covering the painted back digits in the accent colour.
-    const numberMesh = buildRacerNumberMesh(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}_${slot.index}`, look.number, racerNumberMats[slot.index])
-    numberMesh.parent = slot.charSlot
-    registerRacerGlow(numberMesh, 0.9)
+    if (neonTrack) {
+      // Keep the plate upright independently of shoulder lean.
+      const plate = buildRacerNumberMesh(scene, `${look.number}_${slot.index}`, look.number, plateMat, digitMat)
+      plate.parent = slot.chairSlot
+      plate.position.set(0, 0.32, -0.15)
+    }
 
-    // 4) Forma headgear & scarf
     disposeSlotChildren(slot.hatSlot)
-    if (look.headgear !== 'none') {
+    if (!neonTrack && look.headgear !== 'none') {
       mountRacerFormaPart(look.headgear, slot.hatSlot, teamMat)
     }
     disposeSlotChildren(slot.scarfSlot)
@@ -430,8 +405,8 @@ export function createCityRace(host: CityRaceHost) {
       ? lookFromAppearance(undefined, profile.jersey, profile.ink)
       : (ELDER_LOOKS[profile.id] ?? lookFromAppearance(undefined, profile.jersey, profile.ink))
     const root = new TransformNode(`wheelchair racer ${profile.number}`, scene)
-    const shadow = CreateGround('racer shadow', { width: 1.32, height: 1.62 }, scene)
-    shadow.position.y = 0.026
+    const shadow = CreateGround('racer shadow', { width: 1.42, height: 1.97 }, scene)
+    shadow.position.set(0, neonTrack ? 0.055 : 0.026, 0.23)
     shadow.material = racerShadowMat
     shadow.isPickable = false
     shadow.parent = root
@@ -445,8 +420,8 @@ export function createCityRace(host: CityRaceHost) {
     for (const side of [-1, 1]) {
       const camber = new TransformNode(`racer ${profile.number} camber`, scene)
       camber.parent = root
-      camber.position.set(side * 0.34, 0.33, -0.02)
-      camber.rotation.z = -side * 0.14
+      camber.position.set(side * 0.38, 0.335, -0.02)
+      camber.rotation.z = side * Math.PI / 15
       const spin = new TransformNode(`racer ${profile.number} wheel`, scene)
       spin.parent = camber
       const holder = new TransformNode(`racer ${profile.number} wheel holder`, scene)
@@ -455,6 +430,10 @@ export function createCityRace(host: CityRaceHost) {
       wheels.push(spin)
       wheelSlots.push(holder)
     }
+    const frontWheel = new TransformNode(`racer ${profile.number} front axle`, scene)
+    frontWheel.parent = root
+    frontWheel.position.set(0, 0.244, 1.08)
+    wheels.push(frontWheel)
     racerWheels.push(wheels)
 
     const legsSlot = new TransformNode(`racer ${profile.number} legs`, scene)
@@ -462,7 +441,7 @@ export function createCityRace(host: CityRaceHost) {
 
     const torso = new TransformNode('racer torso', scene)
     torso.parent = root
-    torso.position.set(0, 0.58, 0.03)
+    torso.position.set(0, 0.49, -0.03)
     const shoulders: TransformNode[] = []
     const elbows: TransformNode[] = []
     rigs.push({ torso, shoulders, elbows })
@@ -484,7 +463,7 @@ export function createCityRace(host: CityRaceHost) {
     for (const side of [-1, 1]) {
       const shoulder = new TransformNode('shoulder', scene)
       shoulder.parent = torso
-      shoulder.position.set(side * 0.285, 0.32, 0)
+      shoulder.position.set(side * 0.345, 0.32, 0)
       shoulders.push(shoulder)
       // Trims are a shade in the corners, so the jersey and the skin keep following their materials.
       const sleeve = geometry.figure('racer upper arm', racerArm.sleeve(side, '#ffffff'), racerMat(look.jersey, 0.2))
@@ -505,20 +484,20 @@ export function createCityRace(host: CityRaceHost) {
       // Sleek circular ground ring under the player's chair (replaces old ski bars).
       const ring = CreateTorus('racer player ring', { diameter: 1.22, thickness: 0.032, tessellation: 20 }, scene)
       ring.parent = root
-      ring.position.y = 0.035
+      ring.position.y = neonTrack ? 0.062 : 0.035
       ring.scaling.y = 0.2
       ring.material = racerRingMat
       ring.isPickable = false
     }
 
     const accent = racerAccentFor(profile.index)
-    makeRacerAccentMats(profile.index, accent)
     applyRacerAccent(profile.index, accent)
     const slot: RacerVisualSlots = {
       root,
       index: profile.index,
       torso,
       chairSlot,
+      frontWheel,
       wheelSlots,
       charSlot,
       legsSlot,
@@ -610,13 +589,17 @@ export function createCityRace(host: CityRaceHost) {
     for (const side of [-1, 1]) {
       const wBase = racerTemplates.chairWheel.base.clone('ghost_wheel')
       wBase.parent = ghostRoot
-      wBase.position.set(side * 0.34, 0.33, -0.02)
-      wBase.rotation.z = -side * 0.14
+      wBase.position.set(side * 0.38, 0.335, -0.02)
+      wBase.rotation.z = side * Math.PI / 15
       if (side < 0) wBase.rotation.y = Math.PI
       wBase.material = ghostMat
       wBase.setEnabled(true)
       mountGhostLayer(racerTemplates.chairWheel, wBase)
     }
+    const frontAxle = new TransformNode('ghost front axle', scene)
+    frontAxle.parent = ghostRoot
+    frontAxle.position.set(0, 0.244, 1.08)
+    mountFrontWheel(frontAxle, ghostMat)
     const gBody = geometry.shaped('ghost body', 0, 0.78, 0.04, solid('#ffffff', cuts.block, [[-0.21, 0.36, 0.22], [0.13, 0.4, 0.232], [0.21, 0.24, 0.18]], 0.026).shape, ghostMat)
     gBody.parent = ghostRoot
     gBody.isPickable = false
@@ -899,6 +882,8 @@ export function createCityRace(host: CityRaceHost) {
       const color = RIVAL_GLIDER_COLORS[i % RIVAL_GLIDER_COLORS.length]
       const canopyMat = paint(`rival glider canopy ${i}`, color, 0.72)
       canopyMat.backFaceCulling = false
+      // The cloth can pass between the chase camera and a car during a close fly-by.
+      canopyMat.alpha = 0.42
       const ribMat = paint(`rival glider rib ${i}`, '#151B24', 0.15)
       for (const side of [-1, 1] as const) {
         const wing = CreatePlane(`rival glider wing ${i} ${side < 0 ? 'L' : 'R'}`, { width: 1.9, height: 1.15 }, scene)
@@ -1260,6 +1245,7 @@ export function createCityRace(host: CityRaceHost) {
   const previousRaceLooks: RacerLook[] = []
   let steerInput = 0
   let racing = false
+  const finishSpeeds = new Float32Array(racers.length)
   let finishingStage: 'none' | 'slowmo' | 'podium' = 'none'
   let stageUntil = 0
   const clock = createRaceClock()
@@ -1335,7 +1321,8 @@ export function createCityRace(host: CityRaceHost) {
       return
     }
     const t = now * 0.0042
-    const amp = goSurge ? 0.28 : 0.18
+    const surge = goSurge ? Math.max(0, Math.min(1, (now - raceStartAt) / 180, (1800 - now + raceStartAt) / 300)) : 0
+    const amp = 0.18 + 0.1 * surge
     for (let i = 0; i < gridFlagPivots.length; i++) {
       const f = gridFlagPivots[i]
       f.node.rotation.y = f.baseYaw + Math.sin(t + f.phase) * amp
@@ -1457,20 +1444,22 @@ export function createCityRace(host: CityRaceHost) {
       }
     }
 
-    // 3) Helix Core S-shaped dragon kite placed along the real right-handed chase-cam sightline
-    // so the full S silhouette stays visible in open sky across portrait (375×844) & landscape (829×390).
-    const segCount = 10
-    for (let i = 0; i < segCount; i++) {
-      const t = i / (segCount - 1)
-      const scale = i === 0 ? 1.35 : 1 - t * 0.6
-      const seg = CreateSphere(`helix dragon seg ${i}`, { diameter: 1.65 * scale, segments: 6 }, scene)
-      seg.parent = zonePropsRoot
-      seg.scaling.set(1.0, 0.72, 1.35)
-      seg.material = i % 2 === 0 ? orangeMat : creamMat
-      seg.isPickable = false
-      dragonSegments.push({ mesh: seg, baseY: 0, phase: i * 0.65 })
+    // The legacy dragon is made of detached spheres. The Neon helix keeps
+    // the track and sky clear; its turn chevrons are built below.
+    if (!neonTrack) {
+      const segCount = 10
+      for (let i = 0; i < segCount; i++) {
+        const t = i / (segCount - 1)
+        const scale = i === 0 ? 1.35 : 1 - t * 0.6
+        const seg = CreateSphere(`helix dragon seg ${i}`, { diameter: 1.65 * scale, segments: 6 }, scene)
+        seg.parent = zonePropsRoot
+        seg.scaling.set(1.0, 0.72, 1.35)
+        seg.material = i % 2 === 0 ? orangeMat : creamMat
+        seg.isPickable = false
+        dragonSegments.push({ mesh: seg, baseY: 0, phase: i * 0.65 })
+      }
+      placeDragonAlong(292, 0)
     }
-    placeDragonAlong(292, 0)
 
     // 4) Helix turn cues 12..16m ahead via turnDelta on outer edge, strictly ending before s360 (never in loop).
     for (let s = 232; s <= 344; s += 16) {
@@ -1664,7 +1653,7 @@ export function createCityRace(host: CityRaceHost) {
     // Draft slipstream lines strictly between closest valid rival and player wheels.
     if (!draftStreakMat) return
     const p0 = racers[0].position
-    const showDraft = racing && playerDraftTarget >= 0 && now >= drive[0].kiteUntil
+    const showDraft = racing && finishingStage === 'none' && playerDraftTarget >= 0 && now >= drive[0].kiteUntil
     if (!showDraft) {
       for (let i = 0; i < draftStreaks.length; i++) draftStreaks[i].setEnabled(false)
       return
@@ -1964,6 +1953,7 @@ export function createCityRace(host: CityRaceHost) {
       d.finishPlace,
       racing && (flyoverUntil > 0 || countdownUntil > 0),
       hudState.pushOffOpen,
+      now * 0.001 + index * 0.48,
     )
 
     const yaw = d.yawTrack + (index === 0 ? d.visYaw : 0) + racerRigPose.yawOffset
@@ -1977,12 +1967,28 @@ export function createCityRace(host: CityRaceHost) {
       rotation.multiplyInPlace(poseRollQuat)
     }
 
-    racers[index].scaling.set(1.12, 1.12 * racerRigPose.squashY, 1.12)
+    const landing = !reducedMotion && landBlend < 1 ? Math.sin(landBlend * Math.PI) * 0.075 : 0
+    const slot = racerSlots[index]
+    const glance = reducedMotion ? 0 : Math.max(-0.17, Math.min(0.17, -roll * 0.65 - racerRigPose.leanZ * 0.4))
+    if (slot.headMesh) slot.headMesh.rotation.y = glance
+    slot.hatSlot.rotation.y = glance
+    for (let side = 0; side < 2; side++) {
+      racerBlur[index]?.[side].setEnabled(neonTrack && !reducedMotion && d.speed > 11 && !falling)
+      racerBoostRims[index]?.[side].setEnabled(neonTrack && !reducedMotion && boosting && !falling)
+    }
+    racers[index].scaling.set(1.12, 1.12 * (racerRigPose.squashY - landing), 1.12)
     rig.torso.rotation.set(racerRigPose.leanX, 0, racerRigPose.leanZ)
     rig.shoulders[0].rotation.x = racerRigPose.leftShoulder
     rig.elbows[0].rotation.x = racerRigPose.leftElbow
     rig.shoulders[1].rotation.x = racerRigPose.rightShoulder
     rig.elbows[1].rotation.x = racerRigPose.rightElbow
+
+    const wheels = racerWheels[index]
+    const wheelDistance = d.total / 1.12
+    const rearAngle = wheelDistance / 0.342
+    wheels[0].rotation.x = rearAngle
+    wheels[1].rotation.x = rearAngle
+    wheels[2].rotation.x = wheelDistance / 0.244
 
     // Wheel-trail contacts for the neon layer: one sample per rear wheel,
     // taken from the posed chair so the two ribbons follow the racing line.
@@ -1990,7 +1996,7 @@ export function createCityRace(host: CityRaceHost) {
       const rx = Math.cos(yaw)
       const rz = -Math.sin(yaw)
       if (flightLift < 0.25) {
-        const off = 0.38
+        const off = 0.51
         const contactY = racers[index].position.y + 0.045
         const tilt = off * Math.sin(roll)
         pushTrailSample(index * 2, x + rx * off, contactY + tilt, z + rz * off, rx, rz, now)
@@ -2232,6 +2238,7 @@ export function createCityRace(host: CityRaceHost) {
     flyoverUntil = 0
     countdownUntil = now + 3000
     lastFrameAt = now
+    hudState.cameraBlendAt = now
     hudState.flyover = false
     hudState.pushOffOpen = false
     hudState.countdown = countdownSeconds(3000)
@@ -2305,7 +2312,7 @@ export function createCityRace(host: CityRaceHost) {
       if (slot.mesh) {
         const alive = slot.respawnAt === 0
         slot.mesh.setEnabled(alive)
-        if (alive) slot.mesh.rotation.y += dt * 1.8
+        if (alive && !reducedMotion) slot.mesh.rotation.y += dt * 1.8
       }
     }
 
@@ -2801,7 +2808,9 @@ export function createCityRace(host: CityRaceHost) {
     hudState.boost = (now < drive[0].boostUntil || now < drive[0].kiteUntil) && drive[0].speed > 4.5
     hudState.carveLevel = drive[0].carve.level
     hudState.carveSign = drive[0].carve.active ? drive[0].carve.sign : 0
-    hudState.drafting = drive[0].drafting
+    hudState.drafting = playerDraftTarget >= 0 && now >= drive[0].kiteUntil
+    hudState.draftFill = Math.min(12, Math.floor(12 * drive[0].draftTimer / DRAFT_REQUIRED_SEC))
+    hudState.draftSuccess = now < playerDraftFlashUntil
     hudState.wobble = now < drive[0].wobbleUntil
     hudState.xuCount = Math.min(10, drive[0].xuCount)
     hudState.trickOpen = inTrickZone(((drive[0].total % gpLength) + gpLength) % gpLength, gpTricks, gpLength) >= 0 && drive[0].trickLeftSec <= 0
@@ -2823,12 +2832,6 @@ export function createCityRace(host: CityRaceHost) {
     hudState.gliding = racing && kiteEnabled && neonTrack && !glideFallActive && glideLaunchOk && isInKiteFlightGap(pWrapHud, kiteSegment)
 
     raceRollListener?.(drive[0].speed, true, finalStretchTriggered)
-
-    for (let i = 0; i < activeCount; i++) {
-      const wheels = racerWheels[i]
-      const angle = drive[i].total / 0.34
-      for (let w = 0; w < wheels.length; w++) wheels[w].rotation.x = angle
-    }
   }
 
   function wrappedNow(total: number) {
@@ -2891,7 +2894,7 @@ export function createCityRace(host: CityRaceHost) {
       return
     }
     const layer = ensureNeonTrackLayer()
-    layer.setVariant(raceNeonVariant)
+    layer.setVariant('lanternNight')
     layer.setBounce(false)
     layer.setLastLap(false)
     layer.setCountdown(0, false)
@@ -3064,6 +3067,7 @@ export function createCityRace(host: CityRaceHost) {
     hudState.rock = false
     hudState.underwater = false
     hudState.pushOffOpen = false
+    hudState.cameraBlendAt = undefined
     hudState.flyover = false
     hudState.finalStretch = false
     hudState.podium = false
@@ -3071,6 +3075,9 @@ export function createCityRace(host: CityRaceHost) {
     hudState.carveLevel = 0
     hudState.carveSign = 0
     hudState.drafting = false
+    hudState.draftFill = 0
+    hudState.draftSuccess = false
+    hudState.finish = undefined
     hudState.trickOpen = false
     hudState.wobble = false
     hudState.xuCount = 0
@@ -3143,7 +3150,13 @@ export function createCityRace(host: CityRaceHost) {
     if (result) done?.(result)
   }
 
-  function arrangePodium(order: readonly number[]) {
+  const podiumOrigins = [new Vector3(), new Vector3(), new Vector3()]
+  const podiumRotations = [Quaternion.Identity(), Quaternion.Identity(), Quaternion.Identity()]
+  const podiumX = [ARENA.x, ARENA.x + 1.48, ARENA.x - 1.48]
+  const podiumY = [ARENA.floorTop + 1.48, ARENA.floorTop + 1.02, ARENA.floorTop + 0.72]
+
+  function arrangePodium(order: readonly number[], now: number, starting = false) {
+    const amount = raceCameraEase(now - (hudState.cameraBlendAt ?? now), 500, reducedMotion)
     podiumMesh?.setEnabled(true)
     ensurePodiumMedals().setEnabled(true)
     setVictoryPodiumClear(true)
@@ -3151,20 +3164,31 @@ export function createCityRace(host: CityRaceHost) {
     neonLayer?.setVisible(false)
     // Right-handed scene viewed from -Z looking +Z: +X is screen LEFT, -X is screen RIGHT.
     // Keep data order [1st, 2nd, 3rd] while placing chairs & rotated podium 2–1–3 left to right.
-    const spots = [
-      { x: ARENA.x, y: ARENA.floorTop + 1.48, z: ARENA.z },
-      { x: ARENA.x + 1.48, y: ARENA.floorTop + 1.02, z: ARENA.z },
-      { x: ARENA.x - 1.48, y: ARENA.floorTop + 0.72, z: ARENA.z },
-    ]
     for (let pos = 0; pos < 3 && pos < order.length; pos++) {
       const idx = order[pos]
-      const spot = spots[pos]
+      const racer = racers[idx]
+      const rotation = racer.rotationQuaternion ?? (racer.rotationQuaternion = Quaternion.Identity())
+      const origin = podiumOrigins[pos]
+      if (starting) {
+        origin.copyFrom(racer.position)
+        podiumRotations[pos].copyFrom(rotation)
+      }
       drive[idx].finishPlace = pos + 1
-      racers[idx].position.set(spot.x, spot.y, spot.z)
+      racer.position.set(
+        origin.x + (podiumX[pos] - origin.x) * amount,
+        origin.y + (podiumY[pos] - origin.y) * amount,
+        origin.z + (ARENA.z - origin.z) * amount,
+      )
       Quaternion.RotationAxisToRef(Vector3.Up(), Math.PI, poseYawQuat)
-      const rotation = racers[idx].rotationQuaternion ?? (racers[idx].rotationQuaternion = Quaternion.Identity())
-      rotation.copyFrom(poseYawQuat)
+      Quaternion.SlerpToRef(podiumRotations[pos], poseYawQuat, amount, rotation)
       sampleRacerRig(0, 0, false, reducedMotion, 0, false, 0, (performance.now() / 1000) + pos, 0, 0, pos + 1)
+      for (let side = 0; side < 2; side++) {
+        racerBlur[idx]?.[side].setEnabled(false)
+        racerBoostRims[idx]?.[side].setEnabled(false)
+      }
+      const slot = racerSlots[idx]
+      if (slot.headMesh) slot.headMesh.rotation.y = 0
+      slot.hatSlot.rotation.y = 0
       rigs[idx].torso.rotation.set(racerRigPose.leanX, 0, 0)
       rigs[idx].shoulders[0].rotation.x = racerRigPose.leftShoulder
       rigs[idx].elbows[0].rotation.x = racerRigPose.leftElbow
@@ -3212,10 +3236,15 @@ export function createCityRace(host: CityRaceHost) {
       sectorSplits: !failReason ? finalSplits : undefined,
       ...(failReason ? { failed: true, failReason } : {}),
     }
-    if (!failReason) raceAudioListener?.('finish', place)
+    if (!failReason) {
+      hudState.finish = { place, seconds: totalSec, show: true }
+      raceAudioListener?.('finish', place)
+    }
+    for (const streak of draftStreaks) streak.setEnabled(false)
     pendingResult = result
 
     if (podiumEnabled && !failReason) {
+      for (let i = 0; i < racers.length; i++) finishSpeeds[i] = drive[i].speed
       finishingStage = 'slowmo'
       stageUntil = now + 600
       return
@@ -3259,6 +3288,7 @@ export function createCityRace(host: CityRaceHost) {
     countdownUntil = 0
     hudState.countdown = 0
     hudState.boost = false
+    hudState.cameraBlendAt = undefined
     hudState.flyover = false
     hudState.podium = false
     setStartLights(0)
@@ -3576,23 +3606,32 @@ export function createCityRace(host: CityRaceHost) {
     if (finishingStage === 'slowmo') {
       const dt = Math.min(0.02, Math.max(0.001, (now - lastFrameAt) / 1000)) * 0.35
       lastFrameAt = now
-      stepDrive(dt)
+      const remaining = Math.max(0, stageUntil - now) / 600
+      for (let i = 0; i < racers.length; i++) {
+        const d = drive[i]
+        d.speed = finishSpeeds[i] * remaining
+        d.total += d.speed * dt
+        d.yawTrack = pointAt(d.total, grandPrixPath, driveSampleA).yaw
+        poseDrive(i, now)
+      }
       neonLayer?.update(now)
       neonLayer?.writeTrails(now)
       stepRaceParticles(dt, now)
       if (now >= stageUntil) {
         finishingStage = 'podium'
         stageUntil = now + 3000
+        hudState.cameraBlendAt = now
         hudState.podium = true
-        arrangePodium(pendingResult?.order ?? [0, 1, 2])
+        arrangePodium(pendingResult?.order ?? [0, 1, 2], now, true)
       }
       return
     }
 
     if (finishingStage === 'podium') {
+      if (hudState.finish && stageUntil - now <= 2400) hudState.finish.show = false
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
       lastFrameAt = now
-      arrangePodium(pendingResult?.order ?? [0, 1, 2])
+      arrangePodium(pendingResult?.order ?? [0, 1, 2], now)
       neonLayer?.update(now)
       neonLayer?.writeTrails(now)
       stepRaceParticles(dt, now)
@@ -3617,7 +3656,10 @@ export function createCityRace(host: CityRaceHost) {
         const rem = countdownUntil - now
         const sec = countdownSeconds(rem)
         hudState.countdown = sec
-        hudState.pushOffOpen = isPushOffWindowOpen(rem)
+        const open = isPushOffWindowOpen(rem)
+        if (open && !hudState.pushOffOpen) raceAudioListener?.('pushOffTick')
+        hudState.pushOffOpen = open
+        hudState.pushOffClosesAt = countdownUntil - PUSH_OFF_WINDOW.minMs
         setStartLights(startLightStateForCountdown(rem, true))
         animateGridFlags(now, false)
         for (let i = 0; i < racers.length; i++) if (racers[i].isEnabled()) poseDrive(i, now)
@@ -3707,9 +3749,43 @@ export function createCityRace(host: CityRaceHost) {
     for (const slot of allLanternSlots) if (slot.respawnAt > 0) slot.respawnAt += span
   }
 
+  function ensureWheelEffects() {
+    if (!neonTrack || reducedMotion || racerBlur.length) return
+    const blurMaterial = paint('race wheel blur', '#aabbca')
+    blurMaterial.alpha = 0.14
+    const rimMaterial = paint('race boost rim', '#7ff4ff', 0.25)
+    for (const wheels of racerWheels) {
+      const blurDiscs: Mesh[] = []
+      const boostRims: Mesh[] = []
+      for (let wheel = 0; wheel < 2; wheel++) {
+        const axle = wheels[wheel].parent
+        const side = 2 * wheel - 1
+        const disc = CreateCylinder('wheel blur disc', { diameter: 0.54, height: 0.004, tessellation: 20 }, scene)
+        disc.parent = axle
+        disc.position.x = side * 0.045
+        disc.rotation.z = Math.PI / 2
+        disc.material = blurMaterial
+        disc.isPickable = false
+        disc.setEnabled(false)
+        blurDiscs.push(disc)
+        const rim = CreateTorus('wheel boost glow', { diameter: 0.61, thickness: 0.012, tessellation: 24 }, scene)
+        rim.parent = axle
+        rim.position.x = side * 0.054
+        rim.rotation.z = Math.PI / 2
+        rim.material = rimMaterial
+        rim.isPickable = false
+        rim.setEnabled(false)
+        boostRims.push(rim)
+      }
+      racerBlur.push(blurDiscs)
+      racerBoostRims.push(boostRims)
+    }
+  }
+
   function startRace(opts?: RaceStartOptions): Promise<RaceResult> {
     if (racePromise) return racePromise
     resetGrid(opts)
+    ensureWheelEffects()
     pausedAt = 0
     const now = performance.now()
     raceStartAt = now

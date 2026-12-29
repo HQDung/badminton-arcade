@@ -13,6 +13,7 @@ import {
   projectCityPoint,
   projectCityRect,
   projectGrandPrixTrack,
+  projectNextRaceTurn,
   projectRadarEdgeMarker,
   projectRadarPoint,
   projectRacerProgress,
@@ -443,4 +444,53 @@ it('searches for the way to a city stop only once during a whole drive on the sa
   const before = gpsRouteStats.solves
   for (let x = -260; x > -760; x -= 5) expect(resolveCityGpsRoute({ x, z: 60 }, cityStops.bus).length).toBeGreaterThan(1)
   expect(gpsRouteStats.solves - before).toBe(1)
+})
+
+describe('projectNextRaceTurn', () => {
+  it('points into an upcoming left or right turn from a long straight instead of pointing straight ahead', () => {
+    const rightTurnLoop = [
+      { x: -50, y: 0, z: -60 },
+      { x: -50, y: 0, z: 60 },
+      { x: 50, y: 0, z: 60 },
+      { x: 50, y: 0, z: -60 },
+    ]
+    const leftTurnLoop = [
+      { x: 50, y: 0, z: -60 },
+      { x: 50, y: 0, z: 60 },
+      { x: -50, y: 0, z: 60 },
+      { x: -50, y: 0, z: -60 },
+    ]
+    // Player is early on the north-bound straight (0°), well before the turn.
+    const rightAhead = projectNextRaceTurn(0.05, 64, 64, 1, rightTurnLoop)
+    expect(rightAhead).not.toBeNull()
+    expect(rightAhead!.angleDeg).toBeGreaterThan(180)
+    expect(rightAhead!.angleDeg).toBeLessThan(330)
+
+    const leftAhead = projectNextRaceTurn(0.05, 64, 64, 1, leftTurnLoop)
+    expect(leftAhead).not.toBeNull()
+    expect(leftAhead!.angleDeg).toBeGreaterThan(30)
+    expect(leftAhead!.angleDeg).toBeLessThan(180)
+  })
+
+  it('stays continuous across lap boundaries and hides turns after the final finish', () => {
+    const beforeLap = projectNextRaceTurn(0.495, 64, 64, 2)
+    const afterLap = projectNextRaceTurn(0.505, 64, 64, 2)
+    expect(beforeLap).not.toBeNull()
+    expect(afterLap).not.toBeNull()
+    expect(Math.hypot(afterLap!.x - beforeLap!.x, afterLap!.y - beforeLap!.y)).toBeLessThan(6)
+
+    // Approaching and past the final finish line: no turn after the finish.
+    expect(projectNextRaceTurn(0.995, 64, 64, 2)).toBeNull()
+    expect(projectNextRaceTurn(1.0, 64, 64, 2)).toBeNull()
+  })
+
+  it('advances smoothly past a turn onto the next curve', () => {
+    const beforeCorner = projectNextRaceTurn(0.01, 64, 64, 1)
+    const afterCorner = projectNextRaceTurn(0.14, 64, 64, 1)
+    expect(beforeCorner).not.toBeNull()
+    expect(afterCorner).not.toBeNull()
+    expect(Math.hypot(afterCorner!.x - beforeCorner!.x, afterCorner!.y - beforeCorner!.y)).toBeGreaterThan(2)
+    const player = projectRacerProgress(0.01, 64, 64, 1)
+    expect(Math.hypot(beforeCorner!.x - player.x, beforeCorner!.y - player.y)).toBeGreaterThan(1)
+  })
 })

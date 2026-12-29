@@ -45,7 +45,7 @@ import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
+import { ARENA, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
 import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
@@ -307,6 +307,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let raceCamLean = 0
   let padRearView = false
   let raceStartClock = 0
+  let raceBlendAt: number | undefined
+  let raceFrameReady = false
+  const raceLastEye = new Vector3()
+  const raceLastAngles = new Vector3()
+  const raceBlendEye = new Vector3()
+  const raceBlendAngles = new Vector3()
+  let raceLastFov = 0
+  let raceBlendFov = 0
   let raceAudioFn: ((event: RaceSound, param?: number) => void) | undefined
   let raceRollFn: ((speed: number, active: boolean, finalStretch: boolean) => void) | undefined
   let atSinglesGate = false
@@ -678,6 +686,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (raceActive) {
       const hud = walkway?.raceHud()
       const pose = walkway?.racerPose()
+      if (raceBlendAt !== hud?.cameraBlendAt) {
+        raceBlendAt = hud?.cameraBlendAt
+        raceBlendEye.copyFrom(raceLastEye)
+        raceBlendAngles.copyFrom(raceLastAngles)
+        raceBlendFov = raceLastFov
+      }
       if (hud?.flyover) {
         const t = ((now - raceStartClock) / 3000) * Math.PI * 0.65
         camera.fov = raceFov(walkFov)
@@ -716,7 +730,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const fx = Math.sin(viewYaw)
         const fz = Math.cos(viewYaw)
         const airLiftPeek = (pose as { flightLift?: number }).flightLift ?? 0
-        const back = raceCamBack + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0)
+        const back = (rear ? raceCamBack : raceChaseBack(aspect)) + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0)
         const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
         raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
@@ -733,10 +747,43 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
         camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
         const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
-        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - camera.position.y
+        const lookDrop = rear ? 0 : raceChaseLookDrop(aspect)
+        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - lookDrop - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
       } else camera.fov = raceFov(walkFov)
+      if (raceFrameReady && raceBlendAt !== undefined) {
+        const k = raceCameraEase(now - raceBlendAt, hud?.podium ? 500 : 700, lite)
+        if (k < 1) {
+          const yaw = camera.rotation.y - raceBlendAngles.y
+          const heading = raceBlendAngles.y + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * k
+          const pitch = raceBlendAngles.x + (camera.rotation.x - raceBlendAngles.x) * k
+          if (hud?.podium && pose) {
+            // Move the optical centre with the riders, and orbit it rather than
+            // passing the eye through the track between opposite viewpoints.
+            const fromDist = Math.hypot(pose.x - raceBlendEye.x, pose.z - raceBlendEye.z)
+            const toDist = ARENA.z - camera.position.z
+            const radius = fromDist + (toDist - fromDist) * k
+            const fromX = raceBlendEye.x - Math.sin(raceBlendAngles.y) * fromDist
+            const fromZ = raceBlendEye.z - Math.cos(raceBlendAngles.y) * fromDist
+            const fromY = raceBlendEye.y + Math.tan(raceBlendAngles.x) * fromDist
+            const toY = camera.position.y + Math.tan(camera.rotation.x) * toDist
+            camera.position.set(
+              fromX + (ARENA.x - fromX) * k + Math.sin(heading) * radius,
+              fromY + (toY - fromY) * k - Math.tan(pitch) * radius,
+              fromZ + (ARENA.z - fromZ) * k + Math.cos(heading) * radius,
+            )
+          } else {
+            Vector3.LerpToRef(raceBlendEye, camera.position, k, camera.position)
+          }
+          camera.rotation.set(pitch, heading, raceBlendAngles.z + (camera.rotation.z - raceBlendAngles.z) * k)
+          camera.fov = raceBlendFov + (camera.fov - raceBlendFov) * k
+        }
+      }
+      raceLastEye.copyFrom(camera.position)
+      raceLastAngles.copyFrom(camera.rotation)
+      raceLastFov = camera.fov
+      raceFrameReady = true
     }
     dirty = true
   }
@@ -1516,7 +1563,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       athlete.lobbyExpression(now * 0.001, walking, lite)
       dirty = true
     }
-    if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    if (open && !lite && (raceActive || player.position.z > wallZ)) dirty = walkway?.animateVisitors(now) || dirty
+    if (raceActive && neonRaceAtmosphere) walkway?.stepRaceCoast(now, lite || reduceShipMotion)
     // Lite quality keeps the concert stage show, its light beams and its
     // fireworks; only the reduced-motion setting calms the show down.
     if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
@@ -1725,8 +1773,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const race = neonRaceAtmosphere
     nightLevel = race ? neonNightLevelFor(race) : Math.max(0, Math.min(1, night))
     lighting.setAtmosphere(nightLevel)
+    if (race) lighting.sun.intensity *= neonAtmosphereFor(race).citySunGain
     // Outside a race the sunset dome is always the sky.
     if (!race) walkway?.setNeonSky(null)
+    if (race) applyNeonAtmosphere(race)
     sunBase = lighting.sun.intensity
     ambientBase = lighting.ambient.intensity
     rimBase = lighting.rim.intensity
@@ -1743,7 +1793,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     walkway?.setLanternGlow(nightLevel)
-    if (race) applyNeonAtmosphere(race)
     dirty = true
   }
 
@@ -1898,6 +1947,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         neonRaceAtmosphere = neonVariant
         setAtmosphere(neonNightLevelFor(neonVariant))
       } else if (opts?.nightLighting) setAtmosphere(1)
+      raceFrameReady = false
+      raceBlendAt = undefined
       raceStartClock = performance.now()
       raceActive = true
       try {

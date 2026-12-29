@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { CoinIcon, MirrorIcon, PauseIcon, WindIcon } from '../../../icons'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronIcon, CoinIcon, MirrorIcon, PauseIcon, WarningIcon, WindIcon } from '../../../icons'
 import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
 import type { Copy } from '../../../i18n'
@@ -17,7 +17,7 @@ export function resolveRaceControlHint(params: {
   hasUsedItem: boolean
 }): RaceControlHintMode {
   const { hud, hint, elapsedSec, hasUsedItem } = params
-  if (!hud || hud.flyover || hud.podium || !hint) return 'none'
+  if (!hud || hud.flyover || hud.podium || hud.finish || !hint) return 'none'
   if (hud.countdown || elapsedSec < 4) return 'start'
   if (hud.item && !hud.itemSpinning && !hasUsedItem) return 'item'
   if (hud.glideCue && hud.glideCue !== 'none') return 'glide'
@@ -57,19 +57,28 @@ export function RaceHud({
   onRearView,
 }: RaceHudProps) {
   const [hasUsedItem, setHasUsedItem] = useState(false)
+  const [touchInput, setTouchInput] = useState(false)
+  useEffect(() => {
+    if (!desktop) return
+    // A hybrid device may advertise a mouse while the player uses its screen.
+    const onPointerDown = (event: PointerEvent) => setTouchInput(event.pointerType !== 'mouse')
+    window.addEventListener('pointerdown', onPointerDown, true)
+    return () => window.removeEventListener('pointerdown', onPointerDown, true)
+  }, [desktop])
+  const keyboardHint = desktop && !touchInput
   useEffect(() => {
     if (hud?.countdown) setHasUsedItem(false)
   }, [hud?.countdown])
   const elapsedSec = hud?.elapsedSec ?? 0
   const hintMode = resolveRaceControlHint({ hud, hint, elapsedSec, hasUsedItem })
   const hintText = hintMode === 'start'
-    ? (desktop ? text.race.hintStartDesk : text.race.hintStartTouch)
+    ? (keyboardHint ? text.race.hintStartDesk : text.race.hintStartTouch)
     : hintMode === 'item'
-      ? (desktop ? text.race.hintItemDesk : text.race.hintItemTouch)
+      ? (keyboardHint ? text.race.hintItemDesk : text.race.hintItemTouch)
       : hintMode === 'glide'
-        ? (desktop ? text.race.hintGlideDesk : text.race.hintGlideTouch)
+        ? (keyboardHint ? text.race.hintGlideDesk : text.race.hintGlideTouch)
         : hintMode === 'steer'
-          ? (desktop ? text.race.hintSteerDesk : text.race.hintSteerTouch)
+          ? (keyboardHint ? text.race.hintSteerDesk : text.race.hintSteerTouch)
           : ''
   const boost = hud?.boost === true
   const boostLabel = boost ? text.race.boost : text.race.boostReady
@@ -100,7 +109,24 @@ export function RaceHud({
     ? `${text.race.hudLabel}: ${total > 1 ? `${text.race.place(hud.place, total)}, ` : ''}${lapText ? `${lapText} · ` : ''}${liveClock}`
     : text.race.hudLabel
 
+  const place = hud?.place
+  const lastPlace = useRef<number | undefined>(undefined)
+  const [placeDirection, setPlaceDirection] = useState('')
+  useEffect(() => {
+    const previous = lastPlace.current
+    lastPlace.current = place
+    setPlaceDirection(place === undefined || previous === undefined ? '' : place < previous ? 'up' : 'down')
+  }, [place])
+
   const showLiveChrome = !hud?.flyover && !hud?.podium
+
+  if (hud?.finish) {
+    return hud.finish.show ? (
+      <p className="race-finish-stinger" role="status">
+        {text.race.place(hud.finish.place, total)} <span aria-hidden="true">·</span> {formatRaceClock(hud.finish.seconds)}
+      </p>
+    ) : null
+  }
 
   return (
     <>
@@ -112,8 +138,6 @@ export function RaceHud({
               laps={hud?.laps ?? 1}
               total={total}
               playerColor={playerColor}
-              boost={boost}
-              xuCount={xuPips}
               text={text}
             />
             <button
@@ -133,6 +157,7 @@ export function RaceHud({
             <div key={hud.place} className="gta-race-pos" aria-hidden="true">
               <strong style={{ color: playerColor }}>{hud.place}</strong>
               <span>/{total}</span>
+              {placeDirection && <span className="gta-race-place-shift" data-direction={placeDirection}><ChevronIcon /></span>}
             </div>
           )}
           {(lapText || liveClock) && (
@@ -144,7 +169,7 @@ export function RaceHud({
           <div className="gta-race-wallet" aria-label={text.wallet.aria(xu)}>
             <span className="gta-race-cash">
               <CoinIcon />
-              <b>{xu.toLocaleString()}</b>
+              <b key={xu}>{xu.toLocaleString()}</b>
             </span>
             {delta && (
               <span key={delta.id} className="wallet-floater gta-delta" data-sign={delta.value > 0 ? 'up' : 'down'} aria-live="polite">
@@ -154,7 +179,7 @@ export function RaceHud({
           </div>
         </div>
 
-        {(hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
+        {(hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || hud?.draftSuccess || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
           <div className="race-pills gta-race-pills">
             {hud?.podium && <span className="race-pill" data-kind="podium">{text.race.podiumTitle}</span>}
             {hud?.glideCue === 'ready' && (
@@ -169,8 +194,20 @@ export function RaceHud({
             )}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
             {hud?.trickOpen && <span className="race-pill" data-kind="trick">{text.race.trickPrompt}</span>}
-            {hud?.drafting && <span className="race-pill" data-kind="draft"><WindIcon /><span className="visually-hidden">{text.race.drafting}</span></span>}
-            {calloutLabel && <span className="race-pill" data-kind="callout">{calloutLabel}</span>}
+            {(hud?.drafting || hud?.draftSuccess) && (
+              <span className="race-pill race-draft-cue" data-kind="draft" data-success={hud.draftSuccess === true}>
+                <WindIcon />
+                {hud.draftSuccess
+                  ? text.race.draftBoost
+                  : <svg viewBox="0 0 52 8" aria-hidden="true">
+                      <path d="M4 4h44" stroke="#fff5" strokeWidth="3" strokeLinecap="round" />
+                      <path d="M4 4h44" pathLength="12" stroke="currentColor" strokeWidth="3" strokeLinecap="round"
+                        strokeDasharray={`${hud.draftFill ?? 0} 12`} />
+                    </svg>}
+                <span className="visually-hidden">{text.race.drafting}</span>
+              </span>
+            )}
+            {calloutLabel && <span key={calloutLabel} className="race-pill" data-kind="callout">{calloutLabel}</span>}
             {hud?.underwater && <span className="race-pill" data-kind="underwater">{text.race.underwater}</span>}
             {hud?.guide && <strong className="race-guide">{hud.guide}</strong>}
             {hud?.rock && <span className="race-pill" data-kind="rock">{text.race.rock}</span>}
@@ -214,8 +251,8 @@ export function RaceHud({
               aria-label={itemTitle}
               title={itemTitle}
             >
-              <span className="race-item-icon" aria-hidden="true">
-                <RaceItemIcon item={item} />
+              <span className="race-item-arrival" aria-hidden="true">
+                <span className="race-item-icon"><RaceItemIcon item={item} /></span>
               </span>
               {item && (hud?.itemCharges ?? 1) > 1 && (
                 <span className="race-item-count">×{hud?.itemCharges}</span>
@@ -227,16 +264,27 @@ export function RaceHud({
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <g fill="none" strokeWidth="6" strokeLinecap="round" transform="rotate(135 50 50)">
                 <circle cx="50" cy="50" r="46" stroke="#ffffff40" strokeDasharray={`${boostArc} 999`} />
-                {(boost || xuPips > 0) && <circle className="gta-race-boost-fill" cx="50" cy="50" r="46" strokeDasharray={`${boostArc * (boost ? 1 : xuPips / 10)} 999`} />}
+                <circle className="gta-race-boost-fill" cx="50" cy="50" r="46" strokeDasharray={`${boostArc * (boost ? 1 : xuPips / 10)} 999`} />
               </g>
             </svg>
           </div>
         </div>
       )}
 
+      {hud && hud.carveLevel > 0 && hud.carveSign !== 0 && showLiveChrome && (
+        <div className="race-carve-cue" data-tier={hud.carveLevel} data-side={hud.carveSign < 0 ? 'right' : 'left'}>
+          {hud.carveLevel === 3 && <strong>{text.race.carveRelease}</strong>}
+          <svg viewBox="0 0 72 32" aria-hidden="true">
+            <circle cx="14" cy="22" r="4.5" fill="currentColor" />
+            <circle cx="36" cy="12" r="4.5" fill={hud.carveLevel >= 2 ? 'currentColor' : '#fff5'} />
+            <circle cx="58" cy="16" r="4.5" fill={hud.carveLevel >= 3 ? 'currentColor' : '#fff5'} />
+          </svg>
+        </div>
+      )}
+
       {hud?.incomingThreat && (
         <div className="race-incoming-warn gta-race-warn" role="alert">
-          <span>▲ {text.race.incoming}</span>
+          <span><WarningIcon /> {text.race.incoming}</span>
         </div>
       )}
 

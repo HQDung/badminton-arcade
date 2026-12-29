@@ -71,11 +71,11 @@ export const pushPose = { shoulder: 0, elbow: 0, lean: 0 }
 export function samplePush(distance: number, speed: number, boost: boolean, reduced: boolean) {
   const amount = reduced ? 0 : Math.min(1, speed / 5)
   const phase = distance * Math.PI * 0.65
-  const arc = Math.sin(phase) * amount * 0.78
+  const arc = Math.sin(phase + 0.25 * Math.sin(phase)) * amount * 0.78
   const recovery = Math.max(0, -Math.cos(phase)) * amount
-  const lean = amount * ((boost ? 0.19 : 0.08) + 0.05 * Math.sin(phase))
-  const forward = 0.29 * Math.sin(arc) - 0.05 - 0.32 * Math.sin(lean)
-  const down = 0.58 + 0.32 * Math.cos(lean) - (0.33 + 0.29 * Math.cos(arc) + 0.08 * recovery)
+  const lean = 0.30 + amount * ((boost ? 0.17 : 0.06) + 0.05 * Math.sin(phase))
+  const forward = 0.245 * Math.sin(arc) + 0.01 - 0.32 * Math.sin(lean)
+  const down = 0.49 + 0.32 * Math.cos(lean) - (0.347 + 0.240 * Math.cos(arc) + 0.15 * recovery)
   const bend = Math.acos(Math.min(1, Math.hypot(forward, down) / 0.46))
   pushPose.lean = lean
   pushPose.shoulder = Math.atan2(-forward, down) + bend
@@ -109,6 +109,7 @@ export function sampleRacerRig(
   finishPlace: number,
   readyGrid = false,
   pushOffOpen = false,
+  readyClock = 0,
 ) {
   samplePush(distance, speed, boost, reduced)
   racerRigPose.leanX = pushPose.lean
@@ -124,8 +125,8 @@ export function sampleRacerRig(
 
   // Grid Terminal ready stance: hands poised solidly on upper push-rims before GO.
   if (readyGrid && speed < 0.2 && finishPlace <= 0) {
-    const coil = !reduced && pushOffOpen ? 1 : 0
-    racerRigPose.leanX = 0.14 + coil * 0.04
+    const coil = reduced ? 0 : pushOffOpen ? 1 : 0.22 * Math.sin(readyClock * 2.5) ** 2
+    racerRigPose.leanX = 0.30 + coil * 0.04
     racerRigPose.leftShoulder = 0.22 + coil * 0.08
     racerRigPose.rightShoulder = 0.22 + coil * 0.08
     racerRigPose.leftElbow = -0.78 - coil * 0.06
@@ -134,6 +135,7 @@ export function sampleRacerRig(
   }
 
   if (reduced) return
+  if (boost && speed > 4.5) racerRigPose.squashY = 1.035
 
   if (finishPlace > 0) {
     if (finishPlace === 1) {
@@ -153,7 +155,7 @@ export function sampleRacerRig(
   }
 
   if (pushOffLeftSec > 0) {
-    racerRigPose.leanX = 0.24
+    racerRigPose.leanX = 0.44
     racerRigPose.pitchOffset = 0.087
     racerRigPose.leftShoulder = 0.45
     racerRigPose.rightShoulder = 0.45

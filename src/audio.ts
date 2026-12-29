@@ -9,6 +9,7 @@ export type StingerSound = 'pass' | 'fail' | 'stamp' | 'dark' | 'lit'
 
 export type RaceSound =
   | 'countdown'
+  | 'pushOffTick'
   | 'go'
   | 'coin'
   | 'boost'
@@ -297,6 +298,9 @@ export function makeCourtAudio() {
       switch (event) {
         case 'countdown':
           core.layer('tone', at, 0.13, 520, 480, 0.11, 0.004)
+          break
+        case 'pushOffTick':
+          core.layer('tone', at, 0.06, 960, 720, 0.055, 0.002)
           break
         case 'go':
           core.layer('tone', at, 0.28, 784, 1046, 0.15, 0.005)

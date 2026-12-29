@@ -326,13 +326,11 @@ describe('GtaRaceRadar multi-lap mapping', () => {
           laps={2}
           total={2}
           playerColor="#cbe86b"
-          boost={false}
-          xuCount={0}
           text={text}
         />,
       )
     })
-    const twoLapPlayer = container.querySelector('polygon[fill="#cbe86b"]')?.parentElement?.getAttribute('transform')
+    const twoLapPlayer = container.querySelector('circle[fill="#cbe86b"]')?.outerHTML
     const twoLapOpp = container.querySelector('circle')
     const twoLapOppPos = { cx: twoLapOpp?.getAttribute('cx'), cy: twoLapOpp?.getAttribute('cy') }
 
@@ -343,13 +341,11 @@ describe('GtaRaceRadar multi-lap mapping', () => {
           laps={1}
           total={2}
           playerColor="#cbe86b"
-          boost={false}
-          xuCount={0}
           text={text}
         />,
       )
     })
-    const oneLapPlayer = container.querySelector('polygon[fill="#cbe86b"]')?.parentElement?.getAttribute('transform')
+    const oneLapPlayer = container.querySelector('circle[fill="#cbe86b"]')?.outerHTML
     const oneLapOpp = container.querySelector('circle')
     const oneLapOppPos = { cx: oneLapOpp?.getAttribute('cx'), cy: oneLapOpp?.getAttribute('cy') }
 
