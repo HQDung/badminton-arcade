@@ -3,8 +3,8 @@
 import type { Scene } from '@babylonjs/core/scene'
 import type { GokuAura, GokuJoints } from './gokuModel'
 import {
-  POSE_COUNT, P_AURA, P_PELVIS_Y, P_PELVIS_Z, P_TORSO_X, P_HEAD_X,
-  P_ARM_LX, P_ARM_LZ, P_FOREARM_L, P_ARM_RX, P_ARM_RZ, P_FOREARM_R,
+  POSE_COUNT, P_AURA, P_PELVIS_Y, P_PELVIS_Z, P_TORSO_X, P_TORSO_Y, P_HEAD_X,
+  P_ARM_LX, P_ARM_LY, P_ARM_LZ, P_FOREARM_L, P_ARM_RX, P_ARM_RY, P_ARM_RZ, P_FOREARM_R,
   P_THIGH_L, P_SHIN_L, P_BOOT_L, P_THIGH_R, P_SHIN_R, P_BOOT_R, P_GOLD,
   gokuPoseInto,
 } from './gokuPose'
@@ -19,11 +19,14 @@ export function poseGokuPreview(
   joints.pelvis.position.y = basePelvisY + pose[P_PELVIS_Y]
   joints.pelvis.position.z = pose[P_PELVIS_Z]
   joints.torso.rotation.x = pose[P_TORSO_X]
+  joints.torso.rotation.y = pose[P_TORSO_Y]
   joints.head.rotation.x = pose[P_HEAD_X]
   joints.armL.rotation.x = pose[P_ARM_LX]
+  joints.armL.rotation.y = pose[P_ARM_LY]
   joints.armL.rotation.z = pose[P_ARM_LZ]
   joints.forearmL.rotation.x = pose[P_FOREARM_L]
   joints.armR.rotation.x = pose[P_ARM_RX]
+  joints.armR.rotation.y = pose[P_ARM_RY]
   joints.armR.rotation.z = pose[P_ARM_RZ]
   joints.forearmR.rotation.x = pose[P_FOREARM_R]
   joints.thighL.rotation.x = pose[P_THIGH_L]

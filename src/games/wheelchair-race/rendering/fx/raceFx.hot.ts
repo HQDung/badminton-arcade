@@ -183,12 +183,12 @@ export function stepRaceFx(
       const cp = Math.cos(o.pitch)
       const sp = Math.sin(o.pitch)
       for (let side = -1; side <= 1; side += 2) {
-        const across = side * 0.48 * cr - 0.36 * sr
-        const lift = side * 0.48 * sr + 0.36 * cr
+        const across = side * 0.73 * cr - 0.36 * sr
+        const lift = side * 0.73 * sr + 0.36 * cr
         const forward = -0.32 * cp - lift * sp
         const slot = raceCursor
         spawnRace(o.x + rx * across + fxw * forward, o.y + lift * cp - 0.32 * sp,
-          o.z + rz * across + fzw * forward, 0, 0, 0, 0, 0.065, 0.18, 0.81, 1, 0.34)
+          o.z + rz * across + fzw * forward, 0, 0, 0, 0, 0.065, 0.14, 0.38, 0.69, 0.81)
         trailYaw[slot] = o.yaw
         trailPitch[slot] = o.pitch
       }
@@ -216,9 +216,9 @@ export function stepRaceFx(
           0.9 + rnd() * 1.1,
           -fzw * (1.2 + rnd()) + rz * (carveSign > 0 ? 1 : -1) * (0.8 + rnd()),
           4.5,
-          0.08 + carveLevel * 0.015,
-          0.22 + rnd() * 0.1,
-          sr, sg, sb,
+          0.05 + carveLevel * 0.012,
+          0.12 + rnd() * 0.06,
+          sr * 0.72, sg * 0.72, sb * 0.72,
         )
       }
     }

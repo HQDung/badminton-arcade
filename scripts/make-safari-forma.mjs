@@ -24,7 +24,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => Number((parseInt(hex.slice(i, i + 2), 
 const models = {
   ...Object.fromEntries(animalIds.map((id) => [id, groupsOf(id).map((group) => [group, groupParts(id, group), softnessOf(id)])])),
   ...Object.fromEntries(carIds.map((id) => [id, [['body', carParts[id], carSoftness]]])),
-  goods: goodIds.map((id) => [id, goodParts[id], goodSoftness(id)]),
+  goods: [...goodIds, 'shoes'].map((id) => [id, goodParts[id], goodSoftness(id)]),
 }
 
 function write(name, groups) {

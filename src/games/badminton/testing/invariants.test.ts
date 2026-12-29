@@ -3426,7 +3426,7 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
-    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['casilo', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour', 'vong-bay'])
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour', 'vong-bay'])
     expect(cityStopHasAction(null)).toBe(false)
     for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
     for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])

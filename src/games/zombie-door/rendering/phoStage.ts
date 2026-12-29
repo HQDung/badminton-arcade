@@ -54,7 +54,9 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
       const seed = n * 5 + r, middle = from + (i + 0.5) * wide, x = across ? middle : at, z = across ? at : middle
       const { still, lit } = shopHouse(wide, deep, seed)
       put(() => still, x, 0, z, turns[faces])
-      light(() => lit, x, 0, z, turns[faces])
+      // The row behind the gate goes away as a whole, its windows too.
+      if (r === shopRows.length - 1) put(() => lit, x, 0, z, turns[faces])
+      else light(() => lit, x, 0, z, turns[faces])
       const out = 1.5, high = shopHigh(seed) + 1.6
       if (faces === 'east') hides(at - deep, 0, z - wide / 2, at + out, high, z + wide / 2)
       else if (faces === 'west') hides(at - out, 0, z - wide / 2, at + deep, high, z + wide / 2)
@@ -64,9 +66,10 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
       if (seed % 3 !== 1 && i % 2 === 0) { const s = Math.sin(turns[faces]), c = Math.cos(turns[faces]); pool(x + s * 1.5, z + c * 1.5, 4.6, 0.05) }
       yield
     }
-    if (r === 1 || r === 5) { finish(`pho houses ${r}`); yield }
+    if (r === 1 || r === 5 || r === shopRows.length - 2) { finish(`pho houses ${r}`); yield }
   }
-  finish('pho houses')
+  // The last row stands behind the gate.
+  const behind = finish('pho houses')
   yield
 
   // --- what stands in the street ---
@@ -115,5 +118,5 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   yield
   const sky = skyMesh(scene, geometry, 'pho sky', airs[2].sky)
   kit.meshes.push(sky)
-  return { root, meshes: kit.meshes, sky, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
+  return { root, meshes: kit.meshes, sky, behind, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
 }

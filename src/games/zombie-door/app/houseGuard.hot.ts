@@ -33,6 +33,18 @@ export function leftOf(g: Guard) {
 /** Whether the gate was reached a moment ago. */
 export const struckNow = (g: Guard) => g.struck < 2.5
 
+/** The place that was bitten last, if that was a moment ago, or -1. A bite lands every second and a half. */
+export function hitNow(g: Guard) {
+  if (g.phase !== 'wave') return -1
+  let found = -1, best = 2
+  for (let i = 0; i < g.areas.length; i++) {
+    if (g.areas[i].hurt >= best) continue
+    best = g.areas[i].hurt
+    found = i
+  }
+  return found
+}
+
 /** How many friends stand. */
 export function standing(g: Guard) {
   let count = 0

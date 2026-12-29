@@ -5,7 +5,7 @@ import {
   animalIds, animalKinds, cars, emptyBag, pacing, type AnimalId, type AnimalKind, type Bag, type CarId, type RideId,
 } from './safariKinds'
 import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX, type HabitatId } from './safariLand'
-import { canStand, chance, scare, stepSafari } from './safariSim.hot'
+import { canStand, chance, quickRun, scare, stepSafari } from './safariSim.hot'
 import type { Spray } from './safariSurface'
 
 export type AnimalMode = 'idle' | 'flee' | 'hunt' | 'food' | 'play' | 'ride' | 'visit'
@@ -51,7 +51,8 @@ export type Safari = {
   food: Morsel[]
   decoys: Decoy[]
   bag: Bag
-  // The running shoes are on, for one who has them.
+  // Running shoes paid for on this visit, and whether they are on.
+  shoes: boolean
   worn: boolean
   // The person. Their steps are taken by the lobby; being tossed or driven by the safari.
   visitor: { x: number; y: number; z: number; yaw: number; car: CarState | null; inAir: boolean; rise: number; fallX: number; fallZ: number; spin: number; hunted: boolean; calm: number; lastX: number; lastZ: number }
@@ -77,6 +78,8 @@ export type Safari = {
   toll: number
   // The hunt that is on is only for show, and how long until the one of this quiet while.
   mock: boolean
+  // The visitor is on foot on a quick run, set by the lobby; a car's run is `drive.goal`.
+  run: boolean
   showIn: number
   // Until the next gentle animal comes over by itself.
   callIn: number
@@ -105,10 +108,10 @@ export function makeSafari(seed = 11): Safari {
 // The same, with a pause after each kind of animal.
 export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, showIn: Infinity, callIn: 3,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, run: false, showIn: Infinity, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
-    bag: emptyBag(), worn: true,
+    bag: emptyBag(), shoes: false, worn: true,
     visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false, calm: 0, lastX: 0, lastZ: 0 },
     trail: { x: new Float32Array(180), z: new Float32Array(180), head: 0, count: 0 }, line: [],
     drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false },
@@ -220,7 +223,10 @@ export function giveRide(safari: Safari, ride: RideId) {
     safari.cars.splice(safari.cars.indexOf(safari.own), 1)
     safari.own = null
   }
-  if (ride === 'foot') return
+  // New shoes are on, whatever was done with the last pair.
+  safari.shoes = ride === 'shoes'
+  safari.worn = true
+  if (ride === 'foot' || ride === 'shoes') return
   safari.own = car(ride, -181.5, safariMiddleZ + 1.6, -Math.PI / 2)
   safari.cars.push(safari.own)
 }
@@ -295,7 +301,7 @@ const swapSeconds = 8
 export function stepOffer(safari: Safari) {
   const { visitor, drive, hushed } = safari
   const from = visitor.car
-  if (!from || from.x > safariGateX || drive.home) {
+  if (!from || from.x > safariGateX || drive.home || (quickRun(safari) && !safari.swapTo)) {
     safari.offer = safari.swapTo = null
     return
   }

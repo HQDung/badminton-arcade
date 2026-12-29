@@ -1,10 +1,13 @@
 // The rabbits in the hats: tap every rabbit while it looks out, and leave the ravens alone.
-import type { Act, Part } from './show'
+// Level 2: they do not stay: every rabbit hops on from hat to hat. Level 3: with a puff of smoke a raven
+// turns into a rabbit, and a rabbit into a raven.
+import type { Act, Level, Part } from './show'
 
-export type Pop = { hole: number; raven: boolean; /** Out from then until then. */ from: number; till: number; /** When it was tapped, or -1. */ caught: number }
+export type Pop = { hole: number; /** Level 2: the hat it came from, and when it hopped. */ before: number; hopped: number; /** Level 3: when it turns into the other one, or turned; Infinity when it does not. */ turns: number; raven: boolean; /** Out from then until then. */ from: number; till: number; /** When it was tapped, or -1. */ caught: number }
 export type Rabbits = Act & {
   clock: number
   part: Part
+  way: Level
   pops: Pop[]
   /** The hat the keys stand on, and whether they have been used. */ cursor: number
   keyed: boolean
@@ -14,6 +17,8 @@ export type Rabbits = Act & {
 /** The six hats, three behind and three before, in the measure of the picture. */
 export const holes: readonly (readonly [number, number])[] = [[-0.66, 0.2], [0, 0.2], [0.66, 0.2], [-0.66, -0.46], [0, -0.46], [0.66, -0.46]]
 const reach = 0.3
+/** How long a hop from hat to hat takes. */
+export const hopTime = 0.42
 
 export function createRabbits(seed = 1): Rabbits {
   let ease = 1, bulbs = 0, n = 0, next = 0, sent = 0, taps: number[] = []
@@ -22,13 +27,15 @@ export function createRabbits(seed = 1): Rabbits {
   /** Up out of an empty hat; every third later on is a raven. */
   const send = () => {
     const free = holes.map((_, i) => i).filter((i) => !act.pops.some((p) => p.hole === i))
-    const hole = free[Math.floor(chance() * free.length)], raven = act.part !== 'learn' && ++sent % 3 === 0
-    act.pops.push({ hole, raven, from: act.clock, till: act.part === 'learn' ? Infinity : act.clock + stay(), caught: -1 })
+    const hole = free[Math.floor(chance() * free.length)], turning = act.way === 3, raven = turning ? act.part === 'learn' || chance() < 0.6 : act.part !== 'learn' && ++sent % 3 === 0
+    const turns = turning ? act.clock + (act.part === 'learn' ? 1.3 : act.part === 'breath' ? 0.8 : 1.05 + chance() * 0.35) * ease : Infinity
+    // On level 2 there is time for three or four hats, on level 3 for a whole stay after it has turned.
+    act.pops.push({ hole, before: hole, hopped: act.clock, turns, raven, from: act.clock, till: act.part === 'learn' ? Infinity : turning ? turns + stay() * 0.85 : act.clock + stay() * (act.way === 2 ? 2 : 1), caught: -1 })
   }
   const act: Rabbits = {
-    clock: 0, part: 'learn', pops: [], cursor: 1, keyed: false, more: 1, lost: null,
-    begin(part, easier, lit) {
-      Object.assign(act, { clock: 0, part, lost: null, pops: [], more: part === 'breath' ? 5 : 1 })
+    clock: 0, part: 'learn', way: 1, pops: [], cursor: 1, keyed: false, more: 1, lost: null,
+    begin(part, easier, lit, level = 1) {
+      Object.assign(act, { clock: 0, part, way: level, lost: null, pops: [], more: part === 'breath' ? 5 : 1 })
       ease = easier
       bulbs = lit
       next = 0.6
@@ -61,6 +68,22 @@ export function createRabbits(seed = 1): Rabbits {
         bulbs++
         act.more = 1
         tell('bulb')
+      }
+      for (const p of act.pops) {
+        if (p.caught >= 0) continue
+        if (act.way === 2 && act.clock > p.hopped + (act.part === 'learn' ? 1.5 : act.part === 'breath' ? 1 : 1.2 - 0.03 * (bulbs - 3)) * ease && act.clock < p.till - 0.6) {
+          const free = holes.map((_, i) => i).filter((i) => !act.pops.some((one) => one.hole === i || (one.before === i && act.clock < one.hopped + hopTime)))
+          p.before = p.hole
+          p.hole = free[Math.floor(chance() * free.length)]
+          p.hopped = act.clock
+        }
+        if (act.clock >= p.turns) {
+          p.raven = !p.raven
+          p.turns = Infinity
+          p.hopped = act.clock
+          // A raven that has only just come does not have to be waited for long.
+          if (p.raven) p.till = act.clock + 0.9
+        }
       }
       const gone = act.pops.find((p) => !p.raven && p.caught < 0 && act.clock > p.till)
       if (gone) { act.lost = gone.hole; tell('miss'); return }

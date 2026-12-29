@@ -529,13 +529,23 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   let gokuFormWanted: GokuGameForm = 'base'
   let gokuReducedWanted = false
   let gokuTransformAt: number | undefined
+  let gokuKamePending = false
+  let gokuKameStopMeters: number | undefined
+  let gokuKameHitObstacle = false
+  const gokuReadyCallbacks: Array<() => void> = []
+
+  function flushGokuReady() {
+    if (!gokuReadyCallbacks.length) return
+    const callbacks = gokuReadyCallbacks.splice(0)
+    for (const callback of callbacks) callback()
+  }
 
   function ensureGoku() {
     if (gokuPlayer || gokuLoading || scene.isDisposed) return
     gokuLoading = import('./gokuPlayer').then(module => {
       gokuKit = module
       gokuLoading = undefined
-      if (!gokuActive || gokuPlayer || scene.isDisposed) return
+      if (!gokuActive || gokuPlayer || scene.isDisposed) { flushGokuReady(); return }
       gokuPlayer = module.createGokuPlayer(scene, geometry, root ?? null, baseZ)
       module.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
       module.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
@@ -543,15 +553,24 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       if (gokuTransformAt !== undefined) {
         module.startGokuPlayerTransform(gokuPlayer, gokuTransformAt)
         gokuTransformAt = undefined
+      } else if (gokuKamePending) {
+        module.startGokuPlayerKamehameha(gokuPlayer, performance.now(), gokuKameStopMeters, gokuKameHitObstacle)
+        gokuKamePending = false
+        gokuKameStopMeters = undefined
+        gokuKameHitObstacle = false
       }
       dress(appearance)
       refreshAppearance()
       pose(-1000)
+      flushGokuReady()
     }).catch(error => {
       gokuLoading = undefined
       gokuActive = false
+      gokuTransformAt = undefined
+      gokuKamePending = false
       if (!scene.isDisposed) console.warn('Goku player unavailable.', error)
       refreshAppearance()
+      flushGokuReady()
     })
   }
 
@@ -609,7 +628,38 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   function setAppearance(next?: Appearance) {
     if (!blockFox || appearance === next) return
     appearance = next
-    if (!awaiting) dress(next)
+    const wantsGoku = next?.character === 'goku'
+    const switched = gokuActive !== wantsGoku
+    if (switched) {
+      gokuActive = wantsGoku
+      if (!wantsGoku) {
+        gokuFormWanted = 'base'
+        gokuTransformAt = undefined
+        gokuKamePending = false
+      } else ensureGoku()
+      if (gokuPlayer && gokuKit) {
+        gokuKit.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
+        gokuKit.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
+        gokuKit.setGokuPlayerActive(gokuPlayer, wantsGoku)
+        if (wantsGoku && gokuTransformAt !== undefined) {
+          gokuKit.startGokuPlayerTransform(gokuPlayer, gokuTransformAt)
+          gokuTransformAt = undefined
+        } else if (wantsGoku && gokuKamePending) {
+          gokuKit.startGokuPlayerKamehameha(gokuPlayer, performance.now(), gokuKameStopMeters, gokuKameHitObstacle)
+          gokuKamePending = false
+          gokuKameStopMeters = undefined
+          gokuKameHitObstacle = false
+        }
+      }
+    } else if (wantsGoku) ensureGoku()
+    if (switched && awaiting) {
+      cosmetics?.dispose()
+      cosmetics = undefined
+      tallLook = false
+    } else if (!awaiting) dress(next)
+    refreshAppearance()
+    if (wantsGoku && gokuPlayer) pose(-1000)
+    if (switched && !wantsGoku) flushGokuReady()
   }
 
   /** While its own model is on the way nobody stands here: the procedural figure is another character, and must not flash by first. */
@@ -639,41 +689,50 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     refreshAppearance()
   }
 
-  function setGoku(active: boolean) {
-    if (gokuActive === active) {
-      if (active) ensureGoku()
-      return
-    }
-    gokuActive = active
-    if (!active) gokuFormWanted = 'base'
-    if (active) ensureGoku()
-    if (gokuPlayer && gokuKit) {
-      gokuKit.setGokuPlayerForm(gokuPlayer, gokuFormWanted)
-      gokuKit.setGokuPlayerReduced(gokuPlayer, gokuReducedWanted)
-      gokuKit.setGokuPlayerActive(gokuPlayer, active)
-    }
-    if (gokuPlayer) {
-      if (awaiting) {
-        cosmetics?.dispose()
-        cosmetics = undefined
-        tallLook = false
-      } else dress(appearance)
-    }
-    refreshAppearance()
-    if (active && gokuPlayer) pose(-1000)
-  }
-
   function setGokuForm(form: GokuGameForm) {
+    if (!gokuActive) return
     gokuFormWanted = form
     if (gokuPlayer && gokuKit) gokuKit.setGokuPlayerForm(gokuPlayer, form)
   }
 
   function startGokuTransform(now: number) {
-    if (!gokuActive) return
+    if (!gokuActive) return false
     if (gokuPlayer && gokuKit) {
-      gokuKit.startGokuPlayerTransform(gokuPlayer, now)
-      gokuTransformAt = undefined
-    } else gokuTransformAt = now
+      const started = gokuKit.startGokuPlayerTransform(gokuPlayer, now)
+      if (started) gokuTransformAt = undefined
+      return started
+    }
+    if (gokuTransformAt !== undefined || gokuKamePending) return false
+    gokuTransformAt = now
+    return true
+  }
+
+  function startGokuKamehameha(now: number, stopMeters?: number, hitObstacle = false) {
+    if (!gokuActive) return false
+    if (gokuPlayer && gokuKit) return gokuKit.startGokuPlayerKamehameha(gokuPlayer, now, stopMeters, hitObstacle)
+    if (gokuTransformAt !== undefined || gokuKamePending) return false
+    ensureGoku()
+    gokuKamePending = true
+    gokuKameStopMeters = stopMeters
+    gokuKameHitObstacle = hitObstacle
+    return true
+  }
+
+  function gokuCasting() {
+    if (!gokuActive) return false
+    if (gokuKamePending) return true
+    return !!gokuPlayer && !!gokuKit && gokuKit.gokuPlayerCasting(gokuPlayer)
+  }
+
+  function gokuAnimating() {
+    return gokuActive && !!gokuPlayer && !!gokuKit && gokuKit.gokuPlayerAnimating(gokuPlayer)
+  }
+
+  function cancelGokuKamehameha() {
+    gokuKamePending = false
+    gokuKameStopMeters = undefined
+    gokuKameHitObstacle = false
+    if (gokuPlayer && gokuKit) gokuKit.cancelGokuPlayerKamehameha(gokuPlayer)
   }
 
   function setGokuReduced(reduced: boolean) {
@@ -687,11 +746,23 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     return gokuPlayer.gold ? 'gold' : 'base'
   }
 
-  function stepGoku() {
+  function stepGoku(now = performance.now()) {
     if (!gokuActive || !gokuPlayer || !gokuKit) return
     gokuKit.syncGokuPlayer(gokuPlayer)
     stepGokuPlayer(gokuPlayer, pelvis.position, shoulders.rotation, shoulder, solvedElbow, wrist.position, offArm.rotation,
-      legs[0].foot.position, legs[1].foot.position, legs[0].foot.rotation.y, legs[1].foot.rotation.y, performance.now())
+      legs[0].foot.position, legs[1].foot.position, legs[0].foot.rotation.y, legs[1].foot.rotation.y, now)
+  }
+
+  function tickGoku(now: number) {
+    if (!gokuAnimating()) return false
+    stepGoku(now)
+    return true
+  }
+
+  function whenGokuReady(callback: () => void) {
+    if (!gokuActive || gokuPlayer || scene.isDisposed) { callback(); return }
+    ensureGoku()
+    gokuReadyCallbacks.push(callback)
   }
 
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
@@ -804,5 +875,5 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   return { pose, walk, swing: (progress: number) => { swingAt = progress }, carry: (on: boolean) => { carries = on }, lobbyExpression, setExpression, setAppearance, awaitModel, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket,
-    setGoku, setGokuForm, setGokuReduced, startGokuTransform, gokuState, goku: () => gokuPlayer }
+    setGokuForm, setGokuReduced, startGokuTransform, startGokuKamehameha, cancelGokuKamehameha, gokuCasting, gokuAnimating, tickGoku, whenGokuReady, gokuState, goku: () => gokuPlayer }
 }

@@ -1,7 +1,7 @@
 import { coral, count, cream, gold, lathe, sheet, tau } from '../../../../circusShapes'
 import { pebble } from '../../../../itemShapes'
 import type { Piece } from '../../../../peopleShapes'
-import type { Hoops } from '../../gameplay/hoops'
+import { wanted, type Hoops } from '../../gameplay/hoops'
 import { ways } from '../../gameplay/seesaw'
 import type { Show } from '../../gameplay/show'
 import { arcBand, patch } from './bands'
@@ -36,10 +36,9 @@ export async function makeHoops(back: Backstage): Promise<ActView> {
     hues: ['#a98bff', '#5fe0d0', '#ff7fa8', '#a98bff', '#ffd45c', '#5fe0d0'],
     /** The hand does it first: it taps each ring as the song shows it, and then the one whose turn it is. */
     points(show) {
-      const { phase, song, done, lit } = show.act as Hoops
-      const ring = phase === 'show' ? lit : phase === 'play' && done < song.length ? song[done] : -1
+      const act = show.act as Hoops, ring = act.phase === 'show' ? act.lit : wanted(act)
       if (ring < 0) return null
-      const [x, y] = ways[ring]
+      const [x, y] = ways[act.place[ring]]
       shown[0] = x * half; shown[1] = middle + y * half
       return shown
     },

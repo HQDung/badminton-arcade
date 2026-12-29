@@ -46,10 +46,22 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearanc
     const athlete = makeAthlete(scene, makeGeometry(scene), root, true)
     root.position.z = -athlete.baseZ
     athlete.racket.setEnabled(false)
+    let selectionIsGoku = look.character === 'goku'
+    let tunRequested = false
     // Without the model the procedural figure also covers the original look.
-    void loadTun(scene, athlete, () => athlete.walk(0, false), onShown).catch(() => {})
+    function requestTun() {
+      if (tunRequested) return
+      tunRequested = true
+      void loadTun(scene, athlete, () => athlete.walk(0, false), () => {
+        if (!selectionIsGoku && !scene.isDisposed) onShown()
+      }).catch(() => {})
+    }
+    if (!selectionIsGoku) requestTun()
     athlete.setAppearance(look)
     athlete.walk(0, false)
+    if (selectionIsGoku) athlete.whenGokuReady(() => {
+      if (selectionIsGoku && !scene.isDisposed) onShown()
+    })
     let reduced = false
     const resize = new ResizeObserver(() => engine.resize())
     resize.observe(canvas)
@@ -57,10 +69,21 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearanc
 
     return {
       appearance(value: Appearance) {
+        const wasGoku = selectionIsGoku
+        selectionIsGoku = value.character === 'goku'
         athlete.setAppearance(value)
         athlete.walk(0, false)
+        if (selectionIsGoku) athlete.whenGokuReady(() => {
+          if (selectionIsGoku && !scene.isDisposed) onShown()
+        })
+        else {
+          requestTun()
+          if (wasGoku && !scene.isDisposed) onShown()
+        }
       },
-      reduceMotion(value: boolean) { reduced = value },
+      gokuForm(form: 'base' | 'gold') { athlete.setGokuForm(form) },
+      kamehameha() { athlete.startGokuKamehameha(performance.now()) },
+      reduceMotion(value: boolean) { reduced = value; athlete.setGokuReduced(value) },
       angle(value: number) { yaw = value; frame() },
       zoom(value: number) { radius = value; frame() },
       dispose() {

@@ -11,17 +11,17 @@
   ],
   "bounds": {
     "min": [
-      -0.29,
-      -4.11101,
-      -0.44
+      -0.38,
+      -4.111012,
+      -0.346099
     ],
     "max": [
       12.355,
-      0.86,
-      0.47
+      0.487,
+      1.094401
     ]
   },
-  "triangles": 5332,
+  "triangles": 2412,
   "cells": [
     "chairFrame",
     "chairWheel",
@@ -82,26 +82,6 @@
       ],
       "metallic": 0,
       "roughness": 0.82
-    },
-    {
-      "name": "neon",
-      "color": [
-        1,
-        1,
-        1
-      ],
-      "metallic": 0,
-      "roughness": 0.4
-    },
-    {
-      "name": "energy",
-      "color": [
-        1,
-        1,
-        1
-      ],
-      "metallic": 0,
-      "roughness": 0.5
     },
     {
       "name": "cream",
@@ -167,7 +147,7 @@
   "anchors": {
     "seatTop": [
       0,
-      0.54,
+      0.487,
       0
     ]
   },

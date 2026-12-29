@@ -2,7 +2,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Show } from '../../gameplay/show'
-import { onWay, wayPoints, type Silks } from '../../gameplay/silks'
+import { onWay, swayAt, wayPoints, type Silks } from '../../gameplay/silks'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
 import type { Light, Stage } from '../stage'
@@ -101,7 +101,7 @@ export function drawSilks(s: SilksScene, show: Show<Silks>, seconds: number) {
   const { act } = show, { who, stage } = s, fallen = show.phase === 'fall', won = show.phase === 'won'
   s.time += seconds
   s.was = show.phase
-  if (act.figure !== s.figure || show.part !== s.part) { s.figure = act.figure; s.part = show.part; layWay(s.ahead, act); layWay(s.trail, act) }
+  if (act.figure !== s.figure || show.part !== s.part || act.mode === 3) { s.figure = act.figure; s.part = show.part; layWay(s.ahead, act); layWay(s.trail, act) }
 
   // --- where they are ---
   onWay(act, fallen && show.at > 1.45 ? 0 : act.gone, spot)
@@ -133,14 +133,15 @@ export function drawSilks(s: SilksScene, show: Show<Silks>, seconds: number) {
 
   // --- the light ---
   const there = !fallen && !won, on = there ? clamp(act.since / 0.25) : fallen ? Math.max(0, 1 - show.at / 0.3) : 0
-  brighten(s.ahead, act, act.gone, act.long, 0.42, 0.58, s.time)
+  brighten(s.ahead, act, act.gone, Math.min(act.long, act.gone + act.sight), 0.42, 0.58, s.time)
   brighten(s.trail, act, act.out, act.gone, 0.8, 0, s.time)
   s.ahead.light.glow(on); s.trail.light.glow(on * 0.85)
   onWay(act, act.long, next)
   s.goal.mesh.position.set(next[0] * half, middle + next[1] * half, 0.12)
   s.goal.mesh.scaling.setAll(1 + 0.16 * Math.sin(s.time * 6))
   s.goal.mesh.rotation.z = s.time * 0.8
-  s.goal.glow(on * 0.95)
+  // In the dark the star is seen only from near by.
+  s.goal.glow(on * 0.95 * clamp((act.gone + act.sight - act.long) / 0.12 + 1))
   // What goes out behind them, the hotter the nearer it is.
   onWay(act, act.out, next)
   const close = clamp(1 - (act.gone - act.out) / 0.5)
@@ -160,9 +161,10 @@ function layWay({ at, light }: Way, act: Silks) {
   const { way } = act
   for (let i = 0; i < wayPoints; i++) {
     const a = Math.max(0, i - 1) * 2, b = Math.min(wayPoints - 1, i + 1) * 2, dx = way[b] - way[a], dy = way[b + 1] - way[a + 1], long = Math.hypot(dx, dy) || 1
+    const aside = swayAt(act, way[i * 2 + 1])
     for (let k = 0; k < 4; k++) {
       const wide = (k === 0 ? 0.17 : k === 1 ? 0.06 : k === 2 ? -0.06 : -0.17), o = (i * 4 + k) * 3
-      at[o] = way[i * 2] * half - dy / long * wide; at[o + 1] = middle + way[i * 2 + 1] * half + dx / long * wide; at[o + 2] = 0
+      at[o] = (way[i * 2] + aside) * half - dy / long * wide; at[o + 1] = middle + way[i * 2 + 1] * half + dx / long * wide; at[o + 2] = 0
     }
   }
   light.mesh.updateVerticesData('position', at)

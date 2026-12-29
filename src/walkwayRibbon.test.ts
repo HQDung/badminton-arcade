@@ -1,3 +1,4 @@
+import { phoViewLayer } from './phoView.hot'
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
@@ -38,6 +39,7 @@ type MeshSnapshot = {
   material: string
   enabled: boolean
   visible: boolean
+  layerMask: number
   pickable: boolean
   receiveShadows: boolean
   vertices: number
@@ -56,6 +58,7 @@ function snapshot(scene: Scene) {
       material: mesh.material?.name ?? '',
       enabled: mesh.isEnabled(),
       visible: mesh.isVisible,
+      layerMask: mesh.layerMask,
       pickable: mesh.isPickable,
       receiveShadows: mesh.receiveShadows,
       vertices: mesh.getTotalVertices(),
@@ -102,7 +105,7 @@ function geometryDifferences(actual: SceneSnapshot, expected: SceneSnapshot) {
   for (let i = 0; i < actual.meshes.length && differences.length < 20; i++) {
     const a = actual.meshes[i]
     const b = expected.meshes[i]
-    for (const key of ['name', 'material', 'enabled', 'visible', 'pickable', 'receiveShadows', 'vertices', 'indexCount'] as const) {
+    for (const key of ['name', 'material', 'enabled', 'visible', 'layerMask', 'pickable', 'receiveShadows', 'vertices', 'indexCount'] as const) {
       if (!Object.is(a[key], b[key])) add(`mesh ${i} ${key}: ${a[key]} !== ${b[key]}`)
     }
     for (let k = 0; k < kinds.length; k++) {
@@ -191,10 +194,15 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
-    expect(batched.meshes).toHaveLength(1325)
-    expect(batched.vertices).toBe(2772467)
-    expect(batched.indices).toBe(11580046)
-    expect(batched.materialCount).toBe(214)
+    // Pin the legacy street layout while still comparing both render paths
+    // for every mesh, including the separate Phở service layer.
+    const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
+    expect({
+      meshes: street.length,
+      vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
+      indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
+      materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
+    }).toEqual({ meshes: 1349, vertices: 2829416, indices: 11688544, materials: 207 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

@@ -145,4 +145,11 @@ const desert = layout({
   water: [span(4, 14, -51, -41)],
 })
 
-export const laterMaps = { 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market, 9: desert } as const
+/** Where the lesson is played: open grass with nothing on it but one straight way, one place to hold and the gate. */
+const practice = layout({
+  ways: [[[0, -75], [0, -60], [0, -46], [0, -32], [0, -22], [0, -17]]],
+  lamps: [['hall', [0, -10.5], [-38, 38, -78, -6]]],
+  things: [],
+})
+
+export const laterMaps = { 0: practice, 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market, 9: desert } as const

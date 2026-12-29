@@ -35,7 +35,7 @@ function halves(mesh, x0) {
   }
   return sides
 }
-const assets = new URL('../../src/assets/', import.meta.url), hash = (file) => createHash('sha256').update(gunzipSync(readFileSync(new URL(file, assets)))).digest('hex')
+const assets = new URL('../../src/assets/', import.meta.url), hash = (file) => { const raw = readFileSync(new URL(file, assets)); return createHash('sha256').update(raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).digest('hex') }
 
 export function build(name, only) {
   const cells = new Map(), all = solids(`fishing/forma/${name}.forma`)
@@ -54,7 +54,7 @@ export function build(name, only) {
       else halves(mesh, (c % 4) * 4 + neck).forEach((half, i) => half.indices.length && surfaces.push({ material: mat.name, cell: c, group: i ? 'body' : 'head', ...half }))
     }
   }
-  pack(`fishing/soft/${name}.glb.gz`, [{ name, surfaces }], materials, 'scripts/soft/fishing.mjs')
+  pack(`fishing/soft/${name}.glb`, [{ name, surfaces }], materials, 'scripts/soft/fishing.mjs')
   if (name !== 'lagoon' || only) return
   // The joints name triangles by number, so the table is written again for this model.
   const table = JSON.parse(readFileSync(new URL('fishing/lagoon.rig.json', assets), 'utf8')), order = [...new Set(surfaces.map((s) => s.material))], count = new Map()
@@ -63,7 +63,7 @@ export function build(name, only) {
     const start = count.get(s.material) ?? 0, end = start + s.indices.length / 3; count.set(s.material, end)
     if (s.group) table.cells[s.cell].groups[s.group].triangles.push({ mesh: 0, primitive: order.indexOf(s.material), material: s.material, ranges: [[start, end]] })
   }
-  table.glbSha256 = hash('fishing/soft/lagoon.glb.gz')
+  table.glbSha256 = hash('fishing/soft/lagoon.glb')
   writeFileSync(new URL('fishing/soft/lagoon.rig.json', assets), JSON.stringify(table) + '\n')
 }
 if (process.argv[1]?.endsWith('fishing.mjs')) for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(budgets)) { const t = Date.now(); build(name); console.log(name, Date.now() - t, 'ms') }

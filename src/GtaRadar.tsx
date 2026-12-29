@@ -13,6 +13,7 @@ import {
   resolveCityGpsRoute,
   playerHeadingDeg,
   projectGrandPrixTrack,
+  projectNextRaceTurn,
   projectRadarEdgeMarker,
   projectRadarPoint,
   projectRacerProgress,
@@ -67,19 +68,19 @@ const radarWorldMarkup = { __html: radarWorld }
 // The other side of the old gate: the garden, the street, the house and its walls.
 const plate = (r: Rect, fill: string) => `<rect x="${r.x0.toFixed(1)}" y="${r.z0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.z1 - r.z0).toFixed(1)}" rx=".4" fill="${fill}"/>`
 const overLine = (way: readonly Point[]) => `<polyline points="${way.map(({ x, z }) => `${x},${z}`).join(' ')}" fill="none" stroke="#7d8784" stroke-width="2.4" stroke-linejoin="round"/>`
-const landSheet = (map: 3 | 4 | 5 | 6 | 7 | 8 | 9, earth: string) => {
+const landSheet = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9, earth: string) => {
   const { water, ways, things, nests } = layouts[map]
   return { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, earth) + water.map((r) => plate(r, '#4f97a6')).join('') + ways.map((w) => [lead(w), ...w]).map(overLine).join('')
     + things.map(({ x, z, half, kind }) => plate({ x0: x - half - 0.4, x1: x + half + 0.4, z0: z - half - 0.4, z1: z + half + 0.4 }, kind === 'grave' ? '#8a8494' : kind === 'rock' ? '#9a9486' : '#2f5f3a')).join('')
     + nests.map(({ x, z }) => plate({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 }, '#6d3f5f')).join('') }
 }
-const overWorldMarkup = { 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + layouts[1].ways.map(overLine).join('')
+const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + layouts[1].ways.map(overLine).join('')
   + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') },
   2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e') }
 
-const radarGround = { 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a' }
+const radarGround = { 0: '#5c8a56', 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a' }
 
 /** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
 function PlacesToHold({ dark, size }: { dark: readonly number[] | undefined; size: number }) {
@@ -355,65 +356,48 @@ export function GtaRaceRadar({
   laps,
   total,
   playerColor,
-  boost,
-  xuCount,
   text,
 }: {
   progress: readonly number[]
   laps: number
   total: number
   playerColor: string
-  boost: boolean
-  xuCount: number
   text: Copy
 }) {
   const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE), [])
   const playerProgress = progress[0] ?? 0
-  const lapPct = Math.round(Math.min(1, Math.max(0, playerProgress)) * 100)
-  const boostPct = boost ? 100 : Math.min(100, xuCount * 10)
   const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
+  const ahead = projectNextRaceTurn(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
 
   return (
-    <div className="gta-radar gta-radar-race" role="img" aria-label={text.gta.trackRadarAria}>
-      <div className="gta-radar-map" aria-hidden="true">
-        <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} width={RADAR_W} height={RADAR_H} className="gta-radar-svg">
-          <rect x="0" y="0" width={RADAR_W} height={RADAR_H} fill="#1c2452" />
-          <g transform={`translate(${TRACK_INSET} ${TRACK_INSET})`}>
-          <polygon points={track.points} fill="none" stroke="#46528c" strokeWidth="7" strokeLinejoin="round" />
-          <polygon points={track.points} fill="none" stroke="#fff" strokeWidth="3.400" strokeLinejoin="round" />
-          <g transform={`translate(${track.start.x.toFixed(1)}, ${track.start.y.toFixed(1)}) rotate(${track.start.angleDeg.toFixed(1)})`}>
-            <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#ffffff" strokeWidth="2.2" />
-          </g>
-          {progress.slice(1, total).map((p, idx) => {
-            const i = idx + 1
-            const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
-            return (
-              <circle
-                key={i}
-                cx={rp.x}
-                cy={rp.y}
-                r="2.7"
-                fill={RACER_PROFILES[i]?.jersey ?? '#e05252'}
-                stroke="#080b10"
-                strokeWidth="0.8"
-              />
-            )
-          })}
-          <g transform={`translate(${playerPose.x.toFixed(1)}, ${playerPose.y.toFixed(1)}) rotate(${playerPose.angleDeg.toFixed(1)})`}>
-            <polygon points="0,-5.5 4,4.2 0,2.2 -4,4.2" fill={playerColor} stroke="#080b10" strokeWidth="1" />
-          </g>
-          </g>
-        </svg>
-        <span className="gta-radar-tag">{text.gta.trackTag}</span>
-      </div>
-      <div className="gta-radar-bars" aria-hidden="true">
-        <span className="gta-bar-track">
-          <span className="gta-bar-fill gta-bar-blue" style={{ width: `${lapPct}%` }} />
-        </span>
-        <span className="gta-bar-track">
-          <span className={`gta-bar-fill ${boost ? 'gta-bar-gold' : 'gta-bar-green'}`} style={{ width: `${boostPct}%` }} />
-        </span>
-      </div>
-    </div>
+    <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} className="race-track-ribbon" role="img" aria-label={text.gta.trackRadarAria}>
+      <g transform={`translate(${TRACK_INSET} ${TRACK_INSET})`}>
+        <polygon points={track.points} fill="none" stroke="#1d2b4a" strokeWidth="7" strokeLinejoin="round" />
+        <polygon points={track.points} fill="none" stroke="#fff" strokeWidth="3.4" strokeLinejoin="round" />
+        <g transform={`translate(${track.start.x.toFixed(1)}, ${track.start.y.toFixed(1)}) rotate(${track.start.angleDeg.toFixed(1)})`}>
+          <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#ffffff" strokeWidth="2.2" />
+        </g>
+        {progress.slice(1, total).map((p, idx) => {
+          const i = idx + 1
+          const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
+          return (
+            <circle
+              key={i}
+              cx={rp.x}
+              cy={rp.y}
+              r="2.7"
+              fill={RACER_PROFILES[i]?.jersey ?? '#e05252'}
+              stroke="#080b10"
+              strokeWidth="0.8"
+            />
+          )
+        })}
+        <circle cx={playerPose.x} cy={playerPose.y} r="4" fill={playerColor} stroke="#1d2b4a" />
+        {ahead && (
+          <path d="M-3 2 0 -3 3 2" fill="none" stroke="#ffd45c" strokeWidth="2" strokeLinecap="round"
+            transform={`translate(${ahead.x}, ${ahead.y}) rotate(${ahead.angleDeg})`} />
+        )}
+      </g>
+    </svg>
   )
 }

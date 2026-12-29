@@ -1,25 +1,34 @@
-// Frame path for Goku in gameplay and for the short transform clip. All
-// scratch vectors, quaternions, the pose buffer and rest directions live at
-// module scope; every exported function writes in place without allocating.
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+// Frame path for Goku in gameplay and for the short transform and Kamehameha
+// clips. All scratch vectors, quaternions, the pose buffer and rest directions
+// live at module scope; every exported function writes in place without allocating.
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import type { GokuPlayer } from './gokuPlayer'
+import type { GokuKamehamehaEffect, GokuPlayer } from './gokuPlayer'
+
+import { hideKamehamehaBeam, stepKamehamehaBeam } from './kamehamehaBeam.hot'
 import {
-  GOKU_TOTAL, GOKU_TRANSFORM, POSE_COUNT, P_AURA, P_PELVIS_Y, P_PELVIS_Z,
-  P_TORSO_X, P_HEAD_X, P_ARM_LX, P_ARM_LZ, P_FOREARM_L, P_ARM_RX, P_ARM_RZ, P_FOREARM_R,
+  GOKU_KAMEHAMEHA, GOKU_KAME_BEAM_OFFSET_Z, GOKU_KAME_BEAM_SCALE_Z, GOKU_KAME_CHARGE_END,
+  GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET, GOKU_KAME_TOTAL, GOKU_TOTAL, GOKU_TRANSFORM, POSE_COUNT,
+  P_AURA, P_PELVIS_Y, P_PELVIS_Z, P_TORSO_X, P_TORSO_Y, P_HEAD_X,
+  P_ARM_LX, P_ARM_LY, P_ARM_LZ, P_FOREARM_L, P_ARM_RX, P_ARM_RY, P_ARM_RZ, P_FOREARM_R,
   P_THIGH_L, P_SHIN_L, P_BOOT_L, P_THIGH_R, P_SHIN_R, P_BOOT_R, P_GOLD,
+  P_ORB, P_BEAM, P_HAND_LX, P_HAND_LY, P_HAND_LZ, P_HAND_RX, P_HAND_RY, P_HAND_RZ,
   gokuPoseInto,
 } from './gokuPose'
 import { baseZ as pitchBaseZ, readyHipHeight } from './games/badminton/gameplay/stroke'
 
+const GOKU_KAME_BEAM_MAX_LOCAL = GOKU_KAME_MAX_METERS / GOKU_KAME_BEAM_SCALE_Z
 const pose = new Float64Array(POSE_COUNT)
 const UP = new Vector3(0, 1, 0)
 const HALF_TURN = Quaternion.RotationAxis(UP, Math.PI)
 const IDENTITY = Quaternion.Identity()
 
+const UP_REST_L = new Vector3(0.116, -0.243, 0.014).normalize()
+const FORE_REST_L = new Vector3(0.028, -0.197, 0.125).normalize()
 const UP_REST_R = new Vector3(-0.116, -0.243, 0.014).normalize()
 const FORE_REST_R = new Vector3(-0.028, -0.197, 0.125).normalize()
 const UP_LEN = Math.hypot(0.116, 0.243, 0.014)
+const FOREARM_LEN = Math.hypot(0.028, 0.197, 0.125)
 
 const THIGH_REST_L = new Vector3(0.083, -0.327, 0.045).normalize()
 const SHIN_REST_L = new Vector3(0.035, -0.355, -0.045).normalize()
@@ -39,6 +48,12 @@ const vBend = new Vector3()
 const vA = new Vector3()
 const vB = new Vector3()
 const vC = new Vector3()
+const vHandL = new Vector3()
+const vHandR = new Vector3()
+const vTorsoPivot = new Vector3()
+const vShoulderL = new Vector3()
+const vShoulderR = new Vector3()
+const invRoot = new Matrix()
 
 const qAthlete = Quaternion.Identity()
 const qTorso = Quaternion.Identity()
@@ -54,8 +69,7 @@ function setJointPose(node: TransformNode, x: number, y: number, z: number) {
   Quaternion.RotationYawPitchRollToRef(y, x, z, node.rotationQuaternion!)
 }
 
-function applyTransformPose(goku: GokuPlayer, elapsed: number) {
-  gokuPoseInto(GOKU_TRANSFORM, elapsed, goku.reduced, pose)
+function applySkeletalPose(goku: GokuPlayer) {
   const joints = goku.joints
   const gold = pose[P_GOLD] === 1
   if (gold !== goku.shownGold) {
@@ -64,11 +78,11 @@ function applyTransformPose(goku: GokuPlayer, elapsed: number) {
     goku.model.select(gold ? 'gold' : 'base')
   }
   joints.pelvis.position.set(0, 0.88 + pose[P_PELVIS_Y], pose[P_PELVIS_Z])
-  setJointPose(joints.torso, pose[P_TORSO_X], 0, 0)
+  setJointPose(joints.torso, pose[P_TORSO_X], pose[P_TORSO_Y], 0)
   setJointPose(joints.head, pose[P_HEAD_X], 0, 0)
-  setJointPose(joints.armL, pose[P_ARM_LX], 0, pose[P_ARM_LZ])
+  setJointPose(joints.armL, pose[P_ARM_LX], pose[P_ARM_LY], pose[P_ARM_LZ])
   setJointPose(joints.forearmL, pose[P_FOREARM_L], 0, 0)
-  setJointPose(joints.armR, pose[P_ARM_RX], 0, pose[P_ARM_RZ])
+  setJointPose(joints.armR, pose[P_ARM_RX], pose[P_ARM_RY], pose[P_ARM_RZ])
   setJointPose(joints.forearmR, pose[P_FOREARM_R], 0, 0)
   setJointPose(joints.thighL, pose[P_THIGH_L], 0, 0)
   setJointPose(joints.shinL, pose[P_SHIN_L], 0, 0)
@@ -76,6 +90,98 @@ function applyTransformPose(goku: GokuPlayer, elapsed: number) {
   setJointPose(joints.thighR, pose[P_THIGH_R], 0, 0)
   setJointPose(joints.shinR, pose[P_SHIN_R], 0, 0)
   setJointPose(joints.bootR, pose[P_BOOT_R], 0, 0)
+}
+
+function hideKamehamehaEffect(effect: GokuKamehamehaEffect) {
+  if (effect.root.isEnabled()) effect.root.setEnabled(false)
+  if (effect.orb.isEnabled()) effect.orb.setEnabled(false)
+  if (effect.orbCore.isEnabled()) effect.orbCore.setEnabled(false)
+  const orbFresnel = effect.orbMaterial.opacityFresnelParameters
+  if (orbFresnel) orbFresnel.rightColor.set(0, 0, 0)
+  const coreFresnel = effect.coreMaterial.opacityFresnelParameters
+  if (coreFresnel) coreFresnel.rightColor.set(0, 0, 0)
+  hideKamehamehaBeam(effect.beam)
+}
+
+function updateKamehamehaEffect(goku: GokuPlayer, elapsed: number) {
+  const effect = goku.effect
+  const orb = pose[P_ORB]
+  const beam = pose[P_BEAM]
+  const inFireWindow = elapsed >= GOKU_KAME_CHARGE_END && elapsed < GOKU_KAME_TOTAL
+  const active = orb > 0.001 || beam > 0.001 || inFireWindow
+  if (!active) {
+    hideKamehamehaEffect(effect)
+    return
+  }
+  if (!effect.root.isEnabled()) effect.root.setEnabled(true)
+  goku.root.computeWorldMatrix(true)
+  goku.root.getWorldMatrix().invertToRef(invRoot)
+  goku.joints.handL.computeWorldMatrix(true).getTranslationToRef(vHandL)
+  goku.joints.handR.computeWorldMatrix(true).getTranslationToRef(vHandR)
+  Vector3.TransformCoordinatesToRef(vHandL, invRoot, vHandL)
+  Vector3.TransformCoordinatesToRef(vHandR, invRoot, vHandR)
+  vHandL.addInPlace(vHandR).scaleInPlace(0.5)
+  effect.root.position.copyFrom(vHandL)
+
+  const pulse = goku.reduced ? 0 : Math.sin(elapsed * 26) * 0.06
+  const beamElapsed = elapsed - GOKU_KAME_CHARGE_END
+  const orbFade = inFireWindow ? (beamElapsed >= 0.16 ? 0 : 1 - beamElapsed / 0.16) : 1
+  const wallFromTorso = goku.kamehamehaHitObstacle ? goku.kamehamehaStopMeters + GOKU_KAME_START_OFFSET : GOKU_KAME_MAX_METERS + GOKU_KAME_START_OFFSET
+  const wallFromHands = wallFromTorso - vHandL.z
+  const orbAmount = orb * orbFade
+  const orbVisible = orbAmount > 0.001 && (!goku.kamehamehaHitObstacle || wallFromHands > 0.02)
+  if (effect.orb.isEnabled() !== orbVisible) effect.orb.setEnabled(orbVisible)
+  if (effect.orbCore.isEnabled() !== orbVisible) effect.orbCore.setEnabled(orbVisible)
+  if (orbVisible) {
+    const scale = 0.45 + orbAmount * 1.45 + pulse
+    const core = 0.30 + orbAmount * 0.68 + pulse * 0.5
+    const orbZ = goku.kamehamehaHitObstacle && scale * 0.12 > wallFromHands ? wallFromHands / 0.12 : scale
+    const coreZ = goku.kamehamehaHitObstacle && core * 0.07 > wallFromHands ? wallFromHands / 0.07 : core
+    effect.orb.position.set(0, 0, 0)
+    effect.orbCore.position.set(0, 0, 0)
+    effect.orb.scaling.set(scale, scale, orbZ > 0.01 ? orbZ : 0.01)
+    effect.orbCore.scaling.set(core, core, coreZ > 0.01 ? coreZ : 0.01)
+    const orbAlpha = orbAmount * 0.78
+    const coreAlpha = orbAmount * 0.96
+    const orbFresnel = effect.orbMaterial.opacityFresnelParameters
+    if (orbFresnel) orbFresnel.rightColor.set(orbAlpha, orbAlpha, orbAlpha)
+    else effect.orbMaterial.alpha = orbAlpha
+    const coreFresnel = effect.coreMaterial.opacityFresnelParameters
+    if (coreFresnel) coreFresnel.rightColor.set(coreAlpha, coreAlpha, coreAlpha)
+    else effect.coreMaterial.alpha = coreAlpha
+  } else {
+    const orbFresnel = effect.orbMaterial.opacityFresnelParameters
+    if (orbFresnel) orbFresnel.rightColor.set(0, 0, 0)
+    const coreFresnel = effect.coreMaterial.opacityFresnelParameters
+    if (coreFresnel) coreFresnel.rightColor.set(0, 0, 0)
+  }
+
+  if (inFireWindow) {
+    const beamDuration = GOKU_KAME_TOTAL - GOKU_KAME_CHARGE_END
+    if (goku.kamehamehaHitObstacle) {
+      if (wallFromHands <= 0.04) {
+        if (effect.beam.root.position.z !== GOKU_KAME_BEAM_OFFSET_Z) effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+        hideKamehamehaBeam(effect.beam)
+      } else {
+        const beamOffset = wallFromHands >= GOKU_KAME_BEAM_OFFSET_Z ? GOKU_KAME_BEAM_OFFSET_Z : 0
+        if (effect.beam.root.position.z !== beamOffset) effect.beam.root.position.z = beamOffset
+        const stopLocal = (wallFromHands - beamOffset) / GOKU_KAME_BEAM_SCALE_Z
+        stepKamehamehaBeam(effect.beam, beamElapsed, beamDuration, goku.reduced, GOKU_KAME_BEAM_MAX_LOCAL, stopLocal)
+      }
+    } else {
+      if (effect.beam.root.position.z !== GOKU_KAME_BEAM_OFFSET_Z) effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+      stepKamehamehaBeam(effect.beam, beamElapsed, beamDuration, goku.reduced, GOKU_KAME_BEAM_MAX_LOCAL, GOKU_KAME_BEAM_MAX_LOCAL)
+    }
+  } else {
+    if (effect.beam.root.position.z !== GOKU_KAME_BEAM_OFFSET_Z) effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+    hideKamehamehaBeam(effect.beam)
+  }
+}
+
+function applyTransformPose(goku: GokuPlayer, elapsed: number) {
+  gokuPoseInto(GOKU_TRANSFORM, elapsed, goku.reduced, pose)
+  applySkeletalPose(goku)
+  hideKamehamehaEffect(goku.effect)
   const strength = pose[P_AURA]
   const aura = goku.aura
   const active = strength > 0.001
@@ -88,6 +194,67 @@ function applyTransformPose(goku: GokuPlayer, elapsed: number) {
     aura.root.scaling.y = 0.78 + strength * 0.22 + flicker * 0.35
     aura.root.scaling.z = 0.82 + strength * 0.18 + flicker * 0.15
   }
+}
+
+function solveArmReach(qTorsoLocal: Quaternion, shoulderX: number, shoulderY: number, shoulderZ: number,
+  targetX: number, targetY: number, targetZ: number, bendX: number, bendY: number, bendZ: number,
+  armJoint: TransformNode, foreJoint: TransformNode, restUpper: Vector3, restFore: Vector3) {
+  vDir.set(targetX - shoulderX, targetY - shoulderY, targetZ - shoulderZ)
+  let length = vDir.length()
+  const min = Math.abs(UP_LEN - FOREARM_LEN) + 0.002
+  const max = UP_LEN + FOREARM_LEN - 0.002
+  if (length > max) length = max
+  if (length < min) length = min
+  if (vDir.lengthSquared() < 1e-8) vDir.set(0, -1, 0)
+  else vDir.normalize()
+  const along = (UP_LEN * UP_LEN - FOREARM_LEN * FOREARM_LEN + length * length) / (2 * length)
+  const heightSq = UP_LEN * UP_LEN - along * along
+  const height = heightSq > 0 ? Math.sqrt(heightSq) : 0
+  vBend.set(bendX, bendY, bendZ)
+  const dot = Vector3.Dot(vBend, vDir)
+  vBend.x -= vDir.x * dot
+  vBend.y -= vDir.y * dot
+  vBend.z -= vDir.z * dot
+  if (vBend.lengthSquared() < 1e-5) vBend.set(0, -1, 0)
+  vBend.normalize()
+  vA.set(shoulderX + vDir.x * along + vBend.x * height,
+    shoulderY + vDir.y * along + vBend.y * height,
+    shoulderZ + vDir.z * along + vBend.z * height)
+  vC.set(shoulderX + vDir.x * length, shoulderY + vDir.y * length, shoulderZ + vDir.z * length)
+  vElbowTarget.copyFrom(vA)
+  vElbowTarget.x -= shoulderX
+  vElbowTarget.y -= shoulderY
+  vElbowTarget.z -= shoulderZ
+  vElbowTarget.normalize()
+  Quaternion.InverseToRef(qTorsoLocal, qInv)
+  vB.copyFrom(vElbowTarget).applyRotationQuaternionInPlace(qInv).normalize()
+  Quaternion.FromUnitVectorsToRef(restUpper, vB, qArm)
+  armJoint.rotationQuaternion!.copyFrom(qArm)
+  vDir.copyFrom(vC).subtractInPlace(vA)
+  if (vDir.lengthSquared() < 1e-8) vDir.set(0, -1, 0)
+  else vDir.normalize()
+  qTorsoLocal.multiplyToRef(qArm, qParent)
+  Quaternion.InverseToRef(qParent, qInv2)
+  vB.copyFrom(vDir).applyRotationQuaternionInPlace(qInv2).normalize()
+  Quaternion.FromUnitVectorsToRef(restFore, vB, qFore)
+  foreJoint.rotationQuaternion!.copyFrom(qFore)
+}
+
+function applyKamehamehaPose(goku: GokuPlayer, elapsed: number) {
+  gokuPoseInto(GOKU_KAMEHAMEHA, elapsed, goku.reduced, pose, goku.gold ? 1 : 0)
+  applySkeletalPose(goku)
+  Quaternion.RotationYawPitchRollToRef(pose[P_TORSO_Y], pose[P_TORSO_X], 0, qTorso)
+  vTorsoPivot.set(0, 0.88 + pose[P_PELVIS_Y] + 0.11, pose[P_PELVIS_Z])
+  vShoulderL.set(0.288, 0.36, 0).applyRotationQuaternionInPlace(qTorso).addInPlace(vTorsoPivot)
+  vShoulderR.set(-0.288, 0.36, 0).applyRotationQuaternionInPlace(qTorso).addInPlace(vTorsoPivot)
+  solveArmReach(qTorso, vShoulderL.x, vShoulderL.y, vShoulderL.z,
+    pose[P_HAND_LX], pose[P_HAND_LY], pose[P_HAND_LZ], 0.5, -0.85, -0.2,
+    goku.joints.armL, goku.joints.forearmL, UP_REST_L, FORE_REST_L)
+  solveArmReach(qTorso, vShoulderR.x, vShoulderR.y, vShoulderR.z,
+    pose[P_HAND_RX], pose[P_HAND_RY], pose[P_HAND_RZ], -0.5, -0.85, -0.2,
+    goku.joints.armR, goku.joints.forearmR, UP_REST_R, FORE_REST_R)
+  if (goku.aura.root.isEnabled()) goku.aura.root.setEnabled(false)
+  updateKamehamehaEffect(goku, elapsed)
 }
 
 function solveArm(qTorsoLocal: Quaternion, shoulderX: number, shoulderY: number, shoulderZ: number,
@@ -173,11 +340,24 @@ export function stepGokuPlayer(goku: GokuPlayer,
     goku.shownGold = true
     goku.model.select('gold')
   }
+  if (goku.kamehamehaStartedAt >= 0) {
+    const elapsed = (now - goku.kamehamehaStartedAt) / 1000
+    if (elapsed < GOKU_KAME_TOTAL) {
+      applyKamehamehaPose(goku, elapsed)
+      return
+    }
+    goku.kamehamehaStartedAt = -1
+    goku.kamehamehaStopMeters = GOKU_KAME_MAX_METERS
+    goku.kamehamehaHitObstacle = false
+    goku.effect.beam.root.position.z = GOKU_KAME_BEAM_OFFSET_Z
+    hideKamehamehaEffect(goku.effect)
+  }
   if (goku.shownGold !== goku.gold) {
     goku.shownGold = goku.gold
     goku.model.select(goku.gold ? 'gold' : 'base')
   }
   if (goku.aura.root.isEnabled()) goku.aura.root.setEnabled(false)
+  hideKamehamehaEffect(goku.effect)
 
   const joints = goku.joints
   vPelvis.set(-pelvis.x, 0.84 + (pelvis.y - readyHipHeight), pitchBaseZ - pelvis.z)

@@ -499,6 +499,24 @@ export function raceFov(walkFov: number, kick = 0): number {
   return Math.min(raceFovMax, capped + extra)
 }
 
+// Allow extra room around the chair in narrow portrait and short landscape
+// views. The wide framing also leaves room for rivals close behind the player.
+export function raceChaseBack(aspect: number): number {
+  const portrait = Math.min(1.32, Math.max(1, 0.64 / aspect))
+  const wide = 1 + 0.40 * wideRaceFraming(aspect)
+  return raceCamBack * Math.max(portrait, wide)
+}
+
+function wideRaceFraming(aspect: number): number {
+  return Math.max(0, Math.min(1, (aspect - 1.6) / 0.56))
+}
+
+// Aim lower in short landscape frames so a close rival behind the chair
+// stays in view while the road ahead still occupies the top of the frame.
+export function raceChaseLookDrop(aspect: number): number {
+  return 2.2 * wideRaceFraming(aspect)
+}
+
 // Race-camera height at arc distance s: normally chairY + height, but never
 // below the highest deck point between the camera (dist behind the chair)
 // and the chair, plus clearance. Without this, cresting a rise on the
@@ -851,4 +869,10 @@ export function rollAt(s: number): number {
     : t > 1 - ease ? 1 - rate * (1 - t) * (1 - t) / (2 * ease)
       : rate * (t - ease / 2)
   return Math.PI * 2 * turned
+}
+
+export function raceCameraEase(elapsedMs: number, durationMs: number, reduced: boolean) {
+  if (reduced || durationMs <= 0) return 1
+  const t = Math.max(0, Math.min(1, elapsedMs / durationMs))
+  return t * t * (3 - 2 * t)
 }

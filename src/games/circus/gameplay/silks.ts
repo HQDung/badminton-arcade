@@ -1,10 +1,14 @@
 // The silks: a way of light hangs in the air, and the finger draws the artist along it before it
 // goes out behind them. One light, one bulb; the last one is only the longest.
-import type { Act, Part } from './show'
+// Level 2: only the next stretch of it is lit, and the rest comes out of the dark as one goes.
+// Level 3: the whole way sways like the silks themselves, and the finger sways along.
+import type { Act, Level, Part } from './show'
 
 export type Silks = Act & {
   clock: number
   part: Part
+  mode: Level
+  /** How far ahead the light is seen. */ sight: number
   /** Which light this is, from 0: as many as there are bulbs. */ figure: number
   /** Its length, how far they have come and how far it has gone out, all in the measure of the picture: 1 is from its middle to its edge. */
   long: number
@@ -35,20 +39,24 @@ const figures: readonly Figure[] = [
   { to: [0, -0.86], wave: [0.62, 5] },
 ]
 
+/** Level 3: how far the way has swung aside at this height; it hangs from the roof, so it swings most at the bottom. */
+export const swayAt = (act: Silks, y: number): number => act.mode === 3 ? 0.26 * (0.35 + 0.65 * (0.9 - y) / 1.8) * Math.sin(act.clock * (act.part === 'learn' ? 1.1 : 1.5)) : 0
+
 /** Where the light is this far from its beginning. */
 export function onWay(act: Silks, far: number, out: [number, number]) {
   const at = Math.max(0, Math.min(1, far / act.long)) * (wayPoints - 1), i = Math.min(wayPoints - 2, Math.floor(at)), t = at - i
-  out[0] = act.way[i * 2] + (act.way[i * 2 + 2] - act.way[i * 2]) * t
-  out[1] = act.way[i * 2 + 1] + (act.way[i * 2 + 3] - act.way[i * 2 + 1]) * t
+  const y = act.way[i * 2 + 1] + (act.way[i * 2 + 3] - act.way[i * 2 + 1]) * t
+  out[0] = swayAt(act, y) + act.way[i * 2] + (act.way[i * 2 + 2] - act.way[i * 2]) * t
+  out[1] = y
 }
 
 export function createSilks(seed = 1): Silks {
   const side = seed % 2 ? 1 : -1, spot: [number, number] = [0, 0]
   let ease = 1, down = false, touched = false, fx = 0, fy = 0, kx = 0, ky = 0, scared = false
   const act: Silks = {
-    clock: 0, part: 'learn', figure: 0, long: 1, gone: 0, out: 0, way: new Float32Array(wayPoints * 2), since: 0, held: false, lost: null,
-    begin(part, easier, lit) {
-      Object.assign(act, { clock: 0, part, lost: null })
+    clock: 0, part: 'learn', mode: 1, sight: 99, figure: 0, long: 1, gone: 0, out: 0, way: new Float32Array(wayPoints * 2), since: 0, held: false, lost: null,
+    begin(part, easier, lit, level = 1) {
+      Object.assign(act, { clock: 0, part, mode: level, sight: level === 2 ? 0.62 : 99, lost: null })
       ease = easier
       draw(lit)
     },

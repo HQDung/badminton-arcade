@@ -40,6 +40,32 @@ it('trims names, normalizes accents and counts Unicode characters', () => {
   expect(isValidPlayerName('A\nB')).toBe(false)
 })
 
+it('carries optional Goku presence and drops malformed values', () => {
+  const pose = { x: 1, z: 2, yaw: 0, moving: false, action: 'idle' as const }
+  const goku = { form: 'gold' as const, transformSeq: 3, kamehamehaSeq: 7 }
+  const state = { type: 'club_state' as const, ...pose }
+  expect(parseClubClientMessage(JSON.stringify({ ...state, goku }))).toEqual({ ...state, goku })
+  expect(parseClubServerMessage(JSON.stringify({ type: 'club_player_state', playerId: 'p', ...pose, goku })))
+    .toMatchObject({ goku })
+  expect(parseClubServerMessage(JSON.stringify({
+    type: 'club_player_joined', player: { playerId: 'p', name: 'Player', ...pose, goku },
+  }))).toMatchObject({ player: { goku } })
+  expect(parseClubServerMessage(JSON.stringify({
+    type: 'club_joined', selfId: 'p', reconnectToken: 't', players: [{ playerId: 'p', name: 'Player', ...pose, goku }],
+  }))).toMatchObject({ players: [{ goku }] })
+  for (const bad of [
+    { ...goku, form: 'ultra' }, { ...goku, transformSeq: -1 }, { ...goku, kamehamehaSeq: 1.5 },
+    { ...goku, transformSeq: '2' }, { ...goku, kamehamehaSeq: 1e20 }, null, 42,
+  ]) {
+    expect(parseClubClientMessage(JSON.stringify({ ...state, goku: bad }))).toEqual({ ...state, action: 'idle' })
+  }
+  // Older clients omit the field and remain valid both ways.
+  expect(parseClubClientMessage(JSON.stringify(state))).toEqual({ ...state, action: 'idle' })
+  expect(parseClubServerMessage(JSON.stringify({
+    type: 'club_player_joined', player: { playerId: 'p', name: 'Player', ...pose },
+  }))).not.toHaveProperty('player.goku')
+})
+
 it('rejects malformed snapshots, pose values and actions and drops spoofed identity', () => {
   const state = { type: 'club_state', x: 2, z: 3, yaw: 0, moving: true }
   expect(parseClubClientMessage(JSON.stringify({ ...state, playerId: 'other' }))).toEqual({ ...state, action: 'idle' })
