@@ -1,3 +1,5 @@
+import { RaceRoomEngine } from '../server/raceRoom.ts'
+import { raceRoomPath } from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
 import { ParkSocial } from '../server/park/social.ts'
 import { parkPersistence } from '../server/park/persistence.ts'
 import { handleArcadeCloud } from './arcadeCloud.ts'
@@ -50,8 +52,13 @@ function wrapCfSocket(ws: CfWebSocket): PvpSocket {
 export class PvpLobbyDO {
   private readonly engine = new PvpRoomEngine()
   private readonly parkEngine: ClubRoomEngine | undefined
+  private readonly raceEngine: RaceRoomEngine
   constructor(_state?: unknown, env?: WorkerEnv) {
-    if (env?.FISHING_DB) this.parkEngine = new ClubRoomEngine(new ParkSocial(parkPersistence(env.FISHING_DB), () => this.engine.reserveParkMatch()))
+    const storage = env?.FISHING_DB ? parkPersistence(env.FISHING_DB) : undefined
+    this.raceEngine = new RaceRoomEngine(storage)
+    if (storage) this.parkEngine = new ClubRoomEngine(new ParkSocial(storage, {
+      badminton: () => this.engine.reserveParkMatch(), race: profiles => this.raceEngine.reserveParkMatch(profiles),
+    }, (code, host, guest) => this.raceEngine.canInvite(code, host, guest)))
   }
   private readonly casiloEngine = new CasiloRoomEngine()
 
@@ -78,7 +85,7 @@ export class PvpLobbyDO {
     server.accept()
 
     const wrapped = wrapCfSocket(server)
-    const rooms = url.pathname === '/ws/park' ? this.parkEngine! : url.pathname === '/ws/casilo' ? this.casiloEngine : this.engine
+    const rooms = url.pathname === '/ws/park' ? this.parkEngine! : url.pathname === '/ws/casilo' ? this.casiloEngine : url.pathname === raceRoomPath ? this.raceEngine : this.engine
 
     server.addEventListener('message', (event) => {
       const text = typeof event.data === 'string' ? event.data : String(event.data)
@@ -117,7 +124,7 @@ export default {
       return handleFishingCloudRequest(request, env)
     }
 
-    if (url.pathname === '/ws' || url.pathname === '/ws/park' || url.pathname === '/ws/casilo') {
+    if (url.pathname === '/ws' || url.pathname === '/ws/park' || url.pathname === '/ws/casilo' || url.pathname === raceRoomPath) {
       const upgrade = request.headers.get('Upgrade')
       if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
         return new Response('Expected WebSocket upgrade', { status: 426 })

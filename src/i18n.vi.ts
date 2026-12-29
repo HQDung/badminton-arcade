@@ -6,24 +6,6 @@ import { catchPopupVi, endlessVi } from './games/sunset-catch/i18n/fishingShared
 
 export const vi: Copy = {
   catchPopup: catchPopupVi,
-  concertCheers: [
-    'Anh ơi nhìn em!',
-    'Hát nữa đi!',
-    'Tụi em yêu anh!',
-    'Cháy quá anh ơi!',
-    'Quẩy lên nào!',
-    'Bật lightstick lên!',
-    'Jack 5 củ mãi đỉnh!',
-    'Mưa khoai tây kìa!!',
-    'Nhìn băng rôn nè!',
-    'Thêm một bài nữa!',
-    'Tăng bass lên anh!',
-    'Điệp khúc đỉnh quá!',
-    'Cười vào cam nè!',
-    'Khản cổ rồi anh ơi!',
-    'Tuấn Tour số 1!',
-    'Hát lại đoạn vừa rồi!',
-  ],
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   chunk: {
@@ -396,7 +378,6 @@ export const vi: Copy = {
     close: 'Đóng menu',
     onlineNote: 'Trận trực tuyến vẫn tiếp tục khi menu này đang mở.',
     characterStudio: 'Studio nhân vật',
-    gokuCharacter: 'Chơi Goku',
     customize: 'Tùy chỉnh',
     movement: 'Điều khiển',
     swipe: 'Vuốt',
@@ -429,17 +410,19 @@ export const vi: Copy = {
     glb: 'GLB', fallback: 'Bản dự phòng · lỗi GLB', approved: 'Đã duyệt R1',
     controlsAria: 'Điều khiển hoạt cảnh', transform: 'Biến hình', transforming: 'Đang biến hình…', play: 'Phát', pause: 'Tạm dừng',
     replay: 'Phát lại', resetPose: 'Đặt lại', reduced: 'Giảm chuyển động',
+    kamehameha: 'Kamehameha', casting: 'Đang phát Kamehameha…',
   },
 
   parkOnline: {
     title: 'Công viên', play: 'Chơi cầu lông', dismiss: 'Bỏ qua lời mời',
+    inviteRace: 'Mời đua xe', raceInvitation: 'Lời mời đua xe', playRace: 'Vào phòng đua',
     presence: { offline: 'Offline · Bật Online', connecting: 'Đang kết nối…', online: 'Online', error: 'Offline · Lỗi kết nối' },
     retry: 'Thử lại', players: (count: number, max: number) => `${count}/${max} người trong công viên`,
     disclosure: 'Khi bật Online, người cùng công viên sẽ thấy tên, diện mạo và di chuyển của bạn.',
     meet: 'Ưu tiên công viên có bạn bè cho phép gặp',
     actions: { wave: 'Vẫy tay', friend: 'Gửi lời mời kết bạn', accept: 'Đồng ý kết bạn', decline: 'Từ chối kết bạn', cancel: 'Rút lời mời kết bạn', unfriend: 'Hủy kết bạn',
       block: 'Chặn', report: 'Báo cáo', invite: 'Rủ chơi cầu lông' },
-    events: { wave: 'Vẫy tay', friend: 'Lời mời kết bạn', accept: 'Đã đồng ý kết bạn', decline: 'Đã từ chối kết bạn', cancel: 'Đã rút lời mời kết bạn', unfriend: 'Đã hủy kết bạn', withdrawn: 'Đã đóng lời mời',
+    events: { accepted: 'Đã đồng ý lời mời', wave: 'Vẫy tay', friend: 'Lời mời kết bạn', accept: 'Đã đồng ý kết bạn', decline: 'Đã từ chối kết bạn', cancel: 'Đã rút lời mời kết bạn', unfriend: 'Đã hủy kết bạn', withdrawn: 'Đã đóng lời mời',
       block: 'Đã chặn', report: 'Đã lưu báo cáo', invite: 'Lời mời chơi cầu lông', declined: 'Đã từ chối lời mời',
       expired: 'Lời mời hết hạn', busy: 'Người chơi đang bận. Hãy thử lại sau.', failed: 'Không kết nối được. Hãy về công viên và thử lại.' },
   },
@@ -483,6 +466,7 @@ export const vi: Copy = {
     dressColor: 'Màu váy', dressNote: 'Váy sẽ tạm che áo và quần đã chọn.',
     eyewear: 'Kính', headwear: 'Đồ đội đầu', hairAccessories: 'Phụ kiện tóc', carry: 'Mang theo', backpack: 'Ba lô',
     costume: 'Bộ đồ diễn', noCostume: 'Không mặc',
+    samples: 'Nhân vật', sampleClub: 'Nhân vật câu lạc bộ', sampleGoku: 'Goku', sampleBack: 'Dùng nhân vật câu lạc bộ', gokuForm: 'Dạng',
     randomize: 'Ngẫu nhiên', reset: 'Đặt lại', cancel: 'Hủy', save: 'Lưu ngoại hình',
   },
 
@@ -973,6 +957,18 @@ export const vi: Copy = {
     close: 'Chào các cụ, hẹn gặp lại',
   },
 
+  raceOnline: {
+    waitingForInvite: 'Đang chờ người được mời vào phòng…',
+    reward: (xu: number) => `Tiền thưởng · ${xu} xu`,
+    inviteFriend: (name: string) => `Mời ${name}`, inviteSent: 'Đã gửi lời mời đua.',
+    title: 'Đua nhiều người', code: 'Mã phòng sáu ký tự', create: 'Tạo phòng', join: 'Vào phòng', leave: 'Rời phòng',
+    room: (code: string) => `Phòng đua ${code}`, players: (count: number, max: number) => `${count}/${max} người chơi`,
+    starts: (seconds: number) => `Bắt đầu sau ${seconds} giây`, seat: (n: number) => `Tay đua ${n}`, you: 'Bạn', bot: 'Máy',
+    ready: 'Sẵn sàng', unready: 'Hủy sẵn sàng', waiting: 'Đang chờ', disconnected: 'Mất kết nối', results: 'Kết quả đua',
+    position: (rank: number, total: number) => `Hạng ${rank}/${total}`,
+    errors: { unavailable: 'Không kết nối được với phòng đua.', invalid: 'Yêu cầu phòng đua không hợp lệ.',
+      unauthorized: 'Hồ sơ này không thể vào phòng.', full: 'Phòng đua đã đầy.', in_progress: 'Cuộc đua đã bắt đầu.' },
+  },
   race: {
     aria: 'Kết quả đường đua xe lăn Bình Minh',
     kicker: 'Đường đua xe lăn Bình Minh',

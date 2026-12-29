@@ -11,11 +11,9 @@ const gainFadeSeconds = 0.06
 const muteFadeSeconds = 0.02
 const gainUpdateMs = 100
 
-type Listener = () => void
-
 type EventSourceLike = {
-  addEventListener(type: string, listener: Listener): void
-  removeEventListener(type: string, listener: Listener): void
+  addEventListener(type: string, listener: (event: Event) => void, capture?: boolean): void
+  removeEventListener(type: string, listener: (event: Event) => void, capture?: boolean): void
 }
 
 type VisibilitySourceLike = EventSourceLike & { visibilityState?: string }
@@ -77,6 +75,7 @@ export function createConcertAudio(options: ConcertAudioOptions): ConcertAudioHa
   let playing = false
   let armed = false
   let disposed = false
+  let playAttempt = 0
   let interval: number | undefined
   let restoreSession: (() => void) | undefined
 
@@ -153,62 +152,57 @@ export function createConcertAudio(options: ConcertAudioOptions): ConcertAudioHa
 
   const unlockEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const
 
-  function unlock() {
-    removeGestureListeners()
+  function unlock(event: Event) {
+    // A touch starts activating the page on release. Keep listening through
+    // pointerup and touchend in case only one of them can start audio.
+    if (event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return
     void attemptPlay(true)
   }
 
   function removeGestureListeners() {
     if (!armed || !gestureTarget) return
     armed = false
-    for (const type of unlockEvents) gestureTarget.removeEventListener(type, unlock)
+    for (const type of unlockEvents) gestureTarget.removeEventListener(type, unlock, true)
   }
 
   function armGestureUnlock() {
     if (armed || disposed || !gestureTarget) return
     armed = true
-    for (const type of unlockEvents) gestureTarget.addEventListener(type, unlock)
+    // Game controls can consume the gesture before it bubbles to the document.
+    for (const type of unlockEvents) gestureTarget.addEventListener(type, unlock, true)
+  }
+
+  function canPlay() {
+    return !disposed && active && visibilitySource?.visibilityState !== 'hidden' && playlist.length > 0
   }
 
   async function attemptPlay(fromGesture = false) {
-    if (disposed || !active) return
-    if (visibilitySource?.visibilityState === 'hidden') return
-    if (!playlist.length) return
+    if (!canPlay()) return
+    const attempt = ++playAttempt
     usePlaybackSession()
-    // Inside a user activation event, kick off play() synchronously alongside resume()
-    // so mobile Safari does not lose the gesture token across an await boundary.
-    const gesturePlay = fromGesture ? media.play() : undefined
-    if (context && context.state !== 'running') {
-      // Arm before awaiting: Web Audio resume() stays pending until a user gesture.
-      armGestureUnlock()
-      try { await context.resume() } catch { /* stays suspended until a gesture */ }
-      if (disposed || !active || visibilitySource?.visibilityState === 'hidden') {
-        if (gesturePlay) {
-          void gesturePlay.then(() => media.pause(), () => {})
-        }
-        return
-      }
-    }
-    if (context && context.state !== 'running') {
-      if (gesturePlay) {
-        void gesturePlay.then(() => media.pause(), () => {})
-      }
-      armGestureUnlock()
-      return
-    }
+    armGestureUnlock()
     try {
-      await (gesturePlay ?? media.play())
-      if (disposed || !active || visibilitySource?.visibilityState === 'hidden') {
+      const resume = context && context.state !== 'running' ? context.resume() : undefined
+      if (fromGesture) {
+        // Start both calls in the gesture handler, and handle play rejections
+        // even when resume stays pending on a locked mobile browser.
+        await Promise.all([resume, media.play()])
+      } else {
+        if (resume) await resume
+        if (attempt !== playAttempt || !canPlay()) return
+        if (context && context.state !== 'running') return
+        await media.play()
+      }
+      if (attempt !== playAttempt) return
+      if (!canPlay() || (context && context.state !== 'running')) {
         media.pause()
         playing = false
         return
       }
       playing = true
       removeGestureListeners()
-      syncShowMode()
     } catch {
-      playing = false
-      armGestureUnlock()
+      if (attempt === playAttempt) playing = false
     }
   }
 

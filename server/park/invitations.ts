@@ -1,21 +1,28 @@
-import { PARK_INVITE_MS } from '../../src/multiplayer/park/protocol.ts'
+import { PARK_INVITE_MS, type ParkActivity } from '../../src/multiplayer/park/protocol.ts'
 
-export type Invitation = { id: string; from: string; to: string; expires: number }
-export type MatchSeats = { code: string; host: string; guest: string }
-export type ActivityAdapter = () => MatchSeats
+export type Invitation = { id: string; from: string; to: string; expires: number; activity: ParkActivity; room?: string }
+export type MatchSeats = { code: string; host?: string; guest: string }
+export type ActivityAdapter = (profiles: { host: string; guest: string; room?: string }) => MatchSeats | undefined
 
 export class Invitations {
   private pending = new Map<string, Invitation>()
-  constructor(private readonly clock = Date.now, private readonly id: () => string = () => crypto.randomUUID()) {}
+  private readonly clock: () => number
+  private readonly id: () => string
+
+  constructor(clock = Date.now, id: () => string = () => crypto.randomUUID()) {
+    this.clock = clock
+    this.id = id
+  }
+
   expire(id?: string) {
     const expired = [...this.pending.values()].filter(item => (!id || item.id === id) && item.expires <= this.clock())
     for (const item of expired) this.pending.delete(item.id)
     return expired
   }
-  offer(from: string, to: string) {
+  offer(from: string, to: string, activity: ParkActivity = 'badminton', room?: string) {
     if (from === to || [...this.pending.values()].some(item =>
       [item.from, item.to].some(player => player === from || player === to))) return
-    const item = { id: this.id(), from, to, expires: this.clock() + PARK_INVITE_MS }
+    const item = { id: this.id(), from, to, activity, room, expires: this.clock() + PARK_INVITE_MS }
     this.pending.set(item.id, item)
     return item
   }

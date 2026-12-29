@@ -101,8 +101,12 @@ export function connectClub(request: Request, events: ParkPresenceEvents, endpoi
         function publish() {
           const p = events.pose()
           if (!p || ws.readyState !== 1 || ws.bufferedAmount > 4096) return
+          const sameGoku = last?.goku?.form === p.goku?.form &&
+            last?.goku?.transformSeq === p.goku?.transformSeq &&
+            last?.goku?.kamehamehaSeq === p.goku?.kamehamehaSeq
           if (last && last.x === p.x && last.z === p.z && last.yaw === p.yaw &&
-              last.moving === p.moving && last.action === p.action && last.sipSeq === p.sipSeq && last.look === p.look) return
+              last.moving === p.moving && last.action === p.action && last.sipSeq === p.sipSeq &&
+              last.look === p.look && sameGoku) return
           ws.send(JSON.stringify({ type: 'club_state', ...p, look: last?.look === p.look ? undefined : p.look }))
           last = p
         }

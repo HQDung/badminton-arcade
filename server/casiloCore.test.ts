@@ -386,7 +386,11 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
 
   it('awards a forfeit when the grace period runs out, then cleans up when the winner leaves', () => {
     vi.useFakeTimers()
-    const { engine, host, guest, join } = setup({ reconnectGraceMs: 1000, turnTimeoutMs: 5000, roomIdleMs: 60000 })
+    const { engine, host, guest, join } = setup({
+      reconnectGraceMs: 1000, turnTimeoutMs: 5000, roomIdleMs: 60000,
+      // A natural settles immediately; an ordinary hand is required to test the player disconnecting on their turn.
+      createDeck: decks(fixture('10S 7D', '9H 10C')),
+    })
     join()
     const matchId = host.views().at(-1)!.matchId
     act(host, matchId, 1, { type: 'bet', stake: 10 })
