@@ -15,8 +15,8 @@ export type RaceHazard = {
   expires: number
 }
 
-export function createRaceItems(seed: number) {
-  return { seed, lanterns: lanterns.map(() => 0), hazards: [] as RaceHazard[] }
+export function createRaceItems(seed: number, lanternCount = lanterns.length) {
+  return { seed, lanterns: Array.from({ length: lanternCount }, () => 0), hazards: [] as RaceHazard[] }
 }
 
 export function useSimulationItem(state: RaceSimulation, car: SimulationCar, now: number) {
@@ -52,18 +52,20 @@ export function useSimulationItem(state: RaceSimulation, car: SimulationCar, now
 }
 
 export function stepRaceItems(state: RaceSimulation, now: number, dt: number) {
+  const activeLength = state.length ?? length
+  const activeLanterns = state.lanterns ?? lanterns
   for (const [index, car] of state.cars.entries()) {
     if (car.finishTick !== null || car.fallSec !== undefined) continue
     if (car.item) {
       if (car.bot && now >= car.itemReadyAt + 300 &&
-        decideBotItemUse(car.item, index, state.cars, length, false, true)) useSimulationItem(state, car, now)
+        decideBotItemUse(car.item, index, state.cars, activeLength, false, true)) useSimulationItem(state, car, now)
       continue
     }
-    const pickup = lanterns.findIndex(({ s, lat }, i) => state.items.lanterns[i] <= now &&
-      Math.abs(wrappedDist(car.total % length, s, length)) < 1.3 && Math.abs(car.lat - lat) < 0.95)
+    const pickup = activeLanterns.findIndex(({ s, lat }, i) => state.items.lanterns[i] <= now &&
+      Math.abs(wrappedDist(car.total % activeLength, s, activeLength)) < 1.3 && Math.abs(car.lat - lat) < 0.95)
     if (pickup < 0) continue
     const place = 1 + state.cars.filter(other => other.total > car.total).length
-    const roll = rollRaceItem(state.items.seed, place, state.cars.length, car.total / (length * state.laps))
+    const roll = rollRaceItem(state.items.seed, place, state.cars.length, car.total / (activeLength * state.laps))
     state.items.seed = roll.nextSeed
     state.items.lanterns[pickup] = now + LANTERN_RESPAWN_MS
     car.item = roll.item
@@ -76,7 +78,7 @@ export function stepRaceItems(state: RaceSimulation, now: number, dt: number) {
     if (flying) hazard.s += 24 * dt
     const target = state.cars.find(car => {
       if (car.finishTick !== null || car.fallSec !== undefined || (car.id === hazard.owner && (flying || now < hazard.expires - 13_500))) return false
-      const gap = flying ? car.total - hazard.s : wrappedDist(car.total % length, hazard.s % length, length)
+      const gap = flying ? car.total - hazard.s : wrappedDist(car.total % activeLength, hazard.s % activeLength, activeLength)
       return Math.abs(gap) < (flying ? 1.15 : 0.9) && Math.abs(car.lat - hazard.lat) < (flying ? 0.85 : 0.8)
     })
     if (!target) return true

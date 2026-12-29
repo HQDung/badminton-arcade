@@ -23,6 +23,7 @@ import {
   type RadarPose,
 } from './gtaMap'
 import type { Copy } from './i18n'
+import { trackPathFor, type RaceTrackId } from './games/wheelchair-race/track/tracks'
 import { RACER_PROFILES } from './games/wheelchair-race'
 import type { HouseStore } from './games/zombie-door'
 import type { Point } from './walkmap'
@@ -365,17 +366,20 @@ export function GtaRaceRadar({
   total,
   playerColor,
   text,
+  trackId = 'city',
 }: {
   progress: readonly number[]
   laps: number
   total: number
   playerColor: string
   text: Copy
+  trackId?: RaceTrackId
 }) {
-  const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE), [])
+  const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE, trackId), [trackId])
+  const path = useMemo(() => trackPathFor(trackId), [trackId])
   const playerProgress = progress[0] ?? 0
-  const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
-  const ahead = projectNextRaceTurn(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
+  const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps, trackId)
+  const ahead = projectNextRaceTurn(playerProgress, TRACK_SIZE, TRACK_SIZE, laps, path)
 
   return (
     <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} className="race-track-ribbon" role="img" aria-label={text.gta.trackRadarAria}>
@@ -387,7 +391,7 @@ export function GtaRaceRadar({
         </g>
         {progress.slice(1, total).map((p, idx) => {
           const i = idx + 1
-          const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
+          const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps, trackId)
           return (
             <circle
               key={i}

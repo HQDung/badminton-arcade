@@ -7,6 +7,7 @@ import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, ty
 import { cityFolk } from './cityFolk'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
+import { MenuIcon as SheetMenuIcon } from './menuIcons'
 import { placeItem } from './cityPlaceArt'
 import { ActionIcon, RaceModeIcon, questAction, type ActionKind } from './actionIcons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
@@ -61,7 +62,7 @@ import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, legacyGokuCharacterKey, migrateLegacyGoku, wearsClubShirt, type Appearance } from './characterAppearance'
 import { gokuHudActions } from './gokuHud'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
-import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
+import { copyFor, loadCopy, localeLoaded, localeNames, localeShort, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
@@ -115,6 +116,7 @@ import {
 } from './games/wheelchair-race'
 import { RaceMultiplayerPanel, type RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
 import { PUSH_OFF_WINDOW } from './games/wheelchair-race/gameplay/raceRules'
+import { medalForTime } from './games/wheelchair-race/modes/raceModes'
 import { claimRaceResult } from './games/wheelchair-race/gameplay/onlineRaceReward'
 import type { OnlineRaceRound } from './games/wheelchair-race/gameplay/onlineRaceRound'
 import type { RaceResult } from './city'
@@ -1463,9 +1465,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       : null
     if (activeMode === 'cup' && activeCup) setCupStandings(activeCup)
     const cupConfig = activeCup ? FESTIVAL_CUP_RACES[activeCup.raceIndex] : null
+    const activeTrackId = cupConfig?.trackId ?? racePrefs.trackId ?? 'city'
     const startConfigKey = raceConfigKey({
       mode: activeMode,
       variant: cupConfig?.variant ?? 'lanternNight',
+      trackId: activeTrackId,
       laps: cupConfig ? cupConfig.laps : 1,
       paceClass: racePrefs.paceClass,
       classicEdge: racePrefs.classicEdge,
@@ -1492,6 +1496,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
     controller.current?.startWheelchairRace({
       mode: activeMode,
+      trackId: activeTrackId,
       paceClass: racePrefs.paceClass,
       laps: cupConfig ? cupConfig.laps : 1,
       nightLighting: cupConfig?.nightLighting,
@@ -3238,6 +3243,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           )}
           {chrome.menuButton && !phoActive && (
             <div className="gta-tr-btns">
+              <button
+                className="lang-toggle-btn gta-sq-btn"
+                type="button"
+                aria-label={text.settings.languageAria(localeNames[locale])}
+                title={text.settings.languageAria(localeNames[locale])}
+                onClick={toggleLocale}
+              >
+                <SheetMenuIcon kind="globe" />
+                <span>{localeShort[locale]}</span>
+              </button>
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
                 <MenuIcon />
@@ -3492,6 +3507,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   <dt>{text.race.time}</dt>
                   <dd>{formatRaceClock(raceResult.seconds)}</dd>
                 </div>
+                {raceMode === 'timeTrial' && (() => {
+                  const medal = medalForTime(raceResult.seconds, racePrefs.paceClass, racePrefs.trackId ?? 'city')
+                  return medal ? (
+                    <div>
+                      <dt>{text.race.medalLabel}</dt>
+                      <dd>{text.race.medals[medal]}</dd>
+                    </div>
+                  ) : null
+                })()}
                 <div>
                   <dt>{text.race.rewardLabel}</dt>
                   <dd>{text.race.coins(raceRecord.prize)}</dd>
@@ -3588,7 +3612,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {chrome.overlay === 'racePause' && (
           <Sheet open onClose={closeGameMenu} title={text.race.pauseTitle} closeLabel={text.race.close} placement="center">
-            <p>{text.race.paused}</p>
             <div className="mode-actions">
               <button className="primary" type="button" onClick={closeGameMenu}>{text.race.resume}</button>
               <button className="mode-back" type="button" onClick={leaveRace}>{text.race.leave}</button>

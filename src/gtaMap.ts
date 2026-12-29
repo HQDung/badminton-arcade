@@ -4,6 +4,8 @@
 import { onOtherSide } from './otherSide'
 import { safariGateX, safariMiddleZ } from './safariLand'
 import { grandPrixPath, pointAt, trackLength } from './games/wheelchair-race'
+import type { TrackPoint } from './games/wheelchair-race/track/grandPrix'
+import { trackPathFor, type RaceTrackId } from './games/wheelchair-race/track/tracks'
 import {
   cityPlayground,
   cityStops,
@@ -316,25 +318,23 @@ export function cityDistanceMetres(from: Point, to: Point): number {
 
 // --- Grand Prix track radar projection -------------------------------------
 
-export function sampleGrandPrixTrack(segments = 120): Point[] {
+export function sampleGrandPrixTrack(segments = 120, path: readonly TrackPoint[] = grandPrixPath): Point[] {
   const count = Math.max(8, Math.floor(segments))
-  const total = trackLength(grandPrixPath)
+  const total = trackLength(path)
   const out: Point[] = []
   for (let i = 0; i < count; i++) {
-    const sample = pointAt((i / count) * total, grandPrixPath)
+    const sample = pointAt((i / count) * total, path)
     out.push({ x: sample.x, z: sample.z })
   }
   return out
 }
 
-const sampledTrack = sampleGrandPrixTrack(120)
-
-export const GRAND_PRIX_BOUNDS: Rect = (() => {
+function computeTrackBounds(points: readonly Point[]): Rect {
   let x0 = Infinity
   let x1 = -Infinity
   let z0 = Infinity
   let z1 = -Infinity
-  for (const pt of sampledTrack) {
+  for (const pt of points) {
     if (pt.x < x0) x0 = pt.x
     if (pt.x > x1) x1 = pt.x
     if (pt.z < z0) z0 = pt.z
@@ -343,18 +343,36 @@ export const GRAND_PRIX_BOUNDS: Rect = (() => {
   const padX = Math.max(6, (x1 - x0) * 0.14)
   const padZ = Math.max(6, (z1 - z0) * 0.18)
   return { x0: x0 - padX, x1: x1 + padX, z0: z0 - padZ, z1: z1 + padZ }
-})()
+}
+
+const sampledTrack = sampleGrandPrixTrack(120, grandPrixPath)
+export const GRAND_PRIX_BOUNDS: Rect = computeTrackBounds(sampledTrack)
+
+const trackCache = new Map<RaceTrackId, { path: readonly TrackPoint[]; sampled: Point[]; bounds: Rect }>()
+function trackData(trackId: RaceTrackId = 'city') {
+  let entry = trackCache.get(trackId)
+  if (!entry) {
+    const path = trackPathFor(trackId)
+    const sampled = trackId === 'city' ? sampledTrack : sampleGrandPrixTrack(140, path)
+    const bounds = trackId === 'city' ? GRAND_PRIX_BOUNDS : computeTrackBounds(sampled)
+    entry = { path, sampled, bounds }
+    trackCache.set(trackId, entry)
+  }
+  return entry
+}
 
 export function projectGrandPrixTrack(
   width: number,
   height: number,
+  trackId: RaceTrackId = 'city',
 ): { points: string; start: ProjectedPose } {
-  const coords = sampledTrack.map((pt) => {
-    const p = projectCityPoint(pt, width, height, GRAND_PRIX_BOUNDS)
+  const { path, sampled, bounds } = trackData(trackId)
+  const coords = sampled.map((pt) => {
+    const p = projectCityPoint(pt, width, height, bounds)
     return `${p.x.toFixed(1)},${p.y.toFixed(1)}`
   })
-  const startSample = pointAt(0, grandPrixPath)
-  const startPt = projectCityPoint(startSample, width, height, GRAND_PRIX_BOUNDS)
+  const startSample = pointAt(0, path)
+  const startPt = projectCityPoint(startSample, width, height, bounds)
   return {
     points: coords.join(' '),
     start: { x: startPt.x, y: startPt.y, angleDeg: playerHeadingDeg(-startSample.yaw) },
@@ -366,13 +384,15 @@ export function projectRacerProgress(
   width: number,
   height: number,
   laps = 1,
+  trackId: RaceTrackId = 'city',
 ): ProjectedPose {
+  const { path, bounds } = trackData(trackId)
   const safe = Number.isFinite(progress) ? progress : 0
   const lapCount = Number.isFinite(laps) && laps > 0 ? laps : 1
   const wrapped = (((safe * lapCount) % 1) + 1) % 1
-  const total = trackLength(grandPrixPath)
-  const sample = pointAt(wrapped * total, grandPrixPath)
-  const pt = projectCityPoint(sample, width, height, GRAND_PRIX_BOUNDS)
+  const total = trackLength(path)
+  const sample = pointAt(wrapped * total, path)
+  const pt = projectCityPoint(sample, width, height, bounds)
   return { x: pt.x, y: pt.y, angleDeg: playerHeadingDeg(-sample.yaw) }
 }
 
@@ -395,13 +415,15 @@ export function projectNextRaceTurn(
   width: number,
   height: number,
   laps = 1,
-  path = grandPrixPath,
+  path: readonly TrackPoint[] = grandPrixPath,
+  bounds?: Rect,
 ): ProjectedPose | null {
   const safe = Number.isFinite(progress) ? Math.max(0, progress) : 0
   const lapCount = Number.isFinite(laps) && laps > 0 ? laps : 1
   if (safe >= 1) return null
   const total = trackLength(path)
   if (total <= 0) return null
+  const useBounds = bounds ?? (path === grandPrixPath ? GRAND_PRIX_BOUNDS : computeTrackBounds(sampleGrandPrixTrack(120, path)))
   const currentS = ((((safe * lapCount) % 1) + 1) % 1) * total
   const remainingS = (1 - safe) * lapCount * total
   const maxScan = Math.min(total * 0.45, remainingS)
@@ -415,7 +437,7 @@ export function projectNextRaceTurn(
       const dirS = currentS + Math.min(d + TURN_WINDOW_M, remainingS)
       const posSample = pointAt(arrowS, path)
       const dirSample = pointAt(dirS, path)
-      const pt = projectCityPoint(posSample, width, height, GRAND_PRIX_BOUNDS)
+      const pt = projectCityPoint(posSample, width, height, useBounds)
       return { x: pt.x, y: pt.y, angleDeg: playerHeadingDeg(-dirSample.yaw) }
     }
   }

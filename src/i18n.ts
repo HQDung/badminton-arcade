@@ -22,6 +22,7 @@ export const locales: readonly Locale[] = ['en', 'vi']
 export const defaultLocale: Locale = 'en'
 export const localeStorageKey = 'badminton-arcade.locale'
 export const localeNames: Record<Locale, string> = { en: 'English', vi: 'Tiếng Việt' }
+export const localeShort: Record<Locale, string> = { en: 'EN', vi: 'VI' }
 
 // Anything but a stored Vietnamese choice falls back to English, so an old or
 // hand-edited value never leaves the UI half translated.
@@ -1221,7 +1222,10 @@ const en = {
     waitingForInvite: 'Waiting for invited players to join…',
     reward: (xu: number) => `Prize · ${xu} xu`,
     inviteFriend: (name: string) => `Invite ${name}`, inviteSent: 'Race invitation sent.',
-    title: 'Multiplayer', code: 'Six-character room code', create: 'Create room', join: 'Join room', leave: 'Leave room',
+    title: 'Multiplayer', code: 'Room code', codePlaceholder: 'ABC123', copyCode: 'Copy', copied: 'Copied', quickMatch: 'Quick Match', create: 'Create room', join: 'Join room', leave: 'Leave room',
+    pushOffNow: 'Push now!', emotesAria: 'Quick reactions',
+    emotes: { wave: 'Hi!', fire: 'Go!', trophy: 'Nice!', gg: 'GG!' },
+    lapsLabel: 'Laps', laps: (count: number) => `${count} ${count === 1 ? 'lap' : 'laps'}`, hostOnly: 'Host controls track, laps & pace for fairness',
     room: (code: string) => `Race room ${code}`, players: (count: number, max: number) => `${count}/${max} players`,
     starts: (seconds: number) => `Starts in ${seconds}s`, seat: (n: number) => `Racer ${n}`, you: 'You', bot: 'AI',
     ready: 'Ready', unready: 'Cancel ready', waiting: 'Waiting', disconnected: 'Disconnected', results: 'Race results',
@@ -1230,8 +1234,8 @@ const en = {
       unauthorized: 'This profile cannot enter the room.', full: 'The race room is full.', in_progress: 'The race has already started.' },
   },
   race: {
-    aria: 'Bình Minh wheelchair race result',
-    kicker: 'Bình Minh wheelchair race',
+    aria: 'Wheelchair race result',
+    kicker: 'Wheelchair Race',
     rank: (place: number) => ['First place', 'Second place', 'Third place', '4th place', '5th place', '6th place'][Math.max(0, Math.min(5, place - 1))],
     desc: (place: number) => [
       'First place! The elders clap and clap.',
@@ -1244,11 +1248,11 @@ const en = {
     coins: (coins: number) => `${coins} Xu`,
     playAgain: 'Race again',
     nextCupRace: 'Next cup race',
-    thanks: 'Thank the elders',
+    thanks: 'Done',
     countdown: 'Ready…',
     pushOffCue: 'Push ↑ on 2!',
     pushOffGo: 'Push-off surge!',
-    flyoverTitle: 'Bình Minh Grand Prix',
+    flyoverTitle: 'Grand Prix',
     flyoverSkip: 'Tap or Space to skip',
     finalStretch: 'Final stretch!',
     podiumTitle: 'Arena Podium',
@@ -1319,14 +1323,22 @@ const en = {
     },
     cupVariants: {
       dawn: '1 · Dawn',
-      lanternNight: '2 · Lantern night',
+      lanternNight: '2 · Sky Serpent',
       seaBreeze: '3 · Sea breeze (2 laps)',
     },
     cupFocus: {
-      dawn: 'Focus: Steering & racing line',
-      lanternNight: 'Focus: Corner drift boost',
-      seaBreeze: 'Focus: 2 laps · wind-lane choice',
+      dawn: 'Steering & racing line',
+      lanternNight: 'Banked drifts & mega-helix',
+      seaBreeze: '2 laps · wind-lane choice',
     },
+    trackLabel: 'Track',
+    tracks: {
+      city: 'City Circuit',
+      skySerpent: 'Sky Serpent',
+    },
+    medalLabel: 'Medal',
+    medals: { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' },
+    goldTarget: (time: string) => `Gold target · ${time}`,
     splitLabel: (sector: number) => `S${sector}`,
     cupProgress: (race: number, points: number) => `Race ${race}/3 · ${points} pts`,
     cupChampion: (pace: string) => `Festival Cup Champion (${pace})!`,
@@ -1339,10 +1351,10 @@ const en = {
     },
     paceLocked: 'Win Brisk Cup to unlock Express',
     unlockedBanner: (pace: string) => `Unlocked ${pace}!`,
-    optionsLabel: 'Options & assists',
+    optionsLabel: 'Assists',
     shopNote: 'Cosmetic gear shown on your chair',
     ghostToggle: 'Show best-run ghost',
-    classicEdgeToggle: 'Classic stop-dead edge',
+    classicEdgeToggle: 'Hard track edge',
     steadyHandsToggle: 'Steady hands assist',
     dailyTitle: 'Daily',
     dailyDone: 'Done',

@@ -17,6 +17,8 @@ import {
   GP_GHOST_KEY,
   GP_GHOSTS_KEY,
   isRaceExtraKey,
+  medalForTime,
+  medalTargets,
   parseBestTimeMap,
   parseChairParts,
   parseDailyState,
@@ -115,6 +117,17 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
         { place: 1, xuCount: 0, pinkCarves: 3, tricksLanded: 0, paceClass: 'brisk' },
       ),
     ).toBe(true)
+  })
+
+  it('computes calibrated gold/silver/bronze time trial medals for both tracks', () => {
+    const cityTargets = medalTargets('brisk', 'city')
+    expect(cityTargets.gold).toBeLessThan(cityTargets.silver)
+    expect(cityTargets.silver).toBeLessThan(cityTargets.bronze)
+    expect(medalForTime(cityTargets.gold - 1, 'brisk', 'city')).toBe('gold')
+    expect(medalForTime((cityTargets.gold + cityTargets.silver) / 2, 'brisk', 'city')).toBe('silver')
+    expect(medalForTime((cityTargets.silver + cityTargets.bronze) / 2, 'brisk', 'city')).toBe('bronze')
+    expect(medalForTime(cityTargets.bronze + 20, 'brisk', 'city')).toBeNull()
+    expect(medalTargets('brisk', 'skySerpent').gold).not.toBe(cityTargets.gold)
   })
 
   it('buys, equips, and validates chair parts shop saves safely', () => {

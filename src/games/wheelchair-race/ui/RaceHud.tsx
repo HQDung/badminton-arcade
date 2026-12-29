@@ -139,6 +139,7 @@ export function RaceHud({
               total={total}
               playerColor={playerColor}
               text={text}
+              trackId={hud?.trackId}
             />
             <button
               type="button"

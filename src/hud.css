@@ -136,6 +136,19 @@
 }
 .arcade .gta-tr-btns { display: contents; }
 .arcade .gta-hud-tr .game-menu-button.gta-sq-btn > span { display: none; }
+.arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: var(--w-btn);
+  padding: 0 6px;
+  border-radius: 999px;
+  font: 800 15px/1 var(--w-font);
+  letter-spacing: 0.02em;
+}
+.arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn .menu-icon { width: 22px; height: 22px; }
 .arcade .gta-wallet-stack { position: relative; }
 .arcade .wallet-pill.gta-cash {
   display: flex;
@@ -1004,9 +1017,9 @@
 /* A phone held sideways (short and wide) keeps its map beside the arrow, so that the go button stays on the screen. Taller screens, desktop included, put the arrow and its list under the map. */
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .sheet.city-atlas-open .sheet-frame { width: 100%; max-width: 960px; }
-  .arcade .sheet .city-atlas { flex-direction: row; align-items: flex-start; gap: 24px; }
-  .arcade .sheet .city-atlas .city-atlas-sheet { width: calc(100dvh - 150px); max-width: 62%; flex: none; }
-  .arcade .sheet .over-atlas .city-atlas-sheet { width: calc((100dvh - 150px) * .95); }
+  .arcade .sheet .city-atlas:has(.city-atlas-side) { flex-direction: row; align-items: flex-start; gap: 24px; }
+  .arcade .sheet .city-atlas:has(.city-atlas-side) .city-atlas-sheet { width: calc(100dvh - 150px); max-width: 62%; flex: none; }
+  .arcade .sheet .over-atlas:has(.city-atlas-side) .city-atlas-sheet { width: calc((100dvh - 150px) * .95); }
   .arcade .sheet .city-atlas-side { flex: 1; min-width: 0; position: sticky; top: 0; }
 }
 .arcade .city-atlas-info span { color: var(--m-ink-2); font: 600 17px/1.3 var(--w-font); opacity: 1; }
@@ -1034,7 +1047,7 @@
 /* Play: the games on the map in three columns; the court page lies as rows. */
 .arcade .sheet .menu-play { display: grid; gap: 16px; }
 .arcade .sheet .menu-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
-.arcade .sheet .menu-games button { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 96px; padding: 0; border: 0; border-radius: 24px; background: none; color: #fff; font: 700 16px/1.1 var(--w-font); }
+.arcade .sheet .menu-games button { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 96px; padding: 4px 2px; border: 0; border-radius: 24px; background: none; color: #fff; font: 700 16px/1.15 var(--w-font); text-align: center; text-wrap: balance; }
 .arcade .sheet .menu-games img { width: 76px; height: 68px; object-fit: contain; }
 .arcade .sheet .menu-games button:active { background: var(--m-fill); }
 .arcade .sheet .setting-list button > span > small { display: block; margin-top: 4px; color: var(--m-ink-2); font: 600 14px/1.2 var(--w-font); }
@@ -1082,16 +1095,38 @@
 .arcade .sheet :is(.pvp-status, .unlock-hint) { color: #fff; text-align: center; }
 
 /* The race. */
-.arcade .sheet .race-entry-body { display: grid; gap: min(32px, 3.6dvh); }
-.arcade .sheet .race-entry-art { display: block; justify-self: center; width: 240px; height: min(200px, 23dvh); object-fit: contain; }
+.arcade .sheet .race-entry-body { display: grid; gap: min(18px, 2.2dvh); }
+.arcade .sheet .race-entry-art { display: block; justify-self: center; width: 176px; height: min(124px, 15dvh); object-fit: contain; }
 .arcade .sheet .race-mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.arcade .sheet .race-choice-card { display: grid; justify-items: center; align-content: start; gap: 8px; min-height: 76px; padding: 0; border: 0; background: none; color: #fff; opacity: 0.62; }
+.arcade .sheet .race-choice-card { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 84px; padding: 4px 2px; border: 0; background: none; color: #fff; opacity: 0.62; text-align: center; }
 .arcade .sheet .race-choice-card[data-selected="true"] { background: none; opacity: 1; }
 .arcade .sheet .race-choice-card strong { font: 700 17px/1.1 var(--w-font); }
-.arcade .sheet .race-choice-icon svg { display: block; width: 44px; height: 44px; }
+.arcade .sheet .race-choice-hint { color: var(--m-ink-2); font: 600 13px/1.15 var(--w-font); }
+.arcade .sheet .race-choice-icon svg { display: block; width: 40px; height: 40px; }
 .arcade .sheet .race-entry-group { gap: 8px; }
-.arcade .sheet .race-entry-note { text-align: center; }
-.arcade .sheet .race-cup-box { justify-content: center; gap: 16px; padding: 0; border: 0; background: none; font-size: 17px; }
+.arcade .sheet .race-entry-note { display: block; text-align: center; color: var(--m-gold); font: 600 14px/1.25 var(--w-font); }
+.arcade .sheet .race-cup-box { justify-content: center; gap: 6px 14px; padding: 0; border: 0; background: none; font-size: 16px; text-align: center; }
+.arcade .sheet .race-online-sheet .room-code-input { letter-spacing: 0.14em; text-align: center; }
+.arcade .sheet .race-online-sheet .room-live { display: grid; gap: 16px; margin-top: 8px; }
+.arcade .sheet .race-online-sheet .room-field { margin-top: 8px; }
+.arcade .sheet .race-online-code-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.arcade .sheet .race-online-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--m-fill); color: #fff; font: 700 15px/1 var(--w-font); }
+.arcade .sheet .race-online-copy .ui-icon { width: 18px; height: 18px; }
+.arcade .sheet .race-online-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: race-row; }
+.arcade .sheet .race-online-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); counter-increment: race-row; font: 600 17px/1.2 var(--w-font); }
+.arcade .sheet .race-online-list li::before { content: counter(race-row); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); font: 800 14px/1 var(--w-font); flex: none; }
+.arcade .sheet .race-online-list li[data-me="true"] { background: var(--m-fill); }
+.arcade .sheet .race-online-list li[data-me="true"]::before { background: var(--m-gold); color: var(--m-plum); }
+.arcade .sheet .race-online-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcade .sheet .race-online-list li > small { color: var(--m-ink-2); font: 600 14px/1 var(--w-font); }
+.arcade .sheet .race-online-list li > b { color: var(--m-gold); font: 700 14px/1 var(--w-font); }
+.arcade .sheet .race-online-list li > b[data-ready="true"] { color: var(--w-mint); }
+.arcade .sheet .race-online-invites { display: grid; gap: 8px; }
+.arcade .sheet .race-online-emotes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.arcade .sheet .race-online-emotes button { min-height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: var(--m-fill); color: #fff; font: 700 14px/1 var(--w-font); }
+.arcade .sheet .race-online-emotes button:active { background: var(--m-press); }
+.arcade .sheet .race-online-emote-tag { padding: 3px 8px; border-radius: 999px; background: var(--m-gold); color: var(--m-plum); font: 800 13px/1 var(--w-font); font-style: normal; flex: none; }
+.arcade .race-hud.gta-race-hud.online-race-hud { width: 100%; max-width: none; }
 .arcade .sheet .race-entry-body .sheet-rows { margin: -8px 0 0; }
 .arcade .sheet .race-entry-body .sheet-row { min-height: 56px; font-size: 18px; }
 .arcade .sheet .race-entry-toggles { gap: 0; padding: 0 0 0 44px; border: 0; background: none; }
@@ -1383,6 +1418,8 @@
   .arcade .gta-district { top: 18%; }
 
   .arcade .lobby-hint { bottom: calc(var(--safe-bottom) + 22px); font-size: 15px; }
+  .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn { font-size: 16px; padding: 0 8px; }
+  .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn .menu-icon { width: 24px; height: 24px; }
   .arcade .masthead { left: calc(var(--w-edge-l) - 6px); right: var(--w-edge); }
   .arcade .score .life-badge .ui-icon { width: 32px; height: 32px; }
   .arcade .tap-zone { padding-left: 15%; }
