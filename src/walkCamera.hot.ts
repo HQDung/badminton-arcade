@@ -50,6 +50,10 @@ const shipRigBounds = [
   { x0: -0.8, x1: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
   { x0: -0.7, x1: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
 ]
+// The walkable deck ends on the aft box's inboard face (local z = 9), so a
+// sightline from the deck edge starts on the boundary. Keep a small positive
+// clip there so the follow camera never collapses onto the walker's shoulder.
+const minShipRigClip = 0.001
 
 export function clipShipRig(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
   const localX = x - shipMooring.x
@@ -69,7 +73,17 @@ export function clipShipRig(x: number, y: number, z: number, dx: number, dy: num
     const tz1 = dz === 0 ? Infinity : (rig.z1 - localZ) / dz
     const enter = Math.max(Math.min(tx0, tx1), Math.min(ty0, ty1), Math.min(tz0, tz1))
     const exit = Math.min(Math.max(tx0, tx1), Math.max(ty0, ty1), Math.max(tz0, tz1))
-    if (enter > 0 && enter <= exit) clip = Math.min(clip, enter)
+    if (exit <= 0 || enter > exit) continue
+    if (enter <= 0) {
+      // A ray starting on a box face only collides when it turns into the box;
+      // one looking away or sliding along the face stays clear.
+      const xEnters = (localX > rig.x0 && localX < rig.x1) || (localX === rig.x0 ? dx > 0 : localX === rig.x1 ? dx < 0 : false)
+      const yEnters = (y > rig.y0 && y < rig.y1) || (y === rig.y0 ? dy > 0 : y === rig.y1 ? dy < 0 : false)
+      const zEnters = (localZ > rig.z0 && localZ < rig.z1) || (localZ === rig.z0 ? dz > 0 : localZ === rig.z1 ? dz < 0 : false)
+      if (!xEnters || !yEnters || !zEnters) continue
+    }
+    const hit = enter > minShipRigClip ? enter : minShipRigClip
+    if (hit < clip) clip = hit
   }
   return clip
 }

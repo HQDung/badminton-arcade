@@ -84,6 +84,27 @@ function surfaceRadius(rings: MastRing[], y: number) {
   return rings[rings.length - 1].r
 }
 
+// scripts/soft/kit.mjs lays every sail out as a cloth grid: the front face, then
+// the back face, each (across + 1) rows by (along + 1) columns, then four rim
+// corners per edge segment. Cutting the luff column straight out of that layout
+// measures both cloth faces at every height without a spatial filter that could
+// drop a luff vertex pushed off the mast.
+function clothVertexCount(across: number, along: number) {
+  return 2 * (across + 1) * (along + 1) + 4 * (2 * across + 2 * along)
+}
+
+function clothLuff(points: Vec3[], across: number, along: number): Vec3[] {
+  const width = across + 1
+  const back = width * (along + 1)
+  const luff: Vec3[] = []
+  for (let row = 0; row <= along; row++) luff.push(points[row * width], points[back + row * width])
+  return luff
+}
+
+function luffGaps(luff: Vec3[], x: number, z: number, rings: MastRing[]) {
+  return luff.map(([px, py, pz]) => Math.hypot(px - x, pz - z) - surfaceRadius(rings, py))
+}
+
 describe('court ship rig', () => {
   it('keeps the aft sail, gaff and boom against the smoothed loft mast surface in the GLB', () => {
     for (let v = 0; v <= 1; v += 0.25) {
@@ -104,17 +125,21 @@ describe('court ship rig', () => {
     expect(Math.hypot(collar[0] - aftMast.x, collar[2] - aftMast.z) - aftMastRadius(collar[1])).toBeLessThanOrEqual(0.021)
 
     const { byMaterial } = glb('./assets/club/soft/wooden-court-ship.glb')
+    const sail = byMaterial.get('sail')!
+    expect(sail).toHaveLength(clothVertexCount(18, 16) + clothVertexCount(12, 14))
     const mast = byMaterial.get('mast')!
     const rings = radialRings(mast, aftMast.x, aftMast.z, 0.45)
     expect(rings.length).toBeGreaterThan(10)
     // The exported mast is the smoothed loft, tucked inside the linear analytic radius mid-span.
     expect(surfaceRadius(rings, 4.2)).toBeLessThan(aftMastRadius(4.2) - 0.003)
-    const luff = byMaterial.get('sail')!.filter(([x, y]) => x > aftMast.x - 0.05 && y >= 3.6 && y <= 8.8)
-    const gaps = luff.map(([x, y, z]) => Math.hypot(x - aftMast.x, z - aftMast.z) - surfaceRadius(rings, y))
-    expect(luff.length).toBeGreaterThan(20)
+    const luff = clothLuff(sail, 18, 16)
+    expect(luff).toHaveLength(34)
+    expect(Math.min(...luff.map(([, y]) => y))).toBeLessThan(3.7)
+    expect(Math.max(...luff.map(([, y]) => y))).toBeGreaterThan(8.7)
+    const gaps = luffGaps(luff, aftMast.x, aftMast.z, rings)
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.002)
     expect(Math.min(...gaps)).toBeLessThan(0.01)
-    expect(Math.max(...gaps)).toBeLessThan(0.05)
+    expect(Math.max(...gaps)).toBeLessThan(0.045)
     for (const point of [aftGaff[0], aftBoom[0]]) {
       const near = mast.filter(([x, y, z]) => Math.hypot(x - point[0], y - point[1], z - point[2]) < 0.15)
       const pipeGaps = near.map(([x, y, z]) => Math.hypot(x - aftMast.x, z - aftMast.z) - surfaceRadius(rings, y))
@@ -134,17 +159,19 @@ describe('court ship rig', () => {
     }
 
     const { byMaterial } = glb('./assets/club/soft/wooden-court-ship.glb')
+    const sail = byMaterial.get('sail')!
+    expect(sail).toHaveLength(clothVertexCount(18, 16) + clothVertexCount(12, 14))
     const mast = byMaterial.get('mast')!
-    const rings = radialRings(mast, foreMast.x, foreMast.z, 0.35)
+    const rings = radialRings(mast, foreMast.x, foreMast.z, 0.45)
     expect(rings.length).toBeGreaterThan(4)
-    const luff = byMaterial.get('sail')!.filter(([x, y, z]) =>
-      Math.abs(x) <= 0.03 && y >= 1.85 && y <= 4.9 &&
-      Math.abs(z - (foreMast.z + foreMastRadius(y) + 0.02)) < 0.015)
-    const gaps = luff.map(([x, y, z]) => Math.hypot(x - foreMast.x, z - foreMast.z) - surfaceRadius(rings, y))
-    expect(luff.length).toBeGreaterThan(20)
+    const luff = clothLuff(sail.slice(clothVertexCount(18, 16)), 12, 14)
+    expect(luff).toHaveLength(30)
+    expect(Math.min(...luff.map(([, y]) => y))).toBeLessThan(1.95)
+    expect(Math.max(...luff.map(([, y]) => y))).toBeGreaterThan(4.8)
+    const gaps = luffGaps(luff, foreMast.x, foreMast.z, rings)
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.002)
     expect(Math.min(...gaps)).toBeLessThan(0.01)
-    expect(Math.max(...gaps)).toBeLessThan(0.05)
+    expect(Math.max(...gaps)).toBeLessThan(0.036)
   })
 
   it('ships the forward mast and tan sails in the soft GLB, matching the fallback colours and Forma source', () => {

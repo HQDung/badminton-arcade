@@ -6,7 +6,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import { aftMast, aftSailPoint } from './courtShipRig'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
-import { shipMooring } from './walkmap'
+import { shipDeck, shipMooring } from './walkmap'
 
 describe('walk camera', () => {
   it('clips the moved starboard aft rig and keeps the centre and side views clear', () => {
@@ -33,6 +33,27 @@ describe('walk camera', () => {
     // The moved starboard sail's inboard edge crosses this side-to-side view.
     expect(clipShipRig(36.8, 1.25, 39, -7, 3.5, 6)).toBeCloseTo(4.8 / 7)
     expect(clipShipRig(30, 1.25, 25, 0, 4.25, -8.16)).toBe(1)
+  })
+
+  it('clips the aft rig at the deck edge without snapping or collapsing the camera', () => {
+    const mastX = shipMooring.x - aftMast.x
+    const edgeZ = shipDeck.z1
+    expect(edgeZ).toBe(shipMooring.z + 9)
+    const edge = clipShipRig(mastX, 1.25, edgeZ, 0, 4.25, 8)
+    const nearEdge = clipShipRig(mastX, 1.25, 39.99, 0, 4.25, 8)
+    const approaching = clipShipRig(mastX, 1.25, 39.90, 0, 4.25, 8)
+    expect(edge).toBeGreaterThan(0)
+    expect(edge).toBeLessThanOrEqual(0.002)
+    expect(nearEdge).toBeCloseTo(0.01 / 8, 6)
+    expect(approaching).toBeCloseTo(0.1 / 8, 6)
+    expect(edge).toBeLessThan(nearEdge)
+    expect(nearEdge).toBeLessThan(approaching)
+    // Looking forward or inboard away from the rig at the deck edge stays clear.
+    expect(clipShipRig(mastX, 1.25, edgeZ, 0, 4.25, -8)).toBe(1)
+    expect(clipShipRig(mastX, 1.25, edgeZ, 8, 4.25, 0)).toBe(1)
+    // The clamped edge clip still places the camera off the walker's shoulder.
+    expect(edge).toBeGreaterThanOrEqual(0.001)
+    expect(Math.hypot(4.25 * edge, 8 * edge)).toBeGreaterThan(0)
   })
 
   it('keeps the following view at reset and reaches both vertical directions without flipping', () => {
