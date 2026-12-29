@@ -4094,3 +4094,28 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   grid-column: 1 / -1;
   width: 100%;
 }
+
+/* Top-right live FPS readout (frameless, docs/LOOK.md §8) */
+.fps-badge {
+  position: fixed;
+  top: calc(var(--hud-top, max(12px, env(safe-area-inset-top))) + 58px);
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 60;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(16, 20, 34, 0.72);
+  backdrop-filter: blur(8px);
+  color: #8bf2a6;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  user-select: none;
+}
+.fps-badge[data-tier="warn"] {
+  color: #ffd166;
+}
+.fps-badge[data-tier="low"] {
+  color: #ff7a70;
+}

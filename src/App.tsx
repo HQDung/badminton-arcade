@@ -39,6 +39,7 @@ import { flightStorageKey, loadFlight, readBest } from './games/flappy-bird'
 import { loadBoxing } from './games/boxing'
 import { bgmStorageKey, readBgmSelection, type BgmSelection } from './bgm'
 import { createBgmPlayer, type BgmPlayerHandle } from './bgmPlayer'
+import { FpsCounter } from './FpsCounter'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -465,6 +466,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [circus, setCircus] = useState(() => readCircus(readSetting(circusStorageKey)))
   const [reduced, setReduced] = useState(settings.current.reduce)
   const [softFrights, setSoftFrights] = useState(() => readSetting('badminton-arcade.soft-frights') === 'true')
+  const [showFps, setShowFps] = useState(() => readSetting('badminton-arcade.show-fps') === 'true')
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
   const inputMode = useInputMode()
   const desktop = inputMode === 'desktop'
@@ -3103,11 +3105,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
   }
 
-  // Distances in the pill follow the player while walking; the map tab
-  // measures once when opened.
+  // Distances in the pill follow the player while walking; only re-render App
+  // when the rounded integer metre distance actually changes (avoids 2 Hz full-tree churn while idle).
+  const lastQuestDist = useRef(-1)
   useEffect(() => {
-    if (!chrome.pill || phoActive || !questStop || stopHasOwnPill || trip) return
-    const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
+    if (!chrome.pill || phoActive || !questStop || stopHasOwnPill || trip) {
+      lastQuestDist.current = -1
+      return
+    }
+    const id = window.setInterval(() => {
+      const next = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
+      if (next !== lastQuestDist.current) {
+        lastQuestDist.current = next
+        setPositionTick((n) => n + 1)
+      }
+    }, 500)
     return () => window.clearInterval(id)
   }, [chrome.pill, phoActive, questStop, stopHasOwnPill, trip])
 
@@ -3689,6 +3701,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   saveSetting('badminton-arcade.soft-frights', String(!soft))
                   return !soft
                 }),
+                showFps,
+                onShowFps: () => setShowFps((on) => {
+                  saveSetting('badminton-arcade.show-fps', String(!on))
+                  return !on
+                }),
                 fullscreen,
                 fullscreenBlocked,
                 fullscreenLabel: fullscreenLabel(fullscreen, text),
@@ -3817,5 +3834,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} />}
       </LazyChunk>
     )}
+    {showFps && <FpsCounter label={text.settings.fps} />}
     </div>)
 }
