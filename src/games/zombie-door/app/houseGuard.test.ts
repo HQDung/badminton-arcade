@@ -228,14 +228,14 @@ it('pours the broth from beside the cart, once, and starts on a new map from its
   } finally { useMap(1) }
 })
 
-it('begins no level until somebody who fights stands guard, and shows a good spot meanwhile', () => {
+it('begins no level until somebody who fights stands guard, and leaves it to the player where', () => {
   const { house, stand, last } = setUp()
   stand(otherX, -25)
   house.begin()
   expect([last().phase, last().needs]).toEqual(['calm', true])
   // The lotus only makes light.
   house.pick('sen')
-  expect(house.guard!.hint).not.toBeNull()
+  expect(house.guard!.hint).toBeNull()
   house.act()
   expect([last().placed, last().needs, house.guard!.hint]).toEqual([['sen'], true, null])
   stand(otherX, -20)
@@ -246,10 +246,8 @@ it('begins no level until somebody who fights stands guard, and shows a good spo
   expect(last().phase).toBe('wave')
 })
 
-it('knows when whoever is carried would land in the green ring', () => {
-  const { house, stand, last } = setUp()
-  stand(otherX, -50)
-  house.pick('ot')
+it('knows when whoever is carried would land on the plot of the lesson', () => {
+  const { house, stand, last } = learn(2)
   stand(otherX, -50)
   const { x, z } = house.guard!.hint!
   expect(last().spot).toBe(false)
@@ -485,4 +483,56 @@ it('is told where one comes in, so that the lesson never opens right at the gate
   house.start(levels[0], mates, [], 1)
   house.enter({ x: otherX, z: -1 })
   expect(last().yard).toBe(false)
+})
+
+it('the crowd of the lesson is watched in one shot that goes along with it to the arch, and each lamp is seen going out', () => {
+  const { house, stand, last } = learn(6), g = house.guard!
+  for (let t = 0; t < 40 && last().demo === 6; t += 1 / 60) {
+    if (g.hint) stand(g.hint.x, g.hint.z + 1, 0)
+    else stand(otherX, -4)
+    house.act()
+  }
+  const at = () => { const { eyeX, eyeY, eyeZ, atX, atY, atZ } = house.look; return [eyeX, eyeY, eyeZ, atX, atY, atZ] }
+  stand(otherX - 6, -4)
+  expect([last().demo, last().look]).toEqual([7, 3])
+  expect(house.act()).toBeNull()
+  const lost = new Map<number, number>(), start = at()
+  let before = at(), far = 0
+  for (let t = 0; t < 40 && last().phase !== 'lost'; t += 1 / 60) {
+    stand(otherX - 6, -4)
+    const now = at()
+    far = Math.max(far, Math.hypot(...now.map((v, i) => v - before[i])))
+    before = now
+    if (!lost.has(g.lamps)) lost.set(g.lamps, t)
+    expect(g.me.down + 3 - g.me.power).toBe(0)
+  }
+  // No jump anywhere, not as the loss takes over either; from before the crowd to behind it, at the gate.
+  expect(far).toBeLessThan(0.25)
+  expect(start[2]).toBeGreaterThan(start[5] + 5)
+  expect(before[2]).toBeLessThan(before[5] - 5)
+  expect(before[5]).toBeGreaterThan(-1.5)
+  expect(lost.get(2)!).toBeGreaterThan(5)
+  for (const left of [1, 0]) expect(lost.get(left)! - lost.get(left + 1)!, `lamp ${left}`).toBeGreaterThan(1.2)
+})
+
+it('the gate is shut during the lesson and says so for a moment, and open in the game', () => {
+  const { house, stand, last } = learn(3)
+  expect([house.closed(), last().shut]).toEqual([true, false])
+  house.bump()
+  expect([last().shut, last().demo]).toEqual([true, 3])
+  stand(otherX, -3, 0, 3)
+  expect(last().shut).toBe(false)
+  house.start(levels[0], mates, [], 1)
+  expect(house.closed()).toBe(false)
+})
+
+it('the first blow turns to the zombie, whichever way one faces', () => {
+  const { house, stand, last } = learn(6), g = house.guard!
+  for (let t = 0; t < 40 && last().demo === 6; t += 1 / 60) {
+    // Always with the back to it.
+    if (g.hint) stand(g.hint.x, g.hint.z + 1, Math.PI)
+    else stand(otherX, -4)
+    house.act()
+  }
+  expect(last().demo).toBe(7)
 })
