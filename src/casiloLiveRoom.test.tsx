@@ -7,6 +7,7 @@ import type { ChessCommand, ChessView } from './casiloChess'
 import { copyFor } from './i18n'
 import type { CasiloMoney } from './casiloWallet'
 import { connectCasilo, type CasiloConnection } from './multiplayer/casiloClient'
+import { isChessView } from './multiplayer/casiloProtocol'
 import { createPvpServer, type PvpServerHandle } from '../server/roomManager.ts'
 import { WebSocket as NodeWebSocket } from 'ws'
 
@@ -54,7 +55,11 @@ async function move(source: string, destination: string): Promise<void> {
 }
 
 async function until(check: () => void): Promise<void> {
-  await vi.waitFor(check)
+  await vi.waitFor(async () => {
+    // Deliver real socket state into React before inspecting its settlement.
+    await flush(async () => {})
+    check()
+  })
   await flush(async () => {})
 }
 
@@ -93,7 +98,6 @@ describe('fixed-stake Xu wallet in a real chess room', () => {
 
     let latest: ChessView | undefined
     let matchId = ''
-    let rematchSent = false
     const opponents: ChessCommand[] = [
       { type: 'move', from: { x: 5, y: 6 }, to: { x: 5, y: 4 } },
       { type: 'move', from: { x: 6, y: 6 }, to: { x: 6, y: 4 } },
@@ -106,10 +110,6 @@ describe('fixed-stake Xu wallet in a real chess room', () => {
       view: (event) => {
         latest = event.view as ChessView
         matchId = event.matchId
-        if (latest.phase === 'matchOver' && !rematchSent) {
-          rematchSent = true
-          guest!.rematch()
-        }
       },
     }, server.url)
     await until(() => expect(container!.textContent).toContain('75 Xu in wallet'))
@@ -147,11 +147,129 @@ describe('fixed-stake Xu wallet in a real chess room', () => {
     await until(() => expect(wallet.xu).toBe(200))
     const firstMatch = matchId
     await click(text.casilo.chess.rematch)
+    await until(() => expect(container!.textContent).toContain(text.casilo.chess.rematchWaiting))
+    // Pending acknowledgement repeats the old result; it must remain settled.
+    expect(wallet.xu).toBe(200)
+    await flush(async () => { guest!.rematch() })
     await until(() => expect(latest?.phase).toBe('playing'))
     await until(() => expect(matchId).not.toBe(firstMatch))
     await until(() => expect(wallet.xu).toBe(175))
     await click(text.casilo.chess.leave)
     expect(wallet.xu).toBe(175)
+    guest?.leave()
+    guest = undefined
     expect(errors).toEqual([])
   }, 10000)
+
+  it('keeps the settled result when the opponent requests the rematch first', async () => {
+    server = await createPvpServer({
+      port: 0, host: '127.0.0.1',
+      casilo: { turnTimeoutMs: 10000, reconnectGraceMs: 700 },
+    })
+    const wallet = money(100)
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await flush(async () => {
+      root!.render(<ChessTable text={text} onClose={() => {}} wallet={wallet} endpoint={`${server!.url}/ws/casilo`} />)
+    })
+    await click(text.casilo.chess.playOnline)
+    await click(text.casilo.chess.createRoom)
+    await until(() => expect(container!.querySelector('.room-code-value')?.textContent).toBeTruthy())
+    const code = container.querySelector('.room-code-value')!.textContent!
+    let latest: ChessView | undefined
+    let matchId = ''
+    let rematchAsked = false
+    guest = connectCasilo({ type: 'join', game: 'chess', code }, {
+      status: () => {},
+      error: (failure) => { errors.push(failure) },
+      closed: (failure) => { errors.push(failure) },
+      view: (event) => {
+        if (!isChessView(event.view)) throw new Error('Invalid chess snapshot')
+        latest = event.view
+        matchId = event.matchId
+        rematchAsked = event.players.some((player) => player.rematch)
+      },
+    }, server.url)
+    await until(() => expect(wallet.xu).toBe(75))
+    const white = [['e2', 'e4'], ['f1', 'c4'], ['b1', 'c3'], ['d1', 'h5']]
+    const black: ChessCommand[] = [
+      { type: 'move', from: { x: 5, y: 6 }, to: { x: 5, y: 4 } },
+      { type: 'move', from: { x: 6, y: 6 }, to: { x: 6, y: 4 } },
+      { type: 'move', from: { x: 7, y: 6 }, to: { x: 7, y: 5 } },
+    ]
+    for (let hand = 1; hand <= 4; hand += 1) {
+      await until(() => expect(latest?.turn === 'white' && latest.handNumber === hand).toBe(true))
+      await until(() => expect(container!.textContent).toContain(text.casilo.chess.plyLabel(0)))
+      for (let index = 0; index < 4; index += 1) {
+        await move(white[index]![0]!, white[index]![1]!)
+        expect(latest?.ply).toBe(index * 2 + 1)
+        if (index < 3) {
+          await flush(async () => { expect(guest!.act(black[index]!)).toBe(true) })
+          await until(() => expect(latest?.ply).toBe(index * 2 + 2))
+        }
+      }
+      expect(latest?.result?.winner).toBe('white')
+      await until(() => expect(wallet.xu).toBe(100 + hand * 25))
+      if (hand < 4) await click(text.casilo.chess.nextGame)
+    }
+    const firstMatch = matchId
+    await flush(async () => { expect(guest!.rematch()).toBe(true) })
+    await until(() => expect(rematchAsked).toBe(true))
+    expect(latest?.phase).toBe('matchOver')
+    expect(wallet.xu).toBe(200)
+    await click(text.casilo.chess.rematch)
+    await until(() => expect(latest?.phase).toBe('playing'))
+    expect(matchId).not.toBe(firstMatch)
+    expect(latest?.handNumber).toBe(1)
+    await until(() => expect(wallet.xu).toBe(175))
+    guest.leave()
+    guest = undefined
+    await click(text.casilo.chess.leave)
+    // Four +25-Xu wins and one rematch reserve: 200 - 25 = 175.
+    expect(wallet.xu).toBe(175)
+    expect(errors).toEqual([])
+  }, 10000)
+
+  it('settles the funded survivor when the opponent leaves mid-game', async () => {
+    server = await createPvpServer({
+      port: 0, host: '127.0.0.1',
+      casilo: { turnTimeoutMs: 10000, reconnectGraceMs: 700 },
+    })
+    const wallet = money(100)
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    let latest: ChessView | undefined
+    await flush(async () => {
+      root!.render(<ChessTable text={text} onClose={() => {}} wallet={wallet} endpoint={`${server!.url}/ws/casilo`} />)
+    })
+    await click(text.casilo.chess.playOnline)
+    await click(text.casilo.chess.createRoom)
+    await until(() => expect(container!.querySelector('.room-code-value')?.textContent).toBeTruthy())
+    const code = container.querySelector('.room-code-value')!.textContent!
+    expect(wallet.xu).toBe(100)
+    const departingSocket = new NodeWebSocket(`${server.url}/ws/casilo`)
+    departingSocket.on('error', (error) => { errors.push(error) })
+    departingSocket.on('message', (raw) => {
+      const message = JSON.parse(String(raw)) as { type: string; view?: ChessView }
+      if (message.type === 'casilo_view' && !isChessView(message.view)) errors.push({ rejected: message })
+      if (message.view) latest = message.view
+    })
+    await new Promise<void>((resolve) => departingSocket.once('open', resolve))
+    departingSocket.send(JSON.stringify({ v: 1, type: 'casilo_join', game: 'chess', code }))
+    await until(() => expect(latest?.phase).toBe('playing'))
+    await until(() => expect(wallet.xu).toBe(75))
+    await flush(async () => {
+      departingSocket.send(JSON.stringify({ v: 1, type: 'casilo_leave' }))
+    })
+    departingSocket.close()
+    await until(() => expect(wallet.xu).toBe(125))
+    expect(container.textContent).toContain(text.casilo.chess.youWinMatch)
+    await flush(async () => {})
+    expect(wallet.xu).toBe(125)
+    await click(text.casilo.chess.leave)
+    expect(wallet.xu).toBe(125)
+    expect(errors).toEqual([])
+  }, 5000)
 })

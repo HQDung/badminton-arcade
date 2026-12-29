@@ -15,7 +15,7 @@ import { shuffledTienLenDeck, TIEN_LEN_STAKE } from './casiloTienLen'
 import { shuffledXiDachDeck, XI_DACH_POLICY, scoreXiDach } from './casiloXiDach'
 import { CHESS_STAKE } from './casiloChess'
 import { XIANGQI_STAKE } from './casiloXiangqi'
-import { BOWLING_STAKE } from './casiloBowling'
+import { BOWLING_PROFILES, BOWLING_STAKE, bowlingRolls } from './casiloBowling'
 
 const text = copyFor.en
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -157,12 +157,67 @@ describe('Casilô live wallet tables', () => {
       await flush()
       expect(poorPurse.xu).toBe(table.stake - 1)
       expect(container.textContent).toContain(table.copy.walletError(table.stake))
-      for (const button of buttons().filter((candidate) => candidate.matches('.ch-square, .bw-delivery, .xd-wager'))) {
-        expect(button.disabled).toBe(true)
+      for (const button of buttons().filter((candidate) => candidate.matches('.ch-square, .bw-delivery, .xq-cell'))) {
+        expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(true)
       }
       await act(async () => { root.unmount() })
       root = createRoot(container)
     }
+  })
+
+  it('keeps a funded game playable when only its held stake is affordable', async () => {
+    const tables = [
+      { render: (wallet: CasiloMoney) => <ChessTable text={text} onClose={() => {}} wallet={wallet} />, play: text.casilo.chess.playBot, stake: CHESS_STAKE, copy: text.casilo.chess },
+      { render: (wallet: CasiloMoney) => <XiangqiTable text={text} onClose={() => {}} wallet={wallet} />, play: text.casilo.xiangqi.playBot, stake: XIANGQI_STAKE, copy: text.casilo.xiangqi },
+      { render: (wallet: CasiloMoney) => <BowlingTable text={text} onClose={() => {}} wallet={wallet} />, play: text.casilo.bowling.playBot, stake: BOWLING_STAKE, copy: text.casilo.bowling },
+    ]
+    for (const table of tables) {
+      const purse = money(table.stake)
+      await render(<StrictMode>{table.render(purse)}</StrictMode>)
+      await click(table.play)
+      await flush()
+      expect(purse.xu).toBe(0)
+      expect(container.textContent).not.toContain(table.copy.walletError(table.stake))
+      for (const button of buttons().filter((candidate) => candidate.matches('.ch-square, .bw-delivery, .xq-cell'))) {
+        expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(false)
+      }
+      await act(async () => { root.unmount() })
+      root = createRoot(container)
+    }
+  })
+
+  it('explains an unaffordable cờ tướng room before opening a connection', async () => {
+    const purse = money(XIANGQI_STAKE - 1)
+    await render(<XiangqiTable text={text} onClose={() => {}} wallet={purse} />)
+    await click(text.casilo.xiangqi.playOnline)
+    await click(text.casilo.xiangqi.createRoom)
+    expect(container.textContent).toContain(text.casilo.xiangqi.walletError(XIANGQI_STAKE))
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(text.casilo.xiangqi.walletError(XIANGQI_STAKE))
+    expect(container.textContent).not.toContain(text.casilo.xiangqi.connecting)
+    expect(purse.xu).toBe(XIANGQI_STAKE - 1)
+  })
+
+  it('rejects a duplicate human bowl when the first accepted roll strikes', async () => {
+    const purse = money(100)
+    const seed = Array.from({ length: 5000 }, (_, index) => index + 1).find((candidate) => {
+      return bowlingRolls(candidate)[0]! < BOWLING_PROFILES.power.strikeBelow
+    })
+    expect(seed).toBeDefined()
+    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(input: T): T => {
+      if (input instanceof Uint32Array) input[0] = seed!
+      return input
+    })
+    await render(<BowlingTable text={text} onClose={() => {}} wallet={purse} />)
+    await click(text.casilo.bowling.playBot)
+    const power = container.querySelector<HTMLButtonElement>('.bw-power')!
+    await act(async () => { power.click(); power.click() })
+    const rollLabel = (seat: string) => text.casilo.bowling.rollLine(seat, 1, 1, '').replace(': ', '')
+    expect(container.textContent).toContain(rollLabel(text.casilo.bowling.you))
+    expect(container.textContent).not.toContain(rollLabel(text.casilo.bowling.opponent))
+    await act(async () => { await vi.advanceTimersByTimeAsync(650) })
+    await flush()
+    expect(container.textContent).toContain(rollLabel(text.casilo.bowling.opponent))
+    expect(purse.xu).toBe(75)
   })
 
 })

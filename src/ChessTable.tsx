@@ -289,9 +289,9 @@ function LocalTable({ copy, onBack, wallet }: { copy: ChessCopy; onBack: () => v
   const escrow = useCasiloEscrow(wallet)
   const [state, setState] = useState<ChessState>(() => newChessMatch())
   const view = chessView(state, 'player')
-  const funds = useCasiloStakeEscrow(view, escrow, CHESS_STAKE)
-  const canFund = funds.canFund
-  const canPlay = funds.canFund
+  const funds = useCasiloStakeEscrow(view, escrow, CHESS_STAKE, view.side)
+  const canFund = funds.funded
+  const canPlay = funds.funded
   const botTurn = state.phase === 'playing' && state.turn === 'black'
 
   useEffect(() => {
@@ -313,13 +313,13 @@ function LocalTable({ copy, onBack, wallet }: { copy: ChessCopy; onBack: () => v
   const play = (command: ChessCommand) => {
     setState((current) => {
       const applied = applyChess(current, 'player', command)
-      if (applied.ok) escrow.syncFixed(chessView(applied.state, 'player'))
+      if (applied.ok) escrow.syncFixed(chessView(applied.state, 'player'), 'white')
       return applied.ok ? applied.state : current
     })
   }
   const restart = () => {
     const settled = chessView(state, 'player')
-    escrow.syncFixed(settled)
+    escrow.syncFixed(settled, 'white')
     escrow.reset()
     const next = newChessMatch()
     if (!escrow.beginHand(next.handNumber, CHESS_STAKE)) return
@@ -360,15 +360,14 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: ChessCopy; onBa
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
-  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, CHESS_STAKE, seat?.view.side, seat?.matchId)
+  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, CHESS_STAKE, seat?.view.side, seat?.matchId, seat?.view.you)
   const rematch = () => {
     const view = seat?.view
     if (!view) return
-    escrow.syncFixed(view)
-    escrow.reset()
+    escrow.syncFixed(view, view.side, view.you)
     if (escrow.canDebit(CHESS_STAKE)) connection.current?.rematch()
   }
-  const canStart = funds.canFund
+  const canStart = funds.funded || escrow.canDebit(CHESS_STAKE)
 
   useEffect(() => () => {
     clearTimeout(copyTimer.current)

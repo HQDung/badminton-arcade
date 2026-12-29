@@ -248,8 +248,8 @@ function LocalTable({ copy, onBack, wallet }: { copy: XiangqiCopy; onBack: () =>
   const escrow = useCasiloEscrow(wallet)
   const [state, setState] = useState<XiangqiState>(() => newXiangqiMatch())
   const view = xiangqiView(state, 'player')
-  const funds = useCasiloStakeEscrow(view, escrow, XIANGQI_STAKE)
-  const canPlay = funds.canFund
+  const funds = useCasiloStakeEscrow(view, escrow, XIANGQI_STAKE, view.side)
+  const canPlay = funds.funded
   const botColor = 'black' as const
   const botTurn = state.phase === 'playing' && state.turn === botColor
 
@@ -272,12 +272,12 @@ function LocalTable({ copy, onBack, wallet }: { copy: XiangqiCopy; onBack: () =>
   const play = (command: XiangqiCommand) => {
     setState((current) => {
       const applied = applyXiangqi(current, 'player', command)
-      if (applied.ok) escrow.syncFixed(xiangqiView(applied.state, 'player'))
+      if (applied.ok) escrow.syncFixed(xiangqiView(applied.state, 'player'), 'red')
       return applied.ok ? applied.state : current
     })
   }
   const restart = () => {
-    escrow.syncFixed(view)
+    escrow.syncFixed(view, 'red')
     escrow.reset()
     const next = newXiangqiMatch()
     if (!escrow.beginHand(next.handNumber, XIANGQI_STAKE)) return
@@ -318,15 +318,14 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: XiangqiCopy; on
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
-  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, XIANGQI_STAKE, seat?.view.side, seat?.matchId)
+  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, XIANGQI_STAKE, seat?.view.side, seat?.matchId, seat?.view.you)
   const rematch = () => {
     const view = seat?.view
     if (!view) return
-    escrow.syncFixed(view)
-    escrow.reset()
+    escrow.syncFixed(view, view.side, view.you)
     if (escrow.canDebit(XIANGQI_STAKE)) connection.current?.rematch()
   }
-  const canStart = funds.canFund
+  const canStart = funds.funded || escrow.canDebit(XIANGQI_STAKE)
 
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
@@ -395,6 +394,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: XiangqiCopy; on
     return (
       <div className="xd-online-form">
         <p className="xd-hint">{copy.onlineHint}</p>
+        {problem && <p className="xd-problem" role="alert">{problem}</p>}
         <form className="xd-room-form" onSubmit={(event) => {
           event.preventDefault()
           if (isValidCasiloCode(code)) start({ type: 'join', code, game: 'xiangqi' })

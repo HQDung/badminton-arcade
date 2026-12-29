@@ -225,13 +225,13 @@ function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () =>
   const [state, setState] = useState<BowlingState>(() => newBowlingMatch(bowlingRolls(randomBowlingSeed())))
   const view = bowlingView(state, 'player')
   const funds = useCasiloStakeEscrow(view, escrow, BOWLING_STAKE)
-  const canPlay = funds.canFund
+  const canPlay = funds.funded
   // Between games the human seat asks for the next one; the bot only ever bowls its own turns.
   const botTurn = state.phase === 'playing' && state.turn === 'dealer'
 
-  const applyWithWallet = (current: BowlingState, action: BowlingAction): BowlingState => {
+  const applyWithWallet = (current: BowlingState, actor: 'player' | 'dealer', action: BowlingAction): BowlingState => {
     if (action.type === 'nextHand') escrow.syncFixed(bowlingView(current, 'player'))
-    const applied = applyBowling(current, current.turn, action)
+    const applied = applyBowling(current, actor, action)
     if (!applied.ok) return current
     if (applied.state.handNumber !== current.handNumber
       && !escrow.beginHand(applied.state.handNumber, BOWLING_STAKE)) return current
@@ -251,7 +251,7 @@ function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () =>
         const action: BowlingAction = choice.type === 'nextHand'
           ? { type: 'nextHand', rolls: bowlingRolls(randomBowlingSeed()) }
           : choice
-        return applyWithWallet(current, action)
+        return applyWithWallet(current, 'dealer', action)
       })
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
@@ -262,7 +262,7 @@ function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () =>
       ? { type: 'nextHand', rolls: bowlingRolls(randomBowlingSeed()) }
       : command
     setState((current) => {
-      return applyWithWallet(current, action)
+      return applyWithWallet(current, 'player', action)
     })
   }
   const restart = () => {
@@ -280,7 +280,7 @@ function LocalTable({ copy, onBack, wallet }: { copy: BowlingCopy; onBack: () =>
     <>
       <p className="xd-hint">{copy.offlineHint}</p>
       <p className="xd-wallet-line">{copy.wallet(wallet.xu)}</p>
-      {!funds.canFund && <p className="xd-problem" role="alert">{copy.walletError(BOWLING_STAKE)}</p>}
+      {!funds.funded && <p className="xd-problem" role="alert">{copy.walletError(BOWLING_STAKE)}</p>}
       <BowlingBoard
         copy={copy}
         view={view}
@@ -307,15 +307,14 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: BowlingCopy; on
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
-  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, BOWLING_STAKE, seat?.view.you, seat?.matchId)
+  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, BOWLING_STAKE, seat?.view.you, seat?.matchId, seat?.view.you)
   const rematch = () => {
     const view = seat?.view
     if (!view) return
-    escrow.syncFixed(view)
-    escrow.reset()
+    escrow.syncFixed(view, view.you, view.you)
     if (escrow.canDebit(BOWLING_STAKE)) connection.current?.rematch()
   }
-  const canStart = funds.canFund
+  const canStart = funds.funded || escrow.canDebit(BOWLING_STAKE)
 
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
