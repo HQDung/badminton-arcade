@@ -194,7 +194,8 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
-    // Pin the street budget after Neon Sync removed the eight race-only coastal groves.
+    // Pin the street budget after Neon Sync removed the eight race-only coastal groves
+    // and PR #174 added the front push rims (6 racers + ghost: +7 meshes, +2023 verts, +12138 indices).
     // Both render paths still compare every mesh, including the separate Phở service layer.
     const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
     expect({
@@ -202,7 +203,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
       vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
       indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
       materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
-    }).toEqual({ meshes: 1284, vertices: 2768923, indices: 11556904, materials: 197 })
+    }).toEqual({ meshes: 1291, vertices: 2770946, indices: 11569042, materials: 197 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {
