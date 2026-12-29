@@ -35,6 +35,7 @@ import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
 import type { Side } from './games/badminton/gameplay/game'
 import { actIds, circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
+import { loadBoxing } from './games/boxing'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -453,6 +454,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   })
   const [muted, setMuted] = useState(settings.current.mute)
   const [circusOpen, setCircusOpen] = useState(false)
+  const [boxingOpen, setBoxingOpen] = useState(false)
   const [circus, setCircus] = useState(() => readCircus(readSetting(circusStorageKey)))
   const [reduced, setReduced] = useState(settings.current.reduce)
   const [softFrights, setSoftFrights] = useState(() => readSetting('badminton-arcade.soft-frights') === 'true')
@@ -2519,7 +2521,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setMovement(next)
   }
 
-  useQuietCity(circusOpen && fishingOpen, muted, (value) => controller.current?.setMuted(value))
+  useQuietCity((circusOpen || boxingOpen) && fishingOpen, muted, (value) => controller.current?.setMuted(value))
   function toggleAudio() {
     const value = !muted
     settings.current.mute = value
@@ -2786,6 +2788,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function openFishingNow() {
     setCircusOpen(false)
+    setBoxingOpen(false)
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -2820,6 +2823,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function closeCircus() {
     controller.current?.setFishingOpen(false)
     controller.current?.leaveCircus?.()
+    setFishingOpen(false)
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  function openBoxing() {
+    openFishingNow()
+    setBoxingOpen(true)
+  }
+
+  useEffect(() => { if (cityStop === 'boxing') void loadBoxing().catch(() => {}) }, [cityStop])
+
+  function closeBoxing() {
+    controller.current?.setFishingOpen(false)
+    setBoxingOpen(false)
     setFishingOpen(false)
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
@@ -3003,6 +3020,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       })
     } else if (cityStop === 'rap-xiec') {
       pill = pillButton('tent', text.city.stops['rap-xiec'].pill, text.city.stops['rap-xiec'].label, openCircus, undefined, 'circus')
+    } else if (cityStop === 'boxing') {
+      pill = pillButton('glove', text.city.stops.boxing.pill, text.city.stops.boxing.label, openBoxing, undefined, 'boxing')
     } else if (atNursingHome) {
       pill = pillButton('heart', text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
         setNursingOpen(true)
@@ -3720,7 +3739,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {(Circus) => <Circus text={text} look={appearance} reduced={reduced} muted={muted} save={circus} onToggleAudio={toggleAudio} onPassed={passCircusAct} onClose={closeCircus} />}
       </LazyChunk>
     )}
-    {chrome.overlay === 'fishing' && !circusOpen && controller.current && fishingSaved && (
+    {chrome.overlay === 'fishing' && boxingOpen && (
+      <LazyChunk load={loadBoxing} text={text} onDismiss={closeBoxing}>
+        {(Boxing) => <Boxing text={text} playerName={readSetting(playerNameKey) ?? ''} muted={muted} onEarnXu={(amount) => updateWallet((current) => earn(current, amount))} onClose={closeBoxing} />}
+      </LazyChunk>
+    )}
+    {chrome.overlay === 'fishing' && !circusOpen && !boxingOpen && controller.current && fishingSaved && (
       <LazyChunk load={loadFishing} text={text}>
         {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
           onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} />}

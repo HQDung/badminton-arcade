@@ -1,0 +1,404 @@
+/* Frameless HUD & arena layout for Jawbreaker Ring ("Đấm vào mồm").
+ * Follows docs/LOOK.md section 8: no borders/frames, soft glass washes, drawn icons. */
+
+.boxing-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #171b2c;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  font-family: inherit;
+  color: #fff6e8;
+}
+
+.boxing-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.boxing-topbar {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.boxing-topbar > * {
+  pointer-events: auto;
+}
+
+.boxing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(16, 20, 34, 0.78);
+  backdrop-filter: blur(10px);
+  color: #fff6e8;
+  font-weight: 800;
+  font-size: 14px;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.boxing-pill:active {
+  transform: scale(0.95);
+}
+
+.boxing-pill--danger {
+  background: linear-gradient(135deg, #eb4646, #b81f2d);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(217, 59, 59, 0.45);
+}
+
+/* Fighter Daze Cards */
+.boxing-roster {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.boxing-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 102px;
+  padding: 7px 11px 6px;
+  border-radius: 14px;
+  background: rgba(16, 20, 34, 0.78);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  transition: opacity 0.25s ease, transform 0.15s ease;
+}
+
+.boxing-card--me {
+  background: rgba(28, 34, 56, 0.88);
+  box-shadow: 0 8px 22px rgba(255, 212, 92, 0.22);
+}
+
+.boxing-card--out {
+  opacity: 0.34;
+  transform: scale(0.92);
+}
+
+.boxing-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.boxing-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.boxing-chip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.boxing-card-daze {
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #fff6e8;
+}
+
+.boxing-card-daze--hot {
+  color: #ffc53d;
+}
+
+.boxing-card-daze--crit {
+  color: #ff6359;
+}
+
+.boxing-card-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.boxing-card-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.12s ease;
+}
+
+/* Countdown & KO banners */
+.boxing-banner {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 30% 30%, #ff6b4a, #c92634);
+  color: #fff;
+  font-size: 46px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 6;
+  box-shadow: 0 16px 40px rgba(217, 59, 59, 0.55);
+}
+
+.boxing-ko-toast {
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  transform: translateX(-50%);
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff5f45, #c92434);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  z-index: 6;
+  box-shadow: 0 12px 30px rgba(217, 59, 59, 0.48);
+}
+
+/* Bottom Touch Controls */
+.boxing-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  padding: 0 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.boxing-stick-zone {
+  width: 128px;
+  height: 128px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 246, 232, 0.14), rgba(16, 20, 34, 0.42));
+  backdrop-filter: blur(6px);
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+
+.boxing-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  margin-top: -26px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #d8cfc0);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+}
+
+.boxing-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.boxing-btn-dash {
+  width: 66px;
+  height: 66px;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(145deg, #4393eb, #2461b5);
+  color: #fff;
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(36, 97, 181, 0.45);
+  transition: transform 0.08s ease;
+}
+
+.boxing-btn-dash:active {
+  transform: scale(0.92);
+}
+
+.boxing-btn-punch {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: linear-gradient(145deg, #f25244, #b81f2d);
+  color: #fff;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(217, 59, 59, 0.52);
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.boxing-btn-punch svg {
+  width: 34px;
+  height: 34px;
+}
+
+.boxing-btn-punch--charging {
+  transform: scale(1.1);
+  background: linear-gradient(145deg, #ffab3c, #e03a3a);
+  box-shadow: 0 14px 36px rgba(255, 168, 56, 0.65);
+}
+
+/* Menu / Lobby / Result Sheets */
+.boxing-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #fff6e8;
+}
+
+.boxing-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.68;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.boxing-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.boxing-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.boxing-choice {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff6e8;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.boxing-choice:active {
+  transform: scale(0.96);
+}
+
+.boxing-choice--active {
+  background: linear-gradient(135deg, #eb4b44, #c42734);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(217, 59, 59, 0.35);
+}
+
+.boxing-cta {
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 0;
+  background: linear-gradient(135deg, #f25244, #c42332);
+  color: #fff;
+  font-weight: 900;
+  font-size: 16px;
+  cursor: pointer;
+  width: 100%;
+  box-shadow: 0 10px 24px rgba(217, 59, 59, 0.38);
+}
+
+.boxing-cta--secondary {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+.boxing-code-input {
+  flex: 1;
+  min-width: 120px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.boxing-code-badge {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(255, 212, 92, 0.16);
+  color: #ffd45c;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+
+.boxing-hint {
+  font-size: 13px;
+  opacity: 0.84;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.boxing-error {
+  font-size: 13px;
+  color: #ff8a80;
+  font-weight: 700;
+  margin: 0;
+}
