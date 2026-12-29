@@ -7,8 +7,8 @@ describe('Bình Minh City map', () => {
   it('lists every city stop once, in the fixed six-group order', () => {
     expect(cityMapGroups.map((g) => g.id)).toEqual(['food', 'shop', 'play', 'nature', 'home', 'sport'])
     const listed = cityMapGroups.flatMap((g) => g.stops)
-    expect(listed).toHaveLength(23)
-    expect(new Set(listed).size).toBe(23)
+    expect(listed).toHaveLength(24)
+    expect(new Set(listed).size).toBe(24)
     expect([...listed].sort()).toEqual((Object.keys(cityStops) as CityStop[]).sort())
   })
 
@@ -18,7 +18,7 @@ describe('Bình Minh City map', () => {
     expect(cityMapGroups[2].stops).toEqual(['square', 'bin', 'ong-tu', 'tuan-tour', 'rap-xiec', 'casilo'])
     expect(cityMapGroups[3].stops).toEqual(['garden', 'park', 'nghia-trang', 'safari'])
     expect(cityMapGroups[4].stops).toEqual(['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'])
-    expect(cityMapGroups[5].stops).toEqual(['race', 'cu-tap'])
+    expect(cityMapGroups[5].stops).toEqual(['race', 'boxing', 'cu-tap'])
   })
 
   it('measures straight-line metres from the player and rounds them', () => {

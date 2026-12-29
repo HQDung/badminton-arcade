@@ -1,6 +1,7 @@
 // What lies on the ground of the whole world, seen from above and drawn from
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { tentOutline } from './circusLayout'
+import { boxingOutline } from './boxingLayout'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import { casiloSite } from './casiloLayout'
 import { concertBridge, concertStageLot, concertSolids, concertStageBounds } from './games/tuan-tour/layout'
@@ -81,7 +82,7 @@ export const cityGround: readonly Ground[] = [
   // The park's new half.
   ...of('grass', [{ x: parkSouth.x0, z: parkSouth.z0 }, { x: parkSouth.x1, z: parkSouth.z0 }, { x: parkSouth.x1, z: cityKitePark.z0 }, { x: parkSouth.x0, z: cityKitePark.z0 }]),
   ...of('beach', box({ ...cityBeach, x0: -170 })),
-  ...of('building', tentOutline()),
+  ...of('building', tentOutline(), boxingOutline()),
   ...of('street', ...cityLanes.map(box), ...cityAvenues.map(box), oval(cityRoundabout.x, cityRoundabout.z, cityRoundabout.r, cityRoundabout.r)),
   // Lawns before the club.
   ...of('grass', around(-9.3, 28.5, 6.4, 3.8), around(9.3, 28.5, 6.4, 3.8)),

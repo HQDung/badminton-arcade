@@ -1,5 +1,7 @@
 import { RaceRoomEngine } from './raceRoom.ts'
 import { raceRoomPath } from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
+import { BoxingRoomEngine } from './boxingRoom.ts'
+import { boxingRoomPath } from '../src/games/boxing/gameplay/boxingRoomProtocol.ts'
 import { serveParkCloud } from './park/cloudBridge.ts'
 import { parkPersistence } from './park/persistence.ts'
 import type { D1Database } from '../worker/fishingCloud.ts'
@@ -43,6 +45,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
   const engine = new PvpRoomEngine(options)
   const storage = options.parkStore ?? (options.parkDatabase && parkPersistence(options.parkDatabase))
   const race = new RaceRoomEngine(storage || undefined)
+  const boxing = new BoxingRoomEngine()
   const park = storage && new ClubRoomEngine(new ParkSocial(storage, { badminton: () => engine.reserveParkMatch(), race: profiles => race.reserveParkMatch(profiles) }, (code, host, guest) => race.canInvite(code, host, guest)))
   const casilo = new CasiloRoomEngine(options.casilo)
 
@@ -73,7 +76,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
     const path = request.url?.split('?')[0]
     if (path === '/ws/club') { socket.close(1008, 'Unsupported route'); return }
     if (path === '/ws/park' && !park) { socket.close(1013, 'Park storage unavailable'); return }
-    const rooms = path === '/ws/park' ? park! : path === '/ws/casilo' ? casilo : path === raceRoomPath ? race : engine
+    const rooms = path === '/ws/park' ? park! : path === '/ws/casilo' ? casilo : path === raceRoomPath ? race : path === boxingRoomPath ? boxing : engine
     const wrapped = wrapWsSocket(socket)
     socket.on('error', () => socket.terminate())
     socket.on('message', (raw) => {
