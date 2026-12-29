@@ -177,6 +177,24 @@ it('a carried friend is shown faint in front, with a ring that says whether it m
   expect([drawn('guard free'), drawn('guard taken')]).toEqual([0, 2])
 })
 
+it('shows where a friend does well by its double on a plot, and points at a zombie from clear above its head', () => {
+  const g = createGuard(levels[0], everyone)
+  Object.assign(g.me, { x: otherX, z: -22, yaw: 0 })
+  pick(g, 'duaHau')
+  g.hint = { x: otherX, z: -28 }
+  draw(g)
+  // In hand and on the plot, and no circle beside the plot's own.
+  expect([drawn('guard plot'), drawn('guard held duaHau plant'), drawn('guard free'), drawn('guard mark')]).toEqual([1, 2, 0, 0])
+  Object.assign(g.me, { z: -26.6 })
+  draw(g)
+  expect([drawn('guard plot'), drawn('guard held duaHau plant'), drawn('guard free')]).toEqual([1, 1, 2])
+  drop(g)
+  draw(g)
+  expect([drawn('guard plot'), drawn('guard mark')]).toEqual([0, 1])
+  expect(at('guard mark', 0)[1]).toBeLessThan(-27)
+  expect(layer('guard mark').thinInstanceGetWorldMatrices()[0].m[13]).toBeGreaterThan(3)
+})
+
 it('the street lights up with each level held', () => {
   const lit = () => scene.meshes.filter((m) => m.name.startsWith('held ') && m.isEnabled(false)).length
   stage.setHeld(0)

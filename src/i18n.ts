@@ -114,7 +114,7 @@ const en = {
     drop: 'Put away',
     start: 'Start',
     place: 'Pick a friend to stand guard',
-    here: 'Put it down in the green ring',
+    here: 'Put it down on the white-rimmed spot',
     putHere: 'Put it down here',
     ready: 'All set. Call the zombies',
     fight: 'Friends fight by themselves. Swing to help',
@@ -127,7 +127,7 @@ const en = {
       film: { now: 'Just practice: nobody is bitten yet', real: ['In the real game they bite for ', 'REAL'] },
       steps: {
         take: 'Tap to pick a friend',
-        carry: 'Carry it to the green ring',
+        carry: 'Carry it to the white-rimmed spot',
         put: 'Put it down here',
         watch: 'Zombies come close, your friend fights',
         more: 'More sun drops: place another friend!',
