@@ -13,6 +13,7 @@ import {
   resolveCityGpsRoute,
   playerHeadingDeg,
   projectGrandPrixTrack,
+  projectNextRaceTurn,
   projectRadarEdgeMarker,
   projectRadarPoint,
   projectRacerProgress,
@@ -355,65 +356,48 @@ export function GtaRaceRadar({
   laps,
   total,
   playerColor,
-  boost,
-  xuCount,
   text,
 }: {
   progress: readonly number[]
   laps: number
   total: number
   playerColor: string
-  boost: boolean
-  xuCount: number
   text: Copy
 }) {
   const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE), [])
   const playerProgress = progress[0] ?? 0
-  const lapPct = Math.round(Math.min(1, Math.max(0, playerProgress)) * 100)
-  const boostPct = boost ? 100 : Math.min(100, xuCount * 10)
   const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
+  const ahead = projectNextRaceTurn(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
 
   return (
-    <div className="gta-radar gta-radar-race" role="img" aria-label={text.gta.trackRadarAria}>
-      <div className="gta-radar-map" aria-hidden="true">
-        <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} width={RADAR_W} height={RADAR_H} className="gta-radar-svg">
-          <rect x="0" y="0" width={RADAR_W} height={RADAR_H} fill="#1c2452" />
-          <g transform={`translate(${TRACK_INSET} ${TRACK_INSET})`}>
-          <polygon points={track.points} fill="none" stroke="#46528c" strokeWidth="7" strokeLinejoin="round" />
-          <polygon points={track.points} fill="none" stroke="#fff" strokeWidth="3.400" strokeLinejoin="round" />
-          <g transform={`translate(${track.start.x.toFixed(1)}, ${track.start.y.toFixed(1)}) rotate(${track.start.angleDeg.toFixed(1)})`}>
-            <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#ffffff" strokeWidth="2.2" />
-          </g>
-          {progress.slice(1, total).map((p, idx) => {
-            const i = idx + 1
-            const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
-            return (
-              <circle
-                key={i}
-                cx={rp.x}
-                cy={rp.y}
-                r="2.7"
-                fill={RACER_PROFILES[i]?.jersey ?? '#e05252'}
-                stroke="#080b10"
-                strokeWidth="0.8"
-              />
-            )
-          })}
-          <g transform={`translate(${playerPose.x.toFixed(1)}, ${playerPose.y.toFixed(1)}) rotate(${playerPose.angleDeg.toFixed(1)})`}>
-            <polygon points="0,-5.5 4,4.2 0,2.2 -4,4.2" fill={playerColor} stroke="#080b10" strokeWidth="1" />
-          </g>
-          </g>
-        </svg>
-        <span className="gta-radar-tag">{text.gta.trackTag}</span>
-      </div>
-      <div className="gta-radar-bars" aria-hidden="true">
-        <span className="gta-bar-track">
-          <span className="gta-bar-fill gta-bar-blue" style={{ width: `${lapPct}%` }} />
-        </span>
-        <span className="gta-bar-track">
-          <span className={`gta-bar-fill ${boost ? 'gta-bar-gold' : 'gta-bar-green'}`} style={{ width: `${boostPct}%` }} />
-        </span>
-      </div>
-    </div>
+    <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} className="race-track-ribbon" role="img" aria-label={text.gta.trackRadarAria}>
+      <g transform={`translate(${TRACK_INSET} ${TRACK_INSET})`}>
+        <polygon points={track.points} fill="none" stroke="#1d2b4a" strokeWidth="7" strokeLinejoin="round" />
+        <polygon points={track.points} fill="none" stroke="#fff" strokeWidth="3.4" strokeLinejoin="round" />
+        <g transform={`translate(${track.start.x.toFixed(1)}, ${track.start.y.toFixed(1)}) rotate(${track.start.angleDeg.toFixed(1)})`}>
+          <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#ffffff" strokeWidth="2.2" />
+        </g>
+        {progress.slice(1, total).map((p, idx) => {
+          const i = idx + 1
+          const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
+          return (
+            <circle
+              key={i}
+              cx={rp.x}
+              cy={rp.y}
+              r="2.7"
+              fill={RACER_PROFILES[i]?.jersey ?? '#e05252'}
+              stroke="#080b10"
+              strokeWidth="0.8"
+            />
+          )
+        })}
+        <circle cx={playerPose.x} cy={playerPose.y} r="4" fill={playerColor} stroke="#1d2b4a" />
+        {ahead && (
+          <path d="M-3 2 0 -3 3 2" fill="none" stroke="#ffd45c" strokeWidth="2" strokeLinecap="round"
+            transform={`translate(${ahead.x}, ${ahead.y}) rotate(${ahead.angleDeg})`} />
+        )}
+      </g>
+    </svg>
   )
 }

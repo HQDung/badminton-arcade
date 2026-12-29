@@ -1160,6 +1160,8 @@ const en = {
     rearView: 'Rear',
     useItem: 'Use item',
     drafting: 'Drafting',
+    carveRelease: 'Release!',
+    draftBoost: 'Draft boost!',
     place: (place: number, total = 6) => `Place ${place}/${total}`,
     lap: (lap: number, laps = 1) => laps > 1 ? `Lap ${lap}/${laps}` : `Lap ${lap}`,
     hudLabel: 'Race standings',

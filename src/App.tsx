@@ -109,6 +109,7 @@ import {
   type RaceRecordSummary,
 } from './games/wheelchair-race'
 import { RaceMultiplayerPanel, type RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
+import { PUSH_OFF_WINDOW } from './games/wheelchair-race/gameplay/raceRules'
 import { claimRaceResult } from './games/wheelchair-race/gameplay/onlineRaceReward'
 import type { OnlineRaceRound } from './games/wheelchair-race/gameplay/onlineRaceRound'
 import type { RaceResult } from './city'
@@ -296,6 +297,18 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 const neonQuery = new URLSearchParams(location.search)
 const neonMode = neonModeFromQuery(neonQuery.get('neon'))
 const kiteMode = kiteEnabledFromQuery(neonQuery.get('kite'))
+const pushOffWindowMs = PUSH_OFF_WINDOW.maxMs - PUSH_OFF_WINDOW.minMs
+
+function RacePushOffSweep({ closesAt }: { closesAt: number }) {
+  const [delay] = useState(() => Math.min(0, closesAt - performance.now() - pushOffWindowMs))
+  return (
+    <svg className="race-push-sweep" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46" fill="none" strokeWidth="3" pathLength="1"
+        style={{ animationDuration: `${pushOffWindowMs}ms`, animationDelay: `${delay}ms` }} />
+    </svg>
+  )
+}
+
 const neonTrial = neonMode === 'trial'
 // `&cup=0|1|2` picks the Festival Cup race the trial autopilot boots into.
 const neonTrialCup = trialCupIndexFromQuery(neonQuery.get('cup'))
@@ -1136,9 +1149,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.fishingSound('clean')
       tapHaptic(12, settings.current.reduce)
     }
+  }, [wallet])
+
+  useEffect(() => {
+    if (!coinDelta) return
     const id = window.setTimeout(() => setCoinDelta(null), 900)
     return () => window.clearTimeout(id)
-  }, [wallet])
+  }, [coinDelta])
 
   // Collapse the expanded radar automatically after 4.5 s or whenever leaving lobby free-roam.
   useEffect(() => {
@@ -3162,7 +3179,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <div className="lobby" onClickCapture={(event) => {
             if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
           }}>
-            {chrome.joystick && (!desktop || (chrome.racing && raceRoom)) && <div
+            {chrome.joystick && !raceHud?.finish && (!desktop || (chrome.racing && raceRoom)) && <div
               className="virtual-joystick"
               data-compact-only={desktop || undefined}
               data-active={joystickKnob.active}
@@ -3266,7 +3283,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               <div className="race-countdown" role="status" aria-live="assertive">
                 <div className="race-countdown-inner" data-push-open={raceHud.pushOffOpen}>
                   <small className="race-countdown-kicker">{text.race.kicker}</small>
-                  <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                  <span className="race-countdown-mark">
+                    <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                    {raceHud.pushOffOpen && raceHud.pushOffClosesAt !== undefined && <RacePushOffSweep closesAt={raceHud.pushOffClosesAt} />}
+                  </span>
                   <span className="race-countdown-dots" aria-hidden="true">
                     {[3, 2, 1].map((n) => (
                       <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
@@ -3364,9 +3384,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true }) }}>
                 {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
               </button>
-              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
-                {text.race.thanks}
-              </button>
             </>}>
             <div className="race-result-place">
               {racePlace <= 3 && <RaceModeIcon mode="cup" />}
@@ -3389,12 +3406,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   <dt>{text.race.rewardLabel}</dt>
                   <dd>{text.race.coins(raceRecord.prize)}</dd>
                 </div>
-                {raceRecord.coins > 0 && (
-                  <div>
-                    <dt>{text.race.pickedUpLabel}</dt>
-                    <dd>{text.race.coins(raceRecord.coins)}</dd>
-                  </div>
-                )}
                 {(raceRecord.dailyReward ?? 0) > 0 && (
                   <div>
                     <dt>{text.race.dailyTitle}</dt>

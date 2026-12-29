@@ -1,3 +1,4 @@
+import { Material } from '@babylonjs/core/Materials/material'
 import {
   festivalProgressEvent,
   festivalReturnEvent,
@@ -11,6 +12,8 @@ import { baseline, singlesSideline } from './games/badminton/gameplay/rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { stepFlocks, stepSeaBreeze } from './seaBreeze.hot'
+import { floraPieces } from './safariShapes'
+import { stepCoastalCanopies } from './coastalCanopies.hot'
 import { dressCoast } from './coastalDetails'
 import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
@@ -47,7 +50,7 @@ import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
-import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
+import { NEON_ATMOSPHERES, NEON_SKY_WIDTH, paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { circusTent, tentThings } from './circusLayout'
@@ -516,6 +519,28 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     block('#4f7842', x, -0.34, z, halfWidth * 2, 0.36, halfDepth * 2)
   }
 
+  // Race-only groves sit on the existing seawall banks, beneath the elevated deck.
+  const palm = floraPieces.cau()
+  const broadleaf = floraPieces.mo().slice(0, -5)
+  const coastalGroves = [westBank, eastBank].flatMap(([x, z, , halfDepth], side) =>
+    [-0.68, -0.20, 0.24, 0.69].map((offset, group) => {
+      const parts = [palm, palm, broadleaf].map((pieces, tree) => {
+        const height = [0.59, 0.40, 0.35][tree] * (0.92 + (group % 3) * 0.08)
+        const width = height * [0.78, 1.32, 1][tree]
+        const mesh = geometry.item('coastal tree part', pieces, (tree - 1) * 0.9, 0, (tree - 1) * 1.7, solid)
+        mesh.scaling.set(width, height, width)
+        mesh.rotation.y = side + group * 1.28 + tree * 2.15
+        mesh.computeWorldMatrix(true)
+        return mesh
+      })
+      const grove = Mesh.MergeMeshes(parts, true, true)!
+      grove.name = 'Neon coast grove'
+      grove.isPickable = false
+      grove.position.set(x, -0.20, z + halfDepth * offset)
+      grove.setEnabled(false)
+      return grove
+    }))
+
   // Animated pixel-art deep sunset ocean surface (1 draw call).
   const ship = makeMooredShip(scene, geometry, onShipLoaded)
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
@@ -828,6 +853,21 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // own painted sky; the dome stays opaque while it is shown.
   let neonSkyVariant: CupRaceVariant | null = null
   let neonSkyTexture: DynamicTexture | null = null
+  let coastQuality = 0
+  function showCoastalGroves() {
+    for (let i = 0; i < coastalGroves.length; i++) {
+      coastalGroves[i].setEnabled(enabled && neonSkyVariant !== null && (coastQuality < 2 || i % 4 === 1))
+    }
+  }
+  function syncOceanMirror() {
+    oceanMat.reflectionTexture = fxState.reflections && enabled && !neonSkyVariant ? oceanMirror : null
+  }
+  function setRaceWater(on: boolean) {
+    oceanMesh.unfreezeWorldMatrix()
+    oceanMesh.scaling.x = oceanMesh.scaling.z = on ? 2.5 : 1
+    oceanMesh.freezeWorldMatrix()
+    oceanMat.transparencyMode = on ? Material.MATERIAL_ALPHABLEND : null
+  }
   function setNeonSky(variant: CupRaceVariant | null) {
     if (!variant) {
       if (!neonSkyVariant) return
@@ -835,25 +875,37 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       neonSkyTexture?.dispose()
       neonSkyTexture = null
       skyDome.setSkyTexture(null)
+      oceanMat.diffuseColor.set(1, 1, 1)
+      oceanSunGlint.racePalette = 0
+      setRaceWater(false)
+      showCoastalGroves()
+      syncOceanMirror()
       skyDome.setNight(currentNight, enabled)
       return
     }
     if (neonSkyVariant === variant) return
-    const tex = new DynamicTexture(`neon sky ${variant}`, { width: 32, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
+    const tex = new DynamicTexture(`neon sky ${variant}`, { width: NEON_SKY_WIDTH, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
     tex.wrapU = Texture.WRAP_ADDRESSMODE
     tex.wrapV = Texture.CLAMP_ADDRESSMODE
-    paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, 32, 512, variant)
+    paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, NEON_SKY_WIDTH, 512, variant)
     tex.update()
     neonSkyTexture?.dispose()
     neonSkyTexture = tex
     neonSkyVariant = variant
     skyDome.setSkyTexture(tex)
+    oceanMat.diffuseColor.copyFrom(Color3.FromHexString(NEON_ATMOSPHERES[variant].seaTint))
+    setRaceWater(true)
+    oceanSunGlint.racePalette = variant === 'lanternNight' ? 1 : variant === 'dawn' ? 2 : 3
+    showCoastalGroves()
+    syncOceanMirror()
     skyDome.setNight(0, enabled)
   }
   const [dayTint, nightHills, nightClouds] = ['#ffffff', '#4a5a8c', '#46548a'].map((hex) => Color3.FromHexString(hex))
   const cloudMaterial = courtyard.sunsetClouds[0].material as ReturnType<typeof paint>
   function setLanternGlow(nightFactor: number) {
     currentNight = nightFactor
+    const villagePaneGain = neonSkyVariant === 'lanternNight' ? 0.28 : 1
+    courtyard.winMat.emissiveColor.copyFromFloats(villagePaneGain, 0.82 * villagePaneGain, 0.40 * villagePaneGain)
     const glowAmount = lanternGlowLevel(nightFactor)
     Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
     lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
@@ -936,6 +988,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (pieces, x, y, z) => put(pieces, x, y, z, 0, reef),
     seaY,
   )
+  oceanSunGlint.beaconX = beacon.x
+  oceanSunGlint.beaconZ = beacon.z
   // A warm daytime beacon between the red bands, below the elevated deck.
   put([items.spun('#ffdf82', [[0, 0], [0.86, 0], [0.96, 0.12], [0.96, 0.88], [0.86, 1], [0, 1]].map(([r, y]) => [r * beacon.width / 1.92, y * beacon.height] as const))], beacon.x, beacon.y - beacon.height / 2, beacon.z, 0, lamps)
   const lampsMerged = merge(lamps, glow)
@@ -1517,7 +1571,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       // Materials keep the shadow sampler until their light defines are rebuilt (GL sampler mismatch otherwise).
       scene.markAllMaterialsAsDirty(Constants.MATERIAL_LightDirtyFlag)
     }
-    oceanMat.reflectionTexture = fxState.reflections && enabled ? oceanMirror : null
+    syncOceanMirror()
+    showCoastalGroves()
     for (const mesh of rendered) mesh.setEnabled(enabled)
     city.raceRoot.setEnabled(enabled)
     skyDome.setNight(neonSkyVariant ? 0 : currentNight, enabled)
@@ -1610,7 +1665,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     stepRaceFxIdle: city.stepRaceFxIdle,
     setCityNeon: city.setCityNeon,
     stepCityNeon: city.stepCityNeon,
-    setUnderwaterQuality: city.setUnderwaterQuality,
+    setUnderwaterQuality(level: number) {
+      city.setUnderwaterQuality(level)
+      coastQuality = level
+      showCoastalGroves()
+    },
+    stepRaceCoast(now: number, still: boolean) {
+      stepCoastalCanopies(coastalGroves, now, reduced || still)
+    },
     cemetery: city.cemetery,
     gate, gateThings,
     folk,

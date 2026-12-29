@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, boostHeld, chaseCamY, countdownSeconds, createRaceClock, driftLat, finishEta, formatBestTime, formatRaceClock, grandPrixPath, shiftRaceClock, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceFov, raceFovCap, raceFovKickMax, raceFovMax, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, raceCameraEase, boostHeld, chaseCamY, countdownSeconds, createRaceClock, driftLat, finishEta, formatBestTime, formatRaceClock, grandPrixPath, shiftRaceClock, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov, raceFovCap, raceFovKickMax, raceFovMax, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
   seaSurfaceAlpha, sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -582,6 +582,16 @@ describe("Grand Prix field of view", () => {
     expect(raceFov(tablet)).toBe(tablet)
   })
 
+  it("frames narrow portrait and short landscape while retaining standard landscape distance", () => {
+    expect(raceChaseBack(390 / 844)).toBeCloseTo(raceCamBack * 1.32)
+    expect(raceChaseBack(360 / 640)).toBeGreaterThan(raceCamBack)
+    expect(raceChaseBack(1280 / 800)).toBe(raceCamBack)
+    expect(raceChaseBack(844 / 390)).toBeCloseTo(raceCamBack * 1.40)
+    expect(raceChaseBack(4)).toBeCloseTo(raceCamBack * 1.40)
+    expect(raceChaseLookDrop(390 / 844)).toBe(0)
+    expect(raceChaseLookDrop(844 / 390)).toBeCloseTo(2.2)
+  })
+
   it("bounds the boost kick to the small allowed window", () => {
     expect(raceFov(0.9, 0)).toBe(0.9)
     expect(raceFov(0.9, 0.02)).toBeCloseTo(0.92)
@@ -632,4 +642,14 @@ describe("race pause clock", () => {
     expect(formatRaceClock(-3)).toBe("0:00.0")
     expect(formatRaceClock(Number.NaN)).toBe("0:00.0")
   })
+})
+
+it('race camera blends both transitions and snaps with reduced motion', () => {
+  for (const duration of [700, 500]) {
+    expect(raceCameraEase(-1, duration, false)).toBe(0)
+    expect(raceCameraEase(duration / 4, duration, false)).toBeCloseTo(0.15625)
+    expect(raceCameraEase(duration / 2, duration, false)).toBe(0.5)
+    expect(raceCameraEase(duration + 1, duration, false)).toBe(1)
+    expect(raceCameraEase(0, duration, true)).toBe(1)
+  }
 })

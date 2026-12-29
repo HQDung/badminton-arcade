@@ -1099,6 +1099,8 @@ export const vi: Copy = {
     rearView: 'Nhìn sau',
     useItem: 'Dùng đồ',
     drafting: 'Núp gió',
+    carveRelease: 'Nhả tay!',
+    draftBoost: 'Tăng tốc núp gió!',
     place: (place: number, total = 6) => `Hạng ${place}/${total}`,
     lap: (lap: number, laps = 1) => laps > 1 ? `Vòng ${lap}/${laps}` : `Vòng ${lap}`,
     hudLabel: 'Thứ hạng cuộc đua',

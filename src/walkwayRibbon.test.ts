@@ -197,10 +197,12 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     // Pin the legacy street layout while still comparing both render paths
     // for every mesh, including the separate Phở service layer.
     const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
-    expect(street).toHaveLength(1314)
-    expect(street.reduce((sum, mesh) => sum + mesh.vertices, 0)).toBe(2756423)
-    expect(street.reduce((sum, mesh) => sum + mesh.indexCount, 0)).toBe(11518222)
-    expect(new Set(street.map(({ material }) => material).filter(Boolean)).size).toBe(206)
+    expect({
+      meshes: street.length,
+      vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
+      indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
+      materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
+    }).toEqual({ meshes: 1277, vertices: 2809490, indices: 11609188, materials: 187 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

@@ -85,11 +85,10 @@ describe('Wheelchair Race Forma 3D models (K3 & racers)', () => {
       }
       expect(templates.chairFrame.team?.getTotalVertices()).toBeGreaterThan(0)
       expect(templates.chairWheel.team?.getTotalVertices()).toBeGreaterThan(0)
-      // Neon Circuit accents: opaque neon trim and translucent energy cores on
-      // the frame (trim, guards, pod, tail light) and wheels (rim, axle, disc).
+      // Painted rims and frame accents no longer ship with luminous overlays.
       for (const key of ['chairFrame', 'chairWheel'] as const) {
-        expect(templates[key].neon?.getTotalVertices()).toBeGreaterThan(0)
-        expect(templates[key].energy?.getTotalVertices()).toBeGreaterThan(0)
+        expect(templates[key].neon).toBeNull()
+        expect(templates[key].energy).toBeNull()
       }
     } finally {
       engine.dispose()
@@ -118,13 +117,10 @@ describe('Wheelchair Race Forma 3D models (K3 & racers)', () => {
         expect(racers.templates[key].base.getTotalVertices()).toBeGreaterThan(0)
         expect(procRacers[key].base.getTotalVertices()).toBeGreaterThan(0)
       }
-      // The procedural fallback carries the same neon/energy layers so a slow
-      // or broken GLB still shows luminous wheels and trim.
       for (const key of ['chairFrame', 'chairWheel'] as const) {
-        expect(racers.templates[key].neon?.getTotalVertices()).toBeGreaterThan(0)
-        expect(racers.templates[key].energy?.getTotalVertices()).toBeGreaterThan(0)
-        expect(procRacers[key].neon?.getTotalVertices()).toBeGreaterThan(0)
-        expect(procRacers[key].energy?.getTotalVertices()).toBeGreaterThan(0)
+        expect(racers.templates[key].team?.getTotalVertices()).toBeGreaterThan(0)
+        expect(racers.templates[key].neon).toBeNull()
+        expect(racers.templates[key].energy).toBeNull()
       }
     } finally {
       engine.dispose()
