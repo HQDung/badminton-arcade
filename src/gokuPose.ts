@@ -18,6 +18,13 @@ export const GOKU_KAME_FIRE_END = 1.55
 export const GOKU_KAME_HOLD_END = 2.15
 export const GOKU_KAME_TOTAL = 2.6
 
+// Shared Kamehameha spatial constants (pure math, safe for lobby and hot path).
+export const GOKU_KAME_BEAM_SCALE_Z = 0.56
+export const GOKU_KAME_BEAM_OFFSET_Z = 0.42
+export const GOKU_KAME_HAND_REACH = 0.45
+export const GOKU_KAME_MAX_METERS = 10
+export const GOKU_KAME_START_OFFSET = GOKU_KAME_HAND_REACH + GOKU_KAME_BEAM_OFFSET_Z
+
 export const P_PELVIS_Y = 0
 export const P_PELVIS_Z = 1
 export const P_TORSO_X = 2

@@ -11,10 +11,10 @@ export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'spo
 export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityStop[] }[] = [
   { id: 'food', stops: ['pho', 'chi-che', 'cu-an'] },
   { id: 'shop', stops: ['grocery'] },
-  { id: 'play', stops: ['square', 'bin', 'ong-tu', 'tuan-tour', 'rap-xiec', 'casilo'] },
+  { id: 'play', stops: ['square', 'bin', 'ong-tu', 'tuan-tour', 'rap-xiec', 'flappy-bird', 'casilo'] },
   { id: 'nature', stops: ['garden', 'park', 'nghia-trang', 'safari'] },
   { id: 'home', stops: ['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'] },
-  { id: 'sport', stops: ['race', 'cu-tap'] },
+  { id: 'sport', stops: ['race', 'boxing', 'cu-tap'] },
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.

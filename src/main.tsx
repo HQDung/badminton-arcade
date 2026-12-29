@@ -33,6 +33,14 @@ if (restoreFailed) {
     document.documentElement.lang = locale
     root.render(<GokuPreview text={text} />)
   }).catch(() => root.render(<p role="alert">{copyFor[locale].studio.unavailable}</p>))
+} else if (query.get('preview') === 'kamehameha' || location.hash === '#preview=kamehameha') {
+  let locale = readLocale(null)
+  try { locale = readLocale(localStorage.getItem(localeStorageKey)) } catch { /* Private storage */ }
+  root.render(<p role="status">{copyFor.en.studio.loading}</p>)
+  void Promise.all([import('./KamehamehaPreview'), loadCopy(locale)]).then(([{ KamehamehaPreview }, text]) => {
+    document.documentElement.lang = locale
+    root.render(<KamehamehaPreview text={text} />)
+  }).catch(() => root.render(<p role="alert">{copyFor[locale].studio.unavailable}</p>))
 } else if (query.get('neon') === 'concept') {
   void import('./games/wheelchair-race').then(({ loadNeonConcept }) => loadNeonConcept()).then(({ NeonConcept }) => root.render(<NeonConcept />)).catch(() => {
     root.render(<p>3D preview unavailable</p>)

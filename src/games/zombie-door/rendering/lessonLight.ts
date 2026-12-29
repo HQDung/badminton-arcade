@@ -12,7 +12,7 @@ import type { Geometry } from './stageKit'
 /** The dark lies over everything of the first group; people, signs and lamps come in the one after it. */
 const darkGroup = 1, litGroup = 2
 /** What stays in the dark with the house: the marks of places nobody asks about yet, and the wide circles that would outshine the lamps. */
-const scenery = ['keep hit', 'beacon', 'beacon hit', 'dome', 'dome hit', 'motes', 'zone', 'free', 'taken'] as const
+const scenery = ['beacon', 'beacon hit', 'dome', 'dome hit', 'motes', 'zone', 'free', 'taken'] as const
 
 export function makeLessonLight(scene: Scene, geometry: Geometry, root: TransformNode, art: GuardArt) {
   const glowing = (name: string, hex: string, positions: number[], alphas: number[], indices: number[]) => {
@@ -64,7 +64,7 @@ export function makeLessonLight(scene: Scene, geometry: Geometry, root: Transfor
   for (const group of [darkGroup, litGroup]) scene.setRenderingAutoClearDepthStencil(group, false)
   const walkers = new Set<AbstractMesh>(), marks = scenery.map((name) => art[name].mesh)
   const light: LessonLight = {
-    dark: dark.mesh, green: lamp('green', '#b4f58c'), warm: lamp('warm', '#ffe2a0'), share: 0, lit: 'none',
+    dark: dark.mesh, green: lamp('green', '#fff6dc'), warm: lamp('warm', '#ffe2a0'), share: 0, lit: 'none',
     lift(lit, walker) {
       const ring = lit === 'ring' || lit === 'set', fight = lit === 'friend' || lit === 'foe' || lit === 'crowd', steered = ring || lit === 'foe'
       if (steered) for (const mesh of walker.getChildMeshes()) if (!/shadow|contact/.test(mesh.name)) walkers.add(mesh)

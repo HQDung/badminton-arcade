@@ -42,7 +42,8 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { circusDoor, insideCircus } from './circusLayout'
-import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
+import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
@@ -57,7 +58,8 @@ import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
 import type { RaceSound } from './audio'
-import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { clipShipRig, walkElevation, walkFollowFraming } from './walkCamera.hot'
+import type { FollowFraming } from './walkCamera.hot'
 import { makeFarLooks } from './meshCells'
 import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
@@ -444,7 +446,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardSpot.x = player.position.x
     guardSpot.z = player.position.z
     guardSpot.yaw = player.rotation.y
-    house.setCut(lite || reduceShipMotion)
+    // Not on slow devices: a tour cut into still pictures is no tour.
+    house.setCut(reduceShipMotion)
     const looked = house.look.on > 0
     house.step(frameDt, guardSpot)
     // Both the way out and the way home are drawn, and nothing walks meanwhile.
@@ -540,6 +543,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let localGoku = false
   let gokuTransformSeq = 0
   let gokuKamehamehaSeq = 0
+  const kamehamehaClipAt = (x: number, z: number, yaw: number) => {
+    const hit = clipKamehameha(
+      { x, z },
+      -Math.sin(yaw),
+      -Math.cos(yaw),
+      GOKU_KAME_START_OFFSET + GOKU_KAME_MAX_METERS,
+      open,
+    )
+    if (!hit.hit) return { stopMeters: GOKU_KAME_MAX_METERS, hitObstacle: false }
+    return {
+      stopMeters: Math.max(-GOKU_KAME_START_OFFSET, hit.distance - GOKU_KAME_START_OFFSET),
+      hitObstacle: true,
+    }
+  }
   const query = new URLSearchParams(location.search)
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
   const closeView = import.meta.env.DEV && query.get('lobbyClose') === '1'
@@ -611,6 +628,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let camReach = 1
   let camHeight = 0
   let settled = true
+  const follow: FollowFraming = { height: 0, pitch: 0 }
 
   let warm!: () => void
   const warmed = new Promise<void>((resolve) => { warm = resolve })
@@ -726,12 +744,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const shipClip = clipShipRig(x, (shoulderY - shipDeckY) / mooredShipHeightScale, z, offsetX,
       (camHeight - shoulderY) / mooredShipHeightScale, offsetZ)
     const followX = x + offsetX * shipClip
-    const followY = shoulderY + (camHeight - shoulderY) * shipClip
     const followZ = z + offsetZ * shipClip
     // At close zoom frame the walker instead of looking over their head at the sign.
     const wide = clamp((cameraZoom - 4.2) / (defaultZoom - 4.2), 0, 1)
     const signLift = outside && !closeView ? signFraming * wide * clamp((z - 19.5) / 4, 0, 1) : 0
     const targetY = player.position.y + 0.85 + signLift
+    // The ship rig clips only the horizontal follow: keep the camera at its
+    // full follow height and look down the court instead of sliding it into
+    // the walker's head (see walkFollowFraming).
+    walkFollowFraming(follow, camHeight, targetY, reach * camReach, shipClip, wide)
+    const followY = follow.height
     if (intro.active) {
       const k = intro.eased
       const startX = x + 26
@@ -744,8 +766,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.rotation.set(Math.atan2(viewY, Math.hypot(viewX, viewZ)), Math.atan2(-viewX, -viewZ), 0)
     } else {
       camera.position.set(followX, followY, followZ)
-      const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
-      camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
+      camera.rotation.set(walkElevation(follow.pitch, look), cameraHeading, 0)
     }
     // On a first visit and as a level is lost, the camera leaves the walker for a moment.
     const away = house.look
@@ -1276,8 +1297,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
           shownGokuForm = event.applyForm
         }
         if (event.kamehameha) {
+          root.position.set(avatar.target.x, walkSurfaceY(avatar.target.x, avatar.target.z), avatar.target.z)
+          root.rotation.y = avatar.target.yaw
+          const clip = kamehamehaClipAt(avatar.target.x, avatar.target.z, avatar.target.yaw)
           body.cancelGokuKamehameha()
-          body.startGokuKamehameha(now)
+          body.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
         }
         if (body.gokuState() !== 'transforming' && shownGokuForm !== goku.form) {
           body.setGokuForm(goku.form)
@@ -1738,6 +1762,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // Lite quality keeps the concert stage show, its light beams and its
     // fireworks; only the reduced-motion setting calms the show down.
     if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
+    if (open && walkway) dirty = walkway.animateFlight(now, player.position.x, player.position.z, reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway && !neonRaceAtmosphere) {
       const ghosts = walkway.cemetery
@@ -2206,7 +2231,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return started
     },
     startGokuKamehameha(now: number) {
-      const started = athlete.startGokuKamehameha(now)
+      const clip = kamehamehaClipAt(player.position.x, player.position.z, player.rotation.y)
+      const started = athlete.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
       if (started) gokuKamehamehaSeq++
       dirty = true
       return started

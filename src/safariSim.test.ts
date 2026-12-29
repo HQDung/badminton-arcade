@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { afterTrip, animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, goodIds, goods, orderCost, pacing, owedForOldCars, readPass, takeOrder, type RideId } from './safariKinds'
-import { groundY, habitatAt, habitats, nearestRoad, safariGateX, safariLand, safariMiddleZ, backAtGate, offBridge, roadPart, tripDone, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
+import { animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, goodIds, goods, orderCost, pacing, owedForOldCars, readPass, rideCost, rideIds, shoesCost, takeOrder, type RideId } from './safariKinds'
+import { groundY, habitatAt, safariBoomX, safariLanding, wentOut, habitats, nearestRoad, safariGateX, safariLand, safariMiddleZ, backAtGate, offBridge, roadPart, tripDone, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
 import { ford, surfaces } from './safariSurface'
 import { answerOffer, endTrip, giveRide, headHome, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, wear, type Safari } from './safariSim'
 import { canStand, onFoot, waterY } from './safariSim.hot'
@@ -47,25 +47,46 @@ describe('the safari ticket desk', () => {
     for (const id of goodIds) expect(goods[id].cost, id).toBeLessThanOrEqual(10)
   })
 
-  it('keeps the cars after a trip, and uses up the ticket and the goods', () => {
-    const pass = takeOrder({ ride: 'volt', packs: { ...emptyBag(), fruit: 1, shoes: 1 } }, emptyPass(), 'a')
-    const after = afterTrip(pass)
-    expect(after).toEqual({ day: '', ride: 'volt', cars: ['volt'], bag: emptyBag() })
-    expect(orderCost({ ride: 'volt', packs: emptyBag() }, after, 'a')).toBe(entryCost)
-    expect(orderCost({ ride: 'jeep', packs: emptyBag() }, after, 'a')).toBe(entryCost + cars.jeep.cost)
-    expect(readPass(JSON.stringify(after))).toEqual(after)
+  it('charges the ticket, the shoes and every car again on each visit', () => {
+    const order = { ride: 'volt' as const, packs: { ...emptyBag(), fruit: 2 } }
+    const full = entryCost + cars.volt.cost + 2 * goods.fruit.cost
+    expect(orderCost(order, emptyPass(), 'a')).toBe(full)
+    const pass = takeOrder(order, emptyPass(), 'a')
+    expect(pass).toMatchObject({ ride: 'volt', paid: ['volt'], bag: { fruit: 10 }, inside: false })
+    expect(readPass(JSON.stringify(pass))).toEqual(pass)
+    // On the same visit what is paid for is theirs, and one can change between them.
+    const none = emptyBag()
+    expect(orderCost({ ride: 'volt', packs: none }, pass, 'a')).toBe(0)
+    const both = takeOrder({ ride: 'shoes', packs: none }, pass, 'a')
+    expect(both).toMatchObject({ ride: 'shoes', paid: ['volt', 'shoes'], bag: { fruit: 10 } })
+    expect(orderCost({ ride: 'volt', packs: none }, both, 'a')).toBe(0)
+    // Nothing outlasts its ticket.
+    expect(orderCost(order, both, 'b')).toBe(full)
+    expect(takeOrder({ ride: 'foot', packs: none }, both, 'b')).toEqual({ ...emptyPass(), day: 'b' })
   })
 
-  it('charges the ticket once a day and a car once ever', () => {
-    const order = { ride: 'volt' as const, packs: { ...emptyBag(), fruit: 2, shoes: 1 } }
-    expect(orderCost(order, emptyPass(), 'a')).toBe(entryCost + cars.volt.cost + 2 * goods.fruit.cost + goods.shoes.cost)
-    const pass = takeOrder(order, emptyPass(), 'a')
-    expect(pass.bag).toMatchObject({ fruit: 10, shoes: 1 })
-    expect(orderCost({ ride: 'volt', packs: emptyBag() }, pass, 'a')).toBe(0)
-    expect(orderCost({ ride: 'volt', packs: emptyBag() }, pass, 'b')).toBe(entryCost)
-    expect(orderCost({ ride: 'foot', packs: emptyBag() }, emptyPass(), 'a')).toBe(entryCost)
-    expect(readPass(JSON.stringify(pass))).toEqual(pass)
+  it('sells running shoes as the cheapest ride', () => {
+    expect(rideIds).toEqual(['foot', 'shoes', ...carIds])
+    expect(rideCost('shoes')).toBeLessThan(entryCost)
+    expect(orderCost({ ride: 'shoes', packs: emptyBag() }, emptyPass(), 'a')).toBe(entryCost + shoesCost)
   })
+
+  it('reads a pass saved when shoes were in the bag and cars were kept', () => {
+    const old = { day: 'a', ride: 'foot', cars: ['truck'], bag: { fruit: 5, shoes: 1 } }
+    expect(readPass(JSON.stringify(old))).toEqual({ day: 'a', ride: 'shoes', paid: ['shoes', 'buggy'], bag: { ...emptyBag(), fruit: 5 }, inside: false })
+    // A car kept from an earlier trip is paid for like any other.
+    const kept = readPass(JSON.stringify({ day: '', ride: 'volt', cars: ['volt'], bag: {} }))
+    expect(orderCost({ ride: 'volt', packs: emptyBag() }, kept, 'a')).toBe(entryCost + cars.volt.cost)
+  })
+
+  it('counts someone as out past the boom on foot, and off the bridge in a car', () => {
+    expect(wentOut(safariGateX + 5, false)).toBe(false)
+    expect(wentOut(safariBoomX - 1, false)).toBe(false)
+    expect(wentOut(safariBoomX + 1.5, false)).toBe(true)
+    expect(wentOut(safariBoomX + 1.5, true)).toBe(false)
+    expect(wentOut(safariBoomX + 4, true)).toBe(true)
+  })
+
   it('reads a broken or hand-edited pass as owning nothing', () => {
     for (const raw of [null, '', '{', 'null', '[]', '{"cars":"volt","ride":"volt","bag":{"fruit":-4,"fish":"x"}}']) expect(readPass(raw)).toEqual(emptyPass())
   })
@@ -337,8 +358,8 @@ describe('life on the safari', () => {
   it('turns a paid truck into a buggy, and pays one back to whoever had both, once', () => {
     const saved = (cars: string[], ride: string) => JSON.stringify({ day: 'today', ride, cars, bag: emptyBag() })
     const both = readPass(saved(['jeep', 'buggy', 'truck'], 'truck'))
-    expect(both).toEqual({ ...emptyPass(), day: 'today', ride: 'buggy', cars: ['jeep', 'buggy'] })
-    expect(readPass(saved(['truck'], 'truck'))).toEqual({ ...emptyPass(), day: 'today', ride: 'buggy', cars: ['buggy'] })
+    expect(both).toEqual({ ...emptyPass(), day: 'today', ride: 'buggy', paid: ['jeep', 'buggy'] })
+    expect(readPass(saved(['truck'], 'truck'))).toEqual({ ...emptyPass(), day: 'today', ride: 'buggy', paid: ['buggy'] })
     expect(owedForOldCars(saved(['buggy', 'truck'], 'truck'))).toBe(40)
     for (const kept of [JSON.stringify(both), saved(['truck'], 'truck'), saved(['buggy'], 'buggy'), null, '', '{', 'null', '{"cars":"buggy"}']) expect(owedForOldCars(kept)).toBe(0)
   })
@@ -837,16 +858,23 @@ describe('a way of its own for every predator', () => {
   })
 })
 
-it('is much faster on foot in running shoes, on the bridge too, and only while they are on', () => {
+it('is much faster on foot in running shoes, from the ticket desk on, and only while they are on', () => {
   const safari = makeSafari()
   const inside = safariGateX - 50, bridge = safariGateX + 20
   const bare = onFoot(safari, inside)
   expect(onFoot(safari, bridge)).toBe(0)
-  safari.bag.shoes = 1
+  giveRide(safari, 'shoes')
+  expect(safari.own).toBeNull()
   expect(onFoot(safari, inside)).toBeGreaterThan(bare * 1.8)
   expect(onFoot(safari, bridge)).toBeGreaterThan(6)
+  expect(onFoot(safari, safariLanding.x0 + 5)).toBeGreaterThan(6)
   expect(onFoot(safari, 0)).toBe(0)
   safari.worn = false
+  expect(onFoot(safari, inside)).toBe(bare)
+  // A new pair is on, even if the last one was taken off, and is gone when the trip is over.
+  giveRide(safari, 'shoes')
+  expect(onFoot(safari, inside)).toBeGreaterThan(bare * 1.8)
+  endTrip(safari)
   expect(onFoot(safari, inside)).toBe(bare)
 })
 

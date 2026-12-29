@@ -2,14 +2,16 @@ import { phoCashierCounter, phoKitchen, phoRoom, phoTables, phoTrash } from './p
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { parkLayout } from './parkLayout'
 import {
-  enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland,
+  enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland, safariObstaclesAlong,
   safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
 } from './safariLand'
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
 import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { casiloSite, casiloStop } from './casiloLayout'
+import { flightSolids, flightStop } from './flightLayout'
 import { circusDoor, circusFront, circusSolids } from './circusLayout'
+import { boxingDoor, boxingSolids, boxingStopBounds } from './boxingLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
 import {
   craneFootprint, onWharf, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
@@ -17,7 +19,7 @@ import {
 
 export { fishingSpot, nearFishingSpot } from './wharfLayout'
 import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
-import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherStep, settleOver, toTheGate } from './otherSide'
+import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherSolids, otherStep, settleOver, toTheGate } from './otherSide'
 export { playerRadius }
 import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -543,8 +545,12 @@ export const cityStops = {
   'tuan-tour': { x: concertStageAnchor.x, z: concertStageLot.z0 + 1.05, bounds: around(concertStageAnchor.x, concertStageLot.z0 + 1.05, 2.4, 0.75) },
   // From the end of the carpet to the velvet of the circus tent. Whoever goes on is in (`insideCircus`).
   'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
+  // Before the pool of Flappy Bird.
+  'flappy-bird': flightStop,
   // The pavement in front of Casilô's south door, on its approved parcel.
   casilo: casiloStop,
+  // The apron steps in front of the Jawbreaker Ring on column C, row N2.
+  boxing: { ...boxingDoor, bounds: boxingStopBounds },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -568,8 +574,9 @@ export const cityZones: Record<CityStop, CityZone> = {
   'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
-  'tuan-tour': 'play', 'rap-xiec': 'play',
+  'tuan-tour': 'play', 'rap-xiec': 'play', 'flappy-bird': 'play',
   casilo: 'play',
+  boxing: 'sport',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -602,7 +609,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids,
+  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids, ...flightSolids, ...boxingSolids,
   casiloSite,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   { x0: concertBridge.x0, x1: concertBridge.x0 + 0.36, z0: concertBridge.z0, z1: concertBridge.z1 },
@@ -759,24 +766,27 @@ const wallBlockers = stadiumWalls.map(({ x, z, yaw, length }) => ({
   x, z, sin: Math.sin(yaw), cos: Math.cos(yaw),
   bounds: around(0, 0, length / 2 + 0.06, stadiumWallHalfDepth),
 }))
+const perimeterBlockers: Rect[] = [
+  { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
+  { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
+  { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: wharfBridge.z0 },
+  { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: wharfBridge.z1, z1: 27.4 },
+  { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
+  { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
+  { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 32.55, z1: 34.8 },
+  { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 27.1, z1: 27.45 },
+  { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 34.55, z1: 34.9 },
+  { x0: plaza.x0, x1: -stadiumHalfWidth, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
+  { x0: stadiumHalfWidth, x1: plaza.x1, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
+  { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
+  { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
+  { x0: plaza.x0, x1: concertBridge.x0, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+  { x0: concertBridge.x1, x1: plaza.x1, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+]
 export const blockers = {
   closed: [around(0, wallZ, doorHalf, stadiumWallHalfDepth)],
   open: [
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: wharfBridge.z0 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: wharfBridge.z1, z1: 27.4 },
-    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
-    { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
-    { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 32.55, z1: 34.8 },
-    { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 27.1, z1: 27.45 },
-    { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 34.55, z1: 34.9 },
-    { x0: plaza.x0, x1: -stadiumHalfWidth, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
-    { x0: stadiumHalfWidth, x1: plaza.x1, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
-    { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
-    { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
-    { x0: plaza.x0, x1: concertBridge.x0, z0: plaza.z1 - 0.36, z1: plaza.z1 },
-    { x0: concertBridge.x1, x1: plaza.x1, z0: plaza.z1 - 0.36, z1: plaza.z1 },
+    ...perimeterBlockers,
     ...structuralPosts, ...cameraTrees, ...wharfSolids, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
     // The enterable shops and the nursing home block the camera with their
     // walls, not with the whole footprint: walking in through the door, the
@@ -1322,6 +1332,78 @@ export function clipCamera(from: Point, delta: Point, open: boolean, sealed = fa
     if (enter !== undefined && enter > 0) best = Math.min(best, enter)
   }
   return best < 1 ? Math.max(0, best - 0.002) : 1
+}
+
+export const kamehamehaMargin = 0.08
+const safariBoothRect: Rect = around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ)
+const safariBoomRect: Rect = { x0: safariBoomX - 0.15, x1: safariBoomX + 0.15, z0: safariBridge.z0, z1: safariBridge.z1 }
+
+/**
+ * Pure deterministic ray clip for Goku's Kamehameha beam in world XZ.
+ * Uses a slim 0.08 m beam margin so beams pass cleanly through doorways
+ * while stopping at walls, pillars, trees, stalls, buildings, and other-side solids.
+ * Excludes leafy cameraTrees canopies (waist-high trunks are already in solids.open).
+ */
+export function clipKamehameha(
+  from: Point,
+  dirX: number,
+  dirZ: number,
+  maxReach: number,
+  open: boolean,
+  extra: readonly Rect[] = [],
+): { distance: number; hit: boolean } {
+  if (!(maxReach > 0)) return { distance: 0, hit: false }
+  const len = Math.hypot(dirX, dirZ)
+  if (len < 1e-9) return { distance: maxReach, hit: false }
+  const nx = dirX / len
+  const nz = dirZ / len
+  const delta: Point = { x: nx * maxReach, z: nz * maxReach }
+  let best = 1
+  let hit = false
+  const checkRect = (rect: Rect) => {
+    const enter = segmentHits(from, delta, rect, kamehamehaMargin)
+    if (enter !== undefined && enter >= 0 && enter < best) {
+      best = enter
+      hit = true
+    }
+  }
+  const checkWalls = () => {
+    for (const { x, z, sin, cos, bounds } of wallBlockers) {
+      const startX = from.x - x
+      const startZ = from.z - z
+      const enter = segmentHits(
+        { x: cos * startX - sin * startZ, z: sin * startX + cos * startZ },
+        { x: cos * delta.x - sin * delta.z, z: sin * delta.x + cos * delta.z },
+        bounds, kamehamehaMargin,
+      )
+      if (enter !== undefined && enter >= 0 && enter < best) {
+        best = enter
+        hit = true
+      }
+    }
+  }
+  if (open && onOtherSide(from.x)) {
+    for (const rect of otherSolids) checkRect(rect)
+  } else if (open) {
+    checkWalls()
+    for (const rect of perimeterBlockers) checkRect(rect)
+    for (const rect of solids.open) checkRect(rect)
+    if (onSafari(from.x, from.z)) {
+      checkRect(safariBoothRect)
+      if (!safariOpen()) checkRect(safariBoomRect)
+      const obstacles = safariObstaclesAlong(from.x, from.z, from.x + delta.x, from.z + delta.z)
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i]
+        checkRect(around(obs.x, obs.z, obs.r, obs.r))
+      }
+    }
+  } else {
+    checkWalls()
+    for (const rect of blockers.closed) checkRect(rect)
+    for (const rect of solids.closed) checkRect(rect)
+  }
+  for (const rect of extra) checkRect(rect)
+  return { distance: hit ? best * maxReach : maxReach, hit }
 }
 
 // Player is still in the foyer, not yet in the doorway.

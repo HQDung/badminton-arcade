@@ -7,6 +7,20 @@ export function walkElevation(base: number, look: number) {
   return base + look * (vertical - Math.sign(look) * base)
 }
 
+// The follow camera's state once a clip has pulled the horizontal follow in.
+export type FollowFraming = { height: number; pitch: number }
+// The lobby's wall and roof clips only shorten the horizontal follow; the ship
+// rig does the same instead of sliding the camera down the clipped sightline
+// into the walker's head. A minimum look-ahead keeps the camera framing the
+// court ahead when the follow is pulled in to half a metre at the deck edge.
+const minFollowLook = 2
+const wideLookAhead = 1.5
+
+export function walkFollowFraming(out: FollowFraming, camHeight: number, targetY: number, reach: number, clip: number, wide: number) {
+  out.height = camHeight
+  out.pitch = Math.atan2(targetY - camHeight, Math.max(reach * clip, minFollowLook) + wideLookAhead * wide)
+}
+
 // Lower the follow camera before its sightline crosses the plaza arch.
 export function plazaGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
   return archCameraHeight(x, z, dx, dz, height, 26.6)
@@ -42,13 +56,19 @@ function archCameraHeight(x: number, z: number, dx: number, dz: number, height: 
 }
 
 // Deck-relative bounds after the lobby ship's half-turn. Leave room for the near
-// plane and the rig's small cosmetic sway.
-const shipRigBounds = [
-  { x: 0.8, z0: 9.5, z1: 18.4, y0: 1.4, y1: 10.7 },
-  { x: 0.8, z0: 9, z1: 10.8, y0: 0, y1: 12.6 },
-  { x: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
-  { x: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
+// plane and the rig's small cosmetic sway. The half-turn puts the starboard aft
+// rig from courtShipRig.ts (aftMast x=4.4, gaff sail inboard to x~1.2, bunting
+// and spars between) at local -x, so the aft box is offset to starboard. Its
+// inboard face sits half a metre past the deck's inclusive z=40 limit so the
+// horizontal follow stops in front of the rig on the very edge.
+export const shipRigBounds = [
+  { x0: -5.3, x1: -0.6, z0: 9.5, z1: 13, y0: 0, y1: 11.1 },
+  { x0: -0.8, x1: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
+  { x0: -0.7, x1: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
 ]
+// If a sightline still starts inside a box, keep a small positive clip so the
+// follow camera never collapses to a zero-length offset.
+export const minShipRigClip = 0.001
 
 export function clipShipRig(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
   const localX = x - shipMooring.x
@@ -56,19 +76,29 @@ export function clipShipRig(x: number, y: number, z: number, dx: number, dy: num
   let clip = 1
   for (let i = 0; i < shipRigBounds.length; i++) {
     const rig = shipRigBounds[i]
-    if (dx === 0 && Math.abs(localX) > rig.x) continue
+    if (dx === 0 && (localX < rig.x0 || localX > rig.x1)) continue
     if (dy === 0 && (y < rig.y0 || y > rig.y1)) continue
     if (dz === 0 && (localZ < rig.z0 || localZ > rig.z1)) continue
 
-    const tx0 = dx === 0 ? -Infinity : (-rig.x - localX) / dx
-    const tx1 = dx === 0 ? Infinity : (rig.x - localX) / dx
+    const tx0 = dx === 0 ? -Infinity : (rig.x0 - localX) / dx
+    const tx1 = dx === 0 ? Infinity : (rig.x1 - localX) / dx
     const ty0 = dy === 0 ? -Infinity : (rig.y0 - y) / dy
     const ty1 = dy === 0 ? Infinity : (rig.y1 - y) / dy
     const tz0 = dz === 0 ? -Infinity : (rig.z0 - localZ) / dz
     const tz1 = dz === 0 ? Infinity : (rig.z1 - localZ) / dz
     const enter = Math.max(Math.min(tx0, tx1), Math.min(ty0, ty1), Math.min(tz0, tz1))
     const exit = Math.min(Math.max(tx0, tx1), Math.max(ty0, ty1), Math.max(tz0, tz1))
-    if (enter > 0 && enter <= exit) clip = Math.min(clip, enter)
+    if (exit <= 0 || enter > exit) continue
+    if (enter <= 0) {
+      // A ray starting on a box face only collides when it turns into the box;
+      // one looking away or sliding along the face stays clear.
+      const xEnters = (localX > rig.x0 && localX < rig.x1) || (localX === rig.x0 ? dx > 0 : localX === rig.x1 ? dx < 0 : false)
+      const yEnters = (y > rig.y0 && y < rig.y1) || (y === rig.y0 ? dy > 0 : y === rig.y1 ? dy < 0 : false)
+      const zEnters = (localZ > rig.z0 && localZ < rig.z1) || (localZ === rig.z0 ? dz > 0 : localZ === rig.z1 ? dz < 0 : false)
+      if (!xEnters || !yEnters || !zEnters) continue
+    }
+    const hit = enter > minShipRigClip ? enter : minShipRigClip
+    if (hit < clip) clip = hit
   }
   return clip
 }

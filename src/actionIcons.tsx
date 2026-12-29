@@ -7,7 +7,7 @@ import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 // The picture on the round action button: what a press will do, drawn as the
 // thing itself. Curves in a few flat colours, no letters (docs/LOOK.md).
 export type ActionKind =
-  | 'tent'
+  | 'tent' | 'flight' | 'glove'
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
   | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door' | 'throw' | 'friends' | 'hand' | 'can' | 'sun' | 'stake' | 'leaf' | 'dice'
 
@@ -43,6 +43,11 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M8 29.400h32" {...ink} stroke="#fff0d2" strokeWidth="3" />
     <path d="M4 30.500H44Q44 37 36 37H12Q4 37 4 30.500Z" fill="#d6812a" />
   </g>,
+  flight: <>
+    <path d="M24 34v12" {...ink} stroke="#1b6b3a" strokeWidth="5" /><circle cx="24" cy="19" r="15" {...ink} stroke="#2f9a5a" strokeWidth="5" />
+    <path d="M16 21q-7-3-9 2 4 5 10 2ZM32 21q7-3 9 2-4 5-10 2Z" fill="#d99a1c" /><circle cx="24" cy="21" r="9" fill="#ffc53d" />
+    <circle cx="20.500" cy="17.500" r="3" fill="#fff" /><circle cx="27.500" cy="17.500" r="3" fill="#fff" /><circle cx="21" cy="17.800" r="1.200" fill="#2b2620" /><circle cx="27" cy="17.800" r="1.200" fill="#2b2620" /><path d="M21 22h6l-3 4.500Z" fill="#e2512f" />
+  </>,
   tent: <>
     <path d="M24 9V3.500" {...ink} stroke="#e7b04e" strokeWidth="2.400" /><path d="M24.800 3.200Q31 3 34 6.200 30 8.600 24.800 8.400Z" fill="#ffc53d" />
     <path d="M8 24H40V41Q40 43 38 43H10Q8 43 8 41Z" fill="#fff4dc" /><path d="M8 24h6.500v19H10q-2 0-2-2ZM33.500 24H40v17q0 2-2 2h-4.500Z" fill="#a3263c" />
@@ -50,6 +55,13 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M24 8.500Q20 18 4.500 24 4 27 7 27.500H41Q44 27 43.500 24 28 18 24 8.500Z" fill="#fff4dc" />
     <path d="M24 8.500Q21.500 18 11.500 27.500H7Q4 27 4.500 24 20 18 24 8.500ZM24 8.500Q23 18 19.500 27.500h9Q25 18 24 8.500ZM24 8.500Q26.500 18 36.500 27.500H41q3-.5 2.500-3.500Q28 18 24 8.500Z" fill="#a3263c" />
     <path d="M6 28q3 3.600 6 0t6 0 6 0 6 0 6 0 6 0" {...ink} stroke="#e7b04e" strokeWidth="2.200" />
+  </>,
+  glove: <>
+    <path d="M15 35h17v6q0 3-3 3H18q-3 0-3-3Z" fill="#fff4dc" />
+    <path d="M13 24q0-14 13-14 11 0 11 11 0 9-5 13H15q-2-4-2-10Z" fill="#d93b3b" />
+    <path d="M13 24q-5 0-5 5t5 5h4" fill="#b82c2c" />
+    <path d="M20 15q6-2 11 2" {...ink} stroke="#ff8a7a" strokeWidth="3" />
+    <path d="M18 39h11" {...ink} stroke="#d93b3b" strokeWidth="2.400" />
   </>,
   noodles: <>
     <path d="M28 18L38 4M33 19L43 7" {...ink} stroke="#8a4f2b" strokeWidth="2.600" />

@@ -11,6 +11,8 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
 
 - **[Sunset Catch](docs/SUNSET-CATCH.md)** — Chọn **Fish** ở quảng trường để chơi 68 màn Adventure tại 17 vùng nước. Chạm mặt nước để quăng hoặc thu cần, giữ và thả theo nhịp khi gặp boss. Mở **Stages** để xem bộ sưu tập, thử thách ngày hoặc chuyển sang Free Fishing.
 
+- **Flappy Bird:** Đi tới biển "Kiếm lúa khum?" sau quán phở, hoặc chọn trong tab **Play**. Nhấp hoặc chạm để vỗ cánh; chim tự bay theo đường, bạn giữ độ cao để bay qua càng nhiều vòng càng tốt. Cứ 3 vòng có một đồng xu vào thẳng ví.
+
 - **Vào sân:** Đi từ quảng trường ngoài trời qua cổng sân, chọn đấu với **Kiki** hoặc đấu **1vs1** qua phòng online.
 - **Điều khiển một tay:**
   - Chế độ **Vuốt** (mặc định) hoặc **Kéo** tự do (chuyển đổi ở thanh cài đặt dưới màn hình) để di chuyển qua 3 làn sân (`trái / giữa / phải`), hoặc dùng phím mũi tên `←` / `→` trên desktop.

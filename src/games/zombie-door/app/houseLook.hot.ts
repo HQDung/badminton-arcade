@@ -9,14 +9,16 @@ import type { Guard } from '../gameplay/guard'
  *  ways is painted, `place` which place it is at, or -1. */
 export type Look = { on: 0 | 1 | 2; beat: 0 | 1 | 2 | 3; t: number; share: number; cut: boolean; eyeX: number; eyeY: number; eyeZ: number; atX: number; atY: number; atZ: number; drawn: number; place: number }
 
-/** The tour, one shot from above: up from behind the walker, a while over the whole map as the ways are drawn, down past each
- *  place to hold, to the gate, and home. The view never turns round, so that left stays left. */
-const rise = 2.2, watch = 4, first = 2.4, each = 2, gate = 2.3, home = 1.5
+/** The tour is one shot, like a film: up from behind the walker, across the whole map, down past each place to
+ *  hold from left to right, round to the gate and home behind the walker. The eye never stops on the way. */
+const rise = 2.2, home = 2
 const places = 3
-export const tourFor = rise + watch + first + each * (places - 1) + gate + home
-/** Seconds of each leg that are flown; the rest of it one looks. */
-const glide = 1.5
-/** Lost: over to the gate, and after the zombie into the arch. The last picture stays until the film. */
+/** What the flight goes through: twice the view over the map (it glides between them), each place, and twice the gate. */
+const stops = places + 4
+/** The second each of them is reached. */
+const timeAt = new Float64Array([0, 5.8, 8.8, 11.2, 13.6, 16, 18.4])
+export const tourFor = 18.4
+/** Over the lost level: to the gate, and after the zombie into the arch. The last picture stays until the film. */
 const over = 0.7
 export const lostFor = 2.4
 const foeFrom = -2.6, foeTo = 0.4
@@ -25,6 +27,11 @@ const nearby = 12
 
 const smooth = (k: number) => k * k * (3 - 2 * k)
 const part = (t: number, from: number, long: number) => smooth(Math.max(0, Math.min(1, (t - from) / long)))
+
+// The flight, laid out as a tour starts: six numbers for each stop, where the eye is and what it looks at.
+const track = new Float64Array(stops * 6), flown = new Float64Array(6)
+/** The places from left to right, as they are flown past. */
+const order = new Uint8Array(places)
 
 function aim(l: Look, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY: number, atZ: number) {
   l.eyeX = eyeX
@@ -35,8 +42,6 @@ function aim(l: Look, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY
   l.atZ = atZ
 }
 
-/** The places from left to right, as they are flown past. */
-const order = new Uint8Array(places)
 function sortPlaces() {
   for (let i = 0; i < places; i++) order[i] = i
   for (let i = 1; i < places; i++) for (let k = i; k > 0 && areas[order[k]].lamp.x < areas[order[k - 1]].lamp.x; k--) {
@@ -46,29 +51,47 @@ function sortPlaces() {
   }
 }
 
-/** Where the view stands at each stop: 0 over the whole map, then the places, and last the gate. */
-const from = new Float64Array(6), to = new Float64Array(6)
-function stop(at: Float64Array, i: number) {
+function put(k: number, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY: number, atZ: number) {
+  const i = k * 6
+  track[i] = eyeX
+  track[i + 1] = eyeY
+  track[i + 2] = eyeZ
+  track[i + 3] = atX
+  track[i + 4] = atY
+  track[i + 5] = atZ
+}
+
+function layFlight() {
   const { x, z } = otherGate
-  at[0] = at[3] = x
-  if (i === 0) {
-    at[1] = 36
-    at[2] = z + 21
-    at[4] = 0
-    at[5] = z - 27
-  } else if (i <= places) {
-    const { lamp } = areas[order[i - 1]]
-    at[0] = at[3] = lamp.x
+  sortPlaces()
+  // Across the map from right to left, enough to be seen moving, on the way to the first place.
+  put(0, x + 13, 36, z + 21, x + 3, 0, z - 27)
+  put(1, x - 7, 32, z + 13, x - 3, 0, z - 27)
+  for (let i = 0; i < places; i++) {
+    const { lamp } = areas[order[i]]
     // Steep enough to look over the roofs that stand before some of them.
-    at[1] = 13.5
-    at[2] = lamp.z + 10.5
-    at[4] = 0.8
-    at[5] = lamp.z
-  } else {
-    at[1] = 15
-    at[2] = z + 7.5
-    at[4] = 1.6
-    at[5] = z - 1
+    put(i + 2, lamp.x, 13.5, lamp.z + 10.5, lamp.x, 0.8, lamp.z)
+  }
+  put(places + 2, x, 15, z + 7.5, x, 1.6, z - 1)
+  put(places + 3, x, 14, z + 6, x, 1.6, z - 1)
+}
+
+/** How fast number `c` changes at stop `k`, per second. Heights settle where they level off, so that the eye never dips below a stop. */
+function pace(k: number, c: number) {
+  const a = Math.max(0, k - 1), b = Math.min(stops - 1, k + 1)
+  const here = track[k * 6 + c], before = here - track[a * 6 + c], after = track[b * 6 + c] - here
+  if (c === 1 && a !== k && b !== k && before * after <= 0) return 0
+  return (before + after) / (timeAt[b] - timeAt[a])
+}
+
+/** Where the flight is after `t` seconds, into `flown`: one curve through every stop that keeps its speed at each of them. */
+function fly(t: number) {
+  let i = 0
+  while (i < stops - 2 && t >= timeAt[i + 1]) i++
+  const long = timeAt[i + 1] - timeAt[i], u = Math.min(1, (t - timeAt[i]) / long), u2 = u * u, u3 = u2 * u
+  for (let c = 0; c < 6; c++) {
+    flown[c] = (2 * u3 - 3 * u2 + 1) * track[i * 6 + c] + (u3 - 2 * u2 + u) * long * pace(i, c)
+      + (3 * u2 - 2 * u3) * track[i * 6 + 6 + c] + (u3 - u2) * long * pace(i + 1, c)
   }
 }
 
@@ -86,7 +109,7 @@ export function startLook(l: Look, g: Guard, on: 1 | 2) {
   l.on = on
   l.t = 0
   if (on === 2 && g.through >= 0) g.foes[g.through].on = true
-  if (on === 1) sortPlaces()
+  if (on === 1) layFlight()
   stepLook(l, g, 0)
 }
 
@@ -96,16 +119,15 @@ export function stepLook(l: Look, g: Guard, dt: number) {
   const { x, z } = otherGate
   if (l.on === 1) {
     if (l.t >= tourFor) return endLook(l, g)
-    const past = l.t - rise - watch, leg = past < 0 ? 0 : past < first ? 1 : Math.min(places + 1, 2 + Math.floor((past - first) / each)), began = leg < 2 ? 0 : first + (leg - 2) * each
-    l.beat = leg === 0 ? 1 : leg <= places ? 2 : 3
-    l.place = leg > 0 && leg <= places ? order[leg - 1] : -1
-    // With less motion it cuts from one still picture to the next.
-    l.drawn = l.cut ? 1 : part(l.t, rise * 0.6, watch * 0.75)
-    const k = l.cut ? 1 : part(past, began, glide)
-    stop(from, Math.max(0, leg - 1))
-    stop(to, leg)
-    for (let i = 0; i < 6; i++) to[i] = from[i] + (to[i] - from[i]) * k
-    aim(l, to[0], to[1], to[2], to[3], to[4], to[5])
+    // Which stop it is at, from halfway there: 1 or less is the whole map, then the places, then the gate.
+    let near = 0
+    while (near < stops - 1 && l.t >= (timeAt[near] + timeAt[near + 1]) / 2) near++
+    l.beat = near < 2 ? 1 : near < places + 2 ? 2 : 3
+    l.place = l.beat === 2 ? order[near - 2] : -1
+    l.drawn = l.cut ? 1 : part(l.t, rise * 0.6, 3)
+    // Only for those who asked for less motion it cuts from one stop to the next.
+    fly(l.cut ? timeAt[near] : l.t)
+    aim(l, flown[0], flown[1], flown[2], flown[3], flown[4], flown[5])
     l.share = l.cut ? 1 : part(l.t, 0, rise) * (1 - part(l.t, tourFor - home, home))
     return
   }

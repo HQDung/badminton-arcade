@@ -80,9 +80,9 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/club/soft/` | vịt ở quảng trường | 1 | 90.184 | `node scripts/soft/ducks.mjs` |
 | `src/assets/club/soft/` | chó | 1 | 266.472 | `node scripts/soft/dog.mjs` |
 | `src/assets/club/soft/` | ninja | 1 | 561.800 | `node scripts/soft/melt.mjs` |
-| `src/assets/club/soft/` | quầy, tàu gỗ, kệ xe, chậu cây, cổng nhỏ, túi vợt | 8 | 766.508 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/club/soft/` | quầy, tàu gỗ, kệ xe, chậu cây, cổng nhỏ, túi vợt | 8 | 783.776 | `node scripts/soft/kit.mjs [tên ...]` |
 | `src/assets/club/soft/` | thuyền buồm | 1 | 92.164 | `node scripts/soft/things.mjs club/sunset-sailboat` |
-| `src/assets/court/soft/` | ghế khán giả, đèn sân, cột treo đồ, vợt | 4 | 150.272 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/court/soft/` | ghế khán giả, đèn sân, cột treo đồ, vợt | 4 | 150.940 | `node scripts/soft/kit.mjs [tên ...]` |
 | `src/assets/court/soft/` | hai quả cầu | 2 | 131.328 | `node scripts/soft/things.mjs court/<tên>` |
 | `src/assets/court/people/soft/` | đầu Zinnia, Kiki, Bruno, Orson; thân Kiki và Bruno | 13 | 339.616 | `node scripts/soft/people.mjs` |
 | `src/assets/court/people/soft/` | vợt của Kiki và Bruno | 2 | 106.040 | `node scripts/soft/kit.mjs [tên ...]` |
@@ -464,3 +464,14 @@ Khỉ, voi, chim cánh cụt, hải cẩu, sư tử, đà điểu, hươu cao c�
 - Dùng cho toàn bộ HUD và popup (`--w-font` trong `src/hud.css`), hai tệp không chỉnh sửa trong `src/assets/fonts/`:
   - `baloo-2-latin-wght-normal.woff2`: 33.188 byte.
   - `baloo-2-vietnamese-wght-normal.woff2`: 9.888 byte.
+
+## Flappy Bird
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 29/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/flappy-bird/forma/`, spec ở `src/assets/flappy-bird/<tên>.json`. Game nạp bản mịn trong `src/assets/flappy-bird/soft/`.
+
+| Model | Bản Forma | Bản mịn |
+|---|---|---|
+| `bird` | 144.784 byte, 2.718 tam giác | 39.828 byte, 2.224 tam giác |
+| `ring` | 59.952 byte, 1.100 tam giác | 23.008 byte, 1.404 tam giác |
+
+- `node scripts/make-flight-forma.mjs` xuất lại GLB và spec từ nguồn Forma, rồi làm bản mịn từ `src/games/flappy-bird/rendering/shapes.ts`. Kiểm tra bằng `node scripts/verify-forma-models.mjs`.
