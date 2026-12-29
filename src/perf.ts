@@ -23,6 +23,15 @@ export function sharpSteps(deviceRatio: number): readonly number[] {
   return most <= 1.1 ? [1] : most <= 1.5 ? [1, most] : [1, 1.4, most]
 }
 
+const canvasPixelBudget = 6_500_000
+
+export function canvasSharpSteps(width: number, height: number, dpr: number, mobile: boolean, ceiling: number) {
+  const native = sharpSteps(dpr)
+  const preferred = native[mobile ? Math.min(1, native.length - 1) : native.length - 1]
+  const maxRatio = Math.max(1, Math.sqrt(canvasPixelBudget / (width * height)))
+  return sharpSteps(Math.min(maxRatio, preferred, ceiling))
+}
+
 /** `spare` is how many steps of sharpness there are to give up; `onSharp` hears how many are left. */
 export function makeGovernor(onLevel: (level: number) => void, spare = 0, onSharp: (left: number) => void = () => {}) {
   const alpha = 2 / (windowFrames + 1)
@@ -44,5 +53,11 @@ export function makeGovernor(onLevel: (level: number) => void, spare = 0, onShar
     else onLevel(++level)
   }
 
-  return { frame, get level() { return level } }
+  function setSpare(steps: number) {
+    if (spare === steps) return
+    spare = steps
+    ema = seen = slowFrames = 0
+  }
+
+  return { frame, setSpare, get level() { return level } }
 }
