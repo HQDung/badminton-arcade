@@ -7,7 +7,7 @@ import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 // The picture on the round action button: what a press will do, drawn as the
 // thing itself. Curves in a few flat colours, no letters (docs/LOOK.md).
 export type ActionKind =
-  | 'tent'
+  | 'tent' | 'glove'
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
   | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door' | 'throw' | 'friends' | 'hand' | 'can' | 'sun' | 'stake' | 'leaf' | 'dice'
 
@@ -50,6 +50,13 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M24 8.500Q20 18 4.500 24 4 27 7 27.500H41Q44 27 43.500 24 28 18 24 8.500Z" fill="#fff4dc" />
     <path d="M24 8.500Q21.500 18 11.500 27.500H7Q4 27 4.500 24 20 18 24 8.500ZM24 8.500Q23 18 19.500 27.500h9Q25 18 24 8.500ZM24 8.500Q26.500 18 36.500 27.500H41q3-.5 2.500-3.500Q28 18 24 8.500Z" fill="#a3263c" />
     <path d="M6 28q3 3.600 6 0t6 0 6 0 6 0 6 0 6 0" {...ink} stroke="#e7b04e" strokeWidth="2.200" />
+  </>,
+  glove: <>
+    <path d="M15 35h17v6q0 3-3 3H18q-3 0-3-3Z" fill="#fff4dc" />
+    <path d="M13 24q0-14 13-14 11 0 11 11 0 9-5 13H15q-2-4-2-10Z" fill="#d93b3b" />
+    <path d="M13 24q-5 0-5 5t5 5h4" fill="#b82c2c" />
+    <path d="M20 15q6-2 11 2" {...ink} stroke="#ff8a7a" strokeWidth="3" />
+    <path d="M18 39h11" {...ink} stroke="#d93b3b" strokeWidth="2.400" />
   </>,
   noodles: <>
     <path d="M28 18L38 4M33 19L43 7" {...ink} stroke="#8a4f2b" strokeWidth="2.600" />

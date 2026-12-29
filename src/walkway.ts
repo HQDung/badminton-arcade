@@ -54,6 +54,8 @@ import { NEON_ATMOSPHERES, NEON_SKY_WIDTH, paintNeonSkyDome, type SkyCanvas } fr
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { circusTent, tentThings } from './circusLayout'
+import { boxingThings } from './boxingLayout'
+import { buildCityBoxingRing } from './games/boxing/rendering/boxingRingMeshes'
 import { standingTent } from './circusShapes'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -1451,6 +1453,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   circusMesh.receiveShadows = true
   adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
   adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
+  const cityBoxing = buildCityBoxingRing(scene)
+  for (const m of cityBoxing.meshes) m.receiveShadows = true
+  adoptThings(scene, cityBoxing.meshes, new Float32Array(boxingThings()))
   for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
   for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)

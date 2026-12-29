@@ -10,6 +10,7 @@ import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/cl
 import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { casiloSite, casiloStop } from './casiloLayout'
 import { circusDoor, circusFront, circusSolids } from './circusLayout'
+import { boxingDoor, boxingSolids, boxingStopBounds } from './boxingLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
 import {
   craneFootprint, onWharf, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
@@ -545,6 +546,8 @@ export const cityStops = {
   'rap-xiec': { ...circusDoor, bounds: { x0: circusDoor.x - 2.2, x1: circusDoor.x + 2.2, z0: circusDoor.z - 1.1, z1: circusFront + 1 } },
   // The pavement in front of Casilô's south door, on its approved parcel.
   casilo: casiloStop,
+  // The apron steps in front of the Jawbreaker Ring on column C, row N2.
+  boxing: { ...boxingDoor, bounds: boxingStopBounds },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -570,6 +573,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
   'tuan-tour': 'play', 'rap-xiec': 'play',
   casilo: 'play',
+  boxing: 'sport',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -602,7 +606,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids,
+  ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids, ...circusSolids, ...boxingSolids,
   casiloSite,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   { x0: concertBridge.x0, x1: concertBridge.x0 + 0.36, z0: concertBridge.z0, z1: concertBridge.z1 },

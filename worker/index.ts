@@ -1,5 +1,7 @@
 import { RaceRoomEngine } from '../server/raceRoom.ts'
 import { raceRoomPath } from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
+import { BoxingRoomEngine } from '../server/boxingRoom.ts'
+import { boxingRoomPath } from '../src/games/boxing/gameplay/boxingRoomProtocol.ts'
 import { ParkSocial } from '../server/park/social.ts'
 import { parkPersistence } from '../server/park/persistence.ts'
 import { handleArcadeCloud } from './arcadeCloud.ts'
@@ -61,6 +63,7 @@ export class PvpLobbyDO {
     }, (code, host, guest) => this.raceEngine.canInvite(code, host, guest)))
   }
   private readonly casiloEngine = new CasiloRoomEngine()
+  private readonly boxingEngine = new BoxingRoomEngine()
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
@@ -85,7 +88,7 @@ export class PvpLobbyDO {
     server.accept()
 
     const wrapped = wrapCfSocket(server)
-    const rooms = url.pathname === '/ws/park' ? this.parkEngine! : url.pathname === '/ws/casilo' ? this.casiloEngine : url.pathname === raceRoomPath ? this.raceEngine : this.engine
+    const rooms = url.pathname === '/ws/park' ? this.parkEngine! : url.pathname === '/ws/casilo' ? this.casiloEngine : url.pathname === raceRoomPath ? this.raceEngine : url.pathname === boxingRoomPath ? this.boxingEngine : this.engine
 
     server.addEventListener('message', (event) => {
       const text = typeof event.data === 'string' ? event.data : String(event.data)
@@ -124,7 +127,7 @@ export default {
       return handleFishingCloudRequest(request, env)
     }
 
-    if (url.pathname === '/ws' || url.pathname === '/ws/park' || url.pathname === '/ws/casilo' || url.pathname === raceRoomPath) {
+    if (url.pathname === '/ws' || url.pathname === '/ws/park' || url.pathname === '/ws/casilo' || url.pathname === raceRoomPath || url.pathname === boxingRoomPath) {
       const upgrade = request.headers.get('Upgrade')
       if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
         return new Response('Expected WebSocket upgrade', { status: 426 })

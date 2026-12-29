@@ -202,7 +202,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
       vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
       indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
       materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
-    }).toEqual({ meshes: 1277, vertices: 2808167, indices: 11602090, materials: 187 })
+    }).toEqual({ meshes: 1338, vertices: 2812609, indices: 11622334, materials: 199 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

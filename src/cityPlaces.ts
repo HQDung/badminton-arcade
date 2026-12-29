@@ -4,6 +4,7 @@
 // safari, far bigger than the city, lies beyond the city's own part of the sheet
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
 import { circusTent } from './circusLayout'
+import { boxingRing } from './boxingLayout'
 import { farGate, gateArrival } from './gateLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
 import { wharfMouth } from './wharfLayout'
@@ -13,7 +14,7 @@ import { sheetWindow, type SheetView } from './sheetWindow'
 import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish' | 'gate'
-  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'casilo'>
+  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'casilo' | 'boxing'>
 
 export type Place = {
   id: PlaceId
@@ -97,12 +98,14 @@ export const places: readonly Place[] = [
   place('rap-xiec', circusTent.x, circusTent.z, [498, 108]),
   // Casilô on its approved mainland parcel opposite the cemetery.
   place('casilo', casiloCentre.x, casiloCentre.z, [624, south]),
+  // Jawbreaker Ring ("Đấm vào mồm") on column C, row N2.
+  place('boxing', boxingRing.x, boxingRing.z, [624, 108]),
 ]
 
 // Every place says whether there is a game to play there. The games are listed
 // on the Menu's Play tab in this order, so a new place cannot be left out of it.
 export const placeKind = {
-  court: 'game', race: 'game', 'rap-xiec': 'game', gate: 'game', safari: 'game', 'nghia-trang': 'game', casilo: 'game', fish: 'game', 'tuan-tour': 'game', pho: 'game',
+  court: 'game', race: 'game', boxing: 'game', 'rap-xiec': 'game', gate: 'game', safari: 'game', 'nghia-trang': 'game', casilo: 'game', fish: 'game', 'tuan-tour': 'game', pho: 'game',
   ship: 'walk', garden: 'walk', park: 'walk', 'khu-dan-cu': 'walk', bus: 'walk', nursing: 'walk', grocery: 'walk', square: 'walk',
 } as const satisfies Record<PlaceId, 'game' | 'walk'>
 export type GamePlaceId = { [Id in PlaceId]: (typeof placeKind)[Id] extends 'game' ? Id : never }[PlaceId]
@@ -138,7 +141,7 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['rap-xiec', 151], ['casilo', street]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['rap-xiec', 151], ['boxing', 151], ['casilo', street]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
