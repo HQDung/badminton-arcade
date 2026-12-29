@@ -26,9 +26,9 @@ export type GuardArt = {
   pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
-  route: Layer; 'keep hit': Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
-  // Where a first friend does well: arrows of the same green as the ring in hand.
-  here: Layer
+  route: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
+  // Where a friend does well: the plot itself, and what points into it.
+  plot: Layer; here: Layer
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -279,20 +279,49 @@ function drawFires(art: GuardArt, g: Guard) {
   }
 }
 
+/** Seen through, as it is before it is put down. */
+function drawFaint(art: GuardArt, id: FighterId, x: number, z: number, yaw: number) {
+  const layers = art.held[id], y = otherGround(x, z) + 0.12
+  if (!layers) return
+  if (layers.limbs) for (let i = 0; i < layers.limbs.length; i++) if (layers.limbs[i].role !== 'disguise') part(layers.limbs[i].layer, layers.limbs[i].joint, x, y, z, yaw, 0, 0, friendSize)
+  drawPlant(layers, id, x, y, z, yaw, 0, 0, friendSize, art.reduced ? 0 : Math.sin(art.time * 3) * 0.02)
+}
+
+/** From here on the friend in hand lies over the plot, and the button puts it down. */
+export const overPlot = 1.6
 function drawCarried(art: GuardArt, g: Guard) {
   const id = g.carrying
   if (!id) return
-  const { me } = g, x = me.x - Math.sin(me.yaw) * armsLength, z = me.z - Math.cos(me.yaw) * armsLength, y = otherGround(x, z), mark = canStand(g, x, z) ? art.free : art.taken
+  const { me, hint } = g, x = me.x - Math.sin(me.yaw) * armsLength, z = me.z - Math.cos(me.yaw) * armsLength, y = otherGround(x, z), mark = canStand(g, x, z) ? art.free : art.taken
   let hearts: 1 | 2 | 3 = 1
   for (let i = 0; i < g.mates.length; i++) if (g.mates[i].id === id) hearts = g.mates[i].hearts
-  const layers = art.held[id]
-  if (layers?.limbs) for (let i = 0; i < layers.limbs.length; i++) if (layers.limbs[i].role !== 'disguise') part(layers.limbs[i].layer, layers.limbs[i].joint, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize)
-  if (layers) drawPlant(layers, id, x, y + 0.12, z, me.yaw + Math.PI, 0, 0, friendSize, art.reduced ? 0 : Math.sin(art.time * 3) * 0.02)
+  drawFaint(art, id, x, z, me.yaw + Math.PI)
+  if (hint) {
+    const over = Math.hypot(x - hint.x, z - hint.z) < overPlot
+    drawPlot(art, g, hint.x, hint.z, over)
+    // The same friend already stands there, faint: this is where it goes. No circle but the plot's own until it is over it.
+    if (!over) return drawFaint(art, id, hint.x, hint.z, Math.PI)
+  }
   put(mark, x, y + 0.06, z, 0, 0, 0, 0.62)
   // The whole circle it will look after, exactly as far as it works.
   const wide = reachOf(id, hearts)
   put(mark, x, y + 0.05, z, 0, 0, 0, wide)
   put(art.zone, x, y + 0.04, z, 0, 0, 0, wide)
+}
+
+/** The good spot: a plot with four chevrons that close in on it, tight once the friend is over it, and one that hops above. */
+function drawPlot(art: GuardArt, g: Guard, x: number, z: number, over: boolean) {
+  const t = art.reduced ? 0 : art.time, y = otherGround(x, z), beat = 0.5 + 0.5 * Math.sin(t * 4)
+  put(art.plot, x, y + 0.08, z, 0, 0, 0, over ? 1.08 : 1 + beat * 0.05)
+  const far = over ? 2 : 2.2 + beat * 0.4
+  for (let k = 0; k < 4; k++) {
+    const a = (k + 0.5) * Math.PI / 2
+    put(art.here, x + Math.sin(a) * far, y + 0.1, z + Math.cos(a) * far, a + Math.PI, 0, 0, 0.85)
+  }
+  if (over) return
+  // Upright, its point down, and turned to whoever comes.
+  put(art.here, x, y + 2.75 + beat * 0.3, z, Math.atan2(g.me.x - x, g.me.z - z), Math.PI / 2, 0, 1.15)
+  leadTo(art, g, art.here, x, z, 4.6, 2.6)
 }
 
 const pipsRound = 12
@@ -325,12 +354,14 @@ function drawLand(art: GuardArt, g: Guard) {
   for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4), 0, layouts[5].nests[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
 }
 
-/** A line of arrows that runs from one's feet towards a place further than `from`: the running tells the way, however one looks. */
-function leadTo(art: GuardArt, g: Guard, layer: Layer, toX: number, toZ: number, from: number) {
+/** Chevrons on the ground that run from before one's feet towards a place further than `from`, and end `clear` of it. */
+function leadTo(art: GuardArt, g: Guard, layer: Layer, toX: number, toZ: number, from: number, clear: number) {
   const dx = toX - g.me.x, dz = toZ - g.me.z, far = Math.sqrt(dx * dx + dz * dz)
   if (far > from) for (let k = 0; k < 3; k++) {
-    const on = (art.reduced ? k : k + (art.time * 3) % 1) + 1, x = g.me.x + dx / far * on, z = g.me.z + dz / far * on
-    put(layer, x, otherGround(x, z) + 0.2, z, Math.atan2(dx, dz), -Math.PI / 2, 0, 0.7)
+    const on = (art.reduced ? k : k + (art.time * 2) % 1) * 1.1 + 1.9
+    if (on > far - clear) return
+    const x = g.me.x + dx / far * on, z = g.me.z + dz / far * on
+    put(layer, x, otherGround(x, z) + 0.12, z, Math.atan2(dx, dz), 0, 0, layer === art.here ? 0.7 : 0.9)
   }
 }
 
@@ -339,7 +370,7 @@ function drawSigns(art: GuardArt, g: Guard) {
   const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
   const gx = otherGate.x, gz = otherGate.z, gy = otherGround(gx, gz)
   // The gate is plain to see: only as one gets through is it ringed, in red.
-  if (struck) put(art['keep hit'], gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (1 + Math.sin(t * 16) * 0.22))
+  if (struck) put(art.taken, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (1 + Math.sin(t * 16) * 0.22))
   for (let i = 0; i < g.areas.length; i++) {
     if (g.areas[i].hold <= 0) continue
     const { x, z } = areas[i].lamp, y = otherGround(x, z), hit = g.areas[i].hurt < 1.5, pulse = hit ? 1 + Math.sin(t * 16) * 0.07 : 1 + Math.sin(t * 2.4 + i) * 0.015
@@ -347,22 +378,23 @@ function drawSigns(art: GuardArt, g: Guard) {
     put(hit ? art['dome hit'] : art.dome, x, y, z, 0, 0, 0, pulse)
     put(art.motes, x, y + Math.sin(t * 1.3 + i) * 0.35, z, t * 0.7, 0, 0, 1)
   }
-  if (g.phase !== 'calm' && g.sent < g.level.waves[g.wave].size) {
+  // High enough for the biggest to pass below; on the one straight way of the lesson it would only lie behind them.
+  if (g.phase !== 'calm' && g.level.map && g.sent < g.level.waves[g.wave].size) {
     for (let i = 0; i < g.level.ways.length; i++) {
       const at = ways[g.level.ways[i]][1]
-      put(art.mark, at.x, otherGround(at.x, at.z) + 2.9 + Math.sin(t * 5 + i) * 0.18, at.z, t * 2, 0, 0, 1.3)
+      put(art.mark, at.x, otherGround(at.x, at.z) + 4.4 + Math.sin(t * 5 + i) * 0.18, at.z, t * 2, 0, 0, 1.3)
     }
   }
-  if (g.hint) {
-    const { x, z } = g.hint, y = otherGround(x, z)
-    put(art.free, x, y + 0.07, z, 0, 0, 0, 1 + Math.sin(t * 4) * 0.08)
-    put(art.here, x, y + 1.7 + Math.sin(t * 4) * 0.2, z, t * 2, 0, 0, 1.3)
-    leadTo(art, g, art.here, x, z, 3)
+  // The one to beat by hand: a red arrow clear above its head, never on it.
+  if (g.hint && !g.carrying) {
+    const { x, z } = g.hint
+    put(art.mark, x, otherGround(x, z) + 3.3 + Math.sin(t * 4) * 0.15, z, t * 2, 0, 0, 1)
+    leadTo(art, g, art.route, x, z, 4, 1.8)
   }
   // To the gate when one got through, or else to the place that is being bitten.
   const hit = struck ? -1 : hitNow(g)
-  if (struck) leadTo(art, g, art.mark, gx, gz, 6)
-  else if (hit >= 0) leadTo(art, g, art.mark, areas[hit].lamp.x, areas[hit].lamp.z, 5)
+  if (struck) leadTo(art, g, art.route, gx, gz, 6, 2)
+  else if (hit >= 0) leadTo(art, g, art.route, areas[hit].lamp.x, areas[hit].lamp.z, 5, 2.6)
 }
 
 /** A map shown from above: chevrons that run along every way to the gate, painted from its far end on, and an arrow over the place the view is at. */

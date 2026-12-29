@@ -68,7 +68,7 @@ export const vi: Copy = {
     drop: 'Cất lại',
     start: 'Bắt đầu',
     place: 'Chọn bạn giữ cổng',
-    here: 'Đặt vào vòng sáng xanh',
+    here: 'Đặt vào ô viền trắng',
     putHere: 'Đặt xuống đây',
     ready: 'Xong rồi, gọi zombie tới',
     fight: 'Bạn bè tự đánh, bạn vung vợt giúp',
@@ -81,7 +81,7 @@ export const vi: Copy = {
       film: { now: 'Chơi thử nên chưa ai bị cắn', real: ['Chơi thật thì chúng cắn ', 'THẬT'] },
       steps: {
         take: 'Chạm để chọn bạn giữ cổng',
-        carry: 'Mang bạn tới vòng xanh',
+        carry: 'Mang bạn tới ô viền trắng',
         put: 'Đặt xuống đây',
         watch: 'Zombie tới gần, bạn tự đánh',
         more: 'Có thêm giọt nắng, đặt thêm bạn!',

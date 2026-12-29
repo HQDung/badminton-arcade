@@ -50,7 +50,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   const friend = (id: ParkPlantId, held: boolean): PlantLayers => {
     const { plant, fruit, eyes } = models[id], name = held ? `held ${id}` : id
     // A friend who throws has its own fruit at home and two on the way.
-    const some = (part: string, shape: ColoredShape, per: number) => held ? layer(`${name} ${part}`, shape, 1) : each(layer(`${name} ${part}`, shape, per * startPosts), per)
+    const some = (part: string, shape: ColoredShape, per: number) => held ? layer(`${name} ${part}`, shape, 2) : each(layer(`${name} ${part}`, shape, per * startPosts), per)
     const made: PlantLayers = { plant: some('plant', plant, 1), fruit: fruit ? some('fruit', fruit, 3) : null, eyes: some('eyes', eyes, 3) }
     if (held) for (const part of [made.plant, made.fruit, made.eyes]) if (part) part.mesh.visibility = 0.62
     return made
@@ -66,7 +66,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
       const make = (held: boolean): PlantLayers => {
         const name = held ? `held ${id}` : id
         const one = (part: string, shape: ColoredShape) => {
-          const made = held ? layer(`${name} ${part}`, shape, 1) : each(layer(`${name} ${part}`, shape, holds()), 1)
+          const made = held ? layer(`${name} ${part}`, shape, 2) : each(layer(`${name} ${part}`, shape, holds()), 1)
           if (held) made.mesh.visibility = 0.62
           return made
         }
@@ -78,13 +78,13 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   }
   const zombie = (name: 'zombie' | 'zombie-toc') => Object.fromEntries(Object.entries(models[name]).map(([group, shape]) => [group, layer(`${name} ${group}`, shape, mostFoes)])) as ZombieLayers
   // A flat round patch: how dark it is in the middle, then further out, step by step.
-  const patch = (name: string, most: number, hex: string, [red, green, blue]: readonly [number, number, number], sides: number, middle: number, steps: readonly (readonly [far: number, dark: number])[]) => {
+  const patch = (name: string, most: number, hex: string, [red, green, blue]: readonly [number, number, number], sides: number, middle: number, steps: readonly (readonly [far: number, dark: number, tint?: readonly [number, number, number]])[]) => {
     const shape: ColoredShape = { positions: [0, 0, 0], normals: [0, 1, 0], colors: [red, green, blue, middle], indices: [] }
-    for (const [k, [far, dark]] of steps.entries()) for (let i = 0; i < sides; i++) {
+    for (const [k, [far, dark, tint = [red, green, blue] as const]] of steps.entries()) for (let i = 0; i < sides; i++) {
       const a = i / sides * Math.PI * 2, next = (i + 1) % sides, here = 1 + k * sides, inner = here - sides
       shape.positions.push(Math.cos(a) * far, 0, Math.sin(a) * far)
       shape.normals.push(0, 1, 0)
-      shape.colors.push(red, green, blue, dark)
+      shape.colors.push(...tint, dark)
       if (k) shape.indices.push(inner + i, inner + next, here + i, inner + next, here + next, here + i)
       else shape.indices.push(0, here + next, here + i)
     }
@@ -107,6 +107,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     return made
   }
   // A flat chevron that points along +z.
+  const chevron = { positions: [-0.62, 0, -0.42, 0, 0, 0.24, 0.62, 0, -0.42, 0.62, 0, 0.02, 0, 0, 0.68, -0.62, 0, 0.02], normals: Array.from({ length: 6 }, () => [0, 1, 0]).flat(), indices: [0, 5, 1, 5, 4, 1, 1, 4, 3, 1, 3, 2, 0, 1, 5, 5, 1, 4, 1, 3, 4, 1, 2, 3], uvs: [] }
   const arrowhead = { positions: [-0.8, 0, -0.5, 0, 0, 0.5, 0, 0, -0.05, 0.8, 0, -0.5], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 2, 1, 2, 3, 1, 0, 1, 2, 2, 1, 3], uvs: [] }
   const bead = (x: number, y: number, z: number, size: number) => spun('#ffffff', [[0, y - size * 1.5], [size, y], [0, y + size * 1.5]], x, 0, z, 6)
   const ringAt = (wide: number, thick: number, y: number): Piece => move([{ hex: '#ffffff', shape: ringData(wide, thick, 64) }], 0, y, 0)[0]
@@ -134,7 +135,6 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     decoy: layer('decoy', joined([spun('#f2ead8', [[0, 0], [0.26, 0.04], [0.12, 0.7], [0.1, 0.9], [0, 0.93]], 0, 0, 0), pebble('#f2ead8', 0, 1.12, 0, 0.4, 0.4, 0.4), bar('#c8453d', [[-0.4, 0.72, 0, 0.04], [0.4, 0.72, 0, 0.04]], { sides: 6 })]), 12),
     spot: glowing('spot', [pebble('#ffffff', 0, 0, 0, 0.16, 0.16, 0.16, undefined, 8)], mostFoes, '#fff08a'),
     warn: glowing('warn', [spun('#ffffff', [[0, -0.5], [0.42, 0.05], [0.15, 0.05], [0.15, 0.55], [0, 0.58]], 0, 0, 0)], 3, '#ffb13d'),
-    'keep hit': ring('keep hit', '#ff5a47', 1, 0.9),
     // What marks a place as something to hold: a double ring with beads at its foot, a high thin dome
     // of light over it and motes that rise inside; gold while all is well, red while it is attacked.
     beacon: held('beacon', '#ffd45c', foot, 0.95), dome: held('dome', '#ffd45c', cover, 0.09),
@@ -143,10 +143,12 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     // The ways on the ground as a map is shown from above, seen through whatever stands over them.
     route: glowing('route', [{ hex: '#ffffff', shape: arrowhead }], 420, '#ff6a4c'),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
-    here: glowing('here', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 4, '#9fe08a'),
+    // Where a friend does well: a plot with a bold white rim that reads on grass, sand and stone alike, and the chevrons that point into it.
+    plot: patch('plot', 1, '#ffffff', [0.56, 0.86, 0.4], 48, 0.42, [[1, 0.6], [1.02, 0.95, [1, 1, 1]], [1.2, 0.95, [1, 1, 1]], [1.24, 0, [1, 1, 1]]]),
+    here: glowing('here', [{ hex: '#ffffff', shape: chevron }], 9, '#ffffff'),
     pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),
     drop: each(glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 3 * startPosts + 1, '#ffd45c'), 3, 1),
-    free: ring('free', '#9fe08a', 3), taken: ring('taken', '#ff7a5c'),
+    free: ring('free', '#9fe08a', 3), taken: ring('taken', '#ff5a47', 3),
     flame: each(glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], startPosts * (ringFlames + innerFlames), '#ff8a3d'), ringFlames + innerFlames),
     puff: each(glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + startPosts * 18, '#c9cf5a'), 18, mostFoes * 3),
     knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
