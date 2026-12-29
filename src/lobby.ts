@@ -457,7 +457,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
     }
     const g = house.guard
-    if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z) {
+    if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z || guardSpot.yaw !== player.rotation.y) {
       player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
       player.rotation.y = guardSpot.yaw
       frame()
@@ -1573,6 +1573,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       position.z = z
       return
     }
+    // Running back to hold the gate is no way out of the lesson.
+    if (out.side === 'city' && house.closed()) {
+      position.x = x
+      position.z = z
+      stopWalking()
+      house.bump()
+      return
+    }
     position.x = out.x
     position.z = out.z
     walk.waypoints.length = 0
@@ -1610,7 +1618,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // The one that gets through is followed into the arch, which opens for it as it does for a walker.
     stepPortal(portal.state, camera.position, house.look.on === 2 ? archStep : player.position, frameDt)
     const { shown, wash, lag } = portal.state
-    if (!over) portal.state.open = 0
+    // Shut during the lesson, so nothing of the city shows in it until the crowd is followed through.
+    if (!over || house.closed() && house.look.on !== 2) portal.state.open = 0
     over?.setEnabled(overThere || near)
     if (wash || lag) dirty = true
     if (air.on === (shown === 1)) return
@@ -1688,8 +1697,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
-    // Nor does the player stand in the way of a tour; they are back as the view comes home.
-    const unseen = filming || raceActive || (house.look.on === 1 && house.look.share === 1)
+    // Nor does the player stand in the way of a tour or of the crowd; they are back as the view comes home.
+    const unseen = filming || raceActive || ((house.look.on === 1 || house.look.on === 3) && house.look.share === 1)
     if (player.isEnabled(false) === unseen) player.setEnabled(!unseen)
     if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {

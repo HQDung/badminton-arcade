@@ -68,8 +68,6 @@ export const vi: Copy = {
     drop: 'Cất lại',
     start: 'Bắt đầu',
     place: 'Chọn bạn giữ cổng',
-    here: 'Đặt vào ô viền trắng',
-    putHere: 'Đặt xuống đây',
     ready: 'Xong rồi, gọi zombie tới',
     fight: 'Bạn bè tự đánh, bạn vung vợt giúp',
     rescue: 'Chạy theo mũi tên đỏ để cứu!',
@@ -77,7 +75,7 @@ export const vi: Copy = {
     skip: 'Bỏ qua',
     demo: {
       name: 'Chơi thử', skip: 'Bỏ qua', next: 'Hiểu rồi',
-      walk: 'Đi theo con đường này',
+      walk: 'Đi theo con đường này', shut: 'Đang chơi thử, cổng chưa mở',
       film: { now: 'Chơi thử nên chưa ai bị cắn', real: ['Chơi thật thì chúng cắn ', 'THẬT'] },
       steps: {
         take: 'Chạm để chọn bạn giữ cổng',
@@ -90,7 +88,9 @@ export const vi: Copy = {
         lamps: 'Ba đèn của cổng. Tắt hết là thua',
         near: 'Tới lượt bạn: chạy lại gần zombie',
         swing: 'Vung vợt!',
-        crowd: 'Đông quá! Xem chúng qua cổng',
+        crowd: 'Đông quá! Cứ xem, chưa cần làm gì',
+        one: 'Lọt một con: tắt một đèn',
+        two: 'Còn một đèn. Tắt nốt là thua',
       },
       lost: 'Zombie đã lọt qua cổng!',
       why: 'Lọt ba con là thua, và chúng sẽ cắn mọi người trong thành phố.',

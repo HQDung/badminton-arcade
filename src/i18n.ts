@@ -114,8 +114,6 @@ const en = {
     drop: 'Put away',
     start: 'Start',
     place: 'Pick a friend to stand guard',
-    here: 'Put it down on the white-rimmed spot',
-    putHere: 'Put it down here',
     ready: 'All set. Call the zombies',
     fight: 'Friends fight by themselves. Swing to help',
     rescue: 'Follow the red arrows to the rescue!',
@@ -123,7 +121,7 @@ const en = {
     skip: 'Skip',
     demo: {
       name: 'Practice', skip: 'Skip', next: 'Got it',
-      walk: 'Follow the path',
+      walk: 'Follow the path', shut: 'Still practice: the gate stays shut',
       film: { now: 'Just practice: nobody is bitten yet', real: ['In the real game they bite for ', 'REAL'] },
       steps: {
         take: 'Tap to pick a friend',
@@ -136,7 +134,9 @@ const en = {
         lamps: 'Three gate lamps. All out, you lose',
         near: 'Your turn: run up to the zombie',
         swing: 'Swing!',
-        crowd: 'Too many! Watch them get through',
+        crowd: 'Too many! Just watch, nothing to do',
+        one: 'One got through: one lamp out',
+        two: 'One lamp left. Lose it, you lose',
       },
       lost: 'The zombies got through!',
       why: 'Three through the gate and you lose. Then they bite people all over the city.',

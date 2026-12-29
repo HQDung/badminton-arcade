@@ -2,7 +2,7 @@
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
 import { otherGate, settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, pour, pull, putDown, ring, stars, swing, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, pour, pull, putDown, ring, stars, swing, swingHits, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { overPlot } from '../rendering/guardArt.hot'
 import type { Lit } from '../rendering/lessonLight.hot'
 import { stepDemo, toStep, type Demo, type DemoStep } from '../gameplay/demo.hot'
@@ -24,13 +24,15 @@ export type GuardView = {
   hit: number
   /** Nobody who fights stands yet, so a level cannot start. */
   needs: boolean
-  /** Whoever is carried would land in the green ring. */
+  /** In the lesson: whoever is carried would land on the plot, or the zombie is within reach. */
   spot: boolean
   /** The step of the lesson, or 0 in a level. */
   demo: 0 | DemoStep
   /** Some steps in from the gate: where the lesson begins, for whoever has just come in should look around first. */
   yard: boolean
-  /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost. */
+  /** A moment ago one ran at the gate, which stays shut during the lesson. */
+  shut: boolean
+  /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost, 3 over the crowd that ends the lesson. */
   look: Look['on']
   /** What the tour shows now (houseLook.hot.ts), and whether it has been seen to its end or skipped. */
   beat: Look['beat']; toured: boolean
@@ -56,7 +58,9 @@ const yardFrom = 5.8
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false
+  /** Seconds the word about the shut gate still stands. */
+  let turned = 0
   let demo: Demo | null = null
   const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0, drawn: 0, place: -1 }
   const place = { x: 0, z: 0 }
@@ -75,23 +79,24 @@ export function makeHouseGuard(on: HouseEvents) {
     const there = beside || !!g.carrying && !!g.hint && Math.hypot(g.me.x - Math.sin(g.me.yaw) * armsLength - g.hint.x, g.me.z - Math.cos(g.me.yaw) * armsLength - g.hint.z) < overPlot
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && ended === over && !force) return
+    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && !force) return
     hit = bitten
     spot = there
     yard = deep
+    shut = turned > 0
     lesson = demo?.step ?? 0
     looked = look.on
     beat = look.beat
     over = ended
     const needs = needsFriend(g)
-    // In the lesson also for the second friend, and to the zombie that is to be beaten by hand.
-    g.hint = (needs || demo?.step === 4) && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
+    // Only the lesson shows where to put a friend, and whom to beat by hand: in the game every place is the player's choice.
+    g.hint = demo && demo.step < 5 && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
     pullable = could
     told = now
     stood = count
     on.view({
       act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
+      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
@@ -129,12 +134,13 @@ export function makeHouseGuard(on: HouseEvents) {
       const me = guard?.level.map === demoLevel.map ? guard.me : undefined
       guard = createGuard(demoLevel, demoMates, seed)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
+      turned = 0
       demo = { step: 1, t: 0, wait: 0, sent: 0, from: 0, stood: 0, foe: -1 }
       tell(true)
     },
     /** What the lamp of the lesson falls on out there, always one thing at a time: `at` is where. Asked every frame. */
     sight(at: { x: number; z: number }): Lit {
-      if (!guard || !inside || !demo || look.on) return 'none'
+      if (!guard || !inside || !demo || look.on && look.on !== 3) return 'none'
       const { step } = demo, { posts, foes, hint, carrying } = guard
       let on: { x: number; z: number } | null = null, lit: Lit = 'night'
       if (carrying !== null) {
@@ -157,6 +163,13 @@ export function makeHouseGuard(on: HouseEvents) {
       at.z = on.z
       return lit
     },
+    /** Whether the gate lets nobody out: running home to hold it must not end the lesson. */
+    closed: () => inside && !!demo,
+    /** Somebody ran at the shut gate. */
+    bump() {
+      turned = 2.6
+      tell()
+    },
     /** On from the step that is only read. */
     next() {
       if (!guard || demo?.step !== 5) return
@@ -169,6 +182,7 @@ export function makeHouseGuard(on: HouseEvents) {
       endLook(look, guard)
       toured = false
       demo = null
+      turned = 0
       const me = guard?.level.map === level.map ? guard.me : undefined
       guard = createGuard(level, mates, seed, kept)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
@@ -221,7 +235,12 @@ export function makeHouseGuard(on: HouseEvents) {
     step(dt: number, walker: Walker) {
       const g = guard
       if (!g || !inside || paused) return
-      if (look.on) {
+      turned = Math.max(0, turned - dt)
+      if (look.on === 3) {
+        // Watched, not fought: they run on, and nobody touches whoever looks on.
+        stepLook(look, g, dt)
+        g.me.safe = 1
+      } else if (look.on) {
         const tour = look.on === 1
         stepLook(look, g, dt)
         if (tour && !look.on) toured = true
@@ -232,9 +251,12 @@ export function makeHouseGuard(on: HouseEvents) {
         me.x = walker.x
         me.z = walker.z
         me.yaw = walker.yaw
+        // The first blow of all never goes past the one it is meant for.
+        if (demo?.step === 6 && g.hint && spot && me.swing < swingHits) walker.yaw = me.yaw = Math.atan2(me.x - g.hint.x, me.z - g.hint.z)
       }
       const down = me.down > 0
       if (demo) stepDemo(g, demo, Math.min(dt, 0.1))
+      if (demo?.step === 7 && !look.on) startLook(look, g, 3)
       stepGuard(g, dt)
       if (down && !me.down) {
         walker.x = me.x

@@ -52,7 +52,7 @@ import { PhoService } from './PhoService'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
-import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
+import { currentLevel, doorStorageKey, finishLevel, houseButton, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
 import { type FriendId, type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
 import { friendSpot } from './friendPlaces'
 import type { ParkSpot } from './parkStage'
@@ -1004,7 +1004,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       const openPho = phoPill && (!focusedControl || focusedControl === phoPill)
       if (openPho || (code === 'KeyE' && !phoShopNear.current)) {
         if (openPho) event.preventDefault()
-        if (!event.repeat) (phoPill ?? document.getElementById('house-act') ?? document.getElementById('city-action-pill'))?.click()
+        if (!event.repeat) (phoPill ?? houseButton() ?? document.getElementById('city-action-pill'))?.click()
       } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openWheel()

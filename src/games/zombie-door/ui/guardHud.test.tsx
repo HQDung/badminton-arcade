@@ -8,6 +8,7 @@ import { copyFor, loadCopy } from '../../../i18n'
 import { makeHouseStore } from '../app/houseStore'
 import { acts, type GuardView } from '../app/houseGuard'
 import { prices } from '../gameplay/levels'
+import { houseButton } from './houseKey'
 import { sceneOf } from './Lesson'
 import GuardHud, { type GuardHudProps } from './GuardHud'
 
@@ -15,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, yard: true, look: 0, beat: 0, toured: false, storm: false, rest: 0,
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false, rest: 0,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -288,11 +289,10 @@ it('asks for a friend before it offers Start', async () => {
   expect(on.onPanel).toHaveBeenLastCalledWith('friends')
   await set({ needs: true, placed: [], carrying: 'ot', act: 'put' })
   expect(one('[data-focus]')).toBeNull()
-  expect(host.textContent).toContain(copyFor.vi.house.here)
+  // Where to put them is up to the player: not a word, not a glow.
+  expect(host.querySelector('.house-say, .house-tip')).toBeNull()
   await set({ needs: true, placed: [], carrying: 'ot', act: 'put', room: true })
   expect(one('[data-focus]')).toBeNull()
-  await set({ needs: true, placed: [], carrying: 'ot', act: 'put', room: true, spot: true })
-  expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
   await set({})
   expect(one('[data-focus]')).toBeNull()
   expect(one('[data-start]')).toBeTruthy()
@@ -332,7 +332,8 @@ it('leads through the first level one thing at a time, and is quiet once a level
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.rescue)
   await set({ needs: true, placed: [], mates: [{ id: 'sen', hearts: 1, lent: true }, ...calm.mates] })
   await show({ door: fresh, panel: 'friends' })
-  expect(names('[data-pick][data-focus]')).toEqual(['duaHau'])
+  // Whom to take is up to the player.
+  expect(names('[data-pick][data-focus]')).toEqual([])
   await show()
   await set({ phase: 'wave', hit: 0 })
   expect(one('[data-focus]')).toBeNull()
@@ -412,7 +413,11 @@ it('teaches step by step in the dark: one line, only the thing to do is lit, and
   expect(on.onNext).toHaveBeenCalledTimes(1)
   expect(await scene({ demo: 6, phase: 'wave' }, 'near')).toBe('.virtual-joystick')
   expect(await scene({ demo: 6, phase: 'wave', spot: true }, 'swing')).toBe('#house-act')
-  expect(await scene({ demo: 7, phase: 'wave' }, 'crowd')).toBeUndefined()
+  for (const [lamps, line] of [[3, 'crowd'], [2, 'one'], [1, 'two']] as const) {
+    expect(await scene({ demo: 7, phase: 'wave', look: 3, lamps }, line)).toBe('.house-lamps')
+    expect(one('.house-dark').hasAttribute('data-watch')).toBe(true)
+    expect(host.querySelector('#house-act')).toBeNull()
+  }
   await act(async () => one('[data-skip]').click())
   expect(on.onReal).toHaveBeenCalledTimes(1)
 })
@@ -433,4 +438,34 @@ it('lets a newcomer walk in before anything asks for attention', async () => {
   expect(host.textContent).toBe(copyFor.vi.house.demo.walk)
   await set({ demo: 1, needs: true })
   expect(one('[data-skip]')).toBeTruthy()
+})
+
+it('a key does all a finger can in the lesson, even after the dark closed over a pressed button', async () => {
+  await show({ desktop: true, door: { stars: [], posts: [] } })
+  const key = () => act(async () => houseButton()!.click()), frame = () => act(async () => { await new Promise((done) => setTimeout(done, 50)) })
+  await set({ demo: 1, needs: true })
+  await frame()
+  await key()
+  expect(on.onPanel).toHaveBeenLastCalledWith('friends')
+  // Put down with the mouse: the click never comes, for the button is covered by then.
+  await set({ demo: 4, phase: 'wave', carrying: 'ot', act: 'put', room: true, spot: true })
+  await act(async () => { one('#house-act').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })) })
+  expect(on.onDo).toHaveBeenCalledTimes(1)
+  await set({ demo: 5, phase: 'wave' })
+  await frame()
+  await key()
+  await key()
+  expect(on.onNext).toHaveBeenCalledTimes(1)
+  await set({ demo: 6, phase: 'wave', spot: true })
+  await frame()
+  await key()
+  expect(on.onDo).toHaveBeenCalledTimes(2)
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true })) })
+  expect(on.onDo).toHaveBeenCalledTimes(3)
+})
+
+it('says why the gate lets nobody out during the lesson', async () => {
+  await show({ door: { stars: [], posts: [] } })
+  await set({ demo: 3, phase: 'wave', shut: true })
+  expect(one('.house-say').textContent).toBe(copyFor.vi.house.demo.shut)
 })

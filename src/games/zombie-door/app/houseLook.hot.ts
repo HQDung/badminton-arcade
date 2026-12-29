@@ -1,13 +1,13 @@
 // Where the camera looks when it leaves the walker for a moment: over the whole map from above on
 // the first visit to it, and after the one that got through when the level is lost.
-// The fight waits meanwhile. Runs every frame, so nothing here may allocate.
+// The fight waits meanwhile, but for the crowd at the end of the lesson, which is watched as it runs. Runs every frame, so nothing here may allocate.
 import { areas, otherGate } from '../../../otherSide'
 import type { Guard } from '../gameplay/guard'
 
-/** `on` is 0 for none, 1 for the tour of a map and 2 for a lost level; `share` is how much of the view is the look's own.
+/** `on` is 0 for none, 1 for the tour of a map, 2 for a lost level and 3 for the crowd that ends the lesson; `share` is how much of the view is the look's own.
  *  `beat` says what the tour is showing: 1 the ways they come by, 2 the places to hold, 3 the gate; `drawn` is how much of the
  *  ways is painted, `place` which place it is at, or -1. */
-export type Look = { on: 0 | 1 | 2; beat: 0 | 1 | 2 | 3; t: number; share: number; cut: boolean; eyeX: number; eyeY: number; eyeZ: number; atX: number; atY: number; atZ: number; drawn: number; place: number }
+export type Look = { on: 0 | 1 | 2 | 3; beat: 0 | 1 | 2 | 3; t: number; share: number; cut: boolean; eyeX: number; eyeY: number; eyeZ: number; atX: number; atY: number; atZ: number; drawn: number; place: number }
 
 /** The tour is one shot, like a film: up from behind the walker, across the whole map, down past each place to
  *  hold from left to right, round to the gate and home behind the walker. The eye never stops on the way. */
@@ -22,6 +22,12 @@ export const tourFor = 18.4
 const over = 0.7
 export const lostFor = 2.4
 const foeFrom = -2.6, foeTo = 0.4
+/** The crowd of the lesson, in one shot that goes along with whoever is ahead: before them at first, then round their
+ *  side, and behind them at the arch, where the film of a loss takes over. In radians from straight before them,
+ *  metres out and up, and how far before the gate the turn begins and ends. */
+const lifts = 1.4, sideTo = 2.84, outFrom = 9.5, outTo = 8.8, upFrom = 5, upTo = 2.5, turnFrom = -13, turnTo = -3, firstAt = -17
+/** How far they have come, as the eye follows it: never back, however they are shoved. */
+let front = firstAt
 /** From further off the view cuts to the gate: the house stands in between. */
 const nearby = 12
 
@@ -104,10 +110,22 @@ export function endLook(l: Look, g: Guard | null) {
   l.place = -1
 }
 
-export function startLook(l: Look, g: Guard, on: 1 | 2) {
+/** Where the eye was as a loss began that had been watched already; `watched` is whether it had. */
+const last = new Float64Array(6)
+let watched = false
+
+export function startLook(l: Look, g: Guard, on: 1 | 2 | 3) {
+  watched = on === 2 && l.on === 3
+  last[0] = l.eyeX
+  last[1] = l.eyeY
+  last[2] = l.eyeZ
+  last[3] = l.atX
+  last[4] = l.atY
+  last[5] = l.atZ
   endLook(l, g)
   l.on = on
   l.t = 0
+  front = firstAt
   if (on === 2 && g.through >= 0) g.foes[g.through].on = true
   if (on === 1) layFlight()
   stepLook(l, g, 0)
@@ -131,6 +149,17 @@ export function stepLook(l: Look, g: Guard, dt: number) {
     l.share = l.cut ? 1 : part(l.t, 0, rise) * (1 - part(l.t, tourFor - home, home))
     return
   }
+  if (l.on === 3) {
+    let ahead = front
+    for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].z - z > ahead) ahead = Math.min(0, g.foes[i].z - z)
+    // Once one is through, the gate is what it is about.
+    if (g.lamps < 3) ahead = 0
+    front += (ahead - front) * (1 - Math.exp(-dt * 1.6))
+    const k = l.cut ? 1 : part(front, turnFrom, turnTo - turnFrom), turn = sideTo * k, out = outFrom + (outTo - outFrom) * k, at = l.cut ? 0 : front
+    aim(l, x + Math.sin(turn) * out, upFrom + (upTo - upFrom) * k, z + at + Math.cos(turn) * out, x, 1.35, z + at)
+    l.share = l.cut ? 1 : part(l.t, 0, lifts)
+    return
+  }
   const k = Math.max(0, Math.min(1, (l.t - over * 0.6) / (lostFor - over)))
   if (g.through >= 0) {
     const foe = g.foes[g.through]
@@ -139,5 +168,10 @@ export function stepLook(l: Look, g: Guard, dt: number) {
     foe.yaw = Math.PI
   }
   aim(l, x + 2.6 - k * 1.1, 2.5 - k * 0.3, z - 8.4 + k * 2, x, 1.35, z)
-  l.share = l.cut || Math.hypot(g.me.x - x, g.me.z - z) > nearby ? 1 : part(l.t, 0, over)
+  if (watched) {
+    const to = l.cut ? 1 : part(l.t, 0, over)
+    aim(l, last[0] + (l.eyeX - last[0]) * to, last[1] + (l.eyeY - last[1]) * to, last[2] + (l.eyeZ - last[2]) * to,
+      last[3] + (l.atX - last[3]) * to, last[4] + (l.atY - last[4]) * to, last[5] + (l.atZ - last[5]) * to)
+  }
+  l.share = watched || l.cut || Math.hypot(g.me.x - x, g.me.z - z) > nearby ? 1 : part(l.t, 0, over)
 }

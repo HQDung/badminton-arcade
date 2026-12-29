@@ -1,7 +1,7 @@
 // The short lesson before the first level: one way, a few steps of it, and the real rules of
 // guard.hot.ts all along. This only says who comes when, and when a step has been understood.
 // Runs every frame, so nothing here may allocate.
-import { ways } from '../../../otherSide'
+import { otherGate, ways } from '../../../otherSide'
 import { lampCount, news, togo, type Guard } from './guard'
 
 /** What the player does now: 1 takes a friend, 2 puts it down, 3 watches it fight, 4 puts down a second one with the light
@@ -11,7 +11,7 @@ export type DemoStep = 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Demo = { step: DemoStep; t: number; wait: number; sent: number; from: number; stood: number; foe: number }
 
 /** They come up the way a few steps before the friends, and the crowd from where they do. */
-const near = 4, tough = 40, longest = 24
+const near = 4, tough = 40, longest = 24, between = 2
 
 function send(g: Guard, d: Demo, hp: number, fromLeg: number, fast: boolean) {
   for (let i = 0; i < g.foes.length; i++) {
@@ -108,13 +108,15 @@ export function stepDemo(g: Guard, d: Demo, dt: number) {
     d.wait -= dt
     if (d.wait <= 0 && !out(g)) send(g, d, 3, near, false)
   } else if (d.step === 7) {
-    // More than anybody could hold, and they run straight for the gate.
+    // More than anybody could hold, and they run straight for the gate. They crowd before the arch for a moment
+    // after one is through, so that each lamp is seen going out.
+    if (g.struck < between) for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on) g.foes[i].z = Math.min(g.foes[i].z, otherGate.z - 1)
     g.hidden = 1
     d.wait -= dt
     if (d.wait <= 0) {
       send(g, d, tough, near, d.sent % 3 === 1)
       d.wait = 0.45
     }
-    if (d.t > longest) g.lamps = 0
+    if (d.t > longest && g.struck > between) g.lamps = 0
   }
 }
