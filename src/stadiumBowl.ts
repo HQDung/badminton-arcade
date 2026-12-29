@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { CourtArchitecture } from './games/badminton/rendering/court/courtArchitecture'
 import { color, vector, type makeGeometry } from './geometry'
 import { move } from './itemShapes'
-import { fanPieces } from './peopleShapes'
+import { fanPieces, shade, type Piece } from './peopleShapes'
 import { cutData, placed, roundedRect, turnedData, type Shape } from './roundShapes'
 import { aisleStep, balconyFront, bothSides, courtWall, doorway, pilaster, plaque, runData, standSeat, standStep, stonePier } from './stadiumShapes'
 import { floodlightAnchors, stadiumArchBase, stadiumArchScale, stadiumDoorHalf, stadiumFront, stadiumWalls } from './stadiumLayout'
@@ -41,6 +41,9 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
   const outerShell = paint('stadium lower wall', '#d3d2ca')
   const crowdMaterial = paint('crowd', '#ffffff', 0.05)
   const crowdHair = ['#3a2a22', '#241d1f', '#6b4630', '#8a6a48', '#59504c']
+  // The central lower rows use softer tones so the opponent stays the strongest silhouette.
+  const crowdQuiet = ['#5b7084', '#927b6a', '#627b78', '#8b7078', '#9c9791', '#6d6680']
+  const hairQuiet = ['#58433a', '#4a3c38', '#755644', '#8a6f56', '#6e625b']
   const crowdSize = 0.62
 
   const galleryAudience: { x: number; y: number; z: number; yaw: number; variant: number }[] = []
@@ -102,20 +105,36 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
     groups.push({ pivot, seed })
   }
 
-  const lookOf = (colorIndex: number, seed: number) =>
-    fanPieces({ shirt: crowdPalette[colorIndex % crowdPalette.length], hair: crowdHair[Math.abs(Math.round(seed * 7)) % crowdHair.length] })
-  function addSpectator(people: Mesh[], x: number, top: number, z: number, colorIndex: number) {
-    const { head, body, arm } = lookOf(colorIndex, x * 5 + z * 3 + colorIndex % 97)
-    const reach = 0.1 * Math.sin(x * 9 + z * 5)
+  const lookOf = (colorIndex: number, seed: number, quiet = false) =>
+    fanPieces({
+      shirt: shade((quiet ? crowdQuiet : crowdPalette)[colorIndex % crowdPalette.length], 0.95 + ((seed >>> 8) & 3) * 0.035),
+      hair: (quiet ? hairQuiet : crowdHair)[Math.abs(Math.round(seed * 7)) % crowdHair.length],
+    })
+
+  function seatedArm(pieces: Piece[], side: 1 | -1, seed: number) {
+    const mode = (seed >>> 11) % 4
+    const lift = mode === 1 ? 0.035 : mode === 3 && side > 0 ? 0.075 : mode === 2 ? -0.02 : 0
+    const out = mode === 1 ? 0.09 : mode === 2 ? -0.07 : mode === 3 && side > 0 ? 0.06 : 0.02
+    return move(pieces.map(({ hex, shape }) => ({
+      hex,
+      shape: placed(shape, 0, 0, 0, [mode === 3 && side > 0 ? 0.16 : 0.02, 0, side * out]),
+    })), side * 0.2, 0.42 + lift, 0)
+  }
+
+  function addSpectator(people: Mesh[], x: number, top: number, z: number, colorIndex: number, quiet = false) {
+    const { head, body, arm } = lookOf(colorIndex, x * 5 + z * 3 + colorIndex % 97, quiet)
+    const yaw = 0.13 * Math.sin(x * 9 + z * 5) + ((colorIndex >>> 6) % 7 - 3) * 0.022
+    const size = crowdSize * (0.89 + (colorIndex % 11) * 0.017)
     people.push(figure('spectator', move([
-      ...body, ...move(head, 0, 0.68, 0.01, reach * 2),
-      ...move(arm(-1), -0.2, 0.42, 0), ...move(arm(1), 0.2, 0.42, 0),
-    ], x, top + 0.075, z - 0.08, reach, crowdSize * (0.91 + (colorIndex % 9) * 0.021)), crowdMaterial))
+      ...body, ...move(head, 0, 0.68, 0.01, ((colorIndex >>> 3) % 5 - 2) * 0.045),
+      ...seatedArm(arm(-1), -1, colorIndex), ...seatedArm(arm(1), 1, colorIndex),
+    ], x, top + 0.075, z - 0.08, yaw, size), crowdMaterial))
   }
 
   // Rear lower & upper stepped bowls (7 blocks across, pitch 2.57 m) + top arched facade.
   for (let block = 0; block < 7; block++) {
     const center = (block - 3) * 2.57
+    const quiet = block >= 2 && block <= 4
     const pivot = withCrowd ? new TransformNode('spectator block', scene) : undefined
     if (pivot) pivot.position.x = center
     const people: Mesh[] = []
@@ -126,28 +145,30 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
       if (block < 6) stair(center + 1.285, z, height, 0.58)
       for (let seat = 0; seat < 5; seat++) {
         const x = (seat - 2) * 0.41 + 0.04 * Math.sin(row * 2 + seat * 3 + block)
-        const offset = 0.03 * ((seat + block + row) % 3)
+        const shirtIndex = seatVariant(block * 4 + row, seat)
+        const offset = 0.02 * ((shirtIndex >>> 3) % 4)
         architecture.spectatorSeat(center + x, height + offset, z - 0.025)
         if (!pivot) continue
-        const shirtIndex = seatVariant(block * 4 + row, seat)
-        if (row > 0 && shirtIndex % 11 === 0) continue
-        if (row === 0 && seat === 1) {
+        const anchor = row === 0 && seat === 1
+        if (!anchor && (shirtIndex >>> 5) % (row === 0 ? 23 : 7) === 0) continue
+        if (anchor) {
           const top = height + offset + 0.075
-          const look = lookOf(shirtIndex, block)
-          people.push(figure('front row body', move(look.body, x, top, z - 0.08, 0, crowdSize), crowdMaterial))
-          const head = figure('front row head', move(look.head, 0, 0, 0, 0, crowdSize), crowdMaterial)
-          head.position.set(x, top + 0.68 * crowdSize, z - 0.074)
+          const look = lookOf(shirtIndex, block + seat, quiet)
+          const size = crowdSize * (0.9 + (shirtIndex % 7) * 0.022)
+          people.push(figure('front row body', move(look.body, x, top, z - 0.08, 0, size), crowdMaterial))
+          const head = figure('front row head', move(look.head, 0, 0, 0, 0, size), crowdMaterial)
+          head.position.set(x, top + 0.68 * size, z - 0.074)
           head.parent = pivot
           const arms = ([-1, 1] as const).map((side) => {
             const arm = new TransformNode('front row hands', scene)
             arm.parent = pivot
-            arm.position.set(x + side * 0.2 * crowdSize, top + 0.42 * crowdSize, z - 0.08)
-            figure('front row arm', move(look.arm(side), 0, 0, 0, 0, crowdSize), crowdMaterial).parent = arm
+            arm.position.set(x + side * 0.2 * size, top + 0.42 * size, z - 0.08)
+            figure('front row arm', move(look.arm(side), 0, 0, 0, 0, size), crowdMaterial).parent = arm
             return arm
           })
           fans.push({ x: center + x, head, arms })
         } else {
-          addSpectator(people, x, height + offset, z, shirtIndex)
+          addSpectator(people, x, height + offset, z, shirtIndex, quiet)
         }
       }
     }
@@ -189,8 +210,9 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: R
         for (let seat = 0; seat < 8; seat++) {
           const y = top + (seat % 3) * 0.025
           const z = -4.3 + seat * 0.63 + row * 0.17
+          const variant = seatVariant(side * row, seat)
           architecture.spectatorSeat(x + side * 0.025, y, z - 0.08, rotation)
-          if (pivot) addSpectator(people, side * row * 0.82, y, z, seatVariant(side * row, seat))
+          if (pivot && (variant >>> 5) % 9 !== 0) addSpectator(people, side * row * 0.82, y, z, variant)
         }
       }
       // 45°-chamfered lower corner steps bridging rear and side stands.
