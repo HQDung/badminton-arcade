@@ -1,4 +1,4 @@
-// The landmark of Flappy Bird in the city: a tall sign with bulbs over a round pool, the ring of the game under it,
+// The landmark of Flappy Bird in the city: a tall sign with bulbs over a round stage with a pool, the ring of the game under it,
 // and in the ring the bird, which hops and calls (flightCaller.hot.ts).
 import { panel } from './buildingShapes'
 import { flightRing } from './flightLayout'
@@ -69,13 +69,10 @@ export const signFace = (): Piece[] => [...move(word('Kiếm lúa khum?', cream,
 /** Round x = z = 0, on the ground, looking towards +z. The bird is not in it. */
 export function flightLandmark(): Piece[] {
   const { wide, tall, y, z, thick } = board, front = thick / 2 + 0.1
-  const mast = wide / 2 - 0.42, foot = 0.1, top = y + tall / 2 + 0.12, bands = 10, step = (y - tall / 2 - foot) / bands
+  const mast = wide / 2 - 0.42, foot = stage.floor + 0.5, top = y + tall / 2 + 0.12, bands = 8, step = (y - tall / 2 - foot) / bands
   return [
-    spun('#e6d7ba', [[pool - 0.34, 0], [pool, 0], [pool, 0.24], [pool - 0.08, 0.32], [pool - 0.26, 0.32], [pool - 0.34, 0.24]], 0, 0, 0, 40),
-    spun('#2f86b8', [[0, 0], [pool - 0.32, 0], [pool - 0.32, 0.17], [0, 0.17]], 0, 0, 0, 40),
-    // Rings on the water, where the bird comes down.
-    ...[0.75, 1.35].map((r): Piece => ({ hex: '#bfe6f2', shape: placed(ringData(r, 0.035, 36, 5), 0, 0.18, 0) })),
-    bar(post, [[0, 0.1, 0, 0.17], [0, high, 0, 0.17]], { sides: 14, ends: 0 }),
+    ...flightStage(),
+    bar(post, [[0, stage.floor + 0.2, 0, 0.17], [0, high, 0, 0.17]], { sides: 14, ends: 0 }),
     { hex: green, shape: placed(ringData(radius, tube, 44, 10), 0, middle, 0, [Math.PI / 2, 0, 0]) },
     // Two masts striped like candy, each with a golden cup for its coin.
     ...[-1, 1].flatMap((s) => [
@@ -83,7 +80,7 @@ export function flightLandmark(): Piece[] {
       bar(coral, [[s * mast, y + tall / 2 - 0.1, z, 0.12], [s * mast, top, z, 0.12]], { sides: 12, ends: 0 }),
       spun(gold, [[0, 0], [0.16, 0.02], [0.2, 0.1], [0.1, 0.16], [0, 0.17]], s * mast, top, z, 16),
     ]),
-    ...tubes(-1), ...tubes(1),
+    ...[-1, 1].flatMap((s) => [...firework(s * fireworks.x, fireworks.z), ...mastFoot(s * mast, z)]),
     spun('#39434d', [[0, -0.2], [0.44, -0.2], [0.44, -0.08], [0.36, 0], [0, 0]], 0, beaconAt.y, beaconAt.z, 24),
     ...[0, Math.PI].flatMap((yaw) => move([
       panel(coral, roundedRect(wide, tall, 0.62, 8), 0, 0, 0, thick, [0, 0, 0], 0.06),
@@ -95,7 +92,7 @@ export function flightLandmark(): Piece[] {
 
 /** The light runs round in this many steps; every so-manieth bulb burns alike. */
 export const lightSteps = 6
-/** The bulbs on the red rim of the sign, on both sides, in the order in which the light runs through them. */
+/** The bulbs on the red rim of the sign, on both sides, and round the stage, in the order in which the light runs through them. */
 export function flightBulbs(): Shape[][] {
   const { wide, tall, y, z, thick } = board, line = roundedRect(wide - 0.28, tall - 0.28, 0.5, 6), many = lightSteps * 8
   const round = line.map((p, i) => { const q = line[(i + 1) % line.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) }), whole = round.reduce((a, b) => a + b)
@@ -106,25 +103,70 @@ export function flightBulbs(): Shape[][] {
     const p = line[i], q = line[(i + 1) % line.length], k = at / (round[i] || 1), x = p[0] + (q[0] - p[0]) * k, up = p[1] + (q[1] - p[1]) * k
     for (const side of [1, -1]) steps[n % lightSteps].push(spun('#ffffff', [[0, -0.095], [0.07, -0.065], [0.095, 0], [0.07, 0.065], [0, 0.095]], x, y + up, z + side * (thick / 2 + 0.05), 10).shape)
   }
+  // The same light runs round the step of the stage.
+  for (let n = 0; n < many; n++) {
+    const a = n / many * Math.PI * 2, r = (stage.edge + pool) / 2 - 0.02
+    steps[n % lightSteps].push(spun('#ffffff', [[0.075, 0], [0.066, 0.045], [0.035, 0.07], [0, 0.078]], Math.sin(a) * r, stage.step, Math.cos(a) * r, 10).shape)
+  }
   return steps
 }
 
 /** The big coins that call, one turning on each mast. */
 export const callingCoins = { x: board.wide / 2 - 0.42, y: board.y + board.tall / 2 + 0.82, z: board.z, size: 1.1 }
 
-/** Two fireworks stand in the water on either side of the bird: a stand of tubes each, spraying from `y`. */
-export const fireworks = { x: 2.2, y: 0.82, z: 1.2 }
-const tubes = (s: number): Piece[] => [
-  spun(coral, [[0, 0.1], [0.4, 0.1], [0.4, 0.4], [0.34, 0.46], [0, 0.46]], s * fireworks.x, 0, fireworks.z, 24),
-  spun(gold, [[0.405, 0.2], [0.42, 0.25], [0.405, 0.3]], s * fireworks.x, 0, fireworks.z, 24),
-  ...[0, 1, 2, 3, 4].map((i) => {
-    const a = i / 5 * Math.PI * 2, x = s * fireworks.x + Math.sin(a) * 0.22, z = fireworks.z + Math.cos(a) * 0.22
-    return bar([cream, blue, gold, green, cream][i], [[x, 0.4, z, 0.09], [x, 0.7, z, 0.09]], { sides: 12, ends: 0 })
-  }),
-  bar(coral, [[s * fireworks.x, 0.4, fireworks.z, 0.12], [s * fireworks.x, fireworks.y, fireworks.z, 0.12]], { sides: 14, ends: 0 }),
+/** The round stage: a low step for the bulbs, the floor, and the basin of water in the middle. */
+const stage = { step: 0.16, edge: 2.86, floor: 0.34, basin: 1.62 }
+/** Two fireworks stand on the stage on either side of the bird and spray from `y`. */
+export const fireworks = { x: 2.12, y: 1.2, z: 1.22 }
+const ivory = '#fff6e4', night = '#173f63'
+const hoop = (hex: string, r: number, thick: number, y: number, x = 0, z = 0): Piece => ({ hex, shape: placed(ringData(r, thick, r > 1 ? 56 : 24, 8), x, y, z) })
+
+function flightStage(): Piece[] {
+  const { step, edge, floor, basin } = stage
+  return [
+    spun(ivory, [[0, 0], [pool - 0.03, 0], [pool, 0.03], [pool, step - 0.04], [pool - 0.04, step], [edge - 0.05, step]], 0, 0, 0, 64),
+    spun(coral, [[edge - 0.05, step], [edge - 0.05, floor - 0.06]], 0, 0, 0, 64),
+    spun(night, [[basin, floor], [edge - 0.22, floor]].reverse() as [number, number][], 0, 0, 0, 64),
+    spun(ivory, [[edge - 0.05, floor - 0.06], [edge, floor - 0.05], [edge, floor - 0.01], [edge - 0.03, floor + 0.02], [edge - 0.22, floor + 0.02], [edge - 0.22, floor]], 0, 0, 0, 64),
+    hoop(gold, edge - 0.22, 0.025, floor + 0.02),
+    // Golden rays in the floor, long and short in turn.
+    ...Array.from({ length: 32 }, (_, i) => {
+      const a = (i + 0.5) / 32 * Math.PI * 2, from = basin + 0.24, to = i % 2 ? 2.1 : 2.42
+      return bar(gold, [[Math.sin(a) * from, floor, Math.cos(a) * from, 0.034, 0.012], [Math.sin(a) * to, floor, Math.cos(a) * to, 0.008, 0.012]], { sides: 6, ends: 0 })
+    }),
+    // The basin: a moulded ivory lip with a golden edge, and water that is lighter towards the middle.
+    spun(ivory, [[basin + 0.16, floor], [basin + 0.16, floor + 0.1], [basin + 0.1, floor + 0.17], [basin, floor + 0.17], [basin - 0.05, floor + 0.12], [basin - 0.05, floor]], 0, 0, 0, 56),
+    hoop(gold, basin + 0.03, 0.028, floor + 0.175),
+    ...([['#2387b5', basin - 0.04, 0.05], ['#3fa9cf', 1.12, 0.056], ['#72cbe3', 0.68, 0.062]] as const).map(([hex, r, up]) => spun(hex, [[r, floor + up], [0, floor + up]], 0, 0, 0, 48)),
+    ...[0.9, 1.34].map((r) => hoop('#d8f3f8', r, 0.016, floor + 0.06)),
+    // The foot of the ring.
+    spun(ivory, [[0.42, floor + 0.06], [0.42, floor + 0.14], [0.3, floor + 0.2], [0.235, floor + 0.3], [0.17, floor + 0.32]], 0, 0, 0, 32),
+    hoop(gold, 0.4, 0.024, floor + 0.15), hoop(gold, 0.215, 0.03, floor + 0.32),
+  ]
+}
+
+/** The foot of a mast: a round base with golden edges, wide below and narrow above. */
+const mastFoot = (x: number, z: number): Piece[] => [
+  spun(ivory, [[0.31, 0], [0.31, 0.12], [0.25, 0.17], [0.23, 0.42], [0.27, 0.48], [0.27, 0.54], [0.15, 0.58]].map(([r, y]) => [r, y + stage.floor] as const), x, 0, z, 28),
+  hoop(gold, 0.31, 0.022, stage.floor + 0.12, x, z), hoop(gold, 0.27, 0.022, stage.floor + 0.51, x, z),
 ]
-/** One spark, 1 across. */
-export const spark = (): Shape => spun('#ffffff', [[0, -0.5], [0.36, 0], [0, 0.5]], 0, 0, 0, 6).shape
+
+/** A firework: a tall red cone with a cream ribbon wound round it, on an ivory foot. */
+function firework(x: number, z: number): Piece[] {
+  const low = stage.floor + 0.14, tall = fireworks.y - 0.1 - low, at = (k: number) => 0.31 - 0.21 * k
+  return [
+    spun(ivory, [[0.42, 0], [0.42, 0.08], [0.36, 0.14], [0, 0.14]].map(([r, y]) => [r, y + stage.floor] as const), x, 0, z, 32),
+    hoop(gold, 0.41, 0.022, stage.floor + 0.09, x, z), hoop(gold, 0.315, 0.026, low + 0.01, x, z),
+    spun(coral, [[at(0), low], [at(1), low + tall]], x, 0, z, 32),
+    ...[0, Math.PI].map((turn) => bar(ivory, Array.from({ length: 25 }, (_, i) => {
+      const k = 0.04 + i / 24 * 0.92, a = turn + k * Math.PI * 2.2, r = at(k)
+      return [x + Math.sin(a) * r, low + k * tall, z + Math.cos(a) * r, 0.034 - 0.016 * k, 0.034 - 0.016 * k] as const
+    }), { sides: 8, smooth: 1, ends: 1 })),
+    spun(gold, [[0.1, 0], [0.135, 0.02], [0.135, 0.07], [0.1, 0.1], [0.06, 0.1], [0.05, 0.05], [0, 0.05]].map(([r, y]) => [r, y + low + tall] as const), x, 0, z, 24),
+  ]
+}
+/** One spark: a drop of light, 1 long, its thick end ahead. */
+export const spark = (): Shape => spun('#ffffff', [[0, -0.5], [0.07, 0.05], [0.13, 0.32], [0.08, 0.46], [0, 0.5]], 0, 0, 0, 6).shape
 
 /** The alarm lamp on top of the sign: its foot stands with the sign, the red glass and the beams have a light of their own. */
 export const beaconAt = { y: board.y + board.tall / 2 + 0.2, z: board.z }

@@ -66,25 +66,37 @@ export function turnCoins(coins: readonly { rotation: { y: number } }[], seconds
   for (let i = 0; i < coins.length; i++) coins[i].rotation.y = ((still ? 0 : seconds) * 2.4 + i * 0.7) % (Math.PI * 2)
 }
 
-/** Seconds a spark lives, how fast it leaves the tube and how fast it falls. */
-const life = 1.15, leap = 5.1, fall = 5.2
+/** Seconds a spark lives, and how fast it falls. */
+const life = 1.5, fall = 3.6
+const willow = 8, branches = willow + 3
 /**
  * Two fountains of sparks, half of `data` each: a matrix of sixteen numbers for every spark, from its age alone.
- * They swell in turn, one while the other sinks. With reduced motion the sparks hang still.
+ * Eight branches bow over like a willow, evenly round the heart, and three more shoot up as a crown between them.
+ * The two swell in turn. With reduced motion the sparks hang still.
  */
 export function sprayFireworks(data: Float32Array, x: number, y: number, z: number, side: number, seconds: number, still: boolean) {
   const count = data.length / 16, half = count / 2, time = still ? 0 : seconds
   for (let i = 0; i < count; i++) {
-    const n = i % half, right = i >= half
-    const turn = time / life + n / half, age = turn - Math.floor(turn), t = age * life
-    // Each spark has a way of its own, spread evenly by the golden angle.
-    const angle = n * 2.39996 + (right ? 1 : 0), out = 0.15 + 0.85 * ((n * 0.618) % 1)
-    const power = 0.86 + 0.14 * Math.sin(time * 1.8 + (right ? Math.PI : 0)) - out * 0.2
-    const size = 0.27 * (1 - age * age), at = i * 16
-    data[at] = data[at + 5] = data[at + 10] = size
+    const n = i % half, right = i >= half, branch = n % branches, crown = branch >= willow
+    const turn = time / life + Math.floor(n / branches) * branches / half + (branch % 2) * 0.06, age = turn - Math.floor(turn), t = age * life
+    const angle = (crown ? branch / (branches - willow) : (branch + 0.5) / willow) * Math.PI * 2, sin = Math.sin(angle), cos = Math.cos(angle)
+    const power = 0.92 + 0.08 * Math.sin(time * 1.6 + (right ? Math.PI : 0))
+    const out = (crown ? 0.14 : 0.62) * power, up = (crown ? 3.7 : 2.95) * power
+    // Along its way: `rise` upwards and `lean` outwards.
+    const speed = up - fall * t, whole = Math.hypot(speed, out), rise = speed / whole, lean = out / whole
+    const fade = Math.min(1, age * 8) * (1 - age * age), long = 0.42 * fade, wide = 0.5 * fade, at = i * 16
+    data[at] = cos * wide
+    data[at + 1] = 0
+    data[at + 2] = -sin * wide
+    data[at + 4] = sin * lean * long
+    data[at + 5] = rise * long
+    data[at + 6] = cos * lean * long
+    data[at + 8] = sin * rise * wide
+    data[at + 9] = -lean * wide
+    data[at + 10] = cos * rise * wide
+    data[at + 12] = x + (right ? side : -side) + sin * out * t
+    data[at + 13] = y + up * t - fall * t * t / 2
+    data[at + 14] = z + cos * out * t
     data[at + 15] = 1
-    data[at + 12] = x + (right ? side : -side) + Math.sin(angle) * out * t
-    data[at + 13] = y + leap * power * t - fall * t * t / 2
-    data[at + 14] = z + Math.cos(angle) * out * t
   }
 }

@@ -86,18 +86,18 @@ it('has an alarm lamp that turns with under three flares a second, and only glow
 })
 
 it('has a firework on either side of the bird that sprays above the pool and under the sign', () => {
-  const many = 112, data = new Float32Array(many * 16), { x, y, z } = fireworks
+  const many = 176, data = new Float32Array(many * 16), { x, y, z } = fireworks
   let top = 0
   for (let t = 0; t < 12; t += 0.05) {
     sprayFireworks(data, 0, y, z, x, t, false)
     for (let i = 0; i < many; i++) {
       const at = i * 16, side = i < many / 2 ? -x : x
       expect(Math.hypot(data[at + 12] - side, data[at + 14] - z)).toBeLessThan(1.2)
-      expect(data[at + 13]).toBeGreaterThan(0.4); expect(data[at]).toBeGreaterThanOrEqual(0)
+      expect(data[at + 13]).toBeGreaterThan(0.4); expect(Math.hypot(data[at + 4], data[at + 5], data[at + 6])).toBeLessThanOrEqual(0.43)
       top = Math.max(top, data[at + 13])
     }
   }
-  expect(top).toBeGreaterThan(2.4); expect(top).toBeLessThan(3.6)
+  expect(top).toBeGreaterThan(2.4); expect(top).toBeLessThan(3.4)
   sprayFireworks(data, 0, y, z, x, 5, true); const rest = data.slice()
   sprayFireworks(data, 0, y, z, x, 9, true); expect(data).toEqual(rest)
 })

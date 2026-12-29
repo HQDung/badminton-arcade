@@ -29,7 +29,8 @@
 
 - It moved from lot 7 to lot 3, right behind the pho shop. Lot 7 is free again.
 - Two striped masts carry a red sign with bulbs, readable from both sides: "Kiếm lúa khum? Zô đey!" ("Earn some coins? Come on in!") in round letters, the same in every language. A light runs round its rim through bulbs in Christmas colours, and a red alarm lamp turns on top, with under two flares a second; with reduced motion all burn evenly.
-- A firework sprays sparks on either side of the bird, and a big golden coin turns on each mast.
+- It all stands on a round stage: an ivory step with running lights, a dark floor with golden rays, a basin of water under the ring, and a foot under each mast.
+- A red cone wound with a cream ribbon stands on either side of the bird and sprays golden sparks that fall like a willow; a big golden coin turns on each mast.
 - All words of the game itself are English, also when the arcade is in Vietnamese; only the sign keeps its Vietnamese call.
 - In the ring below, a big bird hops, flaps and turns to whoever comes by; every fourth hop is high, with a turn right round. With reduced motion it sits still.
 

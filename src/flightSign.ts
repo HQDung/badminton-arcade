@@ -68,10 +68,10 @@ export function makeFlightSign(scene: Scene, geometry: ReturnType<typeof makeGeo
   })
 
   // All the sparks of both fireworks are one mesh, drawn in one go.
-  const shining = lamp('flappy bird sparks'), sparks = geometry.shaped('flappy bird sparks', 0, 0, 0, spark(), shining), many = 112
+  const shining = lamp('flappy bird sparks'), sparks = geometry.shaped('flappy bird sparks', 0, 0, 0, spark(), shining), many = 176
   const places = new Float32Array(many * 16), tints = new Float32Array(many * 4)
-  const hues = [[1, 0.8, 0.25], [1, 0.36, 0.25], [1, 0.96, 0.8], [0.35, 0.9, 0.5], [1, 0.45, 0.75], [0.4, 0.75, 1]]
-  for (let i = 0; i < many; i++) tints.set([...hues[i % hues.length], 1], i * 4)
+  const hues = [[1, 0.7, 0.16], [1, 0.86, 0.45], [1, 0.52, 0.12], [1, 0.95, 0.75], [1, 0.42, 0.6]] // gold and champagne, now and then a rose
+  for (let i = 0; i < many; i++) tints.set([...hues[i * 7 % 11 % hues.length], 1], i * 4)
   shining.emissiveColor.set(1, 1, 1)
   sparks.isPickable = false
   const spray = (seconds: number, still: boolean) => sprayFireworks(places, x, fireworks.y, z + fireworks.z, fireworks.x, seconds, still)
