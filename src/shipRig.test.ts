@@ -56,8 +56,36 @@ function hasColor(color: readonly number[], rgb: readonly number[], tolerance = 
   return rgb.every((value, i) => Math.abs(color[i] - value) <= tolerance)
 }
 
+type MastRing = { y: number; r: number }
+
+// The exported mast rings, grouped by height. The aft mast is a smoothed loft, so
+// these radii differ from the linear analytic profile in courtShipRig.ts.
+function radialRings(points: Vec3[], x: number, z: number, limit: number) {
+  const levels = new Map<number, number[]>()
+  for (const [px, py, pz] of points) {
+    const r = Math.hypot(px - x, pz - z)
+    if (r > limit) continue
+    const key = Math.round(py * 4096) / 4096
+    const radii = levels.get(key) ?? []
+    radii.push(r)
+    levels.set(key, radii)
+  }
+  return [...levels].filter(([, radii]) => radii.length >= 12 && Math.max(...radii) > 0.01)
+    .map(([y, radii]): MastRing => ({ y, r: Math.max(...radii) }))
+    .sort((a, b) => a.y - b.y)
+}
+
+function surfaceRadius(rings: MastRing[], y: number) {
+  if (y <= rings[0].y) return rings[0].r
+  for (let i = 1; i < rings.length; i++) {
+    const previous = rings[i - 1], next = rings[i]
+    if (y <= next.y) return previous.r + (next.r - previous.r) * (y - previous.y) / (next.y - previous.y)
+  }
+  return rings[rings.length - 1].r
+}
+
 describe('court ship rig', () => {
-  it('keeps the aft sail, gaff and boom against the aft mast surface', () => {
+  it('keeps the aft sail, gaff and boom against the smoothed loft mast surface in the GLB', () => {
     for (let v = 0; v <= 1; v += 0.25) {
       const p = aftSailPoint(0, v)
       expect(p[0]).toBeCloseTo(aftMast.x, 6)
@@ -74,9 +102,29 @@ describe('court ship rig', () => {
     const collar = aftBuntingPoint(0)
     expect(collar[0]).toBeCloseTo(aftMast.x, 6)
     expect(Math.hypot(collar[0] - aftMast.x, collar[2] - aftMast.z) - aftMastRadius(collar[1])).toBeLessThanOrEqual(0.021)
+
+    const { byMaterial } = glb('./assets/club/soft/wooden-court-ship.glb')
+    const mast = byMaterial.get('mast')!
+    const rings = radialRings(mast, aftMast.x, aftMast.z, 0.45)
+    expect(rings.length).toBeGreaterThan(10)
+    // The exported mast is the smoothed loft, tucked inside the linear analytic radius mid-span.
+    expect(surfaceRadius(rings, 4.2)).toBeLessThan(aftMastRadius(4.2) - 0.003)
+    const luff = byMaterial.get('sail')!.filter(([x, y]) => x > aftMast.x - 0.05 && y >= 3.6 && y <= 8.8)
+    const gaps = luff.map(([x, y, z]) => Math.hypot(x - aftMast.x, z - aftMast.z) - surfaceRadius(rings, y))
+    expect(luff.length).toBeGreaterThan(20)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.002)
+    expect(Math.min(...gaps)).toBeLessThan(0.01)
+    expect(Math.max(...gaps)).toBeLessThan(0.05)
+    for (const point of [aftGaff[0], aftBoom[0]]) {
+      const near = mast.filter(([x, y, z]) => Math.hypot(x - point[0], y - point[1], z - point[2]) < 0.15)
+      const pipeGaps = near.map(([x, y, z]) => Math.hypot(x - aftMast.x, z - aftMast.z) - surfaceRadius(rings, y))
+      expect(near.length).toBeGreaterThan(0)
+      expect(Math.min(...pipeGaps)).toBeLessThan(0)
+      expect(Math.min(...pipeGaps)).toBeGreaterThan(-0.06)
+    }
   })
 
-  it('keeps the forward sail luff against the forward mast surface', () => {
+  it('keeps the forward sail luff against the forward mast surface in the GLB', () => {
     for (let v = 0; v <= 1; v += 0.25) {
       const p = foreSailPoint(0, v)
       expect(p[0]).toBeCloseTo(foreMast.x, 6)
@@ -84,6 +132,19 @@ describe('court ship rig', () => {
       expect(gap).toBeGreaterThanOrEqual(0)
       expect(gap).toBeLessThanOrEqual(0.021)
     }
+
+    const { byMaterial } = glb('./assets/club/soft/wooden-court-ship.glb')
+    const mast = byMaterial.get('mast')!
+    const rings = radialRings(mast, foreMast.x, foreMast.z, 0.35)
+    expect(rings.length).toBeGreaterThan(4)
+    const luff = byMaterial.get('sail')!.filter(([x, y, z]) =>
+      Math.abs(x) <= 0.03 && y >= 1.85 && y <= 4.9 &&
+      Math.abs(z - (foreMast.z + foreMastRadius(y) + 0.02)) < 0.015)
+    const gaps = luff.map(([x, y, z]) => Math.hypot(x - foreMast.x, z - foreMast.z) - surfaceRadius(rings, y))
+    expect(luff.length).toBeGreaterThan(20)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.002)
+    expect(Math.min(...gaps)).toBeLessThan(0.01)
+    expect(Math.max(...gaps)).toBeLessThan(0.05)
   })
 
   it('ships the forward mast and tan sails in the soft GLB, matching the fallback colours and Forma source', () => {

@@ -42,12 +42,13 @@ function archCameraHeight(x: number, z: number, dx: number, dz: number, height: 
 }
 
 // Deck-relative bounds after the lobby ship's half-turn. Leave room for the near
-// plane and the rig's small cosmetic sway.
+// plane and the rig's small cosmetic sway. The half-turn puts the starboard aft
+// rig from courtShipRig.ts (aftMast x=4.4, gaff sail inboard to x~1.2, bunting
+// and spars between) at local -x, so the aft box is offset to starboard.
 const shipRigBounds = [
-  { x: 0.8, z0: 9.5, z1: 18.4, y0: 1.4, y1: 10.7 },
-  { x: 0.8, z0: 9, z1: 10.8, y0: 0, y1: 12.6 },
-  { x: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
-  { x: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
+  { x0: -5.3, x1: -0.6, z0: 9, z1: 13, y0: 0, y1: 11.1 },
+  { x0: -0.8, x1: 0.8, z0: -13, z1: -10, y0: 1.2, y1: 4.9 },
+  { x0: -0.7, x1: 0.7, z0: -11.5, z1: -9.9, y0: 0, y1: 6.6 },
 ]
 
 export function clipShipRig(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
@@ -56,12 +57,12 @@ export function clipShipRig(x: number, y: number, z: number, dx: number, dy: num
   let clip = 1
   for (let i = 0; i < shipRigBounds.length; i++) {
     const rig = shipRigBounds[i]
-    if (dx === 0 && Math.abs(localX) > rig.x) continue
+    if (dx === 0 && (localX < rig.x0 || localX > rig.x1)) continue
     if (dy === 0 && (y < rig.y0 || y > rig.y1)) continue
     if (dz === 0 && (localZ < rig.z0 || localZ > rig.z1)) continue
 
-    const tx0 = dx === 0 ? -Infinity : (-rig.x - localX) / dx
-    const tx1 = dx === 0 ? Infinity : (rig.x - localX) / dx
+    const tx0 = dx === 0 ? -Infinity : (rig.x0 - localX) / dx
+    const tx1 = dx === 0 ? Infinity : (rig.x1 - localX) / dx
     const ty0 = dy === 0 ? -Infinity : (rig.y0 - y) / dy
     const ty1 = dy === 0 ? Infinity : (rig.y1 - y) / dy
     const tz0 = dz === 0 ? -Infinity : (rig.z0 - localZ) / dz

@@ -4,15 +4,34 @@ import '@babylonjs/core/Culling/ray'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
+import { aftMast, aftSailPoint } from './courtShipRig'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { shipMooring } from './walkmap'
 
 describe('walk camera', () => {
-  it('keeps a zoomed-out camera in front of the rig and preserves a clear side view', () => {
-    expect(clipShipRig(32.6, 1.25, 34.4, 0, 4.25, 8.16)).toBeCloseTo(5.6 / 8.16)
-    expect(clipShipRig(32.6, 1.25, 34.4, 8.16, 4.25, 0)).toBe(1)
+  it('clips the moved starboard aft rig and keeps the centre and side views clear', () => {
+    // The lobby ship is turned a half-turn in walkway.ts, so the shared starboard
+    // aft mast (x=4.4) sits at local -x from the mooring centre.
+    const mastX = shipMooring.x - aftMast.x
+    const mastZ = shipMooring.z - aftMast.z
+    expect(mastX).toBeCloseTo(28.2, 6)
+    expect(mastZ).toBeCloseTo(40.9, 6)
+    expect(clipShipRig(mastX, 1.25, shipMooring.z + 4, 0, 4.25, 8)).toBeCloseTo(5 / 8)
+
+    // A sightline from the deck to the starboard gaff sail's luff hits the rig box.
+    const sail = aftSailPoint(0, 0.5)
+    const sailX = shipMooring.x - sail[0]
+    const sailZ = shipMooring.z - sail[2]
+    const fromZ = shipMooring.z + 3.4
+    expect(clipShipRig(shipMooring.x, 1.25, fromZ, sailX - shipMooring.x, 4.25, sailZ - fromZ))
+      .toBeCloseTo((9 - 3.4) / (sailZ - fromZ))
+
+    // The old centreline aft sightline is now clear of the rig.
+    expect(clipShipRig(32.6, 1.25, 34.4, 0, 4.25, 8.16)).toBe(1)
     expect(clipShipRig(32.6, 1.25, 34.4, 0, 2, 4)).toBe(1)
-    // The wider, lower v2 sail crosses this side-to-side view ahead of the bow.
-    expect(clipShipRig(36.8, 1.25, 39, -7, 3.5, 6)).toBeCloseTo(3.4 / 7)
+    expect(clipShipRig(32.6, 1.25, 34.4, 8.16, 4.25, 0)).toBe(1)
+    // The moved starboard sail's inboard edge crosses this side-to-side view.
+    expect(clipShipRig(36.8, 1.25, 39, -7, 3.5, 6)).toBeCloseTo(4.8 / 7)
     expect(clipShipRig(30, 1.25, 25, 0, 4.25, -8.16)).toBe(1)
   })
 
