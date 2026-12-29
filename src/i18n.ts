@@ -1261,6 +1261,8 @@ const en = {
     rock: 'Hit a rock!',
     edge: 'Rumble edge',
     boost: 'Boost',
+    xuTip: '+1% top speed per coin',
+    xuAria: (count: number, cap: number) => `${count} of ${cap} effective coins. Each coin automatically adds 1% top speed, up to 10%. Hitting a rock can cost 2 coins.`,
     boostReady: 'Carve corners or hit strips to boost',
     time: 'Time',
     prize: (xu: number) => `Prize +${xu} Xu`,

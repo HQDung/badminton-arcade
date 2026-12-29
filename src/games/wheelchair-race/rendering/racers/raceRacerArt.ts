@@ -289,7 +289,7 @@ const helmetCrowns = [
   [0.87, 0.36, 0.44, -0.052], [0.84, 0.41, 0.38, 0.005],
 ] as const
 
-function helmetPieces(look: RacerLook): Piece[] {
+function helmetPieces(look: RacerLook, accent: string): Piece[] {
   const [top, width, depth, rear] = helmetCrowns[Number(look.number) - 1]
   const rows: Row[] = [
     [0.695, width * 0.90, depth * 0.91, 0, 0.035],
@@ -298,7 +298,7 @@ function helmetPieces(look: RacerLook): Piece[] {
   ]
   const bandZ = rear + 0.018 - depth / 2
   const mark = (x: number, width: number, height: number, angle = 0) =>
-    block('#e7ecee', cut, [x, 0.754, bandZ], [width, height, 0.022], 0.008, [0, 0, angle])
+    block(accent, cut, [x, 0.754, bandZ], [width, height, 0.022], 0.008, [0, 0, angle])
   const markings = [
     [mark(0, 0.062, 0.096)],
     [mark(-0.085, 0.145, 0.076)],
@@ -415,10 +415,10 @@ export const racerArm = {
     tuft(shade(jersey, 0.82), cut, [[0, -0.2, 0, 0.127, 0.133], [0, -0.232, 0, 0.127, 0.133]]),
   ],
   forearm: (skin: string): Piece[] => [tuft(skin, cut, [[0, 0.03, 0, 0.092, 0.096], [0, -0.06, 0, 0.09, 0.094], [0, -0.195, 0, 0.08, 0.084]])],
-  glove: (side: number): Piece[] => [
+  glove: (side: number, palm = '#253447'): Piece[] => [
     tuft('#1b2735', cut, [[0, -0.16, 0, 0.096, 0.1], [0, -0.186, 0, 0.096, 0.1]]),
-    tuft('#253447', cut, [[0, -0.18, 0, 0.088, 0.094], [0, -0.21, 0.002, 0.1, 0.104], [0, -0.28, 0.01, 0.092, 0.09]]),
-    block('#253447', cut, [-side * 0.05, -0.225, 0.03], [0.032, 0.056, 0.036], 0.008, [-0.4, 0, 0]),
+    tuft(palm, cut, [[0, -0.18, 0, 0.088, 0.094], [0, -0.21, 0.002, 0.1, 0.104], [0, -0.28, 0.01, 0.092, 0.09]]),
+    block(palm, cut, [-side * 0.05, -0.225, 0.03], [0.032, 0.056, 0.036], 0.008, [-0.4, 0, 0]),
   ],
 }
 
@@ -428,10 +428,11 @@ export function buildRacerCharacterMeshes(
   look: RacerLook,
   sharedMat: StandardMaterial,
   racingKit = false,
+  accent = look.trim,
 ): { torsoMesh: Mesh; headMesh: Mesh; legsMesh: Mesh } {
   return {
     torsoMesh: buildBakedMesh(scene, `racer_${id}_torso`, racerTorsoPieces(look, racingKit), sharedMat),
-    headMesh: buildBakedMesh(scene, `racer_${id}_head`, racingKit ? [...racerHeadPieces(look), ...helmetPieces(look)] : racerHeadPieces(look), sharedMat),
+    headMesh: buildBakedMesh(scene, `racer_${id}_head`, racingKit ? [...racerHeadPieces(look), ...helmetPieces(look, accent)] : racerHeadPieces(look), sharedMat),
     legsMesh: buildBakedMesh(scene, `racer_${id}_legs`, racerLegPieces(look, true), sharedMat),
   }
 }
@@ -446,7 +447,14 @@ export function buildRacerNumberMesh(
   const plate = buildBakedMesh(scene, `racer_${id}_plate`, [
     block('#ffffff', cut, [0, 0.24, -0.104], [0.284, 0.254, 0.024], 0.012),
   ], plateMaterial)
-  const digits = buildBakedMesh(scene, `racer_${id}_number`, glyphPieces(DIGITS[number], -0.133, 0.002, 0.016, '#ffffff'), digitMaterial)
+  const border = [
+    ...both(side => [
+      block('#ffffff', cut, [side * 0.124, 0.24, -0.12], [0.012, 0.215, 0.008], 0.004),
+      block('#ffffff', cut, [0, 0.24 + side * 0.106, -0.12], [0.245, 0.012, 0.008], 0.004),
+    ]),
+  ]
+  const digits = buildBakedMesh(scene, `racer_${id}_number`,
+    [...border, ...glyphPieces(DIGITS[number], -0.133, 0.002, 0.016, '#ffffff')], digitMaterial)
   digits.parent = plate
   return plate
 }

@@ -13,7 +13,6 @@ import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { stepFlocks, stepSeaBreeze } from './seaBreeze.hot'
 import { floraPieces } from './safariShapes'
-import { stepCoastalCanopies } from './coastalCanopies.hot'
 import { dressCoast } from './coastalDetails'
 import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
@@ -50,7 +49,7 @@ import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
-import { NEON_ATMOSPHERES, NEON_SKY_WIDTH, paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
+import { NEON_SKY_WIDTH, neonRaceViewLayer, paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { circusTent, tentThings } from './circusLayout'
@@ -524,28 +523,6 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     block('#4f7842', x, -0.34, z, halfWidth * 2, 0.36, halfDepth * 2)
   }
 
-  // Race-only groves sit on the existing seawall banks, beneath the elevated deck.
-  const palm = floraPieces.cau()
-  const broadleaf = floraPieces.mo().slice(0, -5)
-  const coastalGroves = [westBank, eastBank].flatMap(([x, z, , halfDepth], side) =>
-    [-0.68, -0.20, 0.24, 0.69].map((offset, group) => {
-      const parts = [palm, palm, broadleaf].map((pieces, tree) => {
-        const height = [0.59, 0.40, 0.35][tree] * (0.92 + (group % 3) * 0.08)
-        const width = height * [0.78, 1.32, 1][tree]
-        const mesh = geometry.item('coastal tree part', pieces, (tree - 1) * 0.9, 0, (tree - 1) * 1.7, solid)
-        mesh.scaling.set(width, height, width)
-        mesh.rotation.y = side + group * 1.28 + tree * 2.15
-        mesh.computeWorldMatrix(true)
-        return mesh
-      })
-      const grove = Mesh.MergeMeshes(parts, true, true)!
-      grove.name = 'Neon coast grove'
-      grove.isPickable = false
-      grove.position.set(x, -0.20, z + halfDepth * offset)
-      grove.setEnabled(false)
-      return grove
-    }))
-
   // Animated pixel-art deep sunset ocean surface (1 draw call).
   const ship = makeMooredShip(scene, geometry, onShipLoaded)
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
@@ -589,6 +566,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   oceanMesh.position.set(-80, seaY, 30)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
+  oceanMesh.layerMask |= neonRaceViewLayer
   oceanMesh.freezeWorldMatrix()
 
   // Glowing octagonal voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
@@ -853,7 +831,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Seamless spherical sunset sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
   const skyDome = makeStadiumSky(scene, geometry)
-  skyDome.mesh.layerMask = skyDome.stars.layerMask = cityOnly
+  skyDome.mesh.layerMask = cityOnly | neonRaceViewLayer
+  skyDome.stars.layerMask = cityOnly
 
   let enabled = false
   let currentNight = 0
@@ -861,54 +840,37 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // own painted sky; the dome stays opaque while it is shown.
   let neonSkyVariant: CupRaceVariant | null = null
   let neonSkyTexture: DynamicTexture | null = null
-  let coastQuality = 0
-  function showCoastalGroves() {
-    for (let i = 0; i < coastalGroves.length; i++) {
-      coastalGroves[i].setEnabled(enabled && neonSkyVariant !== null && (coastQuality < 2 || i % 4 === 1))
-    }
-  }
   function syncOceanMirror() {
     oceanMat.reflectionTexture = fxState.reflections && enabled && !neonSkyVariant ? oceanMirror : null
   }
-  function setRaceWater(on: boolean) {
-    oceanMesh.unfreezeWorldMatrix()
-    oceanMesh.scaling.x = oceanMesh.scaling.z = on ? 2.5 : 1
-    oceanMesh.freezeWorldMatrix()
-    oceanMat.transparencyMode = on ? Material.MATERIAL_ALPHABLEND : null
-  }
   function setNeonSky(variant: CupRaceVariant | null) {
-    if (!variant) {
-      if (!neonSkyVariant) return
-      neonSkyVariant = null
+    const wasNeon = neonSkyVariant !== null
+    neonSkyVariant = variant
+    if (wasNeon === (variant !== null)) return
+    if (variant) {
+      const texture = new DynamicTexture('neon city skyline', { width: NEON_SKY_WIDTH, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
+      texture.wrapU = Texture.WRAP_ADDRESSMODE
+      texture.wrapV = Texture.CLAMP_ADDRESSMODE
+      paintNeonSkyDome(texture.getContext() as unknown as SkyCanvas, NEON_SKY_WIDTH, 512, 'lanternNight')
+      texture.update()
+      neonSkyTexture = texture
+      skyDome.setSkyTexture(texture)
+      const seaHex = variant === 'seaBreeze' ? '#234F6B' : variant === 'dawn' ? '#3A3550' : '#0E2438'
+      oceanMat.diffuseColor.copyFrom(Color3.FromHexString(seaHex))
+      oceanMat.emissiveColor.copyFrom(Color3.FromHexString('#061826'))
+    } else {
+      skyDome.setSkyTexture(null)
       neonSkyTexture?.dispose()
       neonSkyTexture = null
-      skyDome.setSkyTexture(null)
-      oceanMat.diffuseColor.set(1, 1, 1)
-      oceanSunGlint.racePalette = 0
-      setRaceWater(false)
-      showCoastalGroves()
-      syncOceanMirror()
-      skyDome.setNight(currentNight, enabled)
-      return
+      oceanMat.diffuseColor.copyFrom(Color3.White())
+      oceanMat.emissiveColor.setAll(0)
+      oceanMat.alpha = 1
     }
-    if (neonSkyVariant === variant) return
-    const tex = new DynamicTexture(`neon sky ${variant}`, { width: NEON_SKY_WIDTH, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
-    tex.wrapU = Texture.WRAP_ADDRESSMODE
-    tex.wrapV = Texture.CLAMP_ADDRESSMODE
-    paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, NEON_SKY_WIDTH, 512, variant)
-    tex.update()
-    neonSkyTexture?.dispose()
-    neonSkyTexture = tex
-    neonSkyVariant = variant
-    skyDome.setSkyTexture(tex)
-    oceanMat.diffuseColor.copyFrom(Color3.FromHexString(NEON_ATMOSPHERES[variant].seaTint))
-    setRaceWater(true)
-    oceanSunGlint.racePalette = variant === 'lanternNight' ? 1 : variant === 'dawn' ? 2 : 3
-    showCoastalGroves()
-    syncOceanMirror()
-    skyDome.setNight(0, enabled)
+    haloWidth()
+    glowLayer.intensity = variant ? 0.95 : 0.38
+    apply()
   }
-  const [dayTint, nightHills, nightClouds] = ['#ffffff', '#4a5a8c', '#46548a'].map((hex) => Color3.FromHexString(hex))
+  const [dayTint, nightHills, nightClouds, neonNightClouds] = ['#ffffff', '#4a5a8c', '#46548a', '#141c2e'].map((hex) => Color3.FromHexString(hex))
   const cloudMaterial = courtyard.sunsetClouds[0].material as ReturnType<typeof paint>
   function setLanternGlow(nightFactor: number) {
     currentNight = nightFactor
@@ -916,12 +878,13 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     courtyard.winMat.emissiveColor.copyFromFloats(villagePaneGain, 0.82 * villagePaneGain, 0.40 * villagePaneGain)
     const glowAmount = lanternGlowLevel(nightFactor)
     Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
-    lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
+    lanternMaterial.emissiveColor.scaleInPlace(neonSkyVariant ? 0.22 : 0.95 + glowAmount * 0.55)
     skyDome.setNight(neonSkyVariant ? 0 : nightFactor, enabled)
     // Clouds and far hills lose the sunset with the sky behind them.
     Color3.LerpToRef(dayTint, nightHills, nightFactor, backdropMaterial.diffuseColor)
-    Color3.LerpToRef(dayTint, nightClouds, nightFactor, cloudMaterial.emissiveColor)
-    sunGlowMat.alpha = oceanSunGlint.strength = Math.max(0, 1 - nightFactor * 1.45)
+    if (neonSkyVariant) cloudMaterial.emissiveColor.copyFrom(neonNightClouds)
+    else Color3.LerpToRef(dayTint, nightClouds, nightFactor, cloudMaterial.emissiveColor)
+    sunGlowMat.alpha = oceanSunGlint.strength = neonSkyVariant ? 0 : Math.max(0, 1 - nightFactor * 1.45)
     if (glbLanternMeshes.length) boostLanternMaterials(glbLanternMeshes, nightFactor)
   }
   setLanternGlow(0)
@@ -1032,8 +995,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
-  // The halo keeps its width on the screen however sharply the scene is drawn.
-  const haloWidth = () => { glowLayer.blurKernelSize = 40 / Math.min(1, scene.getEngine().getHardwareScalingLevel()) }
+  // Keep a broad halo without doubling the neon blur kernel on high-DPR views.
+  const haloWidth = () => {
+    const scale = Math.min(1, scene.getEngine().getHardwareScalingLevel())
+    glowLayer.blurKernelSize = neonSkyVariant ? Math.min(84, 68 / scale) : 40 / scale
+  }
   haloWidth()
   const halo = scene.getEngine().onResizeObservable.add(haloWidth)
   scene.onDisposeObservable.addOnce(() => { scene.getEngine().onResizeObservable.remove(halo) })
@@ -1072,10 +1038,12 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       return
     }
     if (mesh === lampsMerged) {
-      result.set(factor, factor * 0.64, factor * 0.24, 1)
+      const lampGain = neonSkyVariant ? 0.25 : 1
+      result.set(factor * lampGain, factor * 0.64 * lampGain, factor * 0.24 * lampGain, 1)
       return
     }
-    result.set(emissive.r * factor, emissive.g * factor, emissive.b * factor, 1)
+    const cityGain = neonSkyVariant && mesh === cityWindowsMerged ? 0.25 : 1
+    result.set(emissive.r * factor * cityGain, emissive.g * factor * cityGain, emissive.b * factor * cityGain, 1)
   }
   dimGlow(scene, glowLayer, [lanternMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged],
     (mesh, result) => glowLayer.customEmissiveColorSelector(mesh, mesh.subMeshes[0], mesh.material!, result))
@@ -1585,33 +1553,36 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       scene.markAllMaterialsAsDirty(Constants.MATERIAL_LightDirtyFlag)
     }
     syncOceanMirror()
-    showCoastalGroves()
-    for (const mesh of rendered) mesh.setEnabled(enabled)
+    const showTown = enabled
+    const raceRiderMeshes = new Set(city.racers.flatMap((racer) => racer.getChildMeshes()))
+    for (const mesh of rendered) {
+      mesh.setEnabled(mesh === skyDome.mesh || raceRiderMeshes.has(mesh) ? enabled : showTown)
+    }
     city.raceRoot.setEnabled(enabled)
     skyDome.setNight(neonSkyVariant ? 0 : currentNight, enabled)
-    gateSignMesh.setEnabled(enabled && hasGate)
+    gateSignMesh.setEnabled(showTown && hasGate)
     showFestival()
-    entryFallback.setEnabled(enabled)
-    shapes.round.setEnabled(enabled && !hasCoastalTrees)
-    for (const flower of flowerMeshes) flower.setEnabled(enabled && !hasVoxelFlowers)
-    sailboatMesh.setEnabled(enabled && !hasGlbBoats)
-    props.setEnabled(enabled)
-    courtyard.demo.setEnabled(enabled)
-    for (const { root } of visitorNodes) root.setEnabled(enabled)
-    flightSign.bird.setEnabled(enabled)
-    folk.setEnabled(enabled)
-    park.setEnabled(enabled)
-    concert.setEnabled(enabled)
+    entryFallback.setEnabled(showTown)
+    shapes.round.setEnabled(showTown && !hasCoastalTrees)
+    for (const flower of flowerMeshes) flower.setEnabled(showTown && !hasVoxelFlowers)
+    sailboatMesh.setEnabled(showTown && !hasGlbBoats)
+    props.setEnabled(showTown)
+    courtyard.demo.setEnabled(showTown)
+    for (const { root } of visitorNodes) root.setEnabled(showTown)
+    flightSign.bird.setEnabled(showTown)
+    folk.setEnabled(showTown)
+    park.setEnabled(showTown)
+    concert.setEnabled(showTown)
     concert.setLite(reduced)
-    casilo.setEnabled(enabled)
+    casilo.setEnabled(showTown)
     casilo.setLite(reduced)
     if (reduced) animateVisitors(0, false)
-    for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
-    grass.setEnabled(enabled && fxState.bloom)
-    blobShadowMesh.setEnabled(enabled)
+    for (const mesh of lite) mesh.setEnabled(showTown && !reduced)
+    grass.setEnabled(showTown && fxState.bloom)
+    blobShadowMesh.setEnabled(showTown)
     // Tight ambient contact remains under the longer sunset shadows.
     blobShadowMesh.visibility = shadowsOn ? 0.52 : 1
-    leafShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
+    leafShadowMesh.setEnabled(showTown && !reduced && !fxState.shadows)
     // Race particles (boost trails, dust, finish confetti) switch off with the
     // light tier, same as the other optional effects (bloom is false from
     // quality level 2 up, and reduced motion always drops them).
@@ -1681,11 +1652,6 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     stepCityNeon: city.stepCityNeon,
     setUnderwaterQuality(level: number) {
       city.setUnderwaterQuality(level)
-      coastQuality = level
-      showCoastalGroves()
-    },
-    stepRaceCoast(now: number, still: boolean) {
-      stepCoastalCanopies(coastalGroves, now, reduced || still)
     },
     cemetery: city.cemetery,
     gate, gateThings,

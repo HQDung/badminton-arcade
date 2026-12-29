@@ -24,6 +24,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
 import { computeKiteSegment, isInKiteFlightGap, kiteFlightLift } from './games/wheelchair-race/gameplay/raceKite'
+import { neonRaceViewLayer } from './games/wheelchair-race/rendering/neon/raceNeon'
 import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './games/cemetery/gameplay/cemetery'
 import { makeCemeteryVeil } from './games/cemetery/rendering/cemeteryVeil'
@@ -1166,6 +1167,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let uwTurtle: TransformNode | undefined
   let uwCausticTex: DynamicTexture | undefined
   let uwCausticMesh: Mesh | undefined
+  let uwNeonFloor: Mesh | undefined
   let uwSnellTex: DynamicTexture | undefined
   let uwSnellMesh: Mesh | undefined
   let uwGodrayMat: StandardMaterial | undefined
@@ -1390,12 +1392,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // Neon Circuit coin: angled Solar Gold ring around a bright pale-gold core.
       coinMat = new StandardMaterial('gp coin neon', scene)
       coinMat.diffuseColor = Color3.White()
-      coinMat.emissiveColor = Color3.FromHexString('#FFD54A').scale(0.42)
+      coinMat.emissiveColor = Color3.FromHexString('#FFE49A').scale(0.83)
+      coinMat.disableLighting = true
       coinMat.specularColor = Color3.Black()
-      const ring = CreateTorus('xu ring', { diameter: 0.62, thickness: 0.11, tessellation: 28 }, scene)
-      ring.rotation.x = -0.38
-      const core = CreateSphere('xu core', { diameter: 0.34, segments: 12 }, scene)
-      core.scaling.y = 0.72
+      const ring = CreateTorus('xu ring', { diameter: 0.88, thickness: 0.074, tessellation: 24 }, scene)
+      ring.rotation.set(-0.32, 0, 0.24)
+      const core = CreateSphere('xu core', { diameter: 0.45, segments: 10 }, scene)
       for (const piece of [ring, core]) {
         const colors = new Float32Array(piece.getTotalVertices() * 4)
         const tint = piece === core ? [1.0, 0.96, 0.80, 1] : [0.96, 0.76, 0.16, 1]
@@ -1683,26 +1685,42 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     {
       uwCausticTex = makeWaterGlowTexture('seabed caustics', 7)
+      uwCausticTex.uScale = 6
+      uwCausticTex.vScale = 6
       const mat = new StandardMaterial('seabed caustics', scene)
       mat.diffuseTexture = uwCausticTex
       mat.emissiveTexture = uwCausticTex
-      mat.emissiveColor = new Color3(0.4, 0.72, 0.78)
-      mat.alpha = 0.26
+      mat.emissiveColor = new Color3(0.45, 0.82, 0.90)
+      mat.alpha = 0.28
       mat.disableLighting = true
       mat.backFaceCulling = false
       uwCausticMesh = CreateGround('seabed caustics', { width: bedW, height: bedD }, scene)
       uwCausticMesh.position.set(bedCx, sandTop + 0.04, bedCz)
       uwCausticMesh.material = mat
       uwCausticMesh.isPickable = false
+      if (neonTrack) uwCausticMesh.layerMask |= neonRaceViewLayer
       uwCausticMesh.setEnabled(false)
+      if (neonTrack) {
+        const floorMat = paint('neon seabed floor', '#051D2B', 0)
+        floorMat.specularColor = Color3.Black()
+        floorMat.emissiveColor = Color3.FromHexString('#03131E')
+        uwNeonFloor = CreateGround('neon seabed floor', { width: bedW, height: bedD }, scene)
+        uwNeonFloor.position.set(bedCx, sandTop - 0.02, bedCz)
+        uwNeonFloor.material = floorMat
+        uwNeonFloor.isPickable = false
+        uwNeonFloor.layerMask = neonRaceViewLayer
+        uwNeonFloor.setEnabled(false)
+      }
     }
     {
       uwSnellTex = makeWaterGlowTexture('surface from below', 23, true)
+      uwSnellTex.uScale = 5
+      uwSnellTex.vScale = 5
       const mat = new StandardMaterial('surface from below', scene)
       mat.diffuseTexture = uwSnellTex
       mat.emissiveTexture = uwSnellTex
-      mat.emissiveColor = new Color3(0.75, 0.95, 1)
-      mat.diffuseColor.set(0.13, 0.46, 0.55)
+      mat.emissiveColor = new Color3(0.62, 0.92, 1)
+      mat.diffuseColor.set(0.11, 0.42, 0.54)
       mat.alpha = 0.36
       mat.disableLighting = true
       mat.backFaceCulling = false
@@ -1710,6 +1728,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       uwSnellMesh.position.set(bedCx, SEA_Y - 0.06, bedCz)
       uwSnellMesh.material = mat
       uwSnellMesh.isPickable = false
+      if (neonTrack) uwSnellMesh.layerMask |= neonRaceViewLayer
       uwSnellMesh.setEnabled(false)
     }
     // God-ray shafts slanting down through the dive area.
@@ -1725,6 +1744,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         ray.rotation.set(0, 0.6, 0.38)
         ray.material = uwGodrayMat
         ray.isPickable = false
+        if (neonTrack) ray.layerMask |= neonRaceViewLayer
         ray.setEnabled(false)
         uwGodrays.push(ray)
       }
@@ -2271,7 +2291,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     onSeaSurfaceAlpha,
     underwater: {
       uwPlants, uwAnemones, uwFish, uwCrabs, uwJellies,
-      uwRay, uwTurtle, uwCausticTex, uwCausticMesh, uwSnellTex, uwSnellMesh, uwGodrayMat, uwGodrays,
+      uwRay, uwTurtle, uwCausticTex, uwCausticMesh, uwNeonFloor, uwSnellTex, uwSnellMesh, uwGodrayMat, uwGodrays,
     },
   })
 

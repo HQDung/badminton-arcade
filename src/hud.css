@@ -535,7 +535,7 @@
 .arcade .gta-race-tl,
 .arcade .gta-race-telem { position: absolute; top: var(--hud-top); display: flex; gap: 6px; }
 .arcade .gta-race-tl { left: var(--w-edge-l); align-items: flex-start; }
-.arcade .race-track-ribbon { display: block; width: 76px; height: 76px; filter: var(--w-lift); }
+.arcade .race-track-ribbon { display: block; width: clamp(100px, 27vw, 118px); height: auto; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65)); }
 .arcade .gta-race-telem { right: var(--w-edge); align-items: flex-end; flex-direction: column; color: white; filter: var(--w-lift); }
 .arcade :is(.gta-race-pos, .gta-race-clock, .gta-race-cash) {
   display: flex;
@@ -561,7 +561,7 @@
 }
 .arcade .gta-race-pills {
   position: absolute;
-  top: calc(var(--hud-top) + 116px);
+  top: calc(var(--hud-top) + 128px);
   left: 50%;
   transform: translateX(-50%);
   width: min(360px, calc(100% - 24px));
@@ -588,7 +588,7 @@
 }
 .arcade .gta-race-item-row { display: flex; gap: 8px; }
 .arcade .gta-race-tl .race-quit.gta-sq-btn,
-.arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-boost) {
+.arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) {
   position: relative;
   inset: auto;
   display: grid;
@@ -604,15 +604,33 @@
   background: var(--w-disc);
   color: white;
 }
+.arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) {
+  width: 56px;
+  height: 56px;
+}
+.arcade .gta-race-br .race-rear-btn .ui-icon { width: 36px; height: 36px; }
+.arcade .gta-race-br .race-item-icon .act-icon { width: 42px; height: 42px; }
 .arcade .gta-race-tl button,
 .arcade .gta-race-br button { pointer-events: auto; }
 .arcade .gta-race-br .race-item-slot[data-ready="true"] { background: var(--w-navy); color: var(--w-gold); }
 .arcade .gta-race-br .race-item-slot:disabled .race-item-icon { opacity: 0.55; }
 .arcade .race-item-icon { display: grid; place-items: center; }
-.arcade .race-item-count { right: -4px; top: -4px; bottom: auto; background: var(--w-navy); color: white; }
-.arcade .gta-race-boost svg { display: block; width: 100%; height: 100%; }
-.arcade .gta-race-boost-fill { stroke: #ffc53d; }
-.arcade .gta-race-boost[data-on="true"] .gta-race-boost-fill { stroke: var(--w-mint); }
+.arcade .race-item-count { right: -3px; top: -4px; bottom: auto; font-size: 14px; background: var(--w-navy); color: white; }
+.arcade .gta-race-xu { display: flex; gap: 6px; align-items: center; color: var(--w-gold); }
+.arcade .gta-race-xu-tip {
+  max-width: 96px;
+  font: 800 11px/1.12 var(--w-font);
+  text-align: right;
+  text-shadow: var(--w-ink-shadow);
+}
+.arcade .gta-race-xu-ring svg { display: block; width: 100%; height: 100%; }
+.arcade .gta-race-xu-ring strong { position: absolute; font: 900 14px var(--w-font); color: var(--w-gold); }
+.arcade .gta-race-xu-fill { stroke: #ffc53d; }
+.arcade .gta-race-boost-cue {
+  color: var(--w-mint);
+  font: 900 14px var(--w-font);
+  text-shadow: var(--w-ink-shadow);
+}
 .arcade .race-incoming-warn.gta-race-warn {
   bottom: calc(var(--safe-bottom) + 176px);
   padding: 0;
@@ -640,17 +658,17 @@
   text-shadow: var(--w-ink-shadow);
   transform: translateX(-50%);
 }
-@media (orientation: portrait) and (max-height: 700px) {
+@media (orientation: portrait) and (max-width: 480px) {
+  .arcade .gta-race-tl .race-quit.gta-sq-btn { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
   .arcade .race-stick-hint.gta-race-hint {
-    top: calc(var(--hud-top) + 62px);
-    bottom: auto;
-    max-width: calc(100% - 174px);
+    bottom: calc(var(--safe-bottom) + 158px);
+    max-width: calc(100% - 48px);
     text-wrap: balance;
   }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .arcade .race-stick-hint.gta-race-hint {
-    right: calc(var(--w-edge) + 62px);
+    right: calc(var(--w-edge) + 148px);
     left: auto;
     transform: none;
   }
@@ -1369,7 +1387,49 @@
   .arcade .score .life-badge .ui-icon { width: 32px; height: 32px; }
   .arcade .tap-zone { padding-left: 15%; }
   .arcade .tap-zone + .tap-zone { padding-right: 15%; }
-  .arcade .gta-race-pills { top: calc(var(--hud-top) + 60px); }
+  .arcade .gta-race-tl { gap: 12px; }
+  .arcade .race-track-ribbon { width: clamp(168px, 14vw, 196px); }
+  .arcade .gta-race-tl .race-quit.gta-sq-btn { width: 58px; height: 58px; }
+  .arcade .gta-race-tl .race-quit.gta-sq-btn .ui-icon { width: 28px; height: 28px; }
+  .arcade .gta-race-telem { gap: 6px; }
+  .arcade :is(.gta-race-pos, .gta-race-clock, .gta-race-cash) { gap: 8px; font-size: 24px; }
+  .arcade .gta-race-pos strong { font-size: clamp(56px, 6vw, 80px); }
+  .arcade .gta-race-cash .ui-icon { width: 28px; height: 28px; }
+  .arcade .gta-race-br { bottom: calc(var(--safe-bottom) + 32px); gap: 12px; }
+  .arcade .gta-race-item-row { gap: 12px; }
+  .arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) { width: 76px; height: 76px; }
+  .arcade .gta-race-br .race-rear-btn .ui-icon { width: 46px; height: 46px; }
+  .arcade .gta-race-br .race-item-icon .act-icon { width: 54px; height: 54px; }
+  .arcade .race-item-count { font-size: 18px; }
+  .arcade .gta-race-xu { gap: 10px; }
+  .arcade .gta-race-xu-tip { max-width: 112px; font-size: 16px; }
+  .arcade .gta-race-xu-ring strong { font-size: 19px; }
+  .arcade .gta-race-boost-cue { font-size: 19px; }
+  .arcade .gta-race-pills {
+    top: calc(var(--hud-top) + 40px);
+    width: min(520px, calc(100% - 460px));
+    gap: 8px 20px;
+  }
+  .arcade :is(.race-pill, .race-guide) { font-size: 25px; }
+  .arcade .race-pill[data-kind="draft"] .ui-icon { width: 36px; height: 36px; }
+  .arcade .race-incoming-warn.gta-race-warn { bottom: calc(var(--safe-bottom) + 210px); font-size: 24px; }
+  .arcade .race-incoming-warn .ui-icon { width: 26px; height: 26px; }
+  .arcade .race-stick-hint.gta-race-hint {
+    bottom: calc(var(--safe-bottom) + 24px);
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(6, 10, 18, 0.58);
+    font-size: 19px;
+  }
+  .arcade .race-countdown-value { font-size: clamp(6rem, 12vw, 10rem); }
+  .arcade .race-countdown small,
+  .arcade .race-countdown .race-countdown-kicker { font-size: 22px; }
+  .arcade .race-carve-cue { width: 140px; bottom: calc(var(--safe-bottom) + 148px); }
+  .arcade .race-carve-cue svg { width: 96px; height: 42px; }
+  .arcade .race-carve-cue strong { font-size: 21px; }
+  .arcade .race-flyover strong { font-size: 34px; }
+  .arcade .race-flyover-skip { min-height: 52px; padding: 12px 28px; font-size: 21px; }
+  .arcade .race-finish-stinger { font-size: clamp(26px, 3vw, 40px); }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1386,6 +1446,7 @@
   .arcade .score.pvp-hud .pvp-streak b { font-size: 60px; }
   .arcade .score .life-badge .ui-icon { width: 21px; height: 21px; }
   .arcade .score .solo-streak-col { left: calc(50% + 42px); }
+  .arcade .race-track-ribbon { width: clamp(92px, 26vw, 104px); }
   .arcade .gta-race-pos strong { font-size: 56px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
@@ -1479,7 +1540,7 @@
 .arcade:not([data-reduced="true"]) :is(.race-pill[data-kind="callout"], .race-result-stats dd, .race-result-place b) {
   animation: race-hud-settle 250ms ease-out;
 }
-.arcade:not([data-reduced="true"]) .gta-race-boost-fill {
+.arcade:not([data-reduced="true"]) .gta-race-xu-fill {
   transition: stroke-dasharray 180ms ease-out;
 }
 .arcade .gta-race-place-shift { color: var(--w-gold); }

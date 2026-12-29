@@ -26,6 +26,19 @@ describe('wheel trail ring buffer', () => {
     expect(writeTrailStrip(0, 1032, 100, 0.07, positions, uvs, 0)).toBe(2)
   })
 
+  it('keeps both ribbon edges on the bank, including collapsed tail vertices', () => {
+    const { positions, uvs } = buffers()
+    pushTrailSample(0, 0, 1, 0, 0.8, 0, 1000, 0.6)
+    pushTrailSample(0, 0, 2, 1, 0.8, 0, 1016, -0.6)
+    expect(writeTrailStrip(0, 1016, 100, 0.1, positions, uvs, 0)).toBe(2)
+    expect(positions[1]).toBeCloseTo(1.94)
+    expect(positions[4]).toBeCloseTo(2.06)
+    expect(positions[7]).toBeCloseTo(1.06)
+    expect(positions[10]).toBeCloseTo(0.94)
+    expect(positions[13]).toBeCloseTo(1.06)
+    expect(positions[16]).toBeCloseTo(0.94)
+  })
+
   it('writes newest first with v = 0 at the bright head, fading to the tail', () => {
     const { positions, uvs } = buffers()
     pushTrailSample(1, 0, 0, 0, 1, 0, 1000)

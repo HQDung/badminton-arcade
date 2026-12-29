@@ -30,7 +30,7 @@ import type { Point } from './walkmap'
 // A round dial; the race track is drawn a little smaller so its corners stay inside.
 const RADAR_W = 92
 const RADAR_H = 92
-const TRACK_SIZE = 64
+const TRACK_SIZE = 74
 const TRACK_INSET = (RADAR_W - TRACK_SIZE) / 2
 const EXPANDED_W = 190
 const EXPANDED_H = 118
@@ -372,10 +372,10 @@ export function GtaRaceRadar({
   return (
     <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} className="race-track-ribbon" role="img" aria-label={text.gta.trackRadarAria}>
       <g transform={`translate(${TRACK_INSET} ${TRACK_INSET})`}>
-        <polygon points={track.points} fill="none" stroke="#1d2b4a" strokeWidth="7" strokeLinejoin="round" />
-        <polygon points={track.points} fill="none" stroke="#fff" strokeWidth="3.4" strokeLinejoin="round" />
+        <polygon points={track.points} fill="none" stroke="#0b1324" strokeWidth="5.2" strokeLinejoin="round" />
+        <polygon points={track.points} fill="none" stroke="#eef5ff" strokeWidth="2.3" strokeLinejoin="round" />
         <g transform={`translate(${track.start.x.toFixed(1)}, ${track.start.y.toFixed(1)}) rotate(${track.start.angleDeg.toFixed(1)})`}>
-          <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#ffffff" strokeWidth="2.2" />
+          <line x1="-3.8" y1="0" x2="3.8" y2="0" stroke="#ffd45c" strokeWidth="1.9" />
         </g>
         {progress.slice(1, total).map((p, idx) => {
           const i = idx + 1
@@ -385,16 +385,16 @@ export function GtaRaceRadar({
               key={i}
               cx={rp.x}
               cy={rp.y}
-              r="2.7"
+              r="2.4"
               fill={RACER_PROFILES[i]?.jersey ?? '#e05252'}
               stroke="#080b10"
-              strokeWidth="0.8"
+              strokeWidth="0.65"
             />
           )
         })}
-        <circle cx={playerPose.x} cy={playerPose.y} r="4" fill={playerColor} stroke="#1d2b4a" />
+        <circle cx={playerPose.x} cy={playerPose.y} r="3.7" fill={playerColor} stroke="#0b1324" strokeWidth="1" />
         {ahead && (
-          <path d="M-3 2 0 -3 3 2" fill="none" stroke="#ffd45c" strokeWidth="2" strokeLinecap="round"
+          <path d="M-2.8 1.8 0 -2.8 2.8 1.8" fill="none" stroke="#ffd45c" strokeWidth="1.8" strokeLinecap="round"
             transform={`translate(${ahead.x}, ${ahead.y}) rotate(${ahead.angleDeg})`} />
         )}
       </g>
