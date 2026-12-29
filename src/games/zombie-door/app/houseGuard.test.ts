@@ -309,19 +309,24 @@ it('on every map the tour is one shot from above: the ways, then every place fro
   for (const level of levels.filter(({ map }, i) => levels.findIndex((one) => one.map === map) === i)) {
     const { house, stand } = setUp(level), { look } = house, seen: number[] = []
     house.welcome()
-    let x = look.eyeX, y = look.eyeY, z = look.eyeZ, high = 0, painted = 0
+    let x = look.eyeX, y = look.eyeY, z = look.eyeZ, high = 0, painted = 0, was = [0, 0, 0]
     for (let t = 0; t < tourFor - 0.1; t += 1 / 60) {
       stand(otherX, -5)
       if (!look.on) break
-      // No jump from one frame to the next, and never down among the walls.
-      expect(Math.hypot(look.eyeX - x, look.eyeY - y, look.eyeZ - z) * 60, `map ${level.map}`).toBeLessThan(75)
+      // One take: always moving, never a jump, no jerk where it passes a stop, and never down among the walls.
+      const vx = (look.eyeX - x) * 60, vy = (look.eyeY - y) * 60, vz = (look.eyeZ - z) * 60, speed = Math.hypot(vx, vy, vz), at = `map ${level.map} at ${look.t.toFixed(2)}`
+      expect(speed, at).toBeLessThan(30)
+      expect(speed, at).toBeGreaterThan(look.t < 15 ? 0.5 : 0.3)
+      if (t > 0) expect(Math.hypot(vx - was[0], vy - was[1], vz - was[2]), at).toBeLessThan(1)
+      was = [vx, vy, vz]
       expect(look.eyeY).toBeGreaterThan(12)
       ;[x, y, z] = [look.eyeX, look.eyeY, look.eyeZ]
       high = Math.max(high, y)
       painted = Math.max(painted, look.beat === 1 ? look.drawn : 0)
       if (look.place >= 0 && seen.at(-1) !== look.place) seen.push(look.place)
     }
-    expect([high, painted], `map ${level.map}`).toEqual([36, 1])
+    expect(high, `map ${level.map}`).toBeGreaterThan(34)
+    expect(painted, `map ${level.map}`).toBe(1)
     expect(seen, `map ${level.map}`).toHaveLength(areas.length)
     expect(seen.map((i) => areas[i].lamp.x)).toEqual(areas.map(({ lamp }) => lamp.x).sort((a, b) => a - b))
     expect(house.guard!.foes.some(({ on }) => on)).toBe(false)

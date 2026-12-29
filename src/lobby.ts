@@ -445,7 +445,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardSpot.x = player.position.x
     guardSpot.z = player.position.z
     guardSpot.yaw = player.rotation.y
-    house.setCut(lite || reduceShipMotion)
+    // Not on slow devices: a tour cut into still pictures is no tour.
+    house.setCut(reduceShipMotion)
     const looked = house.look.on > 0
     house.step(frameDt, guardSpot)
     // Both the way out and the way home are drawn, and nothing walks meanwhile.
