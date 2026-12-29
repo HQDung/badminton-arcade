@@ -156,7 +156,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
   }
 }, 15000)
 
-it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon Circuit while keeping ?neon=off legacy', async () => {
+it('swaps road markings, coins, boost pads and lanterns in Neon Circuit, keeping only bright-turquoise boost chevrons while ?neon=off legacy stays', async () => {
   vi.stubGlobal('OffscreenCanvas', class {
     getContext() {
       return {
@@ -192,9 +192,10 @@ it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon C
 
     city.setCityNeon(true)
     expect(scene.getMeshByName('neon track boost pads')?.getTotalVertices()).toBeGreaterThan(0)
-    expect(scene.getMeshByName('neon track rock warnings')?.getTotalVertices()).toBeGreaterThan(0)
-    expect(scene.getMeshByName('neon track chevrons')?.getTotalVertices()).toBeGreaterThan(0)
-    expect(scene.getMeshByName('neon track sharp chevrons')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track lips')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track rock warnings')).toBeNull()
+    expect(scene.getMeshByName('neon track chevrons')).toBeNull()
+    expect(scene.getMeshByName('neon track sharp chevrons')).toBeNull()
     const signs = trackSigns(trackLength())
     expect(signs.length).toBeGreaterThan(0)
     for (const sign of signs) {

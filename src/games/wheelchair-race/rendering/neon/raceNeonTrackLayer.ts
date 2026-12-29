@@ -1,7 +1,7 @@
 // Wheelchair Race — Neon Circuit, Phase 3/4: the whole-track neon layer.
 // One Lantern Night material set covers the full lap: graphite hex road with
 // circuit traces, three-layer rails (dark base, energy film, top neon bar),
-// cyan edge spill, turn chevrons, rail flow/boost streaks, collision wave,
+// cyan edge spill, boost-pad chevrons, rail flow/boost streaks, collision wave,
 // start/finish gate hologram, helix pillar, loop exit rings, dive portal,
 // abyss coral/fish/ruins and digital fireworks. Per-racer effects (contact
 // glow, boost pulse, drift rays, perfect ring, release wave, collision arc and
@@ -22,7 +22,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import { pitchAt, pointAt, rockObstacles, rollAt, streetHalfWidth, trackCuts, trackLength } from '../../track/grandPrix'
+import { pitchAt, pointAt, rollAt, streetHalfWidth, trackCuts, trackLength } from '../../track/grandPrix'
 import { computeKiteSegment, isInKiteFlightGap, kiteFlightLift } from '../../gameplay/raceKite'
 import type { CupRaceVariant } from '../../modes/raceModes'
 import { DRIFT_TIERS, NEON, NEON_ATMOSPHERES, type NeonFx, type NeonQuality, neonFx as neonFxFor } from './raceNeon'
@@ -35,7 +35,6 @@ import {
   neonGainFor,
   railPulseSpeed,
   speedLineStrength,
-  trackCorners,
   trackLandmarks,
   trackSigns,
   trailHalfWidth,
@@ -70,7 +69,7 @@ const ROAD_H = 0.12
 const EDGE_H = 0.142
 const RAIL_TOP_H = 0.414
 const SPILL_H = ROAD_H + 0.012
-const CHEVRON_H = 0.136
+const CHEVRON_H = 0.136 // boost-pad chevron height above the deck
 const WAVE_H = 0.418
 const RAIL_GLOW_H0 = ROAD_H + 0.20
 const ROAD_BANDS = [-ROAD_HALF, -EDGE_LINE_IN, -SPILL_IN, SPILL_IN, EDGE_LINE_IN, ROAD_HALF]
@@ -79,14 +78,8 @@ const UNDER_H0 = ROAD_H - 0.66
 const UNDER_H1 = ROAD_H - 0.56
 const RACER_COUNT = 6
 const WHEEL_OFFSET = 0.38
-const CHEVRON_WIDTH = 1.18
-const CHEVRON_STROKE = 0.105
-const SHARP_CHEVRON_WIDTH = 1.36
-const SHARP_CHEVRON_STROKE = 0.125
 const BOOST_CHEVRON_WIDTH = 1.48
 const BOOST_CHEVRON_STROKE = 0.125
-const WARN_CHEVRON_WIDTH = 1.04
-const WARN_CHEVRON_STROKE = 0.10
 const FIREWORK_COUNT = 18
 
 export type NeonTrackLayer = {
@@ -279,9 +272,9 @@ function addFlatRing(b: Batch, cx: number, y: number, cz: number, radius: number
   addRing(b, cx, y, cz, 1, 0, 0, 0, 0, 1, radius, thickness, segments, 0, 0)
 }
 
-// Compact double-chevron road decal pointing along +s (optionally canted
-// slightly into a turn by `yawRad`). Built from solid thick quads so it reads
-// cleanly on dark asphalt in both High (bloom) and Low/reduced motion.
+// Compact double-chevron road decal pointing along +s (optionally rotated by
+// `yawRad`). Built from solid thick quads so it reads cleanly on dark asphalt
+// in both High (bloom) and Low/reduced motion. Only the boost pads use it.
 function addDoubleChevron(
   b: Batch,
   s: number,
@@ -336,25 +329,6 @@ function addDoubleChevron(
       const p3 = deckPoint(s + rb1z, lat + rb1x, h, pD)
       pushQuad(b, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, 0, 0, 1, 1)
     }
-  }
-}
-
-// Flat ring lying on the road surface around (s, lat), used for rock hazard footprints.
-function addDeckRing(b: Batch, s: number, lat: number, h: number, radius: number, thickness: number, segments = 18) {
-  const inner = radius - thickness * 0.5
-  const outer = radius + thickness * 0.5
-  for (let i = 0; i < segments; i++) {
-    const a0 = (i / segments) * Math.PI * 2
-    const a1 = ((i + 1) / segments) * Math.PI * 2
-    const c0 = Math.cos(a0)
-    const s0 = Math.sin(a0)
-    const c1 = Math.cos(a1)
-    const s1 = Math.sin(a1)
-    const o0 = deckPoint(s + s0 * outer, lat + c0 * outer, h, pA)
-    const i0 = deckPoint(s + s0 * inner, lat + c0 * inner, h, pB)
-    const o1 = deckPoint(s + s1 * outer, lat + c1 * outer, h, pC)
-    const i1 = deckPoint(s + s1 * inner, lat + c1 * inner, h, pD)
-    pushQuad(b, o0.x, o0.y, o0.z, i0.x, i0.y, i0.z, o1.x, o1.y, o1.z, i1.x, i1.y, i1.z, 0, 0, 1, 1)
   }
 }
 
@@ -731,10 +705,8 @@ export function createNeonTrackLayer(
   roadMat.emissiveColor = Color3.FromHexString('#010308')
 
   const cyanMat = emissiveMaterial(scene, 'neon track cyan', NEON.cyan, 0.8)
-  const chevronCyanMat = emissiveMaterial(scene, 'neon track chevron cyan', NEON.cyan, 0.95)
+  const lipCyanMat = emissiveMaterial(scene, 'neon track lip cyan', NEON.cyan, 0.95)
   const boostPadMat = emissiveMaterial(scene, 'neon track boost pad', '#33EEFF', 1.1)
-  const orangeMat = emissiveMaterial(scene, 'neon track orange', NEON.orange, 1.05)
-  const redMat = emissiveMaterial(scene, 'neon track red', NEON.red, 1.1)
   const violetMat = emissiveMaterial(scene, 'neon track violet', NEON.violet, 1.35)
   const goldMat = emissiveMaterial(scene, 'neon track gold', NEON.gold, 1.2)
   const railBaseMat = litMaterial(scene, 'neon track rail base', '#070C15')
@@ -773,10 +745,8 @@ export function createNeonTrackLayer(
   const flowBatch = newBatch()
   const streakBatch = newBatch()
   const waveBatch = newBatch()
-  const chevronBatch = newBatch()
-  const sharpChevronBatch = newBatch()
+  const lipBatch = newBatch()
   const boostPadBatch = newBatch()
-  const warnBatch = newBatch()
 
   // The road is cut into slabs; the last slab ends exactly at the seam so the
   // texture and edge lines join without a gap.
@@ -825,35 +795,12 @@ export function createNeonTrackLayer(
     addStrip(waveBatch, s0, s1, -RAIL_OUT, -(ROAD_HALF - 0.02), WAVE_H, 0, 1, s0 / lap, s1 / lap)
   }
 
-  // Compact turn chevrons leading into each corner (cyan ahead, orange on sharp bends).
-  for (const corner of trackCorners(lap)) {
-    const width = corner.sharp ? SHARP_CHEVRON_WIDTH : CHEVRON_WIDTH
-    const stroke = corner.sharp ? SHARP_CHEVRON_STROKE : CHEVRON_STROKE
-    const batch = corner.sharp ? sharpChevronBatch : chevronBatch
-    const lat = corner.dir * (corner.sharp ? 1.15 : 0.78)
-    const cant = -corner.dir * (corner.sharp ? 0.40 : 0.24)
-    for (const lead of [16, 12, 8.5, 5.5, 2.5]) {
-      const at = corner.s - lead
-      if (at < 1 || at > lap - 1) continue
-      addDoubleChevron(batch, at, lat, CHEVRON_H, lead >= 12 ? width * 1.2 : width, stroke, cant)
-    }
-  }
-
-  // Boost pad chevrons replacing the chunky legacy tailwind strip slabs.
+  // Boost-pad chevrons are the only arrows painted on the road; turn and
+  // hazard reads come from the road edges, rocks and their beacon lights.
   for (const strip of tailwindStrips()) {
     for (const offset of [-1.9, 0, 1.9]) {
       addDoubleChevron(boostPadBatch, strip.s + offset, strip.lat, CHEVRON_H + 0.002, BOOST_CHEVRON_WIDTH, BOOST_CHEVRON_STROKE)
     }
-  }
-
-  // Danger Red warning chevrons ahead of each rock obstacle + subtle footprint ring.
-  for (const rock of rockObstacles()) {
-    for (const distance of [7.5, 5.0, 2.5]) {
-      const at = rock.s - distance
-      if (at < 1 || at > lap - 1) continue
-      addDoubleChevron(warnBatch, at, rock.lat, CHEVRON_H + 0.002, WARN_CHEVRON_WIDTH, WARN_CHEVRON_STROKE)
-    }
-    addDeckRing(warnBatch, rock.s, rock.lat, CHEVRON_H + 0.003, 0.82, 0.08)
   }
 
   // --- Helix Core: energy pillar and rings at the helix centre ------------
@@ -945,7 +892,7 @@ export function createNeonTrackLayer(
     }
     // Crisp glowing launch-lip threshold bar marking the exact break in the road deck.
     const lipY = gp.y + ROAD_H + 0.008
-    pushQuad(chevronBatch, gp.x - rx * ROAD_HALF, lipY, gp.z - rz * ROAD_HALF, gp.x + rx * ROAD_HALF, lipY, gp.z + rz * ROAD_HALF, gp.x - rx * ROAD_HALF - fx * 0.28, lipY, gp.z - rz * ROAD_HALF - fz * 0.28, gp.x + rx * ROAD_HALF - fx * 0.28, lipY, gp.z + rz * ROAD_HALF - fz * 0.28, 0, 0, 1, 1)
+    pushQuad(lipBatch, gp.x - rx * ROAD_HALF, lipY, gp.z - rz * ROAD_HALF, gp.x + rx * ROAD_HALF, lipY, gp.z + rz * ROAD_HALF, gp.x - rx * ROAD_HALF - fx * 0.28, lipY, gp.z - rz * ROAD_HALF - fz * 0.28, gp.x + rx * ROAD_HALF - fx * 0.28, lipY, gp.z + rz * ROAD_HALF - fz * 0.28, 0, 0, 1, 1)
     // Three elevated mid-air sky hoops framing the actual soaring flight arc over open water.
     const arcSpan = kiteSeg.gapEndS - kiteSeg.gapStartS
     for (const frac of [0.22, 0.48, 0.74]) {
@@ -974,7 +921,7 @@ export function createNeonTrackLayer(
     const lrx = Math.cos(lp.yaw), lrz = -Math.sin(lp.yaw)
     const lfx = Math.sin(lp.yaw), lfz = Math.cos(lp.yaw)
     const landY = lp.y + ROAD_H + 0.008
-    pushQuad(chevronBatch, lp.x - lrx * ROAD_HALF, landY, lp.z - lrz * ROAD_HALF, lp.x + lrx * ROAD_HALF, landY, lp.z + lrz * ROAD_HALF, lp.x - lrx * ROAD_HALF + lfx * 0.28, landY, lp.z - lrz * ROAD_HALF + lfz * 0.28, lp.x + lrx * ROAD_HALF + lfx * 0.28, landY, lp.z + lrz * ROAD_HALF + lfz * 0.28, 0, 0, 1, 1)
+    pushQuad(lipBatch, lp.x - lrx * ROAD_HALF, landY, lp.z - lrz * ROAD_HALF, lp.x + lrx * ROAD_HALF, landY, lp.z + lrz * ROAD_HALF, lp.x - lrx * ROAD_HALF + lfx * 0.28, landY, lp.z - lrz * ROAD_HALF + lfz * 0.28, lp.x + lrx * ROAD_HALF + lfx * 0.28, landY, lp.z + lrz * ROAD_HALF + lfz * 0.28, 0, 0, 1, 1)
   }
   addTrackRing(portalSection(landmarks.diveS), landmarks.diveS, ROAD_HALF + 1.4, 0.17, 26, true)
   addTrackRing(portalSection(landmarks.diveS - 3), landmarks.diveS - 3, ROAD_HALF + 1.9, 0.08, 26, true)
@@ -1104,10 +1051,8 @@ export function createNeonTrackLayer(
   const streakMesh = make('neon track streak', streakBatch, streakMat)
   const waveMeshA = make('neon track wave a', waveBatch, waveMatA)
   const waveMeshB = make('neon track wave b', waveBatch, waveMatB)
-  const chevronMesh = make('neon track chevrons', chevronBatch, chevronCyanMat)
-  const sharpChevronMesh = make('neon track sharp chevrons', sharpChevronBatch, orangeMat)
+  const lipMesh = make('neon track lips', lipBatch, lipCyanMat)
   const boostPadMesh = make('neon track boost pads', boostPadBatch, boostPadMat)
-  const warnMesh = make('neon track rock warnings', warnBatch, redMat)
   const pillarMesh = make('neon track helix pillar', pillarBatch, violetMat)
   const ringMesh = make('neon track loop rings', ringBatch, tunnelMat)
   const portalMeshes = portalSections.map(({ s, batch }, index) => {
@@ -1417,7 +1362,7 @@ export function createNeonTrackLayer(
   const flowG = cyanColor.g * 0.95
   const flowB = cyanColor.b * 0.95
   const gainMats: { mat: StandardMaterial; r: number; g: number; b: number }[] = []
-  for (const mat of [cyanMat, tunnelMat, portalMat, chevronCyanMat, boostPadMat, orangeMat, redMat, violetMat, goldMat, flowMat, streakMat, waveMatA, waveMatB]) {
+  for (const mat of [cyanMat, tunnelMat, portalMat, lipCyanMat, boostPadMat, violetMat, goldMat, flowMat, streakMat, waveMatA, waveMatB]) {
     gainMats.push({ mat, r: mat.emissiveColor.r, g: mat.emissiveColor.g, b: mat.emissiveColor.b })
   }
 
@@ -1846,7 +1791,7 @@ export function createNeonTrackLayer(
       countPlane.dispose()
       const track = [
         roadMesh, trimMesh, spillMesh, railBaseMesh, railTopMesh, flowMesh, streakMesh,
-        waveMeshA, waveMeshB, chevronMesh, sharpChevronMesh, boostPadMesh, warnMesh, pillarMesh, ringMesh,
+        waveMeshA, waveMeshB, lipMesh, boostPadMesh, pillarMesh, ringMesh,
         coralCyanMesh, coralVioletMesh, coralGoldMesh, ruinMesh, moteMesh, gateMesh, finishMesh, filmMesh,
         railGlowMesh, skirtMesh,
       ]
@@ -1854,7 +1799,7 @@ export function createNeonTrackLayer(
       for (const portal of portalMeshes) portal.mesh.dispose()
       root.dispose()
       for (const mat of [
-        roadMat, cyanMat, tunnelMat, portalMat, chevronCyanMat, boostPadMat, orangeMat, redMat, violetMat, goldMat, railBaseMat, deckSideMat, filmMat, spillMat, flowMat,
+        roadMat, cyanMat, tunnelMat, portalMat, lipCyanMat, boostPadMat, violetMat, goldMat, railBaseMat, deckSideMat, filmMat, spillMat, flowMat,
         streakMat, waveMatA, waveMatB, darkSolidMat, finishMat, countMat, ...fwMats,
       ]) mat.dispose()
       for (const mat of [...bounceMats, ...trailMats, ...pulseMats, ...ringMats, ...driftMats, ...arcMats]) mat.dispose()

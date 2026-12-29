@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { festivalZ, dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { festivalZ, dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clipKamehameha, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 import { cityLanes, cityLots } from './cityPlan'
+import { lionRock, safariBoomX, safariLand, safariMiddleZ, setSafariOpen } from './safariLand'
 import { ARENA, arenaSurfaceAt } from './games/wheelchair-race'
 import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids, wharfShoreX } from './wharfLayout'
 
@@ -662,5 +663,90 @@ describe('rooms with a roof', () => {
       }
     }
     for (const { x, z } of [{ x: 0, z: 21 }, { x: 0, z: 26.6 }, { x: 0, z: 14 }, startOutside]) expect(inRoofedRoom(x, z)).toBe(false)
+  })
+})
+
+describe('clipKamehameha', () => {
+  it('returns full reach when unobstructed in the open plaza', () => {
+    const res = clipKamehameha({ x: 0, z: 28 }, 0, 1, 10, true)
+    expect(res.hit).toBe(false)
+    expect(res.distance).toBe(10)
+  })
+
+  it('stops at the closed foyer door when closed and passes cleanly through when open', () => {
+    const closed = clipKamehameha({ x: 0, z: wallZ + 2 }, 0, -1, 10, false)
+    expect(closed.hit).toBe(true)
+    expect(closed.distance).toBeLessThan(2.2)
+    expect(closed.distance).toBeGreaterThan(1.5)
+
+    const opened = clipKamehameha({ x: 0, z: wallZ + 2 }, 0, -1, 10, true)
+    expect(opened.hit).toBe(false)
+    expect(opened.distance).toBe(10)
+  })
+
+  it('stops at extra/building obstacles and does not tunnel at point-blank range', () => {
+    const wall = { x0: -2, x1: 2, z0: 34, z1: 34.4 }
+    const hit = clipKamehameha({ x: 0, z: 30 }, 0, 1, 10, true, [wall])
+    expect(hit.hit).toBe(true)
+    expect(hit.distance).toBeCloseTo(3.92, 2)
+
+    const pointBlank = clipKamehameha({ x: 0, z: 33.95 }, 0, 1, 10, true, [wall])
+    expect(pointBlank.hit).toBe(true)
+    expect(pointBlank.distance).toBe(0)
+  })
+
+  it('stops at plaza perimeter walls and other-side obstacles', () => {
+    const perimeter = clipKamehameha({ x: plaza.x1 - 3, z: 24 }, 1, 0, 10, true)
+    expect(perimeter.hit).toBe(true)
+    expect(perimeter.distance).toBeLessThan(3)
+
+    // Other-side house solid / gate check near x=400.
+    const otherHit = clipKamehameha({ x: 400, z: -2 }, 0, -1, 10, true)
+    expect(otherHit.distance).toBeGreaterThanOrEqual(0)
+    expect(otherHit.distance).toBeLessThanOrEqual(10)
+  })
+
+  it('stops at Safari lion rock, hut posts, and tree trunks', () => {
+    const land = safariLand()
+    // Lion rock (r = 3.4)
+    const rockHit = clipKamehameha({ x: lionRock.x - 8, z: lionRock.z }, 1, 0, 10, true)
+    expect(rockHit.hit).toBe(true)
+    expect(rockHit.distance).toBeLessThan(8)
+
+    // First hut post
+    const hut = land.huts[0]
+    const ox = Math.cos(hut.yaw)
+    const oz = -Math.sin(hut.yaw)
+    const postX = hut.x + ox * -1.7 + Math.sin(hut.yaw) * -1.7
+    const postZ = hut.z + oz * -1.7 + Math.cos(hut.yaw) * -1.7
+    const hutHit = clipKamehameha({ x: postX - 4, z: postZ }, 1, 0, 10, true)
+    expect(hutHit.hit).toBe(true)
+    expect(hutHit.distance).toBeLessThan(4.5)
+
+    // Any real tree trunk on Safari
+    let trunk: { x: number; z: number; r: number } | undefined
+    for (const list of land.trunks.values()) {
+      for (const item of list) {
+        if (item.r > 0.31 && item.r < 1.5 && Math.hypot(item.x - lionRock.x, item.z - lionRock.z) > 6) {
+          trunk = item
+          break
+        }
+      }
+      if (trunk) break
+    }
+    expect(trunk).toBeDefined()
+    const trunkHit = clipKamehameha({ x: trunk!.x - 5, z: trunk!.z }, 1, 0, 10, true)
+    expect(trunkHit.hit).toBe(true)
+    expect(trunkHit.distance).toBeLessThan(5)
+
+    // Closed Safari bridge boom stops centerline casts from east of the boom.
+    setSafariOpen(false)
+    try {
+      const boomHit = clipKamehameha({ x: safariBoomX + 4, z: safariMiddleZ }, -1, 0, 10, true)
+      expect(boomHit.hit).toBe(true)
+      expect(boomHit.distance).toBeLessThan(4.2)
+    } finally {
+      setSafariOpen(true)
+    }
   })
 })
