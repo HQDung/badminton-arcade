@@ -5,8 +5,7 @@
 // Two seats play heads-up with 100 play chips each and blinds 2/4. The seats
 // keep the Casilô role identifiers 'player' (seat 0) and 'dealer' (seat 1);
 // the button, small blind and big blind rotate every hand inside the state.
-// Play chips exist only inside a match: no entry fee, no saved balance and no
-// Xu transaction.
+// Table credits remain protocol state, separate from the shared Xu wallet.
 //
 // Betting: fold / check / call / bet / raise (to a total street commitment) /
 // allIn, plus nextHand between hands. A raise must reach the previous full

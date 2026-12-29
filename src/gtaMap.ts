@@ -376,6 +376,52 @@ export function projectRacerProgress(
   return { x: pt.x, y: pt.y, angleDeg: playerHeadingDeg(-sample.yaw) }
 }
 
+const TURN_SCAN_STEP_M = 3
+const TURN_WINDOW_M = 16
+const TURN_THRESHOLD_RAD = 0.28
+
+function wrapAngleRad(rad: number): number {
+  let a = (rad + Math.PI) % (Math.PI * 2)
+  if (a < 0) a += Math.PI * 2
+  return a - Math.PI
+}
+
+/**
+ * Locate the next significant curve ahead of the player along the track
+ * without crossing past the final race finish.
+ */
+export function projectNextRaceTurn(
+  progress: number,
+  width: number,
+  height: number,
+  laps = 1,
+  path = grandPrixPath,
+): ProjectedPose | null {
+  const safe = Number.isFinite(progress) ? Math.max(0, progress) : 0
+  const lapCount = Number.isFinite(laps) && laps > 0 ? laps : 1
+  if (safe >= 1) return null
+  const total = trackLength(path)
+  if (total <= 0) return null
+  const currentS = ((((safe * lapCount) % 1) + 1) % 1) * total
+  const remainingS = (1 - safe) * lapCount * total
+  const maxScan = Math.min(total * 0.45, remainingS)
+  for (let d = 0; d <= maxScan; d += TURN_SCAN_STEP_M) {
+    const lookEnd = Math.min(d + TURN_WINDOW_M, remainingS)
+    if (lookEnd - d < 4) break
+    const yawA = pointAt(currentS + d, path).yaw
+    const yawB = pointAt(currentS + lookEnd, path).yaw
+    if (Math.abs(wrapAngleRad(yawB - yawA)) >= TURN_THRESHOLD_RAD) {
+      const arrowS = currentS + Math.min(d + 8, remainingS)
+      const dirS = currentS + Math.min(d + TURN_WINDOW_M, remainingS)
+      const posSample = pointAt(arrowS, path)
+      const dirSample = pointAt(dirS, path)
+      const pt = projectCityPoint(posSample, width, height, GRAND_PRIX_BOUNDS)
+      return { x: pt.x, y: pt.y, angleDeg: playerHeadingDeg(-dirSample.yaw) }
+    }
+  }
+  return null
+}
+
 // --- District resolution for the bottom-right GTA V fade label -------------
 
 export type DistrictId = 'ship' | 'club' | 'plaza' | 'street' | 'square' | 'arena' | 'west'

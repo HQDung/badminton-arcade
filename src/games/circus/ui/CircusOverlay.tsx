@@ -20,6 +20,8 @@ export type CircusOverlayProps = {
   onClose: () => void
   mount?: typeof mountCircus
 }
+/** On the last level of the cannon the barrel is held up too. */
+const isHeld = ({ act, level }: Pick<Seen, 'act' | 'level'>) => holding.has(act ?? '') || (act === 'cannon' && level === 3)
 /** Acts that are led up and down as well as across. */
 const allWays: ReadonlySet<string> = new Set(['silks', 'seesaw', 'chest', 'hoops', 'elephant', 'penguins', 'doves', 'mirror', 'rabbits', 'giraffe', 'globe', 'pairs', 'beams'])
 /** Acts where a finger stays down, and has to be let go when the page is left. */
@@ -80,7 +82,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
       setFailed(true)
     }
     const fit = () => { made?.resize(); setSpots(made?.spots() ?? []) }
-    const rest = () => { finger.current = null; made?.input({ kind: cancels.has(now.current.seen.act ?? '') ? 'cancel' : 'up', x: 0 }); made?.pause() }
+    const rest = () => { finger.current = null; made?.input({ kind: (isHeld(now.current.seen) || cancels.has(now.current.seen.act ?? '')) ? 'cancel' : 'up', x: 0 }); made?.pause() }
     const back = () => { if (!document.hidden && document.hasFocus()) made?.resume() }
     const hidden = () => document.hidden ? rest() : back()
     window.addEventListener('resize', fit)
@@ -146,7 +148,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const up = (event: KeyboardEvent) => {
       if (!held.delete(event.code)) return
       steer()
-      if (holding.has(now.current.seen.act ?? '') && !held.size) view.current?.input({ kind: 'up', x: 0 })
+      if (isHeld(now.current.seen) && !held.size) view.current?.input({ kind: 'up', x: 0 })
     }
     window.addEventListener('keydown', down, true)
     // A key let go elsewhere is never heard of.
@@ -185,13 +187,13 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
     const way = swiped.current === null ? 0 : across(event) - swiped.current
     swiped.current = null
     if (event.type === 'pointerup' && Math.abs(way) > 0.25) view.current?.turn(way < 0 ? 1 : -1)
-    view.current?.input({ kind: event.type === 'pointercancel' && cancels.has(seen.act ?? '') ? 'cancel' : 'up', ...at(event) })
+    view.current?.input({ kind: event.type === 'pointercancel' && (isHeld(seen) || cancels.has(seen.act ?? '')) ? 'cancel' : 'up', ...at(event) })
   }
 
   const ring = seen.place === 'ring'
   return (
     <section className="circus" role="dialog" aria-modal="true" aria-label={copy.name} data-place={seen.place}>
-      <canvas ref={canvas} aria-label={ring && seen.act ? copy.how[seen.act] : copy.name}
+      <canvas ref={canvas} aria-label={ring && seen.act ? seen.act !== 'gala' && (seen.level ?? 1) > 1 ? `${copy.acts[seen.act]}. ${copy.ways[seen.act][(seen.level ?? 2) - 2]}` : copy.how[seen.act] : copy.name}
         onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(event) => event.preventDefault()} />
       {!failed && <div className="circus-curtain" data-open={built || undefined} aria-hidden="true"><i /><i /><i /></div>}
       {!failed && seen.place === 'wings' && spots.map(({ id, x, y, width, height }) => (
@@ -225,7 +227,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
               ? <path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V8.8a1.4 1.4 0 0 1 2.8 0V10h.4V9.6a1.3 1.3 0 0 1 2.6 0v5.2c0 4-2.4 6.700-6 6.700-2.600 0-4-1-5.400-3.200L4.500 14.800c-.8-1.300.800-2.600 1.900-1.500L9 15.900z" />
               : <path fillRule="evenodd" d="M12 5c5.200 0 8.900 4 10.200 7-1.300 3-5 7-10.200 7S3.100 15 1.800 12C3.100 9 6.800 5 12 5zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.200a1.800 1.800 0 1 1 0 3.600 1.800 1.800 0 0 1 0-3.600z" />}
           </svg>
-          {seen.recall.total > 0 && <span aria-hidden="true">{Array.from({ length: seen.recall.total }, (_, i) => <b key={i} data-on={i < seen.recall!.done || undefined}>{i + 1}</b>)}</span>}
+          {seen.recall.total > 0 && <span aria-hidden="true">{Array.from({ length: seen.recall.total }, (_, i) => <b key={i} data-on={(seen.recall!.back ? i >= seen.recall!.total - seen.recall!.done : i < seen.recall!.done) || undefined}>{i + 1}</b>)}</span>}
         </div>
       )}
       {ring && seen.lesson && <Hand act={seen.act} how={seen.lesson} spot={seen.spot} />}
@@ -237,7 +239,7 @@ export default function CircusOverlay({ text, look, reduced, muted, save: before
           <button type="button" className="circus-again" onClick={() => view.current?.again()}>{copy.again}</button>
         </div>
       )}
-      {ring && seen.next && <button type="button" className="circus-next" onClick={() => view.current?.next()} aria-label={copy.next}><PlayIcon /></button>}
+      {seen.next && <button type="button" className="circus-next" onClick={() => view.current?.next()} aria-label={copy.next}><PlayIcon /></button>}
       {failed && <p className="circus-failed" role="alert">{copy.failed}</p>}
     </section>
   )

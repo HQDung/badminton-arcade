@@ -30,14 +30,14 @@ import { recallOf, type Recall } from '../gameplay/recall'
 import { createRabbits } from '../gameplay/rabbits'
 import { createRope } from '../gameplay/rope'
 import { createSeals, type Seals } from '../gameplay/seals'
-import { calling, createSeesaw, type Seesaw } from '../gameplay/seesaw'
+import { calling, createSeesaw, pointing, type Seesaw } from '../gameplay/seesaw'
 import { createShow, inputShow, stepShow, type Act, type Input, type Level, type Show } from '../gameplay/show'
 import { createSilks } from '../gameplay/silks'
 import { createSpinning } from '../gameplay/spinning'
-import { createStrong, type Strong } from '../gameplay/strong'
+import { createStrong, pushNow, type Strong } from '../gameplay/strong'
 import { createWheel, throwNow, type Wheel } from '../gameplay/wheel'
-import { createTrapeze, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
-import { isOpen, nextLevel, nextNight, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
+import { createTrapeze, grabNow, ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
+import { actIds, isOpen, nextLevel, nextNight, nightsOpen, nights, type ActId, type CircusSave, type Stars } from '../save/circusSave'
 import { makeBeams } from './acts/beams'
 import { makeBubble } from './acts/bubble'
 import { makeChairs } from './acts/chairs'
@@ -84,7 +84,7 @@ export type Seen = {
   /** The level that is on, or none for the grand show. */ level: Level | null
   /** Its card stands before the act, which waits. */ card: boolean
   /** Set once the stars are out and one may go on. */ over: boolean
-  /** The next level is offered: a tap goes on to it now, and without one it goes on by itself. */ next: boolean
+  /** Once the act has been passed, and a next act is open: a button leaves this act for it, and until it is tapped the levels go on. */ next: boolean
   /** What to do, shown by a hand until it has been done, and once more to whoever has just fallen. `wait` is the hand before its tap, `hold` presses and stays, `follow` runs along what is to be followed. */ lesson: 'left' | 'right' | 'drag' | 'wait' | 'tap' | 'here' | 'pick' | 'hold' | 'release' | 'follow' | typeof swipes[number] | null
   /** Where the hand lies on the screen, 0 to 1 from the left and the top, for a thing that is touched where it is seen. */ spot: { x: number; y: number } | null
   /** Drum beats left before the act goes on after a break. */ count: number
@@ -108,7 +108,7 @@ export type CircusView = {
   choose(id: ActId): void
   /** Along the racks: -1 to the one before, 1 to the next. */ turn(way: -1 | 1): void
   /** The whole act once more, from its first level. */ again(): void
-  /** Goes on to the next level, once it is offered. */ next(): void
+  /** Leaves this act for the next one, once it is offered. */ next(): void
   /** Back to the room behind the ring. */ home(): void
   input(i: Input): void
   /** Everything stands still until `resume`, which counts the player in. */ pause(): void
@@ -132,8 +132,6 @@ const listening: ReadonlySet<ActId> = new Set(['hoops', 'seals', 'drums'])
 const beatOfCount = 0.5
 /** How long the card of a level stands, and how long a passed level is cheered before the next one. */
 const cardTime = 1.6, cheerTime = 3.8
-/** How long the next level is offered before it goes on by itself. */
-const waitNext = 6
 const openEngine = (canvas: HTMLCanvasElement): AbstractEngine => new Engine(canvas, true, { adaptToDeviceRatio: false, powerPreference: 'high-performance', doNotHandleContextLost: true })
 
 export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): CircusView {
@@ -143,9 +141,11 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let save = options.save, gone = false, paused = false
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; level: Level; show: Show } | null = null
-  let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
+  /** When each sea lion was last heard. */
+  const played = [-9, -9, -9]
+  let place: Seen['place'] = 'between', replaying = false, told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9, card = 0
   const hit = [-9, -9]
-  let seen: Seen | null = null, leaving = false, offered = false
+  let seen: Seen | null = null, leaving = false, goTo: ActId | null = null
 
   const ready = (async () => {
     const white = stage.geometry.paint('circus things', '#ffffff'), props = await loadProps(stage.scene)
@@ -162,39 +162,51 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   const on = () => act!.view.inside?.(act!.show) ?? act!
   /** What a passed act is worth: the level that was on, or the stars of the grand show. */
   const score = (falls: number): Stars => act!.id === 'gala' ? galaStars(falls) : act!.level
+  /** The act after this one, once this one has been passed and that one is open. */
+  const nextAct = (): ActId | null => {
+    if (!act || act.id === 'gala' || !save.levels[act.id]) return null
+    const id = actIds[actIds.indexOf(act.id) + 1]
+    return id && isOpen(save, id) && nights.findIndex((acts) => (acts as readonly ActId[]).includes(id)) < nightsOpen(save) ? id : null
+  }
   /** The level that comes after the one just passed, if any. */
   const further = (): Level | null => !act || act.id === 'gala' || act.level === 3 ? null : act.level + 1 as Level
   function lessonOf(): Seen['lesson'] {
     if (place !== 'ring' || !act || act.show.phase !== 'play' || count || card > 0) return null
     const { part, bulbs } = act.show
-    if (stuck !== bulbs && !(act.level === 1 && part === 'learn' && (bulbs === 0 || longLesson.has(act.id)))) return null
+    if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || longLesson.has(act.id)))) return null
     const now = on()
     if (now.id === 'chairs') return overTower(now.show.act as Chairs) ? 'tap' : 'wait'
     if (now.id === 'plates' || now.id === 'rope') return 'drag'
     if (now.id === 'spinning') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'hats') return (now.show.act as Hats).stage === 'choose' ? 'pick' : null
-    if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
+    if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? grabNow(fly) ? 'hold' : null : inTheLight(fly) ? 'release' : 'hold' }
     if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
-    if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'
-    if (now.id === 'bubble') { const b = now.show.act as Bubble; return b.away >= 0 ? null : b.size < b.target - b.gap * 0.5 ? 'hold' : 'release' }
+    if (now.id === 'cannon') { const gun = now.show.act as Cannon; return gun.way !== 3 ? fireNow(gun) ? 'tap' : 'wait' : gun.flown >= 0 ? null : fireNow(gun) ? 'release' : 'hold' }
+    if (now.id === 'bubble') { const b = now.show.act as Bubble; return b.away >= 0 ? null : b.way === 3 ? b.size < b.target - b.gap * 0.25 ? b.clock * 3 % 1 < 0.5 ? 'tap' : 'wait' : 'wait' : b.way === 2 ? Math.abs(b.size - b.target) < b.gap ? 'release' : 'hold' : b.size < b.target - b.gap * 0.5 ? 'hold' : 'release' }
     if (now.id === 'seals' || now.id === 'mirror' || now.id === 'ostrich' || now.id === 'rabbits' || now.id === 'giraffe' || now.id === 'pairs' || now.id === 'drums' || now.id === 'beams') return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'lion') { const lion = now.show.act as Lion; return lion.stage !== 'walk' ? null : walkNow(lion) ? 'hold' : 'release' }
     // The hand hammers: again and again, quickly.
+    if (now.id === 'strong' && act.level === 2) return pushNow(now.show.act as Strong) ? 'tap' : 'wait'
+    if (now.id === 'strong' && act.level === 3) return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'strong') { const { upAt, clock } = now.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
     if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
     if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
+    // On level 3 of the elephant the hand presses where the water is to fall.
+    if (now.id === 'elephant' && act.level === 3) return now.view.points?.(now.show) ? 'here' : null
     if (now.id === 'silks' || now.id === 'globe' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins' || now.id === 'doves') return now.view.points?.(now.show) ? 'follow' : null
+    // On level 2 the way is done by heart: the hand helps only whoever has waited too long.
+    if (now.id === 'seesaw' && act.level === 2) { const board = now.show.act as Seesaw; return board.phase === 'flight' ? swipes[pointing(board)] ?? null : null }
     if (now.id === 'seesaw') return swipes[calling(now.show.act as Seesaw)] ?? null
     const next = nextBall(now.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
   }
   /** Tells the page only what is new. */
   function tell() {
-    const lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
+    const offered = (place === 'ring' || replaying) && nextAct() !== null, lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
     const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1, level = act && act.id !== 'gala' ? act.level : null, standing = card > 0
     const recall = place === 'ring' && now && act!.show.phase === 'play' && !standing && !count ? recallOf(now.id, now.show.act) : null
-    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done) return
+    if (seen && seen.place === place && seen.act === id && seen.level === level && seen.card === standing && seen.over === over && seen.next === offered && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open && seen.recall?.doing === recall?.doing && seen.recall?.total === recall?.total && seen.recall?.done === recall?.done && seen.recall?.back === recall?.back) return
     seen = { place, act: id, level, card: standing, over, next: offered, lesson, spot: at && { x, y }, count, night, open, recall }
     options.onSeen(seen)
   }
@@ -207,7 +219,6 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     sound.greet()
     over = false
     stuck = -1
-    offered = false
     card = act.id === 'gala' ? 0 : cardTime
     stage.setMood('watch'); sound.mood('watch'); stage.setBulbs(0); stage.showStars(0); stage.stepBack(0)
   }
@@ -217,7 +228,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     applause = Math.max(0, applause - seconds)
     // Every ring has a note of its own, in the song and under the finger.
     if (id === 'hoops') { const { lit, litAt } = now.show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
-    if (id === 'seals') { const { lit, litAt } = now.show.act as Seals; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
+    if (id === 'seals') { const { tossed, clock } = now.show.act as Seals; for (let who = 0; who < 3; who++) if (tossed[who] !== played[who]) { if (clock - tossed[who] < 0.2) sound.knock(who * 2 + 1); played[who] = tossed[who] } }
     if (id === 'drums') { const { struck } = now.show.act as Drums; for (let side = 0; side < 2; side++) if (struck[side] !== hit[side]) { if (struck[side] > hit[side]) sound.strike(side); hit[side] = struck[side] } }
     if (told !== show.beats) {
       const beat = show.beat
@@ -244,11 +255,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     if (belled < 3 && show.at >= 2.5 + belled * 0.32) { if (belled < earned) sound.star(belled); belled++ }
     // A level passed leads straight into the next one; only the last waits for a tap.
     const level = further()
-    if (level) {
-      // The next level is offered once the cheering is done; without a tap it goes on by itself.
-      if (show.at >= cheerTime) offered = true
-      if (show.at >= cheerTime + waitNext) play(level)
-    }
+    if (level) { if (show.at >= cheerTime) play(level) }
     else if (show.at >= 4) finish()
   }
   function finish() {
@@ -268,9 +275,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
 
   /** The same act, on this level, behind the velvet. */
   function play(level: Level) {
-    offered = false
+    replaying = true
     between()
-    const go = () => { if (!gone) stage.through('ring', () => { act!.level = level; begin(); act!.view.draw(act!.show, 0) }, () => { place = 'ring'; tell() }) }
+    const go = () => { if (!gone) stage.through('ring', () => { act!.level = level; begin(); act!.view.draw(act!.show, 0) }, () => { replaying = false; place = 'ring'; tell() }) }
     const early = act?.view.rewind?.()
     if (early) void early.then(go)
     else go()
@@ -318,6 +325,8 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       // A rack that has just lit up is the place to go.
       if (wings!.open > open) wings!.go(wings!.open - 1)
       tell()
+      // The next act was asked for: it is chosen as soon as the costumes are there.
+      if (goTo) { const id = goTo; goTo = null; api.choose(id) }
     })
   }
 
@@ -335,7 +344,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   resize()
   engine.runRenderLoop(frame)
 
-  return {
+  const api: CircusView = {
     ready, resize, step,
     render() { stage.scene.render() },
     scene: stage.scene,
@@ -369,7 +378,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       tell()
     },
     again() { if (place === 'ring' && act && over) play(1) },
-    next() { const level = further(); if (place === 'ring' && act && offered && level) play(level) },
+    next() { const id = nextAct(); if ((place === 'ring' || replaying) && id) { goTo = id; leaving = true; home() } },
     home,
     input(i) {
       if (i.kind === 'down') sound.unlock()
@@ -407,4 +416,5 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       engine.dispose()
     },
   }
+  return api
 }

@@ -1,8 +1,8 @@
 // Casilô's Tiến lên miền Nam table. Offline it runs the shared Tiến lên
 // reducer with the bot reading only its own redacted view; online it renders
 // the server's per-seat redacted views from the versioned Casilô session
-// protocol. Play chips live only inside a match: no saved balance, no Xu
-// change. Every visible string comes from the locale dictionary.
+// protocol. The shared wallet is debited per hand and settled only once.
+// Every visible string comes from the locale dictionary.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   TIEN_LEN_STAKE, TIEN_LEN_START_CHIPS,
@@ -17,6 +17,7 @@ import { isValidCasiloCode, normalizeCasiloCode } from './multiplayer/casiloProt
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
+import { useCasiloEscrow, type CasiloEscrow, type CasiloWalletProps } from './casiloWallet'
 import './casiloTable.css'
 
 type TienLenCopy = Copy['casilo']['tienLen']
@@ -41,16 +42,18 @@ export type TienLenBoardProps = {
   /** Loop text while the bot or the network is thinking. */
   busyText?: string
   commandsDisabled?: boolean
+  wallet?: CasiloEscrow
   footer?: ReactNode
 }
 
-export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled, footer }: TienLenBoardProps) {
+export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled, wallet, footer }: TienLenBoardProps) {
   const [picked, setPicked] = useState<Set<number>>(() => new Set())
   const other = tienLenOther(view.you)
   const mine = view.you
   const opponentName = copy.opponent
   const isPlaying = view.phase === 'playing'
-  const myTurn = view.turn === mine && isPlaying && !commandsDisabled
+  const fundsLocked = Boolean(wallet && !wallet.entered(view.handNumber) && !wallet.canDebit(TIEN_LEN_STAKE))
+  const myTurn = view.turn === mine && isPlaying && !commandsDisabled && !fundsLocked
   const opened = view.phase === 'handOver' || view.phase === 'matchOver'
   const selectionKey = `${view.handNumber}:${view.yourHand.length}:${view.trick?.by ?? '-'}:${view.trick?.high ?? '-'}:${view.trick?.length ?? '-'}:${view.phase}`
 
@@ -68,7 +71,7 @@ export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled
     && (!view.trick || tienLenBeats(combo, view.trick))
   const canPlay = myTurn && comboLegal && view.legal.includes('play')
   const canPass = myTurn && view.legal.includes('pass')
-  const canNext = view.legal.includes('nextHand') && !commandsDisabled
+  const canNext = view.legal.includes('nextHand') && !commandsDisabled && !fundsLocked
   const rejectedSelection = selectedCards.length > 0 && (!combo || !comboLegal)
 
   const toggle = (card: TienLenCard) => {
@@ -143,6 +146,7 @@ export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled
         </div>
         {view.opening && isPlaying && <p className="tl-hint-line">{copy.openingHint}</p>}
         <p className="tl-status" role="status" aria-live="polite">{statusText()}</p>
+        {fundsLocked && <p className="xd-problem" role="alert">{copy.walletError(TIEN_LEN_STAKE)}</p>}
         {opened && (
           <div className="tl-result">
             {view.phase === 'handOver' && view.result && (
@@ -239,41 +243,44 @@ export function TienLenBoard({ copy, view, onCommand, busyText, commandsDisabled
   )
 }
 
-function LocalTable({ copy, onBack }: { copy: TienLenCopy; onBack: () => void }) {
+function LocalTable({ copy, onBack, wallet }: { copy: TienLenCopy; onBack: () => void; wallet: CasiloEscrow }) {
   const [state, setState] = useState<TienLenState>(() => newTienLenMatch(shuffledTienLenDeck(randomTienLenSeed())))
+  useEffect(() => () => wallet.reset(), [wallet])
+  const advance = (actor: 'player' | 'dealer', action: TienLenAction): void => {
+    if (!wallet.beginHand(state.handNumber, TIEN_LEN_STAKE)) return
+    const applied = applyTienLen(state, actor, action)
+    if (!applied.ok) return
+    if (applied.state.result) wallet.settle(applied.state.handNumber, applied.state.result.winner === 'player' ? applied.state.result.stake * 2 : 0)
+    setState(applied.state)
+  }
   const actor = tienLenTurn(state)
   const botTurn = actor === 'dealer'
+  const fundsLocked = !wallet.entered(state.handNumber) && !wallet.canDebit(TIEN_LEN_STAKE)
 
   useEffect(() => {
-    if (!botTurn) return
+    if (!botTurn || state.phase === 'matchOver' || fundsLocked) return
     const timer = setTimeout(() => {
-      setState((current) => {
-        if (tienLenTurn(current) !== 'dealer') return current
-        // The bot receives only its own redacted view, never the player's hand or the shoe.
-        const view = tienLenView(current, 'dealer')
-        const choice = tienLenBotChoice(view)
-        if (!choice) return current
-        const action: TienLenAction = choice.type === 'nextHand'
-          ? { type: 'nextHand', deck: shuffledTienLenDeck(randomTienLenSeed()) }
-          : choice
-        const applied = applyTienLen(current, 'dealer', action)
-        return applied.ok ? applied.state : current
-      })
+      if (tienLenTurn(state) !== 'dealer') return
+      if (!wallet.canDebit(TIEN_LEN_STAKE) && !wallet.entered(state.handNumber)) return
+      // The bot receives only its own redacted view, never the player's hand or the shoe.
+      const choice = tienLenBotChoice(tienLenView(state, 'dealer'))
+      if (!choice) return
+      const action: TienLenAction = choice.type === 'nextHand'
+        ? { type: 'nextHand', deck: shuffledTienLenDeck(randomTienLenSeed()) }
+        : choice
+      advance('dealer', action)
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
-  }, [botTurn, state])
+  }, [botTurn, state, fundsLocked, wallet])
 
   const play = (command: TienLenCommand) => {
     const action: TienLenAction = command.type === 'nextHand'
       ? { type: 'nextHand', deck: shuffledTienLenDeck(randomTienLenSeed()) }
       : command
-    setState((current) => {
-      const applied = applyTienLen(current, 'player', action)
-      return applied.ok ? applied.state : current
-    })
+    advance('player', action)
   }
   const view = tienLenView(state, 'player')
-  const restart = () => setState(newTienLenMatch(shuffledTienLenDeck(randomTienLenSeed())))
+  const restart = () => { wallet.reset(); setState(newTienLenMatch(shuffledTienLenDeck(randomTienLenSeed()))) }
 
   return (
     <>
@@ -282,6 +289,7 @@ function LocalTable({ copy, onBack }: { copy: TienLenCopy; onBack: () => void })
         copy={copy}
         view={view}
         onCommand={play}
+        wallet={wallet}
         busyText={botTurn ? copy.waitingFor(copy.opponent) : undefined}
         footer={view.phase === 'matchOver' ? (
           <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
@@ -292,7 +300,7 @@ function LocalTable({ copy, onBack }: { copy: TienLenCopy; onBack: () => void })
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint }: { copy: TienLenCopy; onBack: () => void; endpoint?: string }) {
+function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: TienLenCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow }) {
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -301,8 +309,19 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: TienLenCopy; onBack: ()
   const [notice, setNotice] = useState('')
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
+  const previous = useRef<TienLenView | null>(null)
+  useEffect(() => {
+    const next = seat?.view
+    if (!next) return
+    if (!next.result && !wallet.entered(next.handNumber)) {
+      if (!wallet.beginHand(next.handNumber, TIEN_LEN_STAKE)) return
+    }
+    if (next.result && next.result !== previous.current?.result) wallet.syncFixed(next)
+    previous.current = next
+  }, [seat, wallet])
 
   useEffect(() => () => {
+    wallet.reset()
     clearTimeout(copyTimer.current)
     connection.current?.leave()
     connection.current = null
@@ -317,6 +336,8 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: TienLenCopy; onBack: ()
     connection.current?.leave()
     setProblem('')
     setNotice('')
+    previous.current = null
+    wallet.reset()
     setSeat(null)
     setCopied(false)
     setStatus({ state: 'connecting' })
@@ -425,13 +446,17 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: TienLenCopy; onBack: ()
       <TienLenBoard
         copy={copy}
         view={view}
-        onCommand={(command) => { connection.current?.act(command) }}
+        onCommand={(command) => {
+          if (!wallet.beginHand(view.handNumber, TIEN_LEN_STAKE)) return
+          connection.current?.act(command)
+        }}
         busyText={busyText}
+        wallet={wallet}
         commandsDisabled={reconnecting}
         footer={over ? (
           <>
             <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { connection.current?.rematch() }}>
+              onClick={() => { wallet.reset(); connection.current?.rematch() }}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
             <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
@@ -456,28 +481,31 @@ function ModeMenu({ copy, onLocal, onOnline }: { copy: TienLenCopy; onLocal: () 
   )
 }
 
-export type TienLenTableProps = {
+export type TienLenTableProps = CasiloWalletProps & {
   text: Copy
   onClose: () => void
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
 }
 
-export function TienLenTable({ text, onClose, endpoint }: TienLenTableProps) {
+export function TienLenTable({ text, onClose, endpoint, ...money }: TienLenTableProps) {
   const copy = text.casilo.tienLen
+  const wallet = useCasiloEscrow(money.wallet)
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
-
 
   return (
     <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
       className="casilo-sheet casilo-table-sheet">
       <div className="xd-body">
+        {money.wallet && (
+          <p className="casilo-wallet">{copy.wallet(wallet.available)}{wallet.committed > 0 ? ` · ${copy.inPlay(wallet.committed)}` : ''}</p>
+        )}
         <p className="casilo-kicker">{copy.kicker}</p>
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
+        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} />}
+        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} />}
       </div>
     </Sheet>
   )

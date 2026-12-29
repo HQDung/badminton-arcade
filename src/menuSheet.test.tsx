@@ -31,7 +31,7 @@ const city: NonNullable<MenuSheetProps['city']> = {
 const settings = {
   onlineNote: false, movement: 'swipe', muted: false, reduced: false, systemReduced: false, softFrights: true,
   fullscreen: 'off', fullscreenBlocked: false, fullscreenLabel: '', fullscreenMessage: '', locale: 'vi', localeName: 'Tiếng Việt',
-  goku: false, keys: { City: {}, Badminton: {} }, hidden: false, onStudio: vi.fn(),
+  keys: { City: {}, Badminton: {} }, hidden: false, onStudio: vi.fn(),
 } as unknown as NonNullable<MenuSheetProps['settings']>
 const perform = vi.fn()
 const arcade = { view: { page: '', perform }, onOpen: vi.fn() } as unknown as MenuSheetProps['arcade']
@@ -100,7 +100,7 @@ it('has six rows on the me tab, with everything under them', async () => {
     expect(button(label)).toBeDefined()
     await click('.sheet-back')
   }
-  await holds('character', text.settings.gokuCharacter)
+  await holds('character', text.settings.characterStudio)
   await holds('audio', text.settings.sound)
   await holds('display', text.settings.frights)
   await holds('controls', text.settings.resetCamera)

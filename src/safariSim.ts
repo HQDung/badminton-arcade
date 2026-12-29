@@ -5,7 +5,7 @@ import {
   animalIds, animalKinds, cars, emptyBag, pacing, type AnimalId, type AnimalKind, type Bag, type CarId, type RideId,
 } from './safariKinds'
 import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX, type HabitatId } from './safariLand'
-import { canStand, chance, scare, stepSafari } from './safariSim.hot'
+import { canStand, chance, quickRun, scare, stepSafari } from './safariSim.hot'
 import type { Spray } from './safariSurface'
 
 export type AnimalMode = 'idle' | 'flee' | 'hunt' | 'food' | 'play' | 'ride' | 'visit'
@@ -77,6 +77,8 @@ export type Safari = {
   toll: number
   // The hunt that is on is only for show, and how long until the one of this quiet while.
   mock: boolean
+  // The visitor is on foot on a quick run, set by the lobby; a car's run is `drive.goal`.
+  run: boolean
   showIn: number
   // Until the next gentle animal comes over by itself.
   callIn: number
@@ -105,7 +107,7 @@ export function makeSafari(seed = 11): Safari {
 // The same, with a pause after each kind of animal.
 export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, showIn: Infinity, callIn: 3,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, run: false, showIn: Infinity, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
     bag: emptyBag(), worn: true,
@@ -295,7 +297,7 @@ const swapSeconds = 8
 export function stepOffer(safari: Safari) {
   const { visitor, drive, hushed } = safari
   const from = visitor.car
-  if (!from || from.x > safariGateX || drive.home) {
+  if (!from || from.x > safariGateX || drive.home || (quickRun(safari) && !safari.swapTo)) {
     safari.offer = safari.swapTo = null
     return
   }

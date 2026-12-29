@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
 import { friendPictures } from './friendPictures'
-import { chapterEnds, chapterOfFriend, friends, heartsOf, mapFriends, parkPlantIds, plantFriend, plantStep, type Friend, type FriendsSave, type ParkPlantId } from './friends'
+import { chapterEnds, chapterOfFriend, friends, heartsOf, mapFriends, parkPlantIds, plantFriend, plantStep, type Friend, type FriendId, type FriendsSave } from './friends'
+import { friendStop, type FriendStop } from './friendPlaces'
 import { levels } from './games/zombie-door/gameplay/levels'
 import type { Copy, Locale } from './i18n'
 import { animalKinds, type AnimalId } from './safariKinds'
+import { safariOpen } from './safariLand'
 import { Sheet } from './Sheet'
 
 const chapters = mapFriends.map((_, i) => i + 1)
@@ -20,15 +22,17 @@ const Hearts = ({ have, of = 3 }: { have: number; of?: number }) => (
   </span>
 )
 
-export function FriendBook({ save, locale, text, onGo, onClose }: {
+export function FriendBook({ save, locale, text, start, onGo, onClose }: {
   save: FriendsSave
   locale: Locale
   text: Copy
-  /** To the park, and on to the bed of one of its plants. */
-  onGo: (place: 'park', plant?: ParkPlantId) => void
+  /** Opens on this friend; Back then leaves the book. */
+  start?: FriendId
+  /** To the park, the cemetery or the safari, and on to where that friend is. */
+  onGo: (place: FriendStop, friend: FriendId) => void
   onClose: () => void
 }) {
-  const [picked, setPicked] = useState<Friend | null>(null)
+  const [picked, setPicked] = useState<Friend | null>(() => friends.find((friend) => friend.id === start) ?? null)
   const t = text.friends, copy = locale === 'vi' ? friendCopyVi : friendCopyEn
   // A map past the last level there is cannot be opened yet, whatever is beaten.
   const opensAt = (chapter: number) => chapterEnds[chapter - 2] <= levels.length ? t.locked(chapterEnds[chapter - 2]) : t.later
@@ -37,14 +41,17 @@ export function FriendBook({ save, locale, text, onGo, onClose }: {
   if (picked) {
     const { id, home, kind } = picked, hearts = heartsOf(save, id), words = copy[id], plant = parkPlantIds.find((one) => plantFriend(one) === id)
     const step = plant && plantStep(save, plant), ghost = id.startsWith('ghost:') ? id.slice(6) : ''
-    const shut = !hearts && chapterOfFriend(picked) > save.chapter
+    // Nobody can be befriended before level 1 is won, so there is nothing to run to yet.
+    const later = chapterOfFriend(picked) > save.chapter, shut = !hearts && (later || !save.open)
+    const ticket = !shut && friendStop(home) === 'safari' && !safariOpen()
     // A park plant has its own steps; everyone else is befriended with the one button.
-    const next = plant ? step === 'please' ? t.please[plant] : step === 'locked' ? opensAt(chapterOfFriend(picked)) : step === 'shake' || step === 'water' || step === 'wait' ? t[step] : ''
-      : shut ? opensAt(chapterOfFriend(picked)) : hearts === 3 ? '' : hearts ? t.again
+    const next = shut ? later ? opensAt(chapterOfFriend(picked)) : t.locked(1)
+      : plant ? step === 'please' ? t.please[plant] : step === 'shake' || step === 'water' || step === 'wait' ? t[step] : ''
+      : hearts === 3 ? '' : hearts ? t.again
         : ghost ? `${(text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how} ${t.meet.ghost}` : t.meet[kind === 'animal' ? animalKinds[id.slice(7) as AnimalId].fierce ? 'fierce' : 'gentle' : 'plant']
     return (
-      <Sheet key="one" open onClose={onClose} onBack={() => setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
-        placement="center" className="friend-sheet" footer={plant && step !== 'locked' && <button type="button" className="primary" data-way onClick={() => onGo('park', plant)}>{t.run}</button>}>
+      <Sheet key="one" open onClose={onClose} onBack={() => start ? onClose() : setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
+        placement="center" className="friend-sheet" footer={!shut && <button type="button" className="primary" data-way onClick={() => onGo(friendStop(home), id)}>{t.run}</button>}>
         <div className="friend-one" data-missing={!hearts || undefined}>
           <Picture id={id} />
           <span role="img" aria-label={t.hearts(hearts)}><Hearts have={hearts} /></span>
@@ -54,6 +61,7 @@ export function FriendBook({ save, locale, text, onGo, onClose }: {
             <ol>{words.levels.map((level, i) => <li key={level} data-level={i + 1} data-on={i < hearts || undefined}><Hearts have={i + 1} of={i + 1} /><span>{level}</span></li>)}</ol>
           </> : <strong>{t.homes[home]}</strong>}
           {next && <p className="friend-next">{next}</p>}
+          {ticket && <p className="friend-next" data-ticket>{t.ticket}</p>}
         </div>
       </Sheet>
     )

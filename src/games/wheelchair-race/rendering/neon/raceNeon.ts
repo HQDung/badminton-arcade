@@ -151,6 +151,9 @@ export type NeonAtmosphere = {
   fog: string
   ambient: string
   ambientIntensity: number
+  citySunGain: number
+  seaTint: string
+  roadTint: string
   /** Selective bloom layer intensity. */
   glow: number
   /** Emissive multiplier for neon meshes, so bright variants keep their edge. */
@@ -164,18 +167,21 @@ export type NeonAtmosphere = {
 export const NEON_ATMOSPHERES: Record<CupRaceVariant, NeonAtmosphere> = {
   lanternNight: {
     skyTop: '#03060F', skyMid: '#0A162B', skyBottom: '#061020',
-    fog: '#050A16', ambient: '#3D5A87', ambientIntensity: 0.52,
-    glow: 0.88, neonGain: 1.0, skyline: true,
+    fog: '#050A16', ambient: '#3D5A87', ambientIntensity: 0.36,
+    citySunGain: 0.22, seaTint: '#547193', roadTint: '#586E8C',
+    glow: 0.44, neonGain: 1.0, skyline: true,
   },
   dawn: {
     skyTop: '#2A1B3D', skyMid: '#8E4A55', skyBottom: '#F2B06A',
     fog: '#6E3A4E', ambient: '#FFD3A8', ambientIntensity: 0.78,
-    glow: 0.62, neonGain: 1.16, skyline: true,
+    citySunGain: 0.76, seaTint: '#CC9A9D', roadTint: '#8394AC',
+    glow: 0.30, neonGain: 1.16, skyline: true,
   },
   seaBreeze: {
     skyTop: '#0C4A73', skyMid: '#2C93C4', skyBottom: '#C8F0FF',
     fog: '#1E6F95', ambient: '#CFF3FF', ambientIntensity: 0.92,
-    glow: 0.5, neonGain: 1.26, skyline: true,
+    citySunGain: 1, seaTint: '#A9D5EC', roadTint: '#96ABC0',
+    glow: 0.20, neonGain: 1.26, skyline: true,
   },
 }
 
@@ -195,6 +201,7 @@ export const ABYSS = {
 // (Babylon maps sphere +Y to v = 0). One painter keeps the three variants'
 // skies consistent between the concept viewer and the race circuit.
 export const NEON_SKY_HORIZON = 0.5
+export const NEON_SKY_WIDTH = 1024
 
 export type SkyGradient = { addColorStop(offset: number, color: string): void }
 export type SkyCanvas = {
@@ -221,7 +228,11 @@ export function paintNeonSkyDome(ctx: SkyCanvas, width: number, height: number, 
   const atm = NEON_ATMOSPHERES[variant] ?? NEON_ATMOSPHERES.lanternNight
   const horizon = Math.round(height * NEON_SKY_HORIZON)
   // Ground hemisphere: the variant's fog keeps the horizon seamless.
-  ctx.fillStyle = atm.fog
+  const ground = ctx.createLinearGradient(0, 0, 0, horizon)
+  ground.addColorStop(0, atm.fog)
+  ground.addColorStop(0.84, atm.fog)
+  ground.addColorStop(1, atm.skyBottom)
+  ctx.fillStyle = ground
   ctx.fillRect(0, 0, width, horizon)
   const sky = ctx.createLinearGradient(0, horizon, 0, height)
   sky.addColorStop(0, atm.skyBottom)
@@ -245,7 +256,8 @@ export function paintNeonSkyDome(ctx: SkyCanvas, width: number, height: number, 
     // Distant city glow just above the horizon.
     const band = Math.round(span * 0.32)
     const haze = ctx.createLinearGradient(0, horizon, 0, horizon + band)
-    haze.addColorStop(0, 'rgba(255, 130, 60, 0.18)')
+    haze.addColorStop(0, 'rgba(255, 130, 60, 0)')
+    haze.addColorStop(0.18, 'rgba(255, 130, 60, 0.12)')
     haze.addColorStop(0.45, 'rgba(0, 150, 235, 0.16)')
     haze.addColorStop(1, 'rgba(0, 140, 220, 0)')
     ctx.fillStyle = haze
@@ -258,12 +270,13 @@ export function paintNeonSkyDome(ctx: SkyCanvas, width: number, height: number, 
         : `rgba(255, 255, 255, ${(0.08 + rand() * 0.1).toFixed(2)})`
       const y = low + rand() * span * 0.62
       ctx.beginPath()
-      ctx.ellipse(rand() * width, y, 3 + rand() * 6, 1 + rand() * 2.2, 0, 0, Math.PI * 2)
+      ctx.ellipse(rand() * width, y, width * (0.024 + rand() * 0.046), 1 + rand() * 2.2, 0, 0, Math.PI * 2)
       ctx.fill()
     }
     const band = Math.round(span * 0.34)
     const glow = ctx.createLinearGradient(0, horizon, 0, horizon + band)
-    glow.addColorStop(0, variant === 'dawn' ? 'rgba(255, 200, 130, 0.34)' : 'rgba(225, 250, 255, 0.28)')
+    glow.addColorStop(0, 'rgba(255, 240, 210, 0)')
+    glow.addColorStop(0.15, variant === 'dawn' ? 'rgba(255, 200, 130, 0.34)' : 'rgba(225, 250, 255, 0.28)')
     glow.addColorStop(1, 'rgba(255, 240, 210, 0)')
     ctx.fillStyle = glow
     ctx.fillRect(0, horizon, width, band)

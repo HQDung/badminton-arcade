@@ -38,6 +38,12 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       for (const r of city.racers) {
         expect(r.getChildTransformNodes().filter((n) => n.name === 'elbow')).toHaveLength(2)
         expect(r.getChildMeshes().filter((m) => m.name === 'push rim')).toHaveLength(2)
+        const front = r.getChildMeshes().filter((m) => m.name === 'racer front wheel')
+        expect(front).toHaveLength(1)
+        expect(front[0].parent?.name).toContain('front axle')
+        const camber = r.getChildTransformNodes().filter((n) => n.name.endsWith(' camber'))
+        expect(camber).toHaveLength(2)
+        expect(camber.every((node) => node.position.x * node.rotation.z > 0)).toBe(true)
       }
 
       // Equipping rimGold enables dual wheel rims on both left and right wheels.

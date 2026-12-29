@@ -102,8 +102,8 @@ export const places: readonly Place[] = [
 // Every place says whether there is a game to play there. The games are listed
 // on the Menu's Play tab in this order, so a new place cannot be left out of it.
 export const placeKind = {
-  court: 'game', race: 'game', 'rap-xiec': 'game', gate: 'game', safari: 'game', 'nghia-trang': 'game', casilo: 'game', fish: 'game', 'tuan-tour': 'game',
-  ship: 'walk', garden: 'walk', park: 'walk', 'khu-dan-cu': 'walk', bus: 'walk', nursing: 'walk', pho: 'walk', grocery: 'walk', square: 'walk',
+  court: 'game', race: 'game', 'rap-xiec': 'game', gate: 'game', safari: 'game', 'nghia-trang': 'game', casilo: 'game', fish: 'game', 'tuan-tour': 'game', pho: 'game',
+  ship: 'walk', garden: 'walk', park: 'walk', 'khu-dan-cu': 'walk', bus: 'walk', nursing: 'walk', grocery: 'walk', square: 'walk',
 } as const satisfies Record<PlaceId, 'game' | 'walk'>
 export type GamePlaceId = { [Id in PlaceId]: (typeof placeKind)[Id] extends 'game' ? Id : never }[PlaceId]
 export const gamePlaces = (Object.keys(placeKind) as PlaceId[]).filter((id): id is GamePlaceId => placeKind[id] === 'game')

@@ -4,8 +4,10 @@
 // bot and an online opponent all submit the same legal actions.
 //
 // Roles: 'player' is the bettor (nhà con, acts first), 'dealer' is the house
-// (nhà cái, draws under the policy threshold and settles last). Play chips
-// exist only inside a match: both stacks start equal and are reset every match.
+// (nhà cái, draws under the policy threshold and settles last). Table credits
+// track the match; the local player's wagers use the shared Xu wallet.
+
+import { CASILO_BET_STEPS } from './casiloBetSteps'
 
 export type XiDachCard = { readonly rank: number; readonly suit: number }
 export type XiDachRole = 'player' | 'dealer'
@@ -27,7 +29,7 @@ export type XiDachPolicy = {
   ties: XiDachTieRule
 }
 
-export const XI_DACH_STAKES: readonly number[] = [5, 10, 20]
+export const XI_DACH_STAKES: readonly number[] = CASILO_BET_STEPS
 export const XI_DACH_START_CHIPS = 100
 export const XI_DACH_MAX_CARDS = 5
 export const XI_DACH_MIN_STAKE = Math.min(...XI_DACH_STAKES)
@@ -182,7 +184,7 @@ export type XiDachCompareReason = 'playerBust' | 'dealerBust' | 'hand' | 'total'
 const tieOutcome = (policy: XiDachPolicy): XiDachOutcome =>
   policy.ties === 'dealerWins' ? 'dealer' : policy.ties === 'playerWins' ? 'player' : 'push'
 
-/** Compare both hands. A bust player loses at once, before the dealer draws. */
+/** Compare both hands. Busts still rank below every live hand. */
 export function xiDachCompare(
   player: readonly XiDachCard[],
   dealer: readonly XiDachCard[],
@@ -190,6 +192,7 @@ export function xiDachCompare(
 ): { outcome: XiDachOutcome; reason: XiDachCompareReason } {
   const playerScore = scoreXiDach(player)
   const dealerScore = scoreXiDach(dealer)
+  if (playerScore.bust && dealerScore.bust) return { outcome: 'push', reason: 'tie' }
   if (playerScore.bust) return { outcome: 'dealer', reason: 'playerBust' }
   if (dealerScore.bust) return { outcome: 'player', reason: 'dealerBust' }
   const playerKind = xiDachHandKind(player)
@@ -358,10 +361,13 @@ export function applyXiDach(
     const fourth = next()
     const player = [first, third]
     const dealer = [second, fourth]
-    return {
-      ok: true,
-      state: { ...state, phase: 'playerTurn', stake, hands: { player, dealer }, deck: remaining, result: null },
+    const dealt: XiDachState = { ...state, phase: 'playerTurn', stake, hands: { player, dealer }, deck: remaining, result: null }
+    // In 1v1 a natural on either side ends the draw phase immediately.
+    if (xiDachHandKind(player) === 'xiBang' || xiDachHandKind(player) === 'xiDach'
+      || xiDachHandKind(dealer) === 'xiBang' || xiDachHandKind(dealer) === 'xiDach') {
+      return { ok: true, state: settle(dealt, policy) }
     }
+    return { ok: true, state: dealt }
   }
 
   if (action.type === 'nextHand') {
@@ -384,7 +390,12 @@ export function applyXiDach(
     const card = state.deck[0]!
     const hand = [...state.hands[actor], card]
     const drawn: XiDachState = { ...state, hands: { ...state.hands, [actor]: hand }, deck: state.deck.slice(1) }
-    if (scoreXiDach(hand).bust) return { ok: true, state: settle(drawn, policy) }
+    // Reaching five cards or busting ends only this seat's draw. Without a
+    // natural, the other seat still completes its turn before settlement.
+    if (xiDachIsFinalHand(hand)) {
+      if (actor === 'dealer') return { ok: true, state: settle(drawn, policy) }
+      return { ok: true, state: { ...drawn, phase: 'dealerTurn' } }
+    }
     return { ok: true, state: drawn }
   }
   // stand: the player hands over to the dealer, the dealer settles the hand.

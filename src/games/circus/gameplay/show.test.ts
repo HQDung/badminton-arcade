@@ -3,10 +3,10 @@ import { createShow, fallTime, inputShow, longestStep, stepShow, type Act, type 
 
 // An act that says what the test tells it to say.
 function puppet() {
-  const begun: [Part, number, number][] = [], inputs: Input[] = [], steps: number[] = []
+  const begun: [Part, number, number][] = [], levels: (number | undefined)[] = [], inputs: Input[] = [], steps: number[] = []
   let next: Told[] = []
   const act: Act = {
-    begin(part, ease, bulbs) { begun.push([part, ease, bulbs]) },
+    begin(part, ease, bulbs, level) { begun.push([part, ease, bulbs]); levels.push(level) },
     input(i) { inputs.push(i) },
     step(seconds, tell) {
       steps.push(seconds)
@@ -15,7 +15,7 @@ function puppet() {
       now.forEach(tell)
     },
   }
-  return { act, begun, inputs, steps, say: (...told: Told[]) => { next = told } }
+  return { act, begun, levels, inputs, steps, say: (...told: Told[]) => { next = told } }
 }
 function run(show: ReturnType<typeof createShow>, seconds: number) {
   for (let t = 0; t < seconds; t += 0.02) stepShow(show, 0.02)
@@ -103,20 +103,20 @@ describe('the frame every act shares', () => {
 })
 
 describe('the three levels of an act', () => {
-  it('runs faster and asks for more care on each, and only teaches on the first', () => {
+  it('is told to the act, which teaches its own way on each, and none is only a faster one', () => {
     const seen = ([1, 2, 3] as const).map((level) => {
       const p = puppet(), s = createShow(p.act, level)
       stepShow(s, 0.02)
-      return [s.level, p.begun[0], Math.round(p.steps[0] * 1000)]
+      return [s.level, p.levels[0], p.begun[0], Math.round(p.steps[0] * 1000)]
     })
-    expect(seen).toEqual([[1, ['learn', 1, 0], 20], [2, ['rush', 0.9, 3], 23], [3, ['rush', 0.8, 3], 26]])
+    expect(seen).toEqual([[1, 1, ['learn', 1, 0], 20], [2, 2, ['learn', 1, 0], 20], [3, 3, ['learn', 1, 0], 20]])
   })
   it('still counts ten bulbs from the first on a higher level, and still helps after three falls', () => {
     const p = puppet(), s = createShow(p.act, 2)
     for (let i = 0; i < 3; i++) { p.say('miss'); stepShow(s, 0.02); run(s, fallTime + 0.1) }
-    expect([s.bulbs, p.begun.at(-1)]).toEqual([0, ['rush', 0.9 * 1.3, 3]])
+    expect([s.bulbs, p.begun.at(-1)]).toEqual([0, ['learn', 1.3, 0]])
     p.say('bulb', 'bulb', 'bulb')
     stepShow(s, 0.02)
-    expect([s.part, s.bulbs, p.begun.at(-1)]).toEqual(['rush', 3, ['rush', 0.9, 3]])
+    expect([s.part, s.bulbs, p.begun.at(-1)]).toEqual(['rush', 3, ['rush', 1, 3]])
   })
 })

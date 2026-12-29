@@ -22,6 +22,7 @@ import {
 import type { PaceClass } from '../gameplay/raceRules'
 
 type RaceEntrySheetProps = {
+  onMultiplayer?: () => void
   open: boolean
   text: Copy
   xu: number
@@ -79,6 +80,7 @@ function PartArt({ id }: { id: ChairPartId }) {
 }
 
 export function RaceEntrySheet({
+  onMultiplayer,
   open,
   text,
   xu,
@@ -109,6 +111,9 @@ export function RaceEntrySheet({
 
   const go = (
     <>
+      {onMultiplayer && <button type="button" className="mode-secondary race-entry-go" onClick={onMultiplayer}>
+        {text.raceOnline.title}
+      </button>}
       {best && <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>}
       <button type="button" className="primary race-entry-go" onClick={onStart}>
         {mode === 'cup' && cupStandings && cupStandings.raceIndex > 0 && cupStandings.raceIndex < 3
@@ -155,7 +160,10 @@ export function RaceEntrySheet({
               <strong>{text.race.cupVariants[cupStep.variant]}</strong>
               <span>{text.race.cupFocus[cupStep.variant]}</span>
               {cupStandings && cupStandings.raceIndex > 0 && (
-                <span>{text.race.cupProgress(cupStandings.raceIndex + 1, cupStandings.scores[0])}</span>
+                <dl className="race-entry-stat">
+                  <dt>{text.race.cupStandingsTitle}</dt>
+                  <dd>{text.race.cupProgress(cupStandings.raceIndex + 1, cupStandings.scores[0])}</dd>
+                </dl>
               )}
             </div>
           )}

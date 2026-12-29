@@ -15,6 +15,7 @@ export async function makeBeams(back: Backstage): Promise<ActView> {
     stage, who, time: 0,
     mirrors: Array.from({ length: 6 }, () => { const mesh = layShape(stage, 'looking glass', props.deflector.glass, root, white); mesh.scaling.setAll(0.8); return { mesh, ring: light('#8fd0ff', arcBand(0.49, 0, Math.PI * 2, 0.04, 40)), turn: 0 } }),
     rays: Array.from({ length: 12 }, () => light('#ffd45c', stretch(0.13))),
+    links: Array.from({ length: 8 }, () => light('#8fd0ff', { points: [[-0.34, -0.1, 0], [0.34, -0.1, 0], [-0.34, 0, 1], [0.34, 0, 1], [-0.34, 0.1, 0], [0.34, 0.1, 0]], triangles: [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4] })), lampY: middle,
     ball: layShape(stage, 'crystal ball', props.crystal.ball, root, white), halo: light('#8fd0ff', patch(0.62, 0.35)),
     lamp: light('#ffd45c', patch(0.42, 0.5)), wick: light('#ff9f5c', { points: [[0, -0.07, 0.7], [0.7, -0.07, 0.7], [0.7, 0.07, 0.7], [0, 0.07, 0.7]], triangles: [0, 1, 2, 0, 2, 3] }),
   }
@@ -26,7 +27,7 @@ export async function makeBeams(back: Backstage): Promise<ActView> {
     hues: ['#5fe0d0', '#8fd0ff', '#ffd45c', '#5fe0d0', '#8fd0ff', '#ffd45c'],
     /** The hand taps the first mirror that stands wrong, while that is being learnt. */
     points(show) {
-      const act = show.act as Beams, m = act.mirrors.find((one) => one.need !== null && one.lean !== one.need)
+      const act = show.act as Beams, m = act.way === 2 ? act.mirrors[act.todo[0]] : act.mirrors.find((one) => one.need !== null && one.lean !== one.need)
       if (!m || act.solvedAt >= 0) return null
       const [a, b] = act.spot(m.cell)
       shown[0] = a * half; shown[1] = middle + b * half

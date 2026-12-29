@@ -1,0 +1,129 @@
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { StrictMode, type ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { XiDachTable } from './XiDachTable'
+import { HoldemTable } from './HoldemTable'
+import { TienLenTable } from './TienLenTable'
+import { copyFor } from './i18n'
+import type { CasiloMoney } from './casiloWallet'
+import { shuffledTienLenDeck, TIEN_LEN_STAKE } from './casiloTienLen'
+import { shuffledXiDachDeck, XI_DACH_POLICY, scoreXiDach } from './casiloXiDach'
+
+const text = copyFor.en
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+let container: HTMLDivElement
+let root: Root
+const flush = () => act(async () => { await Promise.resolve() })
+
+function money(xu: number) {
+  const purse = {
+    xu,
+    spend(amount: number) {
+      if (!Number.isSafeInteger(amount) || amount < 0 || amount > purse.xu) throw new Error('Unaffordable')
+      purse.xu -= amount
+    },
+    earn(amount: number) { purse.xu += amount },
+  }
+  return purse as CasiloMoney & { xu: number }
+}
+
+async function render(node: ReactNode) {
+  await act(async () => { root.render(node) })
+}
+const buttons = () => [...container.querySelectorAll('button')]
+async function click(label: string) {
+  const button = buttons().find((candidate) => candidate.textContent === label)
+  if (!button) throw new Error(`Missing button: ${label}`)
+  await act(async () => { button.click() })
+  await flush()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+afterEach(async () => {
+  await act(async () => { root.unmount() })
+  container.remove()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('Casilô live wallet tables', () => {
+  it('deducts an accepted Xì dách stake and pays its winner exactly once', async () => {
+    const purse = money(3)
+    // A natural player hand and a standing dealer makes the fixture finish
+    // after one bot timer without drawing any values from a mock reducer.
+    const seed = Array.from({ length: 5000 }, (_, index) => index + 1).find((candidate) => {
+      const deck = shuffledXiDachDeck(candidate)
+      return deck[0]!.rank === 1 && deck[2]!.rank === 1
+        && scoreXiDach(deck.slice(1, 4).filter((_, index) => index % 2 === 0)).total >= XI_DACH_POLICY.dealerDrawBelow
+    })
+    expect(seed).toBeDefined()
+    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(input: T): T => {
+      if (input instanceof Uint32Array) input[0] = seed!
+      return input
+    })
+    await render(<XiDachTable text={text} onClose={() => {}} wallet={purse} />)
+    await click(text.casilo.xiDach.playBot)
+    const stakeThree = buttons().find((button) => button.textContent === text.casilo.xiDach.stakeButton(3))
+    expect(stakeThree?.disabled).toBe(false)
+    await click(text.casilo.xiDach.stakeButton(1))
+    // The natural settles within this accepted reducer transition: +1 Xu.
+    expect(purse.xu).toBe(4)
+    expect(container.textContent).toContain(text.casilo.xiDach.outcomes.player)
+    expect(container.textContent).toContain(text.casilo.xiDach.wallet(4))
+    await act(async () => { await vi.advanceTimersByTimeAsync(650) })
+    await flush()
+    expect(purse.xu).toBe(4)
+    expect(container.textContent).toContain(text.casilo.xiDach.outcomes.player)
+    await click(text.casilo.xiDach.nextHand)
+    await click(text.casilo.xiDach.stakeButton(1))
+    expect([3, 5]).toContain(purse.xu)
+  })
+
+  it('charges a Xì dách hand once under a Strict Mode update replay', async () => {
+    const purse = money(3)
+    await render(<StrictMode><XiDachTable text={text} onClose={() => {}} wallet={purse} /></StrictMode>)
+    await click(text.casilo.xiDach.playBot)
+    await click(text.casilo.xiDach.stakeButton(1))
+    expect(purse.xu).toBeGreaterThanOrEqual(2)
+    // A natural pays its stake plus winnings. No replay may repeat either ledger delta.
+    expect([2, 4]).toContain(purse.xu)
+  })
+
+  it('funds the Hold’em blind once and loses only that reserve on a fold', async () => {
+    const purse = money(3)
+    await render(<HoldemTable text={text} onClose={() => {}} wallet={purse} />)
+    await click(text.casilo.holdem.playBot)
+    expect(purse.xu).toBe(1)
+    expect(container.textContent).toContain(text.casilo.holdem.inPlay(2))
+    await click(text.casilo.holdem.foldLabel)
+    expect(purse.xu).toBe(1)
+    expect(container.textContent).toContain(text.casilo.holdem.opponentWinsHand)
+    await flush()
+    expect(purse.xu).toBe(1)
+  })
+
+  it('blocks an unaffordable Tiến lên hand before the bot can act', async () => {
+    const purse = money(TIEN_LEN_STAKE - 1)
+    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(input: T): T => {
+      if (input instanceof Uint32Array) input[0] = 73129
+      return input
+    })
+    const deck = shuffledTienLenDeck(73129)
+    expect(deck.slice(0, 26).some((card) => card.rank === 3 && card.suit === 0)).toBe(true)
+    await render(<TienLenTable text={text} onClose={() => {}} wallet={purse} />)
+    await click(text.casilo.tienLen.playBot)
+    expect(container.textContent).toContain(text.casilo.tienLen.walletError(TIEN_LEN_STAKE))
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(purse.xu).toBe(TIEN_LEN_STAKE - 1)
+    expect(container.textContent).toContain(text.casilo.tienLen.walletError(TIEN_LEN_STAKE))
+    expect(container.textContent).not.toContain(text.casilo.tienLen.inPlay(TIEN_LEN_STAKE))
+  })
+
+})

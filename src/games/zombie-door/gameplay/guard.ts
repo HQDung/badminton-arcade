@@ -68,6 +68,8 @@ const measure = () => ways.map((way) => way.map((_, i) => way.slice(i + 1).reduc
 /** Bites a lamp of the garden or the house takes before it goes out, and the light each that held is worth. */
 export const lampHold = 3
 export const heldLight = 10
+/** Light in one drop. */
+export const dropLight = 25
 /** The places each way leads past, first to last, and the turn one walks to from there. */
 const lead = () => ways.map((way) => areas.flatMap(({ lamp }, area) => {
   let near = 3.4, leg = 0
@@ -132,6 +134,8 @@ export type Guard = {
   rest: number
   // Seconds since a zombie last got through the gate.
   struck: number
+  // Which of `foes` that was, or -1; and a good spot for a first friend while one is wanted.
+  through: number; hint: Point | null
   // Seconds of fighting on the desert, for its sandstorms.
   blown: number
   level: Level; mates: readonly Mate[]; carrying: FighterId | null; phase: Phase; wave: number; light: number; lamps: number
@@ -144,6 +148,8 @@ export type Guard = {
   order: number[]; sides: number[]
   // Pits, walls and paper doubles; seconds friends rest twice as fast, and are not seen; .
   traps: Trap[]; cheer: number; hidden: number
+  // In the lesson they walk past the lamps, straight to the friends.
+  past: boolean
   // What a wave called off goes back to.
   before: { lamps: number; worth: number }
 }
@@ -181,8 +187,8 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     areas: areas.map(() => ({ hold: lampHold, warm: 0, hurt: 9 })),
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map(() => nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
-    traps: many(12, newTrap), cheer: 0, hidden: 0,
-    news: 0, struck: 9, blown: 0, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
+    traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
+    news: 0, struck: 9, through: -1, hint: null, blown: 0, rest: 0, order, sides: many(total, () => (random() - 0.5) * 0.8), before: { lamps: lampCount, worth: 0 },
   }
   for (const { id, x, z, yaw } of kept) {
     // Whoever was left on the water finds the pad there again.
@@ -205,6 +211,38 @@ export function ring(g: Guard): boolean {
   g.before.worth = g.light + worth(g)
   g.news |= news.rung
   return true
+}
+
+/** The lotus only makes light and the buffalo only ploughs: neither holds anybody up. */
+const fights = (id: FighterId) => id !== 'sen' && id !== 'animal:trau'
+/** Before a level: nobody who fights stands yet, and there is light for one who does. */
+export const needsFriend = (g: Guard): boolean => g.phase === 'calm' && !g.rest && !g.posts.some(({ on, id }) => on && fights(id))
+  && g.mates.some(({ id }) => fights(id) && (g.carrying === id || g.light >= prices[id]))
+/** How far before a lamp a friend holds the zombies off it, and how near a way runs to a lamp it passes. */
+const before = 4, passing = 6
+/** Where a first friend does well: beside the way that is used first, between the zombies and the last place to hold before the gate. */
+export function goodSpot(g: Guard): Point | null {
+  const way = ways[g.level.ways[0]]
+  let lamp: Point | null = null, best = passing, left = -1
+  for (let i = way.length - 1; i > 0; i--) {
+    const a = way[i], b = way[i - 1], long = Math.hypot(b.x - a.x, b.z - a.z)
+    for (let d = 0; d < long; d += 0.5) {
+      const mx = a.x + (b.x - a.x) * d / long, mz = a.z + (b.z - a.z) * d / long
+      // Up the way to where it passes closest to a lamp, and from there on a few steps towards the zombies.
+      let off = Infinity
+      for (const { lamp: at } of areas) {
+        const to = Math.hypot(at.x - mx, at.z - mz)
+        if (lamp ? at === lamp : to < passing) { off = Math.min(off, to); if (!lamp) lamp = at }
+      }
+      if (lamp && off < best) { best = off; left = before } else left -= 0.5
+      if (!lamp || left > 0) continue
+      for (const side of [1.4, -1.4, 0]) {
+        const x = mx + (b.z - a.z) / long * side, z = mz - (b.x - a.x) / long * side
+        if (canStand(g, x, z)) return { x, z }
+      }
+    }
+  }
+  return null
 }
 
 /** Whether this one can be taken in hand now. */

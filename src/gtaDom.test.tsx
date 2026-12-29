@@ -326,13 +326,11 @@ describe('GtaRaceRadar multi-lap mapping', () => {
           laps={2}
           total={2}
           playerColor="#cbe86b"
-          boost={false}
-          xuCount={0}
           text={text}
         />,
       )
     })
-    const twoLapPlayer = container.querySelector('polygon[fill="#cbe86b"]')?.parentElement?.getAttribute('transform')
+    const twoLapPlayer = container.querySelector('circle[fill="#cbe86b"]')?.outerHTML
     const twoLapOpp = container.querySelector('circle')
     const twoLapOppPos = { cx: twoLapOpp?.getAttribute('cx'), cy: twoLapOpp?.getAttribute('cy') }
 
@@ -343,13 +341,11 @@ describe('GtaRaceRadar multi-lap mapping', () => {
           laps={1}
           total={2}
           playerColor="#cbe86b"
-          boost={false}
-          xuCount={0}
           text={text}
         />,
       )
     })
-    const oneLapPlayer = container.querySelector('polygon[fill="#cbe86b"]')?.parentElement?.getAttribute('transform')
+    const oneLapPlayer = container.querySelector('circle[fill="#cbe86b"]')?.outerHTML
     const oneLapOpp = container.querySelector('circle')
     const oneLapOppPos = { cx: oneLapOpp?.getAttribute('cx'), cy: oneLapOpp?.getAttribute('cy') }
 
@@ -664,6 +660,14 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     await tap('[data-place="ship"]')
     await tap('.city-atlas-go')
     expect(onShip).toHaveBeenCalledTimes(1)
+    // In the menu a tap alone runs: no go button, no card, no list.
+    await act(async () => root!.render(<CityAtlas quick player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')}
+      onGo={onGo} onCourt={vi.fn()} onShip={onShip} onFish={vi.fn()} text={text} />))
+    expect(container.querySelector('.city-atlas-go, .city-atlas-card, .city-map-row')).toBeNull()
+    await tap('[data-place="ship"]')
+    expect(onShip).toHaveBeenCalledTimes(2)
+    await tap('[data-place="grocery"]')
+    expect(onGo).toHaveBeenLastCalledWith('grocery')
     // The whole world: the places that would pile up go.
     await tap('.city-atlas-zoom button')
     expect(container.querySelectorAll('.city-atlas-animal').length).toBeGreaterThan(14)

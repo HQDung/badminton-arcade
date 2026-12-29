@@ -1,8 +1,8 @@
 // Casilô's playable Xì dách table. Offline it runs the shared reducer with the
 // dealer bot reading only its own redacted view; online it renders the
 // server's per-seat redacted views from the versioned Casilô session protocol.
-// The component owns no rules, keeps no persistent chips or Xu, and every
-// visible string or accessible label comes from the locale dictionary.
+// The shared wallet is debited for accepted bets and settled only once. The
+// reducer's legacy table stacks never serve as the wallet balance.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   XI_DACH_POLICY, applyXiDach, newXiDachState, randomXiDachSeed, shuffledXiDachDeck,
@@ -14,6 +14,7 @@ import { isValidCasiloCode, normalizeCasiloCode, type CasiloErrorCode } from './
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
+import { useCasiloEscrow, type CasiloEscrow, type CasiloWalletProps } from './casiloWallet'
 import './casiloTable.css'
 
 type XiDachCopy = Copy['casilo']['xiDach']
@@ -40,10 +41,11 @@ export type XiDachBoardProps = {
   /** Loop text when the table is waiting on the bot or the network. */
   busyText?: string
   commandsDisabled?: boolean
+  wallet?: CasiloEscrow
   footer?: ReactNode
 }
 
-export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled, footer }: XiDachBoardProps) {
+export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled, wallet, footer }: XiDachBoardProps) {
   const other: XiDachRole = view.you === 'player' ? 'dealer' : 'player'
   const myTurn = view.turn === view.you && view.legal.length > 0 && !commandsDisabled
   const revealedOpponent = view.reveal ? view.reveal[other] : null
@@ -52,6 +54,7 @@ export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled,
   const ownHand = view.yourHand
   const otherName = seatName(other, copy)
   const ownName = seatName(view.you, copy)
+  const stakeLocked = Boolean(wallet && view.phase === 'betting' && view.you === 'player' && view.allowedStakes.length > 0 && !view.allowedStakes.some((stake) => stake <= (wallet?.available ?? Infinity)))
 
   const loopText = (): string => {
     if (busyText) return busyText
@@ -123,7 +126,7 @@ export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled,
           <>
             <p className="xd-action-hint">{copy.placeBet}</p>
             {view.allowedStakes.map((stake) => (
-              <button key={stake} type="button" className="xd-primary xd-stake"
+              <button key={stake} type="button" className="xd-primary xd-stake" disabled={(wallet?.available ?? Infinity) < stake}
                 onClick={() => onCommand({ type: 'bet', stake })}>{copy.stakeButton(stake)}</button>
             ))}
           </>
@@ -138,6 +141,7 @@ export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled,
           <button type="button" className="xd-primary" onClick={() => onCommand({ type: 'nextHand' })}>{copy.nextHand}</button>
         )}
       </div>
+      {stakeLocked && <p className="xd-problem" role="alert">{copy.walletError(view.allowedStakes[0]!)}</p>}
       {footer && <div className="xd-footer">{footer}</div>}
 
       <details className="xd-help">
@@ -155,42 +159,47 @@ export function XiDachBoard({ copy, view, onCommand, busyText, commandsDisabled,
   )
 }
 
-function LocalTable({ copy, onBack }: { copy: XiDachCopy; onBack: () => void }) {
+function LocalTable({ copy, onBack, wallet }: { copy: XiDachCopy; onBack: () => void; wallet: CasiloEscrow }) {
   const [state, setState] = useState<XiDachState>(() => newXiDachState())
+  useEffect(() => () => wallet.reset(), [wallet])
+  // Advance from the rendered state, outside a React updater: reducers may
+  // replay an updater in Strict Mode, but real Xu must move exactly once.
+  const advance = (actor: 'player' | 'dealer', action: XiDachAction): void => {
+    const applied = applyXiDach(state, actor, action)
+    if (!applied.ok) return
+    if (action.type === 'bet' && !wallet.beginHand(applied.state.handNumber, action.stake)) return
+    if (applied.state.result) {
+      const result = applied.state.result
+      wallet.settle(result.handNumber, result.outcome === 'player' ? result.stake * 2 : result.outcome === 'push' ? result.stake : 0)
+    }
+    setState(applied.state)
+  }
   const turn = xiDachTurn(state)
   const botTurn = turn === 'dealer' && state.phase !== 'matchOver'
-  const dealerCards = state.hands.dealer.length
 
   useEffect(() => {
     if (!botTurn) return
     const timer = setTimeout(() => {
-      setState((current) => {
-        if (xiDachTurn(current) !== 'dealer' || current.phase === 'matchOver') return current
-        // The bot receives only its own redacted view, never the player's cards or the shoe.
-        const view = xiDachView(current, 'dealer')
-        const choice = xiDachBotChoice(view)
-        if (!choice) return current
-        const action: XiDachAction = choice.type === 'bet'
-          ? { type: 'bet', stake: choice.stake, deck: shuffledXiDachDeck(randomXiDachSeed()) }
-          : choice
-        const applied = applyXiDach(current, 'dealer', action)
-        return applied.ok ? applied.state : current
-      })
+      if (xiDachTurn(state) !== 'dealer' || state.phase === 'matchOver') return
+      // The bot receives only its own redacted view, never the player's cards or the shoe.
+      const choice = xiDachBotChoice(xiDachView(state, 'dealer'))
+      if (!choice) return
+      const action: XiDachAction = choice.type === 'bet'
+        ? { type: 'bet', stake: choice.stake, deck: shuffledXiDachDeck(randomXiDachSeed()) }
+        : choice
+      advance('dealer', action)
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
-  }, [botTurn, state.handNumber, state.phase, dealerCards])
+  }, [botTurn, state, wallet])
 
   const play = (command: XiDachCommand) => {
     const action: XiDachAction = command.type === 'bet'
       ? { type: 'bet', stake: command.stake, deck: shuffledXiDachDeck(randomXiDachSeed()) }
       : command
-    setState((current) => {
-      const applied = applyXiDach(current, 'player', action)
-      return applied.ok ? applied.state : current
-    })
+    advance('player', action)
   }
   const view = xiDachView(state, 'player')
-  const restart = () => setState(newXiDachState())
+  const restart = () => { wallet.reset(); setState(newXiDachState()) }
 
   return (
     <>
@@ -200,6 +209,7 @@ function LocalTable({ copy, onBack }: { copy: XiDachCopy; onBack: () => void }) 
         view={view}
         onCommand={play}
         busyText={botTurn ? copy.dealerThinking : undefined}
+        wallet={wallet}
         footer={view.phase === 'matchOver' ? (
           <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
@@ -209,7 +219,7 @@ function LocalTable({ copy, onBack }: { copy: XiDachCopy; onBack: () => void }) 
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () => void; endpoint?: string }) {
+function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: XiDachCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow }) {
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -218,9 +228,34 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
   const [notice, setNotice] = useState('')
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
+  const previous = useRef<XiDachView | null>(null)
+  const pendingBet = useRef<{ view: XiDachView; amount: number } | null>(null)
+  useEffect(() => {
+    const next = seat?.view
+    if (!next) return
+    if (next.phase !== 'betting' || next.result) pendingBet.current = null
+    if (next.phase === 'betting' && previous.current && next.handNumber !== previous.current.handNumber) {
+      wallet.beginView(next.handNumber)
+    }
+    // The room auto-bets the minimum after a betting timeout. Its accepted
+    // snapshot is a wager too, including a natural that settles immediately.
+    // A dealer watching the other seat's bet never funds that opponent.
+    if (next.you === 'player' && next.phase !== 'betting' && next.stake > 0 && wallet.needsEntry(next.handNumber)) {
+      wallet.beginView(next.handNumber)
+      if (!wallet.reserve(next.stake, next)) {
+        setNotice(copy.walletError(next.stake))
+        return
+      }
+    }
+    if (next.result && next.result !== previous.current?.result) {
+      wallet.settle(next.handNumber, next.result.outcome === next.you ? next.result.stake * 2 : next.result.outcome === 'push' ? next.result.stake : 0)
+    }
+    previous.current = next
+  }, [seat, wallet, copy])
 
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
+    wallet.reset()
     connection.current?.leave()
     connection.current = null
   }, [])
@@ -232,6 +267,8 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
 
   const start = (request: CasiloRequest) => {
     connection.current?.leave()
+    previous.current = null
+    wallet.reset()
     setProblem('')
     setNotice('')
     setSeat(null)
@@ -244,7 +281,12 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
         setNotice('')
       },
       status: (next) => { setStatus(next) },
-      error: (failure) => { setNotice(errorText(failure)) },
+      error: (failure) => {
+        setNotice(errorText(failure))
+        const pending = pendingBet.current
+        if (pending) wallet.cancel(pending.view, pending.amount)
+        pendingBet.current = null
+      },
       closed: (failure) => {
         connection.current = null
         setStatus(null)
@@ -343,13 +385,28 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
       <XiDachBoard
         copy={copy}
         view={view}
-        onCommand={(command) => { connection.current?.act(command) }}
+        onCommand={(command) => {
+          if (command.type === 'bet') {
+            wallet.beginView(view.handNumber)
+            if (!wallet.reserve(command.stake, view)) {
+              setNotice(copy.walletError(command.stake))
+              return
+            }
+            pendingBet.current = { view, amount: command.stake }
+          }
+          if (!connection.current?.act(command)) {
+            if (command.type === 'bet') wallet.cancel(view, command.stake)
+            pendingBet.current = null
+            setNotice(copy.errors.connectionLost)
+          }
+        }}
         busyText={busyText}
+        wallet={wallet}
         commandsDisabled={reconnecting}
         footer={over ? (
           <>
             <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { connection.current?.rematch() }}>
+              onClick={() => { wallet.reset(); connection.current?.rematch() }}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
             <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
@@ -374,28 +431,31 @@ function ModeMenu({ copy, onLocal, onOnline }: { copy: XiDachCopy; onLocal: () =
   )
 }
 
-export type XiDachTableProps = {
+export type XiDachTableProps = CasiloWalletProps & {
   text: Copy
   onClose: () => void
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
 }
 
-export function XiDachTable({ text, onClose, endpoint }: XiDachTableProps) {
+export function XiDachTable({ text, onClose, endpoint, ...money }: XiDachTableProps) {
   const copy = text.casilo.xiDach
+  const wallet = useCasiloEscrow(money.wallet)
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
-
 
   return (
     <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
       className="casilo-sheet casilo-table-sheet">
       <div className="xd-body">
+        {money.wallet && (
+          <p className="casilo-wallet">{copy.wallet(wallet.available)}{wallet.committed > 0 ? ` · ${copy.inPlay(wallet.committed)}` : ''}</p>
+        )}
         <p className="casilo-kicker">{copy.kicker}</p>
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
+        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} />}
+        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} />}
       </div>
     </Sheet>
   )

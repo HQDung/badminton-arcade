@@ -1,5 +1,6 @@
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { CASILO_BET_STEPS } from './casiloBetSteps'
 import { applyXiDach, freshXiDachDeck, newXiDachState, xiDachView, type XiDachCard, type XiDachState } from './casiloXiDach'
 import { copyFor, type Copy } from './i18n'
 import { vi as viCopy } from './i18n.vi'
@@ -29,7 +30,7 @@ const fixture = (player: string, dealer: string, rest = ''): string => {
   if (rest) out.push(...rest.split(' ').filter(Boolean))
   return out.join(' ')
 }
-const bet = (top: string, stake = 10, state: XiDachState = newXiDachState()) => {
+const bet = (top: string, stake = 8, state: XiDachState = newXiDachState()) => {
   const result = applyXiDach(state, 'player', { type: 'bet', stake, deck: deckTop(top) })
   if (!result.ok) throw new Error(result.code)
   return result.state
@@ -63,7 +64,7 @@ describe('Xì dách table UI', () => {
       const copy = text.casilo.xiDach
       const betting = renderBoard(text, newXiDachState())
       expect(betting).toContain(copy.placeBet)
-      for (const stake of [5, 10, 20]) expect(betting).toContain(copy.stakeButton(stake))
+      for (const stake of CASILO_BET_STEPS) expect(betting).toContain(copy.stakeButton(stake))
       expect(betting).toContain(copy.yourTurn)
       // From the dealer's seat the same state waits for the player's stake.
       expect(renderBoard(text, newXiDachState(), 'dealer')).toContain(copy.waitBet)
@@ -83,7 +84,7 @@ describe('Xì dách table UI', () => {
       expect(html).not.toContain(copy.cardAria('9', copy.cardSuits[1]))
       expect(html).not.toContain(copy.cardAria('6', copy.cardSuits[3]))
       expect(html).toContain(copy.handTotal(17))
-      expect(html).toContain(copy.stakeLabel(10))
+      expect(html).toContain(copy.stakeLabel(8))
       expect(html).toContain(copy.handLabel(1))
       expect(html).toContain(copy.chips(100))
       // The rules help explains the chosen policy from the same constants.
@@ -125,10 +126,8 @@ describe('Xì dách table UI', () => {
     expect(html).toContain(copy.nextHand)
     expect(html).not.toContain(copy.hiddenCards(2))
 
-    let over: XiDachState = { ...newXiDachState(), chips: { player: 100, dealer: 12 } }
-    over = bet(fixture('AS KH', '10S 9H'), 10, over)
-    over = act(over, 'player', { type: 'stand' })
-    over = act(over, 'dealer', { type: 'stand' })
+    let over: XiDachState = { ...newXiDachState(), chips: { player: 100, dealer: 8 } }
+    over = bet(fixture('AS KH', '10S 9H'), 8, over)
     expect(over.phase).toBe('matchOver')
     const ended = renderBoard(text, over)
     expect(ended).toContain(copy.matchOver)

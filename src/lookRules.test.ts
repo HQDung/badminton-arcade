@@ -25,7 +25,7 @@ const characters = [
 ]
 const animals = [
   ...['baotuyet', 'canhcut', 'casau', 'cay', 'chuottui', 'cong', 'cuu', 'dadieu', 'denui', 'gaudo', 'gaunau', 'gautrang', 'gautruc', 'haicau', 'hama', 'heovoi', 'ho', 'honghac', 'hotrang', 'huou', 'khi', 'lacda', 'nai', 'okapi', 'rongdat', 'ruabien', 'ruadat', 'saola', 'sutu', 'tegiac', 'tete', 'trau', 'vang', 'voi', 'vooc'].map((name) => `safari/soft/${name}.glb`),
-  'club/soft/duck.glb', 'club/soft/vietnamese-dog.glb', 'fishing/soft/lagoon.glb.gz', 'fishing/soft/voyage.glb.gz',
+  'club/soft/duck.glb', 'club/soft/vietnamese-dog.glb', 'fishing/soft/lagoon.glb', 'fishing/soft/voyage.glb',
 ]
 const things = [
   ...['armchair', 'ball', 'balloon', 'barbell', 'cabinet', 'cannon', 'chair', 'chicken', 'crown', 'dartwheel', 'finery', 'hoop', 'jumpcloth', 'lock', 'card', 'deflector', 'crystal', 'wand', 'quoit', 'rabbit', 'dove', 'mirror', 'motorbike', 'pie', 'pillow', 'plate', 'plunger', 'seaband', 'pole', 'raven', 'rollball', 'rose', 'scarf', 'seesaw', 'shoe', 'spinner', 'stick', 'tophat', 'torch', 'trapeze', 'unicycle'].map((name) => `circus/soft/${name}.glb`),
@@ -34,7 +34,7 @@ const things = [
   ...['buggy', 'goods', 'jeep', 'volt'].map((name) => `safari/soft/${name}.glb`),
   ...['chomChom', 'chuoi', 'duaHau', 'gate', 'ot', 'sauRieng', 'sen'].map((name) => `door/soft/${name}.glb`),
   ...['banner-pink', 'banner-yellow', 'phone'].map((name) => `concert/soft/${name}.glb`),
-  'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb.gz', 'race/soft/kart-items.glb',
+  'concert/soft/stage.glb', 'court/people/soft/bruno-racket.glb', 'court/people/soft/kiki-racket.glb', 'festival/soft/crane.glb', 'fishing/soft/gear.glb', 'race/soft/kart-items.glb',
 ]
 // The share of sharp creases, in percent. Stacked blocks have 25 to 40, a smooth model under 3.
 const smooth = 3
@@ -101,7 +101,7 @@ describe('models follow the look (docs/LOOK.md, sections 3 and 5)', () => {
 describe('screens follow the look (docs/LOOK.md, section 8)', () => {
   it('puts no new frames round things', () => {
     const found = counts(notTests('.css'), /\bborder(?:-(?:top|left|right|bottom))?:\s*[0-9.]*[1-9][0-9.]*(?:px)? (?:solid|dashed|double|dotted)/g)
-    within(found, { 'arcadeHub.css': 3, 'characterStudio.css': 7, 'games/sunset-catch/ui/fishing.css': 64, 'hud.css': 7, 'style.css': 156 }, 'no boxes or borders; lay it straight on the scene and use the styles of hud.css')
+    within(found, { 'arcadeHub.css': 3, 'characterStudio.css': 7, 'games/sunset-catch/ui/fishing.css': 64, 'hud.css': 4, 'style.css': 145 }, 'no boxes or borders; lay it straight on the scene and use the styles of hud.css')
   })
 
   it('opens every popup through the one frameless Sheet', () => {
@@ -110,7 +110,7 @@ describe('screens follow the look (docs/LOOK.md, section 8)', () => {
 
   it('draws its icons, never types them', () => {
     const found = counts(notTests('.tsx'), /[\u2039\u203a\u2190-\u21ff\u25a0-\u27bf\u2b00-\u2bff\u{1f300}-\u{1faff}]/gu)
-    within(found, { 'ArcadeHub.tsx': 1, 'games/sunset-catch/ui/EndlessSheets.tsx': 2, 'games/sunset-catch/ui/FishingCommandDock.tsx': 4, 'games/sunset-catch/ui/FishingHud.tsx': 12, 'games/sunset-catch/ui/FishingJournal.tsx': 7, 'games/sunset-catch/ui/FishingMenu.tsx': 21, 'games/sunset-catch/ui/FishingResultCards.tsx': 9, 'games/sunset-catch/ui/FishingViews.tsx': 1, 'games/sunset-catch/ui/RodSheet.tsx': 8, 'games/sunset-catch/ui/SunsetCatch.tsx': 38, 'games/wheelchair-race/ui/RaceHud.tsx': 1 }, 'draw it as curves in icons.tsx or actionIcons.tsx')
+    within(found, { 'ArcadeHub.tsx': 1, 'games/sunset-catch/ui/EndlessSheets.tsx': 2, 'games/sunset-catch/ui/FishingCommandDock.tsx': 4, 'games/sunset-catch/ui/FishingHud.tsx': 12, 'games/sunset-catch/ui/FishingJournal.tsx': 7, 'games/sunset-catch/ui/FishingMenu.tsx': 21, 'games/sunset-catch/ui/FishingResultCards.tsx': 9, 'games/sunset-catch/ui/FishingViews.tsx': 1, 'games/sunset-catch/ui/RodSheet.tsx': 8, 'games/sunset-catch/ui/SunsetCatch.tsx': 38 }, 'draw it as curves in icons.tsx or actionIcons.tsx')
   })
 
   it('takes its words from i18n, in both languages', () => {
