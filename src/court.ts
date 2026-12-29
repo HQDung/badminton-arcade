@@ -372,12 +372,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     needsRender = true
   }
   const forced = Number(query.get('quality')), sharp = sharpSteps(forced >= 1 ? 1 : window.devicePixelRatio)
+  const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  // On mobile/touch devices, start at 1.4x (or 1x) instead of 2x render pixels so Frame 1 stays responsive.
+  const startSharp = coarsePointer ? Math.min(1, sharp.length - 1) : sharp.length - 1
   function setSharp(step: number) {
     engine.setHardwareScalingLevel(1 / sharp[step])
     needsRender = true
   }
-  setSharp(sharp.length - 1)
-  const governor = makeGovernor(setQuality, sharp.length - 1, setSharp)
+  setSharp(startSharp)
+  const governor = makeGovernor(setQuality, startSharp, setSharp)
   lobby.setEffects(shaderFx(0))
   if (forced >= 1 && forced <= 3) {
     for (let level = 1; level <= forced; level++) setQuality(level)

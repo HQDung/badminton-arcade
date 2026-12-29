@@ -1,8 +1,31 @@
 // Pure Wheelchair Race modes, Festival Cup standings, pace-class unlocks,
 // Time Trial local ghost, Daily Challenge, and Chair Parts Shop.
 // No Babylon or DOM imports.
-import type { PaceClass } from '../gameplay/raceRules'
-import { parseBestTime, serializeBestTime, type GrandPrixBest } from '../track/grandPrix'
+import { BASE_RACE_SPEED, PACE_CLASS_MULTIPLIERS, type PaceClass } from '../gameplay/raceRules'
+import { parseBestTime, serializeBestTime, trackLength, type GrandPrixBest } from '../track/grandPrix'
+import { trackPathFor, type RaceTrackId } from '../track/tracks'
+
+export type RaceMedal = 'gold' | 'silver' | 'bronze'
+
+export function medalTargets(paceClass: PaceClass, trackId: RaceTrackId = 'city', laps = 1): { gold: number; silver: number; bronze: number } {
+  const dist = trackLength(trackPathFor(trackId)) * Math.max(1, laps)
+  const cruise = BASE_RACE_SPEED * PACE_CLASS_MULTIPLIERS[paceClass]
+  const base = dist / cruise
+  return {
+    gold: Math.round(base * 0.84 * 10) / 10,
+    silver: Math.round(base * 0.94 * 10) / 10,
+    bronze: Math.round(base * 1.08 * 10) / 10,
+  }
+}
+
+export function medalForTime(seconds: number, paceClass: PaceClass, trackId: RaceTrackId = 'city', laps = 1): RaceMedal | null {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null
+  const targets = medalTargets(paceClass, trackId, laps)
+  if (seconds <= targets.gold) return 'gold'
+  if (seconds <= targets.silver) return 'silver'
+  if (seconds <= targets.bronze) return 'bronze'
+  return null
+}
 
 export type RaceMode = 'quick' | 'cup' | 'timeTrial'
 export type CupRaceVariant = 'dawn' | 'lanternNight' | 'seaBreeze'
@@ -10,15 +33,16 @@ export type CupRaceVariant = 'dawn' | 'lanternNight' | 'seaBreeze'
 export type CupRaceConfig = {
   index: 0 | 1 | 2
   variant: CupRaceVariant
+  trackId?: RaceTrackId
   laps: number
   nightLighting: boolean
   extraLanterns: boolean
 }
 
 export const FESTIVAL_CUP_RACES: readonly CupRaceConfig[] = [
-  { index: 0, variant: 'dawn', laps: 1, nightLighting: false, extraLanterns: false },
-  { index: 1, variant: 'lanternNight', laps: 1, nightLighting: true, extraLanterns: true },
-  { index: 2, variant: 'seaBreeze', laps: 2, nightLighting: false, extraLanterns: false },
+  { index: 0, variant: 'dawn', trackId: 'city', laps: 1, nightLighting: false, extraLanterns: false },
+  { index: 1, variant: 'lanternNight', trackId: 'skySerpent', laps: 1, nightLighting: true, extraLanterns: true },
+  { index: 2, variant: 'seaBreeze', trackId: 'city', laps: 2, nightLighting: false, extraLanterns: false },
 ]
 
 export const CUP_POINTS = [10, 8, 6, 4, 3, 2] as const
@@ -134,6 +158,7 @@ export function recordCupWin(progress: RaceProgress, pace: PaceClass): { progres
 
 export type RacePrefs = {
   paceClass: PaceClass
+  trackId?: RaceTrackId
   classicEdge: boolean
   steadyHands: boolean
   showGhost: boolean
@@ -152,12 +177,14 @@ export function parseRacePrefs(raw: string | null | undefined): RacePrefs {
       data.paceClass === 'stroll' || data.paceClass === 'brisk' || data.paceClass === 'express'
         ? data.paceClass
         : 'brisk'
-    return {
+    const prefs: RacePrefs = {
       paceClass,
       classicEdge: data.classicEdge === true,
       steadyHands: data.steadyHands === true,
       showGhost: data.showGhost !== false,
     }
+    if (data.trackId === 'skySerpent') prefs.trackId = 'skySerpent'
+    return prefs
   } catch {
     return defaultRacePrefs()
   }
@@ -254,12 +281,14 @@ export type SectorSplitComparison = {
 export function raceConfigKey(cfg: {
   mode: RaceMode
   variant: CupRaceVariant
+  trackId?: RaceTrackId
   laps: number
   paceClass: PaceClass
   classicEdge: boolean
   steadyHands: boolean
 }): string {
-  return `${cfg.mode}:${cfg.variant}:${cfg.laps}:${cfg.paceClass}:${cfg.classicEdge ? 1 : 0}:${cfg.steadyHands ? 1 : 0}`
+  const base = `${cfg.mode}:${cfg.variant}:${cfg.laps}:${cfg.paceClass}:${cfg.classicEdge ? 1 : 0}:${cfg.steadyHands ? 1 : 0}`
+  return cfg.trackId && cfg.trackId !== 'city' ? `${base}:${cfg.trackId}` : base
 }
 
 export function compareSectorSplits(

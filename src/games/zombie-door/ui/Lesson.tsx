@@ -7,7 +7,7 @@ import type { GuardView } from '../app/houseGuard'
 type Line = keyof Copy['house']['demo']['steps']
 /** The one button that is lit, by selector, and one that still works in the dark. Without `lit` the step is about something out
  *  there, which has a lamp of its own (rendering/lessonLight.ts); `read` is only looked at. */
-export type Scene = { line: Line; lit?: string; also?: string; read?: boolean }
+export type Scene = { line: Line; lit?: string; also?: string; read?: boolean; /** Nothing to do but look on. */ watch?: boolean }
 
 const take = '[data-open="friends"]', main = '#house-act', stick = '.virtual-joystick'
 
@@ -19,7 +19,8 @@ export function sceneOf(view: GuardView, page: number): Scene {
   if (view.demo === 5) return pagesOf(view)[page] ?? pagesOf(view)[0]
   // Up to it first, then the racket; both go on working, for it may be shoved out of reach.
   if (view.demo === 6) return view.spot ? { line: 'swing', lit: main, also: stick } : { line: 'near', lit: stick, also: main }
-  return { line: 'crowd' }
+  // Only watched; the lamps at the top count those that get through.
+  return { line: view.lamps >= 3 ? 'crowd' : view.lamps === 2 ? 'one' : 'two', lit: '.house-lamps', watch: true }
 }
 export const pagesOf = (view: GuardView): Scene[] => [
   { line: 'light', lit: '.house-purse', read: true },
@@ -34,8 +35,8 @@ const pill = (x: number, y: number, w: number, h: number) => {
 /** Beside a button, for its glow. */
 const room = 13
 
-export function Lesson({ view, text, onNext, onSkip }: { view: GuardView; text: Copy; onNext: () => void; onSkip: () => void }) {
-  const copy = text.house.demo, [page, setPage] = useState(0), scene = sceneOf(view, page), { line, lit, also, read } = scene
+export function Lesson({ view, text, desktop, onNext, onSkip }: { view: GuardView; text: Copy; desktop: boolean; onNext: () => void; onSkip: () => void }) {
+  const copy = text.house.demo, [page, setPage] = useState(0), scene = sceneOf(view, page), { line, lit, also, read, watch } = scene
   const dark = useRef<SVGSVGElement>(null), hole = useRef<SVGPathElement>(null), says = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null)
   useEffect(() => { if (view.demo !== 5) setPage(0) }, [view.demo])
   useEffect(() => {
@@ -73,14 +74,14 @@ export function Lesson({ view, text, onNext, onSkip }: { view: GuardView; text: 
   return (
     <>
       {/* Even-odd: the light is no part of the shape, so a finger goes through it and through nothing else. */}
-      <svg ref={dark} className="house-dark" data-read={read || undefined} data-out={!lit || lit === stick || undefined} aria-hidden="true"><path ref={hole} fillRule="evenodd" /></svg>
+      <svg ref={dark} className="house-dark" data-read={read || undefined} data-watch={watch || undefined} data-out={!lit || lit === stick || undefined} aria-hidden="true"><path ref={hole} fillRule="evenodd" /></svg>
       <div ref={row} className="house-lesson-top">
         <small>{copy.name} {view.demo}/7</small>
         <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l9-7zM13 5v14l9-7z" /></svg></button>
       </div>
-      <div key={line} ref={says} className="house-say house-lesson" role="status">
-        {copy.steps[line]}
-        {read && <button type="button" className="house-start" data-next onClick={goOn}>{copy.next}</button>}
+      <div key={view.shut && !watch ? 'shut' : line} ref={says} className="house-say house-lesson" role="status">
+        {view.shut && !watch ? copy.shut : copy.steps[line]}
+        {read && <button type="button" className="house-start" data-next onClick={goOn}>{copy.next}{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}</button>}
       </div>
     </>
   )

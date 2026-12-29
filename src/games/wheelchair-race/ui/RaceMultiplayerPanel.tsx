@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CloseIcon } from '../../../icons'
+import { RaceItemIcon } from '../../../actionIcons'
+import { GtaRaceRadar } from '../../../GtaRadar'
+import { CheckIcon, CloseIcon, WindIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import { encodeAppearance, type Appearance } from '../../../characterAppearance'
 import { playerNameKey, profileName } from '../../../cloudSave/schema'
@@ -7,12 +9,13 @@ import { readMeta, synchronize } from '../../../cloudSave/client'
 import type { RaceParkLobby } from '../../../ParkSession'
 import type { Copy } from '../../../i18n'
 import { computeKiteSegment, kiteSpeedCue, type GlideSpeedCue } from '../gameplay/raceKite'
-import { trackLength } from '../track/grandPrix'
+import { formatRaceClock, trackLength } from '../track/grandPrix'
+import { RACE_TRACK_IDS, trackPathFor, type RaceTrackId } from '../track/tracks'
 import { raceTickMs } from '../gameplay/raceSimulation'
 import { RaceRoomClient, type RaceRoomState } from '../gameplay/raceRoomClient'
-import type { OnlineRaceRound } from '../gameplay/onlineRaceRound'
-import type { PaceClass } from '../gameplay/raceRules'
-import { raceRoomCapacity, type RaceRoomError } from '../gameplay/raceRoomProtocol'
+import { raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
+import { XU_SPEED_CAP, type PaceClass, type RaceItemId } from '../gameplay/raceRules'
+import { RACE_EMOTES, raceRoomCapacity, type RaceRoomError } from '../gameplay/raceRoomProtocol'
 
 export type RaceInvite = { code: string; ticket: string }
 
@@ -27,9 +30,13 @@ type Props = {
 }
 
 const paces: PaceClass[] = ['stroll', 'brisk', 'express']
+const lapOptions = [1, 2, 3] as const
+const xuArc = 2 * Math.PI * 46 * 0.75
 
-const kiteSegment = computeKiteSegment()
-const length = trackLength()
+const cityKiteSegment = computeKiteSegment(trackPathFor('city'))
+const skyKiteSegment = computeKiteSegment(trackPathFor('skySerpent'))
+const cityLength = trackLength(trackPathFor('city'))
+const skyLength = trackLength(trackPathFor('skySerpent'))
 
 function racerIdentity(appearance?: Appearance) {
   return {
@@ -53,12 +60,13 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
   const [roomCode, setRoomCode] = useState('')
   const [mySeat, setMySeat] = useState('')
   const [state, setState] = useState<RaceRoomState>()
-  const [heldItem, setHeldItem] = useState<{ name: keyof Copy['race']['items']; usable: boolean; charges: number }>()
+  const [heldItem, setHeldItem] = useState<{ name: RaceItemId; usable: boolean; charges: number }>()
   const [rank, setRank] = useState(0)
   const [glideCue, setGlideCue] = useState<GlideSpeedCue>('none')
   const [lap, setLap] = useState(1)
   const [connecting, setConnecting] = useState(true)
   const [error, setError] = useState<RaceRoomError>()
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     let disposed = false
@@ -100,9 +108,12 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
             setState(next)
             onRoundRef.current(live)
           }
-          const pace = next.seats.find(item => item.id === seat)?.pace
+          const activeTrack: RaceTrackId = next.trackId ?? 'city'
+          const activeLen = activeTrack === 'skySerpent' ? skyLength : cityLength
+          const activeKite = activeTrack === 'skySerpent' ? skyKiteSegment : cityKiteSegment
+          const pace = next.pace ?? next.seats.find(item => item.id === seat)?.pace
           setGlideCue(player.total < 0 || player.finishTick !== null || player.kite
-            ? 'none' : kiteSpeedCue(player.total % length, player.speed, pace ?? 'brisk', kiteSegment))
+            ? 'none' : kiteSpeedCue(player.total % activeLen, player.speed, pace ?? 'brisk', activeKite))
           setRank(next.order.indexOf(seat) + 1)
           setLap(Math.max(1, player.lap + Number(player.finishTick === null)))
         } else {
@@ -147,13 +158,39 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
     }
   }, [initialInvite])
 
-  function enter(create: boolean) {
+  function enter(mode: 'create' | 'join' | 'quick') {
     if (!token || connecting) return
     setError(undefined)
     setConnecting(true)
     const identity = racerIdentity(appearance)
-    clientRef.current?.connect(create ? { type: 'race_create', token, ...identity }
-      : { type: 'race_join', token, code: codeInput.trim(), ticket: initialInvite?.code === codeInput ? initialInvite.ticket : undefined, ...identity })
+    clientRef.current?.connect(
+      mode === 'quick' ? { type: 'race_quick_match', token, ...identity }
+        : mode === 'create' ? { type: 'race_create', token, ...identity }
+          : { type: 'race_join', token, code: codeInput.trim(), ticket: initialInvite?.code === codeInput ? initialInvite.ticket : undefined, ...identity },
+    )
+  }
+
+  useEffect(() => {
+    if (state?.phase !== 'countdown') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return
+      if (event.code === 'Space' || event.code === 'ArrowUp' || event.code === 'KeyW') {
+        clientRef.current?.pushOff()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [state?.phase])
+
+  function copyRoomCode() {
+    if (!roomCode) return
+    const nav = navigator as Navigator | undefined
+    if (nav?.clipboard?.writeText) {
+      void nav.clipboard.writeText(roomCode).then(() => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1800)
+      }).catch(() => {})
+    }
   }
 
   const event = parkLobby?.event
@@ -162,70 +199,192 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
       || event?.kind === 'withdrawn' || event?.kind === 'failed' || event?.kind === 'busy'
       ? text.parkOnline.events[event.kind] : undefined
   const me = state?.seats.find(seat => seat.id === mySeat)
+  const isHost = Boolean(state?.seats.length && state.seats[0].id === mySeat)
+  const activeTrack: RaceTrackId = state?.trackId ?? 'city'
+  const activeLaps = state?.laps ?? 1
+  const activePace: PaceClass = state?.pace ?? me?.pace ?? 'brisk'
+  const activeLength = activeTrack === 'skySerpent' ? skyLength : cityLength
   const leave = <button type="button" className="mode-secondary" onClick={onClose}>{copy.leave}</button>
   if (state?.phase === 'running') {
-    return <div className="race-hud online-race-hud">
-      <div className="race-hudbar">
-        <strong>{copy.position(rank, state.cars.length)}</strong>
-        <span>{text.race.lap(lap)}</span>
-        {connecting && <span role="status">{text.parkOnline.presence.connecting}</span>}
-        {heldItem && <button type="button" className="mode-secondary online-race-item" disabled={!heldItem.usable || connecting}
-          onClick={() => round.current?.useItem()}>{text.race.items[heldItem.name]} ×{heldItem.charges}</button>}
-        <button type="button" className="race-quit gta-sq-btn" aria-label={copy.leave} onClick={onClose}>
-          <CloseIcon />
-        </button>
+    const order = raceRenderOrder(state, mySeat)
+    const radarProgress = order.map(index => Math.max(0, state.cars[index]?.total ?? 0) / (activeLength * activeLaps))
+    const liveClock = formatRaceClock((state.tick * raceTickMs) / 1000)
+    const myCar = state.cars.find(car => car.id === mySeat)
+    const xuPips = myCar?.xuCount === undefined ? undefined : Math.min(XU_SPEED_CAP, Math.max(0, myCar.xuCount))
+    return (
+      <div className="race-hud gta-race-hud online-race-hud" role="status" aria-label={copy.position(rank, state.cars.length)}>
+        <div className="gta-race-tl">
+          <GtaRaceRadar
+            progress={radarProgress}
+            laps={activeLaps}
+            total={state.cars.length}
+            playerColor="#cbe86b"
+            text={text}
+            trackId={activeTrack}
+          />
+          <button type="button" className="race-quit gta-sq-btn" aria-label={copy.leave} title={copy.leave} onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </div>
+
+        <div className="gta-race-telem">
+          <div className="gta-race-pos" aria-hidden="true">
+            <strong style={{ color: '#cbe86b' }}>{rank}</strong>
+            <span>/{state.cars.length}</span>
+          </div>
+          <div className="gta-race-clock">
+            <span className="gta-race-lap">{text.race.lap(lap, activeLaps)}</span>
+            <span className="gta-race-time">{liveClock}</span>
+          </div>
+          {connecting && <span className="race-pill" data-kind="connecting" role="status">{text.parkOnline.presence.connecting}</span>}
+        </div>
+
+        {(glideCue !== 'none' || myCar?.drafting) && (
+          <div className="race-pills gta-race-pills">
+            {glideCue !== 'none' && (
+              <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
+                {glideCue === 'ready' ? text.race.glideReady : text.race.glideLow}
+              </span>
+            )}
+            {myCar?.drafting && (
+              <span className="race-pill race-draft-cue" data-kind="draft"><WindIcon />{text.race.drafting}</span>
+            )}
+          </div>
+        )}
+
+        <div className="gta-race-br">
+          {myCar?.boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
+          <div className="gta-race-item-row">
+            <button
+              type="button"
+              className="race-item-slot gta-race-item online-race-item"
+              data-ready={Boolean(heldItem && heldItem.usable && !connecting)}
+              onClick={() => round.current?.useItem()}
+              disabled={!heldItem || !heldItem.usable || connecting}
+              aria-label={heldItem ? text.race.items[heldItem.name] : text.race.useItem}
+              title={heldItem ? text.race.items[heldItem.name] : text.race.useItem}
+            >
+              <span className="race-item-arrival" aria-hidden="true">
+                <span className="race-item-icon"><RaceItemIcon item={heldItem?.name ?? null} /></span>
+              </span>
+              {heldItem && <span className="race-item-count">×{heldItem.charges}</span>}
+            </button>
+          </div>
+          {xuPips !== undefined && (
+            <div className="gta-race-xu" role="img" aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
+              <div className="gta-race-xu-ring" aria-hidden="true">
+                <svg viewBox="0 0 100 100">
+                  <g fill="none" strokeWidth="6" transform="rotate(135 50 50)">
+                    <circle cx="50" cy="50" r="46" stroke="#ffc53d55" strokeDasharray={`${xuArc} 999`} />
+                    <circle className="gta-race-xu-fill" cx="50" cy="50" r="46" strokeDasharray={`${xuArc * xuPips / XU_SPEED_CAP} 999`} />
+                  </g>
+                </svg>
+                <strong>{xuPips}/{XU_SPEED_CAP}</strong>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-      {glideCue !== 'none' && <div className="race-pills gta-race-pills">
-        <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
-          {glideCue === 'ready' ? text.race.glideReady : text.race.glideLow}
-        </span>
-      </div>}
-    </div>
+    )
   }
 
+  const sheetFooter = roomCode && state?.phase === 'finished' ? (
+    <>
+      <button type="button" className="primary" disabled={connecting} onClick={() => clientRef.current?.rematch()}>{text.race.playAgain}</button>
+      {leave}
+    </>
+  ) : roomCode && state && (state.phase === 'lobby' || state.phase === 'countdown') ? (
+    <>
+      <button type="button" className="primary" disabled={!me || state.phase !== 'lobby' || connecting || !!state.reservedSeats}
+        onClick={() => clientRef.current?.setReady(!me?.ready)}>{me?.ready ? copy.unready : copy.ready}</button>
+      {leave}
+    </>
+  ) : undefined
+
   return <Sheet onClose={onClose} closeLabel={copy.leave} title={roomCode ? copy.room(roomCode) : copy.title}
-    className="race-entry-sheet" footer={roomCode ? <div className="room-tabs">{leave}</div> : undefined}>
-    {error && <p role="alert">{copy.errors[error]}</p>}
+    className="race-entry-sheet race-online-sheet" footer={sheetFooter}>
+    {error && <p className="room-alert" role="alert">{copy.errors[error]}</p>}
     {connecting && <p role="status">{text.parkOnline.presence.connecting}</p>}
     {!roomCode && <div className="room-live">
-      <button type="button" className="primary" disabled={!token || connecting} onClick={() => enter(true)}>{copy.create}</button>
-      <label>{copy.code}
-        <input autoComplete="off" maxLength={6} value={codeInput}
+      <button type="button" className="primary" disabled={!token || connecting} onClick={() => enter('quick')}>{copy.quickMatch}</button>
+      <button type="button" className="mode-secondary" disabled={!token || connecting} onClick={() => enter('create')}>{copy.create}</button>
+      <label className="room-field">{copy.code}
+        <input className="room-code-input" autoComplete="off" maxLength={6} placeholder={copy.codePlaceholder} value={codeInput}
           onChange={event => setCodeInput(event.target.value.toUpperCase())} />
       </label>
       <button type="button" className="mode-secondary" disabled={!token || connecting || !/^[A-Z0-9]{6}$/.test(codeInput)}
-        onClick={() => enter(false)}>{copy.join}</button>
+        onClick={() => enter('join')}>{copy.join}</button>
     </div>}
     {roomCode && state?.phase === 'finished' && <>
       <h3>{copy.results}</h3>
-      {!!state.result?.rewards[mySeat] && <p>{copy.reward(state.result.rewards[mySeat])}</p>}
-      <ol>
+      {!!state.result?.rewards[mySeat] && <p className="race-result-best">{copy.reward(state.result.rewards[mySeat])}</p>}
+      <ol className="race-online-list">
         {state.order.map(id => {
           const car = state.cars.find(item => item.id === id)
-          return <li key={id}>{id === mySeat ? copy.you : state.seats.find(item => item.id === id)?.name ?? (car?.bot ? copy.bot : copy.seat(state.seats.findIndex(item => item.id === id) + 1))}</li>
+          const seat = state.seats.find(item => item.id === id)
+          const label = id === mySeat ? copy.you : seat?.name ?? (car?.bot ? copy.bot : copy.seat(state.seats.findIndex(item => item.id === id) + 1))
+          const finishTime = car?.finishTick ? formatRaceClock((car.finishTick * raceTickMs) / 1000) : '—'
+          return <li key={id} data-me={id === mySeat || undefined}>
+            <span>{label}</span>
+            {seat?.emote && <em className="race-online-emote-tag">{copy.emotes[seat.emote]}</em>}
+            <small>{finishTime}</small>
+          </li>
         })}
       </ol>
-      <button type="button" className="primary" disabled={connecting} onClick={() => clientRef.current?.rematch()}>{text.race.playAgain}</button>
+      <div className="race-online-emotes" role="group" aria-label={copy.emotesAria}>
+        {RACE_EMOTES.map(emote => (
+          <button key={emote} type="button" onClick={() => clientRef.current?.sendEmote(emote)}>{copy.emotes[emote]}</button>
+        ))}
+      </div>
     </>}
     {roomCode && state && (state.phase === 'lobby' || state.phase === 'countdown') && <>
+      <div className="room-code-box">
+        <span className="room-code-label">{copy.code}</span>
+        <div className="race-online-code-row">
+          <strong className="room-code-value">{roomCode}</strong>
+          <button type="button" className="race-online-copy" onClick={copyRoomCode}>
+            {copied ? <><CheckIcon />{copy.copied}</> : copy.copyCode}
+          </button>
+        </div>
+      </div>
       <p role="status">{state.phase === 'countdown' ? copy.starts(Math.ceil(state.countdownMs / 1000)) : copy.players(state.seats.length, raceRoomCapacity)}</p>
-      {!!state.reservedSeats && <p role="status">{copy.waitingForInvite}</p>}
-      <ol>
-        {state.seats.map((seat, index) => <li key={seat.id}>
-          {seat.id === mySeat ? copy.you : seat.name ?? copy.seat(index + 1)} · {text.race.paces[seat.pace]} · {seat.connected ? seat.ready ? copy.ready : copy.waiting : copy.disconnected}
+      {state.phase === 'countdown' && (
+        <button type="button" className="primary" onClick={() => clientRef.current?.pushOff()}>{copy.pushOffNow}</button>
+      )}
+      {!!state.reservedSeats && <p className="room-alert" role="status">{copy.waitingForInvite}</p>}
+      <ol className="race-online-list">
+        {state.seats.map((seat, index) => <li key={seat.id} data-me={seat.id === mySeat || undefined}>
+          <span>{seat.id === mySeat ? copy.you : seat.name ?? copy.seat(index + 1)}</span>
+          {seat.emote && <em className="race-online-emote-tag">{copy.emotes[seat.emote]}</em>}
+          <small>{text.race.paces[seat.pace]}</small>
+          <b data-ready={seat.connected && seat.ready}>{seat.connected ? seat.ready ? copy.ready : copy.waiting : copy.disconnected}</b>
         </li>)}
       </ol>
-      <div className="room-tabs">
-        {paces.map(pace => <button key={pace} type="button" aria-pressed={me?.pace === pace}
-          disabled={state.phase !== 'lobby'} onClick={() => clientRef.current?.selectCar(pace)}>{text.race.paces[pace]}</button>)}
+      {state.phase === 'lobby' && (
+        <div className="race-online-emotes" role="group" aria-label={copy.emotesAria}>
+          {RACE_EMOTES.map(emote => (
+            <button key={emote} type="button" onClick={() => clientRef.current?.sendEmote(emote)}>{copy.emotes[emote]}</button>
+          ))}
+        </div>
+      )}
+      <div className="room-tabs" role="group" aria-label={text.race.trackLabel}>
+        {RACE_TRACK_IDS.map(trackId => <button key={trackId} type="button" aria-pressed={activeTrack === trackId}
+          disabled={state.phase !== 'lobby' || !isHost} onClick={() => clientRef.current?.setConfig({ trackId })}>{text.race.tracks[trackId]}</button>)}
       </div>
-      {parkLobby && state.phase === 'lobby' && state.seats.length + (state.reservedSeats ?? 0) < raceRoomCapacity && !connecting && <div>
+      <div className="room-tabs" role="group" aria-label={copy.lapsLabel}>
+        {lapOptions.map(count => <button key={count} type="button" aria-pressed={activeLaps === count}
+          disabled={state.phase !== 'lobby' || !isHost} onClick={() => clientRef.current?.setConfig({ laps: count })}>{copy.laps(count)}</button>)}
+      </div>
+      <div className="room-tabs" role="group" aria-label={text.race.paceLabel}>
+        {paces.map(pace => <button key={pace} type="button" aria-pressed={activePace === pace}
+          disabled={state.phase !== 'lobby' || !isHost} onClick={() => clientRef.current?.setConfig({ pace })}>{text.race.paces[pace]}</button>)}
+      </div>
+      {!isHost && <small className="race-entry-note">{copy.hostOnly}</small>}
+      {parkLobby && state.phase === 'lobby' && state.seats.length + (state.reservedSeats ?? 0) < raceRoomCapacity && !connecting && <div className="race-online-invites">
         {parkLobby.friends.map(friend => <button type="button" key={friend.playerId} className="mode-secondary"
           onClick={() => parkLobby.invite(friend.playerId, roomCode)}>{copy.inviteFriend(friend.name)}</button>)}
         {inviteStatus && <p role="status">{inviteStatus}</p>}
       </div>}
-      <button type="button" className="primary" disabled={!me || state.phase !== 'lobby' || connecting || !!state.reservedSeats}
-        onClick={() => clientRef.current?.setReady(!me?.ready)}>{me?.ready ? copy.unready : copy.ready}</button>
     </>}
   </Sheet>
 }

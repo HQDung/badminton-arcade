@@ -23,6 +23,7 @@ import {
   type RadarPose,
 } from './gtaMap'
 import type { Copy } from './i18n'
+import { trackPathFor, type RaceTrackId } from './games/wheelchair-race/track/tracks'
 import { RACER_PROFILES } from './games/wheelchair-race'
 import type { HouseStore } from './games/zombie-door'
 import type { Point } from './walkmap'
@@ -148,10 +149,10 @@ export function GtaCityRadar({
         const moved = Math.hypot(next.x - prev.x, next.z - prev.z)
         const turnedBody = angleDiffDeg(next.yaw, prev.yaw)
         const turnedCam = angleDiffDeg(next.cameraYaw, prev.cameraYaw)
-        if (moved < 0.15 && turnedBody < 3 && turnedCam < 2) return prev
+        if (moved < 0.2 && turnedBody < 3.5 && turnedCam < 2.5) return prev
         return { x: next.x, z: next.z, yaw: next.yaw, cameraYaw: next.cameraYaw }
       })
-    }, 120)
+    }, 160)
     return () => window.clearInterval(id)
   }, [getPose])
 
@@ -167,10 +168,18 @@ export function GtaCityRadar({
   const isTripRoute = !over && gpsTarget !== null
 
   const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
+  const qx = Math.round(pose.x * 2)
+  const qz = Math.round(pose.z * 2)
+  const gx = routeGoal ? routeGoal.x : Number.NaN
+  const gz = routeGoal ? routeGoal.z : Number.NaN
+  const cachedRoute = useMemo(() => {
+    if (!routeGoal || over) return null
+    return resolveCityGpsRoute({ x: qx * 0.5, z: qz * 0.5 }, routeGoal)
+  }, [qx, qz, gx, gz, over])
   const gpsPath = routeGoal
     ? liveTripWaypoints && liveTripWaypoints.length > 0
       ? [pose, ...liveTripWaypoints]
-      : over ? [] : resolveCityGpsRoute(pose, routeGoal)
+      : cachedRoute
     : null
   const gpsPoints = gpsPath
     ? gpsPath.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')
@@ -357,17 +366,20 @@ export function GtaRaceRadar({
   total,
   playerColor,
   text,
+  trackId = 'city',
 }: {
   progress: readonly number[]
   laps: number
   total: number
   playerColor: string
   text: Copy
+  trackId?: RaceTrackId
 }) {
-  const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE), [])
+  const track = useMemo(() => projectGrandPrixTrack(TRACK_SIZE, TRACK_SIZE, trackId), [trackId])
+  const path = useMemo(() => trackPathFor(trackId), [trackId])
   const playerProgress = progress[0] ?? 0
-  const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
-  const ahead = projectNextRaceTurn(playerProgress, TRACK_SIZE, TRACK_SIZE, laps)
+  const playerPose = projectRacerProgress(playerProgress, TRACK_SIZE, TRACK_SIZE, laps, trackId)
+  const ahead = projectNextRaceTurn(playerProgress, TRACK_SIZE, TRACK_SIZE, laps, path)
 
   return (
     <svg viewBox={`0 0 ${RADAR_W} ${RADAR_H}`} className="race-track-ribbon" role="img" aria-label={text.gta.trackRadarAria}>
@@ -379,7 +391,7 @@ export function GtaRaceRadar({
         </g>
         {progress.slice(1, total).map((p, idx) => {
           const i = idx + 1
-          const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps)
+          const rp = projectRacerProgress(p, TRACK_SIZE, TRACK_SIZE, laps, trackId)
           return (
             <circle
               key={i}
