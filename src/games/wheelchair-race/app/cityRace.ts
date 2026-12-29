@@ -1357,8 +1357,6 @@ export function createCityRace(host: CityRaceHost) {
     const orangeMat = paint('zone orange', '#F79C18', 0.48)
     orangeMat.backFaceCulling = false
     const deckMat = paint('zone bridge deck', '#1E293B', 0.15)
-    const cueMat = paint('helix turn cue', '#FF9F2E', 0.85)
-    cueMat.backFaceCulling = false
 
     // 1) Neon Highway double-deck bridge outside the -Z curve (12.5m from centerline, s90..150m)
     // so both the bridge structure and market link sit inside portrait 375×844 view before the curve.
@@ -1461,24 +1459,8 @@ export function createCityRace(host: CityRaceHost) {
       placeDragonAlong(292, 0)
     }
 
-    // 4) Helix turn cues 12..16m ahead via turnDelta on outer edge, strictly ending before s360 (never in loop).
-    for (let s = 232; s <= 344; s += 16) {
-      const p = pointAt(s)
-      const dYaw = turnDelta(p.yaw, pointAt(s + 14).yaw)
-      if (Math.abs(dYaw) < 0.45) continue
-      const side = dYaw > 0 ? 1 : -1
-      const perpX = Math.cos(p.yaw)
-      const perpZ = -Math.sin(p.yaw)
-      const chev = CreateCylinder(`helix turn cue ${s}`, { diameterTop: 0, diameterBottom: 0.92, height: 1.2, tessellation: 3 }, scene)
-      chev.parent = zonePropsRoot
-      chev.position.set(p.x + perpX * (side * (streetHalfWidth + 0.65)), p.y + 0.95, p.z + perpZ * (side * (streetHalfWidth + 0.65)))
-      chev.rotation.set(Math.PI / 2 - pitchAt(s), p.yaw, 0)
-      chev.scaling.set(1, 1, 0.16)
-      chev.material = cueMat
-      chev.isPickable = false
-    }
-
-    // 4b) Abyss shortcut lead-in cues at 16m and 6m before gpShortcut.startS (double chevron + hollow/solid boost badge).
+    // 4) Abyss shortcut boost badge rings at 16m and 6m before gpShortcut.startS.
+    // Boost pads are the only road arrows; the orange shortcut cones are gone.
     const scHollowMat = paint('shortcut boost hollow', '#7cf2ff', 0.55)
     scHollowMat.alpha = 0.35
     scHollowMat.wireframe = true
@@ -1490,15 +1472,6 @@ export function createCityRace(host: CityRaceHost) {
       const perpX = Math.cos(p.yaw)
       const perpZ = -Math.sin(p.yaw)
       const latCue = gpShortcut.minLat + 0.35
-      for (const off of [-0.38, 0.38]) {
-        const chev = CreateCylinder(`shortcut chev ${lead} ${off}`, { diameterTop: 0, diameterBottom: 0.72, height: 0.9, tessellation: 3 }, scene)
-        chev.parent = zonePropsRoot
-        chev.position.set(p.x + perpX * (latCue + off), p.y + 0.75, p.z + perpZ * (latCue + off))
-        chev.rotation.set(Math.PI / 2 - pitchAt(sCue), p.yaw, 0)
-        chev.scaling.set(1, 1, 0.16)
-        chev.material = cueMat
-        chev.isPickable = false
-      }
       const badge = CreateTorus(`shortcut boost badge ${lead}`, { diameter: 0.7, thickness: 0.12, tessellation: 14 }, scene)
       badge.parent = zonePropsRoot
       badge.position.set(p.x + perpX * latCue, p.y + 1.55, p.z + perpZ * latCue)
