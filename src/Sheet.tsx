@@ -20,6 +20,8 @@ export type SheetProps = {
   /** Force the centred card even on a phone; otherwise CSS picks the shape. */
   placement?: 'bottom' | 'center'
   className?: string
+  /** Disable ✕ and stop the backdrop/Esc from dismissing a committed round. */
+  closeDisabled?: boolean
   /** False hides the ✕ button (a result that only offers its own actions). */
   closable?: boolean
   /** False ignores backdrop clicks while there is an unsaved change to protect. */
@@ -33,7 +35,7 @@ export type SheetProps = {
 
 export function Sheet({
   open = true, onClose, onCancel, onBack, title, badge, closeLabel, backLabel,
-  placement = 'bottom', className = '', closable = true, dismissible = true, initialFocus, footer, children,
+  placement = 'bottom', className = '', closeDisabled = false, closable = true, dismissible = true, initialFocus, footer, children,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -73,6 +75,7 @@ export function Sheet({
     if (!element) return
     const onCancel = (event: Event) => {
       event.preventDefault()
+      if (!dismissRef.current) return
       ;(cancelRef.current ?? backRef.current ?? closeRef.current)()
     }
     element.addEventListener('cancel', onCancel)
@@ -134,7 +137,7 @@ export function Sheet({
           {typeof title === 'string' ? <h2 className="sheet-name">{title}</h2> : <h2 id={titleId} className="sheet-name">{title}</h2>}
           {badge != null && <div className="sheet-badge">{badge}</div>}
           {!onBack && closable ? (
-            <button type="button" className="sheet-x" aria-label={closeLabel} onClick={() => closeRef.current()}>
+            <button type="button" className="sheet-x" aria-label={closeLabel} disabled={closeDisabled} onClick={() => closeRef.current()}>
               <CloseIcon />
             </button>
           ) : null}

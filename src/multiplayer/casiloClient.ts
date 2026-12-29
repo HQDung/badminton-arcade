@@ -19,9 +19,9 @@ export type CasiloRequest =
 
 export type CasiloStatus =
   | { state: 'connecting' }
-  | { state: 'waiting'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[] }
-  | { state: 'reconnecting'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[] }
-  | { state: 'seated'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[]; matchId: string; view: CasiloView }
+  | { state: 'waiting'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[]; reconnectToken?: string; matchId?: string | null }
+  | { state: 'reconnecting'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[]; reconnectToken?: string }
+  | { state: 'seated'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[]; matchId: string; view: CasiloView; reconnectToken?: string }
 
 export type CasiloFailure = { code?: CasiloErrorCode; message?: string }
 
@@ -31,6 +31,8 @@ export type CasiloSeatView = {
   view: CasiloView
   players: CasiloSeatInfo[]
   serverSeq: number
+  /** Server marks a replacement's old terminal as observational only. */
+  inheritedHand?: true
 }
 
 export type CasiloEvents = {
@@ -45,8 +47,11 @@ export type CasiloEvents = {
 export type CasiloConnection = {
   /** Send a game command; false when the socket is not ready (it is dropped). */
   act: (action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand | ChessCommand) => boolean
+  /** A terminal result was reconciled and persisted (or no bet was owned). */
+  acknowledgeSettlement: (handNumber: number) => boolean
   rematch: () => boolean
-  leave: () => void
+  /** Acknowledged leave allows navigation; a refusal keeps the session alive. */
+  leave: (complete?: (left: boolean) => void) => void
 }
 
 export const CASILO_RECONNECT_GRACE_MS = 15000
@@ -66,12 +71,16 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
   let lastServerSeq = -1
   let seq = 0
   let view: CasiloView | null = null
+  let hasJoined = false
+  let settlementAck = ''
+  let pendingLeave: ((left: boolean) => void) | undefined
 
-  const statusOf = (state: 'waiting' | 'reconnecting' | 'seated'): CasiloStatus => (
-    state === 'seated' && view
-      ? { state, code, seat, role, players, matchId, view }
-      : { state: state === 'seated' ? 'waiting' : state, code, seat, role, players }
-  )
+  const statusOf = (state: 'waiting' | 'reconnecting' | 'seated'): CasiloStatus => {
+    const identity = { code, seat, role, players, reconnectToken: token }
+    return state === 'seated' && view
+      ? { ...identity, state, matchId, view }
+      : { ...identity, state: state === 'seated' ? 'waiting' : state, matchId: matchId || null }
+  }
 
   function clearTimers() {
     clearTimeout(retry)
@@ -98,17 +107,37 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
   }
 
   function onMessage(message: CasiloServerMessage) {
+    if (message.type === 'casilo_left') {
+      const complete = pendingLeave
+      pendingLeave = undefined
+      closedByUs = true
+      clearTimers()
+      const old = socket
+      socket = undefined
+      complete?.(true)
+      try { old?.close() } catch { /* already closed */ }
+      return
+    }
     if (message.type === 'casilo_error') {
       // A refused command on a live seat never tears the session down; an
       // error before we hold a seat token or after the room closed does.
-      if (!token || message.reason === 'closed') {
+      if (!token || !hasJoined || message.reason === 'closed') {
         fail({ code: message.code, message: message.message })
         return
       }
       events.error({ code: message.code, message: message.message })
+      if (message.code === 'round_active' || message.code === 'settlement_pending') {
+        const complete = pendingLeave
+        pendingLeave = undefined
+        complete?.(false)
+      }
       return
     }
     if (message.type === 'casilo_joined') {
+      const refresh = hasJoined
+      hasJoined = true
+      // A replayed terminal after a dropped ACK must be ACKed again.
+      settlementAck = ''
       clearTimeout(deadline)
       deadline = undefined
       code = message.code
@@ -116,13 +145,15 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
       role = message.role
       token = message.reconnectToken
       players = message.players
-      seq = 0 // the server restarts a reattached seat's sequence at 1
+      // A same-socket refresh is not a new connection: keep its next sequence.
+      // A genuinely detached socket clears hasJoined before reconnecting.
+      if (!refresh) seq = 0
       lastServerSeq = message.serverSeq
       if (message.matchId && message.view) {
         matchId = message.matchId
         view = message.view
         events.status(statusOf('seated'))
-        events.view({ code, matchId, view: message.view, players, serverSeq: message.serverSeq })
+        events.view({ code, matchId, view: message.view, players, serverSeq: message.serverSeq, inheritedHand: message.inheritedHand })
       } else {
         matchId = ''
         view = null
@@ -138,7 +169,7 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
     view = message.view
     role = message.view.you
     events.status(statusOf('seated'))
-    events.view({ code, matchId, view: message.view, players, serverSeq: message.serverSeq })
+    events.view({ code, matchId, view: message.view, players, serverSeq: message.serverSeq, inheritedHand: message.inheritedHand })
   }
 
   function open() {
@@ -153,6 +184,9 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
       if (socket !== ws) return
       const game = request.game ?? 'xi-dach'
       if (token && code) {
+        // A saved token may already have outlived its room: recovery must not
+        // stay locked forever while this socket has never joined a seat.
+        if (!deadline) deadline = setTimeout(() => fail({ code: 'room_expired' }), CASILO_RECONNECT_GRACE_MS)
         send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_join', game, code, reconnectToken: token })
       } else if (request.type === 'create') {
         send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_create', game })
@@ -169,12 +203,16 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
     ws.onclose = () => {
       if (socket !== ws || closedByUs) return
       socket = undefined
+      hasJoined = false
+      const complete = pendingLeave
+      pendingLeave = undefined
+      complete?.(false)
       if (!token || !code) {
         fail()
         return
       }
       // A live seat reconnects inside the server's grace window.
-      events.status({ state: 'reconnecting', code, seat, role, players })
+      events.status({ state: 'reconnecting', code, seat, role, players, reconnectToken: token })
       if (!deadline) {
         deadline = setTimeout(() => fail({ code: 'room_expired' }), CASILO_RECONNECT_GRACE_MS)
       }
@@ -189,15 +227,40 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
   return {
     act(action) {
       if (!token || !matchId) return false
+      // A command refused by the settlement gate was never accepted and must
+      // not consume the sequence of the legal retry after the final ACK.
+      if (!send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_action', matchId, seq: seq + 1, action })) return false
       seq += 1
-      return send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_action', matchId, seq, action })
+      return true
+    },
+    acknowledgeSettlement(handNumber: number) {
+      // ACK replays are idempotent on the server, but needlessly repeating one
+      // for every rebroadcast can rate-limit an otherwise ordinary quick game.
+      // Forfeit changes a terminal snapshot even though its hand number stays
+      // the same. Every distinct accepted terminal must be acknowledged.
+      const key = `${matchId}:${handNumber}:${view?.phase}:${view?.winner ?? ''}:${view?.matchEndReason ?? ''}:${view?.result ? 'result' : ''}`
+      if (!matchId || settlementAck === key) return true
+      if (!send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_result_ack', matchId, handNumber })) return false
+      settlementAck = key
+      return true
     },
     rematch() {
       if (!token || !matchId) return false
+      // An early rematch is not accepted either; its sequence stays available.
+      if (!send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_rematch', matchId, seq: seq + 1 })) return false
       seq += 1
-      return send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_rematch', matchId, seq })
+      return true
     },
-    leave() {
+    leave(complete) {
+      // Requested navigation waits for the server. It may already have accepted
+      // the opponent's next hand even though our view has not arrived yet.
+      if (complete && token && hasJoined) {
+        if (!send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_leave' })) { complete(false); return }
+        pendingLeave?.(false)
+        pendingLeave = complete
+        return
+      }
+      complete?.(false)
       closedByUs = true
       clearTimers()
       if (socket?.readyState === 1) {

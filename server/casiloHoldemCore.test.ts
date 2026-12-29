@@ -40,7 +40,7 @@ function setup(options: CasiloRoomEngineOptions = {}) {
     reconnectGraceMs: 1000, turnTimeoutMs: 5000, roomIdleMs: 2000, roomTtlMs: 60000,
     ...options,
   })
-  const client = () => {
+  const client = (autoAcknowledge = true) => {
     const messages: CasiloServerMessage[] = []
     const socket = {
       open: true,
@@ -50,6 +50,11 @@ function setup(options: CasiloRoomEngineOptions = {}) {
         const parsed = parseCasiloServerMessage(raw)
         if (!parsed.ok) throw new Error(`server sent an invalid frame: ${parsed.code}`)
         messages.push(parsed.value)
+        // A normal table acknowledges after reconciling its wallet, including
+        // a terminal snapshot delivered by a reconnection's joined packet.
+        if (autoAcknowledge && (parsed.value.type === 'casilo_view' || parsed.value.type === 'casilo_joined') && (parsed.value.view?.phase === 'handOver' || parsed.value.view?.phase === 'matchOver') && parsed.value.matchId) {
+          engine.handleRawMessage(socket, JSON.stringify({ v: 1, type: 'casilo_result_ack', matchId: parsed.value.matchId, handNumber: parsed.value.view.handNumber }))
+        }
       },
     }
     return {
