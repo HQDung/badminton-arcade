@@ -31,11 +31,14 @@ const liveHand = (): XiDachState => {
 const flush = async () => {
   // Suspense retries must get their own act() turn; awaiting inside act blocks
   // those retries in React's test scheduler and can never reveal a lazy table.
+  // The table can win its lazy import before the floor directory beneath it.
+  // Recovery opens both, so wait for both before inspecting their controls.
   for (let attempt = 0; attempt < 80; attempt++) {
-    if (document.querySelector('.casilo-table-sheet')) return
+    if (document.querySelector('.casilo-table-sheet') && document.querySelector('.casilo-viewer')) return
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
   }
   expect(document.querySelector('.casilo-table-sheet'), document.body.textContent).not.toBeNull()
+  expect(document.querySelector('.casilo-viewer'), document.body.textContent).not.toBeNull()
 }
 const button = (label: string): HTMLButtonElement => {
   const found = [...document.querySelectorAll<HTMLButtonElement>('button')].filter((item) => item.textContent === label || item.getAttribute('aria-label') === label)
