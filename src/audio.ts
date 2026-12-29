@@ -5,6 +5,8 @@ import type { SafariSound } from './safariSim'
 
 export type { FishingSound }
 
+export type PhoSound = 'interact' | 'boil' | 'drain' | 'broth' | 'serve' | 'reject' | 'discard' | 'pay' | 'clear'
+
 export type StingerSound = 'pass' | 'fail' | 'stamp' | 'dark' | 'lit'
 
 export type RaceSound =
@@ -76,6 +78,19 @@ export function makeCourtAudio() {
     music = { gain, filter, low, fifth }
   }
 
+  function playApplause(at: number, beats: number) {
+    for (let clap = 0; clap < beats; clap++) {
+      core.layer('noise', at + 0.06 + clap * 0.063 + (clap % 3) * 0.016,
+        0.065, 1900 + (clap % 4) * 220, 940, 0.049 - clap * 0.004, 0.003)
+    }
+  }
+
+  function clearChime(at: number) {
+    for (const [i, hz] of [523, 659, 784, 1046].entries()) {
+      core.layer('tone', at + 0.12 + i * 0.095, 0.26, hz, hz, 0.065)
+    }
+  }
+
   return {
     unlock: core.unlock,
     setMuffled: core.setMuffled,
@@ -86,6 +101,54 @@ export function makeCourtAudio() {
       const at = context.currentTime
       core.layer('noise', at, 0.08, 2100, 720, 0.065)
       core.layer('tone', at, 0.085, 128, 55, 0.075)
+    },
+    pho(event: PhoSound) {
+      core.unlock()
+      const context = core.getContext()
+      if (!context || core.isMuted()) return
+      const at = context.currentTime
+      switch (event) {
+        case 'interact':
+          core.layer('tone', at, 0.09, 780, 560, 0.055)
+          break
+        case 'boil':
+          for (let i = 0; i < 4; i++) core.layer('noise', at + i * 0.075, 0.09, 650 + i * 190, 420, 0.065)
+          break
+        case 'drain':
+          core.layer('noise', at, 0.24, 2200, 690, 0.085)
+          core.layer('tone', at, 0.095, 950, 620, 0.055)
+          break
+        case 'broth':
+          core.layer('noise', at, 0.29, 1450, 460, 0.09)
+          break
+        case 'serve':
+          core.layer('tone', at, 0.13, 1260, 820, 0.08)
+          break
+        case 'reject':
+          core.layer('tone', at, 0.12, 550, 420, 0.08)
+          core.layer('tone', at + 0.12, 0.16, 415, 300, 0.07)
+          break
+        case 'discard':
+          core.layer('noise', at, 0.14, 1700, 410, 0.085)
+          core.layer('tone', at + 0.04, 0.16, 270, 105, 0.075)
+          break
+        case 'clear':
+          if (context.state !== 'running') break
+          clearChime(at)
+          for (const [i, hz] of [784, 880, 1046, 1318].entries()) {
+            core.layer('tone', at + 0.60 + i * 0.15, i === 3 ? 0.58 : 0.20, hz, hz, 0.087)
+            core.layer('tone', at + 0.60 + i * 0.15, i === 3 ? 0.58 : 0.20, hz / 2, hz / 2, 0.045)
+          }
+          core.cheer(at + 0.03, 5)
+          core.cheer(at + 0.87, 4)
+          playApplause(at + 0.12, 8)
+          playApplause(at + 1.30, 8)
+          break
+        case 'pay':
+          core.layer('tone', at + 0.12, 0.11, 1047, 1047, 0.08)
+          core.layer('tone', at + 0.22, 0.16, 1568, 1568, 0.075)
+          break
+      }
     },
     fishing(event: FishingSound, count = 0, weight = 0.5, voicePitch = 1, timbre: AudioTimbre = 'bright') {
       fishing(event, count, weight, voicePitch, timbre)

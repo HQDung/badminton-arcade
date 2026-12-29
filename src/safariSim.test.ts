@@ -878,3 +878,57 @@ it('sends someone over to the visitor in every habitat, on foot and in a car', (
     expect(spots.reduce((sum, at) => sum + came(at, true), 0), `${id} by car`).toBeGreaterThan(0)
   }
 }, 60000)
+
+describe('a quick run', () => {
+  it('is never broken off by a predator, a monkey, a skunk or another car, in a car or on foot', () => {
+    for (const id of animalIds) {
+      for (const ride of ['jeep', 'foot'] as const) {
+        const { safari, animal } = meet(id, ride, 5)
+        Object.assign(safari, { truce: 0, showIn: 0 })
+        const car = safari.own
+        if (car) {
+          Object.assign(safari.drive, { goal: true, goalX: car.x + 40, goalZ: car.z })
+          car.speed = 6
+        } else safari.run = true
+        const before = car ? [car.scars, car.grip, car.whirl, car.frost, car.pushX, car.pushZ] : []
+        run(safari, 10, () => {
+          if (car) safari.drive.goal = true
+          if (!car) expect(safari.visitor.inAir, id).toBe(false)
+          expect(safari.visitor.hunted, id).toBe(false)
+          expect(animal.mode, id).not.toBe('hunt')
+          expect(animal.mode, id).not.toBe('ride')
+          expect(safari.offer, id).toBeNull()
+          if (car) expect([car.scars, car.grip, car.whirl, car.frost, car.pushX, car.pushZ], id).toEqual(before)
+        })
+      }
+    }
+  })
+
+  it('is not asked about another car, and the pending question is dropped', () => {
+    const { safari } = meet('sutu', 'jeep', 5)
+    safari.animals = []
+    const other = safari.cars.find((one) => one !== safari.own)!
+    Object.assign(other, { x: safari.own!.x + 8, z: safari.own!.z })
+    safari.own!.scars = 6
+    stepOffer(safari)
+    expect(safari.offer).toBe(other)
+    safari.drive.goal = true
+    stepOffer(safari)
+    expect(safari.offer).toBeNull()
+  })
+
+  it('does not slow a car down for an animal in its way', () => {
+    const speedAfterRam = (goal: boolean) => {
+      const { safari, animal } = meet('nai', 'jeep', 2)
+      const car = safari.own!
+      Object.assign(animal, { x: car.x + Math.sin(car.yaw) * 2, z: car.z + Math.cos(car.yaw) * 2 })
+      car.speed = 8
+      safari.drive.goal = goal
+      run(safari, 1 / 60)
+      expect(animal.inAir).toBe(true)
+      return car.speed
+    }
+    expect(speedAfterRam(false)).toBeLessThan(7)
+    expect(speedAfterRam(true)).toBeGreaterThan(7.5)
+  })
+})

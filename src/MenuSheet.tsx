@@ -86,8 +86,6 @@ export type MenuSheetProps = {
     localeName: string
     onLocale: () => void
     onStudio: () => void
-    goku: boolean
-    onGoku: () => void
     /** The club music sheet, only while walking in town. */
     onMusic?: () => void
     onResetCamera: () => void
@@ -214,7 +212,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
   )
   return (
     <div className="city-map">
-      <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
+      <CityAtlas quick player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
       {over && (
         <div className="city-map-pins">
           <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>
@@ -364,7 +362,6 @@ function MePane({ group, onOpen, s, arcade, text }: {
   const rows: Partial<Record<Group, Row[]>> = {
     character: [
       { key: 'studio', icon: 'shirt', label: text.settings.characterStudio, onClick: s.onStudio },
-      { key: 'goku', icon: 'spark', label: text.settings.gokuCharacter, onClick: s.onGoku, pressed: s.goku },
     ],
     gestures: [
       { key: 'rude', icon: 'hand', label: text.arcade.hideRudeLabel, onClick: () => s.onHidden(!s.hidden), pressed: s.hidden },
@@ -391,7 +388,7 @@ function MePane({ group, onOpen, s, arcade, text }: {
       {s.onlineNote && <p className="game-menu-note" role="status">{text.settings.onlineNote}</p>}
       {!group && (
         <div className="setting-list">
-          <GroupRow id="character" icon="shirt" hint={[text.settings.characterStudio, text.settings.gokuCharacter]} onOpen={onOpen} text={text} />
+          <GroupRow id="character" icon="shirt" hint={[text.settings.characterStudio]} onOpen={onOpen} text={text} />
           <GroupRow id="gestures" icon="hand" hint={[text.arcade.hideRudeLabel]} onOpen={onOpen} text={text} />
           <GroupRow id="audio" icon="sound" hint={[text.settings.sound, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
           <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen]} onOpen={onOpen} text={text} />

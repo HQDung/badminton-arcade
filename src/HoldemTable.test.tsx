@@ -5,6 +5,7 @@ import {
   type HoldemState,
 } from './casiloHoldem'
 import { copyFor, type Copy } from './i18n'
+import { CasiloEscrow } from './casiloWallet'
 import { vi as viCopy } from './i18n.vi'
 import { HoldemBoard, HoldemTable } from './HoldemTable'
 
@@ -83,11 +84,13 @@ describe('Heads-up Hold’em table UI', () => {
       expect(actions).toContain(copy.foldLabel)
       expect(actions).toContain(copy.callLabel(2))
       expect(actions).toContain(copy.allInLabel)
-      // Default raise target sits a quarter of the way between the minimum and the all-in maximum.
-      expect(actions).toContain(copy.raiseLabel(31))
+      // Default raise was replaced by explicit Fibonacci totals.
+      expect(actions).toContain(copy.raiseLabel(8))
+      expect(actions).toContain(copy.raiseLabel(89))
       expect(actions).not.toContain(copy.checkLabel)
-      expect(actions).not.toContain(copy.betLabel(31))
-      expect(actions).toContain(copy.amountAria(8, 100))
+      expect(actions).not.toContain(copy.betLabel(8))
+      expect(actions).not.toContain('type="range"')
+      expect(actions).toContain(copy.amountAria(8, 98))
       expect(html).toContain(copy.yourTurn)
       // Rules read the real constants.
       expect(html).toContain(copy.ruleOrder(2, 4))
@@ -110,10 +113,11 @@ describe('Heads-up Hold’em table UI', () => {
     expect(html).toContain(copy.bestHand(copy.handNames.highCard))
     const actions = actionsHtml(html)
     expect(actions).toContain(copy.checkLabel)
-    expect(actions).toContain(copy.betLabel(27))
+    expect(actions).toContain(copy.betLabel(5))
+    expect(actions).toContain(copy.betLabel(89))
     expect(actions).toContain(copy.amountAria(4, 96))
     expect(actions).toContain(copy.foldLabel)
-    expect(actions).not.toContain(copy.raiseLabel(27))
+    expect(actions).not.toContain(copy.raiseLabel(5))
     // From the dealer seat the player's hole cards stay hidden.
     expect(html).not.toContain(copy.cardAria('A', copy.cardSuits[0]))
     expect(html).not.toContain(copy.cardAria('K', copy.cardSuits[1]))
@@ -165,6 +169,25 @@ describe('Heads-up Hold’em table UI', () => {
     expect(overHtml).toContain(copy.youWinMatch)
     expect(overHtml).toContain(copy.matchReasons.chips)
     expect(actionsHtml(overHtml)).not.toContain(copy.nextHand)
+  })
+
+  it('excludes blind-backed or unaffordable table stack from live wager choices', () => {
+    const text = copyFor.en
+    const copy = text.casilo.holdem
+    const state = match('AS KH', 'QS JH')
+    const escrow = new CasiloEscrow({ xu: 98, spend: () => {}, earn: () => {} })
+    escrow.beginView(1)
+    expect(escrow.reserve(2, state)).toBe(true)
+    const paddedState = { ...state, chips: { player: 307, dealer: 200 } }
+    const view = holdemView(paddedState, 'player')
+    const html = actionsHtml(clean(renderToString(
+      <HoldemBoard copy={copy} view={view} wallet={escrow} onCommand={() => {}} />,
+    )))
+    expect(html).toContain(copy.raiseLabel(89))
+    expect(html).not.toContain(copy.betLabel(89))
+    expect(html).toContain(copy.callLabel(2))
+    expect(html).not.toContain(copy.allInLabel)
+    // The protocol's padded stack is not a third-party balance: never spend 209 extra Xu.
   })
 
   it('shows the busy status while the opponent or the network is thinking', () => {

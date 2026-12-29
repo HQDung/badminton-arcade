@@ -95,6 +95,16 @@ it('joins through /ws/park, mirrors movement, look and name updates, and reconne
     await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ x: 5, look }))
     pose = { ...pose, look: null }
     await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ x: 5, look: null }))
+
+    const goku = { form: 'base' as const, transformSeq: 1, kamehamehaSeq: 0 }
+    const beforeGoku = received.length
+    pose = { ...pose, goku }
+    await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ goku }))
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(received).toHaveLength(beforeGoku + 1)
+    const cast = { form: 'gold' as const, transformSeq: 1, kamehamehaSeq: 2 }
+    pose = { ...pose, goku: cast }
+    await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ goku: cast }))
   } finally {
     leaveGuest?.()
     leave()

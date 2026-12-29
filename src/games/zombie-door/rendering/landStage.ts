@@ -18,9 +18,10 @@ import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
 
-type Land = 3 | 4 | 5 | 6 | 7 | 8 | 9
+type Land = 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 /** The ground, its patches, the way's stones, and the hills beyond. */
 const looks: Record<Land, { earth: string; way: readonly string[]; far: readonly string[] }> = {
+  0: { earth: '#6b9a62', way: ['#cdbf9c', '#c2b48f', '#d6c9a8'], far: ['#547f63', '#608c6d', '#4a745a'] },
   3: { earth: '#6fa05a', way: ['#cdb98f', '#c2ae84', '#d6c49c'], far: ['#4f8a52', '#5c9a5c', '#46804c'] },
   4: { earth: '#454f5c', way: ['#77728a', '#6d687f', '#817c94'], far: ['#2f3a4a', '#374356', '#29323f'] },
   5: { earth: '#c9a05c', way: ['#a87f48', '#9c7442', '#b48a52'], far: ['#b07a48', '#bd8a55', '#a06c40'] },
@@ -89,7 +90,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
     if (i % 6 === 5) yield
   }
   // Grass, and whatever grows low.
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < (map ? 150 : 60); i++) {
     const x = -37 + rand(i * 7) * 74, z = -77 + rand(i * 11) * 75
     if (water.some((r) => x + otherX > r.x0 && x + otherX < r.x1 && z > r.z0 && z < r.z1)) continue
     put(() => tuft(map === 5 || map === 9 ? ['#d6b45c', '#b8923f', '#e6c878'] : map === 4 ? ['#5d7468', '#48604f', '#728a78'] : ['#94b94e', '#58873c', '#c6cf63']), x, 0, z, rand(i) * 6, 1.3 + rand(i * 2))
@@ -125,7 +126,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   for (let i = 0; i < 46; i++) {
     const a = i / 46 * Math.PI * 2, x = Math.sin(a) * (54 + rand(i) * 8), z = -38 + Math.cos(a) * (62 + rand(i * 2) * 8)
     put(() => [pebble(look.far[i % 3], 0, 0, 0, 16, 5 + rand(i * 3) * 6, 14, undefined, 14)], x, 0, z, a)
-    put(() => map === 9 ? (i % 3 ? [] : floraPieces.xrong()) : map === 5 ? acacia() : [roundTree, slenderTree, conifer][i % 3](), x * 0.82, 0, -38 + (z + 38) * 0.82, a, 1.3)
+    if (map) put(() => map === 9 ? (i % 3 ? [] : floraPieces.xrong()) : map === 5 ? acacia() : [roundTree, slenderTree, conifer][i % 3](), x * 0.82, 0, -38 + (z + 38) * 0.82, a, 1.3)
     if (i % 8 === 7) yield
   }
   finish(`land${map} beyond`)

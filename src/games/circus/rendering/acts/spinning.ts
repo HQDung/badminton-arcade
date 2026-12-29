@@ -3,7 +3,7 @@ import { coral, count, cream, gold, round, lathe, sheet, tau } from '../../../..
 import { bar } from '../../../../itemShapes'
 import type { Piece } from '../../../../peopleShapes'
 import type { Show } from '../../gameplay/show'
-import { slots, slotX, type Spinning } from '../../gameplay/spinning'
+import { slots, stickX, type Spinning } from '../../gameplay/spinning'
 import { propGroups, rainbow } from '../props'
 import { benchY, benchZ, drawSpinning, half, plateY, type SpinningScene } from './spinning.hot'
 import { actRoot, dressed, layShape, type ActView, type Backstage } from './view'
@@ -62,7 +62,7 @@ export async function makeSpinning(back: Backstage): Promise<ActView> {
       let least = 2, slot = -1
       for (const plate of (show as Show<Spinning>).act.plates) if (plate.asks && plate.left < least) { least = plate.left; slot = plate.slot }
       if (slot < 0) return null
-      calling[0] = slotX(slot) * half
+      calling[0] = stickX(show.act as Spinning, slot) * half
       return calling
     },
     hues: Object.values(rainbow).slice(0, 6),

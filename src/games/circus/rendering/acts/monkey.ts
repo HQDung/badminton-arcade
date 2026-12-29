@@ -25,7 +25,7 @@ export async function makeMonkey(back: Backstage): Promise<ActView> {
   const rings = Array.from({ length: 6 }, () => layShape(stage, 'hoop', props.hoop.hoop, root, white)), band = arcBand(ringR, 0, tau, 0.24, 52), gold = arcBand(ringR, 0, tau, 0.42, 52)
   const s: MonkeyScene = {
     stage, who, beast, ball, rings, rims: rings.map((_, i) => stage.light(hexes[i % 4], band.points, band.triangles, root)), gold: stage.light('#ffd45c', gold.points, gold.triangles, root),
-    time: 0, roll: 0, ready: 0, flash: 0, hop: 0,
+    time: 0, roll: 0, ready: 0, flash: 0, hop: 0, spin: 0,
   }
   stage.keepLit([...root.getChildMeshes()])
   return {

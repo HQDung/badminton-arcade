@@ -18,6 +18,8 @@ export type MirrorScene = {
   /** The mirror turns round with whoever is in it. */ frame: TransformNode
   /** A line of light from piece to piece where both are the same. */ links: Light[]
   puffs: Light[]
+  /** Level 3: where the one in the mirror has just changed. */ minds: Light[]
+  /** Level 2: how far the mirror has turned its back, 0 to 1. */ turned: number
   clock: Light
   /** How high the hat, the face and the coat are. */ heights: number[]
   time: number
@@ -40,6 +42,9 @@ export function drawMirror(s: MirrorScene, show: Show<Mirror>, seconds: number) 
   wear(player, act.wear)
   // Behind its back the mirror has put on something else.
   if (spin > 0.45) wear(twin, act.want)
+  const away = act.way === 2 && playing && act.stage === 'dress'
+  s.turned += ((away ? 1 : 0) - s.turned) * (1 - Math.exp(-seconds * 11))
+  twin.who.root.setEnabled(s.turned < 0.5)
   const hop = won ? Math.abs(Math.sin(show.at * 5)) * 0.16 : same ? Math.sin(clamp(spent / 0.4) * Math.PI) * 0.12 : 0, sway = Math.sin(s.time * 2) * 0.02
   player.who.pose(fallen ? grope : won ? cheer : same ? both : stand, seconds, 14)
   twin.who.pose(fallen ? laugh : won ? cheer : same ? both : stand, seconds, 14)
@@ -48,7 +53,7 @@ export function drawMirror(s: MirrorScene, show: Show<Mirror>, seconds: number) 
   player.who.turn(sway + (fallen ? Math.sin(show.at * 5) * 0.06 : 0), Math.PI - 0.12)
   player.who.root.position.set(-aside, hop, 0.1)
   frame.position.set(aside, 0, 0)
-  frame.rotation.y = -0.1 + (1 - spin) * (1 - spin) * Math.PI * 2
+  frame.rotation.y = -0.1 + (1 - spin) * (1 - spin) * Math.PI * 2 + s.turned * Math.PI
   twin.who.turn(-sway + (fallen ? Math.sin(show.at * 16) * 0.05 : 0), Math.PI)
   twin.who.root.position.set(0, mirrorFloor + hop, -0.12)
   // A piece that was just changed comes with a small jump.
@@ -61,7 +66,11 @@ export function drawMirror(s: MirrorScene, show: Show<Mirror>, seconds: number) 
     }
     s.puffs[i].mesh.position.set(-aside, s.heights[i], -0.25)
     s.puffs[i].glow(playing ? jump * 0.8 : 0)
-    const alike = act.want[i] === act.wear[i] && spin > 0.6 && !fallen
+    const mind = clamp(1 - (act.clock - act.minded[i]) / 0.5)
+    s.minds[i].mesh.position.set(aside, s.heights[i], 0.4)
+    s.minds[i].mesh.scaling.setAll(1 + (1 - mind) * 0.5)
+    s.minds[i].glow(playing && act.way === 3 ? mind : 0)
+    const alike = act.want[i] === act.wear[i] && spin > 0.6 && !fallen && !away
     s.links[i].mesh.position.set(0, s.heights[i], 0.25)
     s.links[i].mesh.scaling.y = 1 + (same || won ? 0.7 : 0.15) * (1 + Math.sin(s.time * 8 + i))
     s.links[i].glow(alike ? same || won ? 1 : 0.8 : 0)

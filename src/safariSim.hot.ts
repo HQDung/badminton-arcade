@@ -65,6 +65,10 @@ export function scare(safari: Safari, x: number, z: number, reach: number, fierc
   }
 }
 
+// A quick run, picked on the map or by a tap on the ground, is on: no animal hunts, boards,
+// sprays, performs or asks anything of the visitor until it is over.
+export const quickRun = (safari: Safari): boolean => safari.run || (safari.visitor.car !== null && safari.drive.goal)
+
 // Whether the predator has had its fun, for real or for show.
 const fed = (safari: Safari): boolean => safari.toll >= (safari.mock ? pacing.bites : pacing.enough)
 
@@ -194,7 +198,7 @@ function toss(safari: Safari, a: Animal, dx: number, dz: number, d: number) {
 }
 
 // A moving car sends a gentle animal in its way up and off to the side.
-function knock(safari: Safari, a: Animal, car: CarState) {
+function knock(safari: Safari, a: Animal, car: CarState, calm: boolean) {
   const { kind } = a
   if (kind.fierce || Math.abs(car.speed) < 2 || safari.time - a.hitAt < 2.5) return
   const sin = Math.sin(car.yaw)
@@ -213,7 +217,8 @@ function knock(safari: Safari, a: Animal, car: CarState) {
   a.fallX = sin * on + cos * off
   a.fallZ = cos * on - sin * off
   a.act = a.over = a.tuck = a.rear = a.up = a.spray = a.jump = a.pushX = a.pushZ = 0
-  car.speed *= 0.8
+  // A run that is on is not slowed by whoever is in the way.
+  if (!calm) car.speed *= 0.8
   safari.sound('toss')
   burst(safari, 'dust', 16, a.x, a.y + 0.5, a.z, 6, 4, 0.3, 1)
 }
@@ -475,6 +480,16 @@ function think(safari: Safari, a: Animal, dt: number) {
   a.up *= Math.exp(-12 * dt)
   const raced = a.race
   a.race = 0
+  const calm = quickRun(safari)
+  if (calm && (a.mode === 'hunt' || a.mode === 'visit')) {
+    // Whatever it was after, it lets go: nothing is left to strike, and it keeps away for a while.
+    a.mode = 'idle'
+    a.timer = 1
+    a.cool = Math.max(a.cool, 8)
+    a.act = a.spray = 0
+    a.goalX = a.x
+    a.goalZ = a.z
+  }
   const loose = a.act > 0 && kind.trick !== undefined
   if (!loose) {
     a.tuck *= Math.exp(-6 * dt)
@@ -502,11 +517,11 @@ function think(safari: Safari, a: Animal, dt: number) {
         burst(safari, 'spark', 4, a.x, a.y, a.z, 4, 3, 0.08, 0.5)
       }
     }
-    if (a.timer > 0 && host === car && !(kind.fierce && fed(safari))) return
+    if (a.timer > 0 && host === car && !calm && !(kind.fierce && fed(safari))) return
     letGo(safari, a, host)
     return
   }
-  if (car && !a.inAir && d < 5) knock(safari, a, car)
+  if (car && !a.inAir && d < 5) knock(safari, a, car, calm)
   if (a.inAir) {
     fly(safari, a, dt)
     return
@@ -593,11 +608,11 @@ function think(safari: Safari, a: Animal, dt: number) {
       a.goalX = a.x
       a.goalZ = a.z
     }
-  } else if (a.mode === 'visit' && !visitor.inAir && visit(safari, a, car, dx, dz, d)) {
+  } else if (a.mode === 'visit' && !calm && !visitor.inAir && visit(safari, a, car, dx, dz, d)) {
     gx = meeting.x
     gz = meeting.z
     pace = Math.max(3.4, Math.min(7, kind.run * 1.5))
-  } else if (kind.trick !== undefined && a.mode !== 'hunt' && perform(safari, a, car, dx, dz, d, dt)) {
+  } else if (kind.trick !== undefined && a.mode !== 'hunt' && !calm && perform(safari, a, car, dx, dz, d, dt)) {
     blew = true
     gx = a.goalX
     gz = a.goalZ
@@ -606,7 +621,7 @@ function think(safari: Safari, a: Animal, dt: number) {
   } else if (kind.fierce) {
     // One at a time, or one pride, and only after a rest from the last.
     const show = car !== null && safari.hunters === 0 && safari.showIn <= 0 && safari.truce > pacing.breath
-    const turn = show || (safari.truce <= 0 && (safari.hunters === 0 || (kind.attack === 'pack' && safari.pride && safari.hunters < 3)))
+    const turn = !calm && (show || (safari.truce <= 0 && (safari.hunters === 0 || (kind.attack === 'pack' && safari.pride && safari.hunters < 3))))
     if (a.mode !== 'hunt' && turn && a.cool <= 0 && d < (car ? 17 : 14) && !visitor.inAir && mx < safariGateX - 8) {
       a.mode = 'hunt'
       a.timer = 11
@@ -653,7 +668,7 @@ function think(safari: Safari, a: Animal, dt: number) {
         toss(safari, a, dx, dz, d)
       }
     }
-  } else if (kind.rides && car && d < 8 && a.cool <= 0 && car.riders < 3) {
+  } else if (kind.rides && !calm && car && d < 8 && a.cool <= 0 && car.riders < 3) {
     if (d < 2.6) {
       a.mode = 'ride'
       a.timer = 9 + chance(safari) * 5
@@ -678,7 +693,7 @@ function think(safari: Safari, a: Animal, dt: number) {
       a.race = 0
       a.cool = 30
     }
-  } else if (kind.sprays && (a.spray > 0 ? d < 18 : d < 13 && (a.cool <= 0 || (a.cool <= 4 && car !== null && car.scars > 0)))) {
+  } else if (kind.sprays && !calm && (a.spray > 0 ? d < 18 : d < 13 && (a.cool <= 0 || (a.cool <= 4 && car !== null && car.scars > 0)))) {
     blow(safari, a, car, dx, dz, d, dt)
     blew = true
     a.goalX = gx = a.x
@@ -936,7 +951,7 @@ export function stepSafari(safari: Safari, dt: number) {
   if (car) {
     safari.toll += Math.max(0, car.scars - scars)
     // All for show: whatever the predator did, the car is as it was. A wash still counts.
-    if (safari.mock) {
+    if (safari.mock || quickRun(safari)) {
       car.scars = Math.min(car.scars, scars)
       car.grip = grip
       car.whirl = whirl

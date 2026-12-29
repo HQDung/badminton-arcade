@@ -60,7 +60,8 @@ describe('Tiến lên cards, order and deck', () => {
     expect(one).not.toEqual(shuffledTienLenDeck(2027))
     expect(one).not.toEqual(deck)
     expect(isFullTienLenDeck(one)).toBe(true)
-    expect(tienLenShuffle(deck, 0)).toEqual(shuffledTienLenDeck(0))
+    expect(tienLenShuffle(deck, 0)).toEqual(tienLenShuffle(freshTienLenDeck(), 0))
+    expect(tienLenShuffle(deck, 0)).not.toEqual(deck)
   })
 
   it('orders ranks 3 < 4 < … < K < A < 2 and suits ♠ < ♣ < ♦ < ♥ within a rank', () => {

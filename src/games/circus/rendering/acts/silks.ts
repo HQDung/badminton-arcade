@@ -68,7 +68,7 @@ export async function makeSilks(back: Backstage): Promise<ActView> {
     points(show) {
       const act = show.act as Silks
       if (act.held) return null
-      const round = Math.floor(s.time * 10) / 10 % 2.4, far = act.gone + (act.long - act.gone) * Math.min(1, Math.max(0, (round - 0.3) / 1.6))
+      const round = Math.floor(s.time * 10) / 10 % 2.4, far = act.gone + (Math.min(act.long, act.gone + act.sight) - act.gone) * Math.min(1, Math.max(0, (round - 0.3) / 1.6))
       onWay(act, far, spot)
       shown[0] = spot[0] * half; shown[1] = middle + spot[1] * half
       return shown

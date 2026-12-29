@@ -30,10 +30,17 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const hatX = start[0] * half, hatY = middle + start[1] * half
 
 /** Wings go up and down, wider when it hurries. */
-function flap(bird: Winged, beat: number, wide: number) {
+export function flap(bird: Pick<Winged, 'left' | 'right'>, beat: number, wide: number) {
   const up = Math.sin(beat) * wide + 0.12
   bird.left.rotation.z = -up
   bird.right.rotation.z = up
+  bird.left.rotation.y = bird.right.rotation.y = 0
+}
+
+/** Laid back along the body, for a bird that sits. */
+export function fold(bird: Pick<Winged, 'left' | 'right'>) {
+  bird.left.rotation.set(0, -1.25, -0.25)
+  bird.right.rotation.set(0, 1.25, 0.25)
 }
 
 /** The ribbon behind the finger: thin at its old end, full at the finger. */

@@ -106,6 +106,8 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     made.mesh.visibility = seen
     return made
   }
+  // A flat chevron that points along +z.
+  const arrowhead = { positions: [-0.8, 0, -0.5, 0, 0, 0.5, 0, 0, -0.05, 0.8, 0, -0.5], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 2, 1, 2, 3, 1, 0, 1, 2, 2, 1, 3], uvs: [] }
   const bead = (x: number, y: number, z: number, size: number) => spun('#ffffff', [[0, y - size * 1.5], [size, y], [0, y + size * 1.5]], x, 0, z, 6)
   const ringAt = (wide: number, thick: number, y: number): Piece => move([{ hex: '#ffffff', shape: ringData(wide, thick, 64) }], 0, y, 0)[0]
   const foot: readonly Piece[] = [ringAt(2.2, 0.05, 0), ringAt(1.82, 0.025, 0), ...Array.from({ length: 12 }, (_, i) => bead(2.01 * Math.cos(i / 6 * Math.PI), 0.08, 2.01 * Math.sin(i / 6 * Math.PI), 0.08)),
@@ -132,16 +134,19 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     decoy: layer('decoy', joined([spun('#f2ead8', [[0, 0], [0.26, 0.04], [0.12, 0.7], [0.1, 0.9], [0, 0.93]], 0, 0, 0), pebble('#f2ead8', 0, 1.12, 0, 0.4, 0.4, 0.4), bar('#c8453d', [[-0.4, 0.72, 0, 0.04], [0.4, 0.72, 0, 0.04]], { sides: 6 })]), 12),
     spot: glowing('spot', [pebble('#ffffff', 0, 0, 0, 0.16, 0.16, 0.16, undefined, 8)], mostFoes, '#fff08a'),
     warn: glowing('warn', [spun('#ffffff', [[0, -0.5], [0.42, 0.05], [0.15, 0.05], [0.15, 0.55], [0, 0.58]], 0, 0, 0)], 3, '#ffb13d'),
-    keep: ring('keep', '#ff5a47', 1, 0.9),
+    'keep hit': ring('keep hit', '#ff5a47', 1, 0.9),
     // What marks a place as something to hold: a double ring with beads at its foot, a high thin dome
     // of light over it and motes that rise inside; gold while all is well, red while it is attacked.
     beacon: held('beacon', '#ffd45c', foot, 0.95), dome: held('dome', '#ffd45c', cover, 0.09),
     'beacon hit': held('beacon hit', '#ff5a47', foot, 0.95), 'dome hit': held('dome hit', '#ff5a47', cover, 0.17),
     motes: glowing('motes', Array.from({ length: 14 }, (_, i) => bead((1.75 + i % 3 * 0.12) * Math.cos(i / 14 * Math.PI * 2), 0.3 + i * 0.47 % 2.2, (1.75 + i % 3 * 0.12) * Math.sin(i / 14 * Math.PI * 2), 0.05)), 3, '#ffd45c'),
+    // The ways on the ground as a map is shown from above, seen through whatever stands over them.
+    route: glowing('route', [{ hex: '#ffffff', shape: arrowhead }], 420, '#ff6a4c'),
     mark: glowing('mark', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 9, '#ff5a47'),
+    here: glowing('here', [spun('#ffffff', [[0, -0.45], [0.36, 0.02], [0.13, 0.02], [0.13, 0.42], [0, 0.45]], 0, 0, 0)], 4, '#9fe08a'),
     pips: each(dot('pips', startPosts * 12, '#ffd45c'), 12), ready: each(dot('ready', startPosts * 12, '#8fe07a'), 12), dozing: each(dot('dozing', startPosts * 12, '#8b93a3'), 12),
     drop: each(glowing('drop', [spun('#ffffff', [[0, -0.17], [0.13, -0.1], [0.15, 0], [0.08, 0.14], [0, 0.28]], 0, 0, 0)], 3 * startPosts + 1, '#ffd45c'), 3, 1),
-    free: ring('free', '#9fe08a'), taken: ring('taken', '#ff7a5c'),
+    free: ring('free', '#9fe08a', 3), taken: ring('taken', '#ff7a5c'),
     flame: each(glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], startPosts * (ringFlames + innerFlames), '#ff8a3d'), ringFlames + innerFlames),
     puff: each(glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + startPosts * 18, '#c9cf5a'), 18, mostFoes * 3),
     knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
@@ -150,7 +155,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     sparks: bits('sparks', [pebble('#ffffff', 0, 0, 0, 0.08, 0.08, 0.08, undefined, 7)], 24, 5, '#fff4d0'),
     dreams: bits('dreams', [pebble('#ffffff', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 9)], 24, -0.1, '#bcd4e6'),
     was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(startPosts * 2), holds: startPosts, crowd,
-    time: 0, reduced: false, swung: 9, alive: 0,
+    time: 0, reduced: false, swung: 9, touring: false, alive: 0,
   }
   holds = () => made.holds
   return made

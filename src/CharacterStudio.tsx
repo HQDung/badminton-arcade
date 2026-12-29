@@ -44,6 +44,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     catch { return '' }
   })
   const [category, setCategory] = useState<Category>('Face')
+  const [gokuForm, setGokuForm] = useState<'base' | 'gold'>('base')
   const [angle, setAngle] = useState(0)
   const [zoom, setZoom] = useState(previewZoom.initial)
   const [previewState, setPreviewState] = useState<'loading' | 'dressing' | 'ready' | 'unavailable'>('loading')
@@ -63,8 +64,8 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     let active = true
     import('./characterPreview').then(({ mountCharacterPreview }) => {
       if (!active) return
-      view.current = mountCharacterPreview(canvas.current!, saved, () => { if (active) setPreviewState('ready') })
       setPreviewState('dressing')
+      view.current = mountCharacterPreview(canvas.current!, saved, () => { if (active) setPreviewState('ready') })
     }).catch(() => { if (active) setPreviewState('unavailable') })
     return () => {
       active = false
@@ -82,6 +83,32 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     view.current?.angle(angle)
     view.current?.zoom(zoom)
   }, [angle, zoom, reduced, previewState])
+
+  useEffect(() => {
+    if (draft.character === 'goku') view.current?.gokuForm?.(gokuForm)
+  }, [gokuForm, draft.character, previewState])
+
+  function selectGoku() {
+    if (draft.character === 'goku') return
+    setDraft(current => ({ ...current, character: 'goku' as const }))
+    setGokuForm('base')
+    setPreviewState(current => current === 'unavailable' ? current : 'dressing')
+  }
+
+  function selectClub() {
+    if (draft.character !== 'goku') return
+    setDraft(current => {
+      const { character: _, ...rest } = current
+      return rest
+    })
+    setGokuForm('base')
+    setPreviewState(current => current === 'unavailable' ? current : 'dressing')
+  }
+
+  function chooseGokuForm(form: 'base' | 'gold') {
+    setGokuForm(form)
+    view.current?.gokuForm?.(form)
+  }
 
   function edit<K extends keyof Appearance>(field: K, value: Appearance[K]) {
     setDraft(current => {
@@ -160,6 +187,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
 
   const validName = profileName(name)
   const canSave = !!validName || (!creatingForPark && !name.trim())
+  const gokuSelected = draft.character === 'goku'
 
   return <dialog ref={dialog} className="character-studio" aria-labelledby="studio-title"
     onCancel={event => { event.preventDefault(); onCancel() }}>
@@ -181,8 +209,12 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     {devicesOpen && <DevicePanel text={text.arcadeCloud} initialCode="" />}
     {/* Hidden, not removed: the preview stays on its canvas. */}
     <div className="studio-body" hidden={devicesOpen}>
-      <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
-        {categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
+      <nav className="studio-categories" aria-label={gokuSelected ? text.studio.samples : text.studio.categoriesAria}>
+        <div className="studio-samples" role="group" aria-label={text.studio.samples}>
+          <button type="button" aria-pressed={!gokuSelected} onClick={selectClub}>{text.studio.sampleClub}</button>
+          <button type="button" aria-pressed={gokuSelected} onClick={selectGoku}>{text.studio.sampleGoku}</button>
+        </div>
+        {!gokuSelected && categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
           {text.studio.categories[name]}
         </button>)}
@@ -200,7 +232,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
         {previewState !== 'ready' && <p className="studio-preview-message" role="status">
           {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
         </p>}
-        <span className="studio-model-state">{draft.original ? text.studio.original : text.studio.custom}</span>
+        <span className="studio-model-state">{gokuSelected ? text.studio.sampleGoku : draft.original ? text.studio.original : text.studio.custom}</span>
         <div className="studio-camera">
           <button type="button" onClick={() => setAngle(0)}>{text.studio.front}</button>
           <button type="button" onClick={() => setAngle(Math.PI)}>{text.studio.back}</button>
@@ -211,7 +243,17 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
         </div>
       </section>
 
-      <section ref={options} className="studio-options" aria-label={text.studio.optionsAria(text.studio.categories[category])}>
+      <section ref={options} className="studio-options" aria-label={text.studio.optionsAria(gokuSelected ? text.studio.sampleGoku : text.studio.categories[category])}>
+        {gokuSelected ? <div className="studio-sample-card">
+          <h3>{text.studio.sampleGoku}</h3>
+          <Group label={text.studio.gokuForm}><div className="studio-sample-actions">
+            <button type="button" aria-pressed={gokuForm === 'base'} onClick={() => chooseGokuForm('base')}>{text.goku.base}</button>
+            <button type="button" aria-pressed={gokuForm === 'gold'} onClick={() => chooseGokuForm('gold')}>{text.goku.gold}</button>
+          </div></Group>
+          <button type="button" className="studio-kamehameha" disabled={previewState !== 'ready'}
+            onClick={() => view.current?.kamehameha?.()}>{text.goku.kamehameha}</button>
+          <button type="button" className="studio-sample-back" onClick={selectClub}>{text.studio.sampleBack}</button>
+        </div> : <>
         <Group label={text.studio.gender}><div className="studio-choices">
           {genders.map(label => {
             const gender = label.toLowerCase() as Gender
@@ -255,13 +297,14 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
           {costumes.map(id => <button type="button" key={id} aria-pressed={draft.costume === id}
             onClick={() => setDraft(current => wearCostume(current, id))}>{text.circus.acts[id]}</button>)}
         </div></Group>}
+        </>}
       </section>
     </div>
 
     <footer className="studio-footer">
       <div>
-        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}>{text.studio.randomize}</button>
-        <button type="button" onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
+        <button type="button" disabled={gokuSelected} onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}>{text.studio.randomize}</button>
+        <button type="button" disabled={gokuSelected} onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
       </div>
       <div>
         <button type="button" onClick={onCancel}>{text.studio.cancel}</button>

@@ -1,10 +1,14 @@
 // The seesaw: the partner jumps on the other end and up one goes. In the air a way is shown; a
 // swipe that way does the trick. All tricks done, one lands on one's feet and a bulb is lit.
-import type { Act, Input, Part } from './show'
+// Level 2: the ways are shown one after the other while the partner jumps, and in the air one
+// does them by heart. Level 3: a blue arrow means the way it does not point.
+import type { Act, Input, Level, Part } from './show'
 
 export type Seesaw = Act & {
   clock: number
   part: Part
+  way: Level
+  /** Which of the ways are shown the wrong way round. */ blue: boolean[]
   /** The partner is in the air, or the player is. */ phase: 'partner' | 'flight'
   /** Seconds since the phase began, and how long it takes. */ at: number
   time: number
@@ -24,18 +28,30 @@ export const tooLate = 0.42
 /** The way that is asked for right now, or -1. */
 export const calling = (act: Seesaw): number => act.phase === 'flight' && act.at >= seenAfter && act.at < act.time - tooLate && act.done < act.calls.length ? act.calls[act.done] : -1
 
+/** Seconds each way is shown for on level 2, and the first of them. */
+const showsFor = 0.8, showsFrom = 0.35
+/** The arrow to be seen right now, as a place in `ways`, or -1: on level 2 it is what is to come, on level 3 it may be turned round. */
+export function pointing(act: Seesaw): number {
+  if (act.way === 2 && act.phase === 'partner') { const t = act.at - showsFrom, i = Math.floor(t / showsFor); return t >= 0 && i < act.calls.length && t % showsFor < showsFor - 0.16 ? act.calls[i] : -1 }
+  const way = calling(act)
+  // Whoever has forgotten it is told while they learn.
+  if (act.way === 2) return act.part === 'learn' && act.at > seenAfter + 1.3 && act.clock - act.doneAt > 1.3 ? way : -1
+  return way >= 0 && act.blue[act.done] ? (way + 2) % 4 : way
+}
+
 export function createSeesaw(seed = 1): Seesaw {
   let ease = 1, bulbs = 0, n = 0, down = false, spent = false, chained = false, x0 = 0, y0 = 0, before = -1, last = -1
   const swiped: number[] = []
   const chance = () => { const v = Math.sin((seed * 5.13 + ++n) * 127.1) * 43758.5453; return v - Math.floor(v) }
-  const partnerTime = () => act.part === 'learn' ? 1.3 : act.part === 'rush' ? 1.05 : 1.9
+  const partnerTime = () => act.way === 2 ? showsFrom + showsFor * act.calls.length + 0.35 : act.part === 'learn' ? 1.3 : act.part === 'rush' ? 1.05 : 1.9
   const act: Seesaw = {
-    clock: 0, part: 'learn', phase: 'partner', at: 0, time: 1.3, calls: [], done: 0, doneAt: -9, stuck: 0, lost: null,
-    begin(part: Part, easier, lit) {
-      Object.assign(act, { clock: 0, part, phase: 'partner', at: 0, calls: [], done: 0, doneAt: -9, stuck: 0, lost: null })
+    clock: 0, part: 'learn', way: 1, blue: [], phase: 'partner', at: 0, time: 1.3, calls: [], done: 0, doneAt: -9, stuck: 0, lost: null,
+    begin(part: Part, easier, lit, level = 1) {
+      Object.assign(act, { clock: 0, part, way: level, blue: [], phase: 'partner', at: 0, calls: [], done: 0, doneAt: -9, stuck: 0, lost: null })
       ease = easier
       bulbs = lit
       swiped.length = 0
+      if (level === 2) plan()
       act.time = partnerTime()
     },
     input({ kind, x, y = 0 }: Input) {
@@ -80,18 +96,26 @@ export function createSeesaw(seed = 1): Seesaw {
       act.done = 0
       if (all && act.part === 'breath') { tell('won'); return }
       if (all) { bulbs++; tell('bulb') }
+      if (act.way === 2) plan()
       act.time = partnerTime()
     },
   }
-  function launch() {
-    const many = act.part === 'breath' ? 3 : act.part === 'rush' && bulbs > 4 ? 2 : 1
+  /** What is to be done in the next flight. */
+  function plan() {
+    const more = act.way === 2 ? 1 : 0, many = act.part === 'breath' ? 3 + more : act.part === 'rush' ? bulbs > 4 ? 2 + more : 1 + more : 1 + Math.min(more, bulbs)
     act.calls = []
+    act.blue = []
     for (let i = 0; i < many; i++) {
       let way = Math.floor(chance() * 3)
       // Never the same twice running, not even from one flight to the next.
       if (last >= 0 && way >= last) way++
       act.calls.push(last = way % 4)
+      act.blue.push(act.way === 3 && (act.part === 'learn' ? bulbs !== 1 : chance() < 0.55))
     }
+  }
+  function launch() {
+    if (act.way !== 2) plan()
+    const many = act.calls.length
     act.phase = 'flight'
     act.at = 0
     act.done = 0

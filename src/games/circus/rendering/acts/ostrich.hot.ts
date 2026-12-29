@@ -1,6 +1,6 @@
 // The ostriches, in every frame: they trot on, the rider leaps from back to back, and pies come down. Nothing is made here.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { laneAt, leapTime, type Ostrich } from '../../gameplay/ostrich'
+import { hopTime, leapTime, type Ostrich } from '../../gameplay/ostrich'
 import type { Show } from '../../gameplay/show'
 import type { Performer } from '../performer'
 import type { Pose } from '../performer.hot'
@@ -19,6 +19,7 @@ export type OstrichScene = {
   /** The red light a pie comes down in, and the ring on a back that is free. */ beams: Light[]
   rims: Light[]
   free: Light[]
+  /** Level 2: the light along which a pie flies in from the side. */ low: Light
   time: number
 }
 const ride: Pose = { arm: [0.8, 0.25, 0.15], foot: [0.1, 0, 0.02], head: [0, 0] }
@@ -30,16 +31,16 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v))
 export function drawOstrich(s: OstrichScene, show: Show<Ostrich>, seconds: number) {
   const { act } = show, { stage, who } = s, fallen = show.phase === 'fall', won = show.phase === 'won', playing = show.phase === 'play'
   s.time += seconds
-  const t = clamp((act.clock - act.leaptAt) / leapTime), air = playing && t < 1 ? Math.sin(t * Math.PI) : 0, far = Math.abs(act.lane - act.from), hop = clamp((act.clock - act.hoppedAt) / 0.28), small = playing && hop < 1 ? Math.sin(hop * Math.PI) * 0.28 : 0
+  const t = clamp((act.clock - act.leaptAt) / leapTime), air = playing && t < 1 ? Math.sin(t * Math.PI) : 0, far = Math.abs(act.lane - act.from), high = act.way === 2, hop = clamp((act.clock - act.hoppedAt) / (high ? hopTime : 0.28)), small = playing && hop < 1 ? Math.sin(hop * Math.PI) * (high ? 1.15 : 0.28) : 0
   const pace = s.time * 13, faced = fallen || (playing && act.clock - act.hitAt < 0.9), since = act.clock - act.fellAt
 
   // --- the three of them ---
   for (let i = 0; i < 3; i++) {
-    const { root, one, two } = s.birds[i], x = laneAt(i) * half, step = pace + i * 2.1, bob = Math.abs(Math.sin(step)) * 0.07, danger = playing && act.red.includes(i), mine = act.lane === i
+    const { root, one, two } = s.birds[i], x = act.at[i] * half, step = pace + i * 2.1, bob = Math.abs(Math.sin(step)) * 0.07, danger = playing && act.flat === 0 && act.red.includes(i), mine = act.lane === i
     // It pulls its head in where a pie comes down.
     const low = danger ? clamp((act.clock - act.lands + 0.45) / 0.3) : (playing || fallen) && since < 0.5 && act.fell.includes(i) ? clamp(1 - (since - 0.2) / 0.3) : 0
     root.position.set(x, bob - low * 0.2, 0)
-    root.rotation.set(low * 0.1, Math.sin(s.time * 1.6 + i * 2) * 0.12 - laneAt(i) * 0.15, Math.sin(step) * 0.025)
+    root.rotation.set(low * 0.1, Math.sin(s.time * 1.6 + i * 2) * 0.12 - act.at[i] * 0.15, Math.sin(step) * 0.025)
     root.scaling.set(big * (1 + low * 0.05), big * (1 - low * 0.05), big)
     one.rotation.x = Math.sin(step) * 0.6
     two.rotation.x = -Math.sin(step) * 0.6
@@ -67,7 +68,18 @@ export function drawOstrich(s: OstrichScene, show: Show<Ostrich>, seconds: numbe
       s.splats[i].position.set(x, back + 0.13 + bob, backZ + 0.05)
       s.splats[i].rotation.set(-1.25, 0, 0.6)
       s.splats[i].scaling.setAll(clamp(since / 0.06) * 1.25 * (since > 0.4 ? (0.55 - since) / 0.15 : 1))
+      if (act.way === 2 && act.flat !== 0) s.splats[i].setEnabled(false)
     }
+  }
+  // A pie that comes flat: a red line at the height of the knees, and the pie along it, there in time.
+  const flat = playing && act.flat !== 0 && (act.red.length > 0 || since < 0.5), togo = act.red.length ? act.lands - act.clock : -since
+  s.low.mesh.position.set(0, back + 0.5, 0.35)
+  s.low.glow(flat && act.red.length ? clamp((act.warned - togo) / 0.15) * (0.65 + 0.3 * Math.sin(s.time * 16)) : 0)
+  if (flat) {
+    const pie = s.pies[0], from = act.flat * 4.6, k = togo / Math.max(0.6, act.warned)
+    pie.setEnabled(!(faced && act.red.length === 0))
+    pie.position.set(act.x * half + from * (k > 0 ? k : k * 1.6), back + 0.5, 0.3)
+    pie.rotation.set(0, 0, act.flat * (1.2 + togo * 3))
   }
 
   // --- the rider ---
@@ -75,7 +87,7 @@ export function drawOstrich(s: OstrichScene, show: Show<Ostrich>, seconds: numbe
   who.pose(faced ? wipe : won ? cheer : air > 0.1 ? fly : ride, seconds, 20)
   who.mood(faced ? 'miss' : won || show.part === 'breath' ? 'fire' : 'normal')
   who.turn(air * (act.from - act.lane) * 0.16 + (faced ? Math.sin(s.time * 7) * 0.06 : Math.sin(pace * 0.5) * 0.03), Math.PI)
-  who.root.position.set((fallen ? laneAt(act.lost ?? act.lane) : act.x) * half, back + 0.08 + under + air * (0.5 + far * 0.2) + small + wins, backZ)
+  who.root.position.set((fallen ? act.at[act.lost ?? act.lane] : act.x) * half, back + 0.08 + under + air * (0.5 + far * 0.2) + small + wins, backZ)
   for (let i = 0; i < 2; i++) { stage.sparks[i].place(0, 0, 0, 1, 0); stage.marks[i].place(0, 0, 0, 1, 0) }
   if (playing && since < 0.35 && !faced) stage.sparks[0].place(act.x * half, back + 0.9, 0.7, 1.6, (0.35 - since) * 1.1)
   stage.follow(act.x * half * 0.6, 2.3)

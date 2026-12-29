@@ -13,7 +13,7 @@ export async function makePairs(back: Backstage): Promise<ActView> {
   const light = (hex: string, { points, triangles }: Flat) => stage.light(hex, points, triangles, root)
   const s: PairsScene = {
     stage, who, time: 0,
-    cards: Array.from({ length: 6 }, () => {
+    cards: Array.from({ length: 9 }, () => {
       const node = new TransformNode('card', stage.scene)
       node.parent = root
       layShape(stage, 'card', props.card.card, node, white)
@@ -30,8 +30,8 @@ export async function makePairs(back: Backstage): Promise<ActView> {
     /** The hand turns up one and then its like, while that is being learnt. */
     points(show) {
       const act = show.act as Pairs
-      if (act.stage !== 'pick' || act.open.length > 1) return null
-      const first = act.open[0], i = first === undefined ? act.cards.findIndex((c) => !c.got) : act.cards.findIndex((c, k) => k !== first && c.face === act.cards[first].face)
+      if (act.stage !== 'pick' || act.open.length > (act.way === 3 ? 2 : 1)) return null
+      const first = act.open[0], i = first === undefined ? act.cards.findIndex((c) => !c.got) : act.cards.findIndex((c, k) => !act.open.includes(k) && c.face === act.cards[first].face)
       if (i < 0) return null
       const [a, b] = spotOf(act, i)
       shown[0] = a * half; shown[1] = middle + b * half

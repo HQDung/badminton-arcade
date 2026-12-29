@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { makeAthlete } from './athlete'
 import {
-  allowsHairAccessory, availableStyles, changeGender, defaults, encodeAppearance, normalizeAppearance, normalizePresenceLook,
+  allowsHairAccessory, availableStyles, changeGender, defaults, encodeAppearance, migrateLegacyGoku, normalizeAppearance, normalizePresenceLook,
   randomAppearance, readAppearance, styleId, styles,
 } from './characterAppearance'
 import { thumbnails } from './characterThumbnails'
@@ -203,6 +203,26 @@ describe('Character Studio appearance', () => {
     expect(readAppearance(JSON.stringify(legacy))).toMatchObject({ gender: 'female', bottom: 'skirt' })
     expect(normalizeAppearance({ ...legacy, gender: 'invalid' })).toMatchObject({ gender: 'male', bottom: 'cargo-pants' })
     expect(normalizeAppearance({ ...legacy, bottom: 'jeans' })).toMatchObject({ gender: 'male', bottom: 'jeans' })
+  })
+
+  it('keeps the Goku sample in the look, round-trips it and migrates the old switch', () => {
+    const goku = { ...defaults, character: 'goku' as const }
+    expect(normalizeAppearance(goku)).toEqual(goku)
+    expect(normalizeAppearance({ ...goku, character: 'vegeta' })).toEqual(defaults)
+    expect(encodeAppearance(goku)).toBe(JSON.stringify(goku))
+    expect(readAppearance(encodeAppearance(goku))).toEqual(goku)
+    expect(normalizePresenceLook(encodeAppearance(goku))).toBe(encodeAppearance(goku))
+    const tall = { ...defaults, build: 'tall' as const, character: 'goku' as const }
+    expect(readAppearance(encodeAppearance(tall))).toEqual(tall)
+    const custom = { ...defaults, original: false as const, character: 'goku' as const, top: 'hoodie' as const }
+    expect(readAppearance(encodeAppearance(custom))).toEqual(custom)
+    for (const draw of [0, .3, .7, .99]) expect(randomAppearance(() => draw).character).toBeUndefined()
+    const migrated = migrateLegacyGoku(null, '1')
+    expect(migrated).toEqual({ appearance: { ...defaults, character: 'goku' }, save: true, clearLegacy: true })
+    expect(readAppearance(JSON.stringify(migrated.appearance))).toEqual(migrated.appearance)
+    expect(migrateLegacyGoku(null, '0')).toEqual({ appearance: defaults, save: false, clearLegacy: true })
+    expect(migrateLegacyGoku(null, null)).toEqual({ appearance: defaults, save: false, clearLegacy: false })
+    expect(migrateLegacyGoku(encodeAppearance(goku), '1')).toEqual({ appearance: goku, save: false, clearLegacy: true })
   })
 
   it('keeps older club packets valid and bounds the optional look across snapshots and updates', () => {

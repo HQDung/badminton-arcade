@@ -1,3 +1,4 @@
+import type { PhoShift } from './phoShift'
 import { flatWorld } from './flatTone'
 import { flagWind } from './games/badminton/rendering/court/courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
@@ -22,7 +23,7 @@ import type { CemeteryStage } from './games/cemetery/rendering/cemeteryStage'
 import type { Safari, SafariSound } from './safariSim'
 import type { Appearance } from './characterAppearance'
 import type { AudioTimbre, FishingSound } from './games/sunset-catch'
-import { makeCourtAudio, type StingerSound } from './audio'
+import { makeCourtAudio, type PhoSound, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race'
 import { color, makeGeometry, vector } from './geometry'
@@ -71,6 +72,8 @@ type Callbacks = {
   onEntered: () => void
   onPaused: (paused: boolean) => void
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
+  onGokuCast?: (casting: boolean) => void
+  onGokuAvailable?: (available: boolean) => void
 }
 
 export type GameController = {
@@ -84,8 +87,8 @@ export type GameController = {
   returnToHall: (spot?: 'inside' | 'outside' | 'park') => void
   setGripColor: (hex?: string) => void
   setAppearance: (appearance: Appearance) => void
-  setGoku: (active: boolean) => void
   transformGoku: () => void
+  kamehamehaGoku: () => void
   setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
@@ -95,9 +98,10 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  phoSound: (event: PhoSound) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
-  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number) => void
+  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number, fresh?: boolean) => void
   startLevel: (level: number) => void
   leaveHouse: () => void
   /** False while the other world is not ready yet. */
@@ -108,6 +112,11 @@ export type GameController = {
   guardPull: () => void
   guardDrop: () => void
   guardStart: () => void
+  guardWelcome: () => void
+  guardSkip: () => void
+  guardDemo: () => void
+  guardNext: () => void
+  guardReal: () => void
   setHousePaused: (paused: boolean) => void
   setBitten: (ids: readonly string[]) => void
   playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
@@ -160,6 +169,9 @@ export type GameController = {
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'pickRemotePlayer' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
     'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
+  enterPhoShift: () => boolean
+  leavePhoShift: () => void
+  showPhoShift: (shift: PhoShift | null, celebrationMs?: number) => void
   getCameraHeading: () => number
   getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
@@ -390,15 +402,46 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let studioOpen = false
   let gokuActive = false
   let reportedGokuForm: 'base' | 'gold' | 'transforming' = 'base'
+  let reportedGokuCast = false
+  let reportedGokuAvailable = false
   function currentGokuForm(): 'base' | 'gold' | 'transforming' {
     if (!gokuActive) return 'base'
     return inLobby ? lobby.gokuState() : athlete.gokuState()
+  }
+  function currentGokuCasting(): boolean {
+    if (!gokuActive) return false
+    return inLobby ? lobby.gokuCasting() : athlete.gokuCasting()
+  }
+  function currentGokuAvailable(): boolean {
+    if (!gokuActive) return false
+    return inLobby ? lobby.gokuAvailable() : badminton.canGokuAct
   }
   function notifyGokuForm(force = false) {
     const form = currentGokuForm()
     if (!force && form === reportedGokuForm) return
     reportedGokuForm = form
     callbacks.onGokuForm?.(form)
+  }
+  function notifyGokuState(force = false) {
+    const casting = currentGokuCasting()
+    if (force || casting !== reportedGokuCast) {
+      reportedGokuCast = casting
+      callbacks.onGokuCast?.(casting)
+    }
+    const available = currentGokuAvailable()
+    if (force || available !== reportedGokuAvailable) {
+      reportedGokuAvailable = available
+      callbacks.onGokuAvailable?.(available)
+    }
+  }
+  function cancelGokuCast() {
+    if (!gokuActive) return
+    athlete.cancelGokuKamehameha()
+    lobby.cancelGokuKamehameha()
+    if (reportedGokuCast) {
+      reportedGokuCast = false
+      callbacks.onGokuCast?.(false)
+    }
   }
   function copyGokuForm(fromLobby: boolean) {
     const form = (fromLobby ? lobby.gokuState() : athlete.gokuState()) === 'gold' ? 'gold' : 'base'
@@ -425,7 +468,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
-      if (gokuActive) notifyGokuForm()
+      if (gokuActive) {
+        notifyGokuForm()
+        notifyGokuState()
+      } else if (reportedGokuCast || reportedGokuAvailable) notifyGokuState()
       return
     }
     badminton.step(delta)
@@ -452,7 +498,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       scene.render()
       governor.frame(delta)
     }
-    if (gokuActive) notifyGokuForm()
+    if (gokuActive) {
+      notifyGokuForm()
+      notifyGokuState()
+    } else if (reportedGokuCast || reportedGokuAvailable) notifyGokuState()
   })
 
   return {
@@ -467,6 +516,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
+    phoSound: audio.pho,
     setFriends: lobby.setFriends,
     setDoorLit: lobby.setDoorLit,
     setHouse: lobby.setHouse,
@@ -479,6 +529,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     guardPull: lobby.guardPull,
     guardDrop: lobby.guardDrop,
     guardStart: lobby.guardStart,
+    guardWelcome: lobby.guardWelcome,
+    guardSkip: lobby.guardSkip,
+    guardDemo: lobby.guardDemo,
+    guardNext: lobby.guardNext,
+    guardReal: lobby.guardReal,
     setHousePaused: lobby.setHousePaused,
     setBitten: lobby.setBitten,
     playFlood: lobby.playFlood,
@@ -490,7 +545,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
-      if (gokuActive) copyGokuForm(false)
+      if (gokuActive) { copyGokuForm(false); cancelGokuCast() }
       lobby.warm()
       inLobby = true
       concertAudio.setActive(true)
@@ -502,7 +557,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
-      if (gokuActive) copyGokuForm(true)
+      if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
@@ -510,7 +565,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       badminton.start(opponent, enter, teachMovement, quickPlaySeed, frameCourt)
     },
     startPvp(view) {
-      if (gokuActive) copyGokuForm(true)
+      if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
@@ -529,30 +584,41 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setAppearance(appearance) {
       badminton.setAppearance(appearance)
       lobby.setAppearance(appearance)
-      needsRender = true
-    },
-    setGoku(active) {
-      if (gokuActive === active) return
-      gokuActive = active
-      athlete.setGoku(active)
-      lobby.setGoku(active)
-      athlete.setGokuReduced(reducedMotion)
-      lobby.setGokuReduced(reducedMotion)
-      athlete.setGokuForm('base')
-      lobby.setGokuForm('base')
-      reportedGokuForm = 'base'
-      callbacks.onGokuForm?.('base')
+      const active = appearance.character === 'goku'
+      if (gokuActive !== active) {
+        gokuActive = active
+        athlete.setGokuReduced(reducedMotion)
+        lobby.setGokuReduced(reducedMotion)
+        athlete.setGokuForm('base')
+        lobby.setGokuForm('base')
+        reportedGokuForm = 'base'
+        callbacks.onGokuForm?.('base')
+        reportedGokuCast = false
+        callbacks.onGokuCast?.(false)
+        reportedGokuAvailable = false
+        callbacks.onGokuAvailable?.(false)
+      }
       needsRender = true
     },
     transformGoku() {
-      if (!gokuActive || currentGokuForm() !== 'base') return
+      if (!gokuActive || currentGokuForm() !== 'base' || currentGokuCasting()) return
       const now = performance.now()
       athlete.setGokuForm('base')
       lobby.setGokuForm('base')
-      if (inLobby) lobby.startGokuTransform(now)
-      else athlete.startGokuTransform(now)
+      const started = inLobby ? lobby.startGokuTransform(now) : athlete.startGokuTransform(now)
+      if (!started) return
       reportedGokuForm = 'transforming'
       callbacks.onGokuForm?.('transforming')
+      needsRender = true
+    },
+    kamehamehaGoku() {
+      if (!gokuActive || currentGokuForm() === 'transforming' || currentGokuCasting()) return
+      if (!inLobby && !badminton.canGokuAct) return
+      const now = performance.now()
+      const started = inLobby ? lobby.startGokuKamehameha(now) : athlete.startGokuKamehameha(now)
+      if (!started) return
+      reportedGokuCast = true
+      callbacks.onGokuCast?.(true)
       needsRender = true
     },
     setStudioOpen(open) {
@@ -598,6 +664,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     leaveCircus: lobby.leaveCircus,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    enterPhoShift: lobby.enterPhoShift,
+    leavePhoShift: lobby.leavePhoShift,
+    showPhoShift: lobby.showPhoShift,
     nightSound: audio.night,
     nightAmbience: audio.nightAmbience,
     cemetery: lobby.cemetery,

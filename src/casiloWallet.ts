@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from 'react'
+import type { TienLenView } from './casiloTienLen'
+import { CASILO_BET_STEPS } from './casiloBetSteps'
+
+/** A live bridge to App's one city-wallet ledger, never a copied balance. */
+export type CasiloMoney = {
+  readonly xu: number
+  spend: (amount: number, reason: string) => void
+  earn: (amount: number, reason: string) => void
+}
+export type CasiloWalletProps = { wallet?: CasiloMoney }
+export type CasiloSeat = 'player' | 'dealer'
+/** The common fixed-stake shape shared by Tiến lên, bowling and both chess games. */
+export type CasiloFixedView<Winner extends string = CasiloSeat> = {
+  handNumber: number
+  you?: Winner
+  result: { winner: Winner | null; stake: number } | null
+}
+export type HoldemStackView = {
+  handNumber: number
+  chips: Record<CasiloSeat, number>
+  committed: Record<CasiloSeat, number>
+  result: { awarded: Record<CasiloSeat, number> } | null
+}
+
+const NO_MONEY: CasiloMoney = { xu: Infinity, spend: () => {}, earn: () => {} }
+
+/**
+ * Real-Xu participation of the local player only. Internal table stacks remain
+ * protocol state: an opponent or a bot never spends or earns this player's Xu.
+ * Leaving an unfinished hand forfeits its reserve; no abandoned match is won.
+ * Online rooms retain their authoritative card reducer, not a wallet service.
+ */
+export class CasiloEscrow {
+  private money: CasiloMoney
+  private hand = 0
+  private held = 0
+  private participating = false
+  private settledHand = 0
+  private reservedViews = new WeakSet<object>()
+  private fundedViews = new WeakSet<object>()
+  private listeners = new Set<() => void>()
+
+  constructor(money?: CasiloMoney) { this.money = money ?? NO_MONEY }
+  update(money?: CasiloMoney): void { this.money = money ?? NO_MONEY }
+  get available(): number { return Math.max(0, this.money.xu) }
+  get committed(): number { return this.held }
+  get hasRisk(): boolean { return this.participating }
+  entered(handNumber: number): boolean { return this.hand === handNumber && this.participating && !this.settledHand }
+  /** Whether this client still has to fund a newly observed hand. */
+  needsEntry(handNumber: number): boolean {
+    return Number.isSafeInteger(handNumber) && handNumber > 0
+      && (handNumber === this.hand && !this.participating && this.settledHand !== handNumber)
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+  private notify(): void {
+    for (const listener of this.listeners) listener()
+  }
+  canDebit(amount: number): boolean {
+    return Number.isSafeInteger(amount) && amount >= 0 && amount <= this.available
+  }
+  private debit(amount: number): boolean {
+    if (!this.canDebit(amount)) return false
+    if (amount) this.money.spend(amount, 'Casilô: table stake')
+    this.held += amount
+    this.participating = true
+    this.notify()
+    return true
+  }
+  private credit(amount: number): void {
+    if (!Number.isSafeInteger(amount) || amount < 0) return
+    if (amount) this.money.earn(amount, 'Casilô: table settlement')
+    this.notify()
+  }
+
+  /** Move the bet marker without moving money, e.g. on the next-hand screen. */
+  beginView(handNumber: number): void {
+    if (!Number.isSafeInteger(handNumber) || handNumber < 1 || handNumber <= this.hand || (this.participating && !this.settledHand)) return
+    this.hand = handNumber
+    this.settledHand = 0
+    this.reservedViews = new WeakSet<object>()
+    this.fundedViews = new WeakSet<object>()
+  }
+
+  /** Idempotent fixed-stake hand entry, for every action and repeated snapshot. */
+  beginHand(handNumber: number, amount: number): boolean {
+    if (this.entered(handNumber) || this.settledHand === handNumber) return true
+    // A later hand is a new reserve, even when the previous hand's settle
+    // marker is retained to replay its result without crediting it again.
+    if (!Number.isSafeInteger(handNumber) || handNumber < 1 || handNumber <= this.hand || this.participating) return false
+    if (!this.debit(amount)) return false
+    this.hand = handNumber
+    this.settledHand = 0
+    this.reservedViews = new WeakSet<object>()
+    this.fundedViews = new WeakSet<object>()
+    return true
+  }
+
+  /** Reserve at most one bet originating from a particular immutable view. */
+  reserve(amount: number, source?: object): boolean {
+    if (source && this.reservedViews.has(source)) return true
+    // Watching a free hand or a rejected command creates no wallet position.
+    if (amount === 0 && this.canDebit(0)) {
+      if (source) this.reservedViews.add(source)
+      return true
+    }
+    if (!this.debit(amount)) return false
+    if (source) this.reservedViews.add(source)
+    return true
+  }
+
+  /** Refund an unaccepted online command, at most once. */
+  cancel(source: object, amount: number): void {
+    if (!this.reservedViews.has(source) || this.settledHand || !Number.isSafeInteger(amount) || amount < 0 || amount > this.held) return
+    this.reservedViews.delete(source)
+    this.held -= amount
+    this.credit(amount)
+  }
+
+  /** Reconcile a fixed stake after a funded hand; observers are never paid. */
+  syncFixed<Winner extends string>(view: CasiloFixedView<Winner> | null, you: Winner | undefined = view?.you): void {
+    if (!view || !this.hasRisk || view.handNumber !== this.hand) return
+    if (view.result) this.settle(view.handNumber, view.result.winner === null ? view.result.stake : view.result.winner === you ? view.result.stake * 2 : 0)
+  }
+
+  /**
+   * Sync a legal local/server Hold'em transition for this client's own seat.
+   * Chips paid out of the current stack are debited; an uncalled overbet is
+   * credited before the separate award settles. Opponent-only changes are free.
+   * Calling with the opening state twice funds its blinds exactly once.
+   */
+  syncHoldem(before: HoldemStackView, after: HoldemStackView, you: CasiloSeat): boolean {
+    if (this.fundedViews.has(after)) return true
+    // Reconnect/projected copies of a settled view must not fund it again.
+    if (before.handNumber === after.handNumber && this.settledHand === after.handNumber) return true
+    if (before.handNumber !== after.handNumber) {
+      if (this.hand && !this.settledHand) return false
+      if (!this.beginHand(after.handNumber, after.committed[you])) return false
+      this.fundedViews.add(after)
+      return true
+    }
+    const opening = !this.entered(after.handNumber)
+    const paid = before === after ? 0 : before.chips[you] - after.chips[you]
+    const committedLess = after.committed[you] < before.committed[you]
+    const openingBlind = opening ? before.committed[you] : 0
+    // Preflight the whole transition: a rejected raise cannot strand a blind
+    // or a portion of its payment when the state stays unchanged.
+    if (!this.canDebit(openingBlind + Math.max(0, paid))) return false
+    if (opening) {
+      // A live transition may arrive together with the opening snapshot. Fund
+      // the known blind, then account for this transition exactly once more.
+      this.beginView(after.handNumber)
+      if (!this.reserve(openingBlind)) return false
+    }
+    if (before !== after && paid > 0) {
+      if (!this.debit(paid)) return false
+    } else if (before !== after && paid < 0 && committedLess) {
+      const refund = Math.min(-paid, this.held)
+      this.held -= refund
+      this.credit(refund)
+    }
+    this.fundedViews.add(after)
+    return true
+  }
+
+  /** Credit a fixed-stake or Hold'em award once, including the player's stake. */
+  settle(handNumber: number, payout: number): void {
+    if (handNumber !== this.hand || this.settledHand === handNumber || !this.participating) return
+    if (!Number.isSafeInteger(payout) || payout < 0) return
+    this.settledHand = handNumber
+    this.held = 0
+    this.participating = false
+    this.credit(payout)
+  }
+
+  reset(): void {
+    // Deliberately do not refund an unfinished hand when leaving/restarting.
+    this.hand = 0
+    this.held = 0
+    this.participating = false
+    this.settledHand = 0
+    this.reservedViews = new WeakSet<object>()
+    this.fundedViews = new WeakSet<object>()
+    this.notify()
+  }
+}
+
+export function useCasiloEscrow(money?: CasiloMoney): CasiloEscrow {
+  const ref = useRef<CasiloEscrow | null>(null)
+  ref.current ??= new CasiloEscrow(money)
+  ref.current.update(money)
+  const wallet = ref.current
+  const [, showWallet] = useState(0)
+  useEffect(() => wallet.subscribe(() => showWallet((value) => value + 1)), [wallet])
+  return wallet
+}
+
+export function casiloWagers(minimum: number, maximum: number, available: number): number[] {
+  return CASILO_BET_STEPS.filter((amount) => amount >= minimum && amount <= maximum && amount <= available)
+}
