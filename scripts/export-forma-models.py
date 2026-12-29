@@ -15,6 +15,9 @@ MODELS.append(("skyline", "harbor"))
 # Written by scripts/make-circus-forma.mjs.
 for _name in "ball shoe chicken plate unicycle chair".split():
     MODELS.append(("circus", _name))
+# Specs written by scripts/make-flight-forma.mjs.
+for _name in ("bird", "ring"):
+    MODELS.append(("flappy-bird", _name))
 MODELS.append(("race", "kart-items"))
 MODELS.append(("race", "kart-racers"))
 for _name in ("phong", "dinh", "nhai", "luoi", "chui", "den", "do", "chuong", "giay", "non", "gieng", "domdom", "trang", "bong", "em", "nhang", "thay", "ruoc"):

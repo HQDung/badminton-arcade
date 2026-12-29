@@ -1,6 +1,7 @@
 // What lies on the ground of the whole world, seen from above and drawn from
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { tentOutline } from './circusLayout'
+import { flightPool } from './flightLayout'
 import { boxingOutline } from './boxingLayout'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import { casiloSite } from './casiloLayout'
@@ -87,7 +88,7 @@ export const cityGround: readonly Ground[] = [
   // Lawns before the club.
   ...of('grass', around(-9.3, 28.5, 6.4, 3.8), around(9.3, 28.5, 6.4, 3.8)),
   ...of('street', box(clubSpine), box(clubLink)),
-  ...of('water', box(parkLake)),
+  ...of('water', box(parkLake), flightPool()),
   // The garden in the kite park: the stone path, five beds and the lotus pond.
   ...of('paving', [...parkPlan.path, parkPlan.path[0], ...inside(parkPlan.path)]),
   ...Object.entries(parkPlan.beds).flatMap(([id, bed]) => of(id === 'sen' ? 'water' : 'thicket', oval(bed.x, bed.z, bed.rx, bed.rz))),

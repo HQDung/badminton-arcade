@@ -73,7 +73,7 @@ describe('Casilô city parcel', () => {
     expect(freeLots.some((lot) => overlaps(lot.rect, casiloSite))).toBe(false)
     expect(cityLots.filter((lot) => lot.free !== undefined && overlaps(lot.rect, casiloSite))).toEqual([])
     // Lots 10 and 11 were the two column-C south lots; the rest keep their numbers.
-    expect(freeLots.map((lot) => lot.free)).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 12, 13])
+    expect(freeLots.map((lot) => lot.free)).toEqual([1, 2, 4, 5, 7, 8, 9, 12, 13])
   })
 
   it('shows on both maps with its own item, colour, ground footprint and stop', () => {

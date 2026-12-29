@@ -129,7 +129,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.
-- **The circus tent stands on column B, row N2** (`circusLot`, lot 14: beside the race track, behind the lake; moved there on 2026-12-27 when the concert stage left for the club side). The lake is on lot 6 (`lakeLot`). Column C, row N2 is empty (`spareLot`): ask the owner before building on it.
+- **The circus tent stands on column B, row N2** (`circusLot`, lot 14: beside the race track, behind the lake; moved there on 2026-12-27 when the concert stage left for the club side). The lake is on lot 6 (`lakeLot`). Flappy Bird stands on lot 3 (`flightLot`, `src/flightLayout.ts`), behind the pho shop. Column C, row N2 holds the Jawbreaker Ring (`boxingLot`).
 - **Circus acts:** the three levels of an act are three ways to play, never the same one faster ([docs/CIRCUS-LEVELS.md](docs/CIRCUS-LEVELS.md)).
 - **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
 - **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
