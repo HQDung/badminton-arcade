@@ -1,3 +1,5 @@
+import { collectLobbyCandidates, type MeshCandidates } from './lobbyCandidates.hot'
+import { concertNeedsFullRate, drawDue, lobbyRenderFps } from './renderPacing.hot'
 import { neonRaceViewLayer } from './games/wheelchair-race/rendering/neon/raceNeon'
 import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
 import { posePhoPlayerCelebration } from './phoScene.hot'
@@ -94,6 +96,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents, houseEvents?: HouseEvents, onCircus?: () => void) {
   flatWorld()
   const scene = new Scene(engine)
+  const candidates: MeshCandidates = { data: [], length: 0 }
+  scene.getActiveMeshCandidates = () => collectLobbyCandidates(scene.meshes, candidates)
   scene.detachControl()
   scene.useRightHandedSystem = true
   const lighting = makeStadiumLighting(scene)
@@ -499,10 +503,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let look = 0
   let zoom = defaultZoom
   let dirty = true
+  let wakeDraw = true
+  let pendingDraw = false
+  const pacing = { fps: 0, next: 0 }
   let walkway: ReturnType<typeof import('./walkway').buildWalkway> | undefined
   type Walker = { setGripColor?: (hex?: string) => void; enable: (on: boolean) => void; walk: (distance: number, moving: boolean) => void }
   let walker: Walker | undefined
   let disposed = false
+  let cancelDecorationLoad: (() => void) | undefined
   let entranceRequested = false
   let gateRequested = false
   const stallsRequested = new Set<Stall>()
@@ -668,9 +676,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // The shaders for see-through scenery are built then too, before anyone walks
     // behind a building, and again for whatever the decorations bring.
     const loadDecorations = () => {
+      cancelDecorationLoad = undefined
+      if (disposed || scene.isDisposed) return
       // Exterior Neon Circuit skin: light the whole track once the city is
       // walkable (the first race can also start from this same layer).
-      if (!disposed) built.setCityNeon(neonModeFromQuery(query.get('neon')) !== 'off')
+      built.setCityNeon(neonModeFromQuery(query.get('neon')) !== 'off')
       askIsland()
       void warmGhosts(scene).catch(reportArchitectureError)
       void built.loadDecorations().then(() => {
@@ -681,11 +691,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         if (!disposed) console.warn('Club decorations unavailable.', error)
       })
     }
-    const idle = (globalThis as {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
-    }).requestIdleCallback
-    if (typeof idle === 'function') idle(loadDecorations, { timeout: 4000 })
-    else window.setTimeout(loadDecorations, 400)
+    if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
+      const id = window.requestIdleCallback(loadDecorations, { timeout: 4000 })
+      cancelDecorationLoad = () => window.cancelIdleCallback(id)
+    } else {
+      const id = window.setTimeout(loadDecorations, 400)
+      cancelDecorationLoad = () => window.clearTimeout(id)
+    }
   })
 
   function placePlayer(spot: Point) {
@@ -951,6 +963,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function reset(spot = startOutside) {
+    wakeDraw = true
     restorePhoView()
     if (island) leaveRide()
     showWalker()
@@ -1012,6 +1025,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function move(x: number, z: number, waypoints?: Point[]) {
+    wakeDraw = true
     dash = 1
     hunted = -1
     const riding = island?.safari.visitor.car
@@ -1133,6 +1147,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function rotate(dx: number, dy: number) {
     if (phoReturn) return
+    wakeDraw = true
     skipIntro()
     followTrip = false
     turnRate = 0
@@ -1145,6 +1160,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function zoomCamera(delta: number) {
     if (phoReturn) return
+    wakeDraw = true
     skipIntro()
     zoom = clamp(zoom * Math.exp(delta * 0.0015), closeView ? 2.15 : 4.2, 9.2)
     frame()
@@ -1152,6 +1168,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function resetCamera() {
     if (phoReturn) return
+    wakeDraw = true
     skipIntro()
     followTrip = !!finishTrip
     turnRate = 0
@@ -1188,6 +1205,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       skipIntro()
       const fresh = !keys.has(code)
       keys.add(code)
+      if (fresh) wakeDraw = true
       if (raceActive && fresh) {
         if (code === 'KeyE' || code === 'ShiftLeft' || code === 'ShiftRight') walkway?.useRaceItem()
         if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') walkway?.triggerRaceAction()
@@ -1198,6 +1216,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function setMove(x: number, y: number, skip = false) {
     if (skip || x !== 0 || y !== 0) skipIntro()
+    if ((moveX === 0 && moveY === 0) !== (x === 0 && y === 0)) wakeDraw = true
     moveX = x
     moveY = y
     if (x !== 0 || y !== 0) {
@@ -1679,7 +1698,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   let lastExpression = -Infinity
-  function render(elapsed: number, now: number) {
+  function step(elapsed: number, now: number, mobile: boolean) {
     let walking = false
     frameDt = Math.min(elapsed, 0.1)
     const casting = athlete.gokuCasting()
@@ -1695,6 +1714,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (direct) streetTurn = 0
     const riding = rideAlong()
     const filming = walkway?.folk.movie.on === true
+    const movingAtStart = walk.waypoints.length > 0
+    let raceFx = false
     if (open && walkway && !raceActive) walkway.updateCityZones(player.position.x, player.position.z)
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
@@ -1760,7 +1781,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame(now)
     } else {
       // Confetti keeps falling behind the result sheet after the race loop ends.
-      if (walkway?.stepRaceFxIdle()) dirty = true
+      raceFx = walkway?.stepRaceFxIdle() === true
+      if (raceFx) dirty = true
       if (dirty && phoCelebrationMs === undefined) walkPose(distance, false)
     }
     if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
@@ -1771,7 +1793,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open && !lite && (raceActive || player.position.z > wallZ)) dirty = walkway?.animateVisitors(now) || dirty
     // Lite quality keeps the concert stage show, its light beams and its
     // fireworks; only the reduced-motion setting calms the show down.
-    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
+    const concert = open && walkway?.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) === true
+    if (concert) dirty = true
     if (open && walkway) dirty = walkway.animateFlight(now, player.position.x, player.position.z, reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway && !neonRaceAtmosphere) {
@@ -1807,7 +1830,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
       if (!lite) dirty = true
     }
-    if (friendFx && playBefriend(friendFx, frameDt)) dirty = true
+    const befriending = friendFx !== null && playBefriend(friendFx, frameDt)
+    if (befriending) dirty = true
     // Non-blocking voxel orange juice sip animation + orange voxel bubble burst.
     if (sipStartedAt !== undefined) {
       const sip = juiceSipProgress(sipStartedAt, now)
@@ -1862,8 +1886,29 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     } else if(animate(local,now,walking,null,frameDt))dirty=true
     if(peer&&remote){animate(peer,now,false,remote,frameDt);dirty=true}
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
-    if (!dirty) return false
+    const outdoors = open && player.position.z > wallZ && !inHall && !inCircus && !onDeckNow &&
+      !phoReturn && !overThere && !onSafari(player.position.x, player.position.z)
+    const moving = direct || movingAtStart || walk.waypoints.length > 0
+    const active = riding || watching || filming || introActive || (!moving && !settled) ||
+      gateNear || portal.state.open > 0 || portal.state.wash > 0 || portal.state.lag ||
+      raceFx || concertNeedsFullRate(concert, player.position.x, player.position.z) ||
+      casting || athlete.gokuState() === 'transforming' || !!local.action ||
+      !!neighbor || befriending || sipStartedAt !== undefined
+    return lobbyRenderFps(mobile, raceActive, outdoors, active, moving)
+  }
+
+  function render(elapsed: number, now: number, mobile: boolean, force = false) {
+    const fps = step(elapsed, now, mobile)
+    const changed = dirty
+    pendingDraw ||= changed || force || wakeDraw
     dirty = false
+    if (!pendingDraw) return false
+    if (!drawDue(pacing, now, fps, force || wakeDraw)) {
+      if (changed) scene.animate()
+      return false
+    }
+    pendingDraw = false
+    wakeDraw = false
     if (phoReturn) renderLobbyScene()
     else {
       portal.fit()
@@ -2166,6 +2211,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function dispose() {
     disposed = true
+    cancelDecorationLoad?.()
+    cancelDecorationLoad = undefined
+    candidates.data.length = candidates.length = 0
   }
 
   const ready = makeWalker().then((loaded) => {
@@ -2189,7 +2237,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   // TEMP-CAM-HOOK (remove before commit): jump the walking camera for captures.
   if (import.meta.env.DEV) {
-    (globalThis as unknown as { __lobbyCam?: unknown }).__lobbyCam = {
+    const debug = globalThis as typeof globalThis & { __lobbyCam?: unknown }
+    const hook = {
       scene,
       folk: () => walkway?.folk,
       park: () => walkway?.park,
@@ -2208,12 +2257,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         frame()
       },
     }
+    debug.__lobbyCam = hook
+    scene.onDisposeObservable.addOnce(() => {
+      if (debug.__lobbyCam === hook) delete debug.__lobbyCam
+    })
   }
 
   return { enterPhoShift, leavePhoShift, showPhoShift, befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     getCameraHeading: (): number => cameraHeading,
+    getRadarPose: () => ({ x: player.position.x, z: player.position.z, yaw: player.rotation.y, cameraYaw: cameraHeading }),
     getWalkWaypoints: (): readonly Point[] => walk.waypoints,
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to any map point; finish(true) once the player is within a step of it.

@@ -34,7 +34,7 @@ import { makeLobby } from './lobby'
 import { createConcertAudio } from './games/tuan-tour/audio/player'
 import { concertStageAnchor } from './games/tuan-tour/layout'
 import { shipEntry, startInside, startOutside } from './walkmap'
-import { makeGovernor, shaderFx, sharpSteps } from './perf'
+import { canvasSharpSteps, makeGovernor, shaderFx } from './perf'
 import { news } from './games/zombie-door/gameplay/guard'
 import type { Side } from './games/badminton/gameplay/game'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
@@ -173,6 +173,7 @@ export type GameController = {
   leavePhoShift: () => void
   showPhoShift: (shift: PhoShift | null, celebrationMs?: number) => void
   getCameraHeading: () => number
+  getRadarPose: () => { x: number; z: number; yaw: number; cameraYaw: number }
   getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
@@ -361,39 +362,51 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
     quality = level
-    if (level >= 1) engine.setHardwareScalingLevel(1.45)
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
     lobby.setRaceQuality(level)
     venue.showCrowd(level < 2)
     venue.setFloodlightEffects(shaderFx(level).bloom)
     badminton.setQuality(level)
-    engine.resize()
-    needsRender = true
+    sizeCanvas()
   }
-  const forced = Number(query.get('quality')), sharp = sharpSteps(forced >= 1 ? 1 : window.devicePixelRatio)
+  const forced = Number(query.get('quality'))
   const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-  // On mobile/touch devices, start at 1.4x (or 1x) instead of 2x render pixels so Frame 1 stays responsive.
-  const startSharp = coarsePointer ? Math.min(1, sharp.length - 1) : sharp.length - 1
-  function setSharp(step: number) {
-    engine.setHardwareScalingLevel(1 / sharp[step])
+  let deviceRatio = window.devicePixelRatio
+  let sharpCeiling = forced >= 1 ? 1 : 2
+  let sharp: readonly number[] = [1]
+  const governor = makeGovernor(setQuality, 0, step => {
+    sharpCeiling = sharp[step]
+    sizeCanvas()
+  })
+
+  function sizeCanvas() {
+    deviceRatio = window.devicePixelRatio
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    if (width > 0 && height > 0) {
+      sharp = canvasSharpSteps(width, height, deviceRatio, coarsePointer, sharpCeiling)
+      governor.setSpare(quality >= 1 ? 0 : sharp.length - 1)
+      const scale = quality >= 1 ? 1.45 : 1 / sharp[sharp.length - 1]
+      if (engine.getHardwareScalingLevel() !== scale) engine.setHardwareScalingLevel(scale)
+      else engine.resize()
+    }
     needsRender = true
   }
-  setSharp(startSharp)
-  const governor = makeGovernor(setQuality, startSharp, setSharp)
+  sizeCanvas()
   lobby.setEffects(shaderFx(0))
   if (forced >= 1 && forced <= 3) {
     for (let level = 1; level <= forced; level++) setQuality(level)
   }
   const resize = new ResizeObserver(() => {
-    engine.resize()
+    sizeCanvas()
     frameCourt()
     if (lobbyReady && inLobby) lobby.frame()
-    needsRender = true
   })
   resize.observe(canvas)
   let menuPaused = false
+  let drewLobby = false
   function syncClock() {
+    drewLobby = false
     const hidden = document.hidden || menuPaused
     badminton.setClockHidden(hidden)
     if (!hidden) needsRender = true
@@ -457,7 +470,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onGokuForm?.(form)
   }
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen || studioOpen) return
+    if (deviceRatio !== window.devicePixelRatio) sizeCanvas()
+    if (document.hidden || fishingOpen || studioOpen) {
+      drewLobby = false
+      return
+    }
     // The game menu freezes the clock and simulation, but keeps drawing the
     // last frame so a fullscreen resize never leaves a blank canvas behind it.
     if (menuPaused) {
@@ -473,13 +490,19 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     const delta = engine.getDeltaTime()
     if (inLobby) {
-      if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
+      // Sample the engine tick after a draw, never the interval between paced draws.
+      const measured = drewLobby
+      const force = needsRender
+      needsRender = false
+      drewLobby = lobbyReady && lobby.render(delta / 1000, performance.now(), coarsePointer, force)
+      if (measured && !force) governor.frame(delta)
       if (gokuActive) {
         notifyGokuForm()
         notifyGokuState()
       } else if (reportedGokuCast || reportedGokuAvailable) notifyGokuState()
       return
     }
+    drewLobby = false
     badminton.step(delta)
     if (shipCourt && (needsRender || !reducedMotion)) {
       const now = performance.now()
@@ -520,6 +543,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
       fishingOpen = open
+      if (!open) needsRender = true
       lobby.stopWalking()
     },
     phoSound: audio.pho,
@@ -560,7 +584,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         : spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
       // Draw the outside spawn before queued model loads can delay the next animation frame.
-      if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
+      if (lobbyReady && spot === 'outside') lobby.render(0, performance.now(), coarsePointer, true)
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
@@ -680,6 +704,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     safariSound: audio.safari,
     befriend: lobby.befriend,
     getCameraHeading: lobby.getCameraHeading,
+    getRadarPose: lobby.getRadarPose,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,
     club: lobby,
