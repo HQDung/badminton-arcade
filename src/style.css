@@ -4011,3 +4011,86 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .arcade .safari-count button:disabled { opacity: 0.3; }
 .arcade .safari-enter { position: sticky; bottom: 0; width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--lime); color: #182512; font-size: 16px; font-weight: 850; }
 .arcade .safari-enter:disabled { background: #3a4a44; color: #ffb8ae; }
+
+/* Background Music selector inside Menu -> Me -> Sound (frameless, docs/LOOK.md §8) */
+.bgm-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.bgm-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.bgm-hint {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.78;
+  line-height: 1.4;
+}
+.bgm-stations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.bgm-station {
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.bgm-station[data-active] {
+  background: #e0573f;
+  color: #fff;
+}
+.bgm-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.bgm-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bgm-track[data-active] {
+  background: rgba(224, 87, 63, 0.28);
+  font-weight: 700;
+}
+.bgm-track-title {
+  font-size: 13px;
+}
+.bgm-track-artist {
+  font-size: 11px;
+  opacity: 0.72;
+}
+.bgm-vol {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 12px;
+}
+.bgm-vol input {
+  grid-column: 1 / -1;
+  width: 100%;
+}

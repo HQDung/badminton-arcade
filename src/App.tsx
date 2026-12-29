@@ -37,6 +37,8 @@ import type { Side } from './games/badminton/gameplay/game'
 import { actIds, circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
 import { flightStorageKey, loadFlight, readBest } from './games/flappy-bird'
 import { loadBoxing } from './games/boxing'
+import { bgmStorageKey, readBgmSelection, type BgmSelection } from './bgm'
+import { createBgmPlayer, type BgmPlayerHandle } from './bgmPlayer'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -454,6 +456,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     reduce: readSetting('badminton-arcade.reduce-motion') === 'true' || matchMedia(motionQuery).matches,
   })
   const [muted, setMuted] = useState(settings.current.mute)
+  const [bgm, setBgm] = useState<BgmSelection>(() => readBgmSelection(readSetting(bgmStorageKey)))
+  const bgmPlayerRef = useRef<BgmPlayerHandle | null>(null)
   const [circusOpen, setCircusOpen] = useState(false)
   const [flightOpen, setFlightOpen] = useState(false)
   const [flightBest, setFlightBest] = useState(() => readBest(readSetting(flightStorageKey)))
@@ -2525,6 +2529,35 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   useQuietCity((circusOpen || boxingOpen) && fishingOpen, muted, (value) => controller.current?.setMuted(value))
+
+  useEffect(() => {
+    const player = createBgmPlayer({
+      muted: settings.current.mute,
+      onTrackChange: (track) => {
+        if (!track) return
+        setBgm((prev) => (prev.station === track.station && prev.trackId !== track.id ? { ...prev, trackId: track.id } : prev))
+      },
+    })
+    bgmPlayerRef.current = player
+    return () => {
+      player.dispose()
+      bgmPlayerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    bgmPlayerRef.current?.apply(bgm)
+    controller.current?.setConcertMuted(bgm.station !== 'stage')
+  }, [bgm, phase])
+
+  useEffect(() => {
+    bgmPlayerRef.current?.setMuted(muted)
+  }, [muted])
+
+  function updateBgm(next: BgmSelection) {
+    setBgm(next)
+    saveSetting(bgmStorageKey, JSON.stringify(next))
+  }
   function toggleAudio() {
     const value = !muted
     settings.current.mute = value
@@ -3666,6 +3699,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onLocale: toggleLocale,
                 onStudio: openStudio,
                 onMusic: parkMounted && walking ? openMusicFromMenu : undefined,
+                bgm,
+                onBgm: updateBgm,
+                onBgmNext: () => bgmPlayerRef.current?.next(),
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,
                 onKeys: (value) => { setKeys(value); save('controls.v1', value) },

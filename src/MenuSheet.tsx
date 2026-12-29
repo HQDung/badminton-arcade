@@ -22,6 +22,7 @@ import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
 import type { Copy, Locale } from './i18n'
+import { bgmStations, findBgmTrack, tracksForStation, type BgmSelection, type BgmStationId } from './bgm'
 
 // The Play tab is the only screen that renders an arcade game page, so its module
 // (and CSS) loads when the tab first opens instead of with the entry. LazyChunk
@@ -88,6 +89,9 @@ export type MenuSheetProps = {
     onStudio: () => void
     /** The club music sheet, only while walking in town. */
     onMusic?: () => void
+    bgm?: BgmSelection
+    onBgm?: (next: BgmSelection) => void
+    onBgmNext?: () => void
     onResetCamera: () => void
     keys: Keys
     onKeys: (value: Keys) => void
@@ -390,7 +394,7 @@ function MePane({ group, onOpen, s, arcade, text }: {
         <div className="setting-list">
           <GroupRow id="character" icon="shirt" hint={[text.settings.characterStudio]} onOpen={onOpen} text={text} />
           <GroupRow id="gestures" icon="hand" hint={[text.arcade.hideRudeLabel]} onOpen={onOpen} text={text} />
-          <GroupRow id="audio" icon="sound" hint={[text.settings.sound, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
+          <GroupRow id="audio" icon="sound" hint={[text.settings.sound, text.settings.bgm, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
           <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen]} onOpen={onOpen} text={text} />
           <GroupRow id="controls" icon="keys" hint={[text.settings.movement, text.arcade.controls]} onOpen={onOpen} text={text} />
           <SettingRows rows={[{ key: 'language', icon: 'globe', label: text.settings.language, value: s.localeName, onClick: s.onLocale, aria: text.settings.languageAria(s.localeName) }]} />
@@ -406,6 +410,9 @@ function MePane({ group, onOpen, s, arcade, text }: {
           )}
         </div>
       )}
+      {group === 'audio' && s.bgm && s.onBgm && (
+        <BgmPicker bgm={s.bgm} onBgm={s.onBgm} onNext={s.onBgmNext} text={text} />
+      )}
       {group === 'display' && s.fullscreenMessage && <p className="game-menu-notice" role="status">{s.fullscreenMessage}</p>}
       {group === 'controls' && keysOpen && <KeySettings keys={s.keys} update={s.onKeys} text={text} />}
       {group === 'gestures' && arcade && (
@@ -414,6 +421,87 @@ function MePane({ group, onOpen, s, arcade, text }: {
             <button key={a} type="button" onClick={() => arcade.perform(a)}>{text.arcade.gestures[a] ?? a}</button>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+function BgmPicker({ bgm, onBgm, onNext, text }: { bgm: BgmSelection; onBgm: (next: BgmSelection) => void; onNext?: () => void; text: Copy }) {
+  const tracks = tracksForStation(bgm.station)
+  const active = findBgmTrack(bgm.station, bgm.trackId)
+  const pickStation = (station: BgmStationId) => {
+    onBgm({ ...bgm, station, trackId: '' })
+  }
+  return (
+    <div className="bgm-picker">
+      <div className="bgm-title">
+        <MenuIcon kind="music" />
+        <strong>{text.settings.bgm}</strong>
+      </div>
+      <p className="bgm-hint">{text.settings.bgmHint}</p>
+      <div className="bgm-stations" role="radiogroup" aria-label={text.settings.bgm}>
+        {bgmStations.map((station) => (
+          <button
+            key={station}
+            type="button"
+            className="bgm-station"
+            data-active={bgm.station === station || undefined}
+            aria-pressed={bgm.station === station}
+            onClick={() => pickStation(station)}
+          >
+            {text.settings.bgmStations[station]}
+          </button>
+        ))}
+      </div>
+      {tracks.length > 0 && (
+        <>
+          <div className="bgm-stations">
+            <button
+              type="button"
+              className="bgm-station"
+              data-active={bgm.shuffle || undefined}
+              aria-pressed={bgm.shuffle}
+              onClick={() => onBgm({ ...bgm, shuffle: !bgm.shuffle })}
+            >
+              {text.settings.bgmShuffle}
+            </button>
+            {onNext && (
+              <button type="button" className="bgm-station" onClick={onNext}>
+                {text.settings.bgmNext}
+              </button>
+            )}
+          </div>
+          <div className="bgm-tracks">
+            {tracks.map((track) => {
+              const selected = active?.id === track.id
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  className="bgm-track"
+                  data-active={selected || undefined}
+                  aria-pressed={selected}
+                  onClick={() => onBgm({ ...bgm, trackId: track.id })}
+                >
+                  <span className="bgm-track-title">{track.title}</span>
+                  <small className="bgm-track-artist">{track.artist}</small>
+                </button>
+              )
+            })}
+          </div>
+          <label className="bgm-vol">
+            <span>{text.settings.bgmVolume}</span>
+            <output>{bgm.volume}%</output>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              aria-label={text.settings.bgmVolume}
+              value={bgm.volume}
+              onChange={(e) => onBgm({ ...bgm, volume: Number(e.target.value) })}
+            />
+          </label>
+        </>
       )}
     </div>
   )

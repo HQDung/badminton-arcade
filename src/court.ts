@@ -180,6 +180,7 @@ export type GameController = {
   setReducedMotion: (value: boolean) => void
   setMenuPaused: (value: boolean) => void
   setMuted: (value: boolean) => void
+  setConcertMuted: (value: boolean) => void
   dispose: () => void
 }
 
@@ -311,6 +312,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       },
     }, callbacks.onCircus)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
+  let globalMuted = false
+  let concertMuted = false
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
       const point = lobby.getPlayerPosition()
@@ -696,9 +699,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       needsRender = true
     },
     setMuted(value) {
+      globalMuted = value
       audio.setMuted(value)
-      concertAudio.setMuted(value)
+      concertAudio.setMuted(globalMuted || concertMuted)
       if (!value && badminton.active) audio.unlock()
+    },
+    setConcertMuted(value) {
+      concertMuted = value
+      concertAudio.setMuted(globalMuted || concertMuted)
     },
     dispose() {
       document.removeEventListener('visibilitychange', syncVisibility)
