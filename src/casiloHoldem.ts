@@ -2,7 +2,7 @@
 // and the legal bot. No DOM, no Babylon, no server: the offline table and the
 // authoritative Casilô room engine both run this same reducer.
 //
-// Two seats play heads-up with 100 play chips each and blinds 2/4. The seats
+// Two seats play heads-up with 100 Xu each and blinds 2/4. The seats
 // keep the Casilô role identifiers 'player' (seat 0) and 'dealer' (seat 1);
 // the button, small blind and big blind rotate every hand inside the state.
 // Table credits remain protocol state, separate from the shared Xu wallet.

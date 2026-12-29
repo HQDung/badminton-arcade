@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { casiloWagers, CasiloEscrow, type CasiloMoney, type HoldemStackView } from './casiloWallet'
+import { applyChess, chessView, newChessMatch } from './casiloChess'
+import { applyXiangqi, newXiangqiMatch, xiangqiView, type XiangqiPiece } from './casiloXiangqi'
 import { CASILO_BET_STEPS } from './casiloBetSteps'
 import { newTienLenMatch, shuffledTienLenDeck, tienLenView, type TienLenView } from './casiloTienLen'
 
@@ -190,12 +192,31 @@ describe('Casilô shared Xu escrow', () => {
     for (const [you, winner, final] of [['white', 'white', 6], ['black', 'white', 0], ['white', null, 3]] as const) {
       const purse = money(3)
       const escrow = new CasiloEscrow(purse)
-      const chess = { handNumber: 1, you, result: { winner, stake: 3 } }
+      const chess = { handNumber: 1, you, result: { winner, stake: winner === null ? 0 : 3 } }
       expect(escrow.beginHand(1, 3)).toBe(true)
       escrow.syncFixed(chess)
       escrow.syncFixed(chess)
       expect(purse.xu).toBe(final)
     }
+  })
+
+  it('keeps an accepted stake when a match id arrives or is rebound', () => {
+    const purse = money(100)
+    const escrow = new CasiloEscrow(purse)
+    expect(escrow.beginHand(1, 25)).toBe(true)
+    escrow.reserveTable('real-match-id')
+    escrow.reserveTable('real-match-id')
+    expect(purse.xu).toBe(75)
+    expect(escrow.committed).toBe(25)
+    const lost = { handNumber: 1, you: 'dealer', winner: 'player', result: null, matchEndReason: 'forfeit' } as const
+    escrow.syncFixed(lost, 'dealer', 'dealer')
+    expect(purse.xu).toBe(75)
+    escrow.reserveTable('new-match-id')
+    expect(purse.xu).toBe(75)
+    expect(escrow.beginHand(1, 25)).toBe(true)
+    expect(purse.xu).toBe(50)
+    escrow.reserveTable('new-match-id')
+    expect(purse.xu).toBe(50)
   })
 
   it('does not debit before a bot opens a hand it cannot afford, and reopens cleanly after leaving', () => {
@@ -210,5 +231,105 @@ describe('Casilô shared Xu escrow', () => {
     expect(purse.xu).toBe(0) // abandoning a live hand forfeits its reserve
     expect(escrow.hasRisk).toBe(false)
     expect(escrow.beginHand(1, 3)).toBe(false)
+  })
+
+  it('pays a real local checkmate using the winning colour, not the player seat', () => {
+    const purse = money()
+    const escrow = new CasiloEscrow(purse)
+    expect(escrow.beginHand(1, 25)).toBe(true)
+    let chess = newChessMatch()
+    for (const [side, from, to] of [
+      ['player', 'e2', 'e4'], ['dealer', 'f7', 'f5'],
+      ['player', 'f1', 'c4'], ['dealer', 'g7', 'g5'],
+      ['player', 'b1', 'c3'], ['dealer', 'h7', 'h6'],
+      ['player', 'd1', 'h5'],
+    ] as const) {
+      const applied = applyChess(chess, side, {
+        type: 'move',
+        from: { x: 'abcdefgh'.indexOf(from[0]!), y: Number(from[1]) - 1 },
+        to: { x: 'abcdefgh'.indexOf(to[0]!), y: Number(to[1]) - 1 },
+      })
+      expect(applied.ok).toBe(true)
+      if (!applied.ok) return
+      chess = applied.state
+    }
+    const result = chessView(chess, 'player')
+    expect(result.result?.winner).toBe('white')
+    expect(result.result?.stake).toBe(25)
+    escrow.syncFixed(result, result.side)
+    escrow.syncFixed(result, result.side)
+    expect(purse.xu).toBe(125)
+  })
+
+  it('refunds a legal threefold-repetition chess draw despite its zero match-unit stake', () => {
+    const purse = money()
+    const escrow = new CasiloEscrow(purse)
+    expect(escrow.beginHand(1, 25)).toBe(true)
+    let chess = newChessMatch()
+    const knights = [
+      ['player', { x: 1, y: 0 }, { x: 2, y: 2 }], ['dealer', { x: 1, y: 7 }, { x: 2, y: 5 }],
+      ['player', { x: 2, y: 2 }, { x: 1, y: 0 }], ['dealer', { x: 2, y: 5 }, { x: 1, y: 7 }],
+    ] as const
+    for (let repetition = 0; repetition < 2; repetition += 1) {
+      for (const [side, from, to] of knights) {
+        const applied = applyChess(chess, side, { type: 'move', from, to })
+        expect(applied.ok, `Illegal ${side}: ${JSON.stringify({ from, to, turn: chess.turn, ply: chess.ply })}`).toBe(true)
+        if (!applied.ok) return
+        chess = applied.state
+      }
+    }
+    const result = chessView(chess, 'player')
+    expect(result.result?.reason).toBe('repetition')
+    expect(result.result?.stake).toBe(0)
+    escrow.syncFixed(result, result.side)
+    escrow.syncFixed(result, result.side)
+    expect(purse.xu).toBe(100)
+  })
+
+  it('pays a real local xiangqi winning colour', () => {
+    const purse = money()
+    const escrow = new CasiloEscrow(purse)
+    expect(escrow.beginHand(1, 25)).toBe(true)
+    const board: (XiangqiPiece | null)[] = new Array(90).fill(null)
+    board[4] = { type: 'K', color: 'black' }
+    board[9 * 9 + 4] = { type: 'K', color: 'red' }
+    board[9 + 4] = { type: 'R', color: 'red' }
+    const state = { ...newXiangqiMatch(), board }
+    const applied = applyXiangqi(state, 'player', { type: 'move', from: { x: 4, y: 1 }, to: { x: 4, y: 0 } })
+    expect(applied.ok).toBe(true)
+    if (!applied.ok) return
+    const result = xiangqiView(applied.state, 'player')
+    expect(result.result?.winner).toBe('red')
+    escrow.syncFixed(result, result.side)
+    expect(purse.xu).toBe(125)
+  })
+
+  it('settles a funded forfeit exactly once without creating money for a spectator', () => {
+    for (const [winner, final] of [['white', 125], ['black', 75], [null, 100]] as const) {
+      const purse = money()
+      const escrow = new CasiloEscrow(purse)
+      expect(escrow.beginHand(1, 25)).toBe(true)
+      const forfeit = { handNumber: 1, result: null, winner, matchEndReason: 'forfeit', side: 'white' as const, you: 'white' as const }
+      escrow.syncFixed(forfeit, forfeit.side)
+      escrow.syncFixed(forfeit, forfeit.side)
+      expect(purse.xu).toBe(final)
+      expect(escrow.committed).toBe(0)
+    }
+  })
+
+  it('separates rematches with repeated hand numbers and recovers a superseded reserve', () => {
+    const purse = money(10)
+    const escrow = new CasiloEscrow(purse)
+    escrow.replaceTable('match-0')
+    expect(escrow.beginHand(1, 3)).toBe(true)
+    expect(purse.xu).toBe(7)
+    escrow.settle(1, 6)
+    expect(purse.xu).toBe(13)
+    escrow.replaceTable('match-1')
+    expect(escrow.beginHand(1, 3)).toBe(true)
+    expect(purse.xu).toBe(10)
+    escrow.replaceTable('recovered-room')
+    expect(purse.xu).toBe(13)
+    expect(escrow.committed).toBe(0)
   })
 })

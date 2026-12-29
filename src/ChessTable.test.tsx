@@ -82,7 +82,7 @@ describe('Cờ vua table UI', () => {
       expect(html).toContain(copy.gameLabel(1))
       expect(html).toContain(copy.plyLabel(0))
       expect(html).toContain(copy.stakeLabel(CHESS_STAKE))
-      expect(html).toContain(copy.chips(CHESS_START_CHIPS))
+      expect(html).toContain(copy.table(CHESS_START_CHIPS))
       expect(html).toContain(copy.yourTurn)
       // Hint and Deselect (disabled with nothing selected); no next-game button.
       const actions = actionsHtml(html)
@@ -162,8 +162,8 @@ describe('Cờ vua table UI', () => {
     expect(winnerHtml).toContain(copy.gameWon)
     expect(winnerHtml).toContain(copy.reasons.checkmate)
     expect(winnerHtml).toContain(copy.gameWonNote(CHESS_STAKE))
-    expect(winnerHtml).toContain(copy.chips(125))
-    expect(winnerHtml).toContain(copy.chips(75))
+    expect(winnerHtml).toContain(copy.table(125))
+    expect(winnerHtml).toContain(copy.table(75))
     expect(winnerHtml).not.toContain(copy.checkBanner) // the banner is only for live play; the result box takes over
     const actions = actionsHtml(winnerHtml)
     expect(actions).toContain(copy.nextGame)

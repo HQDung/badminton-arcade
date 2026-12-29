@@ -62,7 +62,7 @@ describe('Bowling table UI', () => {
       expect(html.indexOf('bw-opponent')).toBeLessThan(html.indexOf('bw-own'))
       expect(html).toContain(copy.you)
       expect(html).toContain(copy.opponent)
-      expect(html).toContain(copy.chips(BOWLING_START_CHIPS))
+      expect(html).toContain(copy.table(BOWLING_START_CHIPS))
       expect(html).toContain(copy.gameLabel(1))
       expect(html).toContain(copy.stakeLabel(BOWLING_STAKE))
       // Ten frame cells per scorecard, all empty and unlabelled with '·'.
@@ -140,8 +140,8 @@ describe('Bowling table UI', () => {
     expect(dealerViewHtml).toContain(`${copy.you}: 180 · ${copy.opponent}: 170`)
     expect(dealerViewHtml).toContain(copy.totalLabel(180))
     expect(dealerViewHtml).toContain(copy.totalLabel(170))
-    expect(dealerViewHtml).toContain(copy.chips(125))
-    expect(dealerViewHtml).toContain(copy.chips(75))
+    expect(dealerViewHtml).toContain(copy.table(125))
+    expect(dealerViewHtml).toContain(copy.table(75))
     expect(dealerViewHtml).toContain(copy.frameScoreAria(1, '8 /', '18'))
     expect(dealerViewHtml).toContain(copy.frameScoreAria(10, '8 / 8', '180'))
     // Between games the next-game button shows and the deliveries hide.
@@ -161,7 +161,7 @@ describe('Bowling table UI', () => {
     const pushHtml = renderBoard(text, pushed)
     expect(pushHtml).toContain(copy.gamePush)
     expect(pushHtml).toContain(copy.gamePushNote)
-    expect(pushHtml).toContain(copy.chips(100))
+    expect(pushHtml).toContain(copy.table(100))
     expect(pushHtml).not.toContain(copy.gameWon)
     expect(pushHtml).not.toContain(copy.gameLost)
   })
