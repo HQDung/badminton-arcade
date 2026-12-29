@@ -1627,7 +1627,7 @@ const en = {
     safari: {
       desk: 'Ticket desk',
       close: 'Close',
-      rides: 'Your ride, bought once',
+      rides: 'Your ride, for this visit',
       goods: 'For the trip',
       speed: 'Speed',
       safety: 'Safety',
@@ -1640,6 +1640,7 @@ const en = {
       short: (xu: number) => `${xu} Xu more needed`,
       ride: {
         foot: { name: 'On foot', note: 'Hide in the parked jeeps' },
+        shoes: { name: 'Running shoes', note: 'Nearly twice as fast, and you can still hide' },
         jeep: { name: 'Old jeep', note: 'Open sides, good views' },
         buggy: { name: 'Dune buggy', note: 'Lasts well, rhinos bounce off it' },
         volt: { name: 'Volt', note: 'Toughest of all, with a tickle shock' },
@@ -1649,7 +1650,6 @@ const en = {
         fish: { name: 'Fish, 3', note: 'Leads predators away' },
         air: { name: 'Air horn, 3', note: 'Startles them when you walk' },
         zebra: { name: 'Blow-up zebra', note: 'They play with it, not you' },
-        shoes: { name: 'Running shoes', note: 'Faster on foot' },
       },
       actions: 'Safari', bag: 'Bag',
       swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',

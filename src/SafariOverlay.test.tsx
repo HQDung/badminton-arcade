@@ -32,14 +32,15 @@ it('keeps the door shut to anyone short of the ticket, and lets a holder in for 
 
 it('shows a ticket holder the ride in use first, and keeps it unless they choose another', () => {
   const copy = viCopy.city.safari
-  const html = desk(0, { ...emptyPass(), day: localDay(), ride: 'buggy', cars: ['jeep', 'buggy'] }, viCopy)
+  const html = desk(0, { ...emptyPass(), day: localDay(), ride: 'buggy', paid: ['jeep', 'buggy'] }, viCopy)
   expect(html.match(/data-using/g)).toHaveLength(1)
   expect(html.indexOf(copy.using)).toBeLessThan(html.indexOf(copy.ride.jeep.name))
   expect(html).toContain(copy.owned)
   expect(html).toContain(copy.keepOn)
-  // Yesterday's ticket is not a ticket: the car is still owned, the way in is not.
-  const late = desk(100, { ...emptyPass(), day: 'x', ride: 'buggy', cars: ['buggy'] }, viCopy)
+  // Yesterday's ticket is not a ticket: neither the way in nor the car is theirs, and nothing dear is picked for them.
+  const late = desk(100, { ...emptyPass(), day: 'x', ride: 'buggy', paid: ['buggy'] }, viCopy)
   expect(late).not.toContain('data-using')
+  expect(late).not.toContain(copy.owned)
   expect(late).toContain(copy.enter(entryCost))
 })
 
@@ -52,7 +53,7 @@ it('shows only what can be done now', () => {
   safari.bag.air = 1
   expect(safariActs(safari)).toEqual(['horn', 'fruit', 'map'])
   // Running shoes always have a button of their own on foot, never in the bag.
-  safari.bag.shoes = 1
+  giveRide(safari, 'shoes')
   expect(safariActs(safari)).toEqual(['horn', 'shoes', 'fruit', 'map'])
   expect(layActs(safariActs(safari), false, false)).toEqual({ main: null, now: null, bag: ['horn', 'fruit', 'map'] })
   expect(layActs(safariActs(safari), true, false).now).toBe('horn')

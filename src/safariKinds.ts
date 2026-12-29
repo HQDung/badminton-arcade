@@ -119,8 +119,11 @@ export const pacing = {
 
 export const carIds = ['jeep', 'buggy', 'volt'] as const
 export type CarId = typeof carIds[number]
-export type RideId = 'foot' | CarId
-export const rideIds: readonly RideId[] = ['foot', ...carIds]
+// What is paid for to get about: running shoes or a car.
+export const paidIds = ['shoes', ...carIds] as const
+export type PaidId = typeof paidIds[number]
+export type RideId = 'foot' | PaidId
+export const rideIds: readonly RideId[] = ['foot', ...paidIds]
 export type Car = {
   cost: number
   // How fast it goes by itself, and flat out: a key held down or the stick pushed all the way.
@@ -140,7 +143,7 @@ export type Car = {
   track: number
   shock?: boolean
 }
-// A car is paid for once and kept, so it costs more than what is bought for every trip.
+// A car is paid for on every visit, and is gone once its visitor is out again.
 // A predator leaves after about two scratches (`enough`), so these are three meetings for a
 // jeep and nine for the volt.
 export const cars: Record<CarId, Car> = {
@@ -148,44 +151,47 @@ export const cars: Record<CarId, Car> = {
   buggy: { cost: 65, speed: 9.5, rush: 11.5, armour: 14, limp: 0.87, roof: 2.35, turn: 1.7, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
   volt: { cost: 90, speed: 10, rush: 13.5, armour: 18, limp: 0.9, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08, shock: true },
 }
+export const shoesCost = 3
+export const rideCost = (id: RideId) => id === 'foot' ? 0 : id === 'shoes' ? shoesCost : cars[id].cost
 export const wheelRadius = 0.46
 // Out of five, for the desk's picture bars: speed, and safety from predators.
-export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], jeep: [2, 2], buggy: [3, 4], volt: [4, 5] }
+export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], shoes: [2, 0], jeep: [3, 2], buggy: [4, 4], volt: [5, 5] }
 
 // What sets each apart, shown as small drawings at the desk.
 export type RideTrait = 'hide' | 'view' | 'rush' | 'steady' | 'shock'
-export const rideTraits: Record<RideId, readonly RideTrait[]> = { foot: ['hide'], jeep: ['view'], buggy: ['rush', 'steady'], volt: ['rush', 'shock'] }
+export const rideTraits: Record<RideId, readonly RideTrait[]> = { foot: ['hide'], shoes: ['hide', 'rush'], jeep: ['view'], buggy: ['rush', 'steady'], volt: ['rush', 'shock'] }
 
-export const goodIds = ['fruit', 'fish', 'air', 'zebra', 'shoes'] as const
+export const goodIds = ['fruit', 'fish', 'air', 'zebra'] as const
 export type GoodId = typeof goodIds[number]
 export const goods: Record<GoodId, { cost: number; gives: number; max: number }> = {
   fruit: { cost: 2, gives: 5, max: 4 },
   fish: { cost: 3, gives: 3, max: 4 },
   air: { cost: 4, gives: 3, max: 2 },
   zebra: { cost: 5, gives: 1, max: 3 },
-  shoes: { cost: 8, gives: 1, max: 1 },
 }
 export const entryCost = 5
 
 export type Bag = Record<GoodId, number>
-export const emptyBag = (): Bag => ({ fruit: 0, fish: 0, air: 0, zebra: 0, shoes: 0 })
-// What a visitor holds: a ticket, good for the day at most, the cars they paid for
-// and whatever is left of the goods. The ticket and the goods are used up when they
-// come back over the bridge from a trip round the island; the cars stay theirs.
-export type Pass = { day: string; ride: RideId; cars: readonly CarId[]; bag: Bag }
-export const emptyPass = (): Pass => ({ day: '', ride: 'foot', cars: [], bag: emptyBag() })
+export const emptyBag = (): Bag => ({ fruit: 0, fish: 0, air: 0, zebra: 0 })
+// What a visitor holds: a ticket, good for one visit and for the day at most, the shoes and
+// cars they paid for, and whatever is left of the goods. All of it is used up once they are
+// out through the gate again (`inside`: they have been on the island with this ticket).
+export type Pass = { day: string; ride: RideId; paid: readonly PaidId[]; bag: Bag; inside: boolean }
+export const emptyPass = (): Pass => ({ day: '', ride: 'foot', paid: [], bag: emptyBag(), inside: false })
 export type Order = { ride: RideId; packs: Bag }
 export const hasTicket = (pass: Pass, day: string) => pass.day === day
+// Nothing outlasts its ticket.
+const holds = (pass: Pass, day: string, ride: RideId) => ride === 'foot' || (hasTicket(pass, day) && pass.paid.includes(ride))
 export function orderCost({ ride, packs }: Order, pass: Pass, day: string): number {
-  return (hasTicket(pass, day) ? 0 : entryCost) + (ride === 'foot' || pass.cars.includes(ride) ? 0 : cars[ride].cost)
+  return (hasTicket(pass, day) ? 0 : entryCost) + (holds(pass, day, ride) ? 0 : rideCost(ride))
     + goodIds.reduce((sum, id) => sum + goods[id].cost * packs[id], 0)
 }
 export function takeOrder({ ride, packs }: Order, pass: Pass, day: string): Pass {
-  const bag = { ...pass.bag }
+  const now = hasTicket(pass, day) ? pass : emptyPass()
+  const bag = { ...now.bag }
   for (const id of goodIds) bag[id] += packs[id] * goods[id].gives
-  return { day, ride, cars: ride === 'foot' || pass.cars.includes(ride) ? pass.cars : [...pass.cars, ride], bag }
+  return { ...now, day, ride, paid: ride === 'foot' || now.paid.includes(ride) ? now.paid : [...now.paid, ride], bag }
 }
-export const afterTrip = (pass: Pass): Pass => ({ ...pass, day: '', bag: emptyBag() })
 export const passStorageKey = 'badminton-arcade.safari-pass'
 // The buggy took the truck's place: whoever paid for a truck has a buggy, and whoever paid for both is paid one back.
 const placeOf = (id: unknown) => id === 'truck' ? 'buggy' : id
@@ -199,11 +205,17 @@ export function owedForOldCars(raw: string | null | undefined): number {
 export function readPass(raw: string | null | undefined): Pass {
   const pass = emptyPass()
   try {
-    const saved = JSON.parse(raw ?? '') as Partial<Pass> | null
+    const saved = JSON.parse(raw ?? '') as { day?: unknown; ride?: unknown; paid?: unknown; cars?: unknown; inside?: unknown; bag?: Record<string, unknown> } | null
     if (typeof saved?.day === 'string') pass.day = saved.day
-    if (Array.isArray(saved?.cars)) pass.cars = carIds.filter((id) => saved.cars!.some((one) => placeOf(one) === id))
-    const ride = pass.cars.find((id) => id === placeOf(saved?.ride))
+    // Saved before shoes were a ride: cars in a list of their own, shoes in the bag.
+    const paid: unknown = saved?.paid ?? saved?.cars
+    if (Array.isArray(paid)) pass.paid = paidIds.filter((id) => paid.some((one) => placeOf(one) === id))
+    const shod = Number(saved?.bag?.shoes) > 0
+    if (shod && !pass.paid.includes('shoes')) pass.paid = ['shoes', ...pass.paid]
+    const ride = pass.paid.find((id) => id === placeOf(saved?.ride))
     if (ride) pass.ride = ride
+    else if (shod) pass.ride = 'shoes'
+    pass.inside = saved?.inside === true
     for (const id of goodIds) {
       const left = Number(saved?.bag?.[id])
       if (Number.isFinite(left) && left > 0) pass.bag[id] = Math.min(99, Math.floor(left))

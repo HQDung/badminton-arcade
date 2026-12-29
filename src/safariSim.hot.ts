@@ -4,7 +4,7 @@
 // Nobody is ever hurt. A predator that catches a walker tosses them in the air; at
 // a car it scratches the paint. A car sends the gentle ones flying the same way.
 import { cars, footPace, meetReach, pacing } from './safariKinds'
-import { creekY, groundY, nearestRoad, safariBoomX, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
+import { creekY, groundY, nearestRoad, safariGateX, safariLand, safariLanding, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
 import { surfaces } from './safariSurface'
 import { bendTrunk, dropWeight, trunkTip } from './safariSpray.hot'
 import { aim, caught, crash, seated, strike, usual, wearOut } from './safariAttack.hot'
@@ -15,10 +15,10 @@ export { canStand, chance, waterY }
 
 const thinks = 95
 // How fast the visitor goes on foot: longer strides on the island, a run when something
-// is after them, and in running shoes much faster, on the bridge as well. 0: as in the city.
+// is after them, and in running shoes much faster, from the ticket desk on. 0: as in the city.
 export function onFoot(safari: Safari, x: number): number {
-  const shod = safari.worn && safari.bag.shoes > 0
-  if (x > safariGateX) return shod && x < safariBoomX ? footPace.shoes : 0
+  const shod = safari.worn && safari.shoes
+  if (x > safariGateX) return shod && x < safariLanding.x1 ? footPace.shoes : 0
   return safari.visitor.hunted ? (shod ? footPace.shoesRun : footPace.run) : shod ? footPace.shoes : footPace.walk
 }
 
@@ -908,7 +908,7 @@ export function stepSafari(safari: Safari, dt: number) {
   }
   visitor.calm = Math.hypot(visitor.x - visitor.lastX, visitor.z - visitor.lastZ) < 0.3 * dt ? visitor.calm + dt : 0
   // Running shoes kick up dust.
-  if (safari.worn && safari.bag.shoes && !visitor.car && !visitor.inAir && visitor.calm === 0 && chance(safari) < dt * 16) {
+  if (safari.worn && safari.shoes && !visitor.car && !visitor.inAir && visitor.calm === 0 && chance(safari) < dt * 16) {
     safari.puff('dust', visitor.x, visitor.y + 0.12, visitor.z, (chance(safari) - 0.5) * 1.2, 0.9, (chance(safari) - 0.5) * 1.2, 0.2, 0.6)
   }
   visitor.lastX = visitor.x
