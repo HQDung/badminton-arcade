@@ -477,25 +477,6 @@ export function mountNeonConcept(canvas: HTMLCanvasElement, options: ConceptOpti
       })
     }
 
-    function chevronTexture(hex: string, glowRadius: number) {
-      return canvasTexture(`chevron ${hex} ${glowRadius}`, 128, 128, (ctx) => {
-        ctx.clearRect(0, 0, 128, 128)
-        ctx.strokeStyle = hex
-        ctx.lineWidth = 17
-        ctx.lineJoin = 'miter'
-        ctx.lineCap = 'butt'
-        ctx.shadowColor = hex
-        ctx.shadowBlur = glowRadius
-        for (const offset of [0, 34]) {
-          ctx.beginPath()
-          ctx.moveTo(28, 98 + offset)
-          ctx.lineTo(64, 58 + offset)
-          ctx.lineTo(100, 98 + offset)
-          ctx.stroke()
-        }
-      }, true)
-    }
-
     function startLineTexture(accent: string) {
       return canvasTexture('start line', 256, 64, (ctx) => {
         ctx.clearRect(0, 0, 256, 64)
@@ -1018,34 +999,7 @@ export function mountNeonConcept(canvas: HTMLCanvasElement, options: ConceptOpti
         pulseGeo(k / 8 + 0.06, 1)
       }
 
-      // Turn arrows: cyan ahead, orange in the sharp section of the corner.
-      const cyanArrow = neonTexture('arrow cyan', chevronTexture(NEON.cyan, 6), 1.0)
-      const orangeArrow = neonTexture('arrow orange', chevronTexture(NEON.orange, 6), 1.15)
-      const arrowAt = (s: number, lane: number, mat: StandardMaterial, scale: number) => {
-        const anchor = new TransformNode('arrow', scene)
-        anchor.parent = raceRoot
-        const spot = laneSpot(circuitPoint, s, lane)
-        anchor.position.set(spot.x, spot.y + 0.03, spot.z)
-        anchor.rotation.y = spot.yaw
-        const plane = CreatePlane('arrow plane', { width: 1.5 * scale, height: 1.3 * scale, sideOrientation: Mesh.DOUBLESIDE }, scene)
-        plane.parent = anchor
-        plane.rotation.x = Math.PI / 2
-        plane.material = mat
-        plane.isPickable = false
-        return plane
-      }
-      for (const [s, sharp] of [[17.5, false], [20.5, false], [23.5, false], [26.5, true], [29.5, true], [32.5, true], [36, true]] as [number, boolean][]) {
-        const p = circuitPoint(s)
-        const rx = p.tz
-        const rz = -p.tx
-        const lane = sharp ? 1.7 : 1.1
-        arrowAt(s, lane, sharp ? orangeArrow : cyanArrow, sharp ? 1 : 0.85)
-        void rx; void rz
-      }
-      // Arrows follow the racing line through the corner.
-      for (const [s, lane] of [[40, 0.7], [44, 0.10], [48, -0.5], [52, -0.9]] as [number, number][]) {
-        arrowAt(s, lane, cyanArrow, 0.85)
-      }
+      // Turn arrows were removed from the circuit; boost pads are the only road arrows.
 
       // Start line and Grid Terminal gate behind the chase camera, so the
       // gate never blocks the night and boost shots.
@@ -1127,20 +1081,6 @@ export function mountNeonConcept(canvas: HTMLCanvasElement, options: ConceptOpti
         base.isPickable = false
         const band = box(raceRoot, 'rock band', neon('rock band mat', NEON.red, 1.6, false), size * 1.06, 0.11, size * 0.9, spot.x, spot.y + size * 0.66, spot.z, 0, 0.7, 0)
         glowing(band)
-        // Warning chevrons on the road ahead of the rock.
-        const warn = neonTexture('warn chevron mat', chevronTexture(NEON.red, 6), 1.05)
-        for (let k = 0; k < 3; k++) {
-          const before = laneSpot(circuitPoint, s - 2.2 - k * 1.5, lane)
-          const anchor = new TransformNode('warn anchor', scene)
-          anchor.parent = raceRoot
-          anchor.position.set(before.x, before.y + 0.03, before.z)
-          anchor.rotation.y = before.yaw
-          const plane = CreatePlane('warn plane', { width: 1.1, height: 0.95, sideOrientation: Mesh.DOUBLESIDE }, scene)
-          plane.parent = anchor
-          plane.rotation.x = Math.PI / 2
-          plane.material = warn
-          plane.isPickable = false
-        }
         // Beacon.
         cylinder(raceRoot, 'beacon post', rockMatDark, 0.12, 0.9, spot.x + size * 0.55, spot.y + 0.45, spot.z + size * 0.4, 0, 0, 0, 8)
         glowing(cylinder(raceRoot, 'beacon light', neon('beacon mat', NEON.red, 1.8, false), 0.2, 0.22, spot.x + size * 0.55, spot.y + 1.0, spot.z + size * 0.4, 0, 0, 0, 10))

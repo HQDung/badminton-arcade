@@ -1739,18 +1739,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         }
       }
     }
-    // Corner flags at the hairpin.
-    let hairpinS = 0
-    let minX = Infinity
-    for (let s = 0; s < length; s += 1) {
-      const p = pointAt(s)
-      if (p.x < minX) { minX = p.x; hairpinS = s }
-    }
-    const hairpin = pointAt(hairpinS)
-    const hairpinPerp = { x: Math.cos(hairpin.yaw), z: -Math.sin(hairpin.yaw) }
-    for (const side of [-1.6, 1.6]) {
-      put([items.spun('#ff6f8f', [[0, 0], [0.09, 0], [0.06, 0.15], [0.045, 2.35], [0, 2.35]]), items.pebble('#ffdc79', 0, 2.42, 0, 0.2, 0.2, 0.2), ...move(street.wavingFlag('#ffdc79', 0.62, 0.42, 0.9, side), 0.03, 2.3, 0)], hairpin.x + hairpinPerp.x * side, hairpin.y, hairpin.z + hairpinPerp.z * side)
-    }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts })
   }
