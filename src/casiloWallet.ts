@@ -8,6 +8,27 @@ export type CasiloMoney = {
   spend: (amount: number, reason: string) => void
   earn: (amount: number, reason: string) => void
 }
+/** Fund an accepted fixed-stake game and settle its result exactly once. */
+export function useCasiloStakeEscrow<W extends string>(
+  view: CasiloFixedView<W> | null,
+  escrow: CasiloEscrow,
+  stake: number,
+  you?: W,
+  tableId = '',
+): { canFund: boolean; shortOfStake: boolean } {
+  const [shortHand, setShortHand] = useState<number | null>(null)
+  useEffect(() => {
+    if (!view) return
+    if (tableId) escrow.replaceTable(tableId)
+    if (!escrow.entered(view.handNumber)) {
+      setShortHand(escrow.beginHand(view.handNumber, stake) ? null : view.handNumber)
+    }
+    escrow.syncFixed(view, you)
+  }, [view, escrow, stake, you, tableId])
+  const funded = view ? escrow.needsEntry(view.handNumber) && view.handNumber > 0 : false
+  return { canFund: funded || escrow.canDebit(stake), shortOfStake: shortHand === view?.handNumber && !funded }
+}
+
 export type CasiloWalletProps = { wallet?: CasiloMoney }
 export type CasiloSeat = 'player' | 'dealer'
 /** The common fixed-stake shape shared by Tiến lên, bowling and both chess games. */
@@ -37,6 +58,7 @@ export class CasiloEscrow {
   private held = 0
   private participating = false
   private settledHand = 0
+  private table = ''
   private reservedViews = new WeakSet<object>()
   private fundedViews = new WeakSet<object>()
   private listeners = new Set<() => void>()
@@ -175,6 +197,17 @@ export class CasiloEscrow {
     this.held = 0
     this.participating = false
     this.credit(payout)
+  }
+
+  /**
+   * Reset a superseded online table's marker, returning its unfinished reserve.
+   * A rematch restarts at hand one, so its match id is part of the identity.
+   */
+  replaceTable(tableId: string): void {
+    if (tableId === this.table) return
+    this.credit(this.held)
+    this.reset()
+    this.table = tableId
   }
 
   reset(): void {

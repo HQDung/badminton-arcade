@@ -1,8 +1,8 @@
 // Casilô's cờ vua (chess) table. Offline it runs the shared chess reducer
 // with the bot reading only the public board in its view; online it renders
 // the server's per-seat views from the versioned Casilô session protocol.
-// Play chips live only inside a match: no saved balance, no Xu change. Every
-// visible string comes from the locale dictionary.
+// No separate currency: every table stakes the app's Xu through CasiloEscrow.
+// Every visible string comes from the locale dictionary.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CHESS_DRAW_CAP, CHESS_FIFTY_MOVE_PLIES, CHESS_FILES, CHESS_PROMOTIONS, CHESS_RANKS, CHESS_STAKE, CHESS_START_CHIPS,
@@ -16,6 +16,8 @@ import { isValidCasiloCode, normalizeCasiloCode } from './multiplayer/casiloProt
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
+import { useCasiloEscrow, useCasiloStakeEscrow, type CasiloMoney } from './casiloWallet'
+import { isolatedCasiloWallet } from './casiloTestWallet'
 import './casiloTable.css'
 
 type ChessCopy = Copy['casilo']['chess']
@@ -143,12 +145,12 @@ export function ChessBoard({ copy, view, onCommand, busyText, commandsDisabled, 
         <div className="ch-seat ch-opponent" aria-label={copy.seatAria(otherSeatName)}>
           <strong>{otherSeatName}</strong>
           <span className="ch-color">{colorName(side === 'white' ? 'black' : 'white')}</span>
-          <span className="ch-chips">{copy.chips(otherChips)}</span>
+          <span className="ch-chips">{copy.table(otherChips)}</span>
         </div>
         <div className="ch-seat ch-own" aria-label={copy.seatAria(mySeatName)}>
           <strong>{mySeatName}</strong>
           <span className="ch-color">{colorName(side)}</span>
-          <span className="ch-chips">{copy.chips(myChips)}</span>
+          <span className="ch-chips">{copy.table(myChips)}</span>
         </div>
       </header>
 
@@ -283,12 +285,17 @@ export function ChessBoard({ copy, view, onCommand, busyText, commandsDisabled, 
   )
 }
 
-function LocalTable({ copy, onBack }: { copy: ChessCopy; onBack: () => void }) {
+function LocalTable({ copy, onBack, wallet }: { copy: ChessCopy; onBack: () => void; wallet: CasiloMoney }) {
+  const escrow = useCasiloEscrow(wallet)
   const [state, setState] = useState<ChessState>(() => newChessMatch())
+  const view = chessView(state, 'player')
+  const funds = useCasiloStakeEscrow(view, escrow, CHESS_STAKE)
+  const canFund = funds.canFund
+  const canPlay = funds.canFund
   const botTurn = state.phase === 'playing' && state.turn === 'black'
 
   useEffect(() => {
-    if (!botTurn) return
+    if (!botTurn || !canPlay) return
     const timer = setTimeout(() => {
       setState((current) => {
         if (current.phase !== 'playing' || current.turn !== 'black') return current
@@ -301,30 +308,40 @@ function LocalTable({ copy, onBack }: { copy: ChessCopy; onBack: () => void }) {
       })
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
-  }, [botTurn, state])
+  }, [botTurn, canPlay, escrow, state])
 
   const play = (command: ChessCommand) => {
     setState((current) => {
       const applied = applyChess(current, 'player', command)
+      if (applied.ok) escrow.syncFixed(chessView(applied.state, 'player'))
       return applied.ok ? applied.state : current
     })
   }
-  const view = chessView(state, 'player')
-  const restart = () => setState(newChessMatch())
+  const restart = () => {
+    const settled = chessView(state, 'player')
+    escrow.syncFixed(settled)
+    escrow.reset()
+    const next = newChessMatch()
+    if (!escrow.beginHand(next.handNumber, CHESS_STAKE)) return
+    setState(next)
+  }
 
   return (
     <>
       <p className="xd-hint">
         <span>{copy.offlineHint}</span>
         <span>{copy.yourColor(copy.white)}</span>
+        <span>{copy.wallet(wallet.xu)}</span>
+        {funds.shortOfStake && <span className="xd-problem" role="alert">{copy.walletError(CHESS_STAKE)}</span>}
       </p>
       <ChessBoard
         copy={copy}
         view={view}
         onCommand={play}
         busyText={botTurn ? copy.waitingFor(copy.opponent) : undefined}
+        commandsDisabled={!canFund}
         footer={view.phase === 'matchOver' ? (
-          <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
+          <button type="button" className="xd-primary" disabled={!canFund} onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
       <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>
@@ -332,7 +349,8 @@ function LocalTable({ copy, onBack }: { copy: ChessCopy; onBack: () => void }) {
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint }: { copy: ChessCopy; onBack: () => void; endpoint?: string }) {
+function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: ChessCopy; onBack: () => void; endpoint?: string; wallet: CasiloMoney }) {
+  const escrow = useCasiloEscrow(wallet)
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -342,11 +360,22 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: ChessCopy; onBack: () =
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
+  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, CHESS_STAKE, seat?.view.side, seat?.matchId)
+  const rematch = () => {
+    const view = seat?.view
+    if (!view) return
+    escrow.syncFixed(view)
+    escrow.reset()
+    if (escrow.canDebit(CHESS_STAKE)) connection.current?.rematch()
+  }
+  const canStart = funds.canFund
+
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
-  }, [])
+  }, [escrow])
 
   const errorText = (failure: CasiloFailure): string => {
     const key = failure.code as keyof typeof copy.errors | undefined
@@ -355,6 +384,11 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: ChessCopy; onBack: () =
 
   const start = (request: CasiloRequest) => {
     connection.current?.leave()
+    escrow.reset()
+    if (!escrow.canDebit(CHESS_STAKE)) {
+      setProblem(copy.walletError(CHESS_STAKE))
+      return
+    }
     setProblem('')
     setNotice('')
     setSeat(null)
@@ -379,6 +413,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: ChessCopy; onBack: () =
 
   const resetToForm = () => {
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
     setStatus(null)
     setSeat(null)
@@ -386,6 +421,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: ChessCopy; onBack: () =
   }
   const leaveAndBack = () => {
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
     onBack()
   }
@@ -461,18 +497,20 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: ChessCopy; onBack: () =
       <p className="xd-hint">
         <span>{copy.roomCode} <b className="xd-room-code">{seat.code}</b></span>
         <span>{copy.yourColor(view.side === 'white' ? copy.white : copy.black)}</span>
+        <span>{copy.wallet(wallet.xu)}</span>
         {notice && <span className="xd-notice" role="alert">{notice}</span>}
       </p>
+      {funds.shortOfStake && <p className="xd-problem" role="alert">{copy.walletError(CHESS_STAKE)}</p>}
       <ChessBoard
         copy={copy}
         view={view}
         onCommand={(command) => { connection.current?.act(command) }}
         busyText={busyText}
-        commandsDisabled={reconnecting}
+        commandsDisabled={reconnecting || !canStart}
         footer={over ? (
           <>
-            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { connection.current?.rematch() }}>
+            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected || !canStart}
+              onClick={rematch}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
             <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
@@ -500,11 +538,12 @@ function ModeMenu({ copy, onLocal, onOnline }: { copy: ChessCopy; onLocal: () =>
 export type ChessTableProps = {
   text: Copy
   onClose: () => void
+  wallet?: CasiloMoney
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
 }
 
-export function ChessTable({ text, onClose, endpoint }: ChessTableProps) {
+export function ChessTable({ text, onClose, endpoint, wallet = isolatedCasiloWallet }: ChessTableProps) {
   const copy = text.casilo.chess
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
 
@@ -517,8 +556,8 @@ export function ChessTable({ text, onClose, endpoint }: ChessTableProps) {
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
+        {screen === 'local' && <LocalTable copy={copy} wallet={wallet} onBack={() => setScreen('menu')} />}
+        {screen === 'online' && <OnlineTable copy={copy} wallet={wallet} onBack={() => setScreen('menu')} endpoint={endpoint} />}
       </div>
     </Sheet>
   )

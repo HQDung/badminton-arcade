@@ -6,10 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { XiDachTable } from './XiDachTable'
 import { HoldemTable } from './HoldemTable'
 import { TienLenTable } from './TienLenTable'
+import { ChessTable } from './ChessTable'
+import { XiangqiTable } from './XiangqiTable'
+import { BowlingTable } from './BowlingTable'
 import { copyFor } from './i18n'
 import type { CasiloMoney } from './casiloWallet'
 import { shuffledTienLenDeck, TIEN_LEN_STAKE } from './casiloTienLen'
 import { shuffledXiDachDeck, XI_DACH_POLICY, scoreXiDach } from './casiloXiDach'
+import { CHESS_STAKE } from './casiloChess'
+import { XIANGQI_STAKE } from './casiloXiangqi'
+import { BOWLING_STAKE } from './casiloBowling'
 
 const text = copyFor.en
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -124,6 +130,39 @@ describe('Casilô live wallet tables', () => {
     expect(purse.xu).toBe(TIEN_LEN_STAKE - 1)
     expect(container.textContent).toContain(text.casilo.tienLen.walletError(TIEN_LEN_STAKE))
     expect(container.textContent).not.toContain(text.casilo.tienLen.inPlay(TIEN_LEN_STAKE))
+  })
+
+  it('charges chess, cờ tướng and bowling once, and blocks an unaffordable stake', async () => {
+    const tables = [
+      { render: (wallet: CasiloMoney) => <ChessTable text={text} onClose={() => {}} wallet={wallet} />, play: text.casilo.chess.playBot, stake: CHESS_STAKE, copy: text.casilo.chess },
+      { render: (wallet: CasiloMoney) => <XiangqiTable text={text} onClose={() => {}} wallet={wallet} />, play: text.casilo.xiangqi.playBot, stake: XIANGQI_STAKE, copy: text.casilo.xiangqi },
+      { render: (wallet: CasiloMoney) => <BowlingTable text={text} onClose={() => {}} wallet={wallet} />, play: text.casilo.bowling.playBot, stake: BOWLING_STAKE, copy: text.casilo.bowling },
+    ]
+    for (const table of tables) {
+      const purse = money(100)
+      await render(<StrictMode>{table.render(purse)}</StrictMode>)
+      await click(table.play)
+      await flush()
+      expect(purse.xu).toBe(100 - table.stake)
+      expect(container.textContent).toContain(table.copy.table(100))
+      expect(container.textContent).toContain(table.copy.wallet(100 - table.stake))
+      await flush()
+      expect(purse.xu).toBe(100 - table.stake)
+
+      const poorPurse = money(table.stake - 1)
+      await act(async () => { root.unmount() })
+      root = createRoot(container)
+      await render(table.render(poorPurse))
+      await click(table.play)
+      await flush()
+      expect(poorPurse.xu).toBe(table.stake - 1)
+      expect(container.textContent).toContain(table.copy.walletError(table.stake))
+      for (const button of buttons().filter((candidate) => candidate.matches('.ch-square, .bw-delivery, .xd-wager'))) {
+        expect(button.disabled).toBe(true)
+      }
+      await act(async () => { root.unmount() })
+      root = createRoot(container)
+    }
   })
 
 })

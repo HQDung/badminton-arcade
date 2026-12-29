@@ -18,10 +18,10 @@
 //   (threefold repetition), or when neither side can possibly mate
 //   (king against king, or king and one minor piece against king).
 // - Three drawn games in a row draw the match.
-// - Play chips only exist inside a match: both seats start with 100 chips and
-//   each game the winner takes the 25-chip stake from the loser (only what
-//   that seat can cover); a drawn game pushes (no chips move). A seat that can
-//   no longer cover the stake loses the match. No saved balance, no Xu change.
+// - Table stacks track 100 starting units inside a match: each game the winner
+//   takes the 25-unit stake from the loser (only what that seat can cover); a
+//   drawn game pushes. A seat that can no longer cover the stake loses the match.
+//   The table's UI converts these stakes to the app's shared Xu escrow.
 
 export type ChessColor = 'white' | 'black'
 export type ChessPieceType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P'
@@ -401,7 +401,7 @@ export type ChessResult = {
   /** Winning colour, or null for a draw. */
   winner: ChessColor | null
   reason: ChessGameEndReason
-  /** Play chips the winner took (0 on a draw). */
+  /** Match-unit stake the winner took (0 on a draw). */
   stake: number
 }
 

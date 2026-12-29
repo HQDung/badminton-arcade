@@ -3716,17 +3716,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {casiloOpen && casiloGame === 'bowling' && (
       <LazyChunk load={loadBowlingTable} text={text} onDismiss={closeCasiloGame}>
-        {(Bowling) => <Bowling text={text} onClose={closeCasiloGame} />}
+        {(Bowling) => <Bowling text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'xiangqi' && (
       <LazyChunk load={loadXiangqiTable} text={text} onDismiss={closeCasiloGame}>
-        {(Xiangqi) => <Xiangqi text={text} onClose={closeCasiloGame} />}
+        {(Xiangqi) => <Xiangqi text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'chess' && (
       <LazyChunk load={loadChessTable} text={text} onDismiss={closeCasiloGame}>
-        {(Chess) => <Chess text={text} onClose={closeCasiloGame} />}
+        {(Chess) => <Chess text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {arcade && (

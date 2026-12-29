@@ -1,8 +1,8 @@
 // Casilô's cờ tướng (xiangqi) table. Offline it runs the shared xiangqi
 // reducer with the bot reading only the public board in its view; online it
 // renders the server's per-seat views from the versioned Casilô session
-// protocol. Play chips live only inside a match: no saved balance, no Xu
-// change. Every visible string comes from the locale dictionary.
+// No separate currency: every table stakes the app's Xu through CasiloEscrow.
+// Every visible string comes from the locale dictionary.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   XIANGQI_DRAW_CAP, XIANGQI_FILES, XIANGQI_NO_PROGRESS_PLIES, XIANGQI_RANKS, XIANGQI_STAKE, XIANGQI_START_CHIPS,
@@ -16,6 +16,8 @@ import { isValidCasiloCode, normalizeCasiloCode } from './multiplayer/casiloProt
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import { Sheet } from './Sheet'
 import type { Copy } from './i18n'
+import { useCasiloEscrow, useCasiloStakeEscrow, type CasiloMoney } from './casiloWallet'
+import { isolatedCasiloWallet } from './casiloTestWallet'
 import './casiloTable.css'
 
 type XiangqiCopy = Copy['casilo']['xiangqi']
@@ -124,12 +126,12 @@ export function XiangqiBoard({ copy, view, onCommand, busyText, commandsDisabled
         <div className="xq-seat xq-opponent" aria-label={otherSideName}>
           <strong>{otherSideName}</strong>
           <span className="xq-color">{sideName(side === 'red' ? 'black' : 'red')}</span>
-          <span className="xq-chips">{copy.chips(otherChips)}</span>
+          <span className="xq-chips">{copy.table(otherChips)}</span>
         </div>
         <div className="xq-seat xq-own" aria-label={mySideName}>
           <strong>{mySideName}</strong>
           <span className="xq-color">{sideName(side)}</span>
-          <span className="xq-chips">{copy.chips(myChips)}</span>
+          <span className="xq-chips">{copy.table(myChips)}</span>
         </div>
       </header>
 
@@ -242,13 +244,17 @@ export function XiangqiBoard({ copy, view, onCommand, busyText, commandsDisabled
   )
 }
 
-function LocalTable({ copy, onBack }: { copy: XiangqiCopy; onBack: () => void }) {
+function LocalTable({ copy, onBack, wallet }: { copy: XiangqiCopy; onBack: () => void; wallet: CasiloMoney }) {
+  const escrow = useCasiloEscrow(wallet)
   const [state, setState] = useState<XiangqiState>(() => newXiangqiMatch())
+  const view = xiangqiView(state, 'player')
+  const funds = useCasiloStakeEscrow(view, escrow, XIANGQI_STAKE)
+  const canPlay = funds.canFund
   const botColor = 'black' as const
   const botTurn = state.phase === 'playing' && state.turn === botColor
 
   useEffect(() => {
-    if (!botTurn) return
+    if (!botTurn || !canPlay) return
     const timer = setTimeout(() => {
       setState((current) => {
         if (current.phase !== 'playing' || current.turn !== botColor) return current
@@ -261,30 +267,39 @@ function LocalTable({ copy, onBack }: { copy: XiangqiCopy; onBack: () => void })
       })
     }, BOT_PAUSE_MS)
     return () => clearTimeout(timer)
-  }, [botTurn, state])
+  }, [botTurn, canPlay, escrow, state])
 
   const play = (command: XiangqiCommand) => {
     setState((current) => {
       const applied = applyXiangqi(current, 'player', command)
+      if (applied.ok) escrow.syncFixed(xiangqiView(applied.state, 'player'))
       return applied.ok ? applied.state : current
     })
   }
-  const view = xiangqiView(state, 'player')
-  const restart = () => setState(newXiangqiMatch())
+  const restart = () => {
+    escrow.syncFixed(view)
+    escrow.reset()
+    const next = newXiangqiMatch()
+    if (!escrow.beginHand(next.handNumber, XIANGQI_STAKE)) return
+    setState(next)
+  }
 
   return (
     <>
       <p className="xd-hint">
         <span>{copy.offlineHint}</span>
         <span>{copy.yourColor(copy.red)}</span>
+        <span>{copy.wallet(wallet.xu)}</span>
+        {funds.shortOfStake && <span className="xd-problem" role="alert">{copy.walletError(XIANGQI_STAKE)}</span>}
       </p>
       <XiangqiBoard
         copy={copy}
         view={view}
         onCommand={play}
         busyText={botTurn ? copy.waitingFor(copy.opponent) : undefined}
+        commandsDisabled={!canPlay}
         footer={view.phase === 'matchOver' ? (
-          <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
+          <button type="button" className="xd-primary" disabled={!canPlay} onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
       <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>
@@ -292,7 +307,8 @@ function LocalTable({ copy, onBack }: { copy: XiangqiCopy; onBack: () => void })
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: () => void; endpoint?: string }) {
+function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: XiangqiCopy; onBack: () => void; endpoint?: string; wallet: CasiloMoney }) {
+  const escrow = useCasiloEscrow(wallet)
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -302,11 +318,22 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: ()
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
+  const funds = useCasiloStakeEscrow(seat?.view ?? null, escrow, XIANGQI_STAKE, seat?.view.side, seat?.matchId)
+  const rematch = () => {
+    const view = seat?.view
+    if (!view) return
+    escrow.syncFixed(view)
+    escrow.reset()
+    if (escrow.canDebit(XIANGQI_STAKE)) connection.current?.rematch()
+  }
+  const canStart = funds.canFund
+
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
-  }, [])
+  }, [escrow])
 
   const errorText = (failure: CasiloFailure): string => {
     const key = failure.code as keyof typeof copy.errors | undefined
@@ -315,6 +342,11 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: ()
 
   const start = (request: CasiloRequest) => {
     connection.current?.leave()
+    escrow.reset()
+    if (!escrow.canDebit(XIANGQI_STAKE)) {
+      setProblem(copy.walletError(XIANGQI_STAKE))
+      return
+    }
     setProblem('')
     setNotice('')
     setSeat(null)
@@ -339,6 +371,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: ()
 
   const resetToForm = () => {
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
     setStatus(null)
     setSeat(null)
@@ -346,6 +379,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: ()
   }
   const leaveAndBack = () => {
     connection.current?.leave()
+    escrow.reset()
     connection.current = null
     onBack()
   }
@@ -361,7 +395,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: ()
     return (
       <div className="xd-online-form">
         <p className="xd-hint">{copy.onlineHint}</p>
-          <form className="xd-room-form" onSubmit={(event) => {
+        <form className="xd-room-form" onSubmit={(event) => {
           event.preventDefault()
           if (isValidCasiloCode(code)) start({ type: 'join', code, game: 'xiangqi' })
         }}>
@@ -420,18 +454,20 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiangqiCopy; onBack: ()
       <p className="xd-hint">
         <span>{copy.roomCode} <b className="xd-room-code">{seat.code}</b></span>
         <span>{copy.yourColor(view.side === 'red' ? copy.red : copy.black)}</span>
+        <span>{copy.wallet(wallet.xu)}</span>
         {notice && <span className="xd-notice" role="alert">{notice}</span>}
       </p>
+      {funds.shortOfStake && <p className="xd-problem" role="alert">{copy.walletError(XIANGQI_STAKE)}</p>}
       <XiangqiBoard
         copy={copy}
         view={view}
         onCommand={(command) => { connection.current?.act(command) }}
         busyText={busyText}
-        commandsDisabled={reconnecting}
+        commandsDisabled={reconnecting || !canStart}
         footer={over ? (
           <>
-            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { connection.current?.rematch() }}>
+            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected || !canStart}
+              onClick={rematch}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
             <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
@@ -459,11 +495,12 @@ function ModeMenu({ copy, onLocal, onOnline }: { copy: XiangqiCopy; onLocal: () 
 export type XiangqiTableProps = {
   text: Copy
   onClose: () => void
+  wallet?: CasiloMoney
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
 }
 
-export function XiangqiTable({ text, onClose, endpoint }: XiangqiTableProps) {
+export function XiangqiTable({ text, onClose, endpoint, wallet = isolatedCasiloWallet }: XiangqiTableProps) {
   const copy = text.casilo.xiangqi
   const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
 
@@ -476,8 +513,8 @@ export function XiangqiTable({ text, onClose, endpoint }: XiangqiTableProps) {
         {screen === 'menu' && (
           <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} />}
+        {screen === 'local' && <LocalTable copy={copy} wallet={wallet} onBack={() => setScreen('menu')} />}
+        {screen === 'online' && <OnlineTable copy={copy} wallet={wallet} onBack={() => setScreen('menu')} endpoint={endpoint} />}
       </div>
     </Sheet>
   )

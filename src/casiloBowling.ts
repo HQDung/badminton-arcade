@@ -16,10 +16,10 @@
 //   turns the next secret value and the pins still standing into the pins
 //   that fall. Nothing secret ever reaches a seat: a view carries only the
 //   public scorecard, the standing pins and what was already rolled.
-// - Play chips only exist inside a match: both seats start with 100 chips and
-//   each game the higher total takes the 25-chip stake from the other (only
-//   what that seat can cover); equal totals push. A seat that can no longer
-//   cover the stake loses the match. No saved balance, no Xu change.
+// - Table stacks track 100 starting units inside a match: each game the higher
+//   total takes the 25-unit stake from the other (only what that seat can cover);
+//   equal totals push. A seat that can no longer cover the stake loses the match.
+//   The table's UI converts these stakes to the app's shared Xu escrow.
 
 export type BowlingSeat = 'player' | 'dealer'
 export type BowlingPhase = 'playing' | 'gameOver' | 'matchOver'
@@ -214,7 +214,7 @@ export type BowlingResult = {
   gameNumber: number
   /** Winning seat, or null when both totals are equal (push). */
   winner: BowlingSeat | null
-  /** Play chips the winner took (0 on a push). */
+  /** Match-unit stake the winner took (0 on a push). */
   stake: number
   playerTotal: number
   dealerTotal: number

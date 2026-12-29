@@ -86,7 +86,7 @@ describe('Xì dách table UI', () => {
       expect(html).toContain(copy.handTotal(17))
       expect(html).toContain(copy.stakeLabel(8))
       expect(html).toContain(copy.handLabel(1))
-      expect(html).toContain(copy.chips(100))
+      expect(html).toContain(copy.table(100))
       // The rules help explains the chosen policy from the same constants.
       expect(html).toContain(copy.rules)
       expect(html).toContain(copy.ruleDealer(15))
