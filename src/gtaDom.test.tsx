@@ -357,6 +357,20 @@ describe('GtaRaceRadar multi-lap mapping', () => {
 })
 
 describe('GtaCityRadar in the other world', () => {
+  it('draws only the ways a level comes by, and only the places it holds', async () => {
+    const store = makeHouseStore(), view = (ways?: number[], places?: number[]) => ({ dark: [], ways, places } as unknown as GuardView)
+    store.set(view())
+    root = createRoot(container)
+    await act(async () => root!.render(<GtaCityRadar getPose={() => ({ x: otherX, z: -5, yaw: 0, cameraYaw: 0 })} house={store} quest={newQuest('2026-12-20')} stamps={newStampBook()} onOpenMap={() => {}} text={text} />))
+    const lines = () => container.querySelectorAll('.gta-radar-world polyline').length
+    expect(lines()).toBe(3)
+    await act(async () => store.set(view([0], [0])))
+    expect([lines(), container.querySelectorAll('[data-place]').length]).toEqual([1, 1])
+    await act(async () => store.set(view([])))
+    expect(lines()).toBe(0)
+    expect(container.querySelectorAll('.gta-radar-world rect').length).toBeGreaterThan(10)
+  })
+
   it('shows the three lanes to hold, and turns those that were taken dark at once', async () => {
     const store = makeHouseStore(), view = (dark: number[]) => ({ dark } as unknown as GuardView)
     store.set(view([]))

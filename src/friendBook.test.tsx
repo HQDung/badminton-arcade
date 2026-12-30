@@ -109,6 +109,15 @@ it('sends nobody off before level 1 is won, when no heart can be earned', async 
 })
 
 
+it('on the zombie side the news leads back to the fight, never to the map of the city', async () => {
+  const onGo = vi.fn(), onClose = vi.fn()
+  await act(async () => root.render(<ChapterSheet stay chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
+  expect(document.querySelector('[data-see]')).toBeNull()
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-stay]')!.click())
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(onGo).not.toHaveBeenCalled()
+})
+
 it('shows who has just opened as shadows, then where to find them on the map', async () => {
   await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
   expect(host.textContent).toContain(copyFor.vi.friends.opened(2))

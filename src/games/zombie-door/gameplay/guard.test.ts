@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { callOff, canStand, createGuard, restOf, drop, keep, lampCount, lift, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { pace, rushesBegun, callOff, canStand, createGuard, restOf, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
 const all: Mate[] = parkPlantIds.map((id) => ({ id, hearts: 1, lent: false }))
 const lent = matesFor(emptyFriends(), 1)
 const run = (g: Guard, seconds: number) => { for (let i = Math.round(seconds * 60); i > 0; i--) stepGuard(g, 1 / 60) }
+/** Places nobody can bring down. */
+const sturdy = (g: Guard) => { g.tough = 1e6; for (const place of g.areas) place.hold = 1e6 }
 const rich = (level: Level = levels[0]): Level => ({ ...level, light: 9999 })
 /** Out of everybody's way, on the grass behind the house. */
 const hide = (g: Guard) => { g.me.x = otherX + 12; g.me.z = -1.5 }
@@ -16,7 +18,7 @@ const out = (g: Guard) => g.foes.filter((f) => f.on && f.hp > 0).length
 /** Zombies that hold still in the garden, with plenty of life, and one friend at its side. */
 const spot = { x: otherX - 24.5, z: -44 }
 function range(id: ParkPlantId, hearts: 1 | 2 | 3, at: readonly (readonly [dx: number, dz: number])[]) {
-  const g = createGuard(rich({ ...levels[0], gap: 999, waves: [{ size: 14, tough: 0 }] }), [{ id, hearts, lent: false }])
+  const g = createGuard(rich({ ...levels[0], gap: 999, crowd: { size: 14, tough: 0 } }), [{ id, hearts, lent: false }])
   hide(g)
   pick(g, id)
   expect(putDown(g, spot.x, spot.z, 0)).toBe(true)
@@ -41,33 +43,32 @@ describe('the start of a wave', () => {
     expect(out(g)).toBeGreaterThan(0)
   })
 
-  it('the next wave comes after a breather, or sooner by starting it', () => {
+  it('a level is one round: once the last has fallen it is won, with no count and nothing to press', () => {
     const g = createGuard({ ...levels[0], gap: 0.1 }, lent)
     hide(g)
     ring(g)
     run(g, 4)
+    expect(g.sent).toBe(levels[0].crowd.size)
     for (const foe of g.foes) foe.hp = 0
     run(g, 2)
-    expect([g.phase, g.wave]).toEqual(['calm', 1])
-    expect(g.news & news.waveDone).toBeTruthy()
-    run(g, 2)
-    expect(out(g)).toBe(0)
-    expect(ring(g)).toBe(true)
+    expect(g.phase).toBe('won')
+    expect(g.news & news.won).toBeTruthy()
+    expect(ring(g)).toBe(false)
   })
 
   it('leaving calls the wave off, and it can be tried again', () => {
     const g = createGuard(rich(), all)
     pick(g, 'chuoi')
     putDown(g, otherX, -5, 0)
-    g.lamps = 2
     const light = g.light
     ring(g)
     hide(g)
     run(g, 12)
-    g.lamps = 1
+    g.areas[1].hold = 0
     g.light += 100
     callOff(g)
-    expect([g.phase, g.wave, g.lamps, g.light, out(g)]).toEqual(['calm', 0, 2, light, 0])
+    expect([g.phase, g.turn, placesLeft(g), g.light, out(g)]).toEqual(['calm', 0, 1, light, 0])
+    expect(g.areas.every(({ hold }) => hold === g.tough)).toBe(true)
     expect(keep(g).map(({ id }) => id)).toEqual(['chuoi'])
     expect(ring(g)).toBe(true)
   })
@@ -284,45 +285,71 @@ describe('a level from its start to its end', () => {
     expect(levels.slice(0, 3).map((level) => level.light)).toEqual([475, 400, 350])
   })
 
-  it('is started once: the waves after the first come by themselves, one breath apart', () => {
-    const g = createGuard(levels[0], lent)
+  it('they trickle in, rush and leave a breath, more often the later the level of a map', () => {
+    for (const level of levels) {
+      const { gaps, ends, rushAt } = pace(level, () => 0.5)
+      expect(gaps, `level ${level.id}`).toHaveLength(level.crowd.size)
+      expect(ends.at(-1)).toBe(level.crowd.size)
+      ends.forEach((end, i) => {
+        const from = ends[i - 1] ?? 0, mean = (list: number[]) => list.reduce((sum, gap) => sum + gap, 0) / list.length
+        // In the rush they come at least twice as fast as before it.
+        expect(mean(gaps.slice(rushAt[i] + 1, end)), `level ${level.id}`).toBeLessThan(mean(gaps.slice(from + 1, rushAt[i])) / 2)
+        if (i) expect(gaps[from]).toBeGreaterThan(level.gap * 4)
+      })
+    }
+    expect(levels.slice(0, 3).map(({ rushes }) => rushes)).toEqual([1, 2, 3])
+    for (const level of levels) expect(level.rushes, `level ${level.id}`).toBe(Math.max(1, Math.min(4, level.rushes)))
+  })
+
+  it('sends every strong one there is, in the rushes, and the chief last of all', () => {
+    for (const level of levels) {
+      const { kinds, ends, rushAt } = createGuard(level, []), { size, tough, hat = 0, bucket = 0, fast = 0, big = 0, boss = 0 } = level.crowd, many = (kind: string) => kinds.filter((one) => one === kind).length
+      expect([kinds.length, many('toc'), many('non'), many('xo'), many('nhanh'), many('to'), many('trum')], `level ${level.id}`).toEqual([size, tough, hat, bucket, fast, big, boss])
+      if (boss) expect(kinds.at(-1)).toBe('trum')
+      ends.forEach((end, i) => expect(kinds.slice(rushAt[i], end).filter((kind) => kind !== 'thuong').length).toBeGreaterThanOrEqual(kinds.slice(ends[i - 1] ?? 0, rushAt[i]).filter((kind) => kind !== 'thuong').length))
+    }
+  })
+
+  it('says when a rush begins, and after it wakes friends and pays for what is held', () => {
+    const g = createGuard(rich({ ...levels[1], gap: 0.5 }), all)
     hide(g)
-    run(g, 40)
-    expect([g.phase, g.rest]).toEqual(['calm', 0])
+    pick(g, 'chuoi')
+    putDown(g, otherX - 24, -44, 0)
+    sturdy(g)
     ring(g)
-    for (const foe of g.foes) foe.hp = 0
-    g.sent = levels[0].waves[0].size
-    run(g, 0.1)
-    expect([g.phase, g.wave, Math.ceil(g.rest)]).toEqual(['calm', 1, 5])
-    run(g, 5.2)
-    expect([g.phase, g.rest]).toEqual(['wave', 0])
+    while (g.sent <= g.rushAt[0]) run(g, 0.05)
+    expect(g.news & news.rush).toBeTruthy()
+    expect(rushesBegun(g)).toBe(1)
+    g.posts[0].asleep = true
+    while (g.sent < g.ends[0]) run(g, 0.05)
+    const { light } = g
+    expect(g.turn).toBe(0)
+    while (!g.turn) run(g, 0.05)
+    expect([g.posts[0].asleep, g.phase, g.light]).toEqual([false, 'wave', light + 30])
   })
 
   it('comes on while one has a friend in hand, who stays in hand, and stops when one walks out', () => {
     const g = createGuard(rich(), lent)
     hide(g)
     ring(g)
-    for (const foe of g.foes) foe.hp = 0
-    g.sent = levels[0].waves[0].size
-    run(g, 0.1)
     pick(g, 'chuoi')
     run(g, 6)
     expect([g.phase, g.carrying]).toEqual(['wave', 'chuoi'])
     drop(g)
     callOff(g)
-    expect(g.rest).toBe(0)
     run(g, 30)
     expect(g.phase).toBe('calm')
   })
 })
 
 describe('what the screen needs to know', () => {
-  it('when somebody has just got through the gate', () => {
-    const g = createGuard({ ...levels[0], gap: 999 }, lent)
+  it('when a place has just fallen', () => {
+    const g = createGuard({ ...levels[1], gap: 999 }, lent)
     hide(g)
     ring(g)
+    for (const place of g.areas) place.hold = 1
     expect(g.struck).toBeGreaterThan(5)
-    while (g.lamps === 3) stepGuard(g, 1 / 30)
+    while (placesLeft(g) === 3) stepGuard(g, 1 / 30)
     expect(g.struck).toBeLessThan(0.1)
     run(g, 2)
     expect(g.struck).toBeGreaterThan(1.9)
@@ -377,8 +404,8 @@ describe('light', () => {
     run(g, 0.1)
     g.sent = 14
     run(g, 1)
-    // And ten for each of the three lanes that held.
-    expect(g.light).toBe(light + 50 + 30)
+    // And ten for the one lane this level holds.
+    expect(g.light).toBe(light + 50 + 10)
     expect(g.drops.some((d) => d.on)).toBe(false)
   })
 })
@@ -399,7 +426,7 @@ describe('the player', () => {
     expect(swing(g)).toBe(true)
   })
 
-  it('goes to bed after three bites, and the lamps stay as they are', () => {
+  it('goes to bed after three bites, and the places stay as they are', () => {
     const g = createGuard(levels[0], lent)
     ring(g)
     g.wait = 999
@@ -416,7 +443,7 @@ describe('the player', () => {
     expect(g.me.down).toBeGreaterThan(0)
     expect(swing(g)).toBe(false)
     run(g, 0.2)
-    expect([g.me.down, g.me.power, g.me.x, g.me.z, g.lamps]).toEqual([0, 3, bedSide.x, bedSide.z, lampCount])
+    expect([g.me.down, g.me.power, g.me.x, g.me.z, placesLeft(g)]).toEqual([0, 3, bedSide.x, bedSide.z, 1])
     expect(g.news & news.woke).toBeTruthy()
   })
 
@@ -444,20 +471,22 @@ describe('the player', () => {
   })
 })
 
-describe('the gate', () => {
-  it('loses one lamp for each that gets through', () => {
-    for (const through of [0, 1, 2, 3] as const) {
-      const g = createGuard({ ...levels[0], waves: [{ size: 3, tough: 0 }] }, lent)
-      hide(g)
+describe('winning and losing', () => {
+  it('stars say how little the places were bitten', () => {
+    for (const [held, of] of [[1, 3], [0.7, 3], [0.5, 2], [0.2, 1]] as const) {
+      const g = createGuard({ ...levels[1], crowd: { size: 1, tough: 0 } }, lent)
       ring(g)
-      g.sent = 3
-      for (let i = 0; i < 3; i++) Object.assign(g.foes[i], { on: true, x: otherGate.x, z: -1.6 - i, way: 0, leg: ways[0].length - 1, hp: i < through ? 3 : 0 })
-      run(g, 6)
-      expect(g.lamps).toBe(3 - through)
-      expect(g.phase).toBe(through === 3 ? 'lost' : 'won')
-      expect(stars(g)).toBe(through === 3 ? 0 : 3 - through)
-      expect(!!(g.news & news.lamp)).toBe(through > 0)
+      g.sent = 1
+      for (const place of g.areas) place.hold = g.tough * held
+      stepGuard(g, 1 / 60)
+      expect([g.phase, stars(g)], `${held}`).toEqual(['won', of])
     }
+  })
+
+  it('there are as many places as the level says, and each of few takes more', () => {
+    expect([0, 1, 2, 3].map((i) => placesLeft(createGuard(levels[i], [])))).toEqual([1, 3, 3, 2])
+    expect(toughOf(levels[0], 1)).toBeGreaterThan(toughOf(levels[0], 2))
+    expect(toughOf(levels[0], 2)).toBeGreaterThan(toughOf(levels[0], 3))
   })
 })
 
@@ -484,7 +513,7 @@ function play(g: Guard, seconds: number) {
 describe('the places to hold', () => {
   const [middle, left] = areas
   /** A wave under way with nobody of it sent yet. */
-  function wave(level: Level = levels[2], mates: readonly Mate[] = []) {
+  function wave(level: Level = levels[1], mates: readonly Mate[] = []) {
     const g = createGuard(rich(level), mates)
     hide(g)
     ring(g)
@@ -493,35 +522,81 @@ describe('the places to hold', () => {
   }
   const foe = (g: Guard, at: { x: number; z: number }, way: number, leg: number, n = 0) => Object.assign(g.foes[n], { on: true, x: at.x, z: at.z, hp: 99, way, leg, side: 0, best: Infinity, stuck: 0, kind: 'thuong' as const })
 
-  it('a zombie on its way puts the lamp of a place out, and then walks on', () => {
-    const g = wave(), z = foe(g, { x: left.lamp.x + 2.4, z: left.lamp.z - 3.4 }, 1, 7)
+  /** One zombie beside the left place, which is one bite from falling. */
+  function falling(g: Guard) {
+    g.areas[1].hold = 1
+    return foe(g, { x: left.lamp.x + 0.6, z: left.lamp.z - 0.6 }, 1, 7)
+  }
+
+  it('a zombie on its way bites a place until it falls, and stays there', () => {
+    const g = wave(), z = foe(g, { x: left.lamp.x + 1, z: left.lamp.z - 1 }, 1, 7)
     run(g, 3)
     expect(g.areas[1].hold).toBeGreaterThan(0)
-    expect(g.areas[1].hold).toBeLessThan(3)
+    expect(g.areas[1].hold).toBeLessThan(g.tough)
     expect(g.news & news.taken).toBe(0)
-    run(g, 5)
+    run(g, 8)
     expect(g.areas.map(({ hold }) => hold > 0)).toEqual([true, false, true])
     expect(g.news & news.taken).toBe(news.taken)
+    expect(g.phase).toBe('wave')
     run(g, 6)
-    expect(z.z).toBeGreaterThan(left.lamp.z + 3)
-    expect(g.lamps).toBe(lampCount)
+    expect(z.camp).toBe(1)
+    expect(Math.hypot(z.x - left.lamp.x, z.z - left.lamp.z)).toBeLessThan(2)
   })
 
-  it('friends doze in a place that has been taken, until its lamp burns again', () => {
-    const g = createGuard(rich(levels[2]), all)
+  it('a few stay at a fallen place, all others go for one that still stands and never for the gate', () => {
+    const g = wave(), crowd = [falling(g), ...[1, 2, 3, 4].map((n) => foe(g, { x: left.lamp.x + 0.6 - n * 0.3, z: left.lamp.z - 1 - n * 0.3 }, 1, 7, n))]
+    run(g, 2)
+    expect(crowd.filter(({ camp }) => camp === 1)).toHaveLength(mostCamped)
+    for (let t = 0; t < 60 && g.areas[0].hold === g.tough && g.areas[2].hold === g.tough; t += 1 / 60) {
+      stepGuard(g, 1 / 60)
+      expect(crowd.every(({ on, z }) => on && z < -1)).toBe(true)
+    }
+    expect(Math.min(g.areas[0].hold, g.areas[2].hold)).toBeLessThan(g.tough)
+  })
+
+  it('a lost lane is lost for good: friends come home with their light, none can be put there, and no blow lands', () => {
+    const g = createGuard(rich(levels[1]), all), { light } = g
     hide(g)
     pick(g, 'duaHau')
-    expect(putDown(g, middle.lamp.x + 2.4, middle.lamp.z, 0)).toBe(true)
+    expect(putDown(g, spot.x, spot.z, 0)).toBe(true)
     ring(g)
     g.wait = 999
-    Object.assign(foe(g, { x: middle.lamp.x + 2.4, z: middle.lamp.z + 5 }, 0, 8), { still: 99 })
-    g.areas[0].hold = 0
-    run(g, 4)
-    expect(g.shots.some((s) => s.on)).toBe(false)
-    expect(g.foes[0].hp).toBe(99)
-    g.areas[0].hold = 3
-    run(g, 4)
-    expect(g.foes[0].hp).toBeLessThan(99)
+    const z = falling(g)
+    Object.assign(z, { still: 0 })
+    g.posts[0].wait = 99
+    run(g, 2)
+    expect(g.areas[1].hold).toBe(0)
+    expect([g.posts.some(({ on }) => on), g.light]).toEqual([false, light])
+    expect(lostLand(g, left.lamp.x, left.lamp.z - 5)).toBe(true)
+    expect(canStand(g, spot.x, spot.z)).toBe(false)
+    // Neither a racket nor whoever throws from the next lane can do anything to them.
+    const { hp } = z
+    Object.assign(g.me, { x: z.x, z: z.z + 1, yaw: 0 })
+    for (let i = 0; i < 5; i++) { swing(g); run(g, 0.7); g.me.power = 3 }
+    expect(z.hp).toBe(hp)
+    // Standing by it brings nothing back.
+    z.on = false
+    Object.assign(g.me, { x: left.lamp.x + 1, z: left.lamp.z })
+    run(g, 5)
+    expect(g.areas[1].hold).toBe(0)
+  })
+
+  it('is lost with the last place, whoever is ahead goes first, and nobody passes the gate before', () => {
+    const g = wave(), z = falling(g)
+    g.areas[0].hold = g.areas[2].hold = 0
+    run(g, 0.3)
+    expect(g.phase).toBe('wave')
+    run(g, 2)
+    expect([g.phase, g.through, stars(g), z.on]).toEqual(['lost', 0, 0, true])
+  })
+
+  it('the round ends though some still stand at a place they took', () => {
+    const g = wave()
+    falling(g)
+    run(g, 2)
+    g.sent = g.level.crowd.size
+    run(g, 0.1)
+    expect(g.phase).toBe('won')
   })
 
   it('whoever is still to come sets out from the street, though their lane was taken', () => {
@@ -533,57 +608,35 @@ describe('the places to hold', () => {
     expect(g.foes.find((f) => f.on)!.z).toBeCloseTo(ways[1][0].z, 0)
   })
 
-  it('standing by a dark lamp for a moment lights it, unless a zombie is about', () => {
-    const g = wave()
-    g.areas[0].hold = 0
-    Object.assign(g.me, { x: middle.lamp.x + 1, z: middle.lamp.z })
-    Object.assign(foe(g, { x: middle.lamp.x + 1, z: middle.lamp.z + 2.6 }, 0, 5), { still: 99 })
-    run(g, 2)
-    expect(g.areas[0].hold).toBe(0)
-    g.foes[0].on = false
-    run(g, 0.8)
-    expect(g.areas[0].hold).toBe(0)
-    expect(g.areas[0].warm).toBeGreaterThan(0.5)
-    run(g, 0.6)
-    expect(g.areas[0].hold).toBe(3)
-    expect(g.news & news.relit).toBe(news.relit)
-    // Walking off starts it over.
-    g.areas[0].hold = 0
-    run(g, 0.8)
-    g.me.x += 6
-    run(g, 0.1)
-    expect(g.areas[0].warm).toBe(0)
-  })
-
-  it('every lamp burns again when the wave is over, and each that held brings ten light', () => {
+  it('every place stands again when the round is over, and each that held brings ten light', () => {
     const g = wave()
     g.areas[0].hold = 0
     g.areas[2].hold = 1
-    g.sent = g.level.waves[0].size
+    g.sent = g.level.crowd.size
     const { light } = g
     stepGuard(g, 1 / 60)
-    expect(g.phase).toBe('calm')
+    expect(g.phase).toBe('won')
     expect(g.light).toBe(light + 20)
-    expect(g.areas.every(({ hold }) => hold === 3)).toBe(true)
+    expect(g.areas.every(({ hold }) => hold === g.tough)).toBe(true)
   })
 
   it('leaving in the middle lights them all again', () => {
     const g = wave()
     g.areas[0].hold = 0
     callOff(g)
-    expect(g.areas.every(({ hold }) => hold === 3)).toBe(true)
+    expect(g.areas.every(({ hold }) => hold === g.tough)).toBe(true)
   })
 
-  it('come by one lane at first, then by two, then by all three', () => {
+  it('come by one lane at first, then by all three, and at last by none: each by itself', () => {
     const by = (level: Level) => [...new Set(createGuard(level, [], 5).order)].sort()
     expect(by(levels[0])).toEqual([0])
-    expect(by(levels[1])).toEqual([0, 1])
-    expect(by(levels[2])).toEqual([0, 1, 2])
+    expect(by(levels[1])).toEqual([0, 1, 2])
+    expect(by(levels[2])).toHaveLength(levels[2].crowd.size)
   })
 })
 
 describe('a whole level', () => {
-  it.each(levels)('every wave of level $id ends, whoever stands in the doors', (level) => {
+  it.each(levels)('level $id ends, whoever stands in the doors', (level) => {
     for (let seed = 1; seed <= 20; seed++) {
       const g = createGuard(rich(level), all, seed)
       const later: Record<number, number[][]> = { 3: [[0, -10], [0, -20], [-18, -9], [18, -9], [-24, -40], [24, -40]], 4: [[0, -10], [0, -20], [-11, -24], [11, -24], [0, -40], [0, -50]], 5: [[0, -6], [0, -20], [-14, -18], [14, -18], [-20, -34], [20, -34]] }
@@ -592,13 +645,9 @@ describe('a whole level', () => {
       expect(keep(g)).toHaveLength(6)
       g.me.x = otherX
       g.me.z = -31
-      for (let wave = 0; wave < level.waves.length; wave++) {
-        g.lamps = 99
-        expect(ring(g)).toBe(true)
-        for (let t = 0; t < 180 && g.phase === 'wave'; t += 1 / 30) stepGuard(g, 1 / 30)
-        expect(g.phase, `level ${level.id} seed ${seed} wave ${wave}: ${JSON.stringify(g.foes.filter((f) => f.on).map((f) => [f.x - otherX, f.z, f.way, f.leg]))}`).not.toBe('wave')
-      }
-      expect(g.phase).toBe('won')
+      expect(ring(g)).toBe(true)
+      for (let t = 0; t < 300 && g.phase === 'wave'; t += 1 / 30) stepGuard(g, 1 / 30)
+      expect(g.phase, `level ${level.id} seed ${seed}: ${JSON.stringify(g.foes.filter((f) => f.on).map((f) => [f.x - otherX, f.z, f.way, f.leg]))}`).not.toBe('wave')
     }
   }, 60_000)
 
@@ -607,15 +656,16 @@ describe('a whole level', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const g = createGuard(levels[0], lent, seed)
       for (const [id, x, z] of [['chuoi', -2, -5], ['duaHau', 2, -5], ['ot', 0, -8]] as const) { expect(pick(g, id)).toBe(true); expect(putDown(g, otherX + x, z, Math.PI)).toBe(true) }
-      for (let wave = 0; wave < 3 && ring(g); wave++) play(g, 180)
-      expect(stars(g), `seed ${seed}: ${g.phase}, ${g.lamps} lamps`).toBeGreaterThanOrEqual(2)
+      ring(g)
+      play(g, 300)
+      expect(stars(g), `seed ${seed}: ${g.phase}`).toBeGreaterThanOrEqual(2)
     }
   }, 60_000)
 
   it('level 1 is lost when nobody does anything', () => {
     const g = createGuard(levels[0], lent)
     Object.assign(g.me, { x: otherX - 4, z: -15 })
-    for (let wave = 0; wave < 3 && ring(g); wave++) { for (let t = 0; t < 180 && g.phase === 'wave'; t += 1 / 30) stepGuard(g, 1 / 30) }
+    for (let wave = 0; wave < 2 && ring(g); wave++) { for (let t = 0; t < 180 && g.phase === 'wave'; t += 1 / 30) stepGuard(g, 1 / 30) }
     expect(g.phase).toBe('lost')
   })
 })

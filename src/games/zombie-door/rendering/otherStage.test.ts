@@ -51,10 +51,12 @@ it('draws nothing of it in the city', () => {
 it('stays few in number, all of it over there', () => {
   stage.setEnabled(true)
   // What a fight needs waits switched off.
-  expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(31)
+  expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(41)
   stage.setEnabled(false)
   // Each of the six places has lights, pools and its own thing to guard, so that it can go dark.
-  expect(own().length).toBeLessThan(113)
+  // The house is cut into the hall and what falls in the last level; its ruins, fires, arcs and the three places held
+  // there wait switched off.
+  expect(own().length).toBeLessThan(139)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
@@ -187,7 +189,8 @@ it('shows where a friend does well by its double on a plot, and points at a zomb
   expect([drawn('guard plot'), drawn('guard held duaHau plant'), drawn('guard free'), drawn('guard mark')]).toEqual([1, 2, 0, 0])
   Object.assign(g.me, { z: -26.6 })
   draw(g)
-  expect([drawn('guard plot'), drawn('guard held duaHau plant'), drawn('guard free')]).toEqual([1, 1, 2])
+  // The plot has a rim of its own: over it comes only the circle the friend looks after.
+  expect([drawn('guard plot'), drawn('guard held duaHau plant'), drawn('guard free')]).toEqual([1, 1, 1])
   drop(g)
   draw(g)
   expect([drawn('guard plot'), drawn('guard mark')]).toEqual([0, 1])
@@ -209,17 +212,17 @@ it('the street lights up with each level held', () => {
   expect(lit()).toBe(dark)
 })
 
-it('the gate over there loses its lamps with the fight', () => {
+it('the gate over there goes dark once all is lost', () => {
   const g = crowded(), glow = () => stage.gate.meshes.filter((m) => m.material?.name === 'gate lamp lit').length
   draw(g)
   const all = glow()
-  g.lamps = 1
+  g.phase = 'lost'
   draw(g)
   expect(glow()).toBeLessThan(all)
 })
 
 it('a place that is taken goes dark, and its friends sleep until it is won back', () => {
-  const g = createGuard({ ...levels[2], light: 9999 }, everyone, 3), lights = (area: number) => scene.meshes.filter((m) => m.name === `other lights ${area}` || m.name === `other pools ${area}`).map((m) => m.isEnabled(false))
+  const g = createGuard({ ...levels[1], light: 9999 }, everyone, 3), lights = (area: number) => scene.meshes.filter((m) => m.name === `other lights ${area}` || m.name === `other pools ${area}`).map((m) => m.isEnabled(false))
   Object.assign(g.me, { x: otherX, z: -5 })
   pick(g, 'duaHau')
   putDown(g, areas[0].lamp.x + 2.4, areas[0].lamp.z, 0)
@@ -251,7 +254,7 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   try {
     stage.lay(2)
     expect([on('other house'), on('pho street'), on('pho silk'), on('other lights 0')]).toEqual([false, true, true, false])
-    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(31)
+    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(43)
     ring(g)
     Object.assign(g.foes[0], { on: true, kind: 'non', armor: 2, hp: 3, x: otherX, z: -20 })
     Object.assign(g.foes[1], { on: true, kind: 'xo', armor: 5, hp: 3, x: otherX + 2, z: -20 })
@@ -271,9 +274,36 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   expect(drawn('guard broth')).toBe(0)
 })
 
-it('rings and domes every place to hold, turns red the one under attack, and clears the one lost', () => {
+it('a level shows its own ways and places and no others: on the ground, from above, and where they come from', () => {
   stage.setEnabled(true)
-  const g = createGuard(levels[0], everyone), marks = () => ['beacon', 'dome', 'motes', 'beacon hit', 'dome hit'].map((name) => drawn(`guard ${name}`))
+  const shut = () => [1, 2].map((way) => own().find((m) => m.name === `other block ${way}`)!.isEnabled(false))
+  const guarded = () => [0, 1, 2].map((i) => own().find((m) => m.name === `other stays ${i}`)!.isEnabled(false))
+  const laid = () => [0, 1, 2].map((way) => own().find((m) => m.name === `other path ${way}`)!.isEnabled(false)), tour = { on: 1, drawn: 1, place: -1 }
+  const look = (level: number) => {
+    const g = createGuard(levels[level], everyone, 3)
+    stage.show(g, tour as never)
+    stage.step(1 / 60, 1, camera.position, otherX, -5)
+    const above = drawn('guard route')
+    ring(g)
+    draw(g)
+    return [laid(), shut(), guarded(), above > 0, drawn('guard mark'), drawn('guard beacon')]
+  }
+  try {
+    expect(look(0)).toEqual([[true, false, false], [true, true], [true, false, false], true, 1, 1])
+    expect(look(1)).toEqual([[true, true, true], [false, false], [true, true, true], true, 3, 3])
+    // The last one lies in ruins: three places round the gate are held, with arcs round it until they come.
+    const ruin = () => ['other house', 'other wings', 'other garden', 'other ruins', 'other fires'].map((name) => own().find((m) => m.name === name)!.isEnabled(false))
+    expect(ruin()).toEqual([true, true, true, false, false])
+    expect(look(2)).toEqual([[false, false, false], [false, false], [false, false, false], false, 0, 3])
+    expect([0, 1, 2].map((i) => own().find((m) => m.name === `ruin stays ${i}`)!.isEnabled(false))).toEqual([true, true, true])
+    expect(ruin()).toEqual([true, false, false, true, true])
+    expect(look(0)).toEqual([[true, false, false], [true, true], [true, false, false], true, 1, 1])
+  } finally { createGuard(levels[0], []) }
+})
+
+it('rings and domes every place to hold, turns red the one under attack, and puts a red cover over the one lost', () => {
+  stage.setEnabled(true)
+  const g = createGuard(levels[1], everyone), marks = () => ['beacon', 'dome', 'motes', 'beacon hit', 'dome hit'].map((name) => drawn(`guard ${name}`))
   draw(g)
   expect(marks()).toEqual([3, 3, 3, 0, 0])
   g.areas[0].hurt = 0
@@ -281,7 +311,7 @@ it('rings and domes every place to hold, turns red the one under attack, and cle
   expect(marks()).toEqual([2, 2, 3, 1, 1])
   g.areas[1].hold = 0
   draw(g)
-  expect(marks()).toEqual([1, 1, 2, 1, 1])
+  expect(marks()).toEqual([1, 1, 2, 1, 2])
   // The dome stands clear of what it covers.
   const at = scene.getMeshByName('guard dome')!.getVerticesData('position')!
   expect(Math.max(...Array.from(at).filter((_, i) => i % 3 === 1))).toBeGreaterThan(3.6)

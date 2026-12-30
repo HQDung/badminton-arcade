@@ -42,8 +42,9 @@ export const gateSolids: readonly Rect[] = [
   ...gateWalls, around(gateShelf, 0.58, 0.2), ...gatePots.map((at) => around(at, 0.28, 0.28)),
 ]
 export type GateSpot = 'gate' | 'shelf'
-/** Anywhere on the bridge up to the far gate, walked to by hand: the other world loads there. */
-export const approachesGate = (at: Point) => Math.abs(at.x - farGate.x) < 14 && at.z < -4 && at.z > -46
+/** Anywhere on the bridge or some forty steps before it, walked to by hand: the other world loads there,
+ *  early enough to stand by the time one is at the arch, which holds the walker until then. */
+export const approachesGate = (at: Point) => Math.abs(at.x - farGate.x) < 40 && at.z < 28 && at.z > -46
 /** Runs every frame. */
 export function nearbyGate(at: Point): GateSpot | null {
   if (at.x > farGate.x - 1.8 && at.x < farGate.x + 1.8 && at.z > farGate.z - 1 && at.z < farGate.z + 3) return 'gate'

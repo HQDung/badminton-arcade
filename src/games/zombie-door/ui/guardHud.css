@@ -4,12 +4,13 @@
 .house-top {
   position: absolute;
   z-index: 6;
-  top: calc(var(--hud-top) + var(--w-map) + 12px);
-  left: var(--w-edge-l);
-  right: var(--w-edge);
+  /* In the very middle, under the top row: how much of the round has fallen; in the lesson the gates that are left above it. */
+  top: calc(var(--hud-top) + var(--w-btn) + 8px);
+  left: 0;
+  right: 0;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
+  justify-items: center;
+  gap: 10px;
   filter: var(--w-lift);
   pointer-events: none;
 }
@@ -20,15 +21,15 @@
 .arcade .house-say[data-low] { top: calc(var(--house-words) + 56px); }
 .house-say small { display: block; margin-bottom: 4px; color: #ffe3a0; font: 800 16px/1.2 var(--w-font); }
 /* The tour of a map can be left, from the row of buttons at the top. */
-.arcade .house-skip { position: absolute; z-index: 7; top: calc(var(--hud-top) + (var(--w-btn) - 44px) / 2); right: calc(var(--w-edge) + var(--w-btn) + 10px); display: flex; align-items: center; gap: 6px; width: auto; min-width: 0; height: 44px; margin: 0; padding: 0 16px; border: 0; border-radius: 22px; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 17px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
+.arcade .house-skip { position: absolute; z-index: 7; top: calc(var(--hud-top) + (var(--w-btn) - 44px) / 2); right: var(--hud-after); display: flex; align-items: center; gap: 6px; width: auto; min-width: 0; height: 44px; margin: 0; padding: 0 16px; border: 0; border-radius: 22px; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 17px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
 .arcade .house-skip svg { width: 18px; height: 18px; fill: currentColor; }
 .arcade .house-skip:active { scale: .95; }
 /* The lesson: all is dark and shut but the thing to do now, and the way out. */
 .house-dark { position: absolute; z-index: 60; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .house-dark path { fill: transparent; pointer-events: fill; touch-action: none; }
-.arcade:has(.house-dark) :is(.gta-radar, .game-menu-button, .house-lamps, .house-purse, .house-power, .house-acts button, .virtual-joystick):not([data-lit]) { opacity: .28; }
-.arcade :is(.house-lamps, .house-purse, .house-acts button, .virtual-joystick) { transition: opacity .25s; }
-.arcade :is(.house-lamps, .virtual-joystick)[data-lit]::before { content: ""; position: absolute; inset: -8px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
+.arcade:has(.house-dark) :is(.gta-radar, .game-menu-button, .lang-toggle-btn, .house-purse, .house-power, .house-acts button, .virtual-joystick):not([data-lit]) { opacity: .28; }
+.arcade :is(.house-purse, .house-acts button, .virtual-joystick) { transition: opacity .25s; }
+.arcade .virtual-joystick[data-lit]::before { content: ""; position: absolute; inset: -8px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 .arcade .house-purse[data-lit]::before { inset: -2px -10px; }
 /* While one only looks on there is nothing to steer or to press. */
 .arcade:has(.house-dark[data-watch]) :is(.gta-radar, .virtual-joystick, .house-purse) { opacity: 0; }
@@ -46,8 +47,8 @@
 .arcade .house-sheet .house-tray button[data-focus] { position: relative; }
 .arcade .house-sheet .house-tray button[data-focus]::before { content: ""; position: absolute; inset: -8px; border-radius: 28px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 6px #ffd45e99; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 @keyframes house-glow { from { opacity: .55; } to { opacity: 1; transform: scale(1.06); } }
-/* Everything explained, one press away: under the menu, across from the lamps. */
-.arcade .house-ask { justify-self: end; width: 44px; min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; font: 800 24px/1 var(--w-font); pointer-events: auto; touch-action: manipulation; }
+/* Everything explained, one press away: right under the menu button, in line with it. */
+.arcade .house-ask { position: absolute; z-index: 6; top: calc(var(--hud-top) + var(--w-btn) + 8px); right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2); filter: var(--w-lift); width: 44px; min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; font: 800 24px/1 var(--w-font); pointer-events: auto; touch-action: manipulation; }
 .arcade .house-ask:active { scale: .94; }
 .house-help { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .house-help li { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 14px; color: #fff; font: 700 18px/1.3 var(--w-font); text-align: left; }
@@ -58,40 +59,39 @@
 .arcade .house-sheet button[data-more] { margin: 0 0 24px; }
 .house-start small { position: absolute; top: calc(100% + 14px); left: 50%; translate: -50% 0; color: #fff; font: 800 17px/1.2 var(--w-font); }
 .house-tip { position: absolute; top: 50%; right: calc(100% + 18px); translate: 0 -50%; width: max-content; max-width: 11em; color: #fff; font: 800 18px/1.2 var(--w-font); text-align: right; text-wrap: balance; pointer-events: none; }
-.house-lamps { position: relative; justify-self: start; display: flex; align-items: center; gap: 5px; }
-.house-lamps[data-struck] { animation: house-struck .35s ease-in-out infinite alternate; }
 .arcade .house-say { position: absolute; z-index: 6; top: calc(var(--hud-top) + 150px); left: 50%; translate: -50% 0; width: max-content; max-width: min(20em, calc(100% - 48px)); margin: 0; color: #fff; font: 800 22px/1.25 var(--w-font); text-align: center; text-wrap: balance; filter: var(--w-lift); pointer-events: none; }
 /* A place is being bitten; fuller once one has got through the gate. */
 .house-struck { position: absolute; z-index: 5; inset: 0; pointer-events: none; box-shadow: inset 0 0 56px 8px #ef4b3ab3; animation: house-struck .35s ease-in-out infinite alternate; }
 .house-struck[data-through] { box-shadow: inset 0 0 90px 24px #ef3b2ae6; }
 @keyframes house-struck { to { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .house-lamps[data-struck], .house-struck, .house-count, .arcade [data-focus]::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .house-struck, .house-count, .arcade [data-focus]::before { animation: none !important; } }
 /* Between two waves the seconds count down by themselves; then word that they are coming. */
 .house-count, .house-alarm { position: absolute; z-index: 5; top: var(--house-words); left: 50%; translate: -50% 0; color: #fff; filter: var(--w-lift); white-space: nowrap; pointer-events: none; }
 .house-count { font: 800 72px/1 var(--w-font); animation: house-tick .3s ease-out; }
 .house-alarm { display: flex; align-items: center; gap: 10px; font: 800 28px/1 var(--w-font); animation: house-alarm 2.6s both; }
-.house-alarm svg { width: 44px; height: 44px; }
+.house-alarm svg { flex: none; width: 44px; height: 44px; }
+.house-alarm[data-quiet] { visibility: hidden; }
+.house-fell { width: max-content; max-width: calc(100vw - 48px); font-size: 22px; line-height: 1.15; white-space: normal; }
 .house-alarm circle { fill: #e2573f; }
 .house-storm { top: calc(var(--house-words) + 56px); color: #ffe3a0; }
 .house-alarm path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 @keyframes house-tick { from { transform: scale(1.4); opacity: 0; } }
 @keyframes house-alarm { 0% { transform: scale(.7); opacity: 0; } 12%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
-.house-left { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 4px; color: #fff; font: 800 18px/1 var(--w-font); }
-.house-left svg { width: 20px; height: 20px; }
-.house-left circle { fill: #e2573f; }
-.house-left path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .house-stats { display: flex; gap: 10px; font: 700 13px/1 var(--w-font); }
 .house-stats > span { display: inline-flex; align-items: center; gap: 3px; }
 .house-stats svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-.house-lamps svg { width: 22px; height: 26px; fill: #1c2740aa; }
-.house-lamps svg[data-on] { fill: #ffcf7a; }
-.house-waves { position: relative; display: flex; gap: 8px; }
-.house-waves i { width: 11px; height: 11px; border-radius: 50%; background: #ffffff66; }
-.house-waves i[data-on="done"] { background: var(--w-gold); }
-.house-waves i[data-on="now"] { background: var(--w-coral); scale: 1.4; }
+/* One stretch for each wave: it fills as its zombies fall, and turns gold once it is held. */
+.house-waves { display: flex; align-items: center; justify-content: center; min-height: 28px; }
+.house-waves i { position: relative; width: 132px; height: 11px; border-radius: 6px; background: #1d2b4a99; }
+.house-waves s { display: block; height: 100%; border-radius: 6px; background: var(--w-gold); transition: width .3s ease-out; }
+/* The head of a zombie is the knob: it goes along as they fall. */
+.house-waves b { position: absolute; top: 50%; width: 28px; height: 28px; translate: -50% -50%; transition: left .3s ease-out; }
+.house-waves svg { display: block; width: 100%; height: 100%; }
+.house-waves circle { fill: #e2573f; }
+.house-waves path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .house-light { display: inline-flex; align-items: center; gap: 4px; color: #fff; font: 800 22px/1 var(--w-font); font-variant-numeric: tabular-nums; }
-/* Where the Xu is in the city, beside the menu. */
-.house-purse { position: absolute; z-index: 6; top: calc(var(--hud-top) + 10px); right: calc(var(--w-edge) + 56px); font-size: 27px; pointer-events: none; }
+/* Where the Xu is in the city, beside the language and the menu. */
+.house-purse { position: absolute; z-index: 6; top: calc(var(--hud-top) + 10px); right: var(--hud-after); font-size: 27px; pointer-events: none; }
 .house-purse svg, .arcade .sheet-coins > svg:not(.ui-icon) { width: 28px; height: 28px; }
 .house-light svg { width: 24px; height: 24px; }
 /* It can be pressed: how to get more. The numbers stay where they were. */
@@ -147,10 +147,10 @@
 
 @media (max-height: 480px) {
   .arcade { --house-words: calc(var(--hud-top) + 76px); }
-  .house-top { top: calc(var(--hud-top) + 8px); left: calc(var(--w-edge-l) + var(--w-map) + 20px); right: calc(var(--w-edge) + 190px); }
-  .arcade .house-say { top: calc(var(--hud-top) + 52px); }
+  .house-top { top: var(--hud-top); gap: 6px; }
+  .house-waves { min-height: 28px; }
+  .arcade .house-say { top: calc(var(--hud-top) + 60px); }
   .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }
-  .house-lesson-top { top: calc(var(--hud-top) + (var(--w-btn) - 44px) / 2); right: calc(var(--w-edge) + 190px); }
   /* Under the lit scene, between the stick and the buttons: at the top the words would lie on who comes. */
   .arcade .house-dark[data-out] ~ .house-lesson { top: auto; bottom: calc(var(--safe-bottom) + 20px); }
   .house-power { right: 24px; }

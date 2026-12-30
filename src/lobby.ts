@@ -1577,6 +1577,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       stage.setHeld(houseHeld)
       over = stage
       layMap()
+      portal.ready(!lite)
+      portal.ahead = 2
       askMaps()
     }).catch((error) => {
       window.setTimeout(() => { overAsked = false }, 5000)
@@ -1639,7 +1641,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const { shown, wash, lag } = portal.state
     // Shut during the lesson, so nothing of the city shows in it until the crowd is followed through.
     if (!over || house.closed() && house.look.on !== 2) portal.state.open = 0
-    over?.setEnabled(overThere || near)
+    over?.setEnabled(overThere || near || portal.ahead > 0)
+    if (portal.ahead) dirty = true
     if (wash || lag) dirty = true
     if (air.on === (shown === 1)) return
     air.set(shown === 1)
@@ -1649,7 +1652,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function stepOver(now: number) {
     const { x, z } = player.position
     keepSide()
-    if (z < -2 && x > -62 && x < -30 || approachesGate(player.position) || overThere) askOver()
+    if (approachesGate(player.position) || overThere) askOver()
     if (!over || !overThere) return
     over.show(house.guard, house.look)
     air.rise(house.look.on === 1 ? house.look.share : 0)

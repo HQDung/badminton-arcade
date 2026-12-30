@@ -14,10 +14,10 @@ const Ground = ({ hex, dome }: { hex: string; dome?: boolean }) => (
     <ellipse cx="24" cy="34" rx="18" ry="7" fill={hex} fillOpacity=".2" stroke={hex} strokeWidth="4" />
   </svg>
 )
-const Lamp = () => <svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 27V12a9 9 0 0 1 18 0v15Z" fill="#ffcf7a" /></svg>
+const Wave = () => <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="19" width="42" height="10" rx="5" fill="#1d2b4a" /><rect x="3" y="19" width="20" height="10" rx="5" fill="#ffcf4d" /><circle cx="23" cy="24" r="10" fill="#e2573f" /><path d="M18 20l4 4M22 20l-4 4M24 20l4 4M28 20l-4 4M18 30q5-4 10 0" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /></svg>
 const Play = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff" /></svg>
 
-export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClose: () => void; /** Plays the lesson again; missing while a wave is on. */ onDemo?: () => void; /** Shows the map once more; missing while a wave is on. */ onTour?: () => void }) {
+export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClose: () => void; /** Plays the lesson again; missing while a round is on. */ onDemo?: () => void; /** Shows the map once more; missing while a round is on. */ onTour?: () => void }) {
   const copy = text.house.help
   const list = (title: string, lines: readonly string[], pictures: readonly ReactNode[], coral?: number) => (
     <section>
@@ -34,7 +34,7 @@ export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClo
         {onTour && <button type="button" className="mode-secondary" data-tour onClick={onTour}>{copy.again}</button>}
       </>}>
       {list(copy.play, copy.steps, [<Art kind="friends" />, <Ground hex="#9fe08a" />, <Play />], 2)}
-      {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Lamp />, <Light />])}
+      {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Ground hex="#7a1f2a" dome />, <Wave />, <Light />])}
       {list(copy.buttons, copy.does, [<Art kind="swing" />, <Art kind="lift" />, <Art kind="pull" />, <Art kind="table" />], 0)}
     </Sheet>
   )

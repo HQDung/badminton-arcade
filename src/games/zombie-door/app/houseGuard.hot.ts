@@ -1,6 +1,6 @@
 // What the one button does where the walker stands. Asked every frame.
 import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide'
-import { padCost, stoneNear, storming, type Guard } from '../gameplay/guard'
+import { placesLeft, rushesBegun, padCost, stoneNear, storming, type Guard } from '../gameplay/guard'
 
 const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
 
@@ -22,15 +22,15 @@ function padAhead(g: Guard) {
   return g.pads.length >= 8
 }
 
-/** Zombies of this wave still to fall. */
+/** Zombies still to fall. */
 export function leftOf(g: Guard) {
   if (g.phase !== 'wave') return 0
-  let left = g.level.waves[g.wave].size - g.sent
-  for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].hp > 0) left++
+  let left = g.kinds.length - g.sent
+  for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].hp > 0 && g.foes[i].camp < 0) left++
   return left
 }
 
-/** Whether the gate was reached a moment ago. */
+/** Whether a place fell a moment ago. */
 export const struckNow = (g: Guard) => g.struck < 2.5
 
 /** The place that was bitten last, if that was a moment ago, or -1. A bite lands every second and a half. */
@@ -38,7 +38,7 @@ export function hitNow(g: Guard) {
   if (g.phase !== 'wave') return -1
   let found = -1, best = 2
   for (let i = 0; i < g.areas.length; i++) {
-    if (g.areas[i].hurt >= best) continue
+    if (g.areas[i].hold <= 0 || g.areas[i].hurt >= best) continue
     best = g.areas[i].hurt
     found = i
   }
@@ -60,7 +60,7 @@ export function stamp(g: Guard, act: number, room: boolean) {
   const phase = g.phase === 'calm' ? 0 : g.phase === 'wave' ? 1 : g.phase === 'won' ? 2 : 3
   let lit = 0
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) lit++
-  return (lit + g.pads.length) * 1e-6 + Math.ceil(g.rest) * 1e-4 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (g.lamps + 4 * (g.wave + 4 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
+  return (lit + g.pads.length) * 1e-6 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (placesLeft(g) + 4 * (rushesBegun(g) + g.turn * 8 + 64 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
 /** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle. */

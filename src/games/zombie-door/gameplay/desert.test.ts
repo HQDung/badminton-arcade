@@ -20,7 +20,7 @@ it('a sandstorm blows now and then while a wave is on', () => {
   expect(storming(g)).toBe(false)
   ring(g)
   const seen: boolean[] = []
-  for (let i = 0; i < 400; i++) { g.lamps = 3; g.phase = 'wave'; stepGuard(g, 0.05); seen.push(storming(g)) }
+  for (let i = 0; i < 400; i++) { g.phase = 'wave'; stepGuard(g, 0.05); seen.push(storming(g)) }
   expect(seen[0]).toBe(false)
   expect(seen).toContain(true)
   expect(seen.slice(seen.indexOf(true))).toContain(false)

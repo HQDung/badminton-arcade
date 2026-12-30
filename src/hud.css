@@ -59,6 +59,9 @@
   --w-lift: drop-shadow(0 1px 1px rgba(26, 31, 68, 0.7)) drop-shadow(0 2px 6px rgba(26, 31, 68, 0.5));
   --w-ink-shadow: 0 1px 1px rgba(26, 31, 68, 0.75), 0 2px 7px rgba(26, 31, 68, 0.6);
   --w-btn: 44px;
+  --w-lang: 62px;
+  /* Where the next thing goes, left of the menu and the language button. */
+  --hud-after: calc(var(--w-edge) - 5px + var(--w-btn) + 8px + var(--w-lang) + 8px);
   --w-map: 92px;
   --w-act: 84px;
   --w-edge: max(14px, var(--safe-right));
@@ -141,9 +144,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: auto;
-  min-width: var(--w-btn);
-  padding: 0 6px;
+  width: var(--w-lang);
+  min-width: 0;
+  padding: 0;
   border-radius: 999px;
   font: 800 15px/1 var(--w-font);
   letter-spacing: 0.02em;
@@ -1399,6 +1402,7 @@
   .arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: 88%; }
   .arcade {
     --w-btn: 48px;
+    --w-lang: 72px;
     --w-map: 140px;
     --w-edge: max(24px, var(--safe-right));
     --w-edge-l: max(24px, var(--safe-left));
@@ -1418,7 +1422,7 @@
   .arcade .gta-district { top: 18%; }
 
   .arcade .lobby-hint { bottom: calc(var(--safe-bottom) + 22px); font-size: 15px; }
-  .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn { font-size: 16px; padding: 0 8px; }
+  .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn { font-size: 16px; }
   .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn .menu-icon { width: 24px; height: 24px; }
   .arcade .masthead { left: calc(var(--w-edge-l) - 6px); right: var(--w-edge); }
   .arcade .score .life-badge .ui-icon { width: 32px; height: 32px; }

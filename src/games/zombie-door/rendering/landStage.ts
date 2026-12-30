@@ -1,11 +1,12 @@
 import { lead } from '../../../otherMaps'
 // The later maps beyond the gate: the flooded park at noon, the cemetery island at night and the
 // dry safari at sundown. Each is open land with what stands on it, under a sky of its own.
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { flagstones, rand, range } from '../../../gateShapes'
 import { boulder, lakeDuck, move } from '../../../itemShapes'
-import { otherX, layouts } from '../../../otherSide'
+import { blocksOf, otherX, layouts } from '../../../otherSide'
 import type { Thing } from '../../../otherMaps'
 import { ground } from '../../../otherShapes'
 import { floraPieces } from '../../../safariShapes'
@@ -35,7 +36,7 @@ const acacia = (): Piece[] => [
   ...([[-0.6, 3.15, 0.1, 2.3], [0.85, 3.05, -0.1, 1.9], [0.15, 3.5, 0.15, 1.7]] as const).map(([x, y, z, wide], i) => pebble(['#7f8f3e', '#8a9a44', '#98a850'][i], x, y, z, wide, 0.42, wide * 0.8, undefined, 16)),
 ]
 const torii = (): Piece[] => [spun('#a8443c', [[0, 0], [0.2, 0], [0.16, 0.2], [0.14, 3.2], [0, 3.2]], 0, 0, 0, 12)]
-function standing(land: Land, { kind, half }: Thing, i: number): { pieces: Piece[]; high: number } {
+function standing(land: Land, { kind, half }: Pick<Thing, 'kind' | 'half'>, i: number): { pieces: Piece[]; high: number } {
   if (kind === 'palm') return { pieces: floraPieces.cau(), high: 4.4 }
   if (kind === 'cactus') return { pieces: floraPieces.xrong(), high: 2.6 }
   if (kind === 'mill') return { pieces: windmill(), high: 6.3 }
@@ -64,7 +65,9 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
     // Stones along the bank, but where a way goes in.
     for (let x = x0 - otherX; x <= x1 - otherX; x += 2.2) for (const z of [z0, z1]) if (Math.abs(x - 4) > 4) put(() => boulder(1, 0.4, 0.8, '#8d9a90', Math.round(x + z)), x, 0, z)
   }
+  finish(`land${map} ground`)
   yield
+  const paths: { mesh: Mesh; ways: number[] }[] = []
   for (const [w, way] of ways.entries()) {
     for (let i = 1; i < way.length - 1; i++) {
       const a = way[i - 1], b = way[i], long = Math.hypot(b.x - a.x, b.z - a.z), mid = (a.z + b.z) / 2
@@ -73,14 +76,12 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
       put(() => flagstones(-1.6, 1.6, -0.3, long + 0.3, look.way as string[], 1.1, 0.03), a.x - otherX, 0.014 + w * 0.002 + i * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
     }
     yield
-  }
-  // Each way runs on out to the edge of the ground.
-  for (const [i, way] of ways.entries()) {
+    // It runs on out to the edge of the ground.
     const a = lead(way), b = way[0], long = Math.hypot(b.x - a.x, b.z - a.z)
-    put(() => flagstones(-2.2, 2.2, -0.3, long + 0.3, look.way as string[], 1.3, 0.03), a.x - otherX, 0.012 + i * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
+    put(() => flagstones(-2.2, 2.2, -0.3, long + 0.3, look.way as string[], 1.3, 0.03), a.x - otherX, 0.012 + w * 0.0003, a.z, Math.atan2(b.x - a.x, b.z - a.z))
+    paths.push({ mesh: finish(`land${map} path ${w}`), ways: [w] })
     yield
   }
-  finish(`land${map} ground`)
 
   // --- what stands on it ---
   for (const [i, thing] of things.entries()) {
@@ -88,6 +89,20 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
     put(() => pieces, x, 0, thing.z, thing.kind === 'grave' ? (x < 0 ? 0.25 : -0.25) : thing.kind === 'hut' ? 0 : thing.kind === 'mill' ? rand(i) - 0.5 : rand(i) * 6)
     hides(x - wide, 0, thing.z - wide, x + wide, high, thing.z + wide)
     if (i % 6 === 5) yield
+  }
+  finish(`land${map} standing`)
+  yield
+  // What grows where a way lies that no zombie of the level comes by. None on a map where every way is always open.
+  const blocks: { mesh: Mesh; way: number }[] = []
+  for (const way of new Set(blocksOf(map).map((block) => block.way))) {
+    blocksOf(map).forEach((block, i) => {
+      if (block.way !== way || block.long !== undefined) return
+      const { pieces, high } = standing(map, block, i), x = block.x - otherX, wide = block.kind === 'tree' ? 1.5 : block.half + 0.3
+      put(() => pieces, x, 0, block.z, block.kind === 'grave' ? (x < 0 ? 0.25 : -0.25) : rand(i) * 6)
+      hides(x - wide, 0, block.z - wide, x + wide, high, block.z + wide)
+    })
+    blocks.push({ mesh: finish(`land${map} block ${way}`), way })
+    yield
   }
   // Grass, and whatever grows low.
   for (let i = 0; i < (map ? 150 : 60); i++) {
@@ -114,8 +129,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   }
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[map], x, lamp.z)
-    pool(x, lamp.z, 11, map === 4 ? 0.09 : 0.05)
+    guard(guardThings[map], x, lamp.z, map === 4 ? 0.09 : 0.05)
   }
   // The camp where one wakes: a pale tent.
   if (map === 5) put(() => [spun('#efe3c6', [[0, 0], [1.6, 0], [0.12, 2], [0, 2.05]], 0, 0, 0, 10), bar('#7a5a3c', [[0, 1.9, 0, 0.04], [0, 2.4, 0, 0.03]], { sides: 6 })], bed.x - otherX + 6, 0, 0.6)
@@ -131,9 +145,9 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   }
   finish(`land${map} beyond`)
   yield
-  const burning = kit.lights()
+  const guarded = kit.guarded(), burning = kit.lights()
   yield
   const sky = skyMesh(scene, geometry, `land${map} sky`, airs[map].sky)
   kit.meshes.push(sky)
-  return { root, meshes: kit.meshes, sky, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
+  return { root, meshes: kit.meshes, sky, paths, blocks, guarded, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
 }

@@ -1,11 +1,11 @@
 // What the friends beyond the six park plants do, each something of its own.
 // Runs every frame, so nothing here may allocate.
 import { areas, bedSide, ways } from '../../../otherSide'
-import { downFor, fullPower, lampHold, news, reachNow, type Foe, type Guard, type Post, type Trap } from './guard'
+import { downFor, fullPower, news, reachNow, wayOpen, type Foe, type Guard, type Post, type Trap } from './guard'
 import { dropAt, hurt, shove, dozes, light as ringOfFire } from './guard.hot'
 
 const far = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
-const alive = (foe: Foe) => foe.on && foe.hp > 0
+const alive = (foe: Foe) => !foe.safe && foe.on && foe.hp > 0
 /** Who has been taken already in this go, a bit for each zombie. */
 let taken = 0
 
@@ -39,6 +39,8 @@ const light = (foe: Foe, hearts: number) => foe.kind !== 'trum' && (foe.kind ===
 /** Back to where its way begins. */
 function sendBack(foe: Foe) {
   const way = ways[foe.way]
+  foe.goal = -1
+  foe.trail = null
   foe.x = way[0].x + foe.side
   foe.z = way[0].z
   foe.leg = 1
@@ -59,7 +61,7 @@ function trap(g: Guard, kind: Trap['kind'], x: number, z: number, wide: number, 
 }
 /** A spot on the way of the zombie nearest to a friend, a step ahead of it. */
 function ahead(foe: Foe, step: number) {
-  const turn = ways[foe.way][Math.min(foe.leg, ways[foe.way].length - 1)]
+  const way = foe.trail ?? ways[foe.way], turn = way[Math.min(foe.leg, way.length - 1)]
   const d = far(foe.x, foe.z, turn.x, turn.z) || 1, k = Math.min(1, step / d)
   spotX = foe.x + (turn.x - foe.x) * k
   spotZ = foe.z + (turn.z - foe.z) * k
@@ -235,8 +237,9 @@ export function act(g: Guard, post: Post): boolean {
   if (id === 'ghost:den') {
     let did = false
     for (let i = 0; i < g.areas.length && post.used < hearts; i++) {
-      if (g.areas[i].hold > 0 || far(x, z, areas[i].lamp.x, areas[i].lamp.z) > 12) continue
-      g.areas[i].hold = lampHold
+      // What has fallen stays lost: it only mends a place that is being bitten.
+      if (g.areas[i].hold <= 0 || g.areas[i].hold > g.tough / 2 || far(x, z, areas[i].lamp.x, areas[i].lamp.z) > 12) continue
+      g.areas[i].hold = g.tough
       post.used++
       g.news |= news.relit
       did = true
@@ -252,7 +255,7 @@ export function act(g: Guard, post: Post): boolean {
     for (let n = 0; n < hearts; n++) dropAt(g, x + (n - (hearts - 1) / 2) * 0.7, z + 0.7)
     return true
   }
-  // A lookout is felt elsewhere: where the next wave comes from.
+  // A lookout is felt elsewhere: where the next rush comes from.
   if (id === 'animal:cay') return false
   // What the buffalo has ploughed takes less to plant on, and is heavy going.
   if (id === 'animal:trau') {
@@ -262,8 +265,8 @@ export function act(g: Guard, post: Post): boolean {
   }
   if (id === 'ghost:nhai') {
     const other = post.used < hearts ? copied(g, post) : null
-    if (!other || other.act > 0.3 || other.copiedAt === g.wave * 100 + post.used) return false
-    other.copiedAt = g.wave * 100 + post.used
+    if (!other || other.act > 0.3 || other.copiedAt === g.turn * 100 + post.used) return false
+    other.copiedAt = g.turn * 100 + post.used
     other.wait = 0
     post.used++
     return true
@@ -322,11 +325,13 @@ export function act(g: Guard, post: Post): boolean {
     // It waits as a thing lying about, and bursts out at whoever comes close.
     hurt(g, first, 1 + hearts)
   } else if (id === 'plant:lau') {
-    const way = nearestWay(x, z)
+    const way = nearestWay(g, x, z)
     let left: number = hearts
     for (let f = near(g, x, z, wide); f && left > 0; f = near(g, x, z, wide)) {
       if (f.way === way) continue
       f.way = way
+      f.goal = -1
+      f.trail = null
       f.x = x + (ways[way][0].x > x ? 1 : -1)
       f.z = z
       f.leg = legAt(way, z)
@@ -381,6 +386,8 @@ export function act(g: Guard, post: Post): boolean {
         gulped.z = target.z
         gulped.leg = target.leg
         gulped.way = target.way
+        gulped.goal = target.goal
+        gulped.trail = target.trail
         hurt(g, target, 2)
         shove(target, x, z, 1.5)
       }
@@ -465,9 +472,9 @@ export function act(g: Guard, post: Post): boolean {
   return true
 }
 
-function nearestWay(x: number, z: number) {
+function nearestWay(g: Guard, x: number, z: number) {
   let found = 0, best = Infinity
-  for (let w = 0; w < ways.length; w++) for (let i = 0; i < ways[w].length; i++) {
+  for (let w = 0; w < ways.length; w++) if (g.level.free || wayOpen(g, w)) for (let i = 0; i < ways[w].length; i++) {
     const d = far(x, z, ways[w][i].x, ways[w][i].z)
     if (d >= best) continue
     best = d

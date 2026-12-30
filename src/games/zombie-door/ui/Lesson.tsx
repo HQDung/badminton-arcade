@@ -19,13 +19,14 @@ export function sceneOf(view: GuardView, page: number): Scene {
   if (view.demo === 5) return pagesOf(view)[page] ?? pagesOf(view)[0]
   // Up to it first, then the racket; both go on working, for it may be shoved out of reach.
   if (view.demo === 6) return view.spot ? { line: 'swing', lit: main, also: stick } : { line: 'near', lit: stick, also: main }
-  // Only watched; the lamps at the top count those that get through.
-  return { line: view.lamps >= 3 ? 'crowd' : view.lamps === 2 ? 'one' : 'two', lit: '.house-lamps', watch: true }
+  // Only watched.
+  return { line: view.hit >= 0 ? 'bites' : 'crowd', watch: true }
 }
 export const pagesOf = (view: GuardView): Scene[] => [
   { line: 'light', lit: '.house-purse', read: true },
   ...(view.pullable ? [{ line: 'back', lit: '[data-pull]', read: true } as const] : []),
-  { line: 'lamps', lit: '.house-lamps', read: true },
+  // The place itself is lit, out there.
+  { line: 'place', read: true },
 ]
 
 const pill = (x: number, y: number, w: number, h: number) => {
@@ -70,7 +71,11 @@ export function Lesson({ view, text, desktop, onNext, onSkip }: { view: GuardVie
     frame = requestAnimationFrame(draw)
     return () => { cancelAnimationFrame(frame); shown?.removeAttribute('data-lit') }
   }, [line, lit, also])
-  const goOn = () => page < pagesOf(view).length - 1 ? setPage(page + 1) : onNext()
+  // Going on to the place out there is told as well, for the camera to show it.
+  const goOn = () => {
+    if (page < pagesOf(view).length - 1) setPage(page + 1)
+    if (page >= pagesOf(view).length - 2) onNext()
+  }
   return (
     <>
       {/* Even-odd: the light is no part of the shape, so a finger goes through it and through nothing else. */}

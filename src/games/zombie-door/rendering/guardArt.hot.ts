@@ -4,7 +4,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
-import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
+import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -101,18 +101,20 @@ function part(layer: Layer, joint: readonly number[], x: number, y: number, z: n
 function drawZombie(art: GuardArt, foe: Foe, i: number) {
   const layers = art.zombies[foe.kind], t = art.time + i * 1.7, still = foe.still > 0, biting = foe.bite > 0
   // A lurching walk: the steps keep pace with the ground.
-  const walk = still || biting ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
+  const walk = still || biting || foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
   const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
   const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
   if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
+  // Whoever holds a fallen place throws up its arms over it.
+  const proud = foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0.9 + (art.reduced ? 0 : Math.sin(t * 5) * 0.25) : 0
   // The bite: both arms rise, then come down as it lands.
   const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'nhanh' ? -0.34 : foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
   part(layers.head, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4 + (still ? 0.3 : 0), tilt, size)
   if (foe.armor > 0) part(foe.kind === 'xo' ? art.bucket : art.hat, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt, size)
   else if (foe.hp > foeKinds[foe.kind].hp / 2) part(layers.weed, zombieJoints.weed, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt + sway * 0.05, size)
-  part(layers.armL, zombieJoints.armL, x, y, z, yaw, still ? -2.3 : -1.15 + sway * 0.06 - chew, 0, size)
-  part(layers.armR, zombieJoints.armR, x, y, z, yaw, still ? -2.4 : -1.45 - sway * 0.06 - chew, 0, size)
+  part(layers.armL, zombieJoints.armL, x, y, z, yaw, still ? -2.3 : -1.15 + sway * 0.06 - chew - proud, 0, size)
+  part(layers.armR, zombieJoints.armR, x, y, z, yaw, still ? -2.4 : -1.45 - sway * 0.06 - chew - proud, 0, size)
   part(layers.legL, zombieJoints.legL, x, y, z, yaw, -0.42 * walk, 0, size)
   part(layers.legR, zombieJoints.legR, x, y, z, yaw, 0.42 * walk, 0, size)
   put(art.shade, x, ground + 0.02, z, 0, 0, 0, 0.57 * size)
@@ -214,7 +216,8 @@ function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
   }
   // Its circle, while another is being placed or one stands beside it to take it up.
   const mx = post.x - g.me.x, mz = post.z - g.me.z
-  if (g.carrying || g.phase === 'calm' && mx * mx + mz * mz < 2.25) put(art.cover, post.x, y + 0.045, post.z, 0, 0, 0, reachOf(post.id, post.hearts))
+  // Where the lesson points at a plot, no circle of anybody else lies about.
+  if (!g.hint && (g.carrying || g.phase === 'calm' && mx * mx + mz * mz < 2.25)) put(art.cover, post.x, y + 0.045, post.z, 0, 0, 0, reachOf(post.id, post.hearts))
   // It leans back, then throws itself forward.
   const go = a < 0.36 ? Math.sin(a / 0.36 * Math.PI) : 0, size = friendSize * (1 + go * 0.08)
   if (layers && post.id.includes(':')) drawCreature(art, layers, post, y, a > 1.2 && !post.go)
@@ -239,8 +242,15 @@ function drawShots(art: GuardArt, g: Guard) {
   }
 }
 
-const warned = new Int16Array(8)
-/** What lies on the ground, and, while it is quiet, the way most of each coming wave takes if a lookout stands. */
+const warned = new Int16Array(64)
+/** Which way the nth zombie comes by; without ways, the first of all who start within reach of where it does. */
+function sideOf(g: Guard, n: number, turn: number) {
+  if (!g.level.free) return g.level.map === 8 ? (g.order[n] + turn) % 3 : g.order[n]
+  const from = turn ? g.ends[turn - 1] : 0, at = ways[g.order[n]][0]
+  for (let i = from; i < n; i++) if (Math.hypot(ways[g.order[i]][0].x - at.x, ways[g.order[i]][0].z - at.z) < 14) return i
+  return n
+}
+/** What lies on the ground, and, until they rush, the way most of each stretch to come takes if a lookout stands. */
 function drawTraps(art: GuardArt, g: Guard) {
   for (let i = 0; i < g.traps.length; i++) {
     const trap = g.traps[i]
@@ -249,17 +259,14 @@ function drawTraps(art: GuardArt, g: Guard) {
     if (trap.kind === 'pit') put(art.pit, trap.x, y + 0.055, trap.z, 0, 0, 0, trap.wide)
     else put(trap.kind === 'wall' ? art.wall : art.decoy, trap.x, y, trap.z, 0, 0, 0, trap.kind === 'wall' ? trap.wide / 0.9 : 1)
   }
-  if (g.phase !== 'calm') return
-  let waves = 0
-  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on && g.posts[i].id === 'animal:cay') waves = Math.max(waves, g.posts[i].hearts)
-  let from = 0
-  for (let i = 0; i < g.wave; i++) from += g.level.waves[i].size
-  for (let w = g.wave; w < g.level.waves.length && w < g.wave + waves; w++) {
+  if (g.phase !== 'calm' && g.phase !== 'wave' || rushesBegun(g) > g.turn) return
+  let ahead = 0
+  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on && g.posts[i].id === 'animal:cay') ahead = Math.max(ahead, g.posts[i].hearts)
+  for (let w = g.turn; w < g.ends.length && w < g.turn + ahead; w++) {
     warned.fill(0)
     let most = 0
-    for (let n = from; n < from + g.level.waves[w].size; n++) if (++warned[g.order[n]] > warned[most]) most = g.order[n]
-    from += g.level.waves[w].size
-    const at = ways[most][0], later = w - g.wave
+    for (let n = w ? g.ends[w - 1] : 0; n < g.ends[w]; n++) if (++warned[sideOf(g, n, w)] > warned[most]) most = sideOf(g, n, w)
+    const at = g.level.free ? ways[g.order[most]][0] : ways[most][0], later = w - g.turn
     put(art.warn, at.x, otherGround(at.x, at.z) + 2.4 + later * 1.1, at.z, 0, 0, 0, 1 - later * 0.22)
   }
 }
@@ -301,8 +308,7 @@ function drawCarried(art: GuardArt, g: Guard) {
     drawPlot(art, g, hint.x, hint.z, over)
     // The same friend already stands there, faint: this is where it goes. No circle but the plot's own until it is over it.
     if (!over) return drawFaint(art, id, hint.x, hint.z, Math.PI)
-  }
-  put(mark, x, y + 0.06, z, 0, 0, 0, 0.62)
+  } else put(mark, x, y + 0.06, z, 0, 0, 0, 0.62)
   // The whole circle it will look after, exactly as far as it works.
   const wide = reachOf(id, hearts)
   put(mark, x, y + 0.05, z, 0, 0, 0, wide)
@@ -351,7 +357,7 @@ function drawLand(art: GuardArt, g: Guard) {
   for (let i = 0; i < g.pads.length; i++) put(art.pad, g.pads[i].x, 0.07, g.pads[i].z, i * 1.7, 0, 0, 2.2)
   if (g.carrying && inWater(g.me.x, g.me.z)) for (let i = 0; i < g.pads.length; i++) put(art.cover, g.pads[i].x, 0.1, g.pads[i].z, 0, 0, 0, 1.2)
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) put(art.glowStone, layouts[4].stones[i].x, 1.16, layouts[4].stones[i].z, 0, 0, 0, 1)
-  for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4), 0, layouts[5].nests[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
+  for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, layouts[5].nests[i].x + (g.turn % 2 ? 4 : -4), 0, layouts[5].nests[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
 }
 
 /** Chevrons on the ground that run from before one's feet towards a place further than `from`, and end `clear` of it. */
@@ -367,21 +373,26 @@ function leadTo(art: GuardArt, g: Guard, layer: Layer, toX: number, toZ: number,
 
 function drawSigns(art: GuardArt, g: Guard) {
   if (g.phase !== 'calm' && g.phase !== 'wave') return
-  const t = art.reduced ? 0 : art.time, struck = g.struck < 2.5
-  const gx = otherGate.x, gz = otherGate.z, gy = otherGround(gx, gz)
-  // The gate is plain to see: only as one gets through is it ringed, in red.
-  if (struck) put(art.taken, gx, gy + 0.08, gz, 0, 0, 0, 3.6 * (1 + Math.sin(t * 16) * 0.22))
+  const t = art.reduced ? 0 : art.time, bitten = hitNow(g)
   for (let i = 0; i < g.areas.length; i++) {
-    if (g.areas[i].hold <= 0) continue
+    if (!placeOpen(g, i)) continue
+    if (g.areas[i].hold <= 0) {
+      // Theirs for good: a red ring and a red cover, with those who stay there inside it.
+      const { x, z } = areas[i].lamp, y = otherGround(x, z), fell = Math.min(1, g.struck * 2.5)
+      put(art.taken, x, y + 0.08, z, 0, 0, 0, 2.4 * (0.4 + 0.6 * fell) * (1 + Math.sin(t * 2.2 + i) * 0.03))
+      put(art['dome hit'], x, y, z, 0, 0, 0, 1.1)
+      continue
+    }
     const { x, z } = areas[i].lamp, y = otherGround(x, z), hit = g.areas[i].hurt < 1.5, pulse = hit ? 1 + Math.sin(t * 16) * 0.07 : 1 + Math.sin(t * 2.4 + i) * 0.015
     put(hit ? art['beacon hit'] : art.beacon, x, y + 0.1, z, t * 0.4, 0, 0, pulse)
     put(hit ? art['dome hit'] : art.dome, x, y, z, 0, 0, 0, pulse)
     put(art.motes, x, y + Math.sin(t * 1.3 + i) * 0.35, z, t * 0.7, 0, 0, 1)
   }
   // High enough for the biggest to pass below; on the one straight way of the lesson it would only lie behind them.
-  if (g.phase !== 'calm' && g.level.map && g.sent < g.level.waves[g.wave].size) {
+  // Where there are no ways, nothing says where they come from.
+  if (g.phase !== 'calm' && g.level.map && !g.level.free && g.sent < g.kinds.length) {
     for (let i = 0; i < g.level.ways.length; i++) {
-      const at = ways[g.level.ways[i]][1]
+      const at = ways[wayNow(g, g.level.ways[i])][1]
       put(art.mark, at.x, otherGround(at.x, at.z) + 4.4 + Math.sin(t * 5 + i) * 0.18, at.z, t * 2, 0, 0, 1.3)
     }
   }
@@ -391,33 +402,32 @@ function drawSigns(art: GuardArt, g: Guard) {
     put(art.mark, x, otherGround(x, z) + 3.3 + Math.sin(t * 4) * 0.15, z, t * 2, 0, 0, 1)
     leadTo(art, g, art.route, x, z, 4, 1.8)
   }
-  // To the gate when one got through, or else to the place that is being bitten.
-  const hit = struck ? -1 : hitNow(g)
-  if (struck) leadTo(art, g, art.route, gx, gz, 6, 2)
-  else if (hit >= 0) leadTo(art, g, art.route, areas[hit].lamp.x, areas[hit].lamp.z, 5, 2.6)
+  // To the place that is being bitten.
+  if (bitten >= 0) leadTo(art, g, art.route, areas[bitten].lamp.x, areas[bitten].lamp.z, 5, 2.6)
 }
 
 /** A map shown from above: chevrons that run along every way to the gate, painted from its far end on, and an arrow over the place the view is at. */
 export type Shown = { on: number; drawn: number; place: number }
 const between = 1.7
 /** Whether an earlier way runs along the same leg: ways that have met are drawn once. */
-function drawnBefore(w: number, i: number) {
+function drawnBefore(g: Guard, w: number, i: number) {
   const a = ways[w][i - 1], b = ways[w][i]
-  for (let k = 0; k < w; k++) for (let j = 1; j < ways[k].length; j++) {
+  for (let k = 0; k < w; k++) if (wayOpen(g, k)) for (let j = 1; j < ways[k].length; j++) {
     const c = ways[k][j - 1], d = ways[k][j]
     if (c.x === a.x && c.z === a.z && d.x === b.x && d.z === b.z) return true
   }
   return false
 }
-function drawTour(art: GuardArt, shown: Shown) {
+function drawTour(art: GuardArt, g: Guard, shown: Shown) {
   const run = art.reduced ? 0 : (art.time * 2.2) % between
   for (let w = 0; w < ways.length; w++) {
+    if (!wayOpen(g, w)) continue
     const way = ways[w]
     let whole = 0
     for (let i = 1; i < way.length; i++) whole += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z)
     let gone = 0, next = run
     for (let i = 1; i < way.length; i++) {
-      const a = way[i - 1], dx = way[i].x - a.x, dz = way[i].z - a.z, long = Math.hypot(dx, dz), again = drawnBefore(w, i)
+      const a = way[i - 1], dx = way[i].x - a.x, dz = way[i].z - a.z, long = Math.hypot(dx, dz), again = drawnBefore(g, w, i)
       for (; next < gone + long && next < whole * shown.drawn; next += between) {
         if (again) continue
         const k = (next - gone) / long, x = a.x + dx * k, z = a.z + dz * k
@@ -431,11 +441,10 @@ function drawTour(art: GuardArt, shown: Shown) {
   if (shown.place >= 0) put(art.warn, areas[shown.place].lamp.x, 5.6 + (art.reduced ? 0 : Math.sin(art.time * 4) * 0.3), areas[shown.place].lamp.z, art.time * 1.5, 0, 0, 1.9)
 }
 
-/** Whether the lights of a place are on: they blink when its lamp is bitten, and flicker while somebody lights it again. */
+/** Whether the lights of a place are on: they blink when it is bitten, and are out for good once it has fallen. */
 export function placeBurns(g: Guard, area: number, calm: boolean): boolean {
-  const { hold, warm, hurt } = g.areas[area]
-  if (hold > 0) return calm || hurt > 0.14
-  return !calm && warm > 0 && Math.sin(warm * warm * 40) > 0.2
+  const { hold, hurt } = g.areas[area]
+  return hold > 0 && (calm || hurt > 0.14)
 }
 
 export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Shown | null = null) {
@@ -459,7 +468,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Sh
       art.route.mesh.renderingGroupId = touring ? 3 : 0
       art.warn.mesh.renderingGroupId = touring ? 3 : 0
     }
-    if (touring) drawTour(art, shown)
+    if (touring) drawTour(art, g, shown)
     drawCarried(art, g)
     for (let i = 0; i < g.drops.length; i++) {
       const drop = g.drops[i]

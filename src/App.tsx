@@ -508,6 +508,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const friendsRef = useRef(friends)
   // The chặng that has just opened, until its news is closed.
   const [chapterNews, setChapterNews] = useState<Chapter | null>(null)
+  // Over there news waits for the calm, once the map one stands on has been toured.
+  const [houseQuiet, setHouseQuiet] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
   fishingOpenRef.current = fishingOpen
@@ -2751,6 +2753,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const before = houseStore.get()
     houseStore.set(view)
     setOverThere(view !== null)
+    setHouseQuiet(false)
     if (!view) return setHousePanel(null)
     // The lesson: it earns, costs and bites nothing. Lost, as it is meant to be, it ends on a card.
     if (view.demo) {
@@ -2775,6 +2778,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         saveSetting(mapsShownKey, [...shown].join(','))
       } else if (view.phase === 'calm' && !view.look) controller.current?.guardWelcome()
     }
+    setHouseQuiet(view.phase === 'calm' && !view.look && !view.down && !view.carrying && shown.has(map))
     if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
     // A breath first, to see the last of it. After a loss that has been seen already: whoever got through was followed to the arch.
     window.setTimeout(() => {
@@ -3768,9 +3772,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             onAgain={() => { setRaid(null); if (raid === 'trial') { if (controller.current?.enterHouse(1)) controller.current.guardDemo(); else goToPlace('gate'); return } if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}
-      {chapterNews && housePanel === null && (
+      {chapterNews && housePanel === null && (!overThere || houseQuiet) && (
         <LazyChunk load={loadChapterSheet} text={text} onDismiss={() => setChapterNews(null)}>
-          {(News) => <News chapter={chapterNews} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
+          {(News) => <News chapter={chapterNews} stay={overThere} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
             onClose={() => setChapterNews(null)} onGo={(place) => { setChapterNews(null); goToPlace(place) }} />}
         </LazyChunk>
       )}

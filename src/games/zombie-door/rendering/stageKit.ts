@@ -23,6 +23,14 @@ export type Raised = {
   setPlace(area: number, on: boolean): void
   /** What stands behind the gate, away while the map is shown from above and behind. */
   behind?: Mesh
+  /** What lies on the ground for each way, or for several that share a stretch: there only in a level that comes by one of them. */
+  paths: readonly { mesh: Mesh; ways: readonly number[] }[]
+  /** What stands in a way while a level does not come by it. */
+  blocks: readonly { mesh: Mesh; way: number }[]
+  /** What is guarded at each place, by its order in `areas`: away in a level that does not hold it. `lives` and the light round it are gone too once it is lost. */
+  guarded: readonly { stays: Mesh; lives: Mesh; glow: Mesh }[]
+  /** The map as it lies in ruins: what is gone then, what is there instead, and the arcs round the gate that show where friends stand well. */
+  ruin?: { whole: readonly Mesh[]; broken: readonly Mesh[]; arcs: Mesh; /** What is guarded there, in place of the map's own. */ guarded: Raised['guarded'] }
   /** Every level held brings some light back. */
   setHeld?(levels: number): void
 }
@@ -49,7 +57,7 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
   const lit: Piece[][] = [...areas.map(() => []), []], pools: Pool[][] = lit.map(() => []), of = (x: number, z: number) => { const at = areaAt(otherX + x, z, areas); return at < 0 ? areas.length : at }
   let batch: Piece[] = [], boxes: Box[] = []
   // What lives at each place to hold, in its own colours, gone when the place is lost.
-  const alive: Piece[][] = areas.map(() => []), round: Box[][] = areas.map(() => [])
+  const alive: Piece[][] = areas.map(() => []), still: Piece[][] = areas.map(() => []), under: Pool[][] = areas.map(() => []), round: Box[][] = areas.map(() => [])
   const put = (make: () => readonly Piece[], x = 0, y = 0, z = 0, yaw = 0, size = 1, into = batch) => { for (const piece of forTheWorld(() => move(make(), x, y, z, yaw, size))) into.push(piece) }
   return {
     meshes, keep, put, shining, of,
@@ -57,11 +65,11 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
     light: (make: () => readonly Piece[], x = 0, y = 0, z = 0, yaw = 0, area = of(x, z)) => put(make, x, y, z, yaw, 1, lit[area]),
     pool: (x: number, z: number, across: number, y = 0.045) => { pools[of(x, z)].push({ x, y, z, r: across / 2 }) },
     /** Stands what is guarded at a place: the part that stays with everything else, the part that lives apart. */
-    guard(thing: { stays: () => readonly Piece[]; lives: () => readonly Piece[] }, x: number, z: number) {
+    guard(thing: { stays: () => readonly Piece[]; lives: () => readonly Piece[] }, x: number, z: number, y: number) {
       const area = of(x, z)
-      put(thing.stays, x, 0.03, z)
+      put(thing.stays, x, 0.03, z, 0, 1, still[area])
+      under[area].push({ x, y, z, r: 5.5 })
       put(thing.lives, x, 0.03, z, 0, 1, alive[area])
-      boxes.push([otherX + x - 1, 0, z - 1, otherX + x + 1, 3, z + 1])
       round[area]?.push([otherX + x - 1, 0, z - 1, otherX + x + 1, 3, z + 1])
     },
     hides: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => { boxes.push([otherX + x0, y0, z0, otherX + x1, y1, z1]) },
@@ -74,15 +82,20 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
       boxes = []
       return mesh
     },
+    /** What is guarded at each place, once all are set. */
+    guarded: () => areas.map((_, i) => {
+      const [stays, lives] = [still, alive].map((pieces, k) => {
+        const mesh = keep(geometry.item(`${name} ${k ? 'guarded' : 'stays'} ${i}`, pieces[i], otherX, 0, 0, white))
+        adoptThings(scene, [mesh], Float32Array.from(round[i].flat()))
+        return mesh
+      })
+      return { stays, lives, glow: keep(poolMesh(scene, geometry, `${name} glow ${i}`, under[i])) }
+    }),
     /** The lights and the pools of each place, once all are set. */
     lights: () => lit.map((pieces, i) => [
       ...(pieces.length ? [keep(geometry.item(`${name} lights ${i}`, pieces, otherX, 0, 0, glowing))] : []),
       ...(pools[i].length ? [keep(poolMesh(scene, geometry, `${name} pools ${i}`, pools[i]))] : []),
-    ].map((mesh, k) => { if (!k && pieces.length) adoptThings(scene, [mesh], new Float32Array(0)); return mesh }).concat(alive[i]?.length ? [(() => {
-      const mesh = keep(geometry.item(`${name} guarded ${i}`, alive[i], otherX, 0, 0, white))
-      adoptThings(scene, [mesh], Float32Array.from(round[i].flat()))
-      return mesh
-    })()] : [])),
+    ].map((mesh, k) => { if (!k && pieces.length) adoptThings(scene, [mesh], new Float32Array(0)); return mesh })),
   }
 }
 

@@ -7,7 +7,7 @@ import { otherGround } from '../../../otherSide'
 export type Lamp = { pool: Mesh; beam: Mesh; x: number; z: number }
 /** What the lesson is about out there: nothing at all, the night alone while a button is the thing to do, or one thing under the lamp.
  *  `set` is the ring with the friend held over it: softer, for the button is the thing to do then. */
-export type Lit = 'none' | 'night' | 'ring' | 'set' | 'friend' | 'foe' | 'crowd'
+export type Lit = 'none' | 'night' | 'ring' | 'set' | 'friend' | 'foe' | 'crowd' | 'place'
 export type LessonLight = {
   dark: Mesh; green: Lamp; warm: Lamp
   /** How far the night has closed in, 0 to 1, and what the lamp falls on. */
@@ -49,6 +49,6 @@ export function stepLessonLight(light: LessonLight, lit: Lit, at: Place, walker:
   light.dark.setEnabled(light.share > 0)
   light.dark.visibility = light.share * darkest
   shine(light.green, lit === 'ring' || lit === 'set', at, lit === 'set' ? light.share * softer : light.share, dt)
-  shine(light.warm, lit === 'friend' || lit === 'foe' || lit === 'crowd', at, light.share, dt)
+  shine(light.warm, lit === 'friend' || lit === 'foe' || lit === 'crowd' || lit === 'place', at, light.share, dt)
   return true
 }

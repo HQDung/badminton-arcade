@@ -11,9 +11,9 @@ const of = (map: number) => levels.filter((level) => level.map === map)
 it('has four levels on each of the maps three to five', () => {
   expect(levels.slice(0, 20).map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
   for (const map of [3, 4, 5]) expect(of(map)).toHaveLength(4)
-  expect(of(3)[0].waves.some(({ fast }) => fast)).toBe(true)
-  expect(of(5)[0].waves.some(({ big }) => big)).toBe(true)
-  expect(levels[19].waves.at(-1)!.boss).toBe(1)
+  expect(of(3)[0].crowd.fast).toBeGreaterThan(0)
+  expect(of(5)[0].crowd.big).toBeGreaterThan(0)
+  expect(levels[19].crowd.boss).toBe(1)
 })
 
 it('keeps every way, lamp and bed of the new maps clear, with a route from street to gate', () => {
@@ -68,7 +68,7 @@ it('hides zombies in the dark of the cemetery until a stone lantern is lit', () 
   expect(seenAt(createGuard(of(3)[0], []), otherX, -60)).toBe(true)
 })
 
-it('lets the racket break a nest, and the wave comes from the nests that are left', () => {
+it('lets the racket break a nest, and they come from the nests that are left, until all rise again after a rush', () => {
   const g = createGuard(of(5)[0], [])
   ring(g)
   const nest = nestAt(g, 0)
@@ -81,6 +81,9 @@ it('lets the racket break a nest, and the wave comes from the nests that are lef
   expect(g.foes.filter((f, i) => f.on && !before.has(i)).every((f) => f.way !== 0)).toBe(true)
   g.nests.fill(0)
   g.foes.forEach((f) => { f.on = false })
-  for (let i = 0; i < 60 * 3; i++) stepGuard(g, 1 / 60)
-  expect(g.phase).toBe('calm')
+  stepGuard(g, 1 / 60)
+  // Nobody else comes in this stretch; then there is a breath, and the nests are whole again.
+  expect([g.sent, g.phase]).toEqual([g.ends[g.turn], 'wave'])
+  for (let i = 0; i < 60 * 20 && !g.turn; i++) stepGuard(g, 1 / 60)
+  expect([g.turn, g.nests[0] > 0, g.nests[2]]).toEqual([1, true, 0])
 })

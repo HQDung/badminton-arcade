@@ -10,12 +10,12 @@ afterEach(() => useMap(1))
 it('has levels 4 to 8 on the pho street, with hats and buckets among them', () => {
   expect(levels.slice(0, 8).map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   expect(levels.slice(0, 8).map(({ map }) => map)).toEqual([1, 1, 1, 2, 2, 2, 2, 2])
-  expect(levels[3].waves.some(({ hat }) => hat)).toBe(true)
-  expect(levels[7].waves.some(({ bucket }) => bucket)).toBe(true)
+  expect(levels[3].crowd.hat).toBeGreaterThan(0)
+  expect(levels[7].crowd.bucket).toBeGreaterThan(0)
 })
 
 it('takes the whole layout of whichever map a fight is on', () => {
-  createGuard(levels[0], [])
+  createGuard(levels[1], [])
   const house = otherSolids.length
   createGuard(levels[3], [])
   expect(mapNow()).toBe(2)
@@ -83,11 +83,12 @@ it('pours the broth out once in a fight, and whoever wades through it is slow fo
   const walked = (poured: boolean) => {
     const foe = g.foes[0]
     for (const other of g.foes) other.on = false
-    Object.assign(foe, { on: true, kind: 'thuong', hp: 9, way: 0, leg: 5, x: brothFlood.x, z: -15, side: 0, linked: 0, still: 0, best: Infinity, stuck: 0 })
+    Object.assign(foe, { on: true, kind: 'thuong', hp: 9, way: 0, leg: 5, x: brothFlood.x, z: -15, side: 0, linked: 0, still: 0, best: Infinity, stuck: 0, goal: -1, trail: null })
     g.me.x = otherX + 12
     if (poured) expect(pour(g)).toBe(true)
     for (let i = 0; i < 60; i++) stepGuard(g, 1 / 60)
-    return foe.z + 15
+    // Either way: back up the street if that is where the next place stands.
+    return Math.abs(foe.z + 15)
   }
   const dry = walked(false)
   expect(walked(true)).toBeLessThan(dry * 0.6)

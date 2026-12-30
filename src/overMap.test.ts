@@ -97,7 +97,7 @@ describe('the map of the pho street', () => {
         expect(otherSolids.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1), `${place.id} ${x} ${z}`).toBe(false)
       }
     }
-    expect(overScenery[2]).not.toBe(overScenery[1])
+    expect(overScenery(2)).not.toBe(overScenery(1))
     useMap(1)
     expect(overPlaces().map(({ id }) => id)).toContain('hall')
   })
