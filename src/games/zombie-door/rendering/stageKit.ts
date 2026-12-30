@@ -9,7 +9,9 @@ import { rand, range } from '../../../gateShapes'
 import type { makeGeometry } from '../../../geometry'
 import { move } from '../../../itemShapes'
 import { cutIntoCells } from '../../../meshCells'
-import { areaAt, otherX, type Area } from '../../../otherSide'
+import { guardThings } from './guardThings'
+import { moreWays } from '../../../moreWays'
+import { areaAt, otherX, type Area, type MapId } from '../../../otherSide'
 import type { Piece } from '../../../peopleShapes'
 import { forTheWorld } from '../../../roundShapes'
 import { adoptThings } from '../../../seeThrough'
@@ -102,6 +104,16 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
       ...(pools[i].length ? [keep(poolMesh(scene, geometry, `${name} pools ${i}`, pools[i]))] : []),
     ].map((mesh, k) => { if (!k && pieces.length) adoptThings(scene, [mesh], new Float32Array(0)); return mesh })),
   }
+}
+
+/** What is guarded at the places a map has only for more people (moreWays.ts): in a kit of its own, so that no light of the map belongs to them. */
+export function moreGuarded(scene: Scene, geometry: Geometry, root: TransformNode, map: MapId, y: number, fallen = false) {
+  const spots = moreWays[map].map(({ area, ruin }) => fallen && ruin || area), kit = makeKit(scene, geometry, root, spots, fallen ? 'more ruin' : `more ${map}`)
+  for (const { lamp } of spots) kit.guard(guardThings[map as keyof typeof guardThings], lamp.x - otherX, lamp.z, y)
+  const guarded = kit.guarded()
+  // Nothing of it is there until somebody holds it.
+  for (const { stays, lives, glow } of guarded) for (const mesh of [stays, lives, glow]) mesh.setEnabled(false)
+  return { guarded, meshes: kit.meshes }
 }
 
 export type Pool = { x: number; y: number; z: number; r: number }

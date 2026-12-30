@@ -114,6 +114,7 @@ const en = {
   },
   // Guarding the house in the other world. Read out; hardly any of it is on screen.
   house: {
+    beam: 'Kamehameha',
     acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of guardians', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern', fell: 'Bring the bamboo down', takeLamp: 'Take the lantern', setLamp: 'Put the lantern down' },
     actions: 'What you can do here',
     pull: 'Take it away and get its light back',
@@ -135,7 +136,7 @@ const en = {
     windy: 'A storm! Bamboo falls where it glows red: move guardians',
     jungle: 'A green ring under a tree: zombies climb down there',
     night: 'Pitch dark! Carry lanterns so guardians can see',
-    broken: 'The walls are down! Hold three places',
+    broken: 'The walls are down! Hold the places round the gate',
     skip: 'Skip',
     demo: {
       name: 'Practice', skip: 'Skip', next: 'Got it',
@@ -176,7 +177,7 @@ const en = {
       signs: 'Signs',
       rings: ['Yellow ring: a place to hold', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: how far it reaches', 'A fallen place: theirs for good. Lose them all and you lose', 'Once the zombie head is at the end of the bar, all have fallen', 'Sun drops: use them to place guardians. Tap the number to see how to get more', 'A hole with a green ring drawing in: they are about to climb out, move a guardian there', 'Many of the same guardian recover slower, so mix them. Those of this map recover faster', 'Ground lit pale blue: the water is about to reach it, move guardians to dry ground', 'Bamboo forest: stand beside bamboo and bring it down. It crushes zombies, and puts guardians under it to sleep', 'Old jungle: a green ring drawing in under a tree means zombies are about to climb down', 'Lanterns: guardians only fight zombies in the light', 'From level 2 on zombies grow bigger, tougher and harder to push, and guardians recover slower. The later the level, the better it is to bring friends'],
       buttons: 'Buttons',
-      does: ['Swing at zombies close by', 'Pick a guardian up to move it', 'Take a guardian away and get its sun drops back', 'Pick a level'],
+      does: ['Swing at zombies close by', 'Pick a guardian up to move it', 'Take a guardian away and get its sun drops back', 'Pick a level', 'Dressed as Goku: a beam 10 metres long that hits every zombie in its way'],
     },
     friends: 'Guardians',
     levels: 'Levels',
@@ -198,9 +199,9 @@ const en = {
     others: 'Your other guardians',
     othersNote: 'You can still use them, but they don’t work as well here as the ones above: they recover slowly.',
     othersStorm: 'In a sandstorm most of them reach only half as far.',
-    places: { gate: 'Gate', hall: 'Middle lane', left: 'Left lane', right: 'Right lane' },
-    street: { gate: 'Gate', left: 'Left alley', right: 'Right alley', hall: 'Side alley' },
-    open: { gate: 'Gate', left: 'Left lamp', right: 'Right lamp', hall: 'Middle lamp' },
+    places: { gate: 'Gate', hall: 'Middle lane', left: 'Left lane', right: 'Right lane', far: 'Way round the house' },
+    street: { gate: 'Gate', left: 'Left alley', right: 'Right alley', hall: 'Side alley', far: 'East alley' },
+    open: { gate: 'Gate', left: 'Left lamp', right: 'Right lamp', hall: 'Middle lamp', far: 'Fourth lamp' },
     taken: (name: string) => `${name}, taken`,
     city: 'City',
     home: 'House',

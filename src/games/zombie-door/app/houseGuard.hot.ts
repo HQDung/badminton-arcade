@@ -67,7 +67,7 @@ export function stamp(g: Guard, act: number, room: boolean) {
   const phase = g.phase === 'calm' ? 0 : g.phase === 'wave' ? 1 : g.phase === 'won' ? 2 : 3
   let lit = 0
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) lit++
-  return (lit + g.pads.length) * 1e-6 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 16 * (g.me.power + 4 * (placesLeft(g) + 4 * (rushesBegun(g) + g.turn * 8 + 64 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
+  return (lit + g.pads.length) * 1e-6 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 16 * (g.me.power + 4 * (placesLeft(g) + 8 * (rushesBegun(g) + g.turn * 8 + 64 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
 /** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle, fell, take a lantern, set it down. */

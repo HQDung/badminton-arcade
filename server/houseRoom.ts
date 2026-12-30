@@ -8,7 +8,7 @@ import {
   armsLength, createGuard, drop, floatPad, holdField, join, kindle, lift, mostPeople, needsFriend, pick, pour, pull, putDown, ring, swing, useField, type Field, type Guard,
 } from '../src/games/zombie-door/gameplay/guard.ts'
 import { stepGuard } from '../src/games/zombie-door/gameplay/guard.hot.ts'
-import { parseHouseCommand, type Brought, type HouseCommand, type HouseError, type HouseEvent, type HouseLaid } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
+import { throwsBeam, parseHouseCommand, type Brought, type HouseCommand, type HouseError, type HouseEvent, type HouseLaid } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
 import { writeState } from '../src/games/zombie-door/gameplay/houseState.ts'
 import { setLantern, takeLantern } from '../src/games/zombie-door/gameplay/jungle.ts'
 import { levels, matesOf } from '../src/games/zombie-door/gameplay/levels.ts'
@@ -149,6 +149,7 @@ export class HouseRoomEngine {
     const level = levels[room.level - 1], seed = random(), people = room.playing.map(({ id, name, look, mates }) => ({ seat: id, name, look, mates: matesNow(mates, room.level) }))
     const g = room.guard = createGuard(forMany(level, people.length), people[0].mates, seed)
     for (const { mates } of people.slice(1)) join(g, mates)
+    people.forEach(({ look }, i) => { g.people[i].beams = throwsBeam(look) })
     room.field = holdField()
     room.laid = { type: 'house_laid', round: room.round, level: room.level, seed, people }
     if (before?.level.map === level.map) for (const { id, x, z, yaw, seat } of stood) {

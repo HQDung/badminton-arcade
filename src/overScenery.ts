@@ -4,7 +4,7 @@ import { lead } from './otherMaps'
 // markup built once, all of it written here. No DOM or Babylon.
 import { gateBlocks } from './gateLayout'
 import { onOverSheet, overSheet } from './overMap'
-import { blocksOf, cart, garden, hallWalls, ruinBox, gardenFountain, gardenWalls, hedges, house, houseWalls, layouts, otherGate, otherX, phoThings, porch, shopRows, shops, street, type Area, type MapId, type OpenMap } from './otherSide'
+import { allWays, blocksOf, cart, garden, hallWalls, ruinBox, gardenFountain, gardenWalls, hedges, house, houseWalls, layouts, nestSpots, otherGate, otherX, phoThings, porch, shopRows, shops, street, type Area, type MapId, type OpenMap } from './otherSide'
 import { arcs, ruins } from './brokenGarden'
 import { damFoot, floodEnds, mounds, moundWide } from './flood'
 import { blockBox } from './shutWays'
@@ -27,8 +27,8 @@ const outside = `<rect x="-2000" y="-2000" width="5000" height="5000" fill="#2f4
   + plate({ ...street, x0: otherX - 200, x1: otherX + 200 }, fill('#4c575c'))
 
 type Shown = readonly number[] | undefined
-const only = <T>(all: readonly T[], ways: Shown) => ways ? all.filter((_, i) => ways.includes(i)) : all
-const paths = layouts[1].ways.map((way) => way.filter(({ x, z }) => z > garden.z0 - 8 && Math.abs(x - otherX) < 36))
+const only = <T>(all: readonly T[], ways: Shown) => all.filter((_, i) => ways ? ways.includes(i) : i < 3)
+const paths = allWays(1).map((way) => way.filter(({ x, z }) => z > garden.z0 - 8 && Math.abs(x - otherX) < 36))
 const lawn = plate(garden, fill('#5d8f69'), 8), trodden = (ways: Shown) => only(paths, ways).map((way) => line(way, '#cdbf9f', 30)).join('')
 const wall = gardenWalls.map((w) => plate(long(w, 0.42), fill('#d9d3c4'), 3)).join('')
 const green = hedges.map((row) => plate(long(row, 0.6), fill('#3f7a55'), 8)).join('')
@@ -53,7 +53,7 @@ const shopRoofs = shopRows.map(({ faces, from, to }, i) => {
 }).join('')
 const stands = { pot: '#5c9a5f', planter: '#5c9a5f', table: '#c98a5a', parasol: '#d8534a', scooter: '#4c8f86', bicycle: '#4c8f86', crates: '#a9704a' } as const
 const pho = (ways: Shown) => `<rect x="-2000" y="-2000" width="5000" height="5000" fill="#7a4f4c"/>` + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, fill('#dcc19b'))
-  + only(layouts[2].ways, ways).map((way) => line(way, '#94848a', 34)).join('') + shopRoofs + phoThings.map(({ kind, x, z }) => at({ x, z }, `<circle r="${kind === 'parasol' ? 15 : 8}" fill="${stands[kind]}"/>`)).join('')
+  + only(allWays(2), ways).map((way) => line(way, '#94848a', 34)).join('') + shopRoofs + phoThings.map(({ kind, x, z }) => at({ x, z }, `<circle r="${kind === 'parasol' ? 15 : 8}" fill="${stands[kind]}"/>`)).join('')
   + plate(cart, fill('#c8453c'), 5, 4) + arch
 
 // What never moves. A soft dark edge holds the eye on the middle.
@@ -62,11 +62,11 @@ const sheet = (ground: string) => `<defs><radialGradient id="over-atlas-dusk" cx
   + `<rect width="${overSheet.w}" height="${overSheet.h}" fill="url(#over-atlas-dusk)"/>`
 // --- The open lands: water, ways and whatever stands in the way. ---
 const land = (map: OpenMap, earth: string, path: string) => (ways: Shown) => {
-  const { water, things, stones, nests } = layouts[map]
+  const { water, things, stones } = layouts[map], nests = map === 5 ? nestSpots : []
   const stands = { tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36', cactus: '#4f8a52', palm: '#3f7a4a', bamboo: '#8fae4a', culm: '#c3d96a', giant: '#2c662f' } as const
   return sheet(`<rect x="-2000" y="-2000" width="5000" height="5000" fill="${earth}"/>` + water.map((r) => plate(r, fill('#5fb0c0'), 40)).join('')
-    + only(layouts[map].ways, ways).map((w) => [lead(w), ...w]).map((way) => line(way, path, 30)).join('') + things.map(({ x, z, half, kind }) => at({ x, z }, `<circle r="${n((half + 0.35) * metre)}" fill="${stands[kind]}"/>`)).join('')
-    + stones.map((stone) => at(stone, '<circle r="8" fill="#ffd97a"/>')).join('') + nests.filter((_, i) => !ways || !ways.length || ways.includes(i)).map((nest) => at(nest, '<circle r="28" fill="#6d3f5f"/><circle r="9" fill="#c6e06a"/>')).join('') + arch)
+    + only(allWays(map), ways).map((w) => [lead(w), ...w]).map((way) => line(way, path, 30)).join('') + things.map(({ x, z, half, kind }) => at({ x, z }, `<circle r="${n((half + 0.35) * metre)}" fill="${stands[kind]}"/>`)).join('')
+    + stones.map((stone) => at(stone, '<circle r="8" fill="#ffd97a"/>')).join('') + nests.filter((_, i) => ways?.length ? ways.includes(i) : i < 3).map((nest) => at(nest, '<circle r="28" fill="#6d3f5f"/><circle r="9" fill="#c6e06a"/>')).join('') + arch)
 }
 const drawings: Record<MapId, (ways: Shown) => string> = { 0: land(0, '#6b9a62', '#cdbf9c'), 1: (ways) => sheet(outside + lawn + trodden(ways) + wall + green + fountain + arch + rooms), 2: (ways) => sheet(pho(ways)), 3: land(3, '#6fa05a', '#d6c49c'), 4: land(4, '#454f5c', '#77728a'), 5: land(5, '#c9a05c', '#a87f48'), 6: land(6, '#86b34e', '#d9c58e'), 7: land(7, '#b98d6a', '#a89a92'), 8: land(8, '#7f9a72', '#a9774c'), 9: land(9, '#e3bd74', '#c9985a'), 10: land(10, '#a9b368', '#cdb98a'), 11: land(11, '#527f52', '#a98a62') }
 const drawn = new Map<string, string>()

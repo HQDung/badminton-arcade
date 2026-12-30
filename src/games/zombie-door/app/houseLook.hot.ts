@@ -2,7 +2,7 @@
 // the first visit to it, and after the one that got through when the level is lost.
 // The fight waits meanwhile, but for the crowd at the end of the lesson, which is watched as it runs. Runs every frame, so nothing here may allocate.
 import { areas, otherGate } from '../../../otherSide'
-import { placeOpen, type Guard } from '../gameplay/guard'
+import { mostPeople, placeOpen, type Guard } from '../gameplay/guard'
 
 /** `on` is 0 for none, 1 for the tour of a map, 2 for a lost level, 3 for the crowd that ends the lesson and 4 for the place the lesson tells of; `share` is how much of the view is the look's own.
  *  `beat` says what the tour is showing: 1 the ways they come by, 2 the places to hold, 3 the gate; `drawn` is how much of the
@@ -12,14 +12,17 @@ export type Look = { on: 0 | 1 | 2 | 3 | 4; beat: 0 | 1 | 2 | 3; t: number; shar
 /** The tour is one shot, like a film: up from behind the walker, across the whole map, down past each place to
  *  hold, the farthest from the gate first and left to right in a row, round to the gate and home behind the walker. The eye never stops on the way. */
 const rise = 2.2, home = 2
-const most = 3
+/** One place more than the three of every map for each further person (moreWays.ts). */
+const most = Math.max(3, mostPeople)
 /** How many of them this level holds: only those are flown past. */
 let places = most
 /** What the flight goes through: twice the view over the map (it glides between them), each place, and twice the gate. */
 const mostStops = most + 4
 let stops = mostStops
 /** The second each of them is reached, when no two places lie wide apart; `timeAt` is for the tour that is on. */
-const soonest = new Float64Array([0, 5.8, 8.8, 11.2, 13.6, 16, 18.4]), timeAt = Float64Array.from(soonest)
+const soonest = new Float64Array(mostStops)
+for (let k = 1; k < mostStops; k++) soonest[k] = k < 2 ? 5.8 : 8.8 + (k - 2) * 2.4
+const timeAt = Float64Array.from(soonest)
 /** From one place to the next farther than this, in metres, takes longer, at `wideSpeed` for what is beyond. */
 const wide = 46, wideSpeed = 16
 /** Seconds the tour takes that is on, or was last. */

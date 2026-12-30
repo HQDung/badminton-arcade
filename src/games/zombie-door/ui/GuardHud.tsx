@@ -188,7 +188,7 @@ const ZombieMark = () => (
 )
 
 function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, onRoom }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom'>) {
-  const copy = text.house, stuck = view.act === 'put' && !view.room
+  const copy = text.house, stuck = view.act === 'put' && !view.room, beam = view.act === 'swing' && view.beams
   // Space does what E does; E itself is looked after by the app, like every action button.
   useEffect(() => {
     if (!desktop) return
@@ -210,10 +210,10 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
       {view.pullable && <button type="button" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
           a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}
-      <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={copy.acts[view.act]} aria-disabled={stuck || undefined}
+      <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || undefined}
         onPointerDown={(event) => { if (!event.button) onDo() }}
         onClick={(event) => { if (!event.detail) onDo() }}>
-        <Art kind={view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
+        <Art kind={beam ? 'beam' : view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
       </button>
       <div className="house-power" role="img" aria-label={copy.power(view.power)}>{Array.from({ length: fullPower }, (_, i) => <i key={i} data-on={i < view.power || undefined} />)}</div>
     </div>

@@ -180,3 +180,14 @@ It is measured before it is done, with the simple bot that balanced the levels: 
 Later maps open one at a time after that, each with its own numbers and a look at what is special there: pads, lanterns, nests, the pot of broth.
 
 New rules go into `AGENTS.md` and the words into `src/i18n.ts` and `src/i18n.vi.ts` in the change that builds them. Guardians are `hộ vệ` there, never `bạn`.
+
+## Afterwards: more people, more to hold (2026-12-30)
+
+The owner saw that four people at a level with two places had too little to do. Decided:
+
+- In a room at least three ways are open, and there are as many places to hold as people (three at the least). A fourth way and place for each of the
+  eleven maps are in `src/moreWays.ts`; the list can be made longer when more people may play. The levels without ways get only the place.
+- Each further person also brings more zombies, closer together, and a hardness measured for that number of people (`crews` in `forMany.ts`).
+- Whoever wears Goku fights with the Kamehameha: ten metres, everybody along it, slower than the racket.
+
+Playing alone is as it was, but for Goku's beam.

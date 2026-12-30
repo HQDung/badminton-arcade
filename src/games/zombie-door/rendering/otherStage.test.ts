@@ -22,6 +22,7 @@ import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
 import { drop, createGuard, join, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
+import { forMany } from '../gameplay/forMany'
 import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
 import type { Lit } from './lessonLight.hot'
@@ -57,7 +58,8 @@ it('stays few in number, all of it over there', () => {
   // The house is cut into the hall and what falls in the last level; its ruins, fires, arcs and the three places held
   // there wait switched off. The holes of the pho street and the ring round the one about to open are two layers more, and the
   // bamboo, its ring and the ground it covers, a lantern and its light are six: all switched off where there is none.
-  expect(own().length).toBeLessThan(147)
+  // Whatever a map has for the fourth who comes along, a way, a place and what is guarded there, is seven, and waits switched off too.
+  expect(own().length).toBeLessThan(154)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
@@ -255,7 +257,8 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   try {
     stage.lay(2)
     expect([on('other house'), on('pho street'), on('pho silk'), on('other lights 0')]).toEqual([false, true, true, false])
-    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(43)
+    // Where the alley for a fourth runs into the street, the paving is a piece of its own.
+    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(44)
     ring(g)
     Object.assign(g.foes[0], { on: true, kind: 'non', armor: 2, hp: 3, x: otherX, z: -20 })
     Object.assign(g.foes[1], { on: true, kind: 'xo', armor: 5, hp: 3, x: otherX + 2, z: -20 })
@@ -313,6 +316,15 @@ it('rings and domes every place to hold, turns red the one under attack, and put
   g.areas[1].hold = 0
   draw(g)
   expect(marks()).toEqual([1, 1, 2, 1, 2])
+  // Four people hold four, and every one of them is marked and shows what is guarded there.
+  const many = createGuard(forMany(levels[1], 4), everyone), melons = () => own().filter((m) => /(guarded|stays) \d/.test(m.name) && m.isEnabled()).length
+  draw(g)
+  const three = melons()
+  draw(many)
+  expect(marks()).toEqual([4, 4, 4, 0, 0])
+  expect(melons()).toBeGreaterThan(three)
+  draw(createGuard(levels[1], everyone))
+  expect(marks()).toEqual([3, 3, 3, 0, 0])
   // The dome stands clear of what it covers.
   const at = scene.getMeshByName('guard dome')!.getVerticesData('position')!
   expect(Math.max(...Array.from(at).filter((_, i) => i % 3 === 1))).toBeGreaterThan(3.6)

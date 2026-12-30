@@ -3459,7 +3459,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         <div className="hud-tools gta-hud-tr">
           {gokuHudVisible && gokuHud.kamehamehaVisible && (
-            <div className="goku-actions">
+            <div className="goku-actions" data-over={overThere || undefined}>
               {gokuHud.transformVisible && (
                 <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
                   onClick={() => controller.current?.transformGoku()}>

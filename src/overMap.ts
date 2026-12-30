@@ -36,9 +36,9 @@ const makePlaces = (): readonly OverPlace[] => [
   ...areas.map(({ id, lamp }, area): OverPlace => ({ id, picture: 'over-lamp', mark: onOverSheet(lamp), to: beside(lamp, area), area })),
 ]
 
-const made: Partial<Record<MapId | 'broken', readonly OverPlace[]>> = {}
+const made: Partial<Record<string, readonly OverPlace[]>> = {}
 /** The places of the map that is laid out now. */
-export const overPlaces = () => made[brokenNow() ? 'broken' : mapNow()] ??= makePlaces()
+export const overPlaces = () => made[`${brokenNow() ? 'broken' : mapNow()} ${areas.length}`] ??= makePlaces()
 
 /** The way there, as it is walked and as it is drawn. */
 export const overWay = (from: Point, { to }: OverPlace): Point[] => [{ x: from.x, z: from.z }, ...otherRoute(from, to)]

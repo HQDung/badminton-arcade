@@ -6,7 +6,7 @@ import type { Guard } from './guard'
 
 /** Seconds a tree is lit before somebody climbs down it. */
 export const treeWarn = 5
-export const climbsDown = (g: Guard, nth: number) => g.level.map === 11 && !g.level.free && nth % 3 === 2
+export const climbsDown = (g: Guard, nth: number) => g.level.map === 11 && !g.level.free && nth % 3 === 2 && perchLeg(g.order[nth]) !== undefined
 export const perchLeg = (way: number) => laterMaps[11].perches[way]
 export const perchOf = (way: number) => ways[way][perchLeg(way)]
 /** Seconds until somebody climbs down the tree of a way, or -1 while that is not soon. Runs every frame. */

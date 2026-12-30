@@ -55,7 +55,7 @@ export function stepClubAvatars(avatars: ClubAvatar[], dt: number, now: number) 
 }
 
 /** Somebody who guards the same house, drawn as in the park but walked by the fight. */
-export type CrewAvatar = ClubAvatar & { who: number; act: (swing: number, carries: boolean) => void }
+export type CrewAvatar = ClubAvatar & { who: number; act: (swing: number, carries: boolean) => void; /** Goku's beam, and when they struck last. */ cast: () => void; struck: number }
 
 /** Where the others of a room are now, before `stepClubAvatars` walks them there. */
 export function stepCrew(crew: CrewAvatar[], g: Guard) {
@@ -67,7 +67,11 @@ export function stepCrew(crew: CrewAvatar[], g: Guard) {
     t.x = me.x
     t.z = me.z
     t.yaw = me.yaw
-    a.act(me.swing < 0.36 ? me.swing / 0.36 : -1, me.carrying !== null)
+    if (me.beams) {
+      if (me.swing < 0.6 && me.swing < a.struck - 0.6) a.cast()
+      a.struck = me.swing
+    }
+    a.act(!me.beams && me.swing < 0.36 ? me.swing / 0.36 : -1, me.carrying !== null)
     // Over backwards, until they wake in bed.
     a.root.rotation.x = me.down > 0 ? Math.min(1, (downFor - me.down) * 4) * Math.PI / 2 : 0
   }
