@@ -6,7 +6,7 @@ import { lanternLight, lanternNear, perchOf, treeLit, treeWarn } from '../gamepl
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
-import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
+import { areas, brothFlood, inWater, layouts, nestSpots, otherGate, otherGround, ways } from '../../../otherSide'
 import { goesUnder, risesIn, brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, thickOf, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
@@ -254,7 +254,7 @@ function drawShots(art: GuardArt, g: Guard) {
 const warned = new Int16Array(64)
 /** Which way the nth zombie comes by; without ways, the first of all who start within reach of where it does. */
 function sideOf(g: Guard, n: number, turn: number) {
-  if (!g.level.free) return g.level.map === 8 ? (g.order[n] + turn) % 3 : g.order[n]
+  if (!g.level.free) return g.level.map === 8 ? (g.order[n] + turn) % Math.max(3, g.level.ways.length) : g.order[n]
   const from = turn ? g.ends[turn - 1] : 0, at = ways[g.order[n]][0]
   for (let i = from; i < n; i++) if (Math.hypot(ways[g.order[i]][0].x - at.x, ways[g.order[i]][0].z - at.z) < 14) return i
   return n
@@ -425,7 +425,7 @@ function drawLand(art: GuardArt, g: Guard) {
   for (let i = 0; i < g.pads.length; i++) put(art.pad, g.pads[i].x, 0.07, g.pads[i].z, i * 1.7, 0, 0, 2.2)
   if (g.carrying && inWater(g.me.x, g.me.z)) for (let i = 0; i < g.pads.length; i++) put(art.cover, g.pads[i].x, 0.1, g.pads[i].z, 0, 0, 0, 1.2)
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) put(art.glowStone, layouts[4].stones[i].x, 1.16, layouts[4].stones[i].z, 0, 0, 0, 1)
-  for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, layouts[5].nests[i].x + (g.turn % 2 ? 4 : -4), 0, layouts[5].nests[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
+  for (let i = 0; i < g.nests.length; i++) if (g.nests[i] > 0) put(art.nest, nestSpots[i].x + (g.turn % 2 ? 4 : -4), 0, nestSpots[i].z, i * 2, 0, 0, 0.7 + g.nests[i] * 0.05)
 }
 
 /** Chevrons on the ground that run from before one's feet towards a place further than `from`, and end `clear` of it. */
@@ -543,7 +543,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Sh
       if (drop.on) put(art.drop, drop.x, otherGround(drop.x, drop.z) + 0.52 + (art.reduced ? 0 : Math.sin(art.time * 3 + i) * 0.08), drop.z, art.time * 2, 0, 0, 1)
     }
     // A few sparks where the racket goes through.
-    if (art.swung < swingHits && g.me.swing >= swingHits && g.me.swing < 1) scatter(art.sparks, g.me.x - Math.sin(g.me.yaw) * 1.1, 1, g.me.z - Math.cos(g.me.yaw) * 1.1, 6, 1.6, 1.2, 0.35)
+    if (!g.me.beams && art.swung < swingHits && g.me.swing >= swingHits && g.me.swing < 1) scatter(art.sparks, g.me.x - Math.sin(g.me.yaw) * 1.1, 1, g.me.z - Math.cos(g.me.yaw) * 1.1, 6, 1.6, 1.2, 0.35)
     art.swung = g.me.swing
   }
   fly(art, art.leaves, dt)

@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
-import { areas, bedSide, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
-import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
+import { areas, bedSide, nestSpots, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
+import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
 import { culmSlows } from './culms.ts'
 import { overCulm, stepCulms } from './culms.hot.ts'
 import { climb } from './holes.ts'
@@ -142,7 +142,7 @@ function send(g: Guard, dt: number) {
       // A broken nest sends nobody: they rise from one that still stands, or not at all.
       let other = -1
       if (g.level.free) {
-        for (let k = 1; k < 3; k++) if (g.nests[nestNow(g, (way + k) % ways.length)] > 0) { other = (way + k) % ways.length; break }
+        for (let k = 1; k < g.nests.length; k++) if (g.nests[nestNow(g, (way + k) % ways.length)] > 0) { other = (way + k) % ways.length; break }
       } else for (let k = 0; k < g.level.ways.length; k++) if (g.nests[g.level.ways[(k + nth) % g.level.ways.length]] > 0) { other = g.level.ways[(k + nth) % g.level.ways.length]; break }
       if (other < 0) {
         foe.on = false
@@ -156,7 +156,7 @@ function send(g: Guard, dt: number) {
     foe.way = way
     foe.side = g.sides[nth]
     foe.leg = 1
-    const from = g.nests.length ? layouts[5].nests[nestNow(g, way)] : ways[way][0]
+    const from = g.nests.length ? nestSpots[nestNow(g, way)] : ways[way][0]
     foe.x = from.x + foe.side + (g.nests.length ? g.turn % 2 ? 4 : -4 : 0)
     foe.z = from.z
     foe.yaw = Math.PI
@@ -370,11 +370,28 @@ function swat(g: Guard, me: Me) {
   }
 }
 
+/** One blow of the beam: everybody along it, as far as it goes and no wall is in between. */
+function blast(g: Guard, me: Me) {
+  const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw)
+  for (let i = 0; i < g.foes.length; i++) {
+    const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z, along = x * ax + z * az
+    if (!foe.on || foe.safe || foe.hp <= 0 || along <= 0 || along > beam.far || Math.abs(x * az - z * ax) > beam.wide || walled(me.x, me.z, foe.x, foe.z, 0)) continue
+    hurt(g, foe, beam.blow)
+    shove(foe, me.x, me.z, 0.5)
+  }
+  for (let i = 0; i < g.nests.length; i++) {
+    const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z, along = x * ax + z * az
+    if (g.nests[i] <= 0 || along <= 0 || along > beam.far || Math.abs(x * az - z * ax) > beam.wide + 0.8) continue
+    g.nests[i] = Math.max(0, g.nests[i] - beam.blow)
+    g.news |= news.hit
+  }
+}
+
 /** The racket on a nest: enough blows and it is gone until the next rush is over. */
 function breakNests(g: Guard, me: Me) {
   for (let i = 0; i < g.nests.length; i++) {
     if (g.nests[i] <= 0) continue
-    const x = layouts[5].nests[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = layouts[5].nests[i].z - me.z
+    const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z
     if (x * x + z * z >= racketFar * racketFar * 2 || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0) continue
     g.nests[i]--
     g.news |= news.hit
@@ -479,7 +496,12 @@ function stepMe(g: Guard, me: Me, dt: number) {
     toldTo(g, me, news.woke)
     return
   }
-  if (before < swingHits && me.swing >= swingHits) {
+  if (me.beams) {
+    // As long as it lasts it strikes again and again, and whoever walks into it is struck as well.
+    for (let at = beam.from; at < beam.until; at += beam.every) if (before < at && me.swing >= at) {
+      blast(g, me)
+    }
+  } else if (before < swingHits && me.swing >= swingHits) {
     swat(g, me)
     breakNests(g, me)
   }

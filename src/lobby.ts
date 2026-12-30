@@ -48,7 +48,8 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { circusDoor, insideCircus } from './circusLayout'
-import { GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
+import { beam } from './games/zombie-door/gameplay/guard'
+import { GOKU_KAME_CHARGE_END, GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
 import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
@@ -471,7 +472,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       player.rotation.y = guardSpot.yaw
       frame()
     }
-    const swung = (g?.me.swing ?? 9) / 0.36
+    if (g?.me.down && athlete.gokuCasting()) athlete.cancelGokuKamehameha()
+    const swung = g?.me.beams && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
     athlete.swing(swung < 1 ? swung : -1)
     if (swung < 1.4) dirty = true
     if (streetTurn > 0) {
@@ -569,6 +571,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       stopMeters: Math.max(-GOKU_KAME_START_OFFSET, hit.distance - GOKU_KAME_START_OFFSET),
       hitObstacle: true,
     }
+  }
+  /** In a fight the beam begins with the hands already charged, so that it goes off when the rules say (`beam.from`): milliseconds. */
+  const castAhead = (GOKU_KAME_CHARGE_END - beam.from) * 1000
+  /** Turned to where the fight has aimed it. */
+  function castInFight() {
+    const { me } = house.guard!
+    player.rotation.y = me.yaw
+    const clip = kamehamehaClipAt(player.position.x, player.position.z, me.yaw)
+    athlete.startGokuKamehameha(performance.now() - castAhead, clip.stopMeters, clip.hitObstacle)
+    dirty = true
   }
   const query = new URLSearchParams(location.search)
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
@@ -1297,14 +1309,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       avatar.walk = alternate && look === null ? alternate.walk : body.walk
     }
     const avatar: ClubWalker = {
-      root, cup, target, who: 0, walk: body.walk, distance: 0,
+      root, cup, target, who: 0, struck: 9, walk: body.walk, distance: 0,
       act(swing, carries) {
         body.swing(swing)
         body.carry(carries)
-        if (body.racket.isEnabled(false) === carries) body.racket.setEnabled(!carries)
+        const holds = !carries && appearance.character !== 'goku'
+        if (body.racket.isEnabled(false) !== holds) body.racket.setEnabled(holds)
         if (storedRacket?.isEnabled(false)) storedRacket.setEnabled(false)
         if (swing >= 0) avatar.walk(avatar.distance, avatar.target.moving)
       }, sipStart: -1, removeTag: () => {},
+      cast() {
+        const { x, z, yaw } = avatar.target
+        root.position.set(x, walkSurfaceY(x, z), z)
+        root.rotation.y = yaw
+        const clip = kamehamehaClipAt(x, z, yaw)
+        body.cancelGokuKamehameha()
+        body.startGokuKamehameha(performance.now() - castAhead, clip.stopMeters, clip.hitObstacle)
+      },
       tickGoku: now => body.tickGoku(now),
       applyLook(next) {
         if (next === look) return
@@ -2103,6 +2124,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setAppearance(appearance: Appearance) {
     localLook = encodeAppearance(appearance)
     localGoku = appearance.character === 'goku'
+    house.setBeams(localGoku)
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
     holdRacket()
@@ -2400,6 +2422,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return started
     },
     startGokuKamehameha(now: number) {
+      if (overThere && house.guard?.me.beams) {
+        if (!house.strike()) return false
+        castInFight()
+        return true
+      }
       const clip = kamehamehaClipAt(player.position.x, player.position.z, player.rotation.y)
       const started = athlete.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
       if (started) gokuKamehamehaSeq++
@@ -2592,7 +2619,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       // Asked for before its map stands: all at once now, a moment's wait.
       void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
-    guardDo: (): GuardAct | null => house.act(),
+    guardDo(): GuardAct | null {
+      if (house.guard?.me.beams && athlete.gokuState() === 'transforming') return null
+      const did = house.act(), me = house.guard?.me
+      if (did === 'swing' && me?.beams && me.swing === 0) castInFight()
+      return did
+    },
     guardPick: (id: FighterId) => house.pick(id),
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),

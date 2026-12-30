@@ -5,7 +5,7 @@
 import { chapterOfFriend, friendOf, type FighterId } from '../../../friends.ts'
 import { roam } from './roam.ts'
 import { holeRoutes, pack, pickHoles, warn } from './holes.ts'
-import { areaAt, areas, brothFlood, holdGround, useGround, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, settleOver, shutNow, shutWays, useMap, walkWays, ways, type Ground, type MapId } from '../../../otherSide.ts'
+import { allWays, areaAt, areas, nestSpots, brothFlood, holdGround, useGround, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, settleOver, shutNow, shutWays, useMap, walkWays, ways, type Ground, type MapId } from '../../../otherSide.ts'
 import { drowned, floodEnds, floodWarn } from '../../../flood.ts'
 import { newCulms, upright } from './culms.ts'
 import { lanternLight, newLanterns } from './jungle.ts'
@@ -17,7 +17,7 @@ import { canStand, lostLand } from './stand.hot.ts'
 export { canStand, lostLand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
-export type Level = { id: number; map: MapId; ways: readonly number[]; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; /** A storm brings the bamboo down (culms.ts). */ windy?: true; /** Nothing is seen but by the light of the lanterns one carries about (jungle.ts). */ night?: true; light: number; /** Light in one drop, where it is less than `dropLight`. */ drop?: number; /** Bites each place takes, where it is fewer than its number of places gives (`toughOf`). */ bites?: number; /** How many times what its kind takes a zombie takes here: they are drawn bigger for it, and a push moves them that much less. */ thick?: number; /** How many times as long friends rest here: the later the level, the more is left to the rackets. */ weary?: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
+export type Level = { id: number; map: MapId; ways: readonly number[]; /** Ways and places beyond the map's own three, for as many people more (moreWays.ts). */ extra?: number; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; /** A storm brings the bamboo down (culms.ts). */ windy?: true; /** Nothing is seen but by the light of the lanterns one carries about (jungle.ts). */ night?: true; light: number; /** Light in one drop, where it is less than `dropLight`. */ drop?: number; /** Bites each place takes, where it is fewer than its number of places gives (`toughOf`). */ bites?: number; /** How many times what its kind takes a zombie takes here: they are drawn bigger for it, and a push moves them that much less. */ thick?: number; /** How many times as long friends rest here: the later the level, the more is left to the rackets. */ weary?: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
 export type Mate = { id: FighterId; hearts: 1 | 2 | 3; lent: boolean }
 export type Kept = { id: FighterId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
@@ -35,6 +35,12 @@ export const fullPower = 3
 export const downFor = 4
 export const swingRest = 0.42
 export const swingHits = 0.14
+/** Whoever wears Goku throws a beam instead of swinging a racket: how many metres it goes and to each side of its middle, from when until when it
+ *  strikes and how often, what each blow does, seconds until the next one, and how far to each side it turns by itself to whoever is near. */
+export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, blow: 2, rest: 1.95, turns: 1.2 }
+/** Seconds between two blows of somebody, and until one lands. */
+export const nextBlow = (me: Me) => me.beams ? beam.rest : swingRest
+export const landsAt = (me: Me) => me.beams ? beam.from : swingHits
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
 /** Seconds a friend rests between two goes. */
@@ -116,7 +122,7 @@ function rise(g: Guard) {
 /** Rushes that have begun. */
 export const rushesBegun = (g: Guard) => g.phase === 'wave' && g.sent > g.rushAt[g.turn] ? g.turn + 1 : g.turn
 /** On the floating market the boats move: after every rush they come by the next ways along. */
-export const wayNow = (g: Guard, way: number) => g.level.map === 8 && !g.level.free ? (way + g.turn) % 3 : way
+export const wayNow = (g: Guard, way: number) => g.level.map === 8 && !g.level.free ? (way + g.turn) % Math.max(3, g.level.ways.length) : way
 /** The ways a level never comes by; none where there are no ways, where they turn after every rush, and in the lesson. */
 export const closedWays = ({ map, ways: taken, free }: Level) => free || map === 8 ? [] : layouts[map].ways.flatMap((_, way) => taken.includes(way) ? [] : [way])
 /** Whether zombies come by a way of the map now. The map shows these ways and no others. */
@@ -156,7 +162,7 @@ export const news = { rung: 1, hit: 2, bite: 4, knocked: 8, woke: 16, lost: 32, 
 const measure = () => ways.map((way) => way.map((_, i) => way.slice(i + 1).reduce((sum, p, k) => sum + Math.hypot(p.x - way[i + k].x, p.z - way[i + k].z), 0)))
 
 /** Bites a place takes before it falls: the fewer there are, the more each. In the lesson it only has to fall slowly enough to be watched. */
-export const toughOf = (level: Level, held: number) => level.map === 0 ? 26 : level.bites ?? [0, 10, 7, 5][held]
+export const toughOf = (level: Level, held: number) => level.map === 0 ? 26 : level.bites ?? [0, 10, 7, 5, 4][Math.min(held, 4)]
 /** How many zombies stay where a place has fallen. */
 export const mostCamped = 3
 /** Light for each place that is held. */
@@ -232,6 +238,8 @@ export type Me = {
   x: number; z: number; yaw: number; power: number
   // Seconds left lying down, and since the last swing.
   down: number; swing: number
+  // Whether they wear Goku and throw a beam.
+  beams: boolean
   // Seconds safe after a bite, and of rest indoors; metres a second a bite shoves.
   safe: number; mend: number; pushX: number; pushZ: number
   // Bites a friend takes for them, and seconds they run twice as fast.
@@ -291,7 +299,7 @@ const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0,
 const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, by: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, hx: 0, hz: 0, tx: 0, tz: 0, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
 export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false, rise: 0, down: false, goal: -1, trail: null as readonly Point[] | null, camp: -1, campX: 0, campZ: 0, safe: false }
 const newTrap = (): Trap => ({ on: false, kind: 'pit', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
-const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
+const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, beams: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
 /** One more who plays along, with friends of their own, beside whoever is there. */
 export function join(g: Guard, mates: readonly Mate[]): Me | null {
   if (g.people.length >= mostPeople) return null
@@ -313,12 +321,12 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
   // The ways it does not come by are shut, as if they had never been there.
-  shutWays(closedWays(level), level.broken)
+  shutWays(closedWays(level), level.broken, level.extra)
   setFlood(level.dam ? 0 : -1)
   const total = level.crowd.size, order: number[] = []
   // Each takes another way until all have been taken, so that no side stays quiet.
   const opens = level.holes ? pickHoles(total, random) : []
-  walkWays(level.holes ? holeRoutes(total, opens, random) : level.free ? roam(total, random) : layouts[level.map].ways)
+  walkWays(level.holes ? holeRoutes(total, opens, random) : level.free ? roam(total, random) : allWays(level.map).slice(0, layouts[level.map].ways.length + (level.extra ?? 0)))
   togo = measure()
   passes = lead()
   // Without ways each has a route of its own.
@@ -338,7 +346,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     fires: many(6, newFire),
     drops: many(24, newDrop), broth: { full: level.map === 2, left: 0 },
     areas: areas.map(() => ({ hold: 1, hurt: 9 })),
-    pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map((_, way) => shutNow().includes(way) ? 0 : nestHold) : [],
+    pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? nestSpots.slice(0, 3 + (level.extra ?? 0)).map((_, way) => shutNow().includes(way) ? 0 : nestHold) : [],
     traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
     news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, culms: newCulms(level.map), lanterns: newLanterns(level.night), before: { worth: 0 },
   }
@@ -457,9 +465,23 @@ export function pull(g: Guard, index: number): boolean {
   return true
 }
 
+/** Towards the nearest zombie somewhere ahead, so that a thumb need not aim. It follows them until the beam goes off. */
+export function aim(g: Guard, me: Me) {
+  let near = beam.far, yaw = me.yaw
+  for (const foe of g.foes) {
+    if (!foe.on || foe.safe || foe.hp <= 0) continue
+    const x = foe.x - me.x, z = foe.z - me.z, d = Math.hypot(x, z), to = Math.atan2(-x, -z)
+    if (d >= near || Math.abs(Math.atan2(Math.sin(to - me.yaw), Math.cos(to - me.yaw))) > beam.turns) continue
+    near = d
+    yaw = to
+  }
+  me.yaw = yaw
+}
+
 export function swing(g: Guard): boolean {
-  if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < swingRest) return false
+  if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < nextBlow(g.me)) return false
   g.me.swing = 0
+  if (g.me.beams) aim(g, g.me)
   return true
 }
 
@@ -515,7 +537,7 @@ export function kindle(g: Guard): boolean {
 
 export const nestHold = 6
 /** Where the nest of a way lies now: it creeps from one side to the other after every rush. */
-export const nestAt = (g: Guard, i: number): Point => ({ x: layouts[5].nests[i].x + (g.turn % 2 ? 4 : -4), z: layouts[5].nests[i].z })
+export const nestAt = (g: Guard, i: number): Point => ({ x: nestSpots[i].x + (g.turn % 2 ? 4 : -4), z: nestSpots[i].z })
 
 /** Nothing of a fight left lying about, everybody awake and every lamp burning. */
 export function tidy(g: Guard): void {

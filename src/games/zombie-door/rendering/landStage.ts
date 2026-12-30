@@ -6,7 +6,8 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { flagstones, rand, range } from '../../../gateShapes'
 import { boulder, lakeDuck, move } from '../../../itemShapes'
-import { blocksOf, otherX, layouts, type OpenMap } from '../../../otherSide'
+import { moreWays } from '../../../moreWays'
+import { allWays, blocksOf, otherX, layouts, type OpenMap } from '../../../otherSide'
 import type { Thing } from '../../../otherMaps'
 import { ground } from '../../../otherShapes'
 import { floraPieces } from '../../../safariShapes'
@@ -18,7 +19,7 @@ import { grave, lotus, pad, stoneLamp, stupa, mushroom } from '../../cemetery/re
 import { damPieces } from './damStage'
 import { guardThings } from './guardThings'
 import { airs, lastAirs } from './otherAir'
-import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
+import { makeKit, moreGuarded, skyMesh, type Geometry, type Raised } from './stageKit'
 
 type Land = OpenMap
 /** The ground, its patches, the way's stones, and the hills beyond. */
@@ -63,7 +64,7 @@ function standing(land: Land, { kind, half }: Pick<Thing, 'kind' | 'half'>, i: n
 }
 
 export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
-  const { areas, ways, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, guard, light, pool, hides, finish } = kit
+  const { areas, things, water, stones, bed } = layouts[map], look = looks[map], kit = makeKit(scene, geometry, root, areas, `land${map}`, true), { put, guard, light, pool, hides, finish } = kit
 
   // --- the ground, the water on it and the ways across ---
   put(() => ground(look.earth, -70, 70, -125, 45))
@@ -80,7 +81,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   finish(`land${map} ground`)
   yield
   const paths: { mesh: Mesh; ways: number[] }[] = []
-  for (const [w, way] of ways.entries()) {
+  for (const [w, way] of allWays(map).entries()) {
     for (let i = 1; i < way.length - 1; i++) {
       const a = way[i - 1], b = way[i], long = Math.hypot(b.x - a.x, b.z - a.z), mid = (a.z + b.z) / 2
       // The way through the lake is waded, not paved.
@@ -163,7 +164,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   if (map === 10) {
     for (let i = 0; i < 58; i++) {
       const x = -34 + rand(i * 19) * 68, z = -70 + rand(i * 23) * 62
-      if (areas.some(({ lamp }) => Math.hypot(lamp.x - otherX - x, lamp.z - z) < 5)) continue
+      if ([...areas, ...moreWays[map].map(({ area }) => area)].some(({ lamp }) => Math.hypot(lamp.x - otherX - x, lamp.z - z) < 5)) continue
       const long = 4.5 + rand(i * 7) * 4
       put(() => [bar(i % 2 ? '#c6d877' : '#e0cd7c', [[0, 0.13, -long / 2, 0.16], [0.14, 0.15, 0, 0.14], [0, 0.12, long / 2, 0.09]], { sides: 9, smooth: 2 }), ...Array.from({ length: 5 }, (_, k) => pebble(['#7fae4a', '#b8b04a'][k % 2], (k % 2 - 0.5) * 0.9, 0.14, long / 2 - k * 0.4, 0.85, 0.09, 0.3, [0, k * 1.1, 0], 8))], x, 0, z, rand(i * 3) * 6)
       if (i % 12 === 11) yield
@@ -181,11 +182,11 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   }
   finish(`land${map} beyond`)
   yield
-  const guarded = kit.guarded(), burning = kit.lights()
+  const further = moreGuarded(scene, geometry, root, map, map === 4 ? 0.09 : 0.05), guarded = [...kit.guarded(), ...further.guarded], burning = kit.lights()
   yield
   const dam = map === 3 ? yield* damPieces(kit, geometry) : undefined
   const sky = skyMesh(scene, geometry, `land${map} sky`, airs[map].sky)
-  kit.meshes.push(sky)
+  kit.meshes.push(sky, ...further.meshes)
   const air = lastAirs[map]
   if (air) {
     // Just inside the other one, and carried along by it.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { forMany, share } from './forMany'
+import { crews, forMany, share } from './forMany'
 import { armsLength, createGuard, goodSpot, holdField, join, pick, pour, putDown, ring, useField, type Guard, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { parseHouseCommand } from './houseProtocol'
@@ -30,8 +30,17 @@ it('sends a bigger and closer crowd against more people, and the very same level
   expect(forMany({ ...levels[0], crowd: { size: 24, tough: 6 } }, 2).crowd.tough).toBe(8)
   expect(forMany(levels[0], 2).gap).toBeLessThan(levels[0].gap)
 })
-it('from the second level on sends the same crowd against more people, who bring light along', () => {
-  for (const level of levels.slice(1)) expect(forMany(level, 4)).toEqual({ ...level, light: level.light + 3 * share })
+it('from the second level on brings a bigger crowd, more light and a hardness of its own for every number of people', () => {
+  for (const level of levels.slice(1)) for (const people of [2, 3, 4]) {
+    const many = forMany(level, people), [size, before] = [many, level].map(({ crowd }) => Object.values(crowd).reduce((a, b) => a + b, 0)), hard = crews[level.id][people - 2]
+    expect(size, `level ${level.id} for ${people}`).toBeGreaterThanOrEqual(before)
+    expect(many.gap).toBeLessThanOrEqual(level.gap)
+    expect(many.light).toBe(level.light + (people - 1) * share)
+    expect(many.weary).toBeCloseTo(level.weary! * hard)
+    expect(many.crowd.boss).toBe(level.crowd.boss)
+  }
+  // Whoever comes after the fourth finds a level as well.
+  expect(forMany(levels[5], 6).extra).toBe(1)
 })
 it('says all of every map in few bytes, with what several people did there', () => {
   for (const { id, map } of levels) {

@@ -7,7 +7,7 @@ import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
 import { seatColors } from './games/zombie-door/gameplay/houseProtocol'
-import { areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId, type OpenMap } from './otherSide'
+import { allWays, areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, nestSpots, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId, type OpenMap } from './otherSide'
 import { ruins } from './brokenGarden'
 import { holes } from './games/zombie-door/gameplay/holes'
 import { damFoot, floodEnds, mounds, moundWide } from './flood'
@@ -75,28 +75,30 @@ const radarWorldMarkup = { __html: radarWorld }
 const plate = (r: Rect, fill: string) => `<rect x="${r.x0.toFixed(1)}" y="${r.z0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.z1 - r.z0).toFixed(1)}" rx=".4" fill="${fill}"/>`
 const overLine = (way: readonly Point[]) => `<polyline points="${way.map(({ x, z }) => `${x},${z}`).join(' ')}" fill="none" stroke="#7d8784" stroke-width="2.4" stroke-linejoin="round"/>`
 const landSheet = (map: OpenMap, earth: string) => {
-  const { water, ways, things, nests } = layouts[map]
-  return { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, earth) + water.map((r) => plate(r, '#4f97a6')).join('') + ways.map((w) => [lead(w), ...w]).map(overLine).join('')
+  const { water, things, nests } = layouts[map]
+  return { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, earth) + water.map((r) => plate(r, '#4f97a6')).join('') + allWays(map).map((w) => [lead(w), ...w]).map(overLine).join('')
     + things.map(({ x, z, half, kind }) => plate({ x0: x - half - 0.4, x1: x + half + 0.4, z0: z - half - 0.4, z1: z + half + 0.4 }, kind === 'grave' ? '#8a8494' : kind === 'rock' ? '#9a9486' : '#2f5f3a')).join('')
     + nests.map(({ x, z }) => plate({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 }, '#6d3f5f')).join('') }
 }
-const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + layouts[1].ways.map(overLine).join('')
+const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + allWays(1).map(overLine).join('')
   + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') },
-  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e'), 10: landSheet(10, '#6f9450'), 11: landSheet(11, '#46704a') }
+  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + allWays(2).map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e'), 10: landSheet(10, '#6f9450'), 11: landSheet(11, '#46704a') }
 
 const drawnRadar = new Map<string, { __html: string }>()
 /** The first map in ruins. */
 const brokenRadar = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + plate(house.outer, '#8f7d62') + plate(house.rooms[0], '#e3c79a') + hallWalls.map((r) => plate(r, '#7d4a40')).join('') + ruins.map((ruin) => plate(ruinBox(ruin), ruin.kind === 'roof' ? '#7d4a40' : '#a7a294')).join('') }
+/** The three every map has; the further ones are drawn only for the people who hold them. */
+const ownWays = [0, 1, 2]
 /** The ground over there with only those `ways` that a level comes by: they are the only lines on it, in their order. */
-function overMarkup(map: MapId, ways?: readonly number[]) {
+function overMarkup(map: MapId, ways: readonly number[] = ownWays) {
   if (brokenNow()) return brokenRadar
-  if (!ways) return overWorldMarkup[map]
   const shut = shutNow(), key = `${map} ${ways.join()} ${shut.join()}`
   let known = drawnRadar.get(key), way = 0
   if (!known) drawnRadar.set(key, known = { __html: overWorldMarkup[map].__html.replace(/<polyline[^>]*>/g, (line) => ways.includes(way++) ? line : '')
+    + (map === 5 ? nestSpots.filter((_, i) => i > 2 && ways.includes(i)).map(({ x, z }) => plate({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 }, '#6d3f5f')).join('') : '')
     + blocksOf(map).filter((block) => shut.includes(block.way)).map((block) => plate(blockBox(block), block.long === undefined ? '#2f5f3a' : block.kind === 'bed' ? '#7f9a5a' : '#a7a294')).join('') })
   return known
 }

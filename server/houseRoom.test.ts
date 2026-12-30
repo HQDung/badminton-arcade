@@ -2,8 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HouseRoomEngine } from './houseRoom.ts'
 import type { PvpSocket } from './roomCore.ts'
 import { levels } from '../src/games/zombie-door/gameplay/levels.ts'
-import { goodSpot, type Guard } from '../src/games/zombie-door/gameplay/guard.ts'
-import type { HouseCommand, HouseEvent } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
+import { goodSpot, placeOpen, type Guard } from '../src/games/zombie-door/gameplay/guard.ts'
+import { throwsBeam, type HouseCommand, type HouseEvent } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
+import { encodeAppearance, readAppearance } from '../src/characterAppearance.ts'
 
 let engine: HouseRoomEngine
 beforeEach(() => {
@@ -135,6 +136,24 @@ it('gives each only their own friends, of this map or before it', async () => {
   const { round } = b.room()
   await b.say({ type: 'house_do', round, seq: 1, what: 'pick', id: 'chuoi' })
   expect(b.state().people[1][10]).toBe('')
+})
+
+it('gives the beam to whoever came in as Goku, and a place to hold to each of four', async () => {
+  const look = encodeAppearance({ ...readAppearance(null), character: 'goku' }), phones = [phone(1, 5), phone(2), phone(3), phone(4)]
+  await phones[0].create()
+  const { code } = phones[0].last('house_joined')!
+  for (const one of phones.slice(1)) await one.join(code, one === phones[2] ? { look } : {})
+  await phones[0].say({ type: 'house_level', level: 5 })
+  for (const one of phones) await one.say({ type: 'house_ready', ready: true })
+  const { guard } = inside(code)
+  expect(guard.people.map(({ beams }) => beams)).toEqual([false, false, true, false])
+  expect(throwsBeam(phones[0].last('house_laid')!.people[2].look)).toBe(true)
+  expect(guard.areas.filter((_, i) => placeOpen(guard, i))).toHaveLength(4)
+  Object.assign(guard.foes[0], { on: true, hp: 50, armor: 0, x: guard.people[2].x, z: guard.people[2].z - 6, still: 99 })
+  guard.people[2].yaw = 0
+  await phones[2].say({ type: 'house_do', round: phones[2].room().round, seq: 1, what: 'swing' })
+  expect(guard.people[2].swing).toBeLessThan(0.1)
+  expect(phones[0].state().areas).toHaveLength(4)
 })
 
 it('begins the round with the last Start of those who are here', async () => {
