@@ -73,6 +73,8 @@ export const vi: Copy = {
     tour: ['Zombie đi theo các đường này', 'Mất hết trụ là chúng tràn qua cổng'],
     hold: (n: number) => n === 1 ? 'Giữ trụ này. Mất trụ là thua' : `Giữ ${n} trụ này. Mất hết là thua`,
     free: 'Không còn đường: zombie đi khắp nơi',
+    holes: 'Phố thủng hố! Hố sáng lên là zombie sắp chui ra',
+    opening: (n: number) => `Hố sáng mở sau ${n}`,
     broken: 'Tường sập rồi! Giữ ba trụ quanh cổng',
     skip: 'Bỏ qua',
     demo: {
@@ -112,7 +114,7 @@ export const vi: Copy = {
       play: 'Ba bước',
       steps: ['Chọn hộ vệ để giữ cổng', 'Đặt hộ vệ cạnh đường zombie đi', 'Bấm Bắt đầu, hộ vệ tự đánh'],
       signs: 'Dấu hiệu',
-      rings: ['Vòng vàng: chỗ cần giữ', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie chiếm luôn, không lấy lại được. Mất hết trụ là thua', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm'],
+      rings: ['Vòng vàng: chỗ cần giữ', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie chiếm luôn, không lấy lại được. Mất hết trụ là thua', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm', 'Hố có vòng xanh thu dần: sắp chui ra, dời hộ vệ tới đó'],
       buttons: 'Nút bấm',
       does: ['Vung vợt đánh zombie ở gần', 'Nhấc hộ vệ lên để đổi chỗ', 'Cất hộ vệ đi, lấy lại giọt nắng', 'Chọn level'],
     },

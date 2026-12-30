@@ -1,5 +1,6 @@
 // Everything that moves while the house is guarded, made once: a layer of instances for
 // each part of a zombie or a friend, and for what flies, burns and lies about.
+import { holes } from '../gameplay/holes'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import type { Scene } from '@babylonjs/core/scene'
@@ -125,6 +126,10 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   const made: GuardArt = {
     all, need, plants, held: heldPlants, zombies: ((thuong, toc) => ({ thuong, toc, non: thuong, xo: thuong, nhanh: thuong, to: toc, trum: toc }))(zombie('zombie'), zombie('zombie-toc')),
     pad: layer('pad', joined(cemeteryPad('#4c8f52')), mostPads + 1), glowStone: glowing('glow stone', [pebble('#ffffff', 0, 0, 0, 0.36, 0.3, 0.36, undefined, 10)], 8, '#ffd97a'),
+    // A hole in the street: the dark mouth, broken earth and stones round it. The ring draws in as one is about to climb out.
+    hole: layer('hole', joined([spun('#241820', [[1.6, 0], [1.55, 0.07], [1.3, 0.2], [1.15, 0.11], [0, 0.11]], 0, 0, 0, 28),
+      ...Array.from({ length: 9 }, (_, i) => pebble(i % 2 ? '#8a6a4a' : '#6f543c', 1.45 * Math.cos(i / 9 * Math.PI * 2), 0.14, 1.45 * Math.sin(i / 9 * Math.PI * 2), 0.5 + i % 3 * 0.12, 0.3, 0.42, undefined, 9))]), holes.length),
+    'hole lit': ring('hole lit', '#c6ff5a', 2, 0.95),
     nest: layer('nest', joined([pebble('#6d3f5f', 0, 0.35, 0, 2.2, 1.1, 2, undefined, 16), pebble('#59304f', 0.5, 0.85, 0.2, 1, 0.8, 1, undefined, 12), pebble('#c6e06a', -0.3, 0.92, -0.2, 0.55, 0.45, 0.55, undefined, 10)]), 4),
     eyes: glowing('night eyes', [pebble('#ffffff', -0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7), pebble('#ffffff', 0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7)], mostFoes, '#e8ff9a'),
     // Worn over the weed: a leaf hat of the south, or a tin bucket upside down.
