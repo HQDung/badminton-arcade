@@ -4,7 +4,7 @@ import { lead } from './otherMaps'
 // markup built once, all of it written here. No DOM or Babylon.
 import { gateBlocks } from './gateLayout'
 import { onOverSheet, overSheet } from './overMap'
-import { blocksOf, cart, garden, hallWalls, ruinBox, gardenFountain, gardenWalls, hedges, house, houseWalls, layouts, otherGate, otherX, phoThings, porch, shopRows, shops, street, type Area, type MapId } from './otherSide'
+import { blocksOf, cart, garden, hallWalls, ruinBox, gardenFountain, gardenWalls, hedges, house, houseWalls, layouts, otherGate, otherX, phoThings, porch, shopRows, shops, street, type Area, type MapId, type OpenMap } from './otherSide'
 import { arcs, ruins } from './brokenGarden'
 import { damFoot, floodEnds, mounds, moundWide } from './flood'
 import { blockBox } from './shutWays'
@@ -61,14 +61,14 @@ const sheet = (ground: string) => `<defs><radialGradient id="over-atlas-dusk" cx
   + ground
   + `<rect width="${overSheet.w}" height="${overSheet.h}" fill="url(#over-atlas-dusk)"/>`
 // --- The open lands: water, ways and whatever stands in the way. ---
-const land = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9, earth: string, path: string) => (ways: Shown) => {
+const land = (map: OpenMap, earth: string, path: string) => (ways: Shown) => {
   const { water, things, stones, nests } = layouts[map]
-  const stands = { tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36', cactus: '#4f8a52', palm: '#3f7a4a' } as const
+  const stands = { tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36', cactus: '#4f8a52', palm: '#3f7a4a', bamboo: '#8fae4a', culm: '#c3d96a', giant: '#2c662f' } as const
   return sheet(`<rect x="-2000" y="-2000" width="5000" height="5000" fill="${earth}"/>` + water.map((r) => plate(r, fill('#5fb0c0'), 40)).join('')
     + only(layouts[map].ways, ways).map((w) => [lead(w), ...w]).map((way) => line(way, path, 30)).join('') + things.map(({ x, z, half, kind }) => at({ x, z }, `<circle r="${n((half + 0.35) * metre)}" fill="${stands[kind]}"/>`)).join('')
     + stones.map((stone) => at(stone, '<circle r="8" fill="#ffd97a"/>')).join('') + nests.filter((_, i) => !ways || !ways.length || ways.includes(i)).map((nest) => at(nest, '<circle r="28" fill="#6d3f5f"/><circle r="9" fill="#c6e06a"/>')).join('') + arch)
 }
-const drawings: Record<MapId, (ways: Shown) => string> = { 0: land(0, '#6b9a62', '#cdbf9c'), 1: (ways) => sheet(outside + lawn + trodden(ways) + wall + green + fountain + arch + rooms), 2: (ways) => sheet(pho(ways)), 3: land(3, '#6fa05a', '#d6c49c'), 4: land(4, '#454f5c', '#77728a'), 5: land(5, '#c9a05c', '#a87f48'), 6: land(6, '#86b34e', '#d9c58e'), 7: land(7, '#b98d6a', '#a89a92'), 8: land(8, '#7f9a72', '#a9774c'), 9: land(9, '#e3bd74', '#c9985a') }
+const drawings: Record<MapId, (ways: Shown) => string> = { 0: land(0, '#6b9a62', '#cdbf9c'), 1: (ways) => sheet(outside + lawn + trodden(ways) + wall + green + fountain + arch + rooms), 2: (ways) => sheet(pho(ways)), 3: land(3, '#6fa05a', '#d6c49c'), 4: land(4, '#454f5c', '#77728a'), 5: land(5, '#c9a05c', '#a87f48'), 6: land(6, '#86b34e', '#d9c58e'), 7: land(7, '#b98d6a', '#a89a92'), 8: land(8, '#7f9a72', '#a9774c'), 9: land(9, '#e3bd74', '#c9985a'), 10: land(10, '#a9b368', '#cdb98a'), 11: land(11, '#527f52', '#a98a62') }
 const drawn = new Map<string, string>()
 const ruinHex = { chunk: '#c9c2ac', stub: '#d9d3c4', heap: '#8f887c', trunk: '#4b423f', roof: '#7d4a40' } as const
 /** The first map in ruins: no wall, no lane and no wing left, and the arcs round the gate. */
@@ -78,7 +78,7 @@ const brokenSheet = () => {
   return sheet(outside + plate({ x0: otherX - 200, x1: otherX + 200, z0: street.z1, z1: 40 }, fill('#4f7358')) + arc + fountain + wings.map((r) => plate(r, fill('#a58c69'), 0, 3)).join('') + plate(porch, fill('#cfc8ba'), 3) + plate(hall, fill('#e6cfa4'), 0, 3)
     + hallWalls.map((r) => plate(r, fill('#8a5448'), 1, 1)).join('') + ruins.map((ruin) => plate(ruinBox(ruin), fill(ruinHex[ruin.kind]), ruin.kind === 'heap' ? 10 : 3, 2)).join('') + arch)
 }
-const blockHex = { wall: '#d9d3c4', doors: '#5b4436', bed: '#c77f8f', fence: '#b39550', tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', cactus: '#4f8a52', palm: '#3f7a4a', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36' } as const
+const blockHex = { wall: '#d9d3c4', doors: '#5b4436', bed: '#c77f8f', fence: '#b39550', tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', cactus: '#4f8a52', palm: '#3f7a4a', bamboo: '#8fae4a', culm: '#c3d96a', giant: '#2c662f', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36' } as const
 /** What shuts the ways a level does not come by. */
 const shutBy = (map: MapId, shut: readonly number[]) => blocksOf(map).filter(({ way }) => shut.includes(way)).map((block) => block.long === undefined ? at(block, `<circle r="${n((block.half + 0.35) * metre)}" fill="${blockHex[block.kind]}"/>`) : plate(blockBox(block), fill(blockHex[block.kind]), 3, 2)).join('')
 /** The water of the burst dam so far, the line it comes to next, and the mounds that stay dry. */

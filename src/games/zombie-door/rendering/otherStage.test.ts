@@ -55,8 +55,9 @@ it('stays few in number, all of it over there', () => {
   stage.setEnabled(false)
   // Each of the six places has lights, pools and its own thing to guard, so that it can go dark.
   // The house is cut into the hall and what falls in the last level; its ruins, fires, arcs and the three places held
-  // there wait switched off. The holes of the pho street and the ring round the one about to open are two layers more.
-  expect(own().length).toBeLessThan(141)
+  // there wait switched off. The holes of the pho street and the ring round the one about to open are two layers more, and the
+  // bamboo, its ring and the ground it covers, a lantern and its light are six: all switched off where there is none.
+  expect(own().length).toBeLessThan(147)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)

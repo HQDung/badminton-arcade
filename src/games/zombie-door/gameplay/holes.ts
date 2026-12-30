@@ -1,4 +1,4 @@
-// The pho street full of holes (level 8): there are no ways, zombies climb out of the ground in packs.
+// The pho street full of holes (level 6): there are no ways, zombies climb out of the ground in packs.
 // The hole the next pack comes out of lights up and counts down, so that there is time to move a friend there.
 import { areas, layouts, mapNow, otherRoute, otherX } from '../../../otherSide'
 import type { Point } from '../../../walkmap'

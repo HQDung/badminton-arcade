@@ -1,4 +1,4 @@
-export { doorStorageKey, readDoor, unlocked, writeDoor, type DoorSave } from './save/doorSave'
+export { doorStorageKey, readDoor, renumber, unlocked, writeDoor, type DoorSave } from './save/doorSave'
 export { levels } from './gameplay/levels'
 export { makeHouseStore, type HouseStore } from './app/houseStore'
 export { houseButton } from './ui/houseKey'

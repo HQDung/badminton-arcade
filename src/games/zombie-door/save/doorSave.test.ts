@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentLevel, postsOn, standOn, finishLevel, readDoor, unlocked, writeDoor } from './doorSave'
+import { currentLevel, postsOn, standOn, finishLevel, readDoor, renumber, unlocked, writeDoor } from './doorSave'
 
 const none = { stars: [], posts: [] }
 
@@ -49,5 +49,22 @@ describe('what the door remembers', () => {
     expect([postsOn(posts, 1), postsOn(posts, 2)]).toEqual([[a], [b]])
     expect(postsOn(standOn(posts, 2, []), 1)).toEqual([a])
     expect(readDoor(writeDoor({ stars: [1], posts }))).toEqual({ stars: [1], posts })
+  })
+  it('counts an older save anew, where maps two to five had four or five levels', () => {
+    const now = (stars: number[], bites: unknown[] = []) => renumber(JSON.stringify({ stars, posts: [] }), JSON.stringify(bites))!
+    const held = (count: number) => readDoor(now(Array(count).fill(2)).door).stars.length
+    // The last level of every map stays the last one of it, so that no map or guardian is shut again.
+    expect([0, 3, 4, 5, 6, 7, 8, 12, 16, 20, 23, 26, 29, 32].map(held)).toEqual([0, 3, 4, 4, 5, 5, 6, 9, 12, 15, 18, 21, 24, 27])
+    // The stars go along with their level: 5 and 7 are gone.
+    expect(readDoor(now([1, 1, 1, 1, 3, 2, 3, 1]).door).stars).toEqual([1, 1, 1, 1, 2, 1])
+    // Whoever was bitten waits for the level that took the place of the lost one.
+    expect(JSON.parse(now([1], [{ level: 1, who: ['a'] }, { level: 7, who: ['b'] }, { level: 8, who: ['c'] }, { level: 32, who: ['d'] }]).bites).map((bite: { level: number }) => bite.level)).toEqual([1, 6, 6, 27])
+  })
+  it('counts nothing twice, and leaves a door alone that is new or damaged', () => {
+    const { door, bites } = renumber(JSON.stringify({ stars: Array(12).fill(3), posts: [{ id: 'ot', x: 400, z: -26, yaw: 1 }] }), null)!
+    expect(renumber(door, bites)).toBeNull()
+    expect(readDoor(door).posts).toHaveLength(1)
+    expect(renumber(writeDoor({ stars: Array(12).fill(3), posts: [] }), null)).toBeNull()
+    for (const raw of [null, undefined, '', '{', '7']) expect(renumber(raw, null)).toBeNull()
   })
 })

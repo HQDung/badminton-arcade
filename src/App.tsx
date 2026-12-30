@@ -61,7 +61,7 @@ import { PhoService } from './PhoService'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
-import { currentLevel, doorStorageKey, finishLevel, houseButton, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
+import { currentLevel, doorStorageKey, finishLevel, houseButton, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, renumber, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
 import { type FriendId, type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant , parkPlantIds, plantFriend, plantStep } from './friends'
 import { friendSpot } from './friendPlaces'
 import ParkGuide from './ParkGuide'
@@ -527,6 +527,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [housePanel, setHousePanel] = useState<HousePanel>(null)
   const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
   const raidRef = useRef<'film' | 'guide' | 'trial film' | 'trial' | null>(null)
+  // Levels were numbered otherwise before every map had three: what an older visit left is counted anew, once.
+  useState(() => {
+    const anew = renumber(readSetting(doorStorageKey), readSetting(biteStorageKey))
+    if (!anew) return
+    saveSetting(doorStorageKey, anew.door)
+    saveSetting(biteStorageKey, anew.bites)
+  })
   const [bites, setBites] = useState(() => readBites(readSetting(biteStorageKey), cityFolk))
   const bitesRef = useRef(bites)
   const [raid, setRaid] = useState<'film' | 'guide' | 'trial film' | 'trial' | null>(null)

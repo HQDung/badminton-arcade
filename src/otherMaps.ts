@@ -12,7 +12,7 @@ const home = [[0, -7], [0, -2.6], [0, -0.2]] as const
 const way = (points: readonly (readonly [number, number])[]) => [...points, ...home].map(at)
 const gate = () => gateBlocks({ x: X, z: 0 }, -1)
 
-export type Land = 'tree' | 'rock' | 'grave' | 'post' | 'mill' | 'hut' | 'boat' | 'cactus' | 'palm'
+export type Land = 'tree' | 'rock' | 'grave' | 'post' | 'mill' | 'hut' | 'boat' | 'cactus' | 'palm' | 'bamboo' | 'culm' | 'giant'
 /** Something that stands in the way. */
 export type Thing = Point & { kind: Land; half: number }
 const stand = (kind: Land, half: number, spots: readonly (readonly [number, number])[]): Thing[] => spots.map(([dx, z]) => ({ kind, half, x: X + dx, z }))
@@ -21,6 +21,19 @@ export type LaterLayout = {
   stand: Rect; bed: Point; things: readonly Thing[]
   /** Water one wades through, stone lanterns that may be lit, and where zombie nests lie. */
   water: readonly Rect[]; stones: readonly Point[]; nests: readonly Point[]
+  /** Tall bamboo that can be brought down, each with the way it stands at and the direction it falls in, right across that way. */
+  culms: readonly Culm[]
+  /** The turn of each way that a great tree reaches over, for zombies to climb down there; none where there are no such trees. */
+  perches: readonly number[]
+}
+export type Culm = Point & { way: number; dx: number; dz: number }
+/** Metres from a tall bamboo to the middle of its way, and how far it reaches as it lies. */
+const culmOff = 3.1
+export const culmLong = 6.8
+/** Beside the leg that leads to turn `leg` of a way, `t` along it; `side` 1 or -1. */
+function culmAt(way: readonly Point[], w: number, leg: number, t: number, side: number): Culm {
+  const a = way[leg - 1], b = way[leg], long = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.z - a.z) / long * side, dz = -(b.x - a.x) / long * side
+  return { way: w, x: a.x + (b.x - a.x) * t - dx * culmOff, z: a.z + (b.z - a.z) * t - dz * culmOff, dx, dz }
 }
 /** Where a way comes from: straight on backwards from its far end to the edge of the ground, so that it never stops at nothing. */
 export function lead([a, b]: readonly Point[]): Point {
@@ -29,13 +42,15 @@ export function lead([a, b]: readonly Point[]): Point {
   return { x: a.x + dx * far, z: a.z + dz * far }
 }
 
-function layout(parts: { ways: (readonly (readonly [number, number])[])[]; lamps: (readonly ['left' | 'right' | 'hall', readonly [number, number], readonly [number, number, number, number]])[]; things: Thing[]; water?: Rect[]; stones?: (readonly [number, number])[]; nests?: (readonly [number, number])[] }): LaterLayout {
-  const stones = (parts.stones ?? []).map(at)
+function layout(parts: { ways: (readonly (readonly [number, number])[])[]; lamps: (readonly ['left' | 'right' | 'hall', readonly [number, number], readonly [number, number, number, number]])[]; things: Thing[]; water?: Rect[]; stones?: (readonly [number, number])[]; nests?: (readonly [number, number])[]; culms?: (readonly [way: number, leg: number, t: number, side: number])[]; perches?: readonly number[] }): LaterLayout {
+  const stones = (parts.stones ?? []).map(at), ways = parts.ways.map(way), culms = (parts.culms ?? []).map(([w, leg, t, side]) => culmAt(ways[w], w, leg, t, side)), perches = parts.perches ?? []
+  // Each great tree stands beside its way, on the outer side, with a branch over it.
+  const things = [...parts.things, ...culms.map(({ x, z }): Thing => ({ kind: 'culm', half: 0.45, x, z })), ...perches.map((leg, w): Thing => ({ kind: 'giant', half: 0.9, x: ways[w][leg].x + (ways[w][leg].x < X - 6 ? -3 : 3), z: ways[w][leg].z }))]
   return {
-    ways: parts.ways.map(way),
+    ways,
     areas: parts.lamps.map(([id, lamp, [x0, x1, z0, z1]]) => ({ id, lamp: at(lamp), land: [span(x0, x1, z0, z1)] })),
-    solids: [...gate(), ...stones.map(({ x, z }) => around(x - X, z, 0.35)), ...parts.things.map(({ x, z, half }) => around(x - X, z, half))],
-    stand: span(-34, 34, -61.5, -1.6), bed: at([9, -5]), things: parts.things, water: parts.water ?? [], stones, nests: (parts.nests ?? []).map(at),
+    solids: [...gate(), ...stones.map(({ x, z }) => around(x - X, z, 0.35)), ...things.map(({ x, z, half }) => around(x - X, z, half))],
+    stand: span(-34, 34, -61.5, -1.6), bed: at([9, -5]), things, water: parts.water ?? [], stones, nests: (parts.nests ?? []).map(at), culms, perches,
   }
 }
 const both = (spots: readonly (readonly [number, number])[]) => spots.flatMap(([dx, z]) => [[-dx, z], [dx, z]] as const)
@@ -145,6 +160,39 @@ const desert = layout({
   water: [span(4, 14, -51, -41)],
 })
 
+/** The bamboo forest: three trails through the groves, and tall bamboo beside each that comes down across it. */
+const bamboo = layout({
+  ways: [
+    [[-30, -75], [-29, -58], [-20, -46], [-27, -30], [-16, -16], [-7, -10], [0, -9]],
+    [[3, -75], [3, -60], [-5, -46], [5, -31], [0, -18]],
+    [[30, -75], [28, -60], [19, -47], [26, -31], [15, -16], [7, -10], [0, -9]],
+  ],
+  lamps: [['left', [-24, -36.9], [-38, -12, -78, -6]], ['right', [23, -37.9], [11.5, 38, -78, -6]], ['hall', [1.1, -36.9], [-12, 11.5, -78, -6]]],
+  culms: [[0, 1, 0.7, 1], [0, 2, 0.65, -1], [0, 4, 0.45, 1], [1, 1, 0.5, 1], [1, 2, 0.55, -1], [1, 4, 0.4, 1], [2, 1, 0.65, -1], [2, 2, 0.65, 1], [2, 4, 0.45, -1]],
+  things: [
+    ...stand('bamboo', 0.6, [[-35, -66], [-35, -46], [-35, -24], [-22, -66], [-13, -62], [-12, -36], [-12, -28], [-34, -10], [-22, -7], [-10, -54], [12, -58], [12, -38], [12, -28], [20, -66], [35, -68], [35, -48], [35, -22], [33, -9], [22, -7], [10, -68], [-7, -70], [-18, -63], [14, -33], [29, -34], [-16, -49], [10, -63], [-6, -57], [-6, -38], [-2, -63], [33, -15], [20, -58], [-8, -49], [31, -27], [34, -56], [-30, -23], [37, -29], [4, -50], [36, -62]]),
+    ...stand('rock', 0.8, [[-17, -32], [31, -40], [-32, -36], [12, -49]]),
+  ],
+})
+
+/** The old jungle: trails from both sides and through the middle, each under a great tree that zombies climb down. */
+const jungle = layout({
+  ways: [
+    [[-34, -62], [-28, -55], [-22, -44], [-28, -28], [-15, -15], [0, -9]],
+    [[-4, -75], [-4, -62], [4, -49], [-3, -33], [0, -18]],
+    [[34, -60], [27, -54], [21, -43], [27, -27], [14, -15], [0, -9]],
+  ],
+  lamps: [['left', [-26.5, -32], [-38, -12, -78, -6]], ['right', [25.5, -31], [12, 38, -78, -6]], ['hall', [-2.1, -35], [-12, 12, -78, -6]]],
+  perches: [2, 2, 2],
+  things: [
+    ...stand('giant', 0.9, [[-14, -68], [15, -68], [-14, -24], [13, -23], [-35, -44], [35, -42], [-34, -10], [33, -10]]),
+    ...stand('tree', 0.45, [[-12, -56], [13, -57], [-13, -40], [12, -37], [-20, -6], [21, -6], [-24, -70], [26, -70]]),
+    ...stand('rock', 0.8, [[-17, -34], [16, -33], [-34, -26], [34, -27], [10, -64]]),
+  ],
+})
+/** Three lanterns one can carry about, where they stand as a level in the dark begins. */
+export const lanternSpots: readonly Point[] = ([[-5.5, -12.5], [5.5, -12.5], [0, -21]] as const).map(at)
+
 /** Where the lesson is played: open grass with nothing on it but one straight way, one place to hold and the gate. */
 const practice = layout({
   ways: [[[0, -75], [0, -60], [0, -46], [0, -32], [0, -26], [0, -20]]],
@@ -152,4 +200,4 @@ const practice = layout({
   things: [],
 })
 
-export const laterMaps = { 0: practice, 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market, 9: desert } as const
+export const laterMaps = { 0: practice, 3: park, 4: grave, 5: savanna, 6: meadow, 7: school, 8: market, 9: desert, 10: bamboo, 11: jungle } as const

@@ -1,5 +1,7 @@
 // What the one button does where the walker stands. Asked every frame.
 import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide'
+import { culmNear } from '../gameplay/culms'
+import { lanternNear } from '../gameplay/jungle'
 import { placesLeft, rushesBegun, padCost, stoneNear, storming, type Guard } from '../gameplay/guard'
 
 const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
@@ -65,19 +67,22 @@ export function stamp(g: Guard, act: number, room: boolean) {
   const phase = g.phase === 'calm' ? 0 : g.phase === 'wave' ? 1 : g.phase === 'won' ? 2 : 3
   let lit = 0
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) lit++
-  return (lit + g.pads.length) * 1e-6 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 8 * (g.me.power + 4 * (placesLeft(g) + 4 * (rushesBegun(g) + g.turn * 8 + 64 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
+  return (lit + g.pads.length) * 1e-6 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 16 * (g.me.power + 4 * (placesLeft(g) + 4 * (rushesBegun(g) + g.turn * 8 + 64 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
-/** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle. */
+/** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle, fell, take a lantern, set it down. */
 export function actAt(g: Guard, book: boolean) {
   if (g.carrying) return 1
+  if (g.bearing >= 0) return 10
   if (g.phase === 'wave' && g.broth.full && byTheCart(g.me.x, g.me.z)) return 5
+  if (g.phase === 'wave' && culmNear(g) >= 0) return 8
   const playing = g.phase === 'calm' || g.phase === 'wave'
   if (playing && g.lit.length && stoneNear(g) >= 0) return 7
+  if (playing && lanternNear(g) >= 0) return 9
   // Facing water with light to spare: a lily pad.
   if (playing && g.light >= padCost && nearestPost(g) < 0 && inWater(g.me.x - Math.sin(g.me.yaw) * 1.6, g.me.z - Math.cos(g.me.yaw) * 1.6) && !padAhead(g)) return 6
-  // Where the water rises one may carry friends off in the fight too, but never instead of a blow at a zombie close by.
-  if (g.phase === 'wave' && g.level.dam) return nearestPost(g) >= 0 && !foeClose(g) ? 2 : 0
+  // Where water rises or bamboo comes down one may carry friends off in the fight too, but never instead of a blow at a zombie close by.
+  if (g.phase === 'wave' && (g.level.dam || g.level.windy)) return nearestPost(g) >= 0 && !foeClose(g) ? 2 : 0
   if (g.phase !== 'calm') return 0
   if (mapNow() !== 1) return nearestPost(g) >= 0 ? 2 : 0
   if (near(g, levelTable.x, levelTable.z, 1.5)) return 3

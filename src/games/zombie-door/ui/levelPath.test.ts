@@ -5,14 +5,17 @@ import { levels } from '../gameplay/levels'
 import { along, bands, high, levelMaps, mapOf, openMaps, spots, walkOn, wide } from './levelPath'
 
 it('has the levels of every chặng on one map each, the first at the bottom', () => {
-  expect(levelMaps.slice(0, -1).map((map) => map.levels.at(-1))).toEqual(chapterEnds.slice(0, 8))
-  expect(levelMaps.flatMap((map) => map.levels)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1))
-  for (let level = 2; level <= 32; level++) expect(spots[level][1]).toBeLessThan(spots[level - 1][1])
-  expect([mapOf(3), mapOf(4), mapOf(32)]).toEqual([0, 1, 8])
+  expect(levelMaps.slice(0, -1).map((map) => map.levels.at(-1))).toEqual(chapterEnds.slice(0, 10))
+  expect(levelMaps.flatMap((map) => map.levels)).toEqual(Array.from({ length: levels.length }, (_, i) => i + 1))
+  for (let level = 2; level <= levels.length; level++) expect(spots[level][1]).toBeLessThan(spots[level - 1][1])
+  expect([mapOf(3), mapOf(4), mapOf(33)]).toEqual([0, 1, 10])
+  // Three levels on every map (owner, 2026-12-30), the same in the game and on the picture.
+  for (const [k, map] of levelMaps.entries()) expect(levels.filter((level) => level.map === k + 1).map(({ id }) => id)).toEqual(map.levels)
+  for (const map of levelMaps) expect(map.levels).toHaveLength(3)
 })
 
 it('keeps every level inside the picture and inside its own map, a thumb apart', () => {
-  for (let level = 1; level <= 32; level++) {
+  for (let level = 1; level <= levels.length; level++) {
     const [x, y] = spots[level], [top, foot] = bands[mapOf(level)]
     expect(x).toBeGreaterThan(60); expect(x).toBeLessThan(wide - 60)
     expect(y).toBeGreaterThan(top + 40); expect(y).toBeLessThan(foot - 40)
@@ -23,7 +26,7 @@ it('keeps every level inside the picture and inside its own map, a thumb apart',
 })
 
 it('the way runs from one level to the next', () => {
-  for (let level = 1; level < 32; level++) {
+  for (let level = 1; level < levels.length; level++) {
     expect(along(level, 0)).toEqual([...spots[level]])
     expect(along(level, 1)).toEqual([...spots[level + 1]])
   }
@@ -39,8 +42,8 @@ it('puts friends on the map of the chặng that brings them', () => {
 it('opens a map with its first level, once that level is built', () => {
   expect(openMaps([], 20)).toBe(1)
   expect(openMaps([3, 3, 3], 3)).toBe(1)
-  expect(openMaps([3, 3, 3], 8)).toBe(2)
-  expect(openMaps([3, 3, 3, 1, 1, 1, 1, 1], 20)).toBe(3)
+  expect(openMaps([3, 3, 3], 6)).toBe(2)
+  expect(openMaps([3, 3, 3, 1, 1, 1], 20)).toBe(3)
 })
 
 it('walks on only from a level held for the first time, and only to one that is built', () => {

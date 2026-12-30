@@ -133,7 +133,9 @@ export let ways: readonly (readonly Point[])[] = lanes.map((x) => way([
 
 // --- Map 2, the pho street: two alleys that meet before the gate, and a side alley that comes in below them ---
 /** 0 is the empty one of the lesson, which no level uses. */
-export type MapId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+export type MapId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11
+/** The open lands: everything but the house and the pho street. */
+export type OpenMap = Exclude<MapId, 1 | 2>
 /** Shop houses `deep` metres deep, standing free with lanes between them: which way each row faces, along what line, and from where to where.
  *  As round the house, a street runs right across the bottom and nothing shuts the sides. */
 export const shopRows: readonly { faces: 'east' | 'west' | 'north' | 'south'; at: number; from: number; to: number; deep: number }[] = [

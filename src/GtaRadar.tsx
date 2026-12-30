@@ -6,7 +6,7 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
-import { areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId } from './otherSide'
+import { areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId, type OpenMap } from './otherSide'
 import { ruins } from './brokenGarden'
 import { holes } from './games/zombie-door/gameplay/holes'
 import { damFoot, floodEnds, mounds, moundWide } from './flood'
@@ -73,7 +73,7 @@ const radarWorldMarkup = { __html: radarWorld }
 // The other side of the old gate: the garden, the street, the house and its walls.
 const plate = (r: Rect, fill: string) => `<rect x="${r.x0.toFixed(1)}" y="${r.z0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.z1 - r.z0).toFixed(1)}" rx=".4" fill="${fill}"/>`
 const overLine = (way: readonly Point[]) => `<polyline points="${way.map(({ x, z }) => `${x},${z}`).join(' ')}" fill="none" stroke="#7d8784" stroke-width="2.4" stroke-linejoin="round"/>`
-const landSheet = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9, earth: string) => {
+const landSheet = (map: OpenMap, earth: string) => {
   const { water, ways, things, nests } = layouts[map]
   return { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, earth) + water.map((r) => plate(r, '#4f97a6')).join('') + ways.map((w) => [lead(w), ...w]).map(overLine).join('')
     + things.map(({ x, z, half, kind }) => plate({ x0: x - half - 0.4, x1: x + half + 0.4, z0: z - half - 0.4, z1: z + half + 0.4 }, kind === 'grave' ? '#8a8494' : kind === 'rock' ? '#9a9486' : '#2f5f3a')).join('')
@@ -83,7 +83,7 @@ const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: o
   + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') },
-  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e') }
+  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e'), 10: landSheet(10, '#6f9450'), 11: landSheet(11, '#46704a') }
 
 const drawnRadar = new Map<string, { __html: string }>()
 /** The first map in ruins. */
@@ -100,7 +100,7 @@ function overMarkup(map: MapId, ways?: readonly number[]) {
   return known
 }
 
-const radarGround = { 0: '#5c8a56', 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a' }
+const radarGround = { 0: '#5c8a56', 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a', 10: '#7d8a48', 11: '#3c6040' }
 
 /** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
 function PlacesToHold({ dark, places, size }: { dark: readonly number[] | undefined; places: readonly number[] | undefined; size: number }) {
