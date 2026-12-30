@@ -303,7 +303,7 @@ it('the tour can be skipped, a loss cannot', () => {
   expect(last().look).toBe(2)
 })
 
-it('on every map the tour is one shot from above: the ways, then every place from left to right, then the gate', () => {
+it('on every map the tour is one shot from above: the ways, then every place, then the gate', () => {
   for (const level of levels.filter(({ map }, i) => levels.findIndex((one) => one.map === map) === i)) {
     const { house, stand } = setUp(level), { look } = house, seen: number[] = []
     house.welcome()
@@ -328,7 +328,6 @@ it('on every map the tour is one shot from above: the ways, then every place fro
     // Only the places this level holds.
     const held = areas.filter((_, i) => placeOpen(house.guard!, i))
     expect(seen, `map ${level.map}`).toHaveLength(held.length)
-    expect(seen.map((i) => areas[i].lamp.x)).toEqual(held.map(({ lamp }) => lamp.x).sort((a, b) => a - b))
     expect(house.guard!.foes.some(({ on }) => on)).toBe(false)
   }
   useMap(1)
@@ -566,4 +565,22 @@ it('has every level laid out still to be toured, but not the one that was left w
   // And the same level again, chosen or after a loss.
   house.start(levels[1], mates, [], 1)
   expect(last().toured).toBe(false)
+})
+
+it('flies past the places row by row towards the gate, each row from left to right', () => {
+  for (const level of levels.filter(({ free }) => !free).concat(levels.filter(({ broken }) => broken))) {
+    const { house, stand } = setUp(level), seen: number[] = []
+    house.welcome()
+    for (let t = 0; t < tourLong(); t += 0.1) {
+      stand(otherX, -5, 0, 0.1)
+      if (house.look.place >= 0 && seen.at(-1) !== house.look.place) seen.push(house.look.place)
+    }
+    const at = seen.map((i) => areas[i].lamp)
+    expect(seen.length).toBeGreaterThan(0)
+    for (let i = 1; i < at.length; i++) {
+      // Either farther down towards the gate, or to the right in the same row.
+      const lower = at[i].z - at[i - 1].z > 3, rightward = Math.abs(at[i].z - at[i - 1].z) <= 3 && at[i].x > at[i - 1].x
+      expect([level.id, lower || rightward]).toEqual([level.id, true])
+    }
+  }
 })

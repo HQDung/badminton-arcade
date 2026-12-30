@@ -10,7 +10,7 @@ import { placeOpen, type Guard } from '../gameplay/guard'
 export type Look = { on: 0 | 1 | 2 | 3 | 4; beat: 0 | 1 | 2 | 3; t: number; share: number; cut: boolean; eyeX: number; eyeY: number; eyeZ: number; atX: number; atY: number; atZ: number; drawn: number; place: number }
 
 /** The tour is one shot, like a film: up from behind the walker, across the whole map, down past each place to
- *  hold from left to right, round to the gate and home behind the walker. The eye never stops on the way. */
+ *  hold, the farthest from the gate first and left to right in a row, round to the gate and home behind the walker. The eye never stops on the way. */
 const rise = 2.2, home = 2
 const most = 3
 /** How many of them this level holds: only those are flown past. */
@@ -18,8 +18,10 @@ let places = most
 /** What the flight goes through: twice the view over the map (it glides between them), each place, and twice the gate. */
 const mostStops = most + 4
 let stops = mostStops
-/** The second each of them is reached. */
-const timeAt = new Float64Array([0, 5.8, 8.8, 11.2, 13.6, 16, 18.4])
+/** The second each of them is reached, when no two places lie wide apart; `timeAt` is for the tour that is on. */
+const soonest = new Float64Array([0, 5.8, 8.8, 11.2, 13.6, 16, 18.4]), timeAt = Float64Array.from(soonest)
+/** From one place to the next farther than this, in metres, takes longer, at `wideSpeed` for what is beyond. */
+const wide = 46, wideSpeed = 16
 /** Seconds the tour takes that is on, or was last. */
 export const tourLong = () => timeAt[stops - 1]
 /** Over the lost level: to the gate, and after the zombie into the arch. The last picture stays until the film. */
@@ -42,8 +44,10 @@ const part = (t: number, from: number, long: number) => smooth(Math.max(0, Math.
 
 // The flight, laid out as a tour starts: six numbers for each stop, where the eye is and what it looks at.
 const track = new Float64Array(mostStops * 6), flown = new Float64Array(6)
-/** The places from left to right, as they are flown past. */
+/** The places as they are flown past: row by row down the map towards the gate, each row from left to right. */
 const order = new Uint8Array(most)
+/** Places no farther apart than this, in metres towards the gate, are in one row. */
+const rowDeep = 3
 
 function aim(l: Look, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY: number, atZ: number) {
   l.eyeX = eyeX
@@ -58,11 +62,18 @@ function sortPlaces(g: Guard) {
   places = 0
   for (let i = 0; i < areas.length; i++) if (placeOpen(g, i)) order[places++] = i
   stops = places + 4
-  for (let i = 1; i < places; i++) for (let k = i; k > 0 && areas[order[k]].lamp.x < areas[order[k - 1]].lamp.x; k--) {
-    const last = order[k]
-    order[k] = order[k - 1]
-    order[k - 1] = last
+  for (let i = 1; i < places; i++) for (let k = i; k > 0 && areas[order[k]].lamp.z < areas[order[k - 1]].lamp.z; k--) swap(k)
+  for (let from = 0, to = 1; from < places; from = to++) {
+    while (to < places && areas[order[to]].lamp.z - areas[order[from]].lamp.z <= rowDeep) to++
+    for (let i = from + 1; i < to; i++) for (let k = i; k > from && areas[order[k]].lamp.x < areas[order[k - 1]].lamp.x; k--) swap(k)
   }
+}
+
+/** Changes a place with the one before it. */
+function swap(k: number) {
+  const last = order[k]
+  order[k] = order[k - 1]
+  order[k - 1] = last
 }
 
 function put(k: number, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY: number, atZ: number) {
@@ -88,6 +99,11 @@ function layFlight(g: Guard) {
   }
   put(places + 2, x, 15, z + 7.5, x, 1.6, z - 1)
   put(places + 3, x, 14, z + 6, x, 1.6, z - 1)
+  let late = 0
+  for (let k = 1; k < stops; k++) {
+    if (k > 2 && k < places + 2) late += Math.max(0, Math.hypot(track[k * 6 + 3] - track[k * 6 - 3], track[k * 6 + 5] - track[k * 6 - 1]) - wide) / wideSpeed
+    timeAt[k] = soonest[k] + late
+  }
 }
 
 /** How fast number `c` changes at stop `k`, per second. Heights settle where they level off, so that the eye never dips below a stop. */
