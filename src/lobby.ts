@@ -1838,7 +1838,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     // Nor does the player stand in the way of a tour or of the crowd; they are back as the view comes home.
-    const unseen = filming || raceActive || ((house.look.on === 1 || house.look.on === 3) && house.look.share === 1)
+    const unseen = filming || raceActive || ((house.look.on >= 1 && house.look.on <= 3) && house.look.share === 1)
     if (player.isEnabled(false) === unseen) player.setEnabled(!unseen)
     if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
@@ -2002,6 +2002,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (stepClubAvatars(club, frameDt, now)) dirty = true
     if (crew.length && overThere && house.guard) {
       stepCrew(crew, house.guard)
+      // The film at the gate belongs to the zombies alone.
+      if (house.look.on === 2) for (const { root } of crew) root.setEnabled(false)
       if (stepClubAvatars(crew, frameDt, now)) dirty = true
     }
     if (phoCelebrationMs !== undefined) {

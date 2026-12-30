@@ -17,7 +17,6 @@ import type { Piece } from '../../../peopleShapes'
 import { placed } from '../../../roundShapes'
 import { hipRoof } from '../../../sceneryShapes'
 import { adoptThings, refreshThings } from '../../../seeThrough'
-import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { fires } from '../../../brokenGarden'
 import { flame, gateArcs, ruinPieces } from './ruinPieces'
@@ -161,7 +160,7 @@ export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNo
   // The lantern of each place, that is put out when it is lost.
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[1], x, lamp.z, Math.abs(x) < wide && lamp.z > outer.z0 ? 0.095 : 0.05)
+    guard(x, lamp.z, Math.abs(x) < wide && lamp.z > outer.z0 ? 0.095 : 0.05)
   }
   // Light falls out of the windows and the doors.
   for (const [x, z] of [[-10, -31.4], [10, -31.4], [-16.6, -26], [16.6, -26], [-16.6, -18], [16.6, -18], [-10, -12.6], [10, -12.6], [0, -12.4]]) pool(x, z, 6.4)
@@ -251,7 +250,7 @@ export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNo
   const further = moreGuarded(scene, geometry, root, 1, 0.05), furtherRuin = moreGuarded(scene, geometry, root, 1, 0.05, true), guarded = [...kitGuarded(), ...further.guarded]
   // Round the gate of the ruins stands what is held there.
   const last = makeKit(scene, geometry, root, brokenAreas, 'ruin')
-  for (const { lamp } of brokenAreas) last.guard(guardThings[1], lamp.x - otherX, lamp.z, 0.05)
+  for (const { lamp } of brokenAreas) last.guard(lamp.x - otherX, lamp.z, 0.05)
   const ruinGuarded = [...last.guarded(), ...furtherRuin.guarded]
   meshes.push(...last.meshes, ...further.meshes, ...furtherRuin.meshes)
   const burning = lights()

@@ -12,7 +12,7 @@ import type { Geometry } from './stageKit'
 /** The dark lies over everything of the first group; people, signs and lamps come in the one after it. */
 const darkGroup = 1, litGroup = 2
 /** What stays in the dark with the house: the marks of places nobody asks about yet, and the wide circles that would outshine the lamps. */
-const scenery = ['beacon', 'beacon hit', 'dome', 'dome hit', 'motes', 'zone', 'free', 'taken'] as const
+const scenery = ['beacon', 'beacon hit', 'dome', 'dome hit', 'motes', 'piece', 'zone', 'free', 'taken'] as const
 
 export function makeLessonLight(scene: Scene, geometry: Geometry, root: TransformNode, art: GuardArt) {
   const glowing = (name: string, hex: string, positions: number[], alphas: number[], indices: number[]) => {

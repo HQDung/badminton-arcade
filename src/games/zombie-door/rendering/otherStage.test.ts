@@ -17,12 +17,13 @@ vi.mock('../../../doorModels', async (load) => {
 
 import type { ParkPlantId } from '../../../friends'
 import { makeGeometry } from '../../../geometry'
-import { areas, brothFlood, house, otherX, useMap } from '../../../otherSide'
+import { areas, brothFlood, house, otherGate, otherX, useMap } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
 import { drop, createGuard, join, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { forMany } from '../gameplay/forMany'
+import { castFilm, film, lock, lostFor, reach } from '../app/keyFilm.hot'
 import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
 import type { Lit } from './lessonLight.hot'
@@ -59,7 +60,8 @@ it('stays few in number, all of it over there', () => {
   // there wait switched off. The holes of the pho street and the ring round the one about to open are two layers more, and the
   // bamboo, its ring and the ground it covers, a lantern and its light are six: all switched off where there is none.
   // Whatever a map has for the fourth who comes along, a way, a place and what is guarded there, is seven, and waits switched off too.
-  expect(own().length).toBeLessThan(154)
+  // The key of the gate is six more: its pieces, the whole of it, its light and glitter, the lock and its shackle; and the two leaves turn on their own.
+  expect(own().length).toBeLessThan(162)
   // The layers of a fight lie at the middle; their instances are over there.
   for (const mesh of own().filter((m) => !m.name.startsWith('guard '))) {
     mesh.computeWorldMatrix(true)
@@ -257,8 +259,8 @@ it('raises the pho street beside the house, and shows one of them at a time', as
   try {
     stage.lay(2)
     expect([on('other house'), on('pho street'), on('pho silk'), on('other lights 0')]).toEqual([false, true, true, false])
-    // Where the alley for a fourth runs into the street, the paving is a piece of its own.
-    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(44)
+    // Where the alley for a fourth runs into the street, the paving is a piece of its own; the leaves of the gate are two.
+    expect(own().filter((m) => m.isEnabled()).length).toBeLessThan(46)
     ring(g)
     Object.assign(g.foes[0], { on: true, kind: 'non', armor: 2, hp: 3, x: otherX, z: -20 })
     Object.assign(g.foes[1], { on: true, kind: 'xo', armor: 5, hp: 3, x: otherX + 2, z: -20 })
@@ -390,4 +392,52 @@ it('rings each guardian in the colour of whose it is, and nobody alone', () => {
   // Over there only, like all of it.
   expect(rings().every(({ layerMask }) => layerMask === own()[0].layerMask)).toBe(true)
   stage.setEnabled(false)
+})
+
+it('turns a piece of the key over every place, and over the head of whoever took one', () => {
+  stage.setEnabled(true)
+  const g = createGuard(forMany(levels[1], 4), everyone)
+  draw(g)
+  expect(drawn('guard key piece')).toBe(4)
+  g.areas[1].hold = 0
+  const foe = g.foes[0], { x, z } = areas[1].lamp
+  Object.assign(foe, { on: true, kind: 'thuong', hp: 3, x: x + 1, z, camp: 1, campX: x + 1, campZ: z })
+  draw(g)
+  expect(drawn('guard key piece')).toBe(4)
+  expect(at('guard key piece', 1)[0]).toBeCloseTo(x + 1, 3)
+  expect(['great key', 'lock', 'shackle'].map((name) => drawn(`guard ${name}`))).toEqual([0, 0, 0])
+  draw(null)
+  expect(drawn('guard key piece')).toBe(0)
+})
+
+it.each([1, 3, 4])('a loss of %i pieces: they close into one key, the first of them opens the lock, and they flood through', (pieces) => {
+  stage.setEnabled(true)
+  const g = createGuard(pieces === 1 ? levels[0] : pieces === 3 ? levels[1] : forMany(levels[1], 4), everyone)
+  for (const area of g.areas) area.hold = 0
+  Object.assign(g, { phase: 'lost', through: 0 })
+  for (let i = 0; i < 6; i++) Object.assign(g.foes[i], { on: true, kind: 'thuong', hp: 3, x: otherX + i, z: -9, camp: -1 })
+  const seen = (t: number) => {
+    castFilm(g, t, 1)
+    stage.show(g, { on: 2, t, drawn: 0, place: -1 })
+    stage.step(1 / 60, 1, camera.position, otherX, -5)
+    return ['key piece', 'great key', 'lock'].map((name) => drawn(`guard ${name}`))
+  }
+  const leaf = () => scene.meshes.filter(({ name }) => name === 'gate leaf 1').map(({ rotation }) => rotation.y)[0], open = (seen(0), leaf())
+  expect(seen(film.gather + 0.5)).toEqual([pieces, 0, 1])
+  const shut = leaf()
+  expect(shut).not.toBeCloseTo(open, 1)
+  expect(seen(film.merge + 0.2)).toEqual([0, 1, 1])
+  // In the hand of the one who leads, its tip in the lock.
+  seen(film.turn + 0.1)
+  const [x, z] = at('guard great key', 0)
+  expect([x, z + reach]).toEqual([expect.closeTo(otherGate.x, 1), expect.closeTo(otherGate.z + lock.z, 1)])
+  expect(Math.hypot(x - g.foes[0].x, z - g.foes[0].z)).toBeLessThan(1.4)
+  expect(g.foes.filter(({ on, z }) => on && z > otherGate.z)).toEqual([])
+  seen(film.burst + film.burstLong)
+  expect(leaf()).not.toBeCloseTo(shut, 1)
+  seen(lostFor)
+  expect(g.foes[0].z).toBeGreaterThan(otherGate.z)
+  // Open again for the next round, and nothing of the film is left.
+  draw(createGuard(levels[1], everyone))
+  expect([leaf(), drawn('guard great key'), drawn('guard lock')]).toEqual([open, 0, 0])
 })

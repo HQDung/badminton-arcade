@@ -87,3 +87,17 @@ it('stays whole for whoever stands in front of it, and fades for whoever is behi
   expect(fading(farGate.z + 1)).toBe(0)
   expect(fading(farGate.z - 2)).toBeGreaterThan(0)
 })
+
+it('swings its leaves shut and flings them open only over there, where the losing film needs it', () => {
+  const { scene, gate } = raise()
+  expect(scene.meshes.some(({ name }) => name.startsWith('gate leaf'))).toBe(false)
+  const there = makeGate(scene, makeGeometry(scene), farGate, -1), leaves = there.meshes.filter(({ name }) => name.startsWith('gate leaf'))
+  expect(leaves).toHaveLength(2)
+  const reachIn = () => leaves.map((m) => { m.computeWorldMatrix(true); const { minimumWorld, maximumWorld } = m.getBoundingInfo().boundingBox; return Math.min(Math.abs(minimumWorld.x - farGate.x), Math.abs(maximumWorld.x - farGate.x)) })
+  const open = reachIn()
+  there.swing(1, 0)
+  for (const [i, gap] of reachIn().entries()) { expect(gap).toBeLessThan(0.2); expect(open[i]).toBeGreaterThan(1) }
+  there.swing(1, 1)
+  for (const gap of reachIn()) expect(gap).toBeGreaterThan(1)
+  gate.swing(1, 1)
+})

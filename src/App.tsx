@@ -549,6 +549,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const doorRef = useRef(doorSave)
   // Until level 1 is held, the lesson begins a few steps in from the gate on every visit, unless this one has had it already.
   const fresh = !demoSeen && !doorSave.stars[0], freshRef = useRef(fresh)
+  /** A level lost together whose film at the gate is still on: what the city shows comes after it. */
+  const lostTogether = useRef<{ level: number; seed: number } | null>(null)
   const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0), chapterOf(doorSave.stars)))
   const friendsRef = useRef(friends)
   // The chặng that has just opened, until its news is closed.
@@ -2898,6 +2900,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   /** A level lost together: the same film for everybody, and each city keeps the victims as it can. */
   function loseTogether(level: number, seed: number) {
+    // Whoever is there sees the film at the gate to its end first.
+    const now = houseStore.get()
+    if (now?.together && now.phase !== 'lost') {
+      lostTogether.current = { level, seed }
+      return
+    }
+    lostTogether.current = null
     const own = unlocked(doorRef.current, level) ? level : currentLevel(doorRef.current)
     const { who } = rollBite(level, cityFolk, seeded(seed)), next = floodTogether(bitesRef.current, who, own, cityFolk)
     setHouseRoomShown(false)
@@ -2911,6 +2920,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.setBitten(ill)
       setRaid((now) => now && 'guide')
     }, ill.filter((id) => !who.includes(id)))
+  }
+
+  /** The city's part of a level lost together, once the gate has been seen to open. */
+  function floodNow() {
+    if (lostTogether.current) loseTogether(lostTogether.current.level, lostTogether.current.seed)
   }
 
   /** Ready to try the lost level again. It is laid out once everybody has seen enough of the film. */
@@ -2944,6 +2958,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     houseStore.set(view)
     setOverThere(view !== null)
     setHouseQuiet(false)
+    if (lostTogether.current && !view?.together) window.setTimeout(floodNow, 0)
     if (!view) {
       // Walked out of a real level: the next visit is taught anew, as long as level 1 is not held. Not after the lesson's own
       // film, which leaves from inside the lesson and offers to play it again itself.
@@ -2969,7 +2984,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setHouseQuiet(view.phase === 'calm' && !view.look && !view.down && !view.carrying && view.toured)
     if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
     // A room says itself when all is lost, with whom that costs.
-    if (view.together && !view.stars) return
+    if (view.together && !view.stars) return void window.setTimeout(floodNow, 0)
     // A breath first, to see the last of it. After a loss that has been seen already: whoever got through was followed to the arch.
     window.setTimeout(() => {
       controller.current?.stingerSound(view.stars ? 'pass' : 'fail')

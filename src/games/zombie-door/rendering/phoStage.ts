@@ -12,7 +12,6 @@ import type { Piece } from '../../../peopleShapes'
 import { lanternString, phoCart, phoTable, shopHigh, shopHouse } from '../../../phoShapes'
 import { bicycle } from '../../../sceneryShapes'
 import { adoptThings } from '../../../seeThrough'
-import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import type { Point } from '../../../walkmap'
 import { makeKit, moreGuarded, skyMesh, type Geometry, type Raised } from './stageKit'
@@ -84,7 +83,7 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   // --- what stands in the street ---
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[2], x, lamp.z, 0.055)
+    guard(x, lamp.z, 0.055)
   }
   phoThings.forEach(({ kind, x, z, yaw, half }, i) => {
     const { make, high } = things[kind], wide = kind === 'parasol' ? 1.4 : half + 0.3

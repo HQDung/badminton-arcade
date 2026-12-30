@@ -10,6 +10,8 @@ import { areas, brothFlood, inWater, layouts, nestSpots, otherGate, otherGround,
 import { goesUnder, risesIn, brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, thickOf, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
+import { armUp, film, leaderSize, sizeOf } from '../app/keyFilm.hot'
+import { drawFilm, drawPieces } from './keyArt.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
 import type { Role } from './fighterShapes'
@@ -36,24 +38,25 @@ export type GuardArt = {
   /** Whose each guardian is, by seat: made once several play. */
   owners: Layer[]; tellApart: () => void
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
+  /** The key of the gate: a piece of it, all of it, the light as they meet, the lock and its shackle, and what glitters. */
+  piece: Layer; great: Layer; flash: Layer; lock: Layer; shackle: Layer; gold: Bits
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
   was: Uint8Array; seenX: Float32Array; seenZ: Float32Array; walked: Float32Array; flying: Uint8Array
   time: number; reduced: boolean; swung: number; touring: boolean
+  /** The moment of the film of a loss that was drawn last. */
+  filmed: number
   // Leaves, juice and sparks still in the air.
   alive: number
 }
 
-const zombieSize = 1.08
-/** How much bigger one is drawn for each time tougher it is. */
-const grows = 0.1
 const fruitSize = 0.55
 const friendSize = 1
 export const ringFlames = 22
 export const innerFlames = 9
 
 /** Turned by yaw, then pitch, then roll, evenly scaled. */
-function put(layer: Layer, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number) {
+export function put(layer: Layer, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number) {
   if (layer.n >= layer.most) return
   const at = layer.at, i = layer.n++ * 16
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll)
@@ -75,7 +78,7 @@ function put(layer: Layer, x: number, y: number, z: number, yaw: number, pitch: 
   at[i + 15] = 1
 }
 
-function scatter(bits: Bits, x: number, y: number, z: number, count: number, wide: number, up: number, long: number) {
+export function scatter(bits: Bits, x: number, y: number, z: number, count: number, wide: number, up: number, long: number) {
   for (let i = 0; i < count; i++) {
     const k = bits.next++ % bits.left.length, a = i * 2.39996 + bits.next, r = wide * (0.35 + 0.65 * ((i * 0.618) % 1))
     bits.x[k] = x
@@ -106,15 +109,16 @@ function part(layer: Layer, joint: readonly number[], x: number, y: number, z: n
   put(layer, x + (joint[0] * c + joint[2] * s) * size, y + joint[1] * size, z + (joint[2] * c - joint[0] * s) * size, yaw, pitch, roll, size)
 }
 
-function drawZombie(art: GuardArt, foe: Foe, i: number, thick: number) {
+/** `film` is how far into the film of a loss it is, or -1; `lead` is how big the one is drawn who has the key then, or 0. */
+function drawZombie(art: GuardArt, foe: Foe, i: number, thick: number, filmed: number, lead: number) {
   const layers = art.zombies[foe.kind], t = art.time + i * 1.7, still = foe.still > 0, biting = foe.bite > 0
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting || foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
-  const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (1 + (thick - 1) * grows) * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
+  const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = lead || pop * sizeOf(foe, thick)
   const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0) + foe.rise / climb * (foe.down ? 4.2 : -1.7), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
   if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
   // Whoever holds a fallen place throws up its arms over it.
-  const proud = foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0.9 + (art.reduced ? 0 : Math.sin(t * 5) * 0.25) : 0
+  const cheers = filmed >= 0 && filmed < film.flood && !lead, proud = cheers || foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0.9 + (art.reduced ? 0 : Math.sin(t * 5) * 0.25) : 0
   // The bite: both arms rise, then come down as it lands.
   const chew = biting ? Math.sin(Math.min(1, foe.bite / 0.5) * Math.PI) * 0.55 : 0, tilt = (foe.kind === 'nhanh' ? -0.34 : foe.kind === 'toc' ? -0.22 : -0.16) + sway * 0.04
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
@@ -122,7 +126,7 @@ function drawZombie(art: GuardArt, foe: Foe, i: number, thick: number) {
   if (foe.armor > 0) part(foe.kind === 'xo' ? art.bucket : art.hat, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt, size)
   else if (foe.hp > foeKinds[foe.kind].hp * thick / 2) part(layers.weed, zombieJoints.weed, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt + sway * 0.05, size)
   part(layers.armL, zombieJoints.armL, x, y, z, yaw, still ? -2.3 : -1.15 + sway * 0.06 - chew - proud, 0, size)
-  part(layers.armR, zombieJoints.armR, x, y, z, yaw, still ? -2.4 : -1.45 - sway * 0.06 - chew - proud, 0, size)
+  part(layers.armR, zombieJoints.armR, x, y, z, yaw, lead ? -armUp(size, filmed) : still ? -2.4 : -1.45 - sway * 0.06 - chew - proud, 0, size)
   part(layers.legL, zombieJoints.legL, x, y, z, yaw, -0.42 * walk, 0, size)
   part(layers.legR, zombieJoints.legR, x, y, z, yaw, 0.42 * walk, 0, size)
   put(art.shade, x, ground + 0.02, z, 0, 0, 0, 0.57 * size)
@@ -130,7 +134,7 @@ function drawZombie(art: GuardArt, foe: Foe, i: number, thick: number) {
   if (foe.linked > 0) put(art.knot, x, ground + 1.05, z, yaw, 0, 0, 1)
 }
 
-function drawZombies(art: GuardArt, g: Guard) {
+function drawZombies(art: GuardArt, g: Guard, filmed: number) {
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i]
     if (foe.on && foe.hp > 0) {
@@ -141,7 +145,7 @@ function drawZombies(art: GuardArt, g: Guard) {
       art.seenZ[i] = foe.z
       if (foe.hurt === 0) scatter(art.juice, foe.x, 1.2, foe.z, 4, 1.4, 1.8, 0.5)
       // In the dark only the eyes show.
-      if (seenAt(g, foe.x, foe.z)) drawZombie(art, foe, i, thickOf(g.level))
+      if (filmed >= 0 || seenAt(g, foe.x, foe.z)) drawZombie(art, foe, i, thickOf(g.level), filmed, filmed >= 0 && i === g.through ? leaderSize(g, filmed) : 0)
       else put(art.eyes, foe.x, 1.72, foe.z, foe.yaw + Math.PI, 0, 0, 1)
     } else if (art.was[i]) {
       art.was[i] = 0
@@ -475,7 +479,7 @@ function drawSigns(art: GuardArt, g: Guard) {
 }
 
 /** A map shown from above: chevrons that run along every way to the gate, painted from its far end on, and an arrow over the place the view is at. */
-export type Shown = { on: number; drawn: number; place: number }
+export type Shown = { on: number; t: number; drawn: number; place: number }
 const between = 1.7
 /** Whether an earlier way runs along the same leg: ways that have met are drawn once. */
 function drawnBefore(g: Guard, w: number, i: number) {
@@ -520,7 +524,11 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Sh
   art.time += dt
   art.alive = 0
   if (g) {
-    drawZombies(art, g)
+    const filmed = g.phase === 'lost' && shown !== null && shown.on === 2 ? shown.t : -1
+    drawZombies(art, g, filmed)
+    drawPieces(art, g)
+    if (filmed >= 0) drawFilm(art, g, filmed, Math.min(filmed, art.filmed))
+    art.filmed = filmed
     drawShots(art, g)
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) drawPost(art, g, i, dt)
     drawFires(art, g)
@@ -548,6 +556,7 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Sh
   }
   fly(art, art.leaves, dt)
   fly(art, art.juice, dt)
+  fly(art, art.gold, dt)
   fly(art, art.sparks, dt)
   fly(art, art.dreams, dt)
   for (let i = 0; i < art.all.length; i++) {
