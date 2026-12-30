@@ -293,8 +293,10 @@ describe('a level from its start to its end', () => {
       ends.forEach((end, i) => {
         const from = ends[i - 1] ?? 0, mean = (list: number[]) => list.reduce((sum, gap) => sum + gap, 0) / list.length
         // In the rush they come at least twice as fast as before it.
-        expect(mean(gaps.slice(rushAt[i] + 1, end)), `level ${level.id}`).toBeLessThan(mean(gaps.slice(from + 1, rushAt[i])) / 2)
-        if (i) expect(gaps[from]).toBeGreaterThan(level.gap * 4)
+        // Out of holes they come in packs, each told of first; only those of a pack come closer in a rush.
+        const within = (list: number[], first: number) => level.holes ? list.filter((_, k) => (first + k) % 5) : list
+        expect(mean(within(gaps.slice(rushAt[i] + 1, end), rushAt[i] + 1)), `level ${level.id}`).toBeLessThan(mean(within(gaps.slice(from + 1, rushAt[i]), from + 1)) / (level.holes ? 1.5 : 2))
+        if (i) expect(gaps[from]).toBeGreaterThan(level.holes ? 5 : level.gap * 4)
       })
     }
     expect(levels.slice(0, 3).map(({ rushes }) => rushes)).toEqual([1, 2, 3])

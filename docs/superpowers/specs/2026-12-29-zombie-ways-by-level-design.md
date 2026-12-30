@@ -43,3 +43,21 @@ For every later map:
 - The last level changes the place itself, not only how zombies walk. Seen from above and at eye level it must not be taken for the level before.
 - What to do is shown by the place: where friends belong, and what is held.
 - No map uses the break of the map before it.
+
+## One way of playing for each map (2026-12-30)
+
+The owner: more ideas, so that nothing repeats and grows dull. Idea 2 (holes) is being built as level 8. All others below are proposals that wait for the owner's yes; each asks for something no other map asks for.
+
+| Map | Break of its last level | What the player does that is new |
+| --- | --- | --- |
+| 1 House | The garden in ruins (built) | holds a ring round the gate |
+| 2 Pho street | Holes in the ground (being built) | reads which hole lights up and moves friends there in time |
+| 3 Flooded park | The dam bursts: water rises in steps and swallows low ground | gives ground up and moves friends to what is still dry |
+| 4 Cemetery | The lanterns go out one by one | runs to light them again, choosing which side to see |
+| 5 Dry safari | Stampede: a herd crosses a lane told by its dust | keeps friends out of the lane and lets the zombies be caught in it |
+| 6 Windmill meadow | A whirlwind wanders and carries off whoever it meets | watches its path and takes friends out of it, or lets it take zombies away |
+| 7 School yard | The bell: zombies stand like stone, then all run | sets friends up while they stand |
+| 8 Floating market | The places to hold are boats that drift | moves the defence along with them |
+| 9 Desert | Sand buries places and friends | digs them out with the racket while the storm blows |
+
+The dark night (idea 3) is kept for a map after these, far from the cemetery.

@@ -16,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
+  act: 'swing', level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -241,12 +241,15 @@ it('says before the last level of a map that there are no paths, on the tour as 
   // The garden in ruins says its own.
   await set({ level: 3 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.broken)
+  // The street full of holes says its own as well.
   await set({ level: 8 })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.holes)
+  await set({ level: 12 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.free)
-  await set({ level: 8, look: 1, beat: 1 })
+  await set({ level: 12, look: 1, beat: 1 })
   expect(one('.house-say').textContent).toContain(copyFor.vi.house.free)
   expect(host.textContent).not.toContain(copyFor.vi.house.tour[0])
-  await set({ level: 8, look: 0, beat: 0, phase: 'wave' })
+  await set({ level: 12, look: 0, beat: 0, phase: 'wave' })
   expect(one('[data-free]')).toBeNull()
 })
 
@@ -489,4 +492,10 @@ it('says why the gate lets nobody out during the lesson', async () => {
   await show({ door: { stars: [], posts: [] } })
   await set({ demo: 3, phase: 'wave', shut: true })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.demo.shut)
+})
+
+it('counts down to the hole that is about to open', async () => {
+  await show()
+  await set({ level: 8, phase: 'wave', holes: true, opening: 2, opensIn: 4 })
+  expect(one('[data-hole]').textContent).toBe(copyFor.vi.house.opening(4))
 })

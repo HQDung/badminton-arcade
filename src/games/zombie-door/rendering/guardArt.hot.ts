@@ -1,10 +1,11 @@
 // Draws one moment of guarding the house: every moving thing is an instance in a layer
 // made beforehand (guardArt.ts). Runs every frame, so nothing here may allocate.
+import { climb, holes, warn } from '../gameplay/holes'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
-import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
+import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, openingHole, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -23,7 +24,7 @@ export type GuardArt = {
   /** Asks for the shape of one who has none yet. */
   need: (id: FighterId) => void
   // What friends leave on the ground and put on a zombie, and the way the lookout points to.
-  pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
+  hole: Layer; 'hole lit': Layer; pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
   route: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
@@ -103,7 +104,7 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting || foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
   const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
-  const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
+  const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0) - foe.rise / climb * 1.7, yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
   if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
   // Whoever holds a fallen place throws up its arms over it.
   const proud = foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0.9 + (art.reduced ? 0 : Math.sin(t * 5) * 0.25) : 0
@@ -352,8 +353,22 @@ function drawBroth(art: GuardArt, g: Guard) {
   if (left > 0) put(art.broth, brothFlood.x, 0.1, brothFlood.z, 0, 0, 0, brothFlood.wide * Math.min(1, art.reduced ? 1 : 0.25 + (brothLasts - left) * 1.6, 0.4 + left * 0.6))
 }
 
+/** The holes in the street. The one about to open wears a ring that draws in as the seconds run out, and an arrow. */
+function drawHoles(art: GuardArt, g: Guard) {
+  for (let i = 0; i < holes.length; i++) put(art.hole, holes[i].x, otherGround(holes[i].x, holes[i].z), holes[i].z, i * 2.1, 0, 0, 1.3)
+  const lit = openingHole(g)
+  if (lit < 0) return
+  const { x, z } = holes[lit], y = otherGround(x, z)
+  put(art['hole lit'], x, y + 0.22, z, 0, 0, 0, 1.7)
+  put(art['hole lit'], x, y + 0.26, z, 0, 0, 0, 1.7 + g.wait / warn * 2.6)
+  put(art.mark, x, y + 3.2 + Math.sin(art.time * 5) * 0.2, z, art.time * 2, 0, 0, 1.3)
+  // It may well lie behind whoever is to hold it.
+  if (!g.carrying) leadTo(art, g, art.route, x, z, 5, 2.4)
+}
+
 /** Lily pads afloat, lit stone lanterns and the nests still standing. */
 function drawLand(art: GuardArt, g: Guard) {
+  if (g.level.holes) drawHoles(art, g)
   for (let i = 0; i < g.pads.length; i++) put(art.pad, g.pads[i].x, 0.07, g.pads[i].z, i * 1.7, 0, 0, 2.2)
   if (g.carrying && inWater(g.me.x, g.me.z)) for (let i = 0; i < g.pads.length; i++) put(art.cover, g.pads[i].x, 0.1, g.pads[i].z, 0, 0, 0, 1.2)
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) put(art.glowStone, layouts[4].stones[i].x, 1.16, layouts[4].stones[i].z, 0, 0, 0, 1)

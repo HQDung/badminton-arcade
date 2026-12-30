@@ -59,21 +59,22 @@ export type GuardHudProps = {
 export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
-  const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken } = levels.find(({ id }) => id === view.level) ?? levels[0]
+  const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken, holes } = levels.find(({ id }) => id === view.level) ?? levels[0]
   const close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
   return (
     <>
       {hud && !panel && fresh && !view.demo && <p className="house-say" role="status">{copy.demo.walk}</p>}
       {hud && !panel && (!fresh || view.demo > 0) && <>
         {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
-        {view.look === 1 && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<Skip /></button>}
+        {view.look === 1 && <button type="button" className="house-skip" data-skip data-tour onClick={onSkip}>{copy.skip}<Skip /></button>}
         {view.demo > 0 && (!view.look || view.look >= 3) && <Lesson view={view} text={text} desktop={desktop} onNext={onNext} onSkip={onReal} />}
         {view.struck && !view.demo && view.standing > 0 && <div key={`fell ${view.standing}`} className="house-alarm house-fell" role="alert"><ZombieMark />{copy.fell(view.standing)}</div>}
         {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}
         {view.phase === 'wave' && !view.demo && <div key={view.rush} className="house-alarm" data-quiet={view.struck || undefined} data-rush={view.rush > 0 || undefined} role="status"><ZombieMark />{view.rush ? copy.rush : copy.alarm}</div>}
         {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
-        {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? broken ? copy.broken : copy.free : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
-        {free && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{broken ? copy.broken : copy.free}</p>}
+        {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" data-tour role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? broken ? copy.broken : holes ? copy.holes : copy.free : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
+        {free && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{broken ? copy.broken : holes ? copy.holes : copy.free}</p>}
+        {view.opensIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-hole role="timer">{copy.opening(view.opensIn)}</p>}
         {learning && !view.demo && !view.look && !view.down && view.phase === 'wave' && (view.hit >= 0 || view.rush === 0) && <p className="house-say" data-low role="status">{view.hit >= 0 ? copy.rescue : copy.fight}</p>}
         {view.phase === 'calm' && !view.demo && !view.needs && !view.down && !view.carrying && !view.look && (
           <button type="button" className="house-start" data-start data-focus={focus === 'start' || undefined} onClick={onStart}>

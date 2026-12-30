@@ -8,6 +8,7 @@ import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
 import { areas, blocksOf, brokenNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId } from './otherSide'
 import { ruins } from './brokenGarden'
+import { holes } from './games/zombie-door/gameplay/holes'
 import { blockBox } from './shutWays'
 import type { Rect } from './walkmap'
 import {
@@ -290,6 +291,7 @@ export function GtaCityRadar({
                 </g>
               )}
               {over && fight && <PlacesToHold places={stands?.places} dark={stands?.dark} size={2.1 / scale} />}
+              {over && stands?.holes && holes.map(({ x, z }, i) => <circle key={i} data-hole={stands.opening === i || undefined} cx={x} cy={z} r={(stands.opening === i ? 2.6 : 1.6) / scale} fill={stands.opening === i ? '#c6ff5a' : '#241820'} />)}
               {over && <path transform={`translate(${otherGate.x} ${otherGate.z}) scale(${-0.4 / scale})`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" fill="#ef4b3a" stroke="#fff" strokeWidth="2.5" />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />

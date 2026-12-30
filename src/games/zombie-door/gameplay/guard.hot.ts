@@ -2,6 +2,7 @@
 import type { FighterId } from '../../../friends'
 import { areas, bedSide, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide'
 import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropLight, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restOf, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { climb } from './holes'
 import { act, linger } from './skills.hot'
 
 const sight = 1.25
@@ -159,6 +160,7 @@ function send(g: Guard, dt: number) {
     foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.hurt = 9
     Object.assign(foe, calmed)
+    if (g.level.holes) foe.rise = climb
     foe.far = togo[foe.way][foe.leg - 1]
     foe.best = Infinity
     if (nth === g.rushAt[g.turn]) g.news |= news.rush
@@ -638,6 +640,11 @@ function stepFoes(g: Guard, dt: number) {
     }
     foe.hurt += dt
     if (foe.linked > 0) foe.linked = Math.max(0, foe.linked - dt)
+    // Halfway out of the ground it neither walks nor bites.
+    if (foe.rise > 0) {
+      foe.rise = Math.max(0, foe.rise - dt)
+      continue
+    }
     if (foe.still > 0) {
       foe.still = Math.max(0, foe.still - dt)
       foe.bite = 0

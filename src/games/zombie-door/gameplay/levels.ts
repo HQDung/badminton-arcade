@@ -9,30 +9,30 @@ export const prices = Object.fromEntries(Object.entries(skills).map(([id, { pric
 
 /** `light` to begin with, seconds between two zombies, how often they come all at once, and the crowd with how many of each kind are in it.
  *  A level is one round: they trickle in, rush, and leave a breath before it begins again (`pace` in guard.ts).
- *  On every map the first level has the fewest ways, those after it others or more, and the last has none (`free`). */
+ *  On every map the first level has the fewest ways, every one after it all of them, and the last has none (`free`). */
 export const levels: readonly Level[] = [
   { id: 1, map: 1, ways: [0], light: 475, gap: 2.4, lotus: 4, rushes: 1, crowd: { size: 12, tough: 0 } },
   { id: 2, map: 1, ways: [0, 1, 2], light: 400, gap: 2, lotus: 5, rushes: 2, crowd: { size: 16, tough: 0 } },
   { id: 3, map: 1, ways: [0, 1, 2], free: true, broken: true, light: 350, gap: 1.7, lotus: 6, rushes: 3, crowd: { size: 24, tough: 6 } },
-  // Map 2, the pho street: hats first, buckets later, the side alley from level 5.
+  // Map 2, the pho street: hats first, buckets later, all three alleys from level 5.
   { id: 4, map: 2, ways: [0, 1], light: 425, gap: 2, lotus: 5, rushes: 2, crowd: { size: 16, tough: 0, hat: 4 } },
-  { id: 5, map: 2, ways: [1, 2], light: 425, gap: 1.9, lotus: 5, rushes: 3, crowd: { size: 20, tough: 2, hat: 8 } },
-  { id: 6, map: 2, ways: [0, 2], light: 425, gap: 1.8, lotus: 6, rushes: 3, crowd: { size: 20, tough: 2, hat: 3, bucket: 5 } },
-  { id: 7, map: 2, ways: [0, 1, 2], light: 400, gap: 1.6, lotus: 6, rushes: 3, crowd: { size: 24, tough: 5, hat: 7, bucket: 4 } },
-  { id: 8, map: 2, ways: [0, 1, 2], free: true, light: 400, gap: 1.5, lotus: 6, rushes: 4, crowd: { size: 32, tough: 7, hat: 7, bucket: 7 } },
+  { id: 5, map: 2, ways: [0, 1, 2], light: 425, gap: 1.9, lotus: 5, rushes: 3, crowd: { size: 26, tough: 4, hat: 10 } },
+  { id: 6, map: 2, ways: [0, 1, 2], light: 425, gap: 1.8, lotus: 6, rushes: 3, crowd: { size: 30, tough: 5, hat: 5, bucket: 8 } },
+  { id: 7, map: 2, ways: [0, 1, 2], light: 400, gap: 1.6, lotus: 6, rushes: 3, crowd: { size: 32, tough: 7, hat: 9, bucket: 7 } },
+  { id: 8, map: 2, ways: [0, 1, 2], free: true, holes: true, light: 400, gap: 1.5, lotus: 6, rushes: 4, crowd: { size: 40, tough: 9, hat: 9, bucket: 9 } },
   // Map 3, the flooded park: runners, and a lake that takes friends only on lily pads.
   { id: 9, map: 3, ways: [0, 2], light: 475, gap: 1.9, lotus: 5, rushes: 2, crowd: { size: 20, tough: 2, fast: 6 } },
-  { id: 10, map: 3, ways: [0, 1], light: 475, gap: 1.8, lotus: 5, rushes: 3, crowd: { size: 22, tough: 3, fast: 9 } },
+  { id: 10, map: 3, ways: [0, 1, 2], light: 475, gap: 1.8, lotus: 5, rushes: 3, crowd: { size: 22, tough: 3, fast: 9 } },
   { id: 11, map: 3, ways: [0, 1, 2], light: 475, gap: 1.7, lotus: 6, rushes: 3, crowd: { size: 24, tough: 5, fast: 10, hat: 3 } },
   { id: 12, map: 3, ways: [0, 1, 2], free: true, light: 425, gap: 1.5, lotus: 6, rushes: 4, crowd: { size: 36, tough: 7, fast: 12, bucket: 3 } },
   // Map 4, the cemetery island: they come from three sides, unseen until there is light.
   { id: 13, map: 4, ways: [0, 2], light: 475, gap: 2.1, lotus: 5, rushes: 2, crowd: { size: 16, tough: 2 } },
-  { id: 14, map: 4, ways: [1, 2], light: 475, gap: 2, lotus: 5, rushes: 3, crowd: { size: 20, tough: 4, fast: 3 } },
+  { id: 14, map: 4, ways: [0, 1, 2], light: 475, gap: 2, lotus: 5, rushes: 3, crowd: { size: 20, tough: 4, fast: 3 } },
   { id: 15, map: 4, ways: [0, 1, 2], light: 425, gap: 1.8, lotus: 6, rushes: 3, crowd: { size: 24, tough: 5, fast: 4, hat: 3, bucket: 2 } },
   { id: 16, map: 4, ways: [0, 1, 2], free: true, light: 425, gap: 1.7, lotus: 6, rushes: 4, crowd: { size: 34, tough: 8, fast: 7, bucket: 3 } },
   // Map 5, the dry safari: big ones out of nests that may be broken, and at the very end their chief.
   { id: 17, map: 5, ways: [0, 1], light: 500, gap: 2, lotus: 5, rushes: 2, crowd: { size: 20, tough: 4, big: 3 } },
-  { id: 18, map: 5, ways: [1, 2], light: 500, gap: 1.8, lotus: 6, rushes: 3, crowd: { size: 24, tough: 5, fast: 3, big: 5 } },
+  { id: 18, map: 5, ways: [0, 1, 2], light: 500, gap: 1.8, lotus: 6, rushes: 3, crowd: { size: 24, tough: 5, fast: 3, big: 5 } },
   { id: 19, map: 5, ways: [0, 1, 2], light: 575, gap: 1.9, lotus: 6, rushes: 2, crowd: { size: 22, tough: 7, bucket: 5, big: 6 } },
   { id: 20, map: 5, ways: [0, 1, 2], free: true, light: 550, gap: 1.6, lotus: 6, rushes: 4, crowd: { size: 34, tough: 7, big: 6, boss: 1 } },
   // Map 6, the meadow of windmills: the wind turns after every rush.

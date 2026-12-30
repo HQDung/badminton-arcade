@@ -8,14 +8,12 @@ import { farthest } from './roam'
 afterAll(() => useMap(1))
 const last = levels.filter(({ map }, i) => levels[i + 1]?.map !== map)
 
-it('no level of a map comes the same way as another', () => {
+it('the first level of a map has fewer ways, every one after it all of them, and the last none', () => {
   for (const { map } of last) {
-    const here = levels.filter((level) => level.map === map), sets = here.map((level) => level.free ? 'free' : level.ways.join())
-    expect(new Set(sets).size, `map ${map}`).toBe(here.length)
+    const here = levels.filter((level) => level.map === map)
     expect(here.map(({ free }) => !!free)).toEqual(here.map((_, i) => i === here.length - 1))
-    // The first has the fewest ways, the one before the last all of them.
-    expect(here[0].ways.length).toBeLessThan(3)
-    expect(here.at(-2)!.ways).toHaveLength(3)
+    expect(here[0].ways.length, `map ${map}`).toBeLessThan(3)
+    for (const level of here.slice(1)) expect(level.ways, `level ${level.id}`).toHaveLength(3)
   }
 })
 
