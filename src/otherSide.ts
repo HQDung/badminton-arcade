@@ -3,8 +3,10 @@
 // numbers serve the walk, the camera, the radar, the zombies' ways and the 3D scene
 // (games/zombie-door/rendering/otherStage.ts). No DOM or Babylon.
 import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
+import { ruins } from './brokenGarden'
 import { farGate, gateBlocks } from './gateLayout'
 import { laterMaps } from './otherMaps'
+import { blockBox, houseBlocks, openBlocks, phoBlocks, type Block } from './shutWays'
 import type { Point, Rect } from './walkmap'
 
 export const otherX = 400
@@ -48,10 +50,14 @@ export const house = {
 } as const
 /** How high the ceiling is over a place in the house. */
 export const houseCeiling = (x: number) => Math.abs(x - X) < hall ? 7.4 : 6.4
-export const houseWalls: readonly Rect[] = walls.flatMap((wall) => {
+const wallRects = (some: readonly Wall[]): readonly Rect[] => some.flatMap((wall) => {
   const cuts = [wall.from, ...wall.doors.flatMap(({ at, wide }) => [at - wide / 2, at + wide / 2]).sort((a, b) => a - b), wall.to]
   return Array.from({ length: cuts.length / 2 }, (_, i) => span(wall, cuts[i * 2], cuts[i * 2 + 1]))
 })
+export const houseWalls = wallRects(walls)
+/** Whether a wall is one of the hall in the middle, which stands even when the wings have fallen. */
+export const ofHall = ({ along, from, fixed }: Wall) => along === 'x' ? from === -hall : Math.abs(fixed) === hall
+export const hallWalls = wallRects(walls.filter(ofHall))
 /** The porch, on four columns. */
 export const porch: Rect = { x0: X - 7, x1: X + 7, z0: front - 4.4, z1: front }
 export const porchColumns: readonly Point[] = [-6.2, -2.7, 2.7, 6.2].map((dx) => ({ x: X + dx, z: front - 3.7 }))
@@ -173,15 +179,46 @@ const mapTwo = {
   stand: { x0: X - 34, x1: X + 34, z0: -61.5, z1: -1.6 } as Rect,
   bed: { x: X + 9, z: -5 } as Point,
 }
+/** The dead trees that stand in the broken garden too; the others have fallen. */
+export const stillStanding = deadTrees.filter((_, i) => i % 3 !== 1)
+export const hallLamps = gardenLamps.filter(({ x }) => Math.abs(x - X) < hall)
+const { bed: bedBox, wardrobe: wardrobeBox, table: tableBox, shelf: shelfBox } = furniture
+export const ruinBox = ({ dx, z, long, half, turned }: (typeof ruins)[number]): Rect => turned ? around(dx, z, half, long / 2) : around(dx, z, long / 2, half)
+const brokenSolids: readonly Rect[] = [
+  ...gateBlocks(otherGate, -1), ...hallWalls, bedBox, wardrobeBox, tableBox, shelfBox, ...porchColumns.map(spot(0.36)), ...hallColumns.map(spot(0.4)), spot(2.2)(gardenFountain),
+  ...hallLamps.map(spot(0.2)), ...streetLamps.map(spot(0.2)), ...stillStanding.map(spot(0.3)), ...emptyHouses.map(emptyHouseBox), ...ruins.map(ruinBox),
+]
+/** In ruins the places to hold stand round the gate: whoever comes, comes from anywhere. */
+export const brokenAreas: readonly Area[] = ([['hall', 0, -9.6, -5, 5], ['left', -10.4, -5.6, -30, -5], ['right', 10.4, -5.6, 5, 30]] as const)
+  .map(([id, dx, z, x0, x1]): Area => ({ id, lamp: { x: X + dx, z }, land: [land0(x0, x1, -62, -1)] }))
 const mapOne = { solids: otherSolids, ways, areas, stand: standGround, bed: bedSide }
 /** What each map is, whichever of them is laid out now. */
 export const layouts = { 1: mapOne, 2: mapTwo, ...laterMaps } as const
 let map: MapId = 1
+/** What shuts each way of a map in a level that does not come by it. The ways of the floating market turn, so none is ever shut there. */
+const blocks = Object.fromEntries(Object.entries(layouts).map(([id, laid]) => [id, id === '1' ? houseBlocks : id === '2' ? phoBlocks : openBlocks(Number(id), laid as (typeof layouts)[3])])) as unknown as Readonly<Record<MapId, readonly Block[]>>
+export const blocksOf = (of: MapId) => blocks[of]
+let shut: readonly number[] = [], broken = false
+/** Whether the map lies in ruins, as in its last level. */
+export const brokenNow = () => broken
+/** The ways that are shut now. */
+export const shutNow = () => shut
+/** Shuts those ways of the map that is laid out, for whoever walks as well, and opens all others. */
+export function shutWays(which: readonly number[], fallen = false) {
+  if (which.join() === shut.join() && fallen === broken) return
+  shut = which
+  broken = fallen
+  areas = fallen ? brokenAreas : layouts[map].areas
+  otherSolids = [...fallen ? brokenSolids : layouts[map].solids, ...blocks[map].filter(({ way }) => shut.includes(way)).map(blockBox)]
+  remap()
+}
 export const mapNow = () => map
 /** Puts another map beyond the gate: everything that walks, fights or is drawn reads it from here. */
 export function useMap(next: MapId) {
   if (next === map) return
   map = next
+  shut = []
+  broken = false
   const to = layouts[next]
   otherSolids = to.solids
   ways = to.ways
@@ -192,11 +229,14 @@ export function useMap(next: MapId) {
   remap()
 }
 
+/** The ways that are walked now: those of the map, or the routes a level without ways has made up. */
+export const walkWays = (to: readonly (readonly Point[])[]) => { ways = to }
+
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(v, high))
 const inside = (x: number, z: number, r: Rect) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1
 const inArch = (x: number) => x >= through.x0 && x <= through.x1
 /** Under the roof of the house, doorways included. */
-export const insideHouse = (x: number, z: number) => map === 1 && inside(x, z, outer)
+export const insideHouse = (x: number, z: number) => map === 1 && inside(x, z, outer) && !(broken && Math.abs(x - X) > hall)
 /** Ankle-deep and more: slow going, and nothing stands there without a lily pad. */
 export function inWater(x: number, z: number) {
   if (map !== 3) return false
@@ -205,7 +245,7 @@ export function inWater(x: number, z: number) {
   return false
 }
 /** Where one gets well again: under the roof, or by the broth. */
-export const restful = (x: number, z: number) => insideHouse(x, z) || byTheCart(x, z)
+export const restful = (x: number, z: number) => map === 1 && inside(x, z, outer) || byTheCart(x, z)
 /** The floors lie a little above the ground. */
 export const otherGround = (x: number, z: number) => map !== 1 ? 0.035 : inside(x, z, outer) ? 0.055 : inside(x, z, porch) ? 0.125 : 0.035
 

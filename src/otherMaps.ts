@@ -147,7 +147,7 @@ const desert = layout({
 
 /** Where the lesson is played: open grass with nothing on it but one straight way, one place to hold and the gate. */
 const practice = layout({
-  ways: [[[0, -75], [0, -60], [0, -46], [0, -32], [0, -22], [0, -17]]],
+  ways: [[[0, -75], [0, -60], [0, -46], [0, -32], [0, -26], [0, -20]]],
   lamps: [['hall', [0, -10.5], [-38, 38, -78, -6]]],
   things: [],
 })

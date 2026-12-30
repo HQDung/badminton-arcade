@@ -1,8 +1,8 @@
 // The short lesson before the first level: one way, a few steps of it, and the real rules of
 // guard.hot.ts all along. This only says who comes when, and when a step has been understood.
 // Runs every frame, so nothing here may allocate.
-import { otherGate, ways } from '../../../otherSide'
-import { lampCount, news, togo, type Guard } from './guard'
+import { ways } from '../../../otherSide'
+import { news, togo, type Guard } from './guard'
 
 /** What the player does now: 1 takes a friend, 2 puts it down, 3 watches it fight, 4 puts down a second one with the light
  *  that fell, 5 reads what the buttons are, 6 beats a zombie by hand, 7 is overrun. */
@@ -11,7 +11,7 @@ export type DemoStep = 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Demo = { step: DemoStep; t: number; wait: number; sent: number; from: number; stood: number; foe: number }
 
 /** They come up the way a few steps before the friends, and the crowd from where they do. */
-const near = 4, tough = 40, longest = 24, between = 2
+const near = 4, tough = 40, longest = 24
 
 function send(g: Guard, d: Demo, hp: number, fromLeg: number, fast: boolean) {
   for (let i = 0; i < g.foes.length; i++) {
@@ -28,7 +28,9 @@ function send(g: Guard, d: Demo, hp: number, fromLeg: number, fast: boolean) {
     foe.yaw = Math.PI
     foe.armor = foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.slow = foe.back = foe.ridden = foe.lure = foe.dance = foe.hung = foe.sting = foe.glow = foe.calm = foe.held = foe.miss = 0
-    foe.mark = false
+    foe.mark = foe.safe = false
+    foe.goal = foe.camp = -1
+    foe.trail = null
     foe.hurt = 9
     foe.far = togo[foe.way][fromLeg]
     foe.best = Infinity
@@ -75,7 +77,6 @@ export function stepDemo(g: Guard, d: Demo, dt: number) {
   d.t += dt
   if (d.step < 7) {
     // Nothing is lost while one learns.
-    g.lamps = lampCount
     g.me.safe = 1
     for (let i = 0; i < g.posts.length; i++) {
       g.posts[i].safe = 1
@@ -108,15 +109,13 @@ export function stepDemo(g: Guard, d: Demo, dt: number) {
     d.wait -= dt
     if (d.wait <= 0 && !out(g)) send(g, d, 3, near, false)
   } else if (d.step === 7) {
-    // More than anybody could hold, and they run straight for the gate. They crowd before the arch for a moment
-    // after one is through, so that each lamp is seen going out.
-    if (g.struck < between) for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on) g.foes[i].z = Math.min(g.foes[i].z, otherGate.z - 1)
+    // More than anybody could hold: they all go for the one place there is.
     g.hidden = 1
     d.wait -= dt
     if (d.wait <= 0) {
       send(g, d, tough, near, d.sent % 3 === 1)
       d.wait = 0.45
     }
-    if (d.t > longest && g.struck > between) g.lamps = 0
+    if (d.t > longest) for (let i = 0; i < g.areas.length; i++) g.areas[i].hold = 0
   }
 }

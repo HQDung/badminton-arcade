@@ -2,7 +2,7 @@
 // behind the skills of skills.hot.ts, one row for each in the book.
 import type { FighterId } from '../../../friends'
 
-/** `reach` in metres, `rest` seconds between two goes; `uses` for one that only acts so often in a wave. */
+/** `reach` in metres, `rest` seconds between two goes; `uses` for one that only acts so often until a rush is over. */
 export type Skill = { price: number; reach: number; rest: number; uses?: boolean }
 
 const row = (price: number, reach: number, rest: number, uses?: boolean): Skill => ({ price, reach, rest, uses })

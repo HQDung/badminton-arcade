@@ -1,18 +1,20 @@
 // The second map beyond the gate: the pho street at dusk. Shop houses shut it in, two alleys
 // meet before the gate, a side alley comes in below them, and silk lanterns hang over all.
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { cottage, crate, planter } from '../../../cityShapes'
 import { flagstones, range } from '../../../gateShapes'
 import { move, parasol, pottedPlant, scooter, steam, stool } from '../../../itemShapes'
-import { brothFlood, cart, lanternStrings, layouts, otherX, phoThings, shopRows, type PhoThing } from '../../../otherSide'
-import { ground } from '../../../otherShapes'
+import { blocksOf, brothFlood, cart, lanternStrings, layouts, otherX, phoThings, shopRows, type PhoThing } from '../../../otherSide'
+import { bambooFence, ground } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { lanternString, phoCart, phoTable, shopHigh, shopHouse } from '../../../phoShapes'
 import { bicycle } from '../../../sceneryShapes'
 import { adoptThings } from '../../../seeThrough'
 import { guardThings } from './guardThings'
 import { airs } from './otherAir'
+import type { Point } from '../../../walkmap'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
 
 const turns = { south: Math.PI, north: 0, east: Math.PI / 2, west: -Math.PI / 2 } as const
@@ -35,15 +37,22 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   for (const [x0, x1, z0, z1] of [[-38, 38, -78, -40], [-38, 38, -40, -10], [-38, 38, -10, 1.8]]) {
     for (let z = z0; z < z1; z += 8) { put(() => flagstones(x0, x1, z, Math.min(z1, z + 8), warm, 1.5, 0.05), 0, -0.012); yield }
   }
-  const drawn = new Set<string>()
-  for (const way of ways) for (let i = 1; i < way.length - 2; i++) {
-    const a = way[i - 1], b = way[i], long = Math.hypot(b.x - a.x, b.z - a.z), key = `${a.x} ${a.z} ${b.x} ${b.z}`
-    if (drawn.has(key)) continue
-    drawn.add(key)
-    put(() => flagstones(-1.7, 1.7, 0, long, dark, 1.1, 0.03), a.x - otherX, 0.004 + drawn.size * 0.0012, a.z, Math.atan2(b.x - a.x, b.z - a.z))
-    yield
-  }
   finish('pho ground')
+  // Stretches by who takes them: two of the ways meet before the gate.
+  const taken = new Map<string, { a: Point; b: Point; by: number[] }>()
+  for (const [w, way] of ways.entries()) for (let i = 1; i < way.length - 2; i++) {
+    const a = way[i - 1], b = way[i], key = `${a.x} ${a.z} ${b.x} ${b.z}`, known = taken.get(key)
+    if (known) known.by.push(w)
+    else taken.set(key, { a, b, by: [w] })
+  }
+  const stretches = [...taken.values()], paths: { mesh: Mesh; ways: number[] }[] = []
+  for (const by of new Set(stretches.map((one) => one.by.join()))) {
+    for (const [i, { a, b, by: who }] of stretches.entries()) if (who.join() === by) {
+      put(() => flagstones(-1.7, 1.7, 0, Math.hypot(b.x - a.x, b.z - a.z), dark, 1.1, 0.03), a.x - otherX, 0.004 + (i + 1) * 0.0012, a.z, Math.atan2(b.x - a.x, b.z - a.z))
+      yield
+    }
+    paths.push({ mesh: finish(`pho path ${by}`), ways: by.split(',').map(Number) })
+  }
   yield
 
   // --- the shop houses, row by row ---
@@ -75,8 +84,7 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   // --- what stands in the street ---
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[2], x, lamp.z)
-    pool(x, lamp.z, 11, 0.055)
+    guard(guardThings[2], x, lamp.z, 0.055)
   }
   phoThings.forEach(({ kind, x, z, yaw, half }, i) => {
     const { make, high } = things[kind], wide = kind === 'parasol' ? 1.4 : half + 0.3
@@ -90,6 +98,17 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   light(() => steam('#ffffff', 0.7), cx + 0.62, 1.78, cz)
   pool(cx, cz - 1, 8, 0.06)
   pool(brothFlood.x, -2.4, 7, 0.17)
+  yield
+
+  // --- the fences across an alley no zombie comes by ---
+  const blocks = ways.map((_, way) => {
+    for (const { way: of, x, z, long = 0, half, turned } of blocksOf(2)) if (of === way) {
+      put(() => bambooFence(long), x - otherX, 0, z, turned ? Math.PI / 2 : 0)
+      const [a, b] = turned ? [half, long / 2] : [long / 2, half]
+      hides(x - otherX - a, 0, z - b, x - otherX + a, 1.8, z + b)
+    }
+    return { mesh: finish(`pho block ${way}`), way }
+  })
   yield
 
   // --- lanterns overhead ---
@@ -114,9 +133,9 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   }
   finish('pho beyond')
   yield
-  const burning = kit.lights()
+  const guarded = kit.guarded(), burning = kit.lights()
   yield
   const sky = skyMesh(scene, geometry, 'pho sky', airs[2].sky)
   kit.meshes.push(sky)
-  return { root, meshes: kit.meshes, sky, behind, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
+  return { root, meshes: kit.meshes, sky, behind, paths, blocks, guarded, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
 }

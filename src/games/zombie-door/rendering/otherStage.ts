@@ -6,9 +6,10 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGate, type Gate } from '../../../farGate'
-import { layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
+import { brokenNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
 import { refreshThings, warmShaders } from '../../../seeThrough'
-import type { Guard } from '../gameplay/guard'
+import { placeHeld, wayOpen, type Guard } from '../gameplay/guard'
+import { demoLevel } from '../gameplay/levels'
 import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard, type Shown } from './guardArt.hot'
 import { housePieces } from './houseStage'
@@ -44,6 +45,11 @@ type Pause = () => Promise<number | null>
 const land = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
 const makers = { 0: land(0), 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9) } as const
 
+function anyOpen(g: Guard, ways: readonly number[]) {
+  for (let i = 0; i < ways.length; i++) if (wayOpen(g, ways[i])) return true
+  return false
+}
+
 export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: Pause, first: MapId = mapNow()): Promise<OtherStage | null> {
   const root = new TransformNode('other side', scene)
   root.setEnabled(false)
@@ -64,6 +70,9 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         // The city's eye never sees any of it.
         own(land.getChildMeshes())
         value.setHeld?.(held)
+        // Every way is open until a level shuts one.
+        for (const { mesh } of value.blocks) mesh.setEnabled(false)
+        for (const mesh of value.ruin ? [...value.ruin.broken, value.ruin.arcs, ...value.ruin.guarded.flatMap((one) => Object.values(one))] : []) mesh.setEnabled(false)
         await warmShaders(scene, value.meshes)
         maps[map] = value
         return true
@@ -75,8 +84,13 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
   const raise = (map: MapId, wait: Pause) => asked[map] ??= build(map, wait).then((done) => { if (!done) delete asked[map]; return done })
   if (!await raise(first, pause)) return null
   const art = await making, gate = makeGate(scene, geometry, otherGate, -1), fighters = art.all.map(({ mesh }) => mesh)
-  // Made for the first step that asks for it: whoever knows the game never needs it.
+  // Made ahead for whoever comes for it, or else for the first step that asks: whoever knows the game never needs it.
   let lesson: LessonLight | undefined
+  const lightUp = () => {
+    const made = makeLessonLight(scene, geometry, root, art)
+    own(root.getChildMeshes(true))
+    return made
+  }
   for (const mesh of gate.meshes) mesh.parent = root
   gate.setLamps(3)
   own(root.getChildMeshes())
@@ -96,7 +110,11 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       burns.forEach((_, i) => next.setPlace(i, true))
       refreshThings(scene)
     },
-    warm: () => warmShaders(scene, [...fighters, ...gate.meshes] as Mesh[]),
+    warm() {
+      // Whoever comes for the lesson gets its night at once, instead of a stop while it is made.
+      if (first === demoLevel.map) lesson = lightUp()
+      return warmShaders(scene, [...fighters, ...gate.meshes, ...lesson ? [lesson.dark, ...[lesson.green, lesson.warm].flatMap(({ pool, beam }) => [pool, beam])] : []] as Mesh[])
+    },
     show(g, look = null) { guard = g; tour = look },
     setHeld(levels) {
       held = levels
@@ -107,8 +125,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
     teach(lit, at, walker, dt) {
       if (!lesson) {
         if (lit === 'none') return false
-        lesson = makeLessonLight(scene, geometry, root, art)
-        own(root.getChildMeshes(true))
+        lesson = lightUp()
       }
       return stepLessonLight(lesson, lit, at, walker, dt)
     },
@@ -118,8 +135,9 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       refreshThings(scene)
     },
     step(dt, _seconds, eye) {
-      const lit = guard ? guard.lamps : 3
-      if (lit !== lamps) gate.setLamps(Math.max(0, Math.min(3, lamps = lit)) as 0 | 1 | 2 | 3)
+      // The gate burns as long as one place stands.
+      const lit = guard?.phase === 'lost' ? 0 : 3
+      if (lit !== lamps) gate.setLamps(lamps = lit)
       const sky = now!.sky
       // Up with an eye that rises over the map, or its foot would lie beyond what is drawn.
       const up = Math.max(0, eye.y - 6)
@@ -131,8 +149,47 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         refreshThings(scene)
         moved = true
       }
+      const paved = moved
+      for (const { mesh, ways } of now!.paths) {
+        const walked = !guard || anyOpen(guard, ways)
+        if (mesh.isEnabled(false) === walked) continue
+        mesh.setEnabled(walked)
+        moved = true
+      }
+      for (const { mesh, way } of now!.blocks) {
+        const stands = shutNow().includes(way)
+        if (mesh.isEnabled(false) === stands) continue
+        mesh.setEnabled(stands)
+        moved = true
+      }
+      const ruin = now!.ruin, fallen = brokenNow()
+      if (ruin) {
+        if (ruin.whole[0].isEnabled(false) === fallen) {
+          for (const mesh of ruin.whole) mesh.setEnabled(!fallen)
+          for (const mesh of ruin.broken) mesh.setEnabled(fallen)
+          // What is held stands elsewhere now.
+          for (const { stays, lives, glow } of fallen ? now!.guarded : ruin.guarded) { stays.setEnabled(false); lives.setEnabled(false); glow.setEnabled(false) }
+          moved = true
+        }
+        // The arcs are for setting friends up: there in the calm and while one is in hand.
+        const shown = fallen && guard !== null && (guard.phase === 'calm' || guard.carrying !== null)
+        if (ruin.arcs.isEnabled(false) !== shown) {
+          ruin.arcs.setEnabled(shown)
+          moved = true
+        }
+      }
+      if (moved !== paved) refreshThings(scene)
       for (let i = 0; i < burns.length; i++) {
-        const on = !guard || placeBurns(guard, i, art.reduced)
+        const { stays, lives, glow } = (fallen && ruin ? ruin.guarded : now!.guarded)[i], held = !guard || placeHeld(i), whole = held && (!guard || placeBurns(guard, i, art.reduced))
+        if (stays.isEnabled(false) !== held || lives.isEnabled(false) !== whole) {
+          stays.setEnabled(held)
+          lives.setEnabled(whole)
+          glow.setEnabled(whole)
+          refreshThings(scene)
+          moved = true
+        }
+        // The lights of the wings went out with them.
+        const on = (!guard || placeBurns(guard, i, art.reduced)) && !(fallen && i > 0)
         if (on === burns[i]) continue
         now!.setPlace(i, burns[i] = on)
         moved = true

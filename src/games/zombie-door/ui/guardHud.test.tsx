@@ -16,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false, rest: 0,
+  act: 'swing', level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -58,17 +58,26 @@ it('answers the finger as it lands, once, and the keyboard too', async () => {
   expect(on.onDo).toHaveBeenCalledTimes(2)
 })
 
-it('tells the lamps, the waves, the light and what strength is left', async () => {
+it('tells a place that fell, the waves, the light and what strength is left', async () => {
   await show()
-  await set({ lamps: 2, wave: 1, phase: 'wave', light: 75, power: 1 })
-  expect(host.querySelectorAll('.house-lamps [data-on]')).toHaveLength(2)
-  expect(host.querySelectorAll('.house-lamps svg')).toHaveLength(3)
-  expect(one('.house-lamps').getAttribute('aria-label')).toBe(copyFor.vi.door.lamps(2))
-  expect(host.querySelectorAll('.house-waves i')).toHaveLength(3)
-  expect(host.querySelectorAll('.house-waves [data-on="done"]')).toHaveLength(1)
-  expect(host.querySelectorAll('.house-waves [data-on="now"]')).toHaveLength(1)
+  await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1 })
+  // Nothing counts the places all the time: one that falls is told when it happens.
+  expect(host.querySelector('.house-fell')).toBeNull()
+  await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1, struck: true })
+  expect(one('.house-fell').textContent).toBe(copyFor.vi.house.fell(2))
+  expect(host.querySelectorAll('.house-alarm:not([data-quiet])')).toHaveLength(1)
+  await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1 })
+  // One bar and nothing beside it, so that it stands in the middle under the gates.
+  expect(one('.house-waves').children).toHaveLength(1)
+  expect(host.querySelectorAll('.house-waves b')).toHaveLength(1)
   expect(one('.house-purse').textContent).toBe('75')
   expect(host.querySelectorAll('.house-power [data-on]')).toHaveLength(1)
+  // Level 1 sends twelve: with three left the bar is three quarters full.
+  await set({ phase: 'wave', rush: 1, left: 3 })
+  expect(one('.house-waves s').style.width).toBe('75%')
+  // The head goes along at the end of it.
+  expect(one('.house-waves b').style.left).toBe('75%')
+  expect(one('.house-waves').textContent).toBe('')
 })
 
 it('shows the levels only when their button is pressed, and not in a wave', async () => {
@@ -101,23 +110,19 @@ it('the tray shows every friend one has, with its price', async () => {
   expect(on.onPanel).toHaveBeenLastCalledWith(null)
 })
 
-it('one press starts the level; between its waves nothing asks to be pressed', async () => {
+it('one press starts the level; from then on nothing asks to be pressed, and a rush is announced', async () => {
   await show()
   expect(one('[data-start]').textContent).toBe('Bắt đầu')
   await act(async () => one('[data-start]').click())
   expect(on.onStart).toHaveBeenCalledTimes(1)
-  await set({ rest: 2, wave: 1 })
+  await set({ phase: 'wave', rush: 0, left: 12 })
   expect(one('[data-start]')).toBeNull()
   expect(one('[data-open="levels"]')).toBeNull()
-  expect(one('.house-count').tagName).not.toBe('BUTTON')
-  expect(one('.house-count').textContent).toBe('2')
-  expect(host.querySelector('.house-alarm')).toBeNull()
-  // The count is over: word that they are coming in.
-  await set({ rest: 0, wave: 1, phase: 'wave' })
-  expect(host.querySelector('.house-count')).toBeNull()
   expect(one('.house-alarm').textContent).toBe(copyFor.vi.house.alarm)
+  await set({ phase: 'wave', rush: 1, left: 6 })
+  expect(one('.house-alarm').textContent).toBe(copyFor.vi.house.rush)
   // Whoever walked out in the middle starts again by hand.
-  await set({ rest: 0, wave: 1 })
+  await set({})
   expect(one('[data-start]')).toBeTruthy()
 })
 
@@ -230,6 +235,21 @@ it('offers to take away whoever one stands beside, and only then', async () => {
   expect(on.onPull).toHaveBeenCalledTimes(1)
 })
 
+it('says before the last level of a map that there are no paths, on the tour as well', async () => {
+  await show()
+  expect(one('[data-free]')).toBeNull()
+  // The garden in ruins says its own.
+  await set({ level: 3 })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.broken)
+  await set({ level: 8 })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.free)
+  await set({ level: 8, look: 1, beat: 1 })
+  expect(one('.house-say').textContent).toContain(copyFor.vi.house.free)
+  expect(host.textContent).not.toContain(copyFor.vi.house.tour[0])
+  await set({ level: 8, look: 0, beat: 0, phase: 'wave' })
+  expect(one('[data-free]')).toBeNull()
+})
+
 it('says so while a sandstorm blows', async () => {
   await show()
   await set({ phase: 'wave', storm: true })
@@ -298,7 +318,7 @@ it('asks for a friend before it offers Start', async () => {
   expect(one('[data-start]')).toBeTruthy()
 })
 
-it('reddens the edge as a place is bitten, more once one gets through', async () => {
+it('reddens the edge as a place is bitten, more once one falls', async () => {
   await show()
   expect(one('.house-struck')).toBeNull()
   await set({ phase: 'wave', hit: 1 })
@@ -311,7 +331,7 @@ it('tours a map in three short lines, with a way to skip it', async () => {
   await show()
   for (const beat of [1, 2, 3] as const) {
     await set({ look: 1, beat, needs: true, placed: [] })
-    expect(one('.house-say').textContent).toBe(copyFor.vi.door.maps[0] + copyFor.vi.house.tour[beat - 1])
+    expect(one('.house-say').textContent).toBe(copyFor.vi.door.maps[0] + (beat === 2 ? copyFor.vi.house.hold(3) : copyFor.vi.house.tour[beat === 1 ? 0 : 1]))
   }
   expect(host.querySelectorAll('button')).toHaveLength(1)
   await act(async () => one('[data-skip]').click())
@@ -328,7 +348,7 @@ it('leads through the first level one thing at a time, and is quiet once a level
   await set({ phase: 'wave' })
   expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.fight)
-  await set({ phase: 'wave', wave: 1, hit: 0 })
+  await set({ phase: 'wave', rush: 1, hit: 0 })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.rescue)
   await set({ needs: true, placed: [], mates: [{ id: 'sen', hearts: 1, lent: true }, ...calm.mates] })
   await show({ door: fresh, panel: 'friends' })
@@ -383,11 +403,11 @@ it('teaches step by step in the dark: one line, only the thing to do is lit, and
   const { steps } = copyFor.vi.house.demo
   await show({ door: { stars: [], posts: [] } })
   const scene = async (more: Partial<GuardView>, line: keyof typeof steps) => {
-    await set({ waves: 1, ...more })
+    await set({ ...more })
     expect(one('.house-say').textContent).toContain(steps[line])
     expect(steps[line].split(' ').length).toBeLessThanOrEqual(9)
     expect(host.querySelectorAll('.house-say')).toHaveLength(1)
-    expect(host.querySelector('[data-start], [data-open="levels"], .house-tip, .house-alarm, .house-waves, .house-left')).toBeNull()
+    expect(host.querySelector('[data-start], [data-open="levels"], .house-tip, .house-alarm, .house-waves')).toBeNull()
     expect(one('[data-skip]')).toBeTruthy()
     const { lit } = sceneOf({ ...calm, ...more }, 0)
     if (lit && lit !== '.virtual-joystick') expect(host.querySelectorAll(lit), lit).toHaveLength(1)
@@ -403,18 +423,19 @@ it('teaches step by step in the dark: one line, only the thing to do is lit, and
   expect(await scene({ demo: 4, phase: 'wave' }, 'more')).toBe('[data-open="friends"]')
   // One thing after another is read, and nothing of it is pressed.
   expect(await scene({ demo: 5, phase: 'wave', pullable: true }, 'light')).toBe('.house-purse')
-  for (const line of ['back', 'lamps'] as const) {
+  for (const line of ['back', 'place'] as const) {
     expect(one('.house-dark').hasAttribute('data-read')).toBe(true)
     await act(async () => one('[data-next]').click())
     expect(one('.house-say').textContent).toContain(steps[line])
   }
-  expect(on.onNext).not.toHaveBeenCalled()
-  await act(async () => one('[data-next]').click())
+  // Once for the camera to go to the place, once to go on.
   expect(on.onNext).toHaveBeenCalledTimes(1)
+  await act(async () => one('[data-next]').click())
+  expect(on.onNext).toHaveBeenCalledTimes(2)
   expect(await scene({ demo: 6, phase: 'wave' }, 'near')).toBe('.virtual-joystick')
   expect(await scene({ demo: 6, phase: 'wave', spot: true }, 'swing')).toBe('#house-act')
-  for (const [lamps, line] of [[3, 'crowd'], [2, 'one'], [1, 'two']] as const) {
-    expect(await scene({ demo: 7, phase: 'wave', look: 3, lamps }, line)).toBe('.house-lamps')
+  for (const [hit, line] of [[-1, 'crowd'], [0, 'bites']] as const) {
+    expect(await scene({ demo: 7, phase: 'wave', look: 3, hit }, line)).toBeUndefined()
     expect(one('.house-dark').hasAttribute('data-watch')).toBe(true)
     expect(host.querySelector('#house-act')).toBeNull()
   }
@@ -455,7 +476,7 @@ it('a key does all a finger can in the lesson, even after the dark closed over a
   await frame()
   await key()
   await key()
-  expect(on.onNext).toHaveBeenCalledTimes(1)
+  expect(on.onNext).toHaveBeenCalledTimes(2)
   await set({ demo: 6, phase: 'wave', spot: true })
   await frame()
   await key()

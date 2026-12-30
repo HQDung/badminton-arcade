@@ -1,24 +1,24 @@
 // Guarding the house while one walks about in it: takes the walker's place each frame,
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
-import { otherGate, settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, pour, pull, putDown, ring, stars, swing, swingHits, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { areas, layouts, otherGate, settleOver } from '../../../otherSide'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, swingHits, wayOpen, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { overPlot } from '../rendering/guardArt.hot'
 import type { Lit } from '../rendering/lessonLight.hot'
 import { stepDemo, toStep, type Demo, type DemoStep } from '../gameplay/demo.hot'
 import { stepGuard } from '../gameplay/guard.hot'
 import { demoLevel, demoMates } from '../gameplay/levels'
 import { actAt, hitNow, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
-import { endLook, lostFor, startLook, stepLook, type Look } from './houseLook.hot'
+import { endLook, leavePlace, lostFor, startLook, stepLook, type Look } from './houseLook.hot'
 
 export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle'
 export type GuardView = {
-  act: GuardAct; level: number; wave: number; waves: number; phase: Phase; lamps: number; light: number; power: number; down: boolean
+  act: GuardAct; level: number; /** Rushes that have begun. */ rush: number; phase: Phase; /** Places that still stand. */ standing: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
   carrying: FighterId | null; room: boolean; pullable: boolean
   /** The places that have been taken, by their order in `areas` of otherSide.ts. */
   dark: readonly number[]
-  /** Zombies of the wave still to fall, and whether one has just got through the gate. */
+  /** Zombies still to fall, and whether a place has just fallen. */
   left: number; struck: boolean
   /** The place being bitten, by its order in `areas`, or -1. */
   hit: number
@@ -32,16 +32,16 @@ export type GuardView = {
   yard: boolean
   /** A moment ago one ran at the gate, which stays shut during the lesson. */
   shut: boolean
-  /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost, 3 over the crowd that ends the lesson. */
+  /** The camera is away from the walker: 1 on the tour of a map, 2 as the level is lost, 3 over the crowd that ends the lesson, 4 at the place it tells of. */
   look: Look['on']
   /** What the tour shows now (houseLook.hot.ts), and whether it has been seen to its end or skipped. */
   beat: Look['beat']; toured: boolean
-  /** Whole seconds until the next wave comes by itself, or 0. */
-  rest: number
   placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3; storm: boolean
+  /** The ways they come by and the places to hold, by their order in otherSide.ts: the maps show these and no others. All of them where it is missing. */
+  ways?: readonly number[]; places?: readonly number[]
 }
 /** Where everything is at one moment, for the map. */
-export type HouseSpots = { phase: Phase; dark: number[]; friends: { id: FighterId; x: number; z: number; asleep: boolean }[]; foes: { index: number; x: number; z: number }[] }
+export type HouseSpots = { phase: Phase; ways?: readonly number[]; places?: readonly number[]; dark: number[]; friends: { id: FighterId; x: number; z: number; asleep: boolean }[]; foes: { index: number; x: number; z: number }[] }
 export type Walker = { x: number; z: number; yaw: number }
 export type HouseEvents = {
   view(view: GuardView | null): void
@@ -55,6 +55,8 @@ export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book
 /** Metres in from the gate where the lesson begins: the camera, five and a half behind, is through the arch by then as well. */
 const yardFrom = 5.8
 
+const openWays = (g: Guard) => layouts[g.level.map].ways.flatMap((_, i) => wayOpen(g, i) ? [i] : [])
+const openPlaces = (g: Guard) => g.areas.flatMap((_, i) => placeOpen(g, i) ? [i] : [])
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
@@ -95,8 +97,8 @@ export function makeHouseGuard(on: HouseEvents) {
     told = now
     stood = count
     on.view({
-      act: acts[act], level: g.level.id, wave: g.wave, waves: g.level.waves.length, phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, lamps: g.lamps, light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, storm: storming(g), rest: Math.ceil(g.rest),
+      act: acts[act], level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
+      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, storm: storming(g), ways: openWays(g), places: openPlaces(g),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
@@ -140,7 +142,7 @@ export function makeHouseGuard(on: HouseEvents) {
     },
     /** What the lamp of the lesson falls on out there, always one thing at a time: `at` is where. Asked every frame. */
     sight(at: { x: number; z: number }): Lit {
-      if (!guard || !inside || !demo || look.on && look.on !== 3) return 'none'
+      if (!guard || !inside || !demo || look.on && look.on < 3) return 'none'
       const { step } = demo, { posts, foes, hint, carrying } = guard
       let on: { x: number; z: number } | null = null, lit: Lit = 'night'
       if (carrying !== null) {
@@ -150,6 +152,9 @@ export function makeHouseGuard(on: HouseEvents) {
       } else if (step === 3) {
         for (const post of posts) if (post.on) on = post
         lit = 'friend'
+      } else if (step === 5 && look.on === 4) {
+        on = areas[0].lamp
+        lit = 'place'
       } else if (step === 6) {
         on = hint
         lit = 'foe'
@@ -173,6 +178,12 @@ export function makeHouseGuard(on: HouseEvents) {
     /** On from the step that is only read. */
     next() {
       if (!guard || demo?.step !== 5) return
+      // The place itself is shown before one is told to hold it: it may well lie behind whoever reads.
+      if (look.on !== 4) {
+        startLook(look, guard, 4)
+        return tell()
+      }
+      leavePlace(look)
       toStep(guard, demo, 6)
       tell()
     },
@@ -222,6 +233,7 @@ export function makeHouseGuard(on: HouseEvents) {
     setBook(on: boolean) { book = on },
     spots: (): HouseSpots => ({
       phase: guard?.phase ?? 'calm',
+      ways: guard ? openWays(guard) : undefined, places: guard ? openPlaces(guard) : undefined,
       dark: guard ? guard.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]) : [],
       friends: guard ? guard.posts.filter((p) => p.on).map(({ id, x, z, asleep }) => ({ id, x, z, asleep })) : [],
       foes: guard ? guard.foes.flatMap(({ on, hp, x, z }, index) => on && hp > 0 ? [{ index, x, z }] : []) : [],
@@ -290,7 +302,7 @@ export function makeHouseGuard(on: HouseEvents) {
       tell()
       return what
     },
-    /** Sends the wave now, from wherever one stands, once somebody stands guard. */
+    /** Begins the round now, from wherever one stands, once somebody stands guard. */
     begin() {
       const g = guard
       if (!g || !inside || paused || look.on || demo || needsFriend(g)) return

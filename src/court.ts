@@ -301,14 +301,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark, callbacks.onHouse && {
       ...callbacks.onHouse,
       happened(flags) {
-        if (flags & news.rung) audio.race('bell')
+        if (flags & (news.rung | news.rush)) audio.race('bell')
         if (flags & news.hit) audio.race('shuttle')
         if (flags & (news.bite | news.knocked)) audio.race('rock')
         if (flags & news.drop) audio.race('coin')
-        if (flags & news.lamp) audio.stinger('fail')
+        if (flags & news.lost) audio.stinger('fail')
         if (flags & news.taken) audio.stinger('dark')
         if (flags & news.relit) audio.stinger('lit')
-        if (flags & news.waveDone) audio.stinger('stamp')
+        if (flags & news.won) audio.stinger('stamp')
         if (flags & news.placed) audio.fishing('ratchet')
         callbacks.onHouse!.happened(flags)
       },

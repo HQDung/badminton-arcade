@@ -15,8 +15,8 @@ import { seen } from './games/zombie-door/rendering/otherAir'
 import { cityOnly, otherOnly } from './otherSide'
 
 /** `shown` is the world round the arch, `open` how much of the other one shows in it. After a
- *  step through (`crossed`) the world stays until the eye follows; `wash` fades the old one out. */
-export const makePortalState = (): PortalState => ({ shown: 0, open: 0, wash: 0, crossed: false, lag: false })
+ *  step through (`crossed`) the new one melts in over the old (`melt`); `wash` fades an old one out. */
+export const makePortalState = (): PortalState => ({ shown: 0, open: 0, wash: 0, melt: 0, crossed: false, lag: false })
 
 const everything = 0x0fffffff
 const layers = [everything, everything & ~cityOnly | otherOnly] as const
@@ -32,6 +32,8 @@ export function makePortal(scene: Scene, geometry: ReturnType<typeof makeGeometr
   const picture = new RenderTargetTexture('beyond the gate', size(), scene, false, true)
   picture.activeCamera = eye
   picture.renderParticles = false
+  // The scene takes it (`customRenderTargets`). Or else every sheet that shows it would have it taken once more in each frame.
+  picture.isRenderTarget = false
   picture.wrapU = picture.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE
   // Laid over the screen as it was taken, so that each point shows the very pixel behind it.
   picture.coordinatesMode = Constants.TEXTURE_PROJECTION_MODE
@@ -60,7 +62,7 @@ export function makePortal(scene: Scene, geometry: ReturnType<typeof makeGeometr
   }
   const list: AbstractMesh[] = []
   const portal: Portal = {
-    state: makePortalState(), scene, camera, eye, picture, projection, arch, screen, walker, parts: [], list, layers, far: [camera.maxZ, seen], within: false, taking: false,
+    state: makePortalState(), scene, camera, eye, picture, projection, arch, screen, walker, parts: [], list, layers, far: [camera.maxZ, seen], within: false, taking: false, ahead: 0,
   }
   picture.getCustomRenderList = () => listBeyond(portal)
   picture.onBeforeRenderObservable.add(() => {

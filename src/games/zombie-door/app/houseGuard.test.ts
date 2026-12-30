@@ -1,9 +1,9 @@
-import { putDown } from '../gameplay/guard'
+import { placeOpen, putDown } from '../gameplay/guard'
 import { expect, it, vi } from 'vitest'
 import { areas, bedSide, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
-import { tourFor, lostFor } from './houseLook.hot'
+import { tourLong, lostFor } from './houseLook.hot'
 import { makeHouseGuard, type GuardView } from './houseGuard'
 
 const mates = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 1 as const, lent: false }))
@@ -100,7 +100,7 @@ it('leaving in a wave calls it off; coming back finds the same friends', () => {
   house.leave()
   house.enter()
   stand(otherX, -5)
-  expect([last().phase, last().wave, last().placed]).toEqual(['calm', 0, ['ot']])
+  expect([last().phase, last().rush, last().placed]).toEqual(['calm', 0, ['ot']])
 })
 
 it('goes on where it was after a walk outside: the wave, the light and everybody in place', () => {
@@ -108,12 +108,12 @@ it('goes on where it was after a walk outside: the wave, the light and everybody
   stand(otherX, -25)
   house.pick('ot')
   house.act()
-  Object.assign(g, { wave: 2, lamps: 2, light: 75 })
+  Object.assign(g, { turn: 2, light: 75 })
   house.leave()
   expect(house.resume(1, mates.map((mate) => mate.id === 'ot' ? { ...mate, hearts: 3 } : mate))).toBe(true)
   house.enter()
   expect(house.guard).toBe(g)
-  expect([last().wave, last().lamps, last().light, last().placed]).toEqual([2, 2, 75, ['ot']])
+  expect([last().rush, last().standing, last().light, last().placed]).toEqual([2, 1, 75, ['ot']])
   // Whoever has grown a heart meanwhile fights with it.
   expect(g.posts.find((p) => p.on)!.hearts).toBe(3)
 })
@@ -153,7 +153,7 @@ it('tells the map who stands where, who is coming and what was taken', () => {
   g.areas[2].hold = 0
   Object.assign(g.foes[3], { on: true, hp: 2, x: otherX, z: -60 })
   Object.assign(g.foes[4], { on: true, hp: 0, x: otherX, z: -50 })
-  expect(house.spots()).toEqual({ phase: 'calm', dark: [2], friends: [{ id: 'ot', x: otherX, z: -26.35, asleep: false }], foes: [{ index: 3, x: otherX, z: -60 }] })
+  expect(house.spots()).toEqual({ phase: 'calm', ways: [0], places: [0], dark: [2], friends: [{ id: 'ot', x: otherX, z: -26.35, asleep: false }], foes: [{ index: 3, x: otherX, z: -60 }] })
   // One that is run after can be found again until it falls.
   stand(otherX, -25)
   expect([house.foe(3)?.z, house.foe(4), house.foe(-1)]).toEqual([-60, null, null])
@@ -166,7 +166,7 @@ it('tells the HUD how many are still to fall, and that the gate was reached', ()
   expect([last().left, last().struck]).toEqual([0, false])
   place({ house, stand })
   house.begin()
-  expect(last().left).toBe(g.level.waves[0].size)
+  expect(last().left).toBe(g.level.crowd.size)
   g.struck = 0
   stand(otherX, -5)
   expect(last().struck).toBe(true)
@@ -281,7 +281,7 @@ it('tours a new map while everything waits, then gives the view back', () => {
   house.welcome()
   expect([last().look, last().beat, last().toured, house.look.share]).toEqual([1, 1, false, 0])
   expect(house.act()).toBeNull()
-  stand(otherX, -5, 0, tourFor - 0.3)
+  stand(otherX, -5, 0, tourLong() - 0.3)
   expect(house.look.share).toBeLessThan(0.3)
   stand(otherX, -5, 0, 0.5)
   expect([last().look, last().toured, house.look.share]).toEqual([0, true, 0])
@@ -297,7 +297,7 @@ it('the tour can be skipped, a loss cannot', () => {
   expect([last().look, last().toured, house.guard!.foes.some(({ on }) => on)]).toEqual([0, true, false])
   place({ house, stand })
   house.begin()
-  house.guard!.lamps = 0
+  for (const place of house.guard!.areas) place.hold = 0
   stand(otherX, -5)
   house.skip()
   expect(last().look).toBe(2)
@@ -308,13 +308,13 @@ it('on every map the tour is one shot from above: the ways, then every place fro
     const { house, stand } = setUp(level), { look } = house, seen: number[] = []
     house.welcome()
     let x = look.eyeX, y = look.eyeY, z = look.eyeZ, high = 0, painted = 0, was = [0, 0, 0]
-    for (let t = 0; t < tourFor - 0.1; t += 1 / 60) {
+    for (let t = 0; t < tourLong() - 0.1; t += 1 / 60) {
       stand(otherX, -5)
       if (!look.on) break
       // One take: always moving, never a jump, no jerk where it passes a stop, and never down among the walls.
       const vx = (look.eyeX - x) * 60, vy = (look.eyeY - y) * 60, vz = (look.eyeZ - z) * 60, speed = Math.hypot(vx, vy, vz), at = `map ${level.map} at ${look.t.toFixed(2)}`
       expect(speed, at).toBeLessThan(30)
-      expect(speed, at).toBeGreaterThan(look.t < 15 ? 0.5 : 0.3)
+      expect(speed, at).toBeGreaterThan(look.t < tourLong() - 3.4 ? 0.5 : 0.3)
       if (t > 0) expect(Math.hypot(vx - was[0], vy - was[1], vz - was[2]), at).toBeLessThan(1)
       was = [vx, vy, vz]
       expect(look.eyeY).toBeGreaterThan(12)
@@ -325,42 +325,45 @@ it('on every map the tour is one shot from above: the ways, then every place fro
     }
     expect(high, `map ${level.map}`).toBeGreaterThan(34)
     expect(painted, `map ${level.map}`).toBe(1)
-    expect(seen, `map ${level.map}`).toHaveLength(areas.length)
-    expect(seen.map((i) => areas[i].lamp.x)).toEqual(areas.map(({ lamp }) => lamp.x).sort((a, b) => a - b))
+    // Only the places this level holds.
+    const held = areas.filter((_, i) => placeOpen(house.guard!, i))
+    expect(seen, `map ${level.map}`).toHaveLength(held.length)
+    expect(seen.map((i) => areas[i].lamp.x)).toEqual(held.map(({ lamp }) => lamp.x).sort((a, b) => a - b))
     expect(house.guard!.foes.some(({ on }) => on)).toBe(false)
   }
   useMap(1)
 })
 
-it('leaves the camera alone when one gets through, and follows the last one into the arch once all is lost', () => {
-  const { house, stand, last } = setUp(), g = house.guard!
-  const through = () => {
-    Object.assign(g.foes[0], { on: true, hp: 3, x: otherX, z: -0.3, way: 0, leg: ways[0].length - 1 })
-    stand(otherX - 10, -40)
-  }
+it('leaves the camera alone when a place falls, and follows them all into the arch once the last one has', () => {
+  const { house, stand, last } = setUp(levels[1]), g = house.guard!
   place({ house, stand })
   house.begin()
-  for (const left of [2, 1]) {
-    through()
-    expect([last().lamps, last().look, last().struck]).toEqual([left, 0, true])
+  g.wait = 999
+  for (const [i, left] of [[1, 2], [2, 1], [0, 0]] as const) {
+    const { lamp } = areas[i]
+    g.areas[i].hold = 1
+    Object.assign(g.foes[i], { on: true, hp: 99, x: lamp.x + 0.6, z: lamp.z - 0.6, way: i, leg: 1, camp: -1, goal: -1, trail: null, bite: 0.45, still: 0 })
+    stand(otherX - 10, -40, 0, 0.1)
+    if (left) expect([last().standing, last().look, last().struck]).toEqual([left, 0, true])
   }
-  through()
   // Told as lost only once it has been seen.
-  expect([g.phase, last().phase, last().look, g.foes[0].on]).toEqual(['lost', 'wave', 2, true])
-  const from = g.foes[0].z
+  expect([g.phase, last().phase, last().look]).toEqual(['lost', 'wave', 2])
+  const from = g.foes[g.through].z
   stand(otherX - 10, -40, 0, lostFor + 0.1)
   expect(from).toBeLessThan(0)
-  expect(g.foes[0].z).toBeGreaterThan(0)
+  expect(g.foes[g.through].z).toBeGreaterThan(0)
+  // The others are right behind it.
+  expect(g.foes.filter(({ on, z }) => on && z > -4)).toHaveLength(3)
   expect([house.look.share, last().phase]).toEqual([1, 'lost'])
   house.leave()
-  expect([house.look.on, g.foes[0].on]).toEqual([0, false])
+  expect([house.look.on, g.foes.some(({ on }) => on)]).toEqual([0, false])
 })
 
 it('tells a loss even to whoever walks off while the camera is away', () => {
   const { house, stand, views } = setUp()
   place({ house, stand })
   house.begin()
-  Object.assign(house.guard!, { lamps: 0 })
+  for (const place of house.guard!.areas) place.hold = 0
   stand(otherX, -5)
   house.leave()
   expect(views.slice(-2).map((view) => view?.phase ?? null)).toEqual(['lost', null])
@@ -384,11 +387,12 @@ function learn(until: number, at?: { x: number; z: number }) {
     stand(x, z + 1.35, 0, 0.1)
   }
   const wait = (step: number, most: number) => { for (let t = 0; t < most && last().demo !== step; t += 0.1) stand(otherX - 6, -4, 0, 0.1) }
-  if (until > 1) { house.pick('ot'); stand(otherX, -3) }
-  if (until > 2) put('ot', at)
+  // The banana is the one the lesson lets one take (`pointed` in GuardHud.tsx).
+  if (until > 1) { house.pick('chuoi'); stand(otherX, -3) }
+  if (until > 2) put('chuoi', at)
   if (until > 3) wait(4, 60)
-  if (until > 4) put('chuoi')
-  if (until > 5) { house.next(); stand(otherX, -3) }
+  if (until > 4) put('ot')
+  if (until > 5) { house.next(); stand(otherX, -3, 0, 2); house.next(); stand(otherX, -3, 0, 2) }
   return { ...all, wait }
 }
 
@@ -431,7 +435,7 @@ it('nobody is stuck in the lesson: a friend put far from the way, or put away ag
 
 it('walking out of the lesson, even as it is lost, tells no loss and keeps nobody', () => {
   const { house, views, kept } = learn(5)
-  house.guard!.lamps = 0
+  for (const place of house.guard!.areas) place.hold = 0
   house.leave()
   expect(views.at(-1)).toBeNull()
   expect(views.some((view) => view?.phase === 'lost')).toBe(false)
@@ -457,7 +461,15 @@ it('one lamp: on the ring, then the friend, then the zombie, and none while a bu
   expect([carrying.house.sight(at), at]).toEqual(['set', ring])
   const { house } = learn(3), post = house.guard!.posts.find(({ on }) => on)!
   expect([house.sight(at), at]).toEqual(['friend', { x: post.x, z: post.z }])
-  expect(learn(5).house.sight(at)).toBe('night')
+  // In the dark while the buttons are read; then the camera goes to the place, and home again.
+  const told = learn(5)
+  expect(told.house.sight(at)).toBe('night')
+  told.house.next()
+  told.stand(otherX, -18, 0, 2)
+  expect([told.house.sight(at), at, told.last().demo, told.last().look, told.house.look.share]).toEqual(['place', { ...areas[0].lamp }, 5, 4, 1])
+  told.house.next()
+  told.stand(otherX, -18, 0, 2)
+  expect([told.last().demo, told.last().look]).toEqual([6, 0])
   const hand = learn(6)
   hand.stand(otherX - 6, -4, 0, 3)
   const foe = hand.house.guard!.hint!
@@ -485,7 +497,7 @@ it('is told where one comes in, so that the lesson never opens right at the gate
   expect(last().yard).toBe(false)
 })
 
-it('the crowd of the lesson is watched in one shot that goes along with it to the arch, and each lamp is seen going out', () => {
+it('the crowd of the lesson is watched in one shot that goes along with it to the arch, and the place is seen falling', () => {
   const { house, stand, last } = learn(6), g = house.guard!
   for (let t = 0; t < 40 && last().demo === 6; t += 1 / 60) {
     if (g.hint) stand(g.hint.x, g.hint.z + 1, 0)
@@ -496,14 +508,15 @@ it('the crowd of the lesson is watched in one shot that goes along with it to th
   stand(otherX - 6, -4)
   expect([last().demo, last().look]).toEqual([7, 3])
   expect(house.act()).toBeNull()
-  const lost = new Map<number, number>(), start = at()
+  let fell = 0
+  const start = at()
   let before = at(), far = 0
   for (let t = 0; t < 40 && last().phase !== 'lost'; t += 1 / 60) {
     stand(otherX - 6, -4)
     const now = at()
     far = Math.max(far, Math.hypot(...now.map((v, i) => v - before[i])))
     before = now
-    if (!lost.has(g.lamps)) lost.set(g.lamps, t)
+    if (!fell && g.phase === 'lost') fell = t
     expect(g.me.down + 3 - g.me.power).toBe(0)
   }
   // No jump anywhere, not as the loss takes over either; from before the crowd to behind it, at the gate.
@@ -511,8 +524,8 @@ it('the crowd of the lesson is watched in one shot that goes along with it to th
   expect(start[2]).toBeGreaterThan(start[5] + 5)
   expect(before[2]).toBeLessThan(before[5] - 5)
   expect(before[5]).toBeGreaterThan(-1.5)
-  expect(lost.get(2)!).toBeGreaterThan(5)
-  for (const left of [1, 0]) expect(lost.get(left)! - lost.get(left + 1)!, `lamp ${left}`).toBeGreaterThan(1.2)
+  expect(fell).toBeGreaterThan(6)
+  expect(fell).toBeLessThan(25)
 })
 
 it('the gate is shut during the lesson and says so for a moment, and open in the game', () => {

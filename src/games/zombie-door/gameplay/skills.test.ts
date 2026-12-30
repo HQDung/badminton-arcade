@@ -7,7 +7,7 @@ import { levels, matesFor, prices } from './levels'
 import { skillOf } from './skills'
 
 const ids = friends.map(({ id }) => fighterOf(id))
-const level: Level = { id: 1, map: 1, ways: [0, 1], light: 1000, gap: 0.4, lotus: 6, waves: [{ size: 8, tough: 1, bucket: 2, big: 1 }, { size: 8, tough: 1 }, { size: 8, tough: 1 }] }
+const level: Level = { id: 1, map: 1, ways: [0, 1], light: 1000, gap: 0.4, lotus: 6, rushes: 3, crowd: { size: 24, tough: 3, bucket: 2, big: 1 } }
 
 /** A wave met by one friend standing by the way, the player hurt and lying close. */
 function fight(id: FighterId | null, seconds = 40): string {
@@ -30,7 +30,7 @@ function fight(id: FighterId | null, seconds = 40): string {
     g.me.power = Math.max(2, g.me.power)
     if (g.phase === 'calm') ring(g)
     stepGuard(g, 0.05)
-    if (t % 20 === 0) seen += [g.light, g.fallen, g.me.power, g.rest.toFixed(0), g.areas[0].hold, ...g.foes.map((f) => f.on ? `${f.x.toFixed(1)},${f.z.toFixed(1)},${f.hp.toFixed(1)},${f.armor}` : ''), ...g.posts.map((p) => p.on ? `${p.x.toFixed(1)},${p.asleep},${p.wait.toFixed(1)}` : '')].join('|')
+    if (t % 20 === 0) seen += [g.light, g.fallen, g.me.power, g.turn, g.areas[0].hold, ...g.foes.map((f) => f.on ? `${f.x.toFixed(1)},${f.z.toFixed(1)},${f.hp.toFixed(1)},${f.armor}` : ''), ...g.posts.map((p) => p.on ? `${p.x.toFixed(1)},${p.asleep},${p.wait.toFixed(1)}` : '')].join('|')
   }
   return seen
 }

@@ -6,7 +6,9 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
-import { areas, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, street } from './otherSide'
+import { areas, blocksOf, brokenNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId } from './otherSide'
+import { ruins } from './brokenGarden'
+import { blockBox } from './shutWays'
 import type { Rect } from './walkmap'
 import {
   cityStopPoint,
@@ -81,11 +83,27 @@ const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: o
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') },
   2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e') }
 
+const drawnRadar = new Map<string, { __html: string }>()
+/** The first map in ruins. */
+const brokenRadar = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
+  + plate(house.outer, '#8f7d62') + plate(house.rooms[0], '#e3c79a') + hallWalls.map((r) => plate(r, '#7d4a40')).join('') + ruins.map((ruin) => plate(ruinBox(ruin), ruin.kind === 'roof' ? '#7d4a40' : '#a7a294')).join('') }
+/** The ground over there with only those `ways` that a level comes by: they are the only lines on it, in their order. */
+function overMarkup(map: MapId, ways?: readonly number[]) {
+  if (brokenNow()) return brokenRadar
+  if (!ways) return overWorldMarkup[map]
+  const shut = shutNow(), key = `${map} ${ways.join()} ${shut.join()}`
+  let known = drawnRadar.get(key), way = 0
+  if (!known) drawnRadar.set(key, known = { __html: overWorldMarkup[map].__html.replace(/<polyline[^>]*>/g, (line) => ways.includes(way++) ? line : '')
+    + blocksOf(map).filter((block) => shut.includes(block.way)).map((block) => plate(blockBox(block), block.long === undefined ? '#2f5f3a' : block.kind === 'bed' ? '#7f9a5a' : '#a7a294')).join('') })
+  return known
+}
+
 const radarGround = { 0: '#5c8a56', 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a' }
 
 /** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
-function PlacesToHold({ dark, size }: { dark: readonly number[] | undefined; size: number }) {
+function PlacesToHold({ dark, places, size }: { dark: readonly number[] | undefined; places: readonly number[] | undefined; size: number }) {
   return <>{areas.map(({ id, lamp, land: [r] }, i) => {
+    if (places?.includes(i) === false) return null
     const lit = !dark?.includes(i)
     return (
       <g key={id} data-place={id} data-lit={lit || undefined}>
@@ -250,7 +268,7 @@ export function GtaCityRadar({
             </defs>
             <rect x="0" y="0" width={w} height={h} fill={over ? radarGround[mapNow()] : "#3ba3bd"} />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
-              <g key={over ? `over ${mapNow()}` : 'city'} dangerouslySetInnerHTML={over ? overWorldMarkup[mapNow()] : radarWorldMarkup} />
+              <g key={over ? `over ${mapNow()} ${stands?.ways?.join()} ${brokenNow()}` : 'city'} dangerouslySetInnerHTML={over ? overMarkup(mapNow(), stands?.ways) : radarWorldMarkup} />
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline
@@ -271,7 +289,7 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
-              {over && fight && <PlacesToHold dark={stands?.dark} size={2.1 / scale} />}
+              {over && fight && <PlacesToHold places={stands?.places} dark={stands?.dark} size={2.1 / scale} />}
               {over && <path transform={`translate(${otherGate.x} ${otherGate.z}) scale(${-0.4 / scale})`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" fill="#ef4b3a" stroke="#fff" strokeWidth="2.5" />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />
