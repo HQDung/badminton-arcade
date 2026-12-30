@@ -824,6 +824,38 @@ export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number):
   return span
 }
 
+/** Freeze only still-active offline contact deadlines while the race is paused. */
+export function shiftRaceContactDeadlines(
+  racers: { wobbleCooldownUntil: number; yieldUntil: number }[],
+  pairs: Map<number, number>,
+  pausedAt: number,
+  now: number,
+): void {
+  const span = Math.max(0, now - pausedAt)
+  for (const racer of racers) {
+    if (racer.wobbleCooldownUntil > pausedAt) racer.wobbleCooldownUntil += span
+    if (racer.yieldUntil > pausedAt) racer.yieldUntil += span
+  }
+  for (const [pair, until] of pairs) {
+    if (until > pausedAt) pairs.set(pair, until + span)
+  }
+}
+
+/** Freeze active offline item deadlines without reviving expired ones. */
+export function shiftRaceItemDeadlines(
+  racers: { itemSpinUntil: number; botItemWaitUntil: number }[],
+  peels: { active: boolean; safeUntil: number }[],
+  fromAt: number,
+  span: number,
+): void {
+  if (span <= 0) return
+  for (const racer of racers) {
+    if (racer.itemSpinUntil > fromAt) racer.itemSpinUntil += span
+    if (racer.botItemWaitUntil > fromAt) racer.botItemWaitUntil += span
+  }
+  for (const peel of peels) if (peel.active && peel.safeUntil > fromAt) peel.safeUntil += span
+}
+
 export const grandPrixBestKey = bestKey
 
 // Arc distance of the shipped-loop sample nearest to a plan-view point.

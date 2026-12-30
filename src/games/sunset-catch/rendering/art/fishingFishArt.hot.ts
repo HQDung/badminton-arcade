@@ -1133,13 +1133,11 @@ export function drawSchoolFishPass(
       const pinPeakOk = !pinTarget || run.stage !== 86 || isPinPeak(run.stage, run.motion)
       const perfect = (pinTarget && pinPeakOk) || (run.stage && !fish.visitor && swimming && !isGiant(fish.kind) && fishingAimTarget(run, 0, true) === i)
       const dangerTarget = isDebris(fish.kind) || (run.stage === 31 && !fish.species && !fish.power) || (run.stage === 59 && fish.species === 'Jellyfish')
-      ctx.strokeStyle = dangerTarget ? '#ff8e7a' : pinTarget && !pinPeakOk ? '#8cb6d9' : perfect ? '#73ffae' : '#fff0b6'
-      ctx.lineWidth = 1.5 * pixelUnit
+      const baseWidth = (perfect ? 2.6 : 2.1) * pixelUnit
       ctx.beginPath()
       const ring = run.stage ? Math.max((fish.species ? 15 : 19) * unit, hookRadius(run, fish, run.elapsed)) : size
       ctx.arc(fish.x, y, ring, 0, Math.PI * 2)
       if (perfect) {
-        ctx.lineWidth *= 1.65
         ctx.moveTo(fish.x - 7 * unit, y - ring - unit * 8)
         ctx.lineTo(fish.x, y - ring - unit * 3)
         ctx.lineTo(fish.x + 7 * unit, y - ring - unit * 8)
@@ -1154,6 +1152,11 @@ export function drawSchoolFishPass(
         ctx.moveTo(fish.x, y - ring - unit * 3)
         ctx.lineTo(fish.x, y - ring - unit * 1.5)
       }
+      ctx.strokeStyle = '#071423d9'
+      ctx.lineWidth = baseWidth + 2.2 * pixelUnit
+      ctx.stroke()
+      ctx.strokeStyle = dangerTarget ? '#ff8e7a' : pinTarget && !pinPeakOk ? '#8cb6d9' : perfect ? '#73ffae' : '#fff6c8'
+      ctx.lineWidth = baseWidth
       ctx.stroke()
     }
   }

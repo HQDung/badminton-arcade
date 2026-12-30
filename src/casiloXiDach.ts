@@ -7,7 +7,7 @@
 // (nhà cái, draws under the policy threshold and settles last). Table credits
 // track the match; the local player's wagers use the shared Xu wallet.
 
-import { CASILO_BET_STEPS } from './casiloBetSteps'
+import { CASILO_BET_STEPS } from './casiloBetSteps.ts'
 
 export type XiDachCard = { readonly rank: number; readonly suit: number }
 export type XiDachRole = 'player' | 'dealer'

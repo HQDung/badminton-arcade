@@ -82,6 +82,10 @@ function PartArt({ id }: { id: ChairPartId }) {
   }
 }
 
+export function showSteadyDriftWarning(daily: DailyChallenge, state: DailyChallengeState, prefs: RacePrefs): boolean {
+  return prefs.steadyHands && daily.id === 'pinkCarves3' && !state.completed
+}
+
 export function RaceEntrySheet({
   onMultiplayer,
   open,
@@ -133,6 +137,7 @@ export function RaceEntrySheet({
       ) : (
         best && <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>
       )}
+      {showSteadyDriftWarning(daily, dailyState, prefs) && <p className="race-entry-best" role="status">{text.race.steadyDriftWarning}</p>}
       <button type="button" className="primary race-entry-go" onClick={onStart}>
         {mode === 'cup' && cupStandings && cupStandings.raceIndex > 0 && cupStandings.raceIndex < 3
           ? text.race.nextCupRace

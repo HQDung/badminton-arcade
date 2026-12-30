@@ -99,3 +99,54 @@ describe('RaceHud effective xu', () => {
     expect(render(makeHud({ xuCount: undefined }))).not.toContain('gta-race-xu')
   })
 })
+
+describe('RaceHud phase 1B cues', () => {
+  function render(overrides: Partial<RaceHudState>, desktop: boolean, first: boolean, text = copyFor.en, boostKey = 'KeyW') {
+    const noop = () => {}
+    return renderToStaticMarkup(createElement(RaceHud, {
+      text, hud: makeHud(overrides), desktop, coinTipFirstTime: first, boostKey, xu: 0, delta: null,
+      onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
+    }))
+  }
+
+  it('uses the relevant trick input and a short coin hint after the first race', () => {
+    for (const text of [copyFor.en, vi]) {
+      expect(render({ trickOpen: true }, true, true, text)).toContain(text.race.trickPromptKeyboard('W'))
+      expect(render({ trickOpen: true }, true, true, text, 'KeyQ')).toContain(text.race.trickPromptKeyboard('Q'))
+      for (const [key, label] of [['ArrowUp', text.race.arrowUp], ['ArrowDown', text.race.arrowDown], ['ArrowLeft', text.race.arrowLeft], ['ArrowRight', text.race.arrowRight]] as const) {
+        expect(render({ trickOpen: true }, true, true, text, key)).toContain(text.race.trickPromptKeyboard(label))
+      }
+      expect(render({ trickOpen: true }, false, false, text)).toContain(text.race.trickPrompt)
+      expect(render({}, false, false, text)).toContain(text.race.xuTipShort)
+      expect(render({}, false, false, text)).not.toContain(text.race.xuTip + '</span>')
+    }
+  })
+
+  it('labels the actual start attempt and does not praise an absent attempt', () => {
+    for (const text of [copyFor.en, vi]) {
+      expect(render({ callout: 'pushOffEarly' }, false, true, text)).toContain(text.race.pushOffEarly)
+      expect(render({ callout: 'pushOffLate' }, false, true, text)).toContain(text.race.pushOffLate)
+      expect(render({ callout: 'pushOff' }, false, true, text)).toContain(text.race.pushOffGo)
+      expect(render({ callout: '' }, false, true, text)).not.toContain(text.race.pushOffGo)
+    }
+  })
+})
+
+
+describe('first corner drift coaching', () => {
+  it('uses the remapped keys and current charge tier in both languages', () => {
+    const noop = () => {}
+    const render = (overrides: Partial<RaceHudState>, desktop: boolean, text = copyFor.en) => renderToStaticMarkup(createElement(RaceHud, {
+      text, hud: makeHud({ driftGuide: true, ...overrides }), desktop, leftKey: 'KeyJ', rightKey: 'ArrowRight', xu: 0, delta: null,
+      onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
+    }))
+    expect(render({}, true)).toContain('Hold J/Right arrow to charge')
+    expect(render({}, false, vi)).toContain('Giữ trái/phải để tích')
+    for (const level of [1, 2, 3] as const) {
+      const html = render({ carveLevel: level, carveSign: 1 }, true)
+      expect(html).toContain(`Drift ${level}/3 · release for boost`)
+      expect(html).toContain(`data-tier="${level}"`)
+    }
+    expect(render({ driftGuide: false }, true)).not.toContain('to charge · release')
+  })
+})

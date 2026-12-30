@@ -1,3 +1,4 @@
+import { frameDiagnostics } from '../../../frameDiagnostics'
 import type { PinnedCatch } from '../modes/challenge/catchCard'
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
 import shoreUrl from '../../../assets/fishing/flat/shore.svg?no-inline'
@@ -341,6 +342,7 @@ export function useFishingCanvas(params: {
         waterPulling = underwaterPull
       }
       drawCatchPopups(ctx, popups, run.motion, reduced)
+      frameDiagnostics?.draw('fishing')
     }
     function resize() {
       splash.previousY = undefined

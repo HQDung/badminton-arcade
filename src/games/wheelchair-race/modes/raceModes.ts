@@ -97,6 +97,10 @@ export type RaceProgress = {
   cupWins: Record<PaceClass, number>
 }
 
+export function racePaceForStart(preferred: PaceClass, unlocked: readonly PaceClass[], respectUnlock: boolean): PaceClass {
+  return respectUnlock && !unlocked.includes(preferred) ? 'brisk' : preferred
+}
+
 export function defaultRaceProgress(): RaceProgress {
   return {
     unlocked: ['stroll', 'brisk'],

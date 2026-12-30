@@ -1,3 +1,5 @@
+import { raceDiagnostics } from './raceDiagnostics'
+import { raceProgressAt, shortRaceStart, useShortRaceTrial } from '../gameplay/shortRace'
 import { raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
 import { raceTickMs } from '../gameplay/raceSimulation'
 import { interpolateRaceCar } from './onlineRace.hot'
@@ -21,7 +23,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { clearRaceFx, emitDriftRelease, emitFinishConfetti, emitKiteWingBurst, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
 import {
   ARENA, SEABED_TOP, approachYaw, countdownSeconds, createRaceClock,
-  raceCameraEase, driftLat, shiftRaceClock, pitchAt as rawPitchAt, pointAt as rawPointAt, raceCamBack, rockBlocks, rockObstacles, rollAt as rawRollAt, SEA_Y,
+  raceCameraEase, driftLat, shiftRaceClock, shiftRaceContactDeadlines, shiftRaceItemDeadlines, pitchAt as rawPitchAt, pointAt as rawPointAt, raceCamBack, rockBlocks, rockObstacles, rollAt as rawRollAt, SEA_Y,
   seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta,
 } from '../track/grandPrix'
 import type { TrackPoint, TrackSample } from '../track/grandPrix'
@@ -95,6 +97,7 @@ const alongDeck = new Vector3(0, 0, 1)
 
 export type RaceStartOptions = {
   online?: OnlineRaceRound
+  shortTrial?: boolean
   trackId?: RaceTrackId
   mode?: RaceMode
   paceClass?: PaceClass
@@ -134,6 +137,9 @@ export type RaceResult = {
   order?: number[]
   pinkCarves?: number
   tricksLanded?: number
+  drifts?: number
+  driftBoosts?: number
+  playerParticipated?: boolean
   xuCount?: number
   ghostSamples?: [number, number][]
   sectorSplits?: number[]
@@ -161,6 +167,7 @@ export type CityRaceHudState = {
   podium: boolean
   boost: boolean
   carveLevel: CarveLevel
+  driftGuide?: boolean
   carveSign: number
   drafting: boolean
   draftFill?: number
@@ -1304,6 +1311,8 @@ export function createCityRace(host: CityRaceHost) {
   let paceClass: PaceClass = 'brisk'
   let laps = 1
   let raceDistance = laps * gpLength
+  let raceStartOffset = 0
+  let shortTrialActive = false
   let extraLanternRace = false
   let trialAuto = false
   let trialBoostArmed = true
@@ -1393,6 +1402,10 @@ export function createCityRace(host: CityRaceHost) {
   let finalStretchTriggered = false
   let pinkCarvesCount = 0
   let tricksLandedCount = 0
+  let driftCount = 0
+  let driftBoostCount = 0
+  let playerParticipated = false
+  let firstCurve = Infinity
   let coinCombo = 0
   let lastPlace = 1
   let calloutText = ''
@@ -2345,6 +2358,7 @@ export function createCityRace(host: CityRaceHost) {
     if (onlineRound?.active) { onlineRound.useItem(); return }
     if (onlineRound) return
     if (!racing || pausedAt || countdownUntil > 0 || flyoverUntil > 0 || finishingStage !== 'none') return
+    playerParticipated = true
     activateItem(0, performance.now())
   }
 
@@ -2375,6 +2389,8 @@ export function createCityRace(host: CityRaceHost) {
       stageUntil = now
       return
     }
+    if (finishingStage !== 'none') return
+    playerParticipated = true
     if (countdownUntil > 0) {
       if (pushOffAttempted) return
       pushOffAttempted = true
@@ -2400,6 +2416,7 @@ export function createCityRace(host: CityRaceHost) {
     triggerRaceAction()
   }
   function setSteer(value: number) {
+    if (value !== 0 && racing && !onlineRound && !pausedAt && flyoverUntil <= 0 && finishingStage === 'none') playerParticipated = true
     steerInput = -Math.max(-1, Math.min(1, value))
     if (onlineRound?.active) onlineRound.steer(steerInput, performance.now())
   }
@@ -2412,8 +2429,7 @@ export function createCityRace(host: CityRaceHost) {
     return playerPose
   }
 
-  function stepDrive(dt: number) {
-    const now = performance.now()
+  function stepDrive(dt: number, now = performance.now()) {
     const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
     let playerRockHit = false
 
@@ -2571,7 +2587,7 @@ export function createCityRace(host: CityRaceHost) {
             slot.mesh?.setEnabled(false)
             let placeNow = 1
             for (let k = 0; k < activeCount; k++) if (k !== index && drive[k].total > d.total) placeNow++
-            const rolled = rollRaceItem(raceSeed, placeNow, activeCount, Math.min(1, d.total / raceDistance))
+            const rolled = rollRaceItem(raceSeed, placeNow, activeCount, raceProgressAt(d.total, raceDistance, raceStartOffset))
             raceSeed = rolled.nextSeed
             d.item = rolled.item
             d.itemCharges = rolled.item === 'thermos3' ? 3 : 1
@@ -2625,9 +2641,11 @@ export function createCityRace(host: CityRaceHost) {
             steadyHands,
           })
           if (d.carve.level > prevLevel && d.carve.level > 0) {
+            if (prevLevel === 0) driftCount++
             raceAudioListener?.('carve', d.carve.level)
           }
           if (carveRes.boostMs > 0) {
+            driftBoostCount++
             d.boostUntil = extendBoostUntil(d.boostUntil, now, carveRes.boostMs)
             if (carveRes.releasedLevel === 3) pinkCarvesCount++
             if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(carveRes.releasedLevel)
@@ -2797,7 +2815,7 @@ export function createCityRace(host: CityRaceHost) {
             coin.setEnabled(false)
             if (!raceFxSuppressed && !raceNeonOn) emitPickup(coin.position.x, coin.position.y, coin.position.z)
             raceAudioListener?.('coin', coinCombo)
-            coinListener?.(1)
+            if (!shortTrialActive) coinListener?.(1)
           }
         }
       }
@@ -2902,16 +2920,16 @@ export function createCityRace(host: CityRaceHost) {
     lastPlace = placeNow
     hudState.place = placeNow
     hudState.total = activeCount
-    if (sectorSplitsSec.length < 3 && raceDistance > 0 && drive[0].total >= raceDistance * ((sectorSplitsSec.length + 1) / 3)) {
+    if (sectorSplitsSec.length < 3 && raceDistance > 0 && drive[0].total >= raceStartOffset + (raceDistance - raceStartOffset) * ((sectorSplitsSec.length + 1) / 3)) {
       sectorSplitsSec.push(Math.round(((now - raceStartAt) / 1000) * 10) / 10)
     }
     hudState.sector = sectorAt(drive[0].total)
     for (let i = 0; i < racers.length; i++) {
-      hudState.progress[i] = i < activeCount ? Math.max(0, Math.min(1, drive[i].total / raceDistance)) : 0
+      hudState.progress[i] = i < activeCount ? raceProgressAt(drive[i].total, raceDistance, raceStartOffset) : 0
     }
 
     let leaderProg = 0
-    for (let i = 0; i < activeCount; i++) leaderProg = Math.max(leaderProg, drive[i].total / raceDistance)
+    for (let i = 0; i < activeCount; i++) leaderProg = Math.max(leaderProg, raceProgressAt(drive[i].total, raceDistance, raceStartOffset))
     if (!finalStretchTriggered && leaderProg >= 0.85) {
       finalStretchTriggered = true
       raceAudioListener?.('finalStretch')
@@ -2924,6 +2942,7 @@ export function createCityRace(host: CityRaceHost) {
     hudState.underwater = pointAt(drive[0].total, grandPrixPath, driveSampleB).y < SEA_Y
     hudState.boost = (now < drive[0].boostUntil || now < drive[0].kiteUntil) && drive[0].speed > 4.5
     hudState.carveLevel = drive[0].carve.level
+    hudState.driftGuide = !steadyHands && drive[0].total >= firstCurve - 15 && drive[0].total < firstCurve + 22
     hudState.carveSign = drive[0].carve.active ? drive[0].carve.sign : 0
     hudState.drafting = playerDraftTarget >= 0 && now >= drive[0].kiteUntil
     hudState.draftFill = Math.min(12, Math.floor(12 * drive[0].draftTimer / DRAFT_REQUIRED_SEC))
@@ -3049,6 +3068,13 @@ export function createCityRace(host: CityRaceHost) {
     paceClass = opts.paceClass ?? 'brisk'
     laps = Math.max(1, opts.laps ?? 1)
     raceDistance = laps * gpLength
+    shortTrialActive = useShortRaceTrial(opts.shortTrial === true, raceMode, activeTrackId, paceClass, Boolean(opts.online), laps)
+    raceStartOffset = shortTrialActive ? shortRaceStart(gpLength) : 0
+    firstCurve = Infinity
+    for (let distance = raceStartOffset + 12; distance < gpLength * (shortTrialActive ? 0.95 : 0.75); distance += 3) {
+      const yaw = pointAt(distance, grandPrixPath, driveSampleA).yaw
+      if (Math.abs(turnDelta(yaw, pointAt(distance + 9, grandPrixPath, driveSampleB).yaw)) >= 0.12) { firstCurve = distance; break }
+    }
     extraLanternRace = opts.extraLanterns === true
     raceNeonOn = opts.neon !== false
     cloudScenery?.setEnabled(!raceNeonOn)
@@ -3134,7 +3160,7 @@ export function createCityRace(host: CityRaceHost) {
     const gridLats = [-1.05, 1.05, -1.05, 1.05, -1.05, 1.05]
     drive.forEach((d, i) => {
       racers[i].setEnabled(i < activeCount)
-      d.total = stagger[i] ?? -6
+      d.total = raceStartOffset + (stagger[i] ?? -6)
       d.lat = raceMode === 'timeTrial' ? 0 : (gridLats[i] ?? 0)
       d.speed = 0
       d.stuck = false
@@ -3222,6 +3248,10 @@ export function createCityRace(host: CityRaceHost) {
     finalStretchTriggered = false
     pinkCarvesCount = 0
     tricksLandedCount = 0
+    driftCount = 0
+    driftBoostCount = 0
+    playerParticipated = false
+    hudState.driftGuide = false
     coinCombo = 0
     lastPlace = 1
     calloutText = ''
@@ -3355,6 +3385,9 @@ export function createCityRace(host: CityRaceHost) {
       order,
       pinkCarves: pinkCarvesCount,
       tricksLanded: tricksLandedCount,
+      drifts: driftCount,
+      driftBoosts: driftBoostCount,
+      playerParticipated,
       xuCount: drive[0].xuCount,
       ghostSamples: raceMode === 'timeTrial' && !failReason ? recordedGhost : undefined,
       sectorSplits: !failReason ? finalSplits : undefined,
@@ -3727,6 +3760,7 @@ export function createCityRace(host: CityRaceHost) {
       return
     }
     const now = performance.now()
+    if (raceDiagnostics) raceDiagnostics.record('tick', now, { paused: !!pausedAt, hidden: document.hidden, online: !!onlineRound, phase: finishingStage, countdown: countdownUntil > 0, flyover: flyoverUntil > 0, hudSec: hudState.elapsedSec })
     if (onlineRound) {
       if (onlineRound.active) {
         const elapsed = Math.max(0, now - lastFrameAt)
@@ -3824,6 +3858,9 @@ export function createCityRace(host: CityRaceHost) {
       } else if (queuedPushOff === 'wobble') {
         drive[0].wobbleUntil = now + PUSH_OFF_EARLY_WOBBLE_MS
         raceAudioListener?.('rock')
+        showCallout('pushOffEarly', now, 1100)
+      } else if (pushOffAttempted) {
+        showCallout('pushOffLate', now, 1100)
       }
       raceStartAt = now
       lapStartAt = now
@@ -3833,18 +3870,62 @@ export function createCityRace(host: CityRaceHost) {
     setStartLights(2)
     animateGridFlags(now, now - raceStartAt < 1800)
     updateZoneEffects(now)
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
+    const rawElapsedMs = Math.max(0, now - lastFrameAt)
+    const simSpanMs = Math.min(rawElapsedMs, 250)
+    if (rawElapsedMs > simSpanMs) {
+      shiftOfflineDeadlines(lastFrameAt, rawElapsedMs - simSpanMs)
+    }
+    let simNow = lastFrameAt
+    let remainingMs = simSpanMs
+    if (remainingMs <= 0) {
+      stepDrive(0.001, now)
+      if (racing && finishingStage === 'none' && drive[0].total >= raceDistance) {
+        finishRace(now)
+        stepRaceParticles(0, now)
+      }
+    } else {
+      while (remainingMs > 0) {
+        const stepMs = Math.min(25, remainingMs)
+        simNow += stepMs
+        remainingMs -= stepMs
+        stepDrive(stepMs / 1000, simNow)
+        if (!racing || finishingStage !== 'none') break
+        if (drive[0].total >= raceDistance) {
+          finishRace(simNow)
+          stepRaceParticles(0, simNow)
+          break
+        }
+      }
+    }
+    if (raceDiagnostics) raceDiagnostics.record('step', now, { rawElapsedMs, simSpanMs, cutMs: rawElapsedMs - simSpanMs, processedMs: simSpanMs - remainingMs, hudSec: hudState.elapsedSec, hidden: document.hidden })
     lastFrameAt = now
-    stepDrive(dt)
-    neonLayer?.update(now)
-    neonLayer?.writeTrails(now)
-    stepRaceParticles(dt, now)
-    if (drive[0].total < raceDistance) return
-    finishRace(now)
-    stepRaceParticles(0, now)
+    if (racing && finishingStage === 'none') {
+      neonLayer?.update(now)
+      neonLayer?.writeTrails(now)
+      stepRaceParticles(Math.min(0.05, simSpanMs / 1000), now)
+    }
+  }
+
+  function shiftOfflineDeadlines(fromAt: number, span: number) {
+    if (span <= 0) return
+    lastFrameAt += span
+    raceStartAt += span
+    lapStartAt += span
+    if (playerDraftFlashUntil > fromAt) playerDraftFlashUntil += span
+    if (calloutUntil > fromAt) calloutUntil += span
+    shiftRaceContactDeadlines(drive, contactCooldowns, fromAt, fromAt + span)
+    for (const d of drive) {
+      if (d.boostUntil > fromAt) d.boostUntil += span
+      if (d.wobbleUntil > fromAt) d.wobbleUntil += span
+      if (d.kiteUntil > fromAt) d.kiteUntil += span
+      if (d.draftBoostUntil > fromAt) d.draftBoostUntil += span
+    }
+    for (const slot of allLanternSlots) if (slot.respawnAt > fromAt) slot.respawnAt += span
+    shiftRaceItemDeadlines(drive, peelPool, fromAt, span)
   }
 
   function setRacePaused(paused: boolean) {
+    if (raceDiagnostics) raceDiagnostics.record('pause', performance.now(), { requested: paused, racing, hidden: document.hidden })
     if (!racing) return
     if (paused) {
       if (!pausedAt) {
@@ -3866,6 +3947,10 @@ export function createCityRace(host: CityRaceHost) {
     clock.kiteUntil = drive[0].kiteUntil
     clock.draftBoostUntil = drive[0].draftBoostUntil
     shiftRaceClock(clock, pausedAt, now)
+    if (!onlineRound) {
+      shiftRaceContactDeadlines(drive, contactCooldowns, pausedAt, now)
+      shiftRaceItemDeadlines(drive, peelPool, pausedAt, span)
+    }
     pausedAt = 0
     lastFrameAt = clock.lastFrameAt
     raceStartAt = clock.raceStartAt

@@ -234,6 +234,76 @@ describe('Slice 1: Pearl stages (46, 66, 74, 110)', () => {
     expect(fishingCopy('en').hud.moonLit).toBe('Lake lit! Catch 2 different fish')
   })
 
+  it('formats wrong-target messages with natural EN/VI copy for species and non-species goals', () => {
+    const en = fishingCopy('en')
+    const vi = fishingCopy('vi')
+
+    // Species goal with known caught species (never "Need Catch pufferfish")
+    const enSpecies = formatWrongTargetMessage({
+      stageNum: 2,
+      metric: 'puffer',
+      goalText: 'Catch pufferfish',
+      toolName: '',
+      pearlLit: false,
+      hasFirstCatch: false,
+      caughtName: en.speciesNames.minnow,
+      targetSpecies: en.speciesNames.puffer,
+      hud: en.hud,
+    })
+    expect(enSpecies).toBe('Caught Striped fish — aim for Pufferfish')
+    expect(enSpecies).not.toMatch(/Need Catch/i)
+
+    const viSpecies = formatWrongTargetMessage({
+      stageNum: 2,
+      metric: 'puffer',
+      goalText: 'Bắt cá nóc',
+      toolName: '',
+      pearlLit: false,
+      hasFirstCatch: false,
+      caughtName: vi.speciesNames.minnow,
+      targetSpecies: vi.speciesNames.puffer,
+      hud: vi.hud,
+    })
+    expect(viSpecies).toBe('Đã bắt Cá sọc — hãy nhắm Cá nóc')
+    expect(viSpecies).not.toMatch(/Cần Bắt/i)
+
+    // Species goal without caughtName
+    const enUnknown = formatWrongTargetMessage({
+      stageNum: 2,
+      metric: 'puffer',
+      goalText: 'Catch pufferfish',
+      toolName: '',
+      pearlLit: false,
+      hasFirstCatch: false,
+      targetSpecies: en.speciesNames.puffer,
+      hud: en.hud,
+    })
+    expect(enUnknown).toBe('Wrong target — aim for Pufferfish')
+
+    // Non-species goal (combo / fish)
+    const enCombo = formatWrongTargetMessage({
+      stageNum: 3,
+      metric: 'combo',
+      goalText: 'Fish in a row',
+      toolName: '',
+      pearlLit: false,
+      hasFirstCatch: false,
+      hud: en.hud,
+    })
+    expect(enCombo).toBe('Caught the wrong target — goal: Fish in a row')
+
+    const viCombo = formatWrongTargetMessage({
+      stageNum: 3,
+      metric: 'combo',
+      goalText: 'Cá liên tiếp',
+      toolName: '',
+      pearlLit: false,
+      hasFirstCatch: false,
+      hud: vi.hud,
+    })
+    expect(viCombo).toBe('Bắt nhầm mục tiêu — cần: Cá liên tiếp')
+  })
+
   it('keeps final-second pin warning current clearly visible (normal and reduced motion)', () => {
     const run = pondRun(42, fresh, 30)
     const pin = run.fish.find(f => f.tool === 'pin')!

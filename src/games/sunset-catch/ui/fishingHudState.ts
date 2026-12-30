@@ -60,16 +60,6 @@ export type DiscoveredFish = {
 }
 
 export function pickLossTip(run: FishingRun, copy: FishingCopy): string | null {
-  if (pondStages[run.stage - 1]?.boss) {
-    const bossCounts: [Exclude<LossReasonKey, 'fallback'>, number][] = [
-      ['bossRehook', run.statBossRehook],
-      ['bossLate', run.statBossLate],
-      ['bossShort', run.statBossShort],
-      ['hazards', run.statHazards],
-    ]
-    bossCounts.sort((a, b) => b[1] - a[1])
-    if (bossCounts[0][1] > 0) return copy.result.lossTips[bossCounts[0][0]]
-  }
   const counts: [Exclude<LossReasonKey, 'fallback'>, number][] = [
     ['wrongTarget', run.statWrongTarget],
     ['hazards', run.statHazards],
@@ -78,8 +68,13 @@ export function pickLossTip(run: FishingRun, copy: FishingCopy): string | null {
     ['wide', Math.max(0, run.statMisses - run.statEarly - run.statLate)],
     ['recalled', run.statRecalls],
   ]
+  if (pondStages[run.stage - 1]?.boss) counts.push(
+    ['bossRehook', run.statBossRehook],
+    ['bossLate', run.statBossLate],
+    ['bossShort', run.statBossShort],
+  )
   counts.sort((a, b) => b[1] - a[1])
-  return counts[0][1] > 0 ? copy.result.lossTips[counts[0][0]] : null
+  return counts[0][1] > 0 && counts[0][1] > counts[1][1] ? copy.result.lossTips[counts[0][0]] : null
 }
 
 export function newRun(festival: ReturnType<typeof loadFestival>, previous?: FishingRun, forceNewWeather = false) {
@@ -276,6 +271,12 @@ export function resolveHudPromptState(params: {
     : run.stage === 87 ? copy.hud.sidesCount(v.side, v.progress - v.side)
     : run.stage === 98 ? copy.hud.waveCount(!!view.remaining, v.side, v.progress - v.side)
     : run.stage === 67 && v.progress ? copy.hud.firstStreakSaved(run.combo) : ''
+  const caughtSpeciesName = view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold'
+    ? (copy.speciesNames[view.feedback] ?? catchTypes[view.feedback].label)
+    : ''
+  const targetSpeciesName = stage && (stage.metric === 'minnow' || stage.metric === 'puffer' || stage.metric === 'gold')
+    ? (copy.speciesNames[stage.metric] ?? catchTypes[stage.metric].label)
+    : undefined
   const wrongTargetMsg = stage && !view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold')
     ? formatWrongTargetMessage({
         stageNum: run.stage,
@@ -285,6 +286,8 @@ export function resolveHudPromptState(params: {
         toolName: stage.tool ? sunsetText(tools[stage.tool][0], activeLocale) : '',
         pearlLit: view.remaining > 0,
         hasFirstCatch: Boolean(v?.firstCatch),
+        caughtName: caughtSpeciesName,
+        targetSpecies: targetSpeciesName,
         hud: copy.hud,
       })
     : ''
