@@ -8,19 +8,20 @@ import {
   CASILO_PROTOCOL_VERSION, casiloErrorText, parseCasiloClientMessage,
   type CasiloErrorCode, type CasiloGame, type CasiloSeatInfo, type CasiloServerMessage, type CasiloView,
 } from '../src/multiplayer/casiloProtocol.ts'
+import { guardCardRoundLeave } from '../src/casiloRound.ts'
 import {
   applyXiDach, newXiDachState, randomXiDachSeed, shuffledXiDachDeck,
-  xiDachAllowedStakes, xiDachLegal, xiDachTurn, xiDachView, type XiDachAction, type XiDachCard,
+  xiDachAllowedStakes, xiDachLegal, xiDachTurn, xiDachView, type XiDachAction, type XiDachCard, type XiDachView,
   type XiDachCommand, type XiDachRole, type XiDachState,
 } from '../src/casiloXiDach.ts'
 import {
   applyHoldem, holdemLegalInfo, holdemTurn, holdemView, newHoldemMatch, randomHoldemSeed,
   shuffledHoldemDeck, type HoldemAction, type HoldemCard, type HoldemCommand, type HoldemRole,
-  type HoldemState,
+  type HoldemState, type HoldemView,
 } from '../src/casiloHoldem.ts'
 import {
   applyTienLen, newTienLenMatch, randomTienLenSeed, shuffledTienLenDeck, tienLenBotChoice,
-  tienLenTurn, tienLenView, type TienLenAction, type TienLenCard, type TienLenCommand,
+  tienLenTurn, tienLenView, type TienLenAction, type TienLenCard, type TienLenCommand, type TienLenView,
   type TienLenState,
 } from '../src/casiloTienLen.ts'
 import {
@@ -81,6 +82,8 @@ type Seat = {
   connected: boolean
   rematch: boolean
   graceTimer: ReturnType<typeof setTimeout> | null
+  /** The terminal hand this replacement entered after its wager was resolved. */
+  inheritedHand: number | null
   /** Last accepted command sequence for this seat on its current connection. */
   lastSeq: number
 }
@@ -98,6 +101,14 @@ type Room = {
   idleTimer: ReturnType<typeof setTimeout> | null
   ttlTimer: ReturnType<typeof setTimeout> | null
   closed: boolean
+  /** Authoritative stacks before blinds for every current Hold'em hand. */
+  holdemStartingChips: Record<CasiloRole, number> | null
+  /** Card seats that have confirmed processing of this terminal hand. */
+  settlementPending: Set<CasiloRole>
+  /** Socket callbacks can answer a terminal view synchronously, unlike real I/O.
+   * Serialize their receipts until every seat has the same terminal snapshot. */
+  callbackDepth: number
+  deferredReceipts: Array<{ socket: PvpSocket; matchId: string; handNumber: number }>
 }
 
 type Membership = { code: string; seat: 0 | 1 }
@@ -214,30 +225,92 @@ export class CasiloRoomEngine {
     return list
   }
 
+  private nextHandAllowed(room: Room): boolean {
+    return room.settlementPending.size === 0 && room.seats.every((seat) => seat?.connected)
+  }
+
+  private inheritedHand(room: Room, seat: Seat): true | undefined {
+    const phase = room.table?.state.phase
+    return seat.inheritedHand !== null && seat.inheritedHand === room.table?.state.handNumber
+      && (phase === 'handOver' || phase === 'matchOver') ? true : undefined
+  }
+
   private viewFor(room: Room, seat: Seat): CasiloView | null {
-    return room.table ? tableView(room.table, seat.role) : null
+    if (!room.table) return null
+    let view = tableView(room.table, seat.role)
+    if (room.table.game === 'holdem' && room.holdemStartingChips) {
+      // A terminal may be the first packet an original seat actually receives.
+      // Its escrow cannot reconstruct the opening from chips that include awards.
+      const holdem = view as HoldemView
+      view = {
+        ...holdem,
+        startingChips: room.holdemStartingChips[seat.role],
+        opponentStartingChips: room.holdemStartingChips[seat.role === 'player' ? 'dealer' : 'player'],
+      }
+    }
+    if (view.phase !== 'handOver' || this.nextHandAllowed(room)) return view
+    // Do not advertise an action that the settlement gate would reject. The
+    // last ACK broadcasts a fresh snapshot with nextHand enabled.
+    if (room.table.game === 'holdem') {
+      const holdem = view as HoldemView
+      return { ...holdem, legal: { ...holdem.legal, actions: holdem.legal.actions.filter((action) => action !== 'nextHand') } }
+    }
+    if (room.table.game === 'xi-dach') {
+      const cards = view as XiDachView
+      return { ...cards, legal: cards.legal.filter((action) => action !== 'nextHand') }
+    }
+    const cards = view as TienLenView
+    return { ...cards, legal: cards.legal.filter((action) => action !== 'nextHand') }
   }
 
   private sendJoined(room: Room, seat: Seat): void {
-    this.send(seat.socket, {
+    this.emitToSocket(room, () => this.send(seat.socket, {
       v: CASILO_PROTOCOL_VERSION, type: 'casilo_joined', game: room.game,
       code: room.code, seat: seat.seat, role: seat.role, reconnectToken: seat.token,
       matchId: room.matchId, serverSeq: room.serverSeq, players: this.seatsInfo(room),
-      view: this.viewFor(room, seat),
-    })
+      view: this.viewFor(room, seat), inheritedHand: this.inheritedHand(room, seat),
+    }))
+  }
+
+  private sendView(room: Room, seat: Seat): void {
+    if (!room.table || !room.matchId || !seat.connected) return
+    room.serverSeq += 1
+    this.emitToSocket(room, () => this.send(seat.socket, {
+      v: CASILO_PROTOCOL_VERSION, type: 'casilo_view', game: room.table!.game,
+      matchId: room.matchId!, serverSeq: room.serverSeq, view: this.viewFor(room, seat)!, players: this.seatsInfo(room),
+      inheritedHand: this.inheritedHand(room, seat),
+    }))
   }
 
   /** Push each connected seat its own redacted view of the current match. */
   private broadcastViews(room: Room): void {
     if (!room.table || !room.matchId) return
     room.serverSeq += 1
-    for (const seat of room.seats) {
-      if (!seat || !seat.connected) continue
-      const view = tableView(room.table, seat.role)
-      this.send(seat.socket, {
-        v: CASILO_PROTOCOL_VERSION, type: 'casilo_view', game: room.table.game,
-        matchId: room.matchId, serverSeq: room.serverSeq, view, players: this.seatsInfo(room),
-      })
+    this.emitToSocket(room, () => {
+      for (const seat of room.seats) {
+        if (!seat || !seat.connected || !room.table || !room.matchId) continue
+        const view = this.viewFor(room, seat)!
+        this.send(seat.socket, {
+          v: CASILO_PROTOCOL_VERSION, type: 'casilo_view', game: room.table.game,
+          matchId: room.matchId, serverSeq: room.serverSeq, view, players: this.seatsInfo(room),
+          inheritedHand: this.inheritedHand(room, seat),
+        })
+      }
+    })
+  }
+
+  private emitToSocket(room: Room, emit: () => void): void {
+    room.callbackDepth += 1
+    try { emit() } finally {
+      room.callbackDepth -= 1
+      // Flush in browser-event order. In particular, a nextHand from a
+      // reentrant second-seat ACK cannot be overwritten by the old broadcast.
+      if (room.callbackDepth === 0) {
+        while (room.deferredReceipts.length > 0 && !room.closed) {
+          const pending = room.deferredReceipts.shift()!
+          this.handleResultAck(pending.socket, pending.matchId, pending.handNumber)
+        }
+      }
     }
   }
 
@@ -297,6 +370,9 @@ export class CasiloRoomEngine {
     if (index === null) return
     const seat = room.seats[index]
     if (!seat || !seat.connected) return // paused until the seat reconnects
+    if ((guardCardRoundLeave(room.table) || room.table.state.phase === 'handOver')
+      && room.seats.some((entry) => !entry?.connected)) return // preserve the missing settlement snapshot
+    if (room.table.state.phase === 'handOver' && room.settlementPending.has(seat.role)) return
     room.turnSeat = index
     const matchId = room.matchId
     const handNumber = room.table.state.handNumber
@@ -364,42 +440,69 @@ export class CasiloRoomEngine {
     return null
   }
 
+  /** Mark a terminal card snapshot for replay until both wallets acknowledge it. */
+  private storeState(room: Room, table: Table): { ok: true } {
+    const previous = room.table
+    if (table.game === 'holdem' && previous?.game === 'holdem'
+      && table.state.handNumber !== previous.state.handNumber) {
+      // The previous hand's final chips already include its award; collect
+      // the outstanding commitments, but never infer a baseline from a result.
+      room.holdemStartingChips = {
+        player: previous.state.chips.player + previous.state.committed.player,
+        dealer: previous.state.chips.dealer + previous.state.committed.dealer,
+      }
+    }
+    if ((table.state.phase === 'handOver' || table.state.phase === 'matchOver') && this.isCardTable(table)) {
+      // NextHand may itself deal an all-in terminal. A different hand number
+      // must not clear that new snapshot's own two-seat receipt barrier.
+      room.settlementPending = new Set<CasiloRole>(['player', 'dealer'])
+    }
+    room.table = table
+    return { ok: true }
+  }
+
   /** Apply one action in the room's game vocabulary and swap in the new state. */
   private applyAndStore(room: Room, role: CasiloRole, action: WireAction): { ok: true } | { ok: false; code: CasiloErrorCode } {
     const table = room.table
     if (!table) return { ok: false, code: 'wrong_phase' }
+    if (action.type === 'nextHand' && table.state.phase === 'handOver'
+      && (room.seats.some((seat) => !seat?.connected) || room.settlementPending.size > 0)) {
+      // A connected old document may already be unloading. Both seats must
+      // confirm their terminal reconciliation before replacing its snapshot.
+      return { ok: false, code: room.settlementPending.size > 0 ? 'settlement_pending' : 'opponent_away' }
+    }
     if (table.game === 'xi-dach') {
       const result = applyXiDach(table.state, role, action as XiDachAction)
       if (!result.ok) return { ok: false, code: result.code }
-      room.table = { game: 'xi-dach', state: result.state }
-      return { ok: true }
+      return this.storeState(room, { game: 'xi-dach', state: result.state })
     }
     if (table.game === 'holdem') {
       const result = applyHoldem(table.state, role, action as HoldemAction)
       if (!result.ok) return { ok: false, code: result.code }
-      room.table = { game: 'holdem', state: result.state }
-      return { ok: true }
+      return this.storeState(room, { game: 'holdem', state: result.state })
     }
     if (table.game === 'tien-len') {
       const result = applyTienLen(table.state, role, action as TienLenAction)
       if (!result.ok) return { ok: false, code: result.code }
-      room.table = { game: 'tien-len', state: result.state }
-      return { ok: true }
+      return this.storeState(room, { game: 'tien-len', state: result.state })
     }
     if (table.game === 'bowling') {
       const result = applyBowling(table.state, role, action as BowlingAction)
       if (!result.ok) return { ok: false, code: result.code }
+      room.settlementPending.clear()
       room.table = { game: 'bowling', state: result.state }
       return { ok: true }
     }
     if (table.game === 'xiangqi') {
       const result = applyXiangqi(table.state, role, action as XiangqiAction)
       if (!result.ok) return { ok: false, code: result.code }
+      room.settlementPending.clear()
       room.table = { game: 'xiangqi', state: result.state }
       return { ok: true }
     }
     const result = applyChess(table.state, role, action as ChessAction)
     if (!result.ok) return { ok: false, code: result.code }
+    room.settlementPending.clear()
     room.table = { game: 'chess', state: result.state }
     return { ok: true }
   }
@@ -422,6 +525,11 @@ export class CasiloRoomEngine {
 
   private afterStateChange(room: Room): void {
     if (!room.table) return
+    const table = room.table
+    const terminal = table.state.phase === 'handOver' || table.state.phase === 'matchOver'
+    // Install the receipt barrier before delivering a terminal frame. Real
+    // sockets reply later; the deterministic test transport may reply inline.
+    if (terminal && this.isCardTable(table)) room.settlementPending = new Set<CasiloRole>(['player', 'dealer'])
     if (tableOver(room.table)) {
       this.clearTurnTimer(room)
       this.scheduleIdle(room)
@@ -438,9 +546,12 @@ export class CasiloRoomEngine {
     if (!first || !second) return
     this.clearIdleTimer(room)
     this.clearTurnTimer(room)
+    first.inheritedHand = null
+    second.inheritedHand = null
     first.rematch = false
     second.rematch = false
     room.matchId = this.newMatchId()
+    room.settlementPending.clear()
     room.turnSeat = null
     if (room.game === 'xi-dach') {
       if (swapRoles) {
@@ -478,6 +589,12 @@ export class CasiloRoomEngine {
       second.role = 'dealer'
       room.table = { game: 'chess', state: newChessMatch() }
     }
+    const table = room.table
+    if (!table) return
+    room.holdemStartingChips = table.game === 'holdem'
+      ? { player: table.state.chips.player + table.state.committed.player, dealer: table.state.chips.dealer + table.state.committed.dealer }
+      : null
+    if (table.state.phase === 'handOver' || table.state.phase === 'matchOver') room.settlementPending = new Set<CasiloRole>(['player', 'dealer'])
     this.scheduleTurn(room)
     this.broadcastViews(room)
   }
@@ -485,7 +602,7 @@ export class CasiloRoomEngine {
   private maybeRematch(room: Room): void {
     const first = room.seats[0]
     const second = room.seats[1]
-    if (!first?.connected || !second?.connected) return
+    if (!first?.connected || !second?.connected || room.settlementPending.size > 0) return
     if (!tableOver(room.table)) return
     if (!first.rematch || !second.rematch) return
     // A Xì dách rematch swaps the seats' roles so both get to be the bettor;
@@ -528,7 +645,11 @@ export class CasiloRoomEngine {
     }
     if (room.turnSeat === index) this.clearTurnTimer(room)
     if (room.table && !tableOver(room.table)) {
+      const awaitingNextHand = room.table.state.phase === 'handOver'
       this.concludeForfeit(room, index)
+      // A settled hand changes its terminal semantics when its opponent leaves.
+      // The replacement never owed the departed seat's settlement receipt.
+      if (this.isCardTable(room.table)) room.settlementPending = new Set<CasiloRole>(awaitingNextHand ? [other.role] : ['player', 'dealer'])
       this.broadcastViews(room)
       return
     }
@@ -556,7 +677,18 @@ export class CasiloRoomEngine {
     this.dropSeat(room, index)
   }
 
+  private isCardTable(table: Table): boolean {
+    return table.game === 'xi-dach' || table.game === 'holdem' || table.game === 'tien-len'
+  }
+
+  private liveCardSeat(socket: PvpSocket): boolean {
+    const membership = this.memberships.get(socket)
+    const room = membership && this.rooms.get(membership.code)
+    return room?.table != null && guardCardRoundLeave(room.table)
+  }
+
   private handleCreate(socket: PvpSocket, game: CasiloGame): void {
+    if (this.liveCardSeat(socket)) { this.sendError(socket, 'round_active'); return }
     this.leaveSocket(socket)
     if (this.rooms.size >= this.maxRooms) {
       this.sendError(socket, 'server_busy')
@@ -565,11 +697,13 @@ export class CasiloRoomEngine {
     const code = defaultGenerateCode(new Set(this.rooms.keys()))
     const seat: Seat = {
       seat: 0, role: 'player', token: this.newToken(), socket, connected: true,
-      rematch: false, graceTimer: null, lastSeq: 0,
+      rematch: false, graceTimer: null, lastSeq: 0, inheritedHand: null,
     }
     const room: Room = {
       code, game, seats: [seat, null], matchId: null, table: null, serverSeq: 0,
-      turnTimer: null, turnSeat: null, idleTimer: null, ttlTimer: null, closed: false,
+      callbackDepth: 0, deferredReceipts: [], holdemStartingChips: null,
+      turnTimer: null, turnSeat: null, idleTimer: null,
+      ttlTimer: null, closed: false, settlementPending: new Set<CasiloRole>(),
     }
     room.ttlTimer = setTimeout(() => this.closeRoom(room, 'room_expired'), this.roomTtlMs)
     this.rooms.set(code, room)
@@ -578,6 +712,9 @@ export class CasiloRoomEngine {
   }
 
   private handleJoin(socket: PvpSocket, code: string, game: CasiloGame, reconnectToken?: string): void {
+    const membership = this.memberships.get(socket)
+    const live = this.liveCardSeat(socket)
+    if (live && membership?.code !== code) { this.sendError(socket, 'round_active'); return }
     const room = this.rooms.get(code)
     if (!room) {
       this.sendError(socket, 'room_not_found')
@@ -587,10 +724,24 @@ export class CasiloRoomEngine {
       this.sendError(socket, 'wrong_game')
       return
     }
+    const assigned = reconnectToken ? room.seats.find((entry) => entry?.token === reconnectToken) : null
+    if (live && (!membership || !assigned || assigned !== room.seats[membership.seat])) {
+      // A forged or another seat's token does not cancel a committed hand.
+      this.sendError(socket, 'round_active')
+      return
+    }
     if (reconnectToken) {
-      const seat = room.seats.find((entry) => entry?.token === reconnectToken) ?? null
+      const seat = assigned
       if (!seat) {
         this.sendError(socket, 'room_not_found')
+        return
+      }
+      if (seat.socket === socket && membership?.code === code && room.seats[membership.seat] === seat) {
+        // A duplicated join on this authenticated socket is not a disconnect.
+        // Refresh the view idempotently without reopening its action sequence.
+        // The client does not reset its own counter when it was never detached.
+        this.sendJoined(room, seat)
+        if (room.table) this.broadcastViews(room)
         return
       }
       this.leaveSocket(socket)
@@ -619,13 +770,24 @@ export class CasiloRoomEngine {
       return
     }
     this.leaveSocket(socket)
+    // Xì dách swaps betting roles on rematch; seat index is not a role.
+    const inheritedRole = room.table?.game === 'xi-dach'
+      ? room.seats[1 - open]?.role === 'player' ? 'dealer' : 'player'
+      : open === 0 ? 'player' : 'dealer'
     const seat: Seat = {
-      seat: open, role: open === 0 ? 'player' : 'dealer', token: this.newToken(), socket,
-      connected: true, rematch: false, graceTimer: null, lastSeq: 0,
+      seat: open, role: inheritedRole, token: this.newToken(), socket,
+      connected: true, rematch: false, graceTimer: null, lastSeq: 0, inheritedHand: null,
     }
     room.seats[open] = seat
+    if (room.table && this.isCardTable(room.table)) seat.inheritedHand = room.table.state.handNumber
     this.memberships.set(socket, { code, seat: open })
     this.sendJoined(room, seat)
+    if (room.table?.game === 'xi-dach' || room.table?.game === 'holdem' || room.table?.game === 'tien-len') {
+      // A replacement inherits the replayable result; it must not erase an
+      // outstanding result owed to the surviving seat.
+      this.broadcastViews(room)
+      return
+    }
     if (room.seats[0] && room.seats[1]) {
       // Both seats are here: a new match starts with fresh stacks.
       this.startMatch(room, false)
@@ -635,7 +797,14 @@ export class CasiloRoomEngine {
   private handleXiDachAction(room: Room, seat: Seat, command: XiDachCommand): { ok: true } | { ok: false; code: CasiloErrorCode } {
     const table = room.table
     if (!table || table.game !== 'xi-dach') return { ok: false, code: 'wrong_phase' }
+    if (command.type === 'nextHand') this.clearTurnTimer(room)
     const state = table.state
+    if (command.type === 'nextHand' && state.phase === 'handOver' && room.settlementPending.has(seat.role)) {
+      // Replaying this legal claim must retain the missing dealer receipt; it
+      // cannot install a new betting view which would erase that terminal.
+      this.broadcastViews(room)
+      return { ok: false, code: 'settlement_pending' }
+    }
     if (command.type === 'bet') {
       // Validate before shuffling, so a refused stake never consumes a deck.
       const turn = xiDachTurn(state)
@@ -738,6 +907,12 @@ export class CasiloRoomEngine {
     if (matchId !== room.matchId) return this.sendError(socket, 'match_mismatch')
     if (seq <= seat.lastSeq) return this.sendError(socket, 'stale_sequence')
     if (!tableOver(room.table)) return this.sendError(socket, 'wrong_phase')
+    if (room.table.state.phase === 'matchOver' && this.isCardTable(room.table)
+      && room.settlementPending.size > 0) {
+      seat.rematch = false
+      this.broadcastViews(room)
+      return
+    }
     seat.lastSeq = seq
     seat.rematch = true
     if (room.seats[0]?.connected && room.seats[1]?.connected && room.seats[0]?.rematch && room.seats[1]?.rematch) {
@@ -797,10 +972,45 @@ export class CasiloRoomEngine {
       case 'casilo_rematch':
         this.handleRematch(socket, message.matchId, message.seq)
         return
+      case 'casilo_result_ack': {
+        this.handleResultAck(socket, message.matchId, message.handNumber)
+        return
+      }
       case 'casilo_leave':
+        if (this.liveCardSeat(socket)) { this.sendError(socket, 'round_active'); return }
+        this.send(socket, { v: 1, type: 'casilo_left' })
         this.leaveSocket(socket)
         return
     }
+  }
+
+  private handleResultAck(socket: PvpSocket, matchId: string, handNumber: number): void {
+    const membership = this.memberships.get(socket)
+    const room = membership ? this.rooms.get(membership.code) : null
+    const seat = membership ? room?.seats[membership.seat] : null
+    if (!room?.table || !seat || seat.socket !== socket || room.matchId !== matchId
+      || room.table.state.handNumber !== handNumber || !this.isCardTable(room.table)) return
+    if (room.callbackDepth > 0) {
+      // A receipt can be repeated while its terminal frame is being
+      // redelivered. Keep only the first one; echoing every repeat would
+      // recursively ACK fresh frames until the rate limiter closes the seat.
+      if (room.settlementPending.has(seat.role)
+        && !room.deferredReceipts.some((pending) => pending.socket === socket && pending.matchId === matchId && pending.handNumber === handNumber)) {
+        room.deferredReceipts.push({ socket, matchId, handNumber })
+      }
+      return
+    }
+    const replay = room.settlementPending.has(seat.role)
+    if (!replay) return
+    room.settlementPending.delete(seat.role)
+    // A terminal view is replayable: a reconnecting document may have paid
+    // its wager but missed the result packet. Re-delivery is idempotent at
+    // the reducer/wallet and lets it acknowledge the exact same hand.
+    if (replay && room.settlementPending.size === 0) {
+      if (room.table.state.phase === 'matchOver') this.maybeRematch(room)
+      this.broadcastViews(room)
+    } else this.sendView(room, seat)
+    if (room.table.state.phase === 'handOver') this.scheduleTurn(room)
   }
 
   handleClose(socket: PvpSocket): void {

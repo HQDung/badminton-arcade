@@ -4,6 +4,8 @@ import { applyChess, chessView, newChessMatch } from './casiloChess'
 import { applyXiangqi, newXiangqiMatch, xiangqiView, type XiangqiPiece } from './casiloXiangqi'
 import { CASILO_BET_STEPS } from './casiloBetSteps'
 import { newTienLenMatch, shuffledTienLenDeck, tienLenView, type TienLenView } from './casiloTienLen'
+import { applyXiDach, newXiDachState, shuffledXiDachDeck, xiDachView } from './casiloXiDach'
+import { applyHoldem, newHoldemMatch, shuffledHoldemDeck } from './casiloHoldem'
 
 function money(xu = 100) {
   const wallet = {
@@ -21,6 +23,7 @@ const view = (
   result?: HoldemStackView['result'],
 ): HoldemStackView => ({
   handNumber, chips: { player, dealer }, committed: { player: committed, dealer: 0 }, result: result ?? null,
+  pot: 200 - player - dealer,
 })
 const playerView = (value: HoldemStackView) => ({ ...value, you: 'player' as const })
 
@@ -66,6 +69,7 @@ describe('Casilô shared Xu escrow', () => {
     expect(escrow.syncHoldem(first, first, 'player')).toBe(true)
     expect(escrow.syncHoldem(first, first, 'player')).toBe(true)
     expect(purse.xu).toBe(98)
+    expect(escrow.startingChips).toBe(100)
     expect(escrow.syncHoldem(first, raised, 'player')).toBe(true)
     expect(escrow.committed).toBe(97)
     const calledShort = playerView(view(1, 7, 93))
@@ -77,6 +81,71 @@ describe('Casilô shared Xu escrow', () => {
     escrow.settle(1, 19)
     escrow.settle(1, 19)
     expect(purse.xu).toBe(26)
+  })
+
+  it.each([
+    { hand: 0, settled: 0, startingChips: 100 },
+    { hand: 1, settled: 1, startingChips: 98 },
+  ])('funds an original seat missing any opening view before its forfeit (hand=$hand)', ({ hand, settled, startingChips }) => {
+    const purse = money(hand ? 998 : 1000)
+    const escrow = new CasiloEscrow(purse, { hand, held: 0, participating: false, ...(settled ? { settled } : {}) }, startingChips)
+    const handNumber = hand + 1
+    const terminal: HoldemStackView = {
+      handNumber, startingChips, opponentStartingChips: hand ? 102 : 100,
+      chips: { player: startingChips - 4, dealer: hand ? 100 : 96 },
+      committed: { player: 4, dealer: 2 }, pot: 6,
+      result: null, winner: 'player', matchEndReason: 'forfeit',
+    }
+    expect(escrow.syncHoldem(terminal, terminal, 'player')).toBe(true)
+    expect(purse.xu).toBe(hand ? 1000 : 1004)
+    expect(escrow.recovery).toEqual({ hand: handNumber, held: 0, participating: false, settled: handNumber })
+    expect(escrow.syncHoldem(terminal, terminal, 'player')).toBe(true)
+    expect(purse.xu).toBe(hand ? 1000 : 1004)
+  })
+
+  it('reconciles an omitted accepted view without charging or crediting blind money twice', () => {
+    const purse = money(100)
+    const escrow = new CasiloEscrow(purse)
+    const opening = view(1, 98, 2)
+    escrow.beginView(1)
+    // Online blind debits are deferred until the accepted view arrives. A
+    // rejected command may still leave that transient cache entry behind.
+    const terminal = view(1, 100, 0, 100, { awarded: { player: 0, dealer: 0 } })
+    expect(escrow.syncHoldem(terminal, terminal, 'player')).toBe(true)
+    expect(purse.xu).toBe(100)
+    expect(escrow.committed).toBe(0)
+    expect(opening.handNumber).toBe(1)
+  })
+
+  it('uses displayed stacks after a raw all-in, including its uncalled excess', () => {
+    const purse = money(100)
+    const escrow = new CasiloEscrow(purse)
+    const opening = view(1, 100, 0)
+    const allIn = view(1, 0, 100)
+    const folded = view(1, 96, 0, 104, { awarded: { player: 0, dealer: 4 } })
+    expect(escrow.syncHoldem(opening, opening, 'player')).toBe(true)
+    expect(escrow.syncHoldem(opening, allIn, 'player')).toBe(true)
+    expect(purse.xu).toBe(0)
+    expect(escrow.syncHoldem(allIn, folded, 'player')).toBe(true)
+    expect(purse.xu).toBe(96)
+    expect(escrow.committed).toBe(4) // the uncalled 96 Xu was returned; the losing blind stays reserved
+    expect(escrow.settle(1, folded.result!.awarded.player)).toBeUndefined()
+    expect(purse.xu).toBe(96)
+
+    const restoredPurse = money(0) // the 100-Xu reserve was already paid before the reload
+    const reloaded = new CasiloEscrow(restoredPurse, { hand: 1, held: 100, participating: true })
+    expect(reloaded.syncHoldem(folded, folded, 'player')).toBe(true)
+    reloaded.settle(1, folded.result!.awarded.player)
+    expect(restoredPurse.xu).toBe(96)
+  })
+
+  it('does not double-charge a same-hand accepted blind', () => {
+    const purse = money(100)
+    const escrow = new CasiloEscrow(purse)
+    const first = view(1, 98, 2)
+    expect(escrow.syncHoldem(first, first, 'player')).toBe(true)
+    expect(escrow.syncHoldem(first, first, 'player')).toBe(true)
+    expect(purse.xu).toBe(98)
   })
 
   it('refunds a rejected online bet once, or settles it if accepted', () => {
@@ -118,6 +187,48 @@ describe('Casilô shared Xu escrow', () => {
     const second = playerView(view(2, 100, 2))
     expect(escrow.syncHoldem(second, second, 'player')).toBe(true)
     expect(purse.xu).toBe(296)
+  })
+
+  it('funds and settles a real carried-stack all-in-blind next hand for each seat', () => {
+    for (const you of ['player', 'dealer'] as const) {
+      let state = newHoldemMatch(shuffledHoldemDeck(71), 'player')
+      const purse = money(1000)
+      const escrow = new CasiloEscrow(purse)
+      escrow.reserveTable('match')
+      const accept = (actor: 'player' | 'dealer', action: Parameters<typeof applyHoldem>[2]) => {
+        const applied = applyHoldem(state, actor, action)
+        if (!applied.ok) throw new Error('The all-in fixture must be legal')
+        const ok = escrow.syncHoldem(state, applied.state, you)
+        if (applied.state.result) escrow.settle(applied.state.handNumber, applied.state.result.awarded[you])
+        state = applied.state
+        return ok
+      }
+      escrow.syncHoldem(state, state, you)
+      expect(accept('player', { type: 'raise', to: 98 })).toBe(true)
+      expect(accept('dealer', { type: 'call' })).toBe(true)
+      for (let turn = 0; !state.result && turn < 10; turn += 1) {
+        const actor = state.toAct
+        if (!actor) throw new Error('The all-in street must still have an actor')
+        expect(accept(actor, { type: 'check' })).toBe(true)
+      }
+      expect([state.chips.player, state.chips.dealer].sort((a, b) => a - b)).toEqual([2, 198])
+      expect(purse.xu).toBe(900 + state.chips[you])
+      expect(accept('player', { type: 'nextHand', deck: shuffledHoldemDeck(72) })).toBe(true)
+      expect(['handOver', 'matchOver']).toContain(state.phase)
+      expect(purse.xu).toBe(900 + state.chips[you])
+    }
+  })
+
+  it('restores a completed reserve without repaying it or binding a new table', () => {
+    const purse = money(104)
+    const escrow = new CasiloEscrow(purse, { hand: 1, held: 0, participating: false, settled: 1 }, 100)
+    const terminal = view(1, 104, 0, 96, { awarded: { player: 4, dealer: 0 } })
+    escrow.reserveTable('hand-1', terminal.handNumber)
+    expect(escrow.syncHoldem(terminal, terminal, 'player')).toBe(true)
+    escrow.settle(1, 4)
+    expect(purse.xu).toBe(104)
+    expect(escrow.acknowledged(1)).toBe(true)
+    expect(escrow.recovery).toEqual({ hand: 1, held: 0, participating: false, settled: 1 })
   })
 
   it('settles a legal terminal Hold’em action without cancelling its payment', () => {
@@ -331,5 +442,38 @@ describe('Casilô shared Xu escrow', () => {
     escrow.replaceTable('recovered-room')
     expect(purse.xu).toBe(13)
     expect(escrow.committed).toBe(0)
+  })
+
+  it('pays a raised winner exactly the opponent’s called contribution after a fold', () => {
+    const purse = money()
+    const escrow = new CasiloEscrow(purse)
+    const opening = newHoldemMatch(shuffledHoldemDeck(44), 'player')
+    const raised = applyHoldem(opening, 'player', { type: 'raise', to: 8 })
+    if (!raised.ok) throw new Error('The accepted raise fixture must be legal')
+    const folded = applyHoldem(raised.state, 'dealer', { type: 'fold' })
+    if (!folded.ok || !folded.state.result) throw new Error('The accepted fold fixture must settle')
+    expect(escrow.syncHoldem(opening, opening, 'player')).toBe(true)
+    expect(purse.xu).toBe(98)
+    expect(escrow.syncHoldem(opening, raised.state, 'player')).toBe(true)
+    expect(purse.xu).toBe(92)
+    expect(escrow.syncHoldem(raised.state, folded.state, 'player')).toBe(true)
+    expect(purse.xu).toBe(92)
+    escrow.settle(1, folded.state.result.awarded.player)
+    expect(purse.xu).toBe(104)
+  })
+
+  it('rebinds a settled Xì dách rematch without paying the previous result twice', () => {
+    const purse = money(100)
+    const escrow = new CasiloEscrow(purse)
+    const dealt = applyXiDach(newXiDachState(), 'player', { type: 'bet', stake: 2, deck: shuffledXiDachDeck(520) })
+    if (!dealt.ok || dealt.state.phase !== 'playerTurn') throw new Error('Fixture needs a live hand')
+    escrow.reserveTable('match-0')
+    expect(escrow.beginHand(1, 2)).toBe(true)
+    escrow.settle(1, 4)
+    expect(purse.xu).toBe(102)
+    escrow.reserveTable('match-0')
+    expect(purse.xu).toBe(102)
+    escrow.reserveTable('match-1')
+    expect(purse.xu).toBe(102)
   })
 })

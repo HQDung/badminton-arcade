@@ -129,12 +129,12 @@ describe('Xì dách house-rule policy', () => {
     expect(xiDachCompare(nguLinh, xiDach, policy({ ranking: 'noNguLinh' })).outcome).toBe('dealer')
   })
 
-  it('locks in the owner-chosen defaults: dealer draws below 15, standard ranking, ties push', () => {
-    expect(XI_DACH_POLICY).toEqual({ dealerDrawBelow: 15, ranking: 'standard', ties: 'push' })
-    const fourteen = act(bet(newXiDachState(), 8, fixture('2S 3D', '9H 5C')), 'player', { type: 'stand' })
+  it('locks in the published defaults: player needs 16, dealer draws below 15, standard ranking, ties push', () => {
+    expect(XI_DACH_POLICY).toEqual({ playerStandBelow: 16, dealerDrawBelow: 15, ranking: 'standard', ties: 'push' })
+    const fourteen = act(bet(newXiDachState(), 8, fixture('10S 6D', '9H 5C')), 'player', { type: 'stand' })
     expect(scoreXiDach(fourteen.hands.dealer).total).toBe(14)
     expect(xiDachLegal(fourteen, 'dealer')).toEqual(['hit'])
-    const fifteen = act(bet(newXiDachState(), 8, fixture('2S 3D', '9H 6C')), 'player', { type: 'stand' })
+    const fifteen = act(bet(newXiDachState(), 8, fixture('10S 6D', '9H 6C')), 'player', { type: 'stand' })
     expect(scoreXiDach(fifteen.hands.dealer).total).toBe(15)
     expect(xiDachLegal(fifteen, 'dealer')).toEqual(['hit', 'stand'])
     // The dealer bot draws below 15 and stands at 15 (the house policy).
@@ -143,7 +143,18 @@ describe('Xì dách house-rule policy', () => {
     expect(xiDachCompare(hand('AS AH'), hand('AS KH'), XI_DACH_POLICY).outcome).toBe('player')
     expect(xiDachCompare(hand('AS KH'), hand('2S 3H 4D 5C 7S'), XI_DACH_POLICY).outcome).toBe('player')
     expect(xiDachCompare(hand('10S 9H'), hand('KD 9C'), XI_DACH_POLICY).outcome).toBe('push')
-    expect(xiDachCompare(hand('KS QH 2D'), hand('KD QC 2H'), XI_DACH_POLICY)).toEqual({ outcome: 'push', reason: 'tie' }) // both bust
+    expect(xiDachCompare(hand('KS QH 2D'), hand('KD QC 2H'), XI_DACH_POLICY)).toEqual({ outcome: 'push', reason: 'tie' }) // equally bust
+  })
+
+  it('compares the lower total when both hands are ngũ linh or both are bust', () => {
+    const lowFive = hand('AS 2H 3D 4C 5S') // 15
+    const highFive = hand('2S 3H 4D 5C 7S') // 21
+    expect(xiDachCompare(lowFive, highFive)).toEqual({ outcome: 'player', reason: 'lowerTotal' })
+    expect(xiDachCompare(highFive, lowFive)).toEqual({ outcome: 'dealer', reason: 'lowerTotal' })
+    expect(xiDachCompare(highFive, hand('2S 3H 4D 5C 7H'))).toEqual({ outcome: 'push', reason: 'tie' })
+    expect(xiDachCompare(hand('10C 10D 6H'), hand('10S 6H 9D'))).toEqual({ outcome: 'dealer', reason: 'lowerTotal' })
+    // Without the ngũ linh rule, the same five-card hands stay ordinary totals.
+    expect(xiDachCompare(lowFive, highFive, policy({ ranking: 'noNguLinh' }))).toEqual({ outcome: 'dealer', reason: 'total' })
   })
 
   it('settles ties and dealer behaviour under each chosen policy', () => {
@@ -153,14 +164,15 @@ describe('Xì dách house-rule policy', () => {
     expect(xiDachCompare(equal, hand('KD 9C'), policy({ ties: 'playerWins' }))).toEqual({ outcome: 'player', reason: 'tie' })
     // Matching special hands go to the tie rule, not to a kicker.
     expect(xiDachCompare(hand('AS KH'), hand('AD QS'), policy({ ties: 'push' }))).toEqual({ outcome: 'push', reason: 'tie' })
+    expect(xiDachCompare(hand('AS 2H 3D 4C 5S'), hand('2S 3H 4D 5C 7S'), policy({ ties: 'dealerWins' })).outcome).toBe('player')
     // Any threshold can be chosen: the legal set follows dealerDrawBelow.
-    const fifteen = bet(newXiDachState(), 8, fixture('2S 3D', '9H 6C'))
+    const fifteen = bet(newXiDachState(), 8, fixture('10S 6D', '9H 6C'))
     expect(scoreXiDach(fifteen.hands.dealer).total).toBe(15)
     expect(xiDachLegal(fifteen, 'dealer')).toEqual([]) // the player acts first
     const playerStand = act(fifteen, 'player', { type: 'stand' })
     expect(xiDachLegal(playerStand, 'dealer', policy({ dealerDrawBelow: 16 }))).toEqual(['hit'])
     expect(xiDachLegal(playerStand, 'dealer', policy({ dealerDrawBelow: 15 }))).toEqual(['hit', 'stand'])
-    const sixteen = act(bet(newXiDachState(), 8, fixture('2S 3D', '10H 6C')), 'player', { type: 'stand' })
+    const sixteen = act(bet(newXiDachState(), 8, fixture('10S 6D', '10H 6C')), 'player', { type: 'stand' })
     expect(scoreXiDach(sixteen.hands.dealer).total).toBe(16)
     expect(xiDachLegal(sixteen, 'dealer', policy({ dealerDrawBelow: 16 }))).toEqual(['hit', 'stand'])
     expect(xiDachLegal(sixteen, 'dealer', policy({ dealerDrawBelow: 17 }))).toEqual(['hit'])
@@ -205,14 +217,17 @@ describe('Xì dách reducer', () => {
     expect(bothNatural.result?.kinds).toEqual({ player: 'xiBang', dealer: 'xiDach' })
   })
 
-  it('offers hit and stand to the player, then hands over after the fifth card', () => {
-    expect(xiDachLegal(bet(newXiDachState(), 8, fixture('5S 7D', '6H 8C')), 'player')).toEqual(['hit', 'stand'])
+  it('offers hit and stand to the player, then hands over after the fifth card in a configurable policy', () => {
+    expect(xiDachLegal(bet(newXiDachState(), 8, fixture('5S 7D', '6H 8C')), 'player')).toEqual(['hit'])
+    expect(applyXiDach(bet(newXiDachState(), 8, fixture('5S 7D', '6H 8C')), 'player', { type: 'stand' })).toEqual({ ok: false, code: 'illegal_action' })
+    expect(xiDachLegal(bet(newXiDachState(), 8, fixture('10S 6D', '6H 8C')), 'player')).toEqual(['hit', 'stand'])
     const two = bet(newXiDachState(), 8, fixture('2S 3D', '6H 8C', '4S 2H 3C'))
     const three = act(two, 'player', { type: 'hit' })
     expect(three.hands.player).toHaveLength(3)
     const four = act(three, 'player', { type: 'hit' })
     expect(four.hands.player).toHaveLength(4)
-    expect(xiDachLegal(four, 'player')).toEqual(['hit', 'stand'])
+    expect(xiDachLegal(four, 'player', { ...XI_DACH_POLICY, playerStandBelow: 10 })).toEqual(['hit', 'stand'])
+    expect(xiDachLegal(four, 'player')).toEqual(['hit'])
     const five = act(four, 'player', { type: 'hit' })
     expect(five.hands.player).toHaveLength(5)
     expect(scoreXiDach(five.hands.player).total).toBe(14)
@@ -223,7 +238,7 @@ describe('Xì dách reducer', () => {
     expect(xiDachTurn(five)).toBe('dealer')
   })
 
-  it('lets the dealer finish drawing after the player busts, then pushes a double bust', () => {
+  it('lets the dealer finish drawing after the player busts, then pays the lower-bust hand', () => {
     let state = bet(newXiDachState(), 8, fixture('10S 6D', '6H 7C', '9S 10H'))
     state = act(state, 'player', { type: 'hit' }) // 10+6+9 = 25 bust
     expect(state.phase).toBe('dealerTurn')
@@ -234,8 +249,8 @@ describe('Xì dách reducer', () => {
     state = act(state, 'dealer', { type: 'hit' }) // dealer must finish its draw
     expect(state.phase).toBe('handOver')
     expect(state.hands.dealer).toEqual(hand('6H 7C 10H'))
-    expect(state.result).toMatchObject({ outcome: 'push', reason: 'tie', stake: 8 })
-    expect(state.chips).toEqual({ player: 100, dealer: 100 })
+    expect(state.result).toMatchObject({ outcome: 'dealer', reason: 'lowerTotal', stake: 8 })
+    expect(state.chips).toEqual({ player: 92, dealer: 108 })
     expect(state.result?.kinds).toEqual({ player: 'bust', dealer: 'bust' })
   })
 
@@ -401,11 +416,11 @@ describe('Xì dách redacted views and legal bot', () => {
 
   it('lets the bot act only from the redacted view and always choose a legal action', () => {
     // Dealer bot: draws below 15, stands from 15 up, never sees the player's hand.
-    const dealerTurn = act(bet(newXiDachState(), 8, fixture('7S 8D', '8H 5C', '9S')), 'player', { type: 'stand' })
+    const dealerTurn = act(bet(newXiDachState(), 8, fixture('8S 8D', '8H 5C', '9S')), 'player', { type: 'stand' })
     const dealerView = xiDachView(dealerTurn, 'dealer')
     expect(dealerView.yourScore.total).toBe(13)
     expect(xiDachBotChoice(dealerView)).toEqual({ type: 'hit' })
-    const sixteen = act(bet(newXiDachState(), 8, fixture('7S 8D', '8H 8C')), 'player', { type: 'stand' })
+    const sixteen = act(bet(newXiDachState(), 8, fixture('9S 7D', '8H 8C')), 'player', { type: 'stand' })
     expect(xiDachBotChoice(xiDachView(sixteen, 'dealer'))).toEqual({ type: 'stand' })
     const natural = bet(newXiDachState(), 8, fixture('7S 8D', 'AS AH'))
     expect(xiDachBotChoice(xiDachView(natural, 'dealer'))).toBeNull() // natural already settled

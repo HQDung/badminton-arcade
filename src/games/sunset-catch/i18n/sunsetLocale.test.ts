@@ -1,4 +1,22 @@
-import {expect,it} from 'vitest'
+import { expect, it } from 'vitest'
+import { fishingCopy } from './fishingI18n'
+it('uses singular/plural English forms for goalPerfects and goalMisses (0/1/2) and keeps Vietnamese unchanged', () => {
+ const en = fishingCopy('en').result
+ expect(en.goalPerfects(0)).toBe('Next goal: 0 Perfect catches')
+ expect(en.goalPerfects(1)).toBe('Next goal: 1 Perfect catch')
+ expect(en.goalPerfects(2)).toBe('Next goal: 2 Perfect catches')
+ expect(en.goalMisses(0)).toBe('Next goal: at most 0 missed casts')
+ expect(en.goalMisses(1)).toBe('Next goal: at most 1 missed cast')
+ expect(en.goalMisses(2)).toBe('Next goal: at most 2 missed casts')
+
+ const vi = fishingCopy('vi').result
+ expect(vi.goalPerfects(0)).toBe('Mục tiêu tới: 0 lần bắt Perfect')
+ expect(vi.goalPerfects(1)).toBe('Mục tiêu tới: 1 lần bắt Perfect')
+ expect(vi.goalPerfects(2)).toBe('Mục tiêu tới: 2 lần bắt Perfect')
+ expect(vi.goalMisses(0)).toBe('Mục tiêu tới: trượt tối đa 0 lần')
+ expect(vi.goalMisses(1)).toBe('Mục tiêu tới: trượt tối đa 1 lần')
+ expect(vi.goalMisses(2)).toBe('Mục tiêu tới: trượt tối đa 2 lần')
+})
 import {sunsetText,sunsetPower} from './sunsetLocale'
 it('localizes generated twin instructions without changing English',()=>{
  const tip='Tap the glowing twin. 4 clean pulls.'

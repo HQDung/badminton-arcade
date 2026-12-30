@@ -56,6 +56,7 @@ export {
   parseRacePrefs,
   parseRaceProgress,
   raceConfigKey,
+  racePaceForStart,
   recordCupRace,
   recordCupWin,
   serializeBestTimeMap,

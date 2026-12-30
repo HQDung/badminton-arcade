@@ -29,9 +29,16 @@ export function resolveRaceControlHint(params: {
 type RaceHudProps = {
   text: Copy
   hud: RaceHudState | null
+  shortTrial?: boolean
   /** Players see context-sensitive control hints until completed or faded out. */
   hint?: boolean
   desktop?: boolean
+  coinTipFirstTime?: boolean
+  coinTipPaused?: boolean
+  onCoinTipSeen?: () => void
+  boostKey?: string
+  leftKey?: string
+  rightKey?: string
   xu: number
   delta: { value: number; id: number } | null
   playerColor?: string
@@ -47,8 +54,15 @@ const xuArc = 2 * Math.PI * 46 * 0.75
 export function RaceHud({
   text,
   hud,
+  shortTrial = false,
   hint = false,
   desktop = false,
+  coinTipFirstTime = true,
+  coinTipPaused = false,
+  onCoinTipSeen,
+  boostKey = 'KeyW',
+  leftKey = 'KeyA',
+  rightKey = 'KeyD',
   xu,
   delta,
   playerColor = '#cbe86b',
@@ -63,10 +77,31 @@ export function RaceHud({
     if (!desktop) return
     // A hybrid device may advertise a mouse while the player uses its screen.
     const onPointerDown = (event: PointerEvent) => setTouchInput(event.pointerType !== 'mouse')
+    const onKeyDown = () => setTouchInput(false)
     window.addEventListener('pointerdown', onPointerDown, true)
-    return () => window.removeEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
   }, [desktop])
+  useEffect(() => {
+    if (!coinTipFirstTime || coinTipPaused || !onCoinTipSeen || !hud ||
+        hud.flyover || hud.podium || hud.finish || hud.countdown || hud.xuCount === undefined) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const syncVisibility = () => {
+      if (timer !== undefined) clearTimeout(timer)
+      timer = document.hidden ? undefined : setTimeout(onCoinTipSeen, 2000)
+    }
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => {
+      if (timer !== undefined) clearTimeout(timer)
+      document.removeEventListener('visibilitychange', syncVisibility)
+    }
+  }, [coinTipFirstTime, coinTipPaused, onCoinTipSeen, hud?.flyover, hud?.podium, hud?.finish, hud?.countdown, hud?.xuCount === undefined])
   const keyboardHint = desktop && !touchInput
+  const keyLabel = (key: string) => ({ ArrowUp: text.race.arrowUp, ArrowDown: text.race.arrowDown, ArrowLeft: text.race.arrowLeft, ArrowRight: text.race.arrowRight } as Record<string, string>)[key] ?? key.replace(/^Key|^Digit/, '')
   useEffect(() => {
     if (hud?.countdown) setHasUsedItem(false)
   }, [hud?.countdown])
@@ -89,6 +124,8 @@ export function RaceHud({
 
   const calloutLabel = hud?.callout === 'trick'
     ? text.race.trickDone
+    : hud?.callout === 'pushOffEarly' ? text.race.pushOffEarly
+    : hud?.callout === 'pushOffLate' ? text.race.pushOffLate
     : hud?.callout === 'overtake'
       ? text.race.overtake
       : hud?.callout === 'pushOff'
@@ -154,6 +191,7 @@ export function RaceHud({
         )}
 
         <div className="gta-race-telem">
+          {shortTrial && <small className="race-trial-label">{text.race.shortTrial}</small>}
           {hud && !hud.countdown && !hud.flyover && total > 1 && (
             <div key={hud.place} className="gta-race-pos" aria-hidden="true">
               <strong style={{ color: playerColor }}>{hud.place}</strong>
@@ -180,8 +218,9 @@ export function RaceHud({
           </div>
         </div>
 
-        {(hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || hud?.draftSuccess || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
+        {(hud?.driftGuide || hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || hud?.draftSuccess || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
           <div className="race-pills gta-race-pills">
+            {hud?.driftGuide && !hud.podium && !hud.finish && <span className="race-pill" role="status">{hud.carveLevel > 0 ? text.race.driftLevel(hud.carveLevel) : keyboardHint ? text.race.driftGuideKeys(keyLabel(leftKey), keyLabel(rightKey)) : text.race.driftGuideTouch}</span>}
             {hud?.podium && <span className="race-pill" data-kind="podium">{text.race.podiumTitle}</span>}
             {hud?.glideCue === 'ready' && (
               <span className="race-pill" data-kind="glide-ready" role="status">
@@ -194,7 +233,7 @@ export function RaceHud({
               </span>
             )}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
-            {hud?.trickOpen && <span className="race-pill" data-kind="trick">{text.race.trickPrompt}</span>}
+            {hud?.trickOpen && <span className="race-pill" data-kind="trick">{keyboardHint ? text.race.trickPromptKeyboard(({ ArrowUp: text.race.arrowUp, ArrowDown: text.race.arrowDown, ArrowLeft: text.race.arrowLeft, ArrowRight: text.race.arrowRight } as Record<string, string>)[boostKey] ?? boostKey.replace(/^Key|^Digit/, '')) : text.race.trickPrompt}</span>}
             {(hud?.drafting || hud?.draftSuccess) && (
               <span className="race-pill race-draft-cue" data-kind="draft" data-success={hud.draftSuccess === true}>
                 <WindIcon />
@@ -264,7 +303,7 @@ export function RaceHud({
             <div className="gta-race-xu" role="img"
               aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}
               title={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
-              <span className="gta-race-xu-tip" aria-hidden="true">{text.race.xuTip}</span>
+              <span className="gta-race-xu-tip" aria-hidden="true">{coinTipFirstTime ? text.race.xuTip : text.race.xuTipShort}</span>
               <div className="gta-race-xu-ring" aria-hidden="true">
                 <svg viewBox="0 0 100 100">
                   <g fill="none" strokeWidth="6" transform="rotate(135 50 50)">

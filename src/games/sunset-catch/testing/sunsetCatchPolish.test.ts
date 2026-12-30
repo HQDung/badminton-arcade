@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { pondRun } from '../gameplay/fishing'
 import { castFishing, fightCycle, fishingFightCue, rodX, stealMs, stepFishing, type Fish } from '../gameplay/fishing.hot'
 import { fishingCopy } from '../i18n/fishingI18n'
+import { pickLossTip } from '../ui/fishingHudState'
 import { powerAvailable } from '../gameplay/fishingPowers.hot'
 import { adventureHudSnapshot, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureCommandDomRefs } from '../gameplay/fishingPrompt'
 import { recall, tugGoal } from '../modes/pond/pond.hot'
@@ -133,6 +134,37 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     castFishing(wide)
     stepFishing(wide, 1400)
     expect(wide).toMatchObject({ missReason: 'wide', statEarly: 0, statLate: 0, statMisses: 1 })
+  })
+
+  it('gives timed, localised correction only for a known early or late miss', () => {
+    const run = pondRun(4, fresh, 2)
+    run.phase = 'aim'
+    run.feedback = 'miss'
+    run.feedbackAt = run.motion
+    run.missReason = 'early'
+    expect(adventureHudSnapshot(run, 'en', -1).action).toBe('Early · Tap later')
+    expect(adventureHudSnapshot(run, 'vi', -1).action).toBe('Sớm · Chạm muộn hơn')
+    run.missReason = 'late'
+    expect(adventureHudSnapshot(run, 'en', -1).action).toBe('Late · Tap earlier')
+    run.motion += 650
+    expect(adventureHudSnapshot(run, 'en', -1).action).not.toBe('Late · Tap earlier')
+    run.motion -= 650
+    run.missReason = 'recalled'
+    expect(adventureHudSnapshot(run, 'en', -1).action).not.toBe('Late · Tap earlier')
+  })
+
+  it('uses only a unique dominant recorded cause for the loss tip', () => {
+    const run = pondRun(4, fresh, 4)
+    const copy = fishingCopy('en')
+    expect(pickLossTip(run, copy)).toBeNull()
+    run.statBossLate = 1
+    run.statEarly = 2
+    run.statMisses = 2
+    expect(pickLossTip(run, copy)).toBe(copy.result.lossTips.early)
+    run.statBossLate = 2
+    expect(pickLossTip(run, copy)).toBeNull()
+    run.statHazards = 3
+    expect(pickLossTip(run, copy)).toBe(copy.result.lossTips.hazards)
   })
 
   it('tracks credited vs wrong-target catches on conditional stages', () => {

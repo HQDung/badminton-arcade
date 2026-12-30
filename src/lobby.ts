@@ -1,3 +1,5 @@
+import { frameDiagnostics } from './frameDiagnostics'
+import { raceDiagnostics } from './games/wheelchair-race/app/raceDiagnostics'
 import { collectLobbyCandidates, type MeshCandidates } from './lobbyCandidates.hot'
 import { concertNeedsFullRate, drawDue, lobbyRenderFps } from './renderPacing.hot'
 import { neonRaceViewLayer } from './games/wheelchair-race/rendering/neon/raceNeon'
@@ -1912,6 +1914,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     pendingDraw = false
     wakeDraw = false
+    const drawStarted = raceDiagnostics && raceActive ? performance.now() : 0
     if (phoReturn) renderLobbyScene()
     else {
       portal.fit()
@@ -1919,6 +1922,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       else drawPortal(portal)
       requestVisibleArchitecture()
     }
+    frameDiagnostics?.draw(raceActive ? 'race' : 'lobby')
+    if (raceDiagnostics && raceActive) raceDiagnostics.record('draw', performance.now(), { durationMs: performance.now() - drawStarted, targetFps: fps, hidden: document.hidden })
     return true
   }
 
@@ -2373,6 +2378,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     renderFrozen() {
       renderLobbyScene()
+      frameDiagnostics?.draw(raceActive ? 'race' : 'lobby')
     },
     quitWheelchairRace() {
       walkway?.quitRace()

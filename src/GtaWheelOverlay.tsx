@@ -5,6 +5,7 @@ import { CITY_FISHING_PIN, cityDistanceMetres } from './gtaMap'
 import { WHEEL_SLICES, wheelSliceGeometry, type WheelSliceId } from './gtaWheel'
 import type { Copy } from './i18n'
 import type { Point } from './walkmap'
+import type { LastActivity } from './lastActivity'
 
 const WHEEL_SIZE = 240
 const CENTER = 120
@@ -14,6 +15,9 @@ export function GtaWheel({
   quest,
   stamps,
   onSelect,
+  onPlayNow,
+  lastActivity,
+  directEnabled = true,
   onClose,
   text,
 }: {
@@ -21,11 +25,15 @@ export function GtaWheel({
   quest: QuestState
   stamps: StampBook
   onSelect: (slice: WheelSliceId) => void
+  onPlayNow?: (slice: LastActivity) => void
+  lastActivity?: LastActivity | null
+  directEnabled?: boolean
   onClose: () => void
   text: Copy
 }) {
   const [activeIndex, setActiveIndex] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
+  const restoreFocus = useRef(false)
   const activeSlice = WHEEL_SLICES[activeIndex] ?? 'quickPlay'
 
   const slices = useMemo(
@@ -34,22 +42,37 @@ export function GtaWheel({
   )
 
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     containerRef.current?.focus({ preventScroll: true })
+    return () => { if (restoreFocus.current && previous?.isConnected) previous.focus({ preventScroll: true }) }
   }, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
-      if (event.key === 'Escape' || event.key === 'Tab') {
+      if (event.key === 'Escape') {
         event.preventDefault()
-        if (!event.repeat) onClose()
-      } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        if (!event.repeat) { restoreFocus.current = true; onClose() }
+      } else if (event.key === 'Tab') {
+        const controls = Array.from(containerRef.current?.querySelectorAll<HTMLElement | SVGElement>('button:not(:disabled), [role=button][tabindex="0"]') ?? [])
+        const first = controls[0], last = controls[controls.length - 1]
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === containerRef.current)) { event.preventDefault(); last?.focus() }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+      } else if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) {
         event.preventDefault()
-        setActiveIndex((prev) => (prev + 1) % WHEEL_SLICES.length)
-      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-        event.preventDefault()
-        setActiveIndex((prev) => (prev - 1 + WHEEL_SLICES.length) % WHEEL_SLICES.length)
+        const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
+        const next = (activeIndex + direction + WHEEL_SLICES.length) % WHEEL_SLICES.length
+        setActiveIndex(next)
+        if (event.target instanceof SVGElement && event.target.closest('.gta-wheel-slice')) {
+          containerRef.current?.querySelectorAll<SVGElement>('.gta-wheel-slice')[next]?.focus()
+        }
       } else if (event.key === 'Enter' || event.key === ' ') {
+        if (event.target instanceof Element && event.target.closest('button')) return
+        if (event.target instanceof SVGElement && event.target.closest('[role=button]')) {
+          event.preventDefault()
+          if (!event.repeat) (event.target.closest('[role=button]') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+          return
+        }
         event.preventDefault()
         onSelect(WHEEL_SLICES[activeIndex] ?? 'quickPlay')
       } else if (/^[1-6]$/.test(event.key)) {
@@ -80,6 +103,7 @@ export function GtaWheel({
   }
 
   const activeCopy = text.gta.slices[activeSlice]
+  const playable = activeSlice === 'quickPlay' || activeSlice === 'race' || activeSlice === 'fishing'
 
   return (
     <div
@@ -102,13 +126,13 @@ export function GtaWheel({
               <g
                 key={id}
                 role="button"
-                tabIndex={0}
+                tabIndex={isActive ? 0 : -1}
                 aria-label={`${copy.label} · ${metaFor(id)}`}
                 className="gta-wheel-slice"
                 data-active={isActive || undefined}
                 onMouseEnter={() => setActiveIndex(index)}
                 onFocus={() => setActiveIndex(index)}
-                onClick={() => onSelect(id)}
+                onClick={() => { if (onPlayNow && (id === 'quickPlay' || id === 'race' || id === 'fishing')) setActiveIndex(index); else onSelect(id) }}
               >
                 <path d={geo.path} />
                 <text x={geo.labelX} y={geo.labelY + 3} textAnchor="middle">{copy.label}</text>
@@ -129,6 +153,11 @@ export function GtaWheel({
         </button>
       </div>
 
+      {onPlayNow && playable && <div className="gta-wheel-actions">
+        <button type="button" disabled={!directEnabled} onClick={() => onPlayNow(activeSlice)}>{text.gta.playNow}</button>
+        <button type="button" onClick={() => onSelect(activeSlice)}>{text.gta.walkThere}</button>
+      </div>}
+      {onPlayNow && lastActivity && <button type="button" className="gta-wheel-continue" disabled={!directEnabled} onClick={() => onPlayNow(lastActivity)}>{text.gta.continuePlaying(text.gta.slices[lastActivity].label)}</button>}
       <button type="button" className="gta-wheel-hint" onClick={onClose} aria-label={text.gta.wheelCloseAria}>
         {text.gta.wheelHint}
       </button>

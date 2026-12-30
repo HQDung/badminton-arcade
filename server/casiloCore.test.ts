@@ -50,7 +50,7 @@ function setup(options: CasiloRoomEngineOptions = {}) {
     ...options,
   })
   let tokens = 0
-  const client = () => {
+  const client = (autoAcknowledge = true) => {
     const messages: CasiloServerMessage[] = []
     const socket = {
       open: true,
@@ -60,6 +60,12 @@ function setup(options: CasiloRoomEngineOptions = {}) {
         const parsed = parseCasiloServerMessage(raw)
         if (!parsed.ok) throw new Error(`server sent an invalid frame: ${parsed.code}`)
         messages.push(parsed.value)
+        // This fixture client reconciles immediately, as the table does after
+        // its wallet effect, even if a reconnect delivered the terminal inside
+        // casilo_joined. Specific protocol tests inspect individual frames.
+        if (autoAcknowledge && (parsed.value.type === 'casilo_view' || parsed.value.type === 'casilo_joined') && (parsed.value.view?.phase === 'handOver' || parsed.value.view?.phase === 'matchOver') && parsed.value.matchId) {
+          engine.handleRawMessage(socket, JSON.stringify({ v: 1, type: 'casilo_result_ack', matchId: parsed.value.matchId, handNumber: parsed.value.view.handNumber }))
+        }
       },
     }
     return {
@@ -155,7 +161,7 @@ describe('Casilô room engine — seating and redacted views', () => {
     const hostView = host.views().at(-1)!.view
     const guestView = guest.views().at(-1)!.view
     expect(hostView.phase).toBe('handOver')
-    expect(hostView.legal).toEqual(['nextHand'])
+    expect(hostView.legal).toContain('nextHand') // the fixture acknowledges both terminal views
     expect(hostView.reveal?.dealer.kind).toBe('xiDach')
     expect(hostView.result).toEqual({ outcome: 'dealer', reason: 'hand', stake: 8 })
     expect(guestView.phase).toBe('handOver')
@@ -214,6 +220,8 @@ describe('Casilô room engine — a whole match, rematch and role swap', () => {
         expect(hostView().view.reveal?.player.cards).toEqual(hostHand)
         expect(hostView().view.reveal?.dealer.cards).toEqual(guestHand)
         expect(guestView().view.reveal?.dealer.cards).toEqual(guestHand)
+        host.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: view.handNumber })
+        guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: view.handNumber })
         act(host, matchId, ++hostSeq, { type: 'nextHand' })
         expect(hostView().view.phase).toBe('betting')
       }
@@ -379,8 +387,37 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     expect(host.views().at(-1)!.view.phase).toBe('dealerTurn') // auto-stand after the timeout
     act(guest, matchId, 1, { type: 'stand' }) // dealer 19 stands
     expect(host.views().at(-1)!.view.phase).toBe('handOver')
+    host.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
+    guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
     act(host, matchId, 1, { type: 'nextHand' }) // fresh connection, fresh sequence
     expect(host.views().at(-1)!.view.phase).toBe('betting')
+    engine.dispose()
+  })
+
+  it('keeps a replacement at a terminal result until both seats acknowledge', () => {
+    vi.useFakeTimers()
+    const { engine, host, guest, join, client } = setup({ reconnectGraceMs: 1000, roomIdleMs: 60000 })
+    join()
+    const matchId = host.views().at(-1)!.matchId
+    host.disconnect()
+    vi.advanceTimersByTime(1001)
+    // The fixture dealer has already reconciled the natural. Before the
+    // replacement has processed it, the old match cannot be overwritten by
+    // an automatic next hand or a rematch request.
+    const replacement = client(false)
+    join(replacement)
+    guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
+    expect(replacement.views().at(-1)!.view.phase).toBe('matchOver')
+    vi.advanceTimersByTime(5000)
+    expect(replacement.views().at(-1)!).toMatchObject({ matchId, view: { phase: 'matchOver', winner: 'dealer' } })
+    rematch(replacement, matchId, 1)
+    expect(replacement.views().at(-1)!).toMatchObject({ matchId, view: { phase: 'matchOver', winner: 'dealer' } })
+    replacement.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
+    rematch(replacement, matchId, 2)
+    rematch(guest, matchId, 1)
+    expect(replacement.views().at(-1)!.matchId).not.toBe(matchId)
+    expect(['handOver', 'betting']).toContain(replacement.views().at(-1)!.view.phase)
+    expect(replacement.views().at(-1)!.matchId).toBe(guest.views().at(-1)!.matchId)
     engine.dispose()
   })
 
@@ -403,21 +440,25 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     expect(forfeit.view.winner).toBe('dealer') // the guest is the dealer
     expect(forfeit.view.matchEndReason).toBe('forfeit')
     expect(forfeit.players.map((p) => p.seat)).toEqual([1])
-    // The abandoned seat is open again: a newcomer takes it and a fresh match starts.
     const previousMatch = matchId
     host.socket.open = true
     join(host)
     expect(host.joined().at(-1)).toMatchObject({ seat: 0, role: 'player' })
+    rematch(host, previousMatch, 1)
+    rematch(guest, previousMatch, 1)
     const fresh = host.views().at(-1)!
+    // The disconnected seat has a fresh identity: reconnect keeps that secret
+    // seat identity even when the grace period has already expired.
     expect(fresh.matchId).not.toBe(previousMatch)
     expect(fresh.matchId).toBe(guest.views().at(-1)!.matchId)
     expect(fresh.view).toMatchObject({ phase: 'betting', chips: { player: 100, dealer: 100 } })
-    expect(fresh.view.legal).toEqual(['bet'])
-    // Now the guest leaves mid-hand and the room empties.
+    expect(fresh.view.legal).toEqual([]) // the rematch swaps the bettor to the guest
+    // Now the guest disconnects mid-hand and its grace expires.
     const secondMatch = fresh.matchId
-    act(host, secondMatch, 1, { type: 'bet', stake: 8 })
-    guest.send({ v: 1, type: 'casilo_leave' })
-    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'matchOver', winner: 'player', matchEndReason: 'forfeit' })
+    act(guest, secondMatch, 1, { type: 'bet', stake: 8 })
+    guest.disconnect()
+    vi.advanceTimersByTime(1000)
+    expect(host.views().at(-1)!.view).toMatchObject({ phase: 'matchOver', winner: 'dealer', matchEndReason: 'forfeit' })
     expect(engine.getRoomCount()).toBe(1)
     host.send({ v: 1, type: 'casilo_leave' })
     expect(engine.getRoomCount()).toBe(0)
@@ -431,6 +472,7 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
       createDeck: decks(fixture('10S 7D', '9H 10C'), fixture('AS KH', '10S 9H')),
     })
     join()
+    const matchId = host.views().at(-1)!.matchId
     // Nobody bets: the player auto-bets the smallest stake (hand 1: 17 vs 19).
     vi.advanceTimersByTime(5000)
     expect(host.views().at(-1)!.view).toMatchObject({ phase: 'playerTurn', stake: 1 })
@@ -444,7 +486,9 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     expect(host.views().at(-1)!.view.phase).toBe('handOver')
     expect(host.views().at(-1)!.view.chips).toEqual({ player: 99, dealer: 101 })
     expect(host.views().at(-1)!.view.result).toMatchObject({ outcome: 'dealer', stake: 1 })
-    // nextHand times out into a fresh bet; one more timeout auto-bets hand 2 (xì dách vs 19).
+    host.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
+    guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
+    // An autonomous test socket acknowledges results, so its timer may now advance.
     vi.advanceTimersByTime(5000)
     expect(host.views().at(-1)!.view).toMatchObject({ phase: 'betting', handNumber: 2, stake: 0 })
     vi.advanceTimersByTime(5000)
@@ -452,7 +496,8 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     expect(host.views().at(-1)!.view.yourKind).toBe('xiDach')
     expect(host.views().at(-1)!.view.chips).toEqual({ player: 100, dealer: 100 })
     expect(host.views().at(-1)!.view.result).toMatchObject({ outcome: 'player', reason: 'hand', stake: 1 })
-    // A natural is settled immediately; the next automatic action opens hand 3.
+    host.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 2 })
+    guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 2 })
     vi.advanceTimersByTime(5000)
     expect(host.views().at(-1)!.view).toMatchObject({ phase: 'betting', handNumber: 3, stake: 0 })
     engine.dispose()
@@ -476,7 +521,11 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     let guard = 0
     while (host.views().at(-1)!.view.phase !== 'matchOver' && guard++ < 40) {
       const view = host.views().at(-1)!.view
-      if (view.phase === 'handOver') act(host, matchId, ++hostSeq, { type: 'nextHand' })
+      if (view.phase === 'handOver') {
+        host.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: view.handNumber })
+        guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: view.handNumber })
+        act(host, matchId, ++hostSeq, { type: 'nextHand' })
+      }
       else if (view.phase === 'betting') act(host, matchId, ++hostSeq, { type: 'bet', stake: view.allowedStakes.at(-1)! })
       else if (view.phase === 'playerTurn') act(host, matchId, ++hostSeq, { type: 'stand' })
       else if (view.phase === 'dealerTurn') act(guest, matchId, ++guestSeq, { type: 'stand' })
@@ -498,14 +547,35 @@ describe('Casilô room engine — expiry, reconnect grace, forfeit and disposal'
     engine.dispose()
   })
 
-  it('forfeits an explicit leave mid-hand and clears every timer on dispose', () => {
+  it('holds a live seat on an explicit leave, then forfeits a disconnected seat and clears every timer on dispose', () => {
     vi.useFakeTimers()
-    const { engine, host, guest, join } = setup({ createDeck: decks(fixture('10S 7D', '9H 10C')) })
+    const { engine, host, guest, join } = setup({ reconnectGraceMs: 2000, createDeck: decks(fixture('10S 7D', '9H 10C')) })
     join()
     const matchId = host.views().at(-1)!.matchId
     act(host, matchId, 1, { type: 'bet', stake: 8 })
     guest.clear()
+    const room = host.joined()[0]!
+    host.clear()
     host.send({ v: 1, type: 'casilo_leave' })
+    expect(host.errors()).toHaveLength(1)
+    expect(host.errors()[0]!.code).toBe('round_active')
+    expect(host.views()).toEqual([])
+    expect(guest.views()).toEqual([])
+    // The same authenticated socket may refresh its join without treating
+    // that normal protocol message as a disconnect or an implicit forfeit.
+    host.send({ v: 1, type: 'casilo_join', game: 'xi-dach', code: room.code, reconnectToken: room.reconnectToken })
+    expect(host.joined()).toHaveLength(1)
+    expect(host.errors()).toHaveLength(1)
+    expect(host.views().at(-1)!.view.phase).toBe('playerTurn')
+    // The accepted reserve and live turn still belong to this seat. Host may
+    // stand legally (17), then only the real disconnect grace can forfeit it.
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'stand' } })
+    expect(host.errors().at(-1)?.code).toBe('stale_sequence')
+    expect(guest.views()).toHaveLength(1)
+    host.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'stand' } })
+    expect(guest.views().at(-1)!.view.phase).toBe('dealerTurn')
+    host.disconnect()
+    vi.advanceTimersByTime(2000)
     expect(guest.views().at(-1)!.view).toMatchObject({ phase: 'matchOver', winner: 'dealer', matchEndReason: 'forfeit' })
     expect(guest.views().at(-1)!.players).toHaveLength(1)
     expect(engine.getRoomCount()).toBe(1)

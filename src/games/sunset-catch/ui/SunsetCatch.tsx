@@ -1,3 +1,4 @@
+import { fishingPersonalGoals } from './personalGoals'
 import { ChallengeCard } from './ChallengeCard'
 import { replayCopy } from '../i18n/replayCopy'
 import { readPin, writePin, type PinnedCatch } from '../modes/challenge/catchCard'
@@ -68,7 +69,7 @@ import {
 import { SweepTrial } from './SweepTrial'
 import './fishing.css'
 
-export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge }: {
+export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge, startOnPlay = false, onPlayed, onCast }: {
   lifecycle?: FishingLifecycle
   muted: boolean
   onToggleAudio: () => void
@@ -86,6 +87,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   sweepPreview?: boolean
   replayEnabled?: boolean
   initialChallenge?: Challenge
+  startOnPlay?: boolean
+  onPlayed?: () => void
+  onCast?: () => void
 }) {
   const [sweepOpen, setSweepOpen] = useState(sweepPreview)
   const [challenge, setChallenge] = useState(initialChallenge)
@@ -433,6 +437,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       const castNow = releaseAimHold(run)
       release()
       if (castNow) {
+        if (!preview) { onPlayed?.(); onCast?.() }
         setView(hud(run))
         playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
         if (!useSwitch) vibrate(8)
@@ -474,7 +479,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
   const [view, setView] = useState(() => hud(run))
   const [best, setBest] = useState(readBest)
-  const [screen, setScreen] = useState<'home' | 'map' | 'play'>(() => initialStage !== undefined ? 'play' : 'home')
+  const [screen, setScreen] = useState<'home' | 'map' | 'play'>(() => initialStage !== undefined || startOnPlay ? 'play' : 'home')
   const [journalPage, setJournalPage] = useState<JournalPage | null>(null)
   const collection = journalPage !== null
   const choosing = screen === 'map'
@@ -588,7 +593,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (readyRunRef.current !== run || frozen.current || !inGame || lifecycle.hidden || awaitFingerLiftRef.current) return
     const es = endlessRef.current
     if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) return
-    if (!recall(run) && !castFishing(run)) return
+    const recalled = recall(run)
+    if (!recalled && !castFishing(run)) return
+    if (run.started && !preview) { onPlayed?.(); if (!recalled) onCast?.() }
     setView(hud(run))
     syncHudDom()
     playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
@@ -1033,6 +1040,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     {pinError && <small role="status">{replay.saveError}</small>}
     <ChallengeCard locale={activeLocale} headline={cardHeadline} challenge={todayChallenge()} />
   </div>
+  const personalGoals = done && !isEndless && stage ? fishingPersonalGoals(run, stars) : null
   const dailyHint = done && !isEndless && <small>{copy.result.dailyLine(daily.find(task => !task.done)?.text ?? copy.result.dailyComplete)}</small>
   const disabled = preparing || (done && !isEndless) || resting || !inGame || endlessBusy
   useEffect(() => {
@@ -1247,15 +1255,20 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>
           <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>{copy.arcade.dailyTasks(daily.filter(task => task.done).length)}</button>
         </div>}
-        {!stage && view.started && !view.cue && !rescue && <div className="catch-chain" data-active={view.frenzy > 0}>
+        {!stage && view.started && !view.cue && !rescue && <div className="catch-chain" data-role="combo" data-active={view.frenzy > 0}>
           {view.frenzy ? copy.arcade.frenzy(view.frenzy)
             : view.combo >= 5 ? copy.arcade.comboRow(view.combo) : view.combo > 0 ? copy.arcade.comboToFrenzy(view.combo) : ''}
           {view.combo > 1 && copy.arcade.multiplier(fishingMultiplier(view.combo))}
         </div>}
+        {stage && view.combo >= 2 && stage.metric !== 'combo' && !view.cue && !rescue && (
+          <div className="catch-chain catch-combo-pill" data-role="combo" data-active={view.frenzy > 0}>
+            {`Combo ${view.combo}×`}
+          </div>
+        )}
         {!popupActive && view.feedback && run.awarded > 0 && run.lastCatch && (view.feedback === run.lastCatch || view.feedback === 'pearl') &&
           <b className="catch-gain" data-perfect={run.perfect} key={view.score} aria-hidden="true">{run.perfect && '✦ '}+{run.awarded}</b>}
         {stage && view.feedback && view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold') &&
-          <b className="catch-gain adventure-pop" data-perfect={run.perfect} key={run.feedbackAt} aria-hidden="true">
+          <b className="catch-gain adventure-pop" data-perfect={run.perfect} data-kind={run.perfect ? 'perfect' : stage.metric === 'combo' ? 'combo' : 'goal'} key={run.feedbackAt} aria-hidden="true">
             {run.perfect ? copy.hud.perfectBadge(1) : stage.metric === 'combo' ? `${run.combo}×` : `${pondCount(run)}/${stage.target}`}
           </b>}
       </>}
@@ -1360,6 +1373,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             </button>}
           </div>}
           {!stars && lossTip && <p className="loss-tip"><strong>{copy.result.tipLabel}:</strong> {lossTip}</p>}
+          {personalGoals && <div className="catch-details" role="note">
+            <strong>{copy.result.challengeLabel}</strong>
+            <small>{copy.result.challengeNoMiss}{personalGoals.noMiss ? ` · ${copy.result.challengeDone}` : ''}</small>
+            <small>{copy.result.challengePerfect}{personalGoals.perfectRun ? ` · ${copy.result.challengeDone}` : ''}</small>
+            {personalGoals.goal && <small>{personalGoals.goal.kind === 'misses' ? copy.result.goalMisses(personalGoals.goal.target) : copy.result.goalPerfects(personalGoals.goal.target)}</small>}
+          </div>}
           {stars > 0 && discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&

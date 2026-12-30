@@ -2,7 +2,10 @@
 // versioned Casilô session protocol. The shared wallet pays only the local
 // seat's real contributions; the existing table rules and protocol stay intact.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useCasiloEscrow, type CasiloEscrow, type CasiloWalletProps, casiloWagers } from './casiloWallet'
+import { flushSync } from 'react-dom'
+import { type CasiloEscrow, type CasiloWalletProps, casiloWagers } from './casiloWallet'
+import { clearCasiloRoundRecovery, saveCasiloOnlineRound, saveCasiloOnlineSeat } from './casiloResume'
+import { useCasiloCardScreen, useLocalCasiloRound, useOnlineCasiloRound } from './useCasiloRound'
 import {
   HOLDEM_BIG_BLIND, HOLDEM_SMALL_BLIND, HOLDEM_START_CHIPS,
   applyHoldem, holdemBotChoice, holdemCategoryRank, holdemOther, holdemPotNow, holdemRankLabel,
@@ -212,8 +215,11 @@ export function HoldemBoard({ copy, view, onCommand, busyText, commandsDisabled,
   )
 }
 
-function LocalTable({ copy, onBack, wallet }: { copy: HoldemCopy; onBack: () => void; wallet: CasiloEscrow }) {
-  const [state, setState] = useState<HoldemState>(() => newHoldemMatch(shuffledHoldemDeck(randomHoldemSeed())))
+function LocalTable({ copy, onBack, wallet, onActive }: { copy: HoldemCopy; onBack: () => void; wallet: CasiloEscrow; onActive: (active: boolean) => void }) {
+  const [state, setState, locked] = useLocalCasiloRound('holdem', () => newHoldemMatch(shuffledHoldemDeck(randomHoldemSeed())), wallet, onActive)
+  // Opening blinds are already a committed hand: preserve their real stake
+  // before the player makes a first action or reloads the page.
+  useEffect(() => { wallet.syncHoldem(state, state, 'player') }, [state, wallet])
   useEffect(() => () => wallet.reset(), [wallet])
   // Never change the live purse inside a replayable React state updater.
   const advance = (actor: 'player' | 'dealer', action: HoldemAction): void => {
@@ -222,9 +228,8 @@ function LocalTable({ copy, onBack, wallet }: { copy: HoldemCopy; onBack: () => 
     if (applied.state.result) wallet.settle(applied.state.handNumber, applied.state.result!.awarded.player)
     setState(applied.state)
   }
-  useEffect(() => { wallet.syncHoldem(state, state, 'player') }, [state, wallet])
-  const actor = holdemToAct(state)
-  const botTurn = actor === 'dealer'
+
+  const botTurn = holdemToAct(state) === 'dealer'
   const botCards = state.hole.dealer.length
   const handOver = state.phase === 'handOver' || state.phase === 'matchOver'
   const fundsLocked = !wallet.entered(state.handNumber) && !wallet.canDebit(state.committed.player)
@@ -266,12 +271,12 @@ function LocalTable({ copy, onBack, wallet }: { copy: HoldemCopy; onBack: () => 
           <button type="button" className="xd-primary" onClick={restart}>{copy.playAgain}</button>
         ) : undefined}
       />
-      <button type="button" className="xd-secondary xd-back" onClick={onBack}>{copy.back}</button>
+      <button type="button" className="xd-secondary xd-back" disabled={locked} onClick={onBack}>{copy.back}</button>
     </>
   )
 }
 
-function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow }) {
+function OnlineTable({ copy, onBack, endpoint, wallet, onActive, initialRequest, initialView, finishHint, guardExit }: { copy: HoldemCopy; onBack: () => void; endpoint?: string; wallet: CasiloEscrow; onActive: (active: boolean) => void; initialRequest: CasiloRequest | null; initialView: HoldemView | null; finishHint: string; guardExit: (request: (() => void) | null) => void }) {
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
@@ -281,20 +286,37 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onB
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
 
-  const previous = useRef<HoldemView | null>(null)
-  useEffect(() => {
-    const next = seat?.view
-    if (!next) return
-    if (previous.current) {
-      // Keep the prior view when funds are insufficient so a later snapshot
-      // can still reconcile the full transition instead of losing it.
-      if (!wallet.syncHoldem(previous.current, next, next.you)) return
-    } else if (!wallet.syncHoldem(next, next, next.you)) return
-    if (next.result && next.result !== previous.current?.result && wallet.hasRisk) {
-      wallet.settle(next.handNumber, next.result.awarded[next.you])
+  const previous = useRef<HoldemView | null>(initialView)
+  const attempted = useRef<HoldemView | null>(null)
+  const [navigationPending, setNavigationPending] = useState(false)
+  const leaving = useRef(false)
+  const accept = (next: Omit<CasiloSeatView, 'view'> & { view: HoldemView }) => {
+    leaving.current = false
+    if (wallet.reserveTable(next.matchId, next.view.handNumber)) previous.current = null
+    if (next.inheritedHand) {
+      // A replacement acknowledges the archived result for room progress, but
+      // never inherits the departed occupant's wager, stack or payout.
+      wallet.acknowledgeFree(next.view.handNumber)
+    } else if (previous.current) {
+      if (!wallet.syncHoldem(previous.current, next.view, next.view.you)) { setSeat(next); return }
+    } else if (!wallet.syncHoldem(next.view, next.view, next.view.you)) { setSeat(next); return }
+    if (next.view.result && next.view.result !== previous.current?.result && !next.inheritedHand && wallet.hasRisk) {
+      wallet.settle(next.view.handNumber, next.view.result.awarded[next.view.you])
     }
-    previous.current = next
-  }, [seat, wallet])
+    if (!next.inheritedHand && !next.view.result && next.view.matchEndReason === 'forfeit') {
+      wallet.syncHoldem(next.view, next.view, next.view.you)
+    }
+    previous.current = next.view
+    saveCasiloOnlineRound('holdem', next.code, reconnectToken.current, next.view, wallet.recovery, wallet.startingChips, false, undefined, next.matchId)
+    attempted.current = next.view
+    setNavigationPending(false)
+    if (next.view.phase === 'handOver' || next.view.phase === 'matchOver') {
+      connection.current?.acknowledgeSettlement(next.view.handNumber)
+    }
+    setSeat(next)
+  }
+  const reconnectToken = useRef(initialRequest?.type === 'join' ? initialRequest.reconnectToken ?? '' : '')
+  const locked = useOnlineCasiloRound('holdem', status, wallet, onActive, seat?.view === attempted.current, seat?.view ?? null, navigationPending)
 
   useEffect(() => () => {
     wallet.reset()
@@ -305,47 +327,80 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onB
 
   const errorText = (failure: CasiloFailure): string => {
     const key = failure.code as keyof typeof copy.errors | undefined
-    return (key && copy.errors[key]) || copy.errors.connectionLost
+    return failure.code === 'round_active' ? finishHint : (key && copy.errors[key]) || copy.errors.connectionLost
   }
 
-  const start = (request: CasiloRequest) => {
+  const start = (request: CasiloRequest, recovering = false) => {
+    if (!recovering) {
+      clearCasiloRoundRecovery('holdem')
+      previous.current = null
+      wallet.reset()
+    }
     connection.current?.leave()
     setProblem('')
     setNotice('')
-    previous.current = null
-    wallet.reset()
     setSeat(null)
     setCopied(false)
     setStatus({ state: 'connecting' })
     connection.current = connectCasilo(request, {
       view: (next) => {
         // This table only ever runs Hold'em rooms; the protocol also carries Xì dách views.
-        if ('yourHole' in next.view) setSeat({ ...next, view: next.view })
+        if ('yourHole' in next.view) accept({ ...next, view: next.view })
         setNotice('')
       },
-      status: (next) => { setStatus(next) },
+      status: (next) => {
+        setStatus(next)
+        if (next.state !== 'connecting' && typeof next.reconnectToken === 'string') reconnectToken.current = next.reconnectToken
+        if (next.state === 'waiting' && next.reconnectToken) {
+          saveCasiloOnlineSeat('holdem', next.code, next.reconnectToken, wallet.recovery, next.matchId ?? undefined)
+        }
+      },
       error: (failure) => { setNotice(errorText(failure)) },
       closed: (failure) => {
         connection.current = null
         setStatus(null)
         setSeat(null)
         setProblem(errorText(failure))
+        clearCasiloRoundRecovery('holdem')
+        onActive(false)
       },
     }, endpoint)
   }
+  useEffect(() => {
+    if (initialRequest) start(initialRequest, true)
+    // A saved room is joined once, when this table is mounted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const resetToForm = () => {
-    connection.current?.leave()
-    connection.current = null
-    setStatus(null)
-    setSeat(null)
-    setNotice('')
+  const resetToForm = () => finishLeave(true)
+  const finishLeave = (toForm = false) => {
+    if (locked || navigationPending || leaving.current) return
+    leaving.current = true
+    const current = connection.current
+    if (!current) { leaving.current = false; onBack(); return }
+    // A socket can reply inside this call. Publish the in-flight request first,
+    // otherwise batching true -> false leaves only the parent's lock latched.
+    flushSync(() => {
+      setNavigationPending(true)
+      onActive(true)
+    })
+    current.leave((left) => {
+      leaving.current = false
+      if (!left) { setNavigationPending(false); onActive(false); return } // Refusal: retain the socket, token and saved hand.
+      if (connection.current === current) connection.current = null
+      wallet.reset()
+      clearCasiloRoundRecovery('holdem')
+      onActive(false)
+      if (toForm) { setStatus(null); setSeat(null); setNotice('') }
+      else onBack()
+    })
   }
-  const leaveAndBack = () => {
-    connection.current?.leave()
-    connection.current = null
-    onBack()
-  }
+  const leaveAndBack = () => finishLeave()
+  useEffect(() => {
+    if (!status && !seat && initialRequest) return
+    guardExit(() => leaveAndBack())
+    return () => guardExit(null)
+  })
   const copyCode = (value: string) => {
     void navigator.clipboard?.writeText(value).then(() => {
       setCopied(true)
@@ -377,7 +432,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onB
     return (
       <div className="xd-online-form">
         <p className="xd-hint" role="status">{copy.connecting}</p>
-        <button type="button" className="xd-secondary xd-back" onClick={resetToForm}>{copy.back}</button>
+        <button type="button" className="xd-secondary xd-back" disabled={locked} onClick={resetToForm}>{copy.back}</button>
       </div>
     )
   }
@@ -388,7 +443,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onB
         <RoomCodeBox code={status.code} label={copy.roomCode} copyLabel={copied ? copy.copied : copy.copyCode}
           onCopy={() => copyCode(status.code)} />
         <p className="xd-hint" role="status">{copy.waitingFriend}</p>
-        <button type="button" className="xd-secondary xd-back" onClick={resetToForm}>{copy.leave}</button>
+        <button type="button" className="xd-secondary xd-back" disabled={locked || navigationPending} onClick={resetToForm}>{copy.leave}</button>
       </div>
     )
   }
@@ -397,7 +452,7 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onB
     return (
       <div className="xd-online-form">
         <p className="xd-hint" role="status">{status.state === 'reconnecting' ? copy.reconnecting : copy.connecting}</p>
-        <button type="button" className="xd-secondary xd-back" onClick={leaveAndBack}>{copy.leave}</button>
+        <button type="button" className="xd-secondary xd-back" disabled={locked} onClick={leaveAndBack}>{copy.leave}</button>
       </div>
     )
   }
@@ -422,20 +477,30 @@ function OnlineTable({ copy, onBack, endpoint, wallet }: { copy: HoldemCopy; onB
       <HoldemBoard
         copy={copy}
         view={view}
-        onCommand={(command) => { connection.current?.act(command) }}
+        onCommand={(command) => {
+          if (command.type === 'nextHand' && reconnectToken.current) {
+            saveCasiloOnlineRound('holdem', seat.code, reconnectToken.current, view, wallet.recovery, wallet.startingChips, undefined, seat.matchId, seat.matchId)
+            setNavigationPending(true)
+          }
+          connection.current?.act(command)
+        }}
         wallet={wallet}
         busyText={busyText}
-        commandsDisabled={reconnecting}
+        commandsDisabled={reconnecting || navigationPending}
         footer={over ? (
           <>
-            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || !opponent?.connected}
-              onClick={() => { wallet.reset(); connection.current?.rematch() }}>
+            <button type="button" className="xd-primary" disabled={rematchAsked || reconnecting || navigationPending || !opponent?.connected}
+              onClick={() => {
+                if (reconnectToken.current) saveCasiloOnlineRound('holdem', seat.code, reconnectToken.current, view, wallet.recovery, wallet.startingChips, false, seat.matchId, seat.matchId)
+                setNavigationPending(true)
+                connection.current?.rematch()
+              }}>
               {rematchAsked ? copy.rematchWaiting : copy.rematch}
             </button>
-            <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
+            <button type="button" className="xd-secondary" disabled={locked} onClick={leaveAndBack}>{copy.leave}</button>
           </>
         ) : (
-          <button type="button" className="xd-secondary" onClick={leaveAndBack}>{copy.leave}</button>
+          <button type="button" className="xd-secondary" disabled={locked} onClick={leaveAndBack}>{copy.leave}</button>
         )}
       />
     </>
@@ -459,26 +524,29 @@ export type HoldemTableProps = CasiloWalletProps & {
   onClose: () => void
   /** WebSocket base override for tests and local rooms. */
   endpoint?: string
+  onRoundLockChange?: (active: boolean) => void
 }
 
-export function HoldemTable({ text, onClose, endpoint, ...money }: HoldemTableProps) {
+export function HoldemTable({ text, onClose, endpoint, onRoundLockChange, ...money }: HoldemTableProps) {
   const copy = text.casilo.holdem
-  const wallet = useCasiloEscrow(money.wallet)
-  const [screen, setScreen] = useState<'menu' | 'local' | 'online'>('menu')
+  const table = useCasiloCardScreen('holdem', money.wallet, onClose, onRoundLockChange)
+  const wallet = table.wallet
+  const [screen, setScreen] = useState<'menu' | 'local' | 'online'>(table.initialScreen ?? 'menu')
 
   return (
-    <Sheet title={copy.title} closeLabel={copy.close} onClose={onClose} placement="center"
+    <Sheet title={copy.title} closeLabel={copy.close} onClose={table.dismiss} onCancel={table.dismiss} closeDisabled={table.locked} dismissible={!table.locked} placement="center"
       className="casilo-sheet casilo-table-sheet">
       <div className="xd-body">
         {money.wallet && (
           <p className="casilo-wallet">{copy.wallet(wallet.available)}{wallet.committed > 0 ? ` · ${copy.inPlay(wallet.committed)}` : ''}</p>
         )}
         <p className="casilo-kicker">{copy.kicker}</p>
+        {table.locked && <p className="xd-problem" role="status">{text.casilo.finishRoundHint}</p>}
         {screen === 'menu' && (
-          <ModeMenu copy={copy} onLocal={() => setScreen('local')} onOnline={() => setScreen('online')} />
+          <ModeMenu copy={copy} onLocal={() => { clearCasiloRoundRecovery('holdem'); table.setLocked(false); setScreen('local') }} onOnline={() => setScreen('online')} />
         )}
-        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} />}
-        {screen === 'online' && <OnlineTable copy={copy} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} />}
+        {screen === 'local' && <LocalTable copy={copy} onBack={() => setScreen('menu')} wallet={wallet} onActive={table.setLocked} />}
+        {screen === 'online' && <OnlineTable copy={copy} finishHint={text.casilo.finishRoundHint} onBack={() => setScreen('menu')} endpoint={endpoint} wallet={wallet} onActive={table.setLocked} initialRequest={table.request} guardExit={table.guardExit} initialView={table.recovery?.mode === 'online' ? table.recovery.view as HoldemView ?? null : null} />}
       </div>
     </Sheet>
   )
