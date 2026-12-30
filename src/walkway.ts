@@ -557,6 +557,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   deckNet.alpha = 0.68
 
   const oceanMat = paint('sunset ocean surface', '#ffffff')
+  // Do not draw the old reflection shader after its mirror texture is removed.
+  oceanMat.allowShaderHotSwapping = false
   oceanMat.diffuseTexture = makeOceanRippleTexture(scene, 34, 30).texture
   oceanMat.specularColor = Color3.Black()
   // Wide enough that the sky track's west hairpin and north sea leg never

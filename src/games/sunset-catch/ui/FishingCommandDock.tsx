@@ -143,7 +143,7 @@ export function PortraitCommandDock({
         const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
         const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
         const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
-        return <button key={index} type="button" className="catch-item-slot" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
+        return <button key={index} type="button" className="catch-item-slot" data-slot={index} data-empty={!item || undefined} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
           aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
           onClick={() => onUsePower(index)}>
           {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : <span aria-hidden="true">◇</span>}
@@ -187,7 +187,7 @@ export function SideItemsGroup({
           const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
           const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
           const statusText = !item ? panelCopy.slotItem : !phaseEligible ? panelCopy.slotLocked : panelCopy.slotReady
-          return <button key={index} type="button" className="catch-item-slot catch-item-slot-wide" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
+          return <button key={index} type="button" className="catch-item-slot catch-item-slot-wide" data-slot={index} data-empty={!item || undefined} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
             aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
             onClick={() => onUsePower(index)}>
             <span className="catch-item-key" aria-hidden="true">[{index + 1}]</span>
@@ -199,7 +199,7 @@ export function SideItemsGroup({
             )}
             <span className="catch-item-copy">
               <strong>{item ? item.name : panelCopy.emptySlot}</strong>
-              <small>{statusText}</small>
+              {item && <small>{statusText}</small>}
             </span>
           </button>
         })}

@@ -337,14 +337,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
 
-  if (!reduced && run.stage === 1 && run.phase === 'aim' && run.feedback === 'miss' &&
-    run.missGap < 95 && run.missHookX !== undefined && run.missHookY !== undefined) {
+  if (run.phase === 'aim' && run.feedback === 'miss' &&
+    (run.missReason === 'early' || run.missReason === 'late') && run.missGap < 95 && run.missHookX !== undefined && run.missHookY !== undefined) {
     const age = run.motion - run.feedbackAt
-    if (age >= 0 && age < 400) {
+    if (age >= 0 && age < 250) {
       const x = run.missHookX
       const y = projectY(run.missHookY, skyScale, waterScale)
       ctx.save()
-      ctx.globalAlpha *= 1 - age / 400
+      ctx.globalAlpha *= reduced ? 1 : 1 - age / 250
       ctx.fillStyle = '#fff2da'
       ctx.beginPath()
       ctx.arc(x, y, 3 * unit, 0, Math.PI * 2)
@@ -455,9 +455,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.stroke()
   }
   if (blastAge < 700) paintBlast(ctx, run.blastX, projectY(run.blastY, skyScale, waterScale), blastAge, reduced)
-  if (!reduced && jokeAge < 540 && run.awarded > 0 && run.lastCatch &&
+  if (jokeAge >= 0 && jokeAge < (reduced ? 250 : 540) && run.awarded > 0 && run.lastCatch &&
     (run.feedback === run.lastCatch || run.feedback === 'pearl') && !isGiant(run.lastCatch)) {
-    const progress = jokeAge / 540
+    const progress = reduced ? 0.5 : jokeAge / 540
     ctx.save()
     ctx.globalAlpha = 1 - progress
     ctx.strokeStyle = run.perfect ? '#ffeb89' : '#a6fff5'
@@ -465,14 +465,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.beginPath()
     ctx.ellipse(rodX, surface, (8 + progress * 42) * unit, (2 + progress * 9) * unit, 0, 0, Math.PI * 2)
     ctx.stroke()
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < (reduced ? 0 : run.perfect ? 10 : 5); i++) {
       const dx = (i % 2 ? -1 : 1) * (8 + i * 5) * progress
       const dy = progress * (progress * 104 - 89 - i % 3 * 15)
       ctx.fillStyle = i % 3 || !run.perfect ? '#b4fff1' : '#ffdc6e'
       mark(ctx, rodX + dx * unit, surface + dy * unit, 3 * unit, 3 * unit)
     }
     ctx.restore()
-    if (run.perfect) paintCatchSparkles(ctx, rodX, surface, unit, progress)
+    if (run.perfect && !reduced) paintCatchSparkles(ctx, rodX, surface, unit, progress)
   }
   if (run.phase === 'rescue') {
     if (run.feedback === 'crab') {

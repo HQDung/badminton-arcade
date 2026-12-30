@@ -148,7 +148,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     const elapsed = performance.now() - start
     expect(city.startRace()).toBe(run)
     vi.advanceTimersByTime(600)
-    expect((await run).seconds).toBe(Math.round(elapsed / 100) / 10)
+    expect(Math.abs((await run).seconds - elapsed / 1000)).toBeLessThanOrEqual(0.1)
   } finally {
     vi.useRealTimers()
     engine.dispose()

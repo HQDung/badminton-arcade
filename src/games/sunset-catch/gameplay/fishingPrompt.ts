@@ -375,9 +375,12 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
     tone = 'aim'
     action = t.castHint
     ariaLabel = t.castAria
-    if (run.stage === 1) {
+    const recentMiss = run.feedback === 'miss' && run.motion - run.feedbackAt >= 0 && run.motion - run.feedbackAt < 650
+    if (recentMiss && (run.missReason === 'early' || run.missReason === 'late')) {
+      action = run.missReason === 'early' ? t.missedEarly : t.missedLate
+      ariaLabel = action
+    } else if (run.stage === 1) {
       inValidZone = (aimTarget ?? fishingAimTarget(run)) >= 0
-      const recentMiss = run.feedback === 'miss' && run.motion - run.feedbackAt < 650
       action = inValidZone ? t.ringTap
         : !recentMiss ? t.ringWait
           : run.missReason === 'early' ? t.missedEarly
@@ -532,6 +535,8 @@ export function formatWrongTargetMessage(input: {
   toolName: string
   pearlLit: boolean
   hasFirstCatch: boolean
+  caughtName?: string
+  targetSpecies?: string
   hud: {
     hookPinFirst: string
     caughtNeedPerfect: string
@@ -540,6 +545,7 @@ export function formatWrongTargetMessage(input: {
     caughtNeedPearlPerfect: string
     caughtNeedTool: (tool: string) => string
     caughtWrongTarget: (goal: string) => string
+    caughtWrongSpecies?: (caught: string, target: string) => string
     moonNeedOneMore: string
   }
 }): string {
@@ -553,6 +559,9 @@ export function formatWrongTargetMessage(input: {
       return input.hud.caughtNeedPearlPerfect
     }
     return input.hud.caughtNeedTool(input.toolName)
+  }
+  if (input.targetSpecies && input.hud.caughtWrongSpecies) {
+    return input.hud.caughtWrongSpecies(input.caughtName ?? '', input.targetSpecies)
   }
   return input.hud.caughtWrongTarget(input.goalText)
 }

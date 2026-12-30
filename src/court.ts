@@ -1,3 +1,4 @@
+import { frameDiagnostics } from './frameDiagnostics'
 import type { PhoShift } from './phoShift'
 import { flatWorld } from './flatTone'
 import { flagWind } from './games/badminton/rendering/court/courtMotion.hot'
@@ -484,6 +485,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
           if (lobbyReady) lobby.renderFrozen()
         } else {
           scene.render()
+          frameDiagnostics?.draw('badminton')
         }
       }
       return
@@ -525,6 +527,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         venue.cloudsMesh.position.x = courtCloudOffset(breezeSeconds)
       }
       scene.render()
+      frameDiagnostics?.draw('badminton')
       governor.frame(delta)
     }
     if (gokuActive) {

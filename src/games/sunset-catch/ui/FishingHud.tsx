@@ -235,7 +235,7 @@ export function FishingHud({
               {panelCopy.goalLabel}
             </span>
           </div>}
-          {stage && adv ? <div className="catch-score pond-score" data-kind={stage.metric}>
+          {stage && adv ? <div className="catch-score pond-score" data-role="goal" data-kind={stage.metric}>
             {!stage.coast && kinds.some(kind => kind === stage.metric) && <i className="catch-icon" />}
             {view.practice ? <b><span className="practice-pill">{view.slowPractice ? copy.practice.slow : copy.practice.badge}</span></b>
               : stage.boss ? <div className="catch-boss-head">
@@ -247,7 +247,7 @@ export function FishingHud({
                 <b ref={stripGoalRef}>{adv.stripGoal}</b>
                 <progress aria-label={stageGoalText} value={pondCount(run)} max={stage.target} />
               </>}
-          </div> : <div className="catch-score">
+          </div> : <div className="catch-score" data-role="goal">
             <div>{starRow} {view.shield && <span aria-label={copy.hud.shieldReady}>🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : (uiLang === 'vi' ? 'điểm' : 'pts')}</div>
             <progress aria-label="Score toward star goal" value={Math.min(view.score, target)} max={target} />
           </div>}
