@@ -5,8 +5,13 @@ export type OnlineRaceRound = {
   active: boolean
   seat: string
   snapshot: RaceRoomState
+  itemEventsBaseline?: boolean
   useItem: () => void
   steer: (value: number, now: number) => void
+}
+
+export function onlineItemUsed(previous: number | undefined, current: number | undefined, item: unknown): boolean {
+  return previous !== undefined && current !== undefined && current > previous && typeof item === 'string' && item.length > 0
 }
 
 export function raceRenderOrder(state: RaceRoomState, seat: string) {

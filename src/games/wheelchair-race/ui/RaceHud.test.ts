@@ -150,3 +150,22 @@ describe('first corner drift coaching', () => {
     expect(render({ driftGuide: false }, true)).not.toContain('to charge · release')
   })
 })
+
+it('shows drift tiers outside coaching and translates event cues', () => {
+  const noop = () => {}
+  for (const text of [copyFor.en, vi]) {
+    const render = (overrides: Partial<RaceHudState>) => renderToStaticMarkup(createElement(RaceHud, {
+      text, hud: makeHud(overrides), xu: 0, delta: null,
+      onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
+    }))
+    for (const level of [1, 2, 3] as const) {
+      const html = render({ carveLevel: level, driftGuide: false })
+      expect(html).toContain(text.race.driftLevel(level))
+      expect(html).toContain(`data-tier="${level}"`)
+      expect(render({ callout: `driftBoost${level}` })).toContain(text.race.driftBoost(level))
+    }
+    for (const cue of ['itemUsed', 'itemHit', 'itemStruck'] as const) {
+      expect(render({ callout: cue })).toContain(text.race[cue])
+    }
+  }
+})

@@ -50,6 +50,7 @@ import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
+import { skyVisible } from './skyVisibility.hot'
 import { NEON_SKY_WIDTH, neonRaceViewLayer, paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
@@ -839,6 +840,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   let enabled = false
   let currentNight = 0
+  let skyHidden = false
+  let raceSkyHidden = false
   // Neon Circuit (phase 3): the race swaps the sunset dome for the variant's
   // own painted sky; the dome stays opaque while it is shown.
   let neonSkyVariant: CupRaceVariant | null = null
@@ -1561,6 +1564,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     for (const mesh of rendered) {
       mesh.setEnabled(mesh === skyDome.mesh || raceRiderMeshes.has(mesh) ? enabled : showTown)
     }
+    skyDome.mesh.setEnabled(skyVisible(enabled, skyHidden, raceSkyHidden))
     city.raceRoot.setEnabled(enabled)
     skyDome.setNight(neonSkyVariant ? 0 : currentNight, enabled)
     gateSignMesh.setEnabled(showTown && hasGate)
@@ -1607,7 +1611,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   let skyX = 0
   let skyZ = 0
   function followSky(x: number, z: number, share: number, hidden: boolean) {
-    skyDome.mesh.setEnabled(enabled && !hidden)
+    skyHidden = hidden
+    skyDome.mesh.setEnabled(skyVisible(enabled, skyHidden, raceSkyHidden))
     sunMesh.setEnabled(enabled && !hidden)
     if (!share && !skyAt) return
     if (share === skyAt && Math.hypot(x - skyX, z - skyZ) < 0.01) return
@@ -1647,6 +1652,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   return {
     followSky,
+    setRaceSkyHidden(hidden: boolean) {
+      if (raceSkyHidden === hidden) return
+      raceSkyHidden = hidden
+      skyDome.mesh.setEnabled(skyVisible(enabled, skyHidden, raceSkyHidden))
+    },
     updateCityZones,
     oceanMat,
     get hasPlazaGate() { return hasGate },

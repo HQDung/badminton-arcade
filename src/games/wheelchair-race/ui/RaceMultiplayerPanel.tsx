@@ -13,7 +13,7 @@ import { formatRaceClock, trackLength } from '../track/grandPrix'
 import { RACE_TRACK_IDS, trackPathFor, type RaceTrackId } from '../track/tracks'
 import { raceTickMs } from '../gameplay/raceSimulation'
 import { RaceRoomClient, type RaceRoomState } from '../gameplay/raceRoomClient'
-import { raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
+import { onlineItemUsed, raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
 import { XU_SPEED_CAP, type PaceClass, type RaceItemId } from '../gameplay/raceRules'
 import { RACE_EMOTES, raceRoomCapacity, type RaceRoomError } from '../gameplay/raceRoomProtocol'
 
@@ -67,9 +67,14 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
   const [connecting, setConnecting] = useState(true)
   const [error, setError] = useState<RaceRoomError>()
   const [copied, setCopied] = useState(false)
+  const [itemUsedCue, setItemUsedCue] = useState(false)
 
   useEffect(() => {
     let disposed = false
+    let itemCount: number | undefined
+    let itemRound: number | undefined
+    let itemCueTimer: ReturnType<typeof setTimeout> | undefined
+    let itemBaseline = true
     function endRound() {
       if (!round.current) return
       round.current.active = false
@@ -89,6 +94,15 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
         const player = next.phase === 'running' ? next.cars.find(car => car.id === seat) : undefined
         if (next.result && Object.hasOwn(next.result.rewards, seat)) onRewardRef.current?.(next.result.id, next.result.rewards[seat])
         if (player) {
+          if (!itemBaseline && itemRound === next.round && onlineItemUsed(itemCount, player.itemUseCount, player.usedItem)) {
+            setItemUsedCue(true)
+            clearTimeout(itemCueTimer)
+            itemCueTimer = setTimeout(() => setItemUsedCue(false), 1100)
+          }
+          if (round.current && itemBaseline) round.current.itemEventsBaseline = true
+          itemCount = player.itemUseCount
+          itemRound = next.round
+          itemBaseline = false
           const name = player.item
           const usable = (player.itemReadyAt ?? 0) <= next.tick * raceTickMs && player.finishTick === null
           const charges = player.charges ?? 0
@@ -117,12 +131,15 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
           setRank(next.order.indexOf(seat) + 1)
           setLap(Math.max(1, player.lap + Number(player.finishTick === null)))
         } else {
+          itemBaseline = true
+          setItemUsedCue(false)
+          clearTimeout(itemCueTimer)
           if (round.current && next.phase === 'finished') round.current.snapshot = next
           endRound()
           setState(next)
         }
       },
-      onReconnecting: () => { setConnecting(true) },
+      onReconnecting: () => { itemBaseline = true; setItemUsedCue(false); clearTimeout(itemCueTimer); setConnecting(true) },
       onError: code => { setError(code); setConnecting(false) },
       onClose: () => {
         endRound()
@@ -152,6 +169,7 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
     })
     return () => {
       disposed = true
+      clearTimeout(itemCueTimer)
       client.leave()
       clientRef.current = null
       endRound()
@@ -239,8 +257,9 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
           {connecting && <span className="race-pill" data-kind="connecting" role="status">{text.parkOnline.presence.connecting}</span>}
         </div>
 
-        {(glideCue !== 'none' || myCar?.drafting) && (
+        {(itemUsedCue || glideCue !== 'none' || myCar?.drafting) && (
           <div className="race-pills gta-race-pills">
+            {itemUsedCue && <span className="race-pill" data-kind="callout">{text.race.itemUsed}</span>}
             {glideCue !== 'none' && (
               <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
                 {glideCue === 'ready' ? text.race.glideReady : text.race.glideLow}

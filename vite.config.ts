@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import type { IndexHtmlTransformContext, Plugin } from 'vite'
+import { packedGlb } from './scripts/packedGlb.ts'
 
 // The 3D plaza is mounted by `import('./court')` in App's first effect, so the
 // whole static closure of that chunk (court -> scene -> athlete -> materials)
@@ -56,7 +57,7 @@ function preloadPlazaClosure(): Plugin {
 
 export default defineConfig({
   server: { proxy: { '/api/arcade/cloud/': { target: 'http://127.0.0.1:8787', changeOrigin: false }, '/ws': { target: 'ws://127.0.0.1:8787', ws: true } } },
-  plugins: [preloadPlazaClosure()],
+  plugins: [packedGlb(), preloadPlazaClosure()],
   // The robot sweepers are heavy enough to push the pond and personality suites
   // past vitest's 5 s default when files run in parallel, so the whole suite
   // gets headroom. Assertions are untouched; only the clock is.

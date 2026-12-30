@@ -9,6 +9,7 @@ import {
   fishingAimTarget,
   fishingFightCue,
   fishingMeterPercent,
+  fishingStars,
   rehookZone,
   releasePercent,
   requiredStagePull,
@@ -16,7 +17,7 @@ import {
   stealingRod,
   type FishingRun,
 } from './fishing.hot'
-import { canRecall, pondCount, pondStages, pullCount, tugGoal } from '../modes/pond/pond.hot'
+import { canRecall, pondCount, pondStages, pondStars, pullCount, tugGoal } from '../modes/pond/pond.hot'
 import { bossPhase } from '../modes/voyage/voyageBoss.hot'
 
 export type FishingLang = 'en' | 'vi'
@@ -138,6 +139,7 @@ const copy = {
     casting: 'Casting…',
     ringWait: 'Wait for the ring',
     ringTap: 'Tap now',
+    bombAhead: 'Bomb ahead · wait',
     missedEarly: 'Early · Tap later',
     missedLate: 'Late · Tap earlier',
     missedRing: 'Miss · Wait for a ring',
@@ -158,6 +160,8 @@ const copy = {
     celebrate: 'LANDED!',
     splash: 'ESCAPED!',
     done: 'ROUND OVER',
+    doneWon: 'ROUND CLEAR',
+    donePins: 'OUT OF PINS',
     fastNext: 'FAST NEXT',
     hot: 'HOT',
     switchTarget: 'Target',
@@ -194,6 +198,7 @@ const copy = {
     casting: 'Đang thả…',
     ringWait: 'Đợi vòng sáng',
     ringTap: 'Chạm ngay',
+    bombAhead: 'Có bom · hãy chờ',
     missedEarly: 'Sớm · Chạm muộn hơn',
     missedLate: 'Muộn · Chạm sớm hơn',
     missedRing: 'Hụt · Đợi vòng sáng',
@@ -214,6 +219,8 @@ const copy = {
     celebrate: 'BẮT TRÚNG!',
     splash: 'TUỘT CẦN!',
     done: 'HẾT GIỜ',
+    doneWon: 'HOÀN THÀNH',
+    donePins: 'HẾT GHIM',
     fastNext: 'SẮP NHANH',
     hot: 'NÓNG',
     switchTarget: 'Đổi cá',
@@ -274,8 +281,9 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
 
   if (run.phase === 'done') {
     tone = 'done'
-    action = t.done
-    ariaLabel = t.done
+    const won = stage ? pondStars(run) > 0 : fishingStars(run.score) > 0
+    action = won ? t.doneWon : run.stage === 30 && time > 0 ? t.donePins : t.done
+    ariaLabel = action
   } else if (rehook !== 0) {
     if (zone === 'dive') {
       tone = 'wait'
@@ -378,6 +386,12 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
     const recentMiss = run.feedback === 'miss' && run.motion - run.feedbackAt >= 0 && run.motion - run.feedbackAt < 650
     if (recentMiss && (run.missReason === 'early' || run.missReason === 'late')) {
       action = run.missReason === 'early' ? t.missedEarly : t.missedLate
+      ariaLabel = action
+    } else if (run.stage === 2 && !run.endless && !run.practice) {
+      const target = aimTarget ?? fishingAimTarget(run)
+      const kind = target >= 0 ? run.fish[target]?.kind : undefined
+      inValidZone = kind === 'puffer'
+      action = kind === 'puffer' ? t.ringTap : kind === 'bomb' ? t.bombAhead : t.ringWait
       ariaLabel = action
     } else if (run.stage === 1) {
       inValidZone = (aimTarget ?? fishingAimTarget(run)) >= 0

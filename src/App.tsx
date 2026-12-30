@@ -1,9 +1,8 @@
 import { fishingVisit } from './fishingVisit'
-import { RaceResultSheet } from './games/wheelchair-race/ui/RaceResultSheet'
 import { useShortRaceTrial } from './games/wheelchair-race/gameplay/shortRace'
 import { canPlayActivityNow, lastActivityKey, readLastActivity, type LastActivity } from './lastActivity'
 import { safariGateX } from './safariLand'
-import { snapshotRaceHud } from './games/wheelchair-race/ui/raceHudSnapshot'
+import { raceHapticCue, snapshotRaceHud } from './games/wheelchair-race/ui/raceHudSnapshot'
 import { phoDiscardCost, type PhoShift } from './phoShift'
 import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
 import { phoProgressKey, readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
@@ -114,6 +113,7 @@ import {
   saveRacePrefs,
   saveRaceProgress,
   settleRaceOutcome,
+  raceRewardsEligible,
   toggleChairPart,
   trialCupIndexFromQuery,
   type ChairPartId,
@@ -123,7 +123,7 @@ import {
   type RacePrefs,
   type RaceRecordSummary,
 } from './games/wheelchair-race'
-import { RaceMultiplayerPanel, type RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
+import type { RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
 import { PUSH_OFF_WINDOW } from './games/wheelchair-race/gameplay/raceRules'
 import { claimRaceResult } from './games/wheelchair-race/gameplay/onlineRaceReward'
 import type { OnlineRaceRound } from './games/wheelchair-race/gameplay/onlineRaceRound'
@@ -326,6 +326,13 @@ function RacePushOffSweep({ closesAt }: { closesAt: number }) {
   )
 }
 
+function RacePushOffPreview({ opensAt }: { opensAt: number }) {
+  const [duration] = useState(() => Math.max(0, opensAt - performance.now()))
+  return <svg className="race-push-sweep race-push-preview" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="46" fill="none" strokeWidth="3" pathLength="1" style={{ animationDuration: `${duration}ms` }} />
+  </svg>
+}
+
 const neonTrial = neonMode === 'trial'
 // `&cup=0|1|2` picks the Festival Cup race the trial autopilot boots into.
 const neonTrialCup = trialCupIndexFromQuery(neonQuery.get('cup'))
@@ -360,6 +367,8 @@ const loadBowlingTable = () => import('./BowlingTable').then((module) => ({ defa
 const loadXiangqiTable = () => import('./XiangqiTable').then((module) => ({ default: module.XiangqiTable }))
 const loadChessTable = () => import('./ChessTable').then((module) => ({ default: module.ChessTable }))
 const loadGtaWheel = () => import('./GtaWheelOverlay').then((module) => ({ default: module.GtaWheel }))
+const loadRaceMultiplayerPanel = () => import('./games/wheelchair-race/ui/RaceMultiplayerPanel').then((module) => ({ default: module.RaceMultiplayerPanel }))
+const loadRaceResultSheet = () => import('./games/wheelchair-race/ui/RaceResultSheet').then((module) => ({ default: module.RaceResultSheet }))
 
 let screensWarmed = false
 // Called once the player can move: warm the tapped panels during the first idle
@@ -1285,11 +1294,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function playWheelNow(activity: LastActivity) {
     const game = controller.current
-    if (!game || !canPlayActivityNow(chromeRef.current.overlay, overThere || phoActive, game.getPlayerPosition().x, safariGateX)) return
+    if (!game || !walking || !canPlayActivityNow(chromeRef.current.overlay, overThere || phoActive, game.getPlayerPosition().x, safariGateX)) return
     travelGeneration.current++
     game.stopLobbyWalk()
     setTrip(null)
     setWheelOpen(false)
+    if (chromeRef.current.overlay === 'menu') closeMenuSheet()
     if (activity === 'quickPlay') start('kiki', { ship: false, quickPlay: true, teachMovement: true, returnHere: true })
     else if (activity === 'race') { setRaceMode('quick'); startGrandPrix('quick', undefined, { skipIntro: true, respectUnlock: true }) }
     else { openFishingNow(true); setFishingDirect(true) }
@@ -1555,7 +1565,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setStingerQueue(clearResultStingers)
     setRadarExpanded(false)
     setFeed([])
-    controller.current?.setRaceCoinListener(shortTrial ? undefined : earnXu)
+    let quickCoins = 0
+    controller.current?.setRaceCoinListener(shortTrial ? undefined : activeMode === 'quick' ? (amount) => { quickCoins += amount } : earnXu)
     setRaceEntryOpen(false)
     setRaceCard(true)
     setRaceResult(null)
@@ -1601,15 +1612,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         setRaceHintSeen(seen)
         saveSetting(RACE_HINT_KEY, String(seen))
       }
+      if (!shortTrial && activeMode === 'quick' && result.playerParticipated === true) earnXu(quickCoins)
       if (result.aborted || result.seconds <= 0) {
         setRaceCard(false)
         setRaceResult(null)
         setRaceHud(null)
         return
       }
-      if (!shortTrial) tellPlayed()
+      const autoFinish = !raceRewardsEligible(activeMode, result.playerParticipated)
+      if (!shortTrial && !autoFinish) tellPlayed()
       setRaceResult(result)
-      if (shortTrial) return
+      if (shortTrial || autoFinish) return
       const today = localDay()
       const isTimeTrial = activeMode === 'timeTrial'
       const currentBestMap = loadRaceBestTimes(readSetting)
@@ -1729,6 +1742,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       const h = controller.current?.raceHud()
       if (h) {
         const next = snapshotRaceHud(previousHud, h)
+        if (raceHapticCue(previousHud, next, menuOpenRef.current || document.hidden)) tapHaptic(12, settings.current.reduce)
         if (next !== previousHud) setRaceHud(next)
         previousHud = next
         controller.current?.setRaceUnderwaterAudio(h.underwater)
@@ -3513,7 +3527,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   <small className="race-countdown-kicker">{text.race.kicker}</small>
                   <span className="race-countdown-mark">
                     <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
-                    {raceHud.pushOffOpen && raceHud.pushOffClosesAt !== undefined && <RacePushOffSweep closesAt={raceHud.pushOffClosesAt} />}
+                    {raceHud.pushOffClosesAt !== undefined && raceHud.countdown === 2 && (raceHud.pushOffOpen
+                      ? <RacePushOffSweep closesAt={raceHud.pushOffClosesAt} />
+                      : performance.now() < raceHud.pushOffClosesAt - pushOffWindowMs && <RacePushOffPreview opensAt={raceHud.pushOffClosesAt - pushOffWindowMs} />)}
                   </span>
                   <span className="race-countdown-dots" aria-hidden="true">
                     {[3, 2, 1].map((n) => (
@@ -3548,8 +3564,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </LazyChunk>
           </>
         )}
-        {raceRoom && <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
-          onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
+        {raceRoom && <LazyChunk load={loadRaceMultiplayerPanel} text={text} onDismiss={() => { syncOnlineRace(null); setRaceRoom(null) }}>
+          {(RaceMultiplayerPanel) => <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
+            onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
+        </LazyChunk>}
         {chrome.overlay === 'raceEntry' && raceEntryOpen && (
           <LazyChunk load={loadRaceEntrySheet} text={text} onDismiss={() => setRaceEntryOpen(false)}>
             {(RaceEntry) => {
@@ -3594,7 +3612,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
           </Sheet>
         )}
-        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && <RaceResultSheet text={text} raceResult={raceResult} raceRecord={raceRecord} raceMode={raceMode} racePrefs={racePlayedPrefs} cupStandings={cupStandings} raceShortTrial={raceShortTrial} onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} onRetry={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true, respectUnlock: raceRespectUnlock.current }) }} />}
+        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && <LazyChunk load={loadRaceResultSheet} text={text} onDismiss={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
+          {(RaceResultSheet) => <RaceResultSheet text={text} raceResult={raceResult} raceRecord={raceRecord} raceMode={raceMode} racePrefs={racePlayedPrefs} cupStandings={cupStandings} raceShortTrial={raceShortTrial} onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} onRetry={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true, respectUnlock: raceRespectUnlock.current }) }} />}
+        </LazyChunk>}
         <BadmintonPlayOverlay
           text={text}
           playing={phase === 'playing'}
@@ -3693,6 +3713,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               onBack={closeTopSheet}
               onResume={resumeMenu}
               xu={wallet.xu}
+              directPlay={{ lastActivity, enabled: walking && canPlayActivityNow(chrome.overlay, overThere || phoActive, controller.current?.getPlayerPosition().x ?? NaN, safariGateX), onPlay: playWheelNow }}
               text={text}
               court={{
                 step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',

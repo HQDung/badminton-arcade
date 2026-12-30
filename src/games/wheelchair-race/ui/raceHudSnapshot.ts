@@ -1,5 +1,14 @@
 import type { CityRaceHudState } from '../app/cityRace'
 
+export function raceHapticCue(previous: CityRaceHudState | null, live: CityRaceHudState, paused: boolean): boolean {
+  if (!previous || paused || live.countdown || live.flyover || live.podium || live.finish) return false
+  const driftRelease = /^driftBoost[123]$/.test(live.callout) &&
+    (live.callout !== previous.callout || (previous.carveLevel > 0 && live.carveLevel === 0))
+  const itemImpact = live.callout === 'itemStruck' && previous.callout !== live.callout
+  const edgeImpact = live.edge && !previous.edge && live.speed > 2
+  return driftRelease || itemImpact || edgeImpact || (live.rock && !previous.rock)
+}
+
 export function snapshotRaceHud(previous: CityRaceHudState | null, live: CityRaceHudState): CityRaceHudState {
   if (previous && sameHud(previous, live)) return previous
   return { ...live, progress: [...live.progress], finish: live.finish && { ...live.finish } }

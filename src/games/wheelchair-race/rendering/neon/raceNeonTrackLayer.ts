@@ -735,7 +735,7 @@ export function createNeonTrackLayer(
   const deckSideMat = litMaterial(scene, 'neon track deck side', '#05080E')
   const filmMat = additiveMaskMaterial(scene, 'neon track energy film', NEON.cyan, flowTexture(scene), 0.25, 0.24)
   const spillTex = edgeSpillTexture(scene)
-  const railStripeMat = emissiveMaterial(scene, 'neon rail top stripe', '#47ECFF', 0.9)
+  const railStripeMat = emissiveMaterial(scene, 'neon rail top stripe', '#A8F6FF', 1.05)
   const spillMat = additiveMaskMaterial(scene, 'neon track spill', NEON.cyan, spillTex, 0.5)
   const flowTex = flowTexture(scene)
   const flowMat = additiveMaskMaterial(scene, 'neon track flow', '#E8F9FF', flowTex, 0.85, 0.9)

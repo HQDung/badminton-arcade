@@ -110,3 +110,18 @@ it('has six rows on the me tab, with everything under them', async () => {
   expect(perform).toHaveBeenCalledTimes(1)
   expect(host.querySelector('.arcade-gestures')!.textContent).not.toContain('·')
 })
+
+
+it('offers direct activities and the last activity, respecting the guard', async () => {
+  const onPlay = vi.fn()
+  const showDirect = (enabled: boolean) => act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={text} city={city} directPlay={{ lastActivity: 'race', enabled, onPlay }} />))
+  await showDirect(true)
+  const direct = [...host.querySelectorAll('button')].filter(b => b.textContent?.includes(text.gta.playNow))
+  expect(direct).toHaveLength(3)
+  await act(async () => direct[2].click())
+  expect(onPlay).toHaveBeenCalledWith('fishing')
+  await act(async () => button(text.gta.continuePlaying(text.gta.slices.race.label))!.click())
+  expect(onPlay).toHaveBeenCalledWith('race')
+  await showDirect(false)
+  expect([...host.querySelectorAll('button')].filter(b => b.textContent?.includes(text.gta.playNow)).every(b => b.disabled)).toBe(true)
+})

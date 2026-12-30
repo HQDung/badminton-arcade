@@ -997,14 +997,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const pinToolBadge = run.stage === 30 && stage?.tool && run.voyage
     ? formatStagePinBadge(run.voyage.pins, view.remaining, copy.hud.pinsLeft)
     : null
-  const adventureMission = stage && adv && (run.stage !== 1 || view.feedback === 'practice')
+  const adventureMission = stage && adv
     ? resolveAdventureMissionDisplay({
         practice: Boolean(view.practice),
         practiceText: copy.practice.prompt,
         practiceDone: view.feedback === 'practice',
         practiceDoneText: copy.practice.done,
         beforeCast,
-        tip: run.stage === 30 ? copy.hud.hookPinToStop : sunsetText(stage.tip, activeLocale),
+        tip: run.stage === 30 ? copy.hud.hookPinToStop : run.stage === 2 && !isEndless ? sunsetText(stage.goal, activeLocale) : sunsetText(stage.tip, activeLocale),
         isBoss: Boolean(stage.boss),
         wrongTargetMsg,
         message,
@@ -1043,12 +1043,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const personalGoals = done && !isEndless && stage ? fishingPersonalGoals(run, stars) : null
   const dailyHint = done && !isEndless && <small>{copy.result.dailyLine(daily.find(task => !task.done)?.text ?? copy.result.dailyComplete)}</small>
   const disabled = preparing || (done && !isEndless) || resting || !inGame || endlessBusy
+  const waterHidden = (done && !isEndless) || endlessEnded || collection
   useEffect(() => {
     if (trialOpen || suspended) return
     if (!inGame || resting) menu.current?.querySelector<HTMLButtonElement>('.catch-home .primary, .pond-regions button:enabled, .journal-nav [aria-pressed=true], .fishing-controls .primary')?.focus({ preventScroll: true })
-    else if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
+    else if (view.phase === 'done' || endlessEnded) retryButton.current?.focus({ preventScroll: true })
     else if (!disabled) castButton.current?.focus({ preventScroll: true })
-  }, [view.phase, view.practice, view.koiPractice, resting, screen, collection, disabled, trialOpen, suspended])
+  }, [view.phase, view.practice, view.koiPractice, resting, screen, collection, disabled, trialOpen, suspended, endlessEnded])
   const te = endlessCopy(uiLang)
   const currentWeek = isoWeekInfo(Date.now()).weekCode
   const currentWeeklyScore = weeklyBestForCode(endlessBest, currentWeek)?.score ?? null
@@ -1212,6 +1213,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       </div>}
       <button ref={castButton} type="button" className="fishing-water" aria-label={castLabel}
         disabled={disabled}
+        inert={waterHidden || undefined}
         aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !canRecall(run) && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
         {...waterInput}
         onClick={event => {
@@ -1373,18 +1375,20 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             </button>}
           </div>}
           {!stars && lossTip && <p className="loss-tip"><strong>{copy.result.tipLabel}:</strong> {lossTip}</p>}
-          {personalGoals && <div className="catch-details" role="note">
-            <strong>{copy.result.challengeLabel}</strong>
-            <small>{copy.result.challengeNoMiss}{personalGoals.noMiss ? ` · ${copy.result.challengeDone}` : ''}</small>
-            <small>{copy.result.challengePerfect}{personalGoals.perfectRun ? ` · ${copy.result.challengeDone}` : ''}</small>
-            {personalGoals.goal && <small>{personalGoals.goal.kind === 'misses' ? copy.result.goalMisses(personalGoals.goal.target) : copy.result.goalPerfects(personalGoals.goal.target)}</small>}
-          </div>}
+          {personalGoals?.goal && <p className="catch-next-goal" role="note">
+            {personalGoals.goal.kind === 'misses' ? copy.result.goalMisses(personalGoals.goal.target) : copy.result.goalPerfects(personalGoals.goal.target)}
+          </p>}
           {stars > 0 && discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{copy.rods.unlockedBanner(rods[i])}</strong>)}
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
+            {personalGoals && <div className="catch-details-challenges" role="note">
+              <strong>{copy.result.challengeLabel}</strong>
+              <small>{copy.result.challengeNoMiss}{personalGoals.noMiss ? ` · ${copy.result.challengeDone}` : ''}</small>
+              <small>{copy.result.challengePerfect}{personalGoals.perfectRun ? ` · ${copy.result.challengeDone}` : ''}</small>
+            </div>}
             <small>{nextRod(badges, equipped.count, activeLocale)}</small>
             {!!stars && <strong>{stageProgress}</strong>}
             {!stars && run.stage !== 30 && <p>{stageTipText}</p>}

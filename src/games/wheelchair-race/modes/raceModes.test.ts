@@ -328,3 +328,11 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
     expect(store.get(GP_BESTS_KEY)).toBeTruthy()
   })
 })
+
+
+it('withholds all settlement for an unattended quick race only', () => {
+  const params = { result: { seconds: 42, place: 1, coins: 5, playerParticipated: false }, activeMode: 'quick' as const, activeCup: null, paceClass: 'brisk' as const, progress: defaultRaceProgress(), ghost: null, today: '2026-12-26', currentDailyState: { day: '2026-12-26', completed: false }, currentBest: null }
+  expect(settleRaceOutcome(params)).toMatchObject({ recorded: false, prize: 0, dailyReward: 0, nextDaily: null, nextBest: null, record: null })
+  expect(settleRaceOutcome({ ...params, result: { ...params.result, playerParticipated: true } }).recorded).toBe(true)
+  expect(settleRaceOutcome({ ...params, activeMode: 'timeTrial' }).recorded).toBe(true)
+})

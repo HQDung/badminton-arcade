@@ -2,7 +2,7 @@
 // tiny module lets the viewer and the city adapter load only the model they
 // need, while Vite still fingerprints every file in the production build.
 import type { CasiloModelId } from './casiloLayout'
-import exterior from './assets/casilo/exterior.glb?url&no-inline'
+import exterior from './assets/casilo/exterior.glb?packed-glb'
 import lobby from './assets/casilo/lobby.glb?url&no-inline'
 import floor1 from './assets/casilo/floor-1.glb?url&no-inline'
 import floor2 from './assets/casilo/floor-2.glb?url&no-inline'
