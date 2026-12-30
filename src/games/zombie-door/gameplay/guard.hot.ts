@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
 import { areas, bedSide, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropLight, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restOf, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropLight, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
 import { climb } from './holes'
 import { act, linger } from './skills.hot'
 
@@ -237,7 +237,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
-      post.wait += restOf(post.id, g.level)
+      post.wait += restNow(g, post.id)
       post.act = 0
       for (let n = 0; n < post.hearts; n++) dropAt(g, post.x + (n - (post.hearts - 1) / 2) * 0.7, post.z + 0.6)
       continue
@@ -247,7 +247,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id.includes(':')) {
       if (post.wait > 0) continue
       if (act(g, post)) {
-        if (post.wait <= 0) post.wait = restOf(post.id, g.level)
+        if (post.wait <= 0) post.wait = restNow(g, post.id)
         post.act = 0
         post.yaw = Math.atan2(post.x - post.aimX, post.z - post.aimZ)
       }
@@ -258,7 +258,7 @@ function stepPosts(g: Guard, dt: number) {
     const foe = g.foes[found]
     post.yaw += turnTo(post.yaw, Math.atan2(post.x - foe.x, post.z - foe.z)) * (1 - Math.exp(-dt * 7))
     if (post.wait > 0) continue
-    post.wait = restOf(post.id, g.level)
+    post.wait = restNow(g, post.id)
     post.act = 0
     post.aimX = foe.x
     post.aimZ = foe.z

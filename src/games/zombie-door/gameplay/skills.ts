@@ -8,7 +8,7 @@ export type Skill = { price: number; reach: number; rest: number; uses?: boolean
 const row = (price: number, reach: number, rest: number, uses?: boolean): Skill => ({ price, reach, rest, uses })
 
 export const skills: Record<string, Skill> = {
-  duaHau: row(50, 7, 0.8), ot: row(75, 3, 2), sauRieng: row(75, 1, 2.6), chuoi: row(25, 5, 1), chomChom: row(50, 6, 1.2), sen: row(25, 1.2, 0),
+  duaHau: row(50, 7, 0.8), ot: row(75, 4, 1.6), sauRieng: row(75, 1, 2.6), chuoi: row(25, 5, 1), chomChom: row(50, 6, 1.2), sen: row(25, 1.2, 0),
   'plant:acacia': row(25, 5, 2), 'plant:co': row(25, 5, 2), 'plant:baobab': row(50, 1.5, 6), 'plant:hoa': row(50, 6, 4), 'plant:oaihuong': row(50, 4, 3),
   'plant:anhdao': row(50, 4, 3), 'plant:xrong': row(25, 1.6, 1), 'plant:bui': row(75, 3, 4), 'plant:lau': row(50, 9, 8), 'plant:duoc': row(25, 1.8, 9),
   'plant:rung': row(75, 1.8, 0.5), 'plant:duongxi': row(75, 4, 8), 'plant:tre': row(50, 1.8, 0.5), 'plant:mo': row(50, 5, 7), 'plant:nam': row(25, 5, 2),

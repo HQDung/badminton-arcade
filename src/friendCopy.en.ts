@@ -3,7 +3,7 @@ import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyEn: Record<FriendId, FriendCopy> = {
   'plant:duaHau': { name: 'Watermelon', skill: 'Three-way burst', effect: 'Flies at a zombie within 7 m and bursts.', levels: ['3 pieces', '5 pieces', '7 pieces'] },
-  'plant:ot': { name: 'Chilli', skill: 'Ring of fire', effect: 'Burns everything within 3 m of it.', levels: ['3 seconds', '4 seconds', '5 seconds'] },
+  'plant:ot': { name: 'Chilli', skill: 'Ring of fire', effect: 'Burns everything within 4 m of it.', levels: ['3 seconds', '4 seconds', '5 seconds'] },
   'plant:sauRieng': { name: 'Durian', skill: 'Stunning stink', effect: 'Zombies round it stop and hold their noses.', levels: ['within 2 m', 'within 3 m', 'within 4 m'] },
   'plant:chuoi': { name: 'Banana', skill: 'Hop on', effect: 'Flies at the nearest zombie within 5 m, then on to the next.', levels: ['hits 2 each throw', '3 zombies', '4 zombies'] },
   'plant:chomChom': { name: 'Rambutan', skill: 'Sticky bunch', effect: 'Sticks zombies within 6 m together to share every hit.', levels: ['3 zombies', '4 zombies', '5 zombies'] },
