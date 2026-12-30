@@ -4,6 +4,7 @@
 // (games/zombie-door/rendering/otherStage.ts). No DOM or Babylon.
 import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
 import { ruins } from './brokenGarden'
+import { drowned, moundHigh, onMound } from './flood'
 import { farGate, gateBlocks } from './gateLayout'
 import { laterMaps } from './otherMaps'
 import { blockBox, houseBlocks, openBlocks, phoBlocks, type Block } from './shutWays'
@@ -201,6 +202,10 @@ export const blocksOf = (of: MapId) => blocks[of]
 let shut: readonly number[] = [], broken = false
 /** Whether the map lies in ruins, as in its last level. */
 export const brokenNow = () => broken
+/** How often the water of the burst dam has risen, or -1 where no dam has burst. */
+let flood = -1
+export const floodNow = () => flood
+export const setFlood = (risen: number) => { flood = risen }
 /** The ways that are shut now. */
 export const shutNow = () => shut
 /** Shuts those ways of the map that is laid out, for whoever walks as well, and opens all others. */
@@ -219,6 +224,7 @@ export function useMap(next: MapId) {
   map = next
   shut = []
   broken = false
+  flood = -1
   const to = layouts[next]
   otherSolids = to.solids
   ways = to.ways
@@ -240,6 +246,7 @@ export const insideHouse = (x: number, z: number) => map === 1 && inside(x, z, o
 /** Ankle-deep and more: slow going, and nothing stands there without a lily pad. */
 export function inWater(x: number, z: number) {
   if (map !== 3) return false
+  if (flood > 0 && drowned(x, z, flood)) return true
   const water = laterMaps[3].water
   for (let i = 0; i < water.length; i++) if (inside(x, z, water[i])) return true
   return false
@@ -247,7 +254,7 @@ export function inWater(x: number, z: number) {
 /** Where one gets well again: under the roof, or by the broth. */
 export const restful = (x: number, z: number) => map === 1 && inside(x, z, outer) || byTheCart(x, z)
 /** The floors lie a little above the ground. */
-export const otherGround = (x: number, z: number) => map !== 1 ? 0.035 : inside(x, z, outer) ? 0.055 : inside(x, z, porch) ? 0.125 : 0.035
+export const otherGround = (x: number, z: number) => map !== 1 ? flood >= 0 && onMound(x, z) ? moundHigh + 0.02 : 0.035 : inside(x, z, outer) ? 0.055 : inside(x, z, porch) ? 0.125 : 0.035
 
 /** Puts a point on the ground of this side, out of everything that stands there. */
 export function settleOver(point: Point) {

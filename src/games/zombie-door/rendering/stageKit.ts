@@ -13,6 +13,7 @@ import { areaAt, otherX, type Area } from '../../../otherSide'
 import type { Piece } from '../../../peopleShapes'
 import { forTheWorld } from '../../../roundShapes'
 import { adoptThings } from '../../../seeThrough'
+import type { Dam } from './damStage'
 import { seen, type Air } from './otherAir'
 
 export type Geometry = ReturnType<typeof makeGeometry>
@@ -31,6 +32,8 @@ export type Raised = {
   guarded: readonly { stays: Mesh; lives: Mesh; glow: Mesh }[]
   /** The map as it lies in ruins: what is gone then, what is there instead, and the arcs round the gate that show where friends stand well. */
   ruin?: { whole: readonly Mesh[]; broken: readonly Mesh[]; arcs: Mesh; /** What is guarded there, in place of the map's own. */ guarded: Raised['guarded'] }
+  /** The burst dam, its mounds and its water, there only in the level where it has burst (flood.ts). */
+  dam?: Dam
   /** Every level held brings some light back. */
   setHeld?(levels: number): void
 }

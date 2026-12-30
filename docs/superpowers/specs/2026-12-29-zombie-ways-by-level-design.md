@@ -52,7 +52,7 @@ The owner: more ideas, so that nothing repeats and grows dull. Idea 2 (holes) is
 | --- | --- | --- |
 | 1 House | The garden in ruins (built) | holds a ring round the gate |
 | 2 Pho street | Holes in the ground (being built) | reads which hole lights up and moves friends there in time |
-| 3 Flooded park | The dam bursts: water rises in steps and swallows low ground | gives ground up and moves friends to what is still dry |
+| 3 Flooded park | The dam bursts (approved and built): water rises in steps and swallows low ground | gives ground up and moves friends to what is still dry |
 | 4 Cemetery | The lanterns go out one by one | runs to light them again, choosing which side to see |
 | 5 Dry safari | Stampede: a herd crosses a lane told by its dust | keeps friends out of the lane and lets the zombies be caught in it |
 | 6 Windmill meadow | A whirlwind wanders and carries off whoever it meets | watches its path and takes friends out of it, or lets it take zombies away |
@@ -61,3 +61,9 @@ The owner: more ideas, so that nothing repeats and grows dull. Idea 2 (holes) is
 | 9 Desert | Sand buries places and friends | digs them out with the racket while the storm blows |
 
 The dark night (idea 3) is kept for a map after these, far from the cemetery.
+
+### The burst dam, as built (owner's yes, 2026-12-30)
+
+- Approved: the water rises three times, each time after a rush, told beforehand; the two mounds with a place to hold always stay dry; a friend it reaches goes home with all their light; lily pads float; friends may be lifted and set down again during the fight.
+- My numbers: it ends 50, 36 and 22 metres from the gate, twelve seconds are given, and a mound is 4.5 metres round its place, so that friends set up well ahead of it have to move. A simple bot loses most often with friends far ahead and left alone, and wins with those who are moved or added.
+- The crowd went from 36 to 44, since zombies wade slowly.

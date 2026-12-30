@@ -75,6 +75,9 @@ export const vi: Copy = {
     free: 'Không còn đường: zombie đi khắp nơi',
     holes: 'Phố thủng hố! Hố sáng lên là zombie sắp chui ra',
     opening: (n: number) => `Hố sáng mở sau ${n}`,
+    dam: 'Đập vỡ! Giữ hộ vệ ở chỗ khô',
+    rising: (n: number) => `Nước dâng sau ${n}, rời vùng sáng`,
+    washed: (n: number) => `Nước cuốn ${n} hộ vệ về, đã trả đủ giọt nắng`,
     broken: 'Tường sập rồi! Giữ ba trụ quanh cổng',
     skip: 'Bỏ qua',
     demo: {
@@ -114,7 +117,7 @@ export const vi: Copy = {
       play: 'Ba bước',
       steps: ['Chọn hộ vệ để giữ cổng', 'Đặt hộ vệ cạnh đường zombie đi', 'Bấm Bắt đầu, hộ vệ tự đánh'],
       signs: 'Dấu hiệu',
-      rings: ['Vòng vàng: chỗ cần giữ', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie chiếm luôn, không lấy lại được. Mất hết trụ là thua', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm', 'Hố có vòng xanh thu dần: sắp chui ra, dời hộ vệ tới đó', 'Đặt nhiều hộ vệ cùng loại thì hồi chậm lại, nên phối nhiều loại. Hộ vệ hợp map hồi nhanh hơn'],
+      rings: ['Vòng vàng: chỗ cần giữ', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie chiếm luôn, không lấy lại được. Mất hết trụ là thua', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm', 'Hố có vòng xanh thu dần: sắp chui ra, dời hộ vệ tới đó', 'Đặt nhiều hộ vệ cùng loại thì hồi chậm lại, nên phối nhiều loại. Hộ vệ hợp map hồi nhanh hơn', 'Đất sáng xanh: nước sắp dâng tới, nhấc hộ vệ sang chỗ khô'],
       buttons: 'Nút bấm',
       does: ['Vung vợt đánh zombie ở gần', 'Nhấc hộ vệ lên để đổi chỗ', 'Cất hộ vệ đi, lấy lại giọt nắng', 'Chọn level'],
     },

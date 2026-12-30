@@ -1,8 +1,8 @@
 // Guarding the house while one walks about in it: takes the walker's place each frame,
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
-import { areas, layouts, otherGate, settleOver } from '../../../otherSide'
-import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, openingHole, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, swingHits, wayOpen, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { areas, floodNow, layouts, otherGate, settleOver } from '../../../otherSide'
+import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, openingHole, risesIn, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, swingHits, wayOpen, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { overPlot } from '../rendering/guardArt.hot'
 import type { Lit } from '../rendering/lessonLight.hot'
 import { stepDemo, toStep, type Demo, type DemoStep } from '../gameplay/demo.hot'
@@ -38,6 +38,8 @@ export type GuardView = {
   beat: Look['beat']; toured: boolean
   /** The ground is full of holes; the one that is lit, or -1, and the seconds until they climb out of it. */
   holes: boolean; opening: number; opensIn: number
+  /** Seconds until the water rises, or 0, how often it has, or -1 where no dam has burst, and how many friends it has just sent home. */
+  risesIn: number; risen: number; washed: number
   placed: readonly FighterId[]; mates: readonly Mate[]; stars: 0 | 1 | 2 | 3; storm: boolean
   /** The ways they come by and the places to hold, by their order in otherSide.ts: the maps show these and no others. All of them where it is missing. */
   ways?: readonly number[]; places?: readonly number[]
@@ -62,7 +64,7 @@ const openPlaces = (g: Guard) => g.areas.flatMap((_, i) => placeOpen(g, i) ? [i]
 export function makeHouseGuard(on: HouseEvents) {
   let guard: Guard | null = null, inside = false, paused = false, book = false
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0, rises = 0, risen = -1, washed = 0
   /** Seconds the word about the shut gate still stands. */
   let turned = 0
   let demo: Demo | null = null
@@ -81,11 +83,14 @@ export function makeHouseGuard(on: HouseEvents) {
     // Within reach of the racket, in the step of the lesson that is about it.
     const beside = demo?.step === 6 && !!g.hint && Math.hypot(g.me.x - g.hint.x, g.me.z - g.hint.z) < 1.55
     const there = beside || !!g.carrying && !!g.hint && Math.hypot(g.me.x - Math.sin(g.me.yaw) * armsLength - g.hint.x, g.me.z - Math.cos(g.me.yaw) * armsLength - g.hint.z) < overPlot
-    const opening = openingHole(g), opensIn = opening < 0 ? 0 : Math.ceil(g.wait)
+    const opening = openingHole(g), opensIn = opening < 0 ? 0 : Math.ceil(g.wait), soon = Math.ceil(risesIn(g)), high = floodNow(), gone = g.sinceWashed < 3 ? g.washed : 0
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && opensIn === opens && !force) return
+    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && opensIn === opens && soon === rises && high === risen && gone === washed && !force) return
     opens = opensIn
+    rises = soon
+    risen = high
+    washed = gone
     hit = bitten
     spot = there
     yard = deep
@@ -102,7 +107,7 @@ export function makeHouseGuard(on: HouseEvents) {
     stood = count
     on.view({
       act: acts[act], level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
-      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, holes: !!g.level.holes, opening, opensIn, storm: storming(g), ways: openWays(g), places: openPlaces(g),
+      left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, holes: !!g.level.holes, opening, opensIn, risesIn: soon, risen: high, washed: gone, storm: storming(g), ways: openWays(g), places: openPlaces(g),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }

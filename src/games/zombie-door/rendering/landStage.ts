@@ -15,6 +15,7 @@ import { conifer, roundTree, slenderTree, tuft } from '../../../sceneryShapes'
 import { bar, pebble, spun } from '../../../itemShapes'
 import { classroom, fruitBoat, schoolFlag, windmill } from '../../../laterShapes'
 import { grave, lotus, pad, stoneLamp, stupa } from '../../cemetery/rendering/cemeteryShapes'
+import { damPieces } from './damStage'
 import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
@@ -147,7 +148,8 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   yield
   const guarded = kit.guarded(), burning = kit.lights()
   yield
+  const dam = map === 3 ? yield* damPieces(kit, geometry) : undefined
   const sky = skyMesh(scene, geometry, `land${map} sky`, airs[map].sky)
   kit.meshes.push(sky)
-  return { root, meshes: kit.meshes, sky, paths, blocks, guarded, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
+  return { root, meshes: kit.meshes, sky, paths, blocks, guarded, dam, setPlace(area, on) { for (const mesh of burning[area]) mesh.setEnabled(on) } }
 }

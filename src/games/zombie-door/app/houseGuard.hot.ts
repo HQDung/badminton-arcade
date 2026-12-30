@@ -16,6 +16,11 @@ export function nearestPost(g: Guard) {
   return found
 }
 
+function foeClose(g: Guard) {
+  for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].hp > 0 && near(g, g.foes[i].x, g.foes[i].z, 3)) return true
+  return false
+}
+
 function padAhead(g: Guard) {
   const x = g.me.x - Math.sin(g.me.yaw) * 1.6, z = g.me.z - Math.cos(g.me.yaw) * 1.6
   for (let i = 0; i < g.pads.length; i++) if ((x - g.pads[i].x) * (x - g.pads[i].x) + (z - g.pads[i].z) * (z - g.pads[i].z) < 1.44 * 4) return true
@@ -71,6 +76,8 @@ export function actAt(g: Guard, book: boolean) {
   if (playing && g.lit.length && stoneNear(g) >= 0) return 7
   // Facing water with light to spare: a lily pad.
   if (playing && g.light >= padCost && nearestPost(g) < 0 && inWater(g.me.x - Math.sin(g.me.yaw) * 1.6, g.me.z - Math.cos(g.me.yaw) * 1.6) && !padAhead(g)) return 6
+  // Where the water rises one may carry friends off in the fight too, but never instead of a blow at a zombie close by.
+  if (g.phase === 'wave' && g.level.dam) return nearestPost(g) >= 0 && !foeClose(g) ? 2 : 0
   if (g.phase !== 'calm') return 0
   if (mapNow() !== 1) return nearestPost(g) >= 0 ? 2 : 0
   if (near(g, levelTable.x, levelTable.z, 1.5)) return 3

@@ -10,7 +10,7 @@ import { friendPictures } from './friendPictures'
 import type { Copy } from './i18n'
 import { firstOver, onOverSheet, overWay, overWindow, placesShown, wayLong } from './overMap'
 import { overLight, overScenery } from './overScenery'
-import { areas, brokenNow, mapNow, shutNow } from './otherSide'
+import { areas, brokenNow, floodNow, mapNow, shutNow } from './otherSide'
 import { holes } from './games/zombie-door/gameplay/holes'
 import { SheetZoom, useSheetView } from './sheetView'
 import type { Point } from './walkmap'
@@ -43,7 +43,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
   return (
     <div className="city-atlas over-atlas">
       <div className="city-atlas-sheet" ref={sheet} {...steer}>
-        <svg viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: overScenery(mapNow(), spots.ways, shutNow(), brokenNow()) }} />
+        <svg viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: overScenery(mapNow(), spots.ways, shutNow(), brokenNow(), floodNow()) }} />
         <svg viewBox={box} role="group" aria-label={mapNow() === 1 ? text.house.map : text.door.maps[mapNow() - 1]}>
           <g aria-hidden="true" dangerouslySetInnerHTML={{ __html: lights }} />
           {spots.holes && holes.map((hole, i) => <circle key={i} className="over-atlas-hole" aria-hidden="true" transform={spot(hole)} r="26" fill="#241820" stroke="#c6ff5a" strokeWidth="6" />)}

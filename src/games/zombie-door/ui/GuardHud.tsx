@@ -59,7 +59,7 @@ export type GuardHudProps = {
 export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
-  const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken, holes } = levels.find(({ id }) => id === view.level) ?? levels[0]
+  const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken, holes, dam } = levels.find(({ id }) => id === view.level) ?? levels[0]
   const close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
   return (
     <>
@@ -72,9 +72,11 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
         {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}
         {view.phase === 'wave' && !view.demo && <div key={view.rush} className="house-alarm" data-quiet={view.struck || undefined} data-rush={view.rush > 0 || undefined} role="status"><ZombieMark />{view.rush ? copy.rush : copy.alarm}</div>}
         {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
-        {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" data-tour role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? broken ? copy.broken : holes ? copy.holes : copy.free : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
-        {free && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{broken ? copy.broken : holes ? copy.holes : copy.free}</p>}
+        {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" data-tour role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? broken ? copy.broken : holes ? copy.holes : dam ? copy.dam : copy.free : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
+        {free && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{broken ? copy.broken : holes ? copy.holes : dam ? copy.dam : copy.free}</p>}
         {view.opensIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-hole role="timer">{copy.opening(view.opensIn)}</p>}
+        {view.risesIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-flood role="timer">{copy.rising(view.risesIn)}</p>}
+        {view.washed > 0 && !view.risesIn && !view.look && !view.down && <p className="house-say" data-low data-washed role="status">{copy.washed(view.washed)}</p>}
         {learning && !view.demo && !view.look && !view.down && view.phase === 'wave' && (view.hit >= 0 || view.rush === 0) && <p className="house-say" data-low role="status">{view.hit >= 0 ? copy.rescue : copy.fight}</p>}
         {view.phase === 'calm' && !view.demo && !view.needs && !view.down && !view.carrying && !view.look && (
           <button type="button" className="house-start" data-start data-focus={focus === 'start' || undefined} onClick={onStart}>

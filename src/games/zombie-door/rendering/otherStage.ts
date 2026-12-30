@@ -6,12 +6,13 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGate, type Gate } from '../../../farGate'
-import { brokenNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
+import { brokenNow, floodNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
 import { refreshThings, warmShaders } from '../../../seeThrough'
-import { placeHeld, wayOpen, type Guard } from '../gameplay/guard'
+import { placeHeld, risesIn, wayOpen, type Guard } from '../gameplay/guard'
 import { demoLevel } from '../gameplay/levels'
 import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard, type Shown } from './guardArt.hot'
+import { stepTides } from './damStage.hot'
 import { housePieces } from './houseStage'
 import { makeLessonLight } from './lessonLight'
 import { stepLessonLight, type LessonLight, type Lit, type Place } from './lessonLight.hot'
@@ -73,6 +74,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         // Every way is open until a level shuts one.
         for (const { mesh } of value.blocks) mesh.setEnabled(false)
         for (const mesh of value.ruin ? [...value.ruin.broken, value.ruin.arcs, ...value.ruin.guarded.flatMap((one) => Object.values(one))] : []) mesh.setEnabled(false)
+        for (const mesh of value.dam?.stands ?? []) mesh.setEnabled(false)
         await warmShaders(scene, value.meshes)
         maps[map] = value
         return true
@@ -134,7 +136,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       root.setEnabled(on)
       refreshThings(scene)
     },
-    step(dt, _seconds, eye) {
+    step(dt, seconds, eye) {
       // The gate burns as long as one place stands.
       const lit = guard?.phase === 'lost' ? 0 : 3
       if (lit !== lamps) gate.setLamps(lamps = lit)
@@ -178,7 +180,15 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
           moved = true
         }
       }
+      const dam = now!.dam, risen = floodNow()
+      if (dam) {
+        for (const mesh of dam.stands) if (mesh.isEnabled(false) !== risen >= 0) {
+          mesh.setEnabled(risen >= 0)
+          moved = true
+        }
+      }
       if (moved !== paved) refreshThings(scene)
+      if (dam && stepTides(dam.tides, risen, guard !== null && risesIn(guard) > 0, art.reduced, seconds, dt)) moved = true
       for (let i = 0; i < burns.length; i++) {
         const { stays, lives, glow } = (fallen && ruin ? ruin.guarded : now!.guarded)[i], held = !guard || placeHeld(i), whole = held && (!guard || placeBurns(guard, i, art.reduced))
         if (stays.isEnabled(false) !== held || lives.isEnabled(false) !== whole) {

@@ -34,7 +34,7 @@ export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClo
         {onTour && <button type="button" className="mode-secondary" data-tour onClick={onTour}>{copy.again}</button>}
       </>}>
       {list(copy.play, copy.steps, [<Art kind="friends" />, <Ground hex="#9fe08a" />, <Play />], 2)}
-      {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Ground hex="#7a1f2a" dome />, <Wave />, <Light />, <Ground hex="#c6ff5a" />, <Wave />])}
+      {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Ground hex="#7a1f2a" dome />, <Wave />, <Light />, <Ground hex="#c6ff5a" />, <Wave />, <Ground hex="#8fdcec" />])}
       {list(copy.buttons, copy.does, [<Art kind="swing" />, <Art kind="lift" />, <Art kind="pull" />, <Art kind="table" />], 0)}
     </Sheet>
   )
