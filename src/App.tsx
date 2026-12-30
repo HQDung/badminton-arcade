@@ -185,8 +185,6 @@ const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
 // Whether the gate to hold has been shown to a first visitor.
-/** The maps of the zombie game whose tour has been seen, by number. */
-const mapsShownKey = 'badminton-arcade.mapsShown'
 /** Set once the lesson before the first level has been played or skipped. */
 const demoSeenKey = 'badminton-arcade.zombieDemo'
 const desktopHintKey = 'badminton-arcade.desktopHint'
@@ -522,10 +520,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
   // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
   const [houseStore] = useState(makeHouseStore)
-  // From the lesson into the game: the map is toured then, seen before or not.
-  const tourNext = useRef(false)
   const [demoSeen, setDemoSeen] = useState(() => readSetting(demoSeenKey) === '1')
-  const mapsShown = useRef(new Set((readSetting(mapsShownKey) ?? '').split(',').filter(Boolean).map(Number)))
   const [overThere, setOverThere] = useState(false)
   const [housePanel, setHousePanel] = useState<HousePanel>(null)
   const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
@@ -544,7 +539,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const friendsRef = useRef(friends)
   // The chặng that has just opened, until its news is closed.
   const [chapterNews, setChapterNews] = useState<Chapter | null>(null)
-  // Over there news waits for the calm, once the map one stands on has been toured.
+  // Over there news waits for the calm, once the level one stands in has been toured.
   const [houseQuiet, setHouseQuiet] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
@@ -2872,19 +2867,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (view.yard && view.phase === 'calm') controller.current?.guardDemo()
       return
     }
-    // Every map is shown once, the first time one stands on it.
-    const { map } = doorLevels.find(({ id }) => id === view.level) ?? doorLevels[0], shown = mapsShown.current
-    if (tourNext.current && view.phase === 'calm') {
-      tourNext.current = false
-      shown.delete(map)
-    }
-    if (!shown.has(map)) {
-      if (view.toured) {
-        shown.add(map)
-        saveSetting(mapsShownKey, [...shown].join(','))
-      } else if (view.phase === 'calm' && !view.look) controller.current?.guardWelcome()
-    }
-    setHouseQuiet(view.phase === 'calm' && !view.look && !view.down && !view.carrying && shown.has(map))
+    // Every level is a map of its own, so each time one is laid out its tour is shown. One that was left waiting is not.
+    if (!view.toured && view.phase === 'calm' && !view.look) controller.current?.guardWelcome()
+    setHouseQuiet(view.phase === 'calm' && !view.look && !view.down && !view.carrying && view.toured)
     if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
     // A breath first, to see the last of it. After a loss that has been seen already: whoever got through was followed to the arch.
     window.setTimeout(() => {
@@ -2904,7 +2889,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   /** Out of the lesson and into the game. */
   function leaveDemo() {
     knowDemo()
-    tourNext.current = true
     setHousePanel(null)
     controller.current?.guardReal()
   }
@@ -3823,7 +3807,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
           {(Raid) => <Raid text={text} film={raid === 'film' || raid === 'trial film'} trial={raid === 'trial film' || raid === 'trial'}
-            onGo={() => { setRaid(null); tourNext.current = raid === 'trial'; if (raid === 'trial' && !controller.current?.enterHouse(currentLevel(doorRef.current))) goToPlace('gate') }}
+            onGo={() => { setRaid(null); if (raid === 'trial' && !controller.current?.enterHouse(currentLevel(doorRef.current))) goToPlace('gate') }}
             onAgain={() => { setRaid(null); if (raid === 'trial') { if (controller.current?.enterHouse(1)) controller.current.guardDemo(); else goToPlace('gate'); return } if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}

@@ -549,3 +549,21 @@ it('the first blow turns to the zombie, whichever way one faces', () => {
   }
   expect(last().demo).toBe(7)
 })
+
+it('has every level laid out still to be toured, but not the one that was left waiting', () => {
+  const { house, last } = setUp()
+  house.welcome()
+  house.skip()
+  house.leave()
+  expect(house.resume(levels[0].id, mates)).toBe(true)
+  house.enter()
+  expect(last().toured).toBe(true)
+  // The next level of the same map is a map of its own.
+  house.start(levels[1], mates, [], 1)
+  expect([levels[1].map, last().toured]).toEqual([levels[0].map, false])
+  house.welcome()
+  house.skip()
+  // And the same level again, chosen or after a loss.
+  house.start(levels[1], mates, [], 1)
+  expect(last().toured).toBe(false)
+})
