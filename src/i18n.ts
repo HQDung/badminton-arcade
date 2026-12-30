@@ -87,11 +87,17 @@ const en = {
     shake: 'Shake it',
     water: 'Water it',
     pump: 'Fetch water',
+    guide: {
+      walk: (name: string) => `Go to the ${name} to befriend it`,
+      press: (name: string) => `Press the glowing button to shake the ${name}`,
+      made: (name: string) => `The ${name} is your guardian now!`,
+      run: 'Take me there', gate: 'Back to the gate', skip: 'Skip', done: 'Done',
+    },
     please: { duaHau: 'Turn to the sun', ot: 'Fan it', sauRieng: 'Keep it company', chuoi: 'Prop it up', chomChom: 'Smooth it down', sen: 'Scoop up leaves' },
   },
   door: {
     next: 'Carry on',
-    park: 'To the park',
+    park: 'Make friends in the park',
     retry: 'Try again',
     flood: 'Zombies flood into the city',
     help: 'Throw fruit at bitten people and animals to make them well again',

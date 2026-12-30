@@ -41,11 +41,17 @@ export const vi: Copy = {
     shake: 'Rung cây',
     water: 'Tưới',
     pump: 'Lấy nước',
+    guide: {
+      walk: (name: string) => `Tới cây ${name} để kết bạn`,
+      press: (name: string) => `Bấm nút đang sáng để rung cây ${name}`,
+      made: (name: string) => `${name} đã là hộ vệ của bạn!`,
+      run: 'Đưa tôi tới', gate: 'Về giữ cổng', skip: 'Bỏ qua', done: 'Xong',
+    },
     please: { duaHau: 'Xoay ra nắng', ot: 'Quạt mát', sauRieng: 'Ở cạnh', chuoi: 'Chống cọc', chomChom: 'Vuốt lông', sen: 'Vớt lá' },
   },
   door: {
     next: 'Đi tiếp',
-    park: 'Ra công viên',
+    park: 'Kết bạn ở công viên',
     retry: 'Thử lại',
     flood: 'Zombie tràn vào thành phố',
     help: 'Ném quả vào người và thú bị cắn để họ khoẻ lại',

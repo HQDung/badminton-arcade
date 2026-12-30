@@ -60,7 +60,7 @@ describe('friends', () => {
   it('keeps what can be read of a damaged save', () => {
     for (const raw of [undefined, null, '', '{', '[]', '7', 'null']) expect(readFriends(raw)).toEqual(emptyFriends())
     expect(readFriends('{"open":true,"hearts":{"plant:ot":2,"plant:x":3,"plant:sen":9,"ghost:phong":"1"},"plays":-4,"watered":{"plant:ot":"a","plant:x":1}}'))
-      .toEqual({ open: true, hearts: { 'plant:ot': 2 }, plays: 0, watered: {}, chapter: 1 })
+      .toEqual({ open: true, hearts: { 'plant:duaHau': 1, 'plant:ot': 2 }, plays: 0, watered: {}, chapter: 1 })
     const s = waterPlant(shakePlant(openHearts(emptyFriends()), 'sen'), 'sen')
     expect(readFriends(writeFriends(s))).toEqual(s)
   })
