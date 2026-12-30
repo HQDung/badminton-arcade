@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { pace, rushesBegun, callOff, canStand, createGuard, restOf, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { pace, rushesBegun, callOff, canStand, createGuard, restOf, restNow, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -149,6 +149,19 @@ describe('friends on guard', () => {
     expect(pick(g, 'ot')).toBe(false)
   })
 
+  it('rest longer the more of one kind stand, much longer far from their own map, and alone as ever', () => {
+    const g = createGuard({ ...levels[3], light: 1000 }, all)
+    const place = (id: ParkPlantId, z: number) => { expect(pick(g, id)).toBe(true); expect(putDown(g, otherX - 3, z, 0)).toBe(true) }
+    place('duaHau', -20)
+    expect(restNow(g, 'duaHau')).toBe(restOf('duaHau', g.level))
+    place('duaHau', -23); place('duaHau', -26)
+    expect(restNow(g, 'duaHau')).toBeCloseTo(restOf('duaHau', g.level) * 1.6)
+    // The price stays what it was, and another kind is not slowed by them.
+    expect(g.light).toBe(1000 - 3 * prices.duaHau)
+    place('ot', -29)
+    expect(restNow(g, 'ot')).toBe(restOf('ot', g.level))
+  })
+
   it('come back to where they were kept, while the light lasts', () => {
     const g = createGuard({ ...levels[0], light: 90 }, all.filter(({ id }) => id !== 'sen'), 1, [
       { id: 'chuoi', x: NaN, z: -25, yaw: 0 }, { id: 'duaHau', x: otherX - 5.5, z: -24, yaw: 0 }, { id: 'sen', x: otherX, z: -30, yaw: 0 },
@@ -190,8 +203,8 @@ describe('what each of them does', () => {
     expect(lost(foes)[9]).toBe(0)
   })
 
-  it.each([[1, 3], [2, 4], [3, 5]] as const)('chilli at %i hearts burns a ring of three metres round it for %i seconds', (hearts, seconds) => {
-    const { g, foes, post } = range('ot', hearts, [[2.8, 0], [-2.8, 0], [0, -2.8], [1, 1], [3.3, 0], [0, 3.3]])
+  it.each([[1, 3], [2, 4], [3, 5]] as const)('chilli at %i hearts burns a ring of four metres round it for %i seconds', (hearts, seconds) => {
+    const { g, foes, post } = range('ot', hearts, [[3.8, 0], [-3.8, 0], [0, -3.8], [1, 1], [4.3, 0], [0, 4.3]])
     run(g, 0.3)
     post.wait = 99
     run(g, 6)
@@ -241,7 +254,7 @@ describe('what each of them does', () => {
     expect(lost(foes)).toEqual([1, 1, 1])
   })
 
-  it.each([['duaHau', 7], ['chomChom', 6], ['chuoi', 5], ['ot', 3]] as const)('%s touches nobody beyond its own circle of %i metres', (id, wide) => {
+  it.each([['duaHau', 7], ['chomChom', 6], ['chuoi', 5], ['ot', 4]] as const)('%s touches nobody beyond its own circle of %i metres', (id, wide) => {
     expect(reachOf(id, 3)).toBe(wide)
     // One at the very edge draws it out; the others stand just beyond, close to the first.
     const { g, foes } = range(id, 3, [[wide - 0.1, 0], [wide + 0.2, 0.2], [wide + 0.3, -0.3]])
@@ -358,7 +371,7 @@ describe('what the screen needs to know', () => {
   })
 
   it('how long each friend needs before its next go', () => {
-    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.4, 0.5, 1.2, 2.6, 2, 5])
+    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.8 * 0.35, 1 * 0.35, 1.2 * 1.5, 2.6 * 1.5, 1.6 * 1.5, 5])
     // The smell stops them for two seconds, so it leaves them a moment to walk on: a wave always ends.
     expect(restOf('sauRieng', levels[1])).toBeGreaterThan(2)
   })

@@ -5,14 +5,14 @@ import { levels, matesFor } from './levels'
 
 const on = (map: number) => levels.find((level) => level.map === map)!
 
-it('brings a friend back twice as fast on the map it was met on', () => {
+it('brings a friend back far faster on the map it was met on', () => {
   for (const { id } of friends) {
     const fighter = fighterOf(id), home = chapterOfFriend({ id }), away = on(home === 1 ? 2 : 1)
     // Maps 9 to 16 have friends in the book but no ground to fight on yet.
     if (fighter === 'sen' || !levels.some((level) => level.map === home)) continue
     expect(atHome(fighter, on(home)), id).toBe(true)
     expect(atHome(fighter, away), id).toBe(false)
-    expect(restOf(fighter, on(home)), id).toBeCloseTo(restOf(fighter, away) / 2)
+    expect(restOf(fighter, on(home)), id).toBeCloseTo(restOf(fighter, away) * 0.35 / 1.5)
   }
 })
 

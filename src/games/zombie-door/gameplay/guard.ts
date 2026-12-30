@@ -35,8 +35,21 @@ export const armsLength = 1.35
 /** Seconds a friend rests between two goes. */
 /** A friend fighting on the map it was met on: it suits the place. The lotus, which makes the light, is left out. */
 export const atHome = (id: FighterId, level: Level) => id !== 'sen' && chapterOfFriend({ id: friendOf(id) }) === level.map
-/** Those who suit the map are back twice as fast. */
-export const restOf = (id: FighterId, level: Level) => id === 'sen' ? level.lotus : skillOf(id).rest / (atHome(id, level) ? 2 : 1)
+/** How much longer a friend far from its own map rests. */
+export const slower = 1.5
+/** Those who suit the map are back twice as fast; the others are slower here. The lesson and the lotus are left as they are. */
+export const restOf = (id: FighterId, level: Level) => id === 'sen' ? level.lotus : skillOf(id).rest * (atHome(id, level) ? 0.35 : level.map ? slower : 1)
+/** How much longer every one more of the same friend makes each of them rest, as a share of one's own rest: little for
+ *  those who suit the map. No friend alone is weaker for it, and a crowd of one kind never adds up to much. */
+export const crowding = { home: 0.1, away: 0.3 }
+/** The rest of a friend as it stands now. The lotus and the lesson are left alone. */
+export function restNow(g: Guard, id: FighterId): number {
+  const rest = restOf(id, g.level)
+  if (id === 'sen' || !g.level.map) return rest
+  let same = 0
+  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on && g.posts[i].id === id) same++
+  return rest * (1 + Math.max(0, same - 1) * (atHome(id, g.level) ? crowding.home : crowding.away))
+}
 export const reachOf = circleOf
 /** How many bites a friend takes before it nods off: the old tree and the bamboo stand in the way on purpose. */
 export const tiredAt = (post: Post) => post.id === 'plant:rung' ? 5 + post.hearts * 5 : post.id === 'plant:tre' ? 4 : 3

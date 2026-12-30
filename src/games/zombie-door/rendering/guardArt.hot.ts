@@ -5,7 +5,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
-import { brothLasts, armsLength, canStand, foeKinds, reachOf, restOf, openingHole, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
+import { brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -339,7 +339,7 @@ function drawReady(art: GuardArt, g: Guard) {
     if (!post.on) continue
     const asleep = dozes(g, post)
     if (g.phase !== 'wave' && !asleep) continue
-    const got = 1 - Math.max(0, Math.min(1, post.wait / restOf(post.id, g.level)))
+    const got = 1 - Math.max(0, Math.min(1, post.wait / restNow(g, post.id)))
     const lit = asleep ? pipsRound : Math.floor(got * pipsRound + 0.001), layer = asleep ? art.dozing : lit >= pipsRound ? art.ready : art.pips
     const y = otherGround(post.x, post.z) + 0.1
     for (let k = 0; k < lit; k++) put(layer, post.x + Math.sin(k / pipsRound * Math.PI * 2) * 0.85, y, post.z + Math.cos(k / pipsRound * Math.PI * 2) * 0.85, 0, 0, 0, 1)

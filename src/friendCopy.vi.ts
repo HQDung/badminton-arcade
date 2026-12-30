@@ -3,7 +3,7 @@ import type { FriendCopy, FriendId } from './friends'
 
 export const friendCopyVi: Record<FriendId, FriendCopy> = {
   'plant:duaHau': { name: 'Dưa hấu', skill: 'Vỡ ba', effect: 'Ném vào con gần nhất trong 7 m rồi vỡ ra.', levels: ['3 miếng', '5 miếng', '7 miếng'] },
-  'plant:ot': { name: 'Ớt', skill: 'Vòng lửa', effect: 'Đốt cháy cả vòng 3 m quanh nó.', levels: ['3 giây', '4 giây', '5 giây'] },
+  'plant:ot': { name: 'Ớt', skill: 'Vòng lửa', effect: 'Đốt cháy cả vòng 4 m quanh nó.', levels: ['3 giây', '4 giây', '5 giây'] },
   'plant:sauRieng': { name: 'Sầu riêng', skill: 'Mùi choáng', effect: 'Zombie quanh nó đứng bịt mũi.', levels: ['vòng 2 m', 'vòng 3 m', 'vòng 4 m'] },
   'plant:chuoi': { name: 'Chuối', skill: 'Bay chuyền', effect: 'Ném vào con gần nhất trong 5 m, rồi bay tiếp sang con kế bên.', levels: ['trúng 2 con mỗi lượt', '3 con', '4 con'] },
   'plant:chomChom': { name: 'Chôm chôm', skill: 'Dính chùm', effect: 'Dính zombie trong vòng 6 m thành chùm, đau chung.', levels: ['dính 3 con', '4 con', '5 con'] },
