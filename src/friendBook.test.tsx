@@ -54,7 +54,7 @@ it('shows the three strengths of a friend, the reached ones lit, and what comes 
 
 it('gathers the friends by map, with a lock over those still shut', async () => {
   await show(openHearts(emptyFriends()))
-  expect(host.textContent).toContain('0/77')
+  expect(host.textContent).toContain('1/77')
   expect(host.querySelectorAll('[data-friend]')).toHaveLength(5)
   expect([...host.querySelectorAll<HTMLElement>('[data-locked]')].map((row) => Number(row.dataset.locked))).toEqual(Array.from({ length: 15 }, (_, i) => i + 2))
   // A map past the last level there is says so, instead of naming a level nobody can play.

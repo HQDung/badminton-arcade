@@ -55,8 +55,9 @@ it('gives one heart for a shake, however often it is pressed', () => {
 
 it('fetches water at the pump, one can for one plant', () => {
   const { stage, stay, done } = park(opened)
+  // The melon is a friend from the start, so one plant wants water at once.
   stay(pump)
-  expect(stage.spot()?.act).not.toBe('pump')
+  expect(park({ ...opened, hearts: {} }).stage.spot()?.act).not.toBe('pump')
   const dry = park(shakePlant(shakePlant(opened, 'ot'), 'chuoi'))
   dry.stay(pump)
   expect(dry.stage.spot()).toEqual({ act: 'pump' })
