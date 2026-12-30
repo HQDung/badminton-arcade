@@ -6,6 +6,7 @@ import { gateBlocks } from './gateLayout'
 import { onOverSheet, overSheet } from './overMap'
 import { blocksOf, cart, garden, hallWalls, ruinBox, gardenFountain, gardenWalls, hedges, house, houseWalls, layouts, otherGate, otherX, phoThings, porch, shopRows, shops, street, type Area, type MapId } from './otherSide'
 import { arcs, ruins } from './brokenGarden'
+import { damFoot, floodEnds, mounds, moundWide } from './flood'
 import { blockBox } from './shutWays'
 import type { Point, Rect } from './walkmap'
 
@@ -80,10 +81,18 @@ const brokenSheet = () => {
 const blockHex = { wall: '#d9d3c4', doors: '#5b4436', bed: '#c77f8f', fence: '#b39550', tree: '#3f7a4a', rock: '#9a9486', grave: '#8a8494', cactus: '#4f8a52', palm: '#3f7a4a', post: '#a8443c', mill: '#efe6d2', hut: '#a8553f', boat: '#8a5a36' } as const
 /** What shuts the ways a level does not come by. */
 const shutBy = (map: MapId, shut: readonly number[]) => blocksOf(map).filter(({ way }) => shut.includes(way)).map((block) => block.long === undefined ? at(block, `<circle r="${n((block.half + 0.35) * metre)}" fill="${blockHex[block.kind]}"/>`) : plate(blockBox(block), fill(blockHex[block.kind]), 3, 2)).join('')
+/** The water of the burst dam so far, the line it comes to next, and the mounds that stay dry. */
+const flooded = (risen: number) => {
+  const to = (z1: number) => ({ x0: otherX - 38, x1: otherX + 38, z0: damFoot, z1 })
+  const next = risen < floodEnds.length ? [onOverSheet({ x: otherX + 38, z: floodEnds[risen] }), onOverSheet({ x: otherX - 38, z: floodEnds[risen] })] : null
+  return (risen ? plate(to(floodEnds[risen - 1]), fill('#5fb0c0')) : '') + (next ? `<path d="M${n(next[0].x)} ${n(next[0].y)}L${n(next[1].x)} ${n(next[1].y)}" stroke="#e2f9ff" stroke-width="7" stroke-dasharray="20 14"/>` : '')
+    + mounds.map((m) => at(m, `<circle r="${n(moundWide * metre)}" fill="#7fae62" stroke="#d6c08a" stroke-width="8"/>`)).join('')
+    + [-1, 1].map((s) => plate({ x0: otherX + (s < 0 ? -38 : 8), x1: otherX + (s < 0 ? -8 : 38), z0: damFoot - 1, z1: damFoot + 0.6 }, fill('#b3ada2'), 3)).join('')
+}
 /** The ground of a map from above, with only those `ways` that a level comes by, all of them when none are named, with those shut that it never comes by, or in ruins. */
-export function overScenery(map: MapId, ways?: Shown, shut: readonly number[] = [], broken = false): string {
-  const key = `${map} ${ways?.join() ?? 'all'} ${shut.join()} ${broken}`
-  if (!drawn.has(key)) drawn.set(key, broken ? brokenSheet() : drawings[map](ways) + shutBy(map, shut))
+export function overScenery(map: MapId, ways?: Shown, shut: readonly number[] = [], broken = false, risen = -1): string {
+  const key = `${map} ${ways?.join() ?? 'all'} ${shut.join()} ${broken} ${risen}`
+  if (!drawn.has(key)) drawn.set(key, broken ? brokenSheet() : drawings[map](ways) + shutBy(map, shut) + (risen < 0 ? '' : flooded(risen)))
   return drawn.get(key)!
 }
 

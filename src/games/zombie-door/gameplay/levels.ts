@@ -24,7 +24,8 @@ export const levels: readonly Level[] = [
   { id: 9, map: 3, ways: [0, 2], light: 475, gap: 1.9, lotus: 5, rushes: 2, crowd: { size: 20, tough: 2, fast: 6 } },
   { id: 10, map: 3, ways: [0, 1, 2], light: 475, gap: 1.8, lotus: 5, rushes: 3, crowd: { size: 22, tough: 3, fast: 9 } },
   { id: 11, map: 3, ways: [0, 1, 2], light: 475, gap: 1.7, lotus: 6, rushes: 3, crowd: { size: 24, tough: 5, fast: 10, hat: 3 } },
-  { id: 12, map: 3, ways: [0, 1, 2], free: true, light: 425, gap: 1.5, lotus: 6, rushes: 4, crowd: { size: 36, tough: 7, fast: 12, bucket: 3 } },
+  // The dam has burst: after each rush but the last the water comes nearer (flood.ts).
+  { id: 12, map: 3, ways: [0, 1, 2], free: true, dam: true, light: 425, gap: 1.5, lotus: 6, rushes: 4, crowd: { size: 44, tough: 10, fast: 14, bucket: 6 } },
   // Map 4, the cemetery island: they come from three sides, unseen until there is light.
   { id: 13, map: 4, ways: [0, 2], light: 475, gap: 2.1, lotus: 5, rushes: 2, crowd: { size: 16, tough: 2 } },
   { id: 14, map: 4, ways: [0, 1, 2], light: 475, gap: 2, lotus: 5, rushes: 3, crowd: { size: 20, tough: 4, fast: 3 } },

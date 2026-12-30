@@ -26,7 +26,8 @@
 .arcade .house-skip:active { scale: .95; }
 /* On the tour it stands where Start will, as big as that, and the words go under it. */
 .arcade .house-skip[data-tour] { top: calc(var(--hud-top) + 150px); right: auto; left: 50%; translate: -50% 0; height: 56px; padding: 0 22px; border-radius: 28px; font-size: 20px; }
-.arcade .house-say[data-tour] { top: calc(var(--hud-top) + 150px + 72px); }
+/* The word about a level without ways goes under Start as well, or the button would lie over it. */
+.arcade .house-say[data-tour], .arcade .house-say[data-free] { top: calc(var(--hud-top) + 150px + 72px); }
 /* The lesson: all is dark and shut but the thing to do now, and the way out. */
 .house-dark { position: absolute; z-index: 60; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .house-dark path { fill: transparent; pointer-events: fill; touch-action: none; }
@@ -153,7 +154,7 @@
   .arcade { --house-words: calc(var(--hud-top) + 76px); }
   .house-top { top: var(--hud-top); gap: 6px; }
   .house-waves { min-height: 28px; }
-  .arcade .house-say { top: calc(var(--hud-top) + 60px); }
+  .arcade .house-say, .arcade .house-say[data-free] { top: calc(var(--hud-top) + 60px); }
   .house-lesson-top { top: calc(var(--hud-top) + 52px); }
   .arcade .house-say.house-lesson { top: calc(var(--hud-top) + 140px); }
   .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }

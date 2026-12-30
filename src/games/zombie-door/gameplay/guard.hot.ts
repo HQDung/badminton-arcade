@@ -700,6 +700,7 @@ export function stepGuard(g: Guard, dt: number): void {
   stepMe(g, dt)
   if (g.level.map === 9 && g.phase === 'wave') g.blown += Math.min(dt, 0.1)
   g.struck += dt
+  g.sinceWashed += dt
   if (g.phase !== 'wave') {
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) g.posts[i].act += dt
     return

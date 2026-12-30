@@ -5,7 +5,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
-import { brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
+import { goesUnder, risesIn, brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -369,6 +369,11 @@ function drawHoles(art: GuardArt, g: Guard) {
 /** Lily pads afloat, lit stone lanterns and the nests still standing. */
 function drawLand(art: GuardArt, g: Guard) {
   if (g.level.holes) drawHoles(art, g)
+  // An arrow over everybody the water is about to reach.
+  if (risesIn(g) > 0) for (let i = 0; i < g.posts.length; i++) {
+    const { on, hx, hz } = g.posts[i]
+    if (on && goesUnder(g, hx, hz)) put(art.mark, hx, otherGround(hx, hz) + 3 + (art.reduced ? 0 : Math.sin(art.time * 5 + i) * 0.18), hz, art.time * 2, 0, 0, 1.1)
+  }
   for (let i = 0; i < g.pads.length; i++) put(art.pad, g.pads[i].x, 0.07, g.pads[i].z, i * 1.7, 0, 0, 2.2)
   if (g.carrying && inWater(g.me.x, g.me.z)) for (let i = 0; i < g.pads.length; i++) put(art.cover, g.pads[i].x, 0.1, g.pads[i].z, 0, 0, 0, 1.2)
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) put(art.glowStone, layouts[4].stones[i].x, 1.16, layouts[4].stones[i].z, 0, 0, 0, 1)

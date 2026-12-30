@@ -6,9 +6,10 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
-import { areas, blocksOf, brokenNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId } from './otherSide'
+import { areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId } from './otherSide'
 import { ruins } from './brokenGarden'
 import { holes } from './games/zombie-door/gameplay/holes'
+import { damFoot, floodEnds, mounds, moundWide } from './flood'
 import { blockBox } from './shutWays'
 import type { Rect } from './walkmap'
 import {
@@ -113,6 +114,18 @@ function PlacesToHold({ dark, places, size }: { dark: readonly number[] | undefi
       </g>
     )
   })}</>
+}
+
+/** The water of the burst dam so far, the ground it takes next once that is told, and the mounds that stay dry. */
+function Flood({ risen, soon }: { risen: number; soon: boolean }) {
+  const from = risen ? floodEnds[risen - 1] : damFoot, next = floodEnds[risen]
+  return (
+    <g data-flood={risen}>
+      {risen > 0 && <rect x={otherX - 38} y={damFoot} width={76} height={from - damFoot} fill="#5fb0c0" />}
+      {next !== undefined && <rect x={otherX - 38} y={from} width={76} height={next - from} fill="#c9f6ff" fillOpacity={soon ? 0.5 : 0.14} />}
+      {mounds.map(({ x, z }) => <circle key={x} cx={x} cy={z} r={moundWide} fill="#6f9f58" stroke="#d6c08a" strokeWidth={0.6} />)}
+    </g>
+  )
 }
 
 const hearNothing = () => () => {}
@@ -270,6 +283,7 @@ export function GtaCityRadar({
             <rect x="0" y="0" width={w} height={h} fill={over ? radarGround[mapNow()] : "#3ba3bd"} />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
               <g key={over ? `over ${mapNow()} ${stands?.ways?.join()} ${brokenNow()}` : 'city'} dangerouslySetInnerHTML={over ? overMarkup(mapNow(), stands?.ways) : radarWorldMarkup} />
+              {over && floodNow() >= 0 && <Flood risen={floodNow()} soon={(stands?.risesIn ?? 0) > 0} />}
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline

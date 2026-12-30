@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyFor, loadCopy } from '../../../i18n'
 import { makeHouseStore } from '../app/houseStore'
 import { acts, type GuardView } from '../app/houseGuard'
-import { prices } from '../gameplay/levels'
+import { levels, prices } from '../gameplay/levels'
 import { houseButton } from './houseKey'
 import { sceneOf } from './Lesson'
 import GuardHud, { type GuardHudProps } from './GuardHud'
@@ -16,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
+  act: 'swing', level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -238,18 +238,22 @@ it('offers to take away whoever one stands beside, and only then', async () => {
 it('says before the last level of a map that there are no paths, on the tour as well', async () => {
   await show()
   expect(one('[data-free]')).toBeNull()
+  const plain = levels.find(({ free, broken, holes, dam }) => free && !broken && !holes && !dam)!.id
   // The garden in ruins says its own.
   await set({ level: 3 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.broken)
   // The street full of holes says its own as well.
   await set({ level: 8 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.holes)
-  await set({ level: 12 })
+  // The burst dam says its own as well.
+  await set({ level: levels.find(({ dam }) => dam)!.id })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.dam)
+  await set({ level: plain })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.free)
-  await set({ level: 12, look: 1, beat: 1 })
+  await set({ level: plain, look: 1, beat: 1 })
   expect(one('.house-say').textContent).toContain(copyFor.vi.house.free)
   expect(host.textContent).not.toContain(copyFor.vi.house.tour[0])
-  await set({ level: 12, look: 0, beat: 0, phase: 'wave' })
+  await set({ level: plain, look: 0, beat: 0, phase: 'wave' })
   expect(one('[data-free]')).toBeNull()
 })
 
@@ -498,4 +502,14 @@ it('counts down to the hole that is about to open', async () => {
   await show()
   await set({ level: 8, phase: 'wave', holes: true, opening: 2, opensIn: 4 })
   expect(one('[data-hole]').textContent).toBe(copyFor.vi.house.opening(4))
+})
+
+it('counts down to the water, and says whom it sent home', async () => {
+  await show()
+  const { id } = levels.find(({ dam }) => dam)!
+  await set({ level: id, phase: 'wave', risen: 0, risesIn: 7 })
+  expect(one('[data-flood]').textContent).toBe(copyFor.vi.house.rising(7))
+  await set({ level: id, phase: 'wave', risen: 1, washed: 2 })
+  expect(one('[data-flood]')).toBeNull()
+  expect(one('[data-washed]').textContent).toBe(copyFor.vi.house.washed(2))
 })

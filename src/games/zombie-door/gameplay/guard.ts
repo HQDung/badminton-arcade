@@ -5,7 +5,8 @@
 import { chapterOfFriend, friendOf, type FighterId } from '../../../friends'
 import { roam } from './roam'
 import { holeRoutes, pack, pickHoles, warn } from './holes'
-import { areaAt, areas, brothFlood, inWater, layouts, otherGate, otherRoute, brokenNow, shutNow, shutWays, useMap, walkWays, ways, type MapId } from '../../../otherSide'
+import { areaAt, areas, brothFlood, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, shutNow, shutWays, useMap, walkWays, ways, type MapId } from '../../../otherSide'
+import { drowned, floodEnds, floodWarn } from '../../../flood'
 import { prices } from './levels'
 import { circleOf, skillOf } from './skills'
 import type { Point } from '../../../walkmap'
@@ -14,7 +15,7 @@ import { canStand, lostLand } from './stand.hot'
 export { canStand, lostLand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
-export type Level = { id: number; map: MapId; ways: readonly number[]; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; light: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
+export type Level = { id: number; map: MapId; ways: readonly number[]; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; light: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
 export type Mate = { id: FighterId; hearts: 1 | 2 | 3; lent: boolean }
 export type Kept = { id: FighterId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
@@ -69,13 +70,14 @@ export const reachNow = (g: Guard, id: FighterId, hearts: 1 | 2 | 3) => reachOf(
 /** How a level breathes. It falls into as many stretches as it has rushes: in each they trickle in first, by ones, and the
  *  second half comes all at once; then nobody for a while. `gaps` are the seconds before each zombie, `ends` how many are out
  *  once each stretch is over and `rushAt` once its rush begins. In the school yard they trickle in by fours. */
-export function pace({ gap, rushes, crowd, map, holes }: Level, random: () => number) {
+export function pace({ gap, rushes, crowd, map, holes, dam }: Level, random: () => number) {
   const ends = Array.from({ length: rushes }, (_, i) => Math.round(crowd.size * (i + 1) / rushes)), rushAt = ends.map((end, i) => Math.ceil(((ends[i - 1] ?? 0) + end) / 2))
   const gaps = Array.from({ length: crowd.size }, (_, n) => {
     const turn = ends.findIndex((end) => n < end)
     // Out of holes they come in packs, close behind one another, and every new hole is told of first.
     if (holes) return n && n % pack === 0 ? warn : gap * (n > rushAt[turn] ? 0.25 : 0.45)
-    if (n && n === ends[turn - 1]) return gap * 5
+    // Before the water comes there is time to move whoever stands in its way.
+    if (n && n === ends[turn - 1]) return dam ? floodWarn : gap * 5
     if (n > rushAt[turn]) return gap * 0.35
     return gap * (map === 7 ? n % 4 ? 0.3 : 2.8 : 1.4) * (0.75 + random() * 0.5)
   })
@@ -91,6 +93,22 @@ export function lineUp({ crowd: { size, tough, hat = 0, bucket = 0, fast = 0, bi
 }
 /** The hole that is lit now, for the pack that is about to come, or -1. */
 export const openingHole = (g: Guard) => g.level.holes && g.phase === 'wave' && g.sent < g.kinds.length && g.sent % pack === 0 && g.wait <= warn ? g.opens[g.sent / pack] : -1
+/** Seconds until the water rises, or 0 while it is not on its way. */
+export const risesIn = (g: Guard) => g.level.dam && g.phase === 'wave' && g.turn < floodEnds.length && g.sent < g.kinds.length && g.sent === g.ends[g.turn] ? Math.max(0.01, g.wait) : 0
+/** Whether this ground goes under when the water rises next. */
+export const goesUnder = (g: Guard, x: number, z: number) => !!g.level.dam && drowned(x, z, g.turn + 1) && !inWater(x, z)
+/** The water comes: whoever stands in it goes home with all their light. On a lily pad one floats. */
+function rise(g: Guard) {
+  g.washed = 0
+  setFlood(Math.min(g.turn, floodEnds.length))
+  for (const post of g.posts) {
+    if (!post.on || !inWater(post.hx, post.hz) || onPad(g, post.hx, post.hz)) continue
+    post.on = false
+    g.light += post.paid
+    g.washed++
+    g.sinceWashed = 0
+  }
+}
 /** Rushes that have begun. */
 export const rushesBegun = (g: Guard) => g.phase === 'wave' && g.sent > g.rushAt[g.turn] ? g.turn + 1 : g.turn
 /** On the floating market the boats move: after every rush they come by the next ways along. */
@@ -228,6 +246,8 @@ export type Guard = {
   traps: Trap[]; cheer: number; hidden: number
   // In the lesson they walk past the lamps, straight to the friends.
   past: boolean
+  // How many friends the water has sent home, and seconds since the last of them.
+  washed: number; sinceWashed: number
   // What a round called off goes back to.
   before: { worth: number }
 }
@@ -252,6 +272,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
   }
   // The ways it does not come by are shut, as if they had never been there.
   shutWays(closedWays(level), level.broken)
+  setFlood(level.dam ? 0 : -1)
   const total = level.crowd.size, order: number[] = []
   // Each takes another way until all have been taken, so that no side stays quiet.
   const opens = level.holes ? pickHoles(total, random) : []
@@ -273,7 +294,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map((_, way) => shutNow().includes(way) ? 0 : nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
     traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
-    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, before: { worth: 0 },
+    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, before: { worth: 0 },
   }
   g.tough = toughOf(level, placesLeft(g))
   for (const place of g.areas) place.hold = g.tough
@@ -294,6 +315,7 @@ export function ring(g: Guard): boolean {
   g.sent = 0
   g.turn = 0
   g.wait = g.level.holes ? warn : 0.6
+  g.washed = 0
   g.before.worth = g.light + worth(g)
   g.news |= news.rung
   return true
@@ -366,10 +388,10 @@ export function putDown(g: Guard, x: number, z: number, yaw: number): boolean {
   return true
 }
 
-/** Takes one up again, for all its light. */
+/** Takes one up again, for all its light. Where the water rises, during the fight as well. */
 export function lift(g: Guard, index: number): boolean {
   const post = g.posts[index]
-  if (g.phase !== 'calm' || g.me.down || !post?.on) return false
+  if (g.phase !== 'calm' && !(g.level.dam && g.phase === 'wave') || g.me.down || !post?.on) return false
   post.on = false
   g.light += post.paid
   g.carrying = post.id
@@ -475,6 +497,7 @@ export function breathe(g: Guard): void {
   for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false, used: 0 })
   g.nests.forEach((_, way) => { g.nests[way] = shutNow().includes(way) ? 0 : nestHold })
   payHeld(g)
+  if (g.level.dam) rise(g)
 }
 /** Light for each place that is still held. */
 export function payHeld(g: Guard): void {
@@ -489,6 +512,8 @@ export function callOff(g: Guard): void {
   g.broth.full = g.level.map === 2
   g.phase = 'calm'
   g.turn = 0
+  g.washed = 0
+  if (g.level.dam) setFlood(0)
   for (let i = g.posts.length - 1; i >= 0 && worth(g) > g.before.worth; i--) g.posts[i].on = false
   g.light = Math.max(0, g.before.worth - worth(g))
 }
