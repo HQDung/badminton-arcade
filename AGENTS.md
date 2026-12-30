@@ -123,6 +123,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **New people or animals of the city** go into `src/cityFolk.ts` so they can be bitten too. Whoever gives a quest or sells something is never bitten.
 
 ### Friends and the Park
+- **What the player reads calls them `hộ vệ` / guardians** (owner, 2026-12-30): never `bạn`, which also means the player. Becoming friends stays `kết bạn` / befriend, with its hearts. Code names stay `friend`.
 - **Friends open a chặng (stage) at a time** (`src/friends.ts`: `chapterOfFriend`): a stage opens when the last level of the one before is beaten. A locked park plant shows a padlock; the book of friends groups by stage; a newly opened stage is announced with shadows and then a map pin. A new friend always gets a stage.
 - **Friends come map by map** (`mapFriends` in `src/friends.ts`, sixteen maps, four or five friends each, every friend on exactly one map; this replaces the five stages above). A new map takes its own list and `chapterEnds` already counts three levels for each map still to build.
 - **Plants in the park are their true size** (`src/parkPlantShapes.ts`, as approved). The giant fruit with a face stays on the zombie side (`src/doorShapes.ts`).
