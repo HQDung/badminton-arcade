@@ -104,7 +104,7 @@ const en = {
     cure: 'Go and help',
     throwAt: 'Throw',
     level: (n: number) => `Level ${n}`,
-    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari', 'Windmill meadow', 'The old school yard', 'The floating market', 'Sandstorm desert'],
+    maps: ['The house by the gate', 'Pho street', 'The flooded park', 'Graveyard island', 'The dry safari', 'Windmill meadow', 'The old school yard', 'The floating market', 'Sandstorm desert', 'Bamboo forest', 'The old jungle'],
     newFriends: (n: number) => n === 1 ? '+1 new guardian' : `+${n} new guardians`,
     play: 'Play',
     locked: 'not open yet',
@@ -114,7 +114,7 @@ const en = {
   },
   // Guarding the house in the other world. Read out; hardly any of it is on screen.
   house: {
-    acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of guardians', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern' },
+    acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of guardians', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern', fell: 'Bring the bamboo down', takeLamp: 'Take the lantern', setLamp: 'Put the lantern down' },
     actions: 'What you can do here',
     pull: 'Take it away and get its light back',
     drop: 'Put away',
@@ -131,6 +131,10 @@ const en = {
     dam: 'The dam burst! Keep to dry ground',
     rising: (n: number) => `Water rises in ${n}: leave the lit ground`,
     washed: (n: number) => n === 1 ? 'The water sent a guardian home, sun drops returned' : `The water sent ${n} guardians home, sun drops returned`,
+    bamboo: 'Bring down bamboo with a yellow ring to crush zombies',
+    windy: 'A storm! Bamboo falls where it glows red: move guardians',
+    jungle: 'A green ring under a tree: zombies climb down there',
+    night: 'Pitch dark! Carry lanterns so guardians can see',
     broken: 'The walls are down! Hold three places',
     skip: 'Skip',
     demo: {
@@ -170,7 +174,7 @@ const en = {
       play: 'Three steps',
       steps: ['Pick a guardian to stand guard', 'Put it down beside the way zombies take', 'Press Start. Guardians fight by themselves'],
       signs: 'Signs',
-      rings: ['Yellow ring: a place to hold', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: how far it reaches', 'A fallen place: theirs for good. Lose them all and you lose', 'Once the zombie head is at the end of the bar, all have fallen', 'Sun drops: use them to place guardians. Tap the number to see how to get more', 'A hole with a green ring drawing in: they are about to climb out, move a guardian there', 'Many of the same guardian recover slower, so mix them. Those of this map recover faster', 'Ground lit pale blue: the water is about to reach it, move guardians to dry ground'],
+      rings: ['Yellow ring: a place to hold', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: how far it reaches', 'A fallen place: theirs for good. Lose them all and you lose', 'Once the zombie head is at the end of the bar, all have fallen', 'Sun drops: use them to place guardians. Tap the number to see how to get more', 'A hole with a green ring drawing in: they are about to climb out, move a guardian there', 'Many of the same guardian recover slower, so mix them. Those of this map recover faster', 'Ground lit pale blue: the water is about to reach it, move guardians to dry ground', 'Bamboo forest: stand beside bamboo and bring it down. It crushes zombies, and puts guardians under it to sleep', 'Old jungle: a green ring drawing in under a tree means zombies are about to climb down', 'Lanterns: guardians only fight zombies in the light'],
       buttons: 'Buttons',
       does: ['Swing at zombies close by', 'Pick a guardian up to move it', 'Take a guardian away and get its sun drops back', 'Pick a level'],
     },

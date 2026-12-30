@@ -1,6 +1,8 @@
 // Draws one moment of guarding the house: every moving thing is an instance in a layer
 // made beforehand (guardArt.ts). Runs every frame, so nothing here may allocate.
 import { climb, holes, warn } from '../gameplay/holes'
+import { culmFalls, culmNear, culms, culmStands, gustNext, underCulm, upright } from '../gameplay/culms'
+import { lanternLight, lanternNear, perchOf, treeLit, treeWarn } from '../gameplay/jungle'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
@@ -24,6 +26,7 @@ export type GuardArt = {
   /** Asks for the shape of one who has none yet. */
   need: (id: FighterId) => void
   // What friends leave on the ground and put on a zombie, and the way the lookout points to.
+  culm: Layer; 'culm foot': Layer; strip: Layer; 'strip lit': Layer; lantern: Layer; pool: Layer
   hole: Layer; 'hole lit': Layer; pit: Layer; wall: Layer; decoy: Layer; spot: Layer; warn: Layer
   zombies: Record<FoeKind, ZombieLayers>
   // What says where to stand guard, who is coming from where, and who is ready.
@@ -104,7 +107,7 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting || foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
   const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
-  const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0) - foe.rise / climb * 1.7, yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
+  const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0) + foe.rise / climb * (foe.down ? 4.2 : -1.7), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
   if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
   // Whoever holds a fallen place throws up its arms over it.
   const proud = foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0.9 + (art.reduced ? 0 : Math.sin(t * 5) * 0.25) : 0
@@ -366,6 +369,44 @@ function drawHoles(art: GuardArt, g: Guard) {
   if (!g.carrying) leadTo(art, g, art.route, x, z, 5, 2.4)
 }
 
+/** The tall bamboo: each stands, falls or lies, with a ring while it can be brought down and the ground it will cover once one is beside it or the storm has picked it. */
+function drawCulms(art: GuardArt, g: Guard) {
+  const near = g.phase === 'calm' || g.phase === 'wave' ? culmNear(g) : -1, gust = gustNext(g), t = art.reduced ? 0 : art.time
+  for (let i = 0; i < g.culms.length; i++) {
+    const { x, z, dx, dz } = culms[i], down = g.culms[i] === upright ? 0 : Math.min(1, g.culms[i] / culmFalls), yaw = Math.atan2(dx, dz), y = otherGround(x, z)
+    put(art.culm, x, y + down * 0.2, z, yaw, down * down * 1.53 + (down ? 0 : Math.sin(t * (g.level.windy ? 3 : 1.1) + i) * (i === gust ? 0.12 : g.level.windy ? 0.05 : 0.015)), 0, 1)
+    if (culmStands(g, i)) put(art['culm foot'], x, y + 0.1, z, 0, 0, 0, 0.95 + Math.sin(t * 3 + i) * 0.05)
+    if (i === near || i === gust) put(i === gust ? art['strip lit'] : art.strip, x, y + 0.09, z, yaw, 0, 0, 1)
+  }
+  if (gust < 0) return
+  put(art.mark, culms[gust].x + culms[gust].dx * 3, y3 + Math.sin(t * 5) * 0.2, culms[gust].z + culms[gust].dz * 3, t * 2, 0, 0, 1.2)
+  // Whoever stands under it is to be taken away.
+  for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on && underCulm(gust, g.posts[i].x, g.posts[i].z)) {
+    put(art.taken, g.posts[i].x, 0.16, g.posts[i].z, 0, 0, 0, 1)
+    if (!g.carrying) leadTo(art, g, art.route, g.posts[i].x, g.posts[i].z, 4, 1.8)
+  }
+}
+const y3 = 3.2
+
+/** The great trees somebody is about to climb down, and the lanterns with the light they throw. */
+function drawJungle(art: GuardArt, g: Guard) {
+  for (let k = 0; k < g.level.ways.length; k++) {
+    const left = treeLit(g, g.level.ways[k])
+    if (left < 0) continue
+    const { x, z } = perchOf(g.level.ways[k]), y = otherGround(x, z)
+    put(art['hole lit'], x, y + 0.12, z, 0, 0, 0, 1.2)
+    put(art['hole lit'], x, y + 0.16, z, 0, 0, 0, 1.2 + left / treeWarn * 1.8)
+  }
+  const near = lanternNear(g)
+  for (let i = 0; i < g.lanterns.length; i++) {
+    const { x, z } = g.lanterns[i], ground = otherGround(x, z), held = i === g.bearing, sx = held ? x + Math.cos(g.me.yaw) * 0.42 - Math.sin(g.me.yaw) * 0.3 : x, sz = held ? z - Math.sin(g.me.yaw) * 0.42 - Math.cos(g.me.yaw) * 0.3 : z, y = held ? 0.55 : ground
+    put(art.lantern, sx, y, sz, i, 0, 0, held ? 1 : 1.5)
+    put(art.glowStone, sx, y + (held ? 0.3 : 0.45), sz, i, 0, 0, held ? 0.9 : 1.3)
+    put(art.pool, x, ground + 0.05, z, 0, 0, 0, lanternLight)
+    if (!held) put(art['culm foot'], x, ground + 0.1, z, 0, 0, 0, i === near ? 0.9 : 0.62)
+  }
+}
+
 /** Lily pads afloat, lit stone lanterns and the nests still standing. */
 function drawLand(art: GuardArt, g: Guard) {
   if (g.level.holes) drawHoles(art, g)
@@ -374,6 +415,8 @@ function drawLand(art: GuardArt, g: Guard) {
     const { on, hx, hz } = g.posts[i]
     if (on && goesUnder(g, hx, hz)) put(art.mark, hx, otherGround(hx, hz) + 3 + (art.reduced ? 0 : Math.sin(art.time * 5 + i) * 0.18), hz, art.time * 2, 0, 0, 1.1)
   }
+  if (g.culms.length) drawCulms(art, g)
+  if (g.level.map === 11) drawJungle(art, g)
   for (let i = 0; i < g.pads.length; i++) put(art.pad, g.pads[i].x, 0.07, g.pads[i].z, i * 1.7, 0, 0, 2.2)
   if (g.carrying && inWater(g.me.x, g.me.z)) for (let i = 0; i < g.pads.length; i++) put(art.cover, g.pads[i].x, 0.1, g.pads[i].z, 0, 0, 0, 1.2)
   for (let i = 0; i < g.lit.length; i++) if (g.lit[i]) put(art.glowStone, layouts[4].stones[i].x, 1.16, layouts[4].stones[i].z, 0, 0, 0, 1)

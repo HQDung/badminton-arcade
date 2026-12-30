@@ -6,7 +6,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGate, type Gate } from '../../../farGate'
-import { brokenNow, floodNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
+import { brokenNow, floodNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId, type OpenMap } from '../../../otherSide'
 import { refreshThings, warmShaders } from '../../../seeThrough'
 import { placeHeld, risesIn, wayOpen, type Guard } from '../gameplay/guard'
 import { demoLevel } from '../gameplay/levels'
@@ -43,8 +43,8 @@ export type OtherStage = {
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
-const land = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
-const makers = { 0: land(0), 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9) } as const
+const land = (map: OpenMap) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
+const makers = { 0: land(0), 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9), 10: land(10), 11: land(11) } as const
 
 function anyOpen(g: Guard, ways: readonly number[]) {
   for (let i = 0; i < ways.length; i++) if (wayOpen(g, ways[i])) return true
@@ -73,6 +73,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         value.setHeld?.(held)
         // Every way is open until a level shuts one.
         for (const { mesh } of value.blocks) mesh.setEnabled(false)
+        for (const mesh of value.last ?? []) mesh.setEnabled(false)
         for (const mesh of value.ruin ? [...value.ruin.broken, value.ruin.arcs, ...value.ruin.guarded.flatMap((one) => Object.values(one))] : []) mesh.setEnabled(false)
         for (const mesh of value.dam?.stands ?? []) mesh.setEnabled(false)
         await warmShaders(scene, value.meshes)
@@ -162,6 +163,11 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         const stands = shutNow().includes(way)
         if (mesh.isEnabled(false) === stands) continue
         mesh.setEnabled(stands)
+        moved = true
+      }
+      const last = now!.last, ends = !!guard?.level.free
+      if (last?.length && last[0].isEnabled(false) !== ends) {
+        for (const mesh of last) mesh.setEnabled(ends)
         moved = true
       }
       const ruin = now!.ruin, fallen = brokenNow()

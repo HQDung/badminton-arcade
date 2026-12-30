@@ -7,6 +7,8 @@ import { roam } from './roam'
 import { holeRoutes, pack, pickHoles, warn } from './holes'
 import { areaAt, areas, brothFlood, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, shutNow, shutWays, useMap, walkWays, ways, type MapId } from '../../../otherSide'
 import { drowned, floodEnds, floodWarn } from '../../../flood'
+import { newCulms, upright } from './culms'
+import { lanternLight, newLanterns } from './jungle'
 import { prices } from './levels'
 import { circleOf, skillOf } from './skills'
 import type { Point } from '../../../walkmap'
@@ -15,7 +17,7 @@ import { canStand, lostLand } from './stand.hot'
 export { canStand, lostLand }
 
 /** `ways` are the ones they take, of otherSide.ts. */
-export type Level = { id: number; map: MapId; ways: readonly number[]; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; light: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
+export type Level = { id: number; map: MapId; ways: readonly number[]; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; /** A storm brings the bamboo down (culms.ts). */ windy?: true; /** Nothing is seen but by the light of the lanterns one carries about (jungle.ts). */ night?: true; light: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
 export type Mate = { id: FighterId; hearts: 1 | 2 | 3; lent: boolean }
 export type Kept = { id: FighterId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
@@ -189,7 +191,7 @@ export type Foe = {
   // What friends have done to it, in seconds: slowed, walking back, ridden, drawn to a spot, dancing, hanging, iced, stung,
   // glowing, past caring about friends, held where it stands. Bites that will miss, and a mark for a double blow.
   slow: number; back: number; ridden: number; lure: number; lureX: number; lureZ: number; dance: number; hung: number;  sting: number
-  glow: number; calm: number; held: number; miss: number; mark: boolean; /** Seconds still to climb out of the ground. */ rise: number
+  glow: number; calm: number; held: number; miss: number; mark: boolean; /** Seconds still to climb out of the ground, or down a tree when `down`. */ rise: number; down: boolean
 }
 export type Trap = { on: boolean; kind: 'pit' | 'wall' | 'decoy'; x: number; z: number; wide: number; left: number; hits: number }
 export type Post = {
@@ -228,7 +230,7 @@ export type Guard = {
   struck: number
   // Which of `foes` leads the others through the gate once all is lost, or -1; and a good spot for a first friend while one is wanted.
   through: number; hint: Point | null
-  // Seconds of fighting on the desert, for its sandstorms.
+  // Seconds of fighting on the desert and in the storm of the bamboo forest.
   blown: number
   level: Level; mates: readonly Mate[]; carrying: FighterId | null; phase: Phase; turn: number; light: number
   // Bites each place takes, and stars earned by how little they were bitten.
@@ -238,6 +240,10 @@ export type Guard = {
   foes: Foe[]; posts: Post[]; shots: Shot[]; fires: Fire[]; drops: Drop[]; broth: Broth; areas: Place[]; me: Me; news: number
   // Lily pads afloat, which stone lanterns are lit, and the blows each nest still takes.
   pads: Point[]; lit: boolean[]; nests: number[]
+  /** Tall bamboo: `upright`, or seconds since each began to fall (culms.ts). */
+  culms: number[]
+  /** The lanterns of a level in the dark, and which of them one carries, or -1 (jungle.ts). */
+  lanterns: Point[]; bearing: number
   /** The hole of each pack, where the ground is full of them. */
   opens: number[]
   // The way, the side and the kind of each zombie to come, the seconds before it, and where the stretches of the round end and rush.
@@ -259,7 +265,7 @@ const newDrop = (): Drop => ({ on: false, x: 0, z: 0, t: 0 })
 const newFire = (): Fire => ({ on: false, x: 0, z: 0, wide: 0, left: 0 })
 const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0, x1: 0, z1: 0, x: 0, z: 0, t: 0, long: 1, back: false, left: 0, met: 0 })
 const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, hx: 0, hz: 0, tx: 0, tz: 0, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
-export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false, rise: 0, goal: -1, trail: null as readonly Point[] | null, camp: -1, campX: 0, campZ: 0, safe: false }
+export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false, rise: 0, down: false, goal: -1, trail: null as readonly Point[] | null, camp: -1, campX: 0, campZ: 0, safe: false }
 const newTrap = (): Trap => ({ on: false, kind: 'pit', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
 export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept: readonly Kept[] = []): Guard {
   useMap(level.map)
@@ -294,7 +300,7 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? layouts[5].nests.map((_, way) => shutNow().includes(way) ? 0 : nestHold) : [],
     me: { x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0 },
     traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
-    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, before: { worth: 0 },
+    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, culms: newCulms(level.map), lanterns: newLanterns(level.night), bearing: -1, before: { worth: 0 },
   }
   g.tough = toughOf(level, placesLeft(g))
   for (const place of g.areas) place.hold = g.tough
@@ -362,6 +368,7 @@ export const canPick = (g: Guard, id: FighterId): boolean => (g.phase === 'calm'
 
 export function pick(g: Guard, id: FighterId): boolean {
   if (!canPick(g, id)) return false
+  g.bearing = -1
   g.carrying = id
   return true
 }
@@ -388,11 +395,12 @@ export function putDown(g: Guard, x: number, z: number, yaw: number): boolean {
   return true
 }
 
-/** Takes one up again, for all its light. Where the water rises, during the fight as well. */
+/** Takes one up again, for all its light. Where water rises or bamboo comes down, during the fight as well. */
 export function lift(g: Guard, index: number): boolean {
   const post = g.posts[index]
-  if (g.phase !== 'calm' && !(g.level.dam && g.phase === 'wave') || g.me.down || !post?.on) return false
+  if (g.phase !== 'calm' && !((g.level.dam || g.level.windy) && g.phase === 'wave') || g.me.down || !post?.on) return false
   post.on = false
+  g.bearing = -1
   g.light += post.paid
   g.carrying = post.id
   return true
@@ -410,7 +418,7 @@ export function pull(g: Guard, index: number): boolean {
 }
 
 export function swing(g: Guard): boolean {
-  if (g.me.down || g.carrying || g.me.swing < swingRest) return false
+  if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < swingRest) return false
   g.me.swing = 0
   return true
 }
@@ -442,10 +450,11 @@ export function floatPad(g: Guard): boolean {
 /** How far the light of a stone lantern, a lamp that holds, the gate and one's own go. */
 const stoneLight = 9, lampLight = 7, gateLight = 9, ownLight = 4.5, stoneReach = 2
 const within = (x: number, z: number, at: Point, far: number) => (x - at.x) * (x - at.x) + (z - at.z) * (z - at.z) < far * far
-/** Whether whoever stands there can be seen: always, but in the cemetery's dark. Runs every frame. */
+/** Whether whoever stands there can be seen: always, but in the dark of the cemetery and of the jungle at night. Runs every frame. */
 export function seenAt(g: Guard, x: number, z: number): boolean {
-  if (g.level.map !== 4) return true
+  if (g.level.map !== 4 && !g.level.night) return true
   if (within(x, z, g.me, ownLight) || within(x, z, otherGate, gateLight)) return true
+  for (let i = 0; i < g.lanterns.length; i++) if (within(x, z, g.lanterns[i], lanternLight)) return true
   const { stones } = layouts[4]
   for (let i = 0; i < stones.length; i++) if (g.lit[i] && within(x, z, stones[i], stoneLight)) return true
   for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold > 0 && placeHeld(i) && within(x, z, areas[i].lamp, lampLight)) return true
@@ -474,7 +483,8 @@ export function tidy(g: Guard): void {
   for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false, used: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, punch: 0, copiedAt: -1 })
   for (const trap of g.traps) trap.on = false
   g.cheer = g.hidden = g.me.shield = g.me.fast = 0
-  g.broth.left = 0
+  g.broth.left = g.blown = 0
+  g.culms.fill(upright)
   g.nests.fill(nestHold)
   for (const place of g.areas) Object.assign(place, { hold: g.tough, hurt: 9 })
 }
@@ -496,6 +506,8 @@ export function breathe(g: Guard): void {
   g.turn++
   for (const post of g.posts) Object.assign(post, { hits: 0, asleep: false, used: 0 })
   g.nests.forEach((_, way) => { g.nests[way] = shutNow().includes(way) ? 0 : nestHold })
+  // What the storm brought down stays down.
+  if (!g.level.windy) g.culms.fill(upright)
   payHeld(g)
   if (g.level.dam) rise(g)
 }

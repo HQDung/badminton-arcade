@@ -1,6 +1,9 @@
 // Everything that moves while the house is guarded, made once: a layer of instances for
 // each part of a zombie or a friend, and for what flies, burns and lies about.
 import { holes } from '../gameplay/holes'
+import { culmLong, culms, culmWide } from '../gameplay/culms'
+import { lanternSpots } from '../../../otherMaps'
+import { floraPieces } from '../../../safariShapes'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import type { Scene } from '@babylonjs/core/scene'
@@ -122,6 +125,14 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     paint.disableDepthWrite = true
     return made
   }
+  /** The ground a bamboo covers as it comes down, seen through. */
+  const strip = (name: string, hex: string) => {
+    const made = glowing(name, [{ hex: '#ffffff', shape: { positions: [-culmWide, 0, 0.3, culmWide, 0, 0.3, culmWide, 0, culmLong, -culmWide, 0, culmLong], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2, 0, 2, 3], uvs: [] } }], 1, hex), paint = made.mesh.material as ReturnType<Geometry['paint']>
+    made.mesh.visibility = 0.42
+    paint.backFaceCulling = false
+    paint.disableDepthWrite = true
+    return made
+  }
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
   const made: GuardArt = {
     all, need, plants, held: heldPlants, zombies: ((thuong, toc) => ({ thuong, toc, non: thuong, xo: thuong, nhanh: thuong, to: toc, trum: toc }))(zombie('zombie'), zombie('zombie-toc')),
@@ -129,7 +140,12 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     // A hole in the street: the dark mouth, broken earth and stones round it. The ring draws in as one is about to climb out.
     hole: layer('hole', joined([spun('#241820', [[1.6, 0], [1.55, 0.07], [1.3, 0.2], [1.15, 0.11], [0, 0.11]], 0, 0, 0, 28),
       ...Array.from({ length: 9 }, (_, i) => pebble(i % 2 ? '#8a6a4a' : '#6f543c', 1.45 * Math.cos(i / 9 * Math.PI * 2), 0.14, 1.45 * Math.sin(i / 9 * Math.PI * 2), 0.5 + i % 3 * 0.12, 0.3, 0.42, undefined, 9))]), holes.length),
-    'hole lit': ring('hole lit', '#c6ff5a', 2, 0.95),
+    'hole lit': ring('hole lit', '#c6ff5a', 6, 0.95),
+    // Tall bamboo as it stands and falls, the ring at its foot, and the ground it will cover.
+    culm: layer('culm', joined(move(floraPieces.tre(), 0, 0, 0, 0, culmLong / 6.2)), culms.length), 'culm foot': ring('culm foot', '#ffe27a', culms.length, 0.95), strip: strip('strip', '#ffe27a'), 'strip lit': strip('strip lit', '#ff6a4c'),
+    // A lantern to carry, and the light it throws.
+    lantern: layer('lantern', joined([spun('#5a4632', [[0, 0], [0.24, 0], [0.24, 0.07], [0, 0.07]], 0, 0, 0, 18), ...[0, 1, 2, 3].map((i) => bar('#5a4632', [[Math.cos(i * 1.57) * 0.2, 0.05, Math.sin(i * 1.57) * 0.2, 0.02], [Math.cos(i * 1.57) * 0.2, 0.55, Math.sin(i * 1.57) * 0.2, 0.02]], { sides: 6 })), spun('#5a4632', [[0, 0.72], [0.1, 0.7], [0.28, 0.54], [0, 0.54]], 0, 0, 0, 18), move([{ hex: '#5a4632', shape: ringData(0.12, 0.018, 18) }], 0, 0.72, 0)[0]]), lanternSpots.length),
+    pool: patch('pool', lanternSpots.length, '#ffc56b', [1, 0.8, 0.45], 48, 0.34, [[0.35, 0.24], [0.7, 0.14], [0.96, 0.1], [1, 0]]),
     nest: layer('nest', joined([pebble('#6d3f5f', 0, 0.35, 0, 2.2, 1.1, 2, undefined, 16), pebble('#59304f', 0.5, 0.85, 0.2, 1, 0.8, 1, undefined, 12), pebble('#c6e06a', -0.3, 0.92, -0.2, 0.55, 0.45, 0.55, undefined, 10)]), 4),
     eyes: glowing('night eyes', [pebble('#ffffff', -0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7), pebble('#ffffff', 0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7)], mostFoes, '#e8ff9a'),
     // Worn over the weed: a leaf hat of the south, or a tin bucket upside down.

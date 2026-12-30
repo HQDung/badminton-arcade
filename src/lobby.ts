@@ -1562,8 +1562,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     useMap(map)
     if (!over?.has(map)) return
     over.lay(map)
-    air.of(map)
+    airNow()
     dirty = true
+  }
+  /** The air of the level beyond the gate: the last one of a map may have its own. */
+  function airNow() {
+    const level = overThere || house.guard?.level.id === houseLevel ? house.guard?.level : undefined
+    air.of(level?.map ?? waiting(), !!(level ?? (houseFresh ? demoLevel : levels[houseLevel - 1]))?.free)
   }
   /** The next map too, so that whoever holds the last level of one walks straight on. */
   function askMaps() {
@@ -1658,6 +1663,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (approachesGate(player.position) || overThere) askOver()
     if (!over || !overThere) return
     over.show(house.guard, house.look)
+    airNow()
     air.rise(house.look.on === 1 ? house.look.share : 0)
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true

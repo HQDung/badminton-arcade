@@ -7,11 +7,11 @@ import { levels, matesFor } from './levels'
 
 afterEach(() => useMap(1))
 
-it('has levels 4 to 8 on the pho street, with hats and buckets among them', () => {
-  expect(levels.slice(0, 8).map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-  expect(levels.slice(0, 8).map(({ map }) => map)).toEqual([1, 1, 1, 2, 2, 2, 2, 2])
+it('has levels 4 to 6 on the pho street, with hats and buckets among them', () => {
+  expect(levels.slice(0, 6).map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6])
+  expect(levels.slice(0, 7).map(({ map }) => map)).toEqual([1, 1, 1, 2, 2, 2, 3])
   expect(levels[3].crowd.hat).toBeGreaterThan(0)
-  expect(levels[7].crowd.bucket).toBeGreaterThan(0)
+  expect(levels[5].crowd.bucket).toBeGreaterThan(0)
 })
 
 it('takes the whole layout of whichever map a fight is on', () => {
@@ -31,7 +31,7 @@ it('takes the whole layout of whichever map a fight is on', () => {
 })
 
 it('walks every zombie of the street in to the gate', () => {
-  for (const level of levels.slice(3, 8)) {
+  for (const level of levels.slice(3, 6)) {
     const g = createGuard(level, matesFor(emptyFriends(), level.id))
     ring(g)
     g.me.x = otherX + 30
@@ -44,7 +44,7 @@ it('walks every zombie of the street in to the gate', () => {
 
 it('lets a hat take the falling melon twice, and a bucket take every blow until the chilli burns it off', async () => {
   const { hurt } = await import('./guard.hot')
-  const g = createGuard(levels[7], [])
+  const g = createGuard(levels[5], [])
   const foe = g.foes[0]
   Object.assign(foe, { on: true, kind: 'non', hp: 3, armor: 2, linked: 0 })
   hurt(g, foe, 1, 'duaHau'); hurt(g, foe, 1, 'duaHau')

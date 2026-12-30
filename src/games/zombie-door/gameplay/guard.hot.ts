@@ -2,7 +2,10 @@
 import type { FighterId } from '../../../friends'
 import { areas, bedSide, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide'
 import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropLight, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
+import { culmSlows } from './culms'
+import { overCulm, stepCulms } from './culms.hot'
 import { climb } from './holes'
+import { climbsDown, perchLeg } from './jungle'
 import { act, linger } from './skills.hot'
 
 const sight = 1.25
@@ -161,6 +164,14 @@ function send(g: Guard, dt: number) {
     foe.hurt = 9
     Object.assign(foe, calmed)
     if (g.level.holes) foe.rise = climb
+    if (climbsDown(g, nth)) {
+      // Down the great tree, half way along already.
+      foe.leg = perchLeg(way) + 1
+      foe.x = ways[way][foe.leg - 1].x
+      foe.z = ways[way][foe.leg - 1].z
+      foe.rise = climb
+      foe.down = true
+    }
     foe.far = togo[foe.way][foe.leg - 1]
     foe.best = Infinity
     if (nth === g.rushAt[g.turn]) g.news |= news.rush
@@ -431,6 +442,7 @@ function biteMe(g: Guard, foe: Foe) {
   g.news |= news.bite
   if (me.power > 0) return
   me.down = downFor
+  g.bearing = -1
   g.carrying = null
   g.news |= news.knocked
 }
@@ -610,7 +622,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     return
   }
   foe.bite = 0
-  const step = Math.min(near, foeKinds[foe.kind].speed * (foe.slow > 0 ? 0.5 : 1) * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : 1) * dt) / (near || 1)
+  const step = Math.min(near, foeKinds[foe.kind].speed * (foe.slow > 0 ? 0.5 : 1) * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : overCulm(g, foe.x, foe.z) ? culmSlows : 1) * dt) / (near || 1)
   foe.x += dx * step
   foe.z += dz * step
   foe.stuck += dt
@@ -698,6 +710,10 @@ export function stepGuard(g: Guard, dt: number): void {
   // A page that was away comes back where it was, not a minute later.
   if (dt > 0.1) dt = 0.1
   stepMe(g, dt)
+  if (g.bearing >= 0) {
+    g.lanterns[g.bearing].x = g.me.x
+    g.lanterns[g.bearing].z = g.me.z
+  }
   if (g.level.map === 9 && g.phase === 'wave') g.blown += Math.min(dt, 0.1)
   g.struck += dt
   g.sinceWashed += dt
@@ -710,6 +726,7 @@ export function stepGuard(g: Guard, dt: number): void {
   linger(g, dt)
   stepShots(g, dt)
   burn(g, dt)
+  stepCulms(g, dt, hurt)
   stepFoes(g, dt)
   stepAreas(g, dt)
   gather(g, dt, false)

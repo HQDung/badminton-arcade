@@ -4,10 +4,10 @@ import { createGuard, reachNow, ring, storming } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor } from './levels'
 
-const first = () => levels.find((level) => level.id === 30)!
+const first = () => levels.find((level) => level.id === 25)!
 
 it('has three levels on the desert, with every way open to walk', () => {
-  expect(levels.filter((level) => level.map === 9).map((level) => level.id)).toEqual([30, 31, 32])
+  expect(levels.filter((level) => level.map === 9).map((level) => level.id)).toEqual([25, 26, 27])
   useMap(9)
   for (const way of ways) for (const p of way.slice(1)) expect(otherSolids.some((r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1)).toBe(false)
   expect(layouts[9].areas).toHaveLength(3)
@@ -50,6 +50,6 @@ it('blows nowhere else', () => {
 
 it('takes the desert friends to the desert and no earlier', () => {
   const save = { open: true, plays: 0, watered: {}, hearts: { 'animal:lacda': 1 } } as never
-  expect(matesFor(save, 30).some((mate) => mate.id === 'animal:lacda')).toBe(true)
-  expect(matesFor(save, 29).some((mate) => mate.id === 'animal:lacda')).toBe(false)
+  expect(matesFor(save, 25).some((mate) => mate.id === 'animal:lacda')).toBe(true)
+  expect(matesFor(save, 24).some((mate) => mate.id === 'animal:lacda')).toBe(false)
 })

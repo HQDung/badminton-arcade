@@ -3,6 +3,8 @@
 import type { FighterId } from '../../../friends'
 import { areas, floodNow, layouts, otherGate, settleOver } from '../../../otherSide'
 import { armsLength, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, openingHole, risesIn, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, swingHits, wayOpen, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { fell } from '../gameplay/culms'
+import { setLantern, takeLantern } from '../gameplay/jungle'
 import { overPlot } from '../rendering/guardArt.hot'
 import type { Lit } from '../rendering/lessonLight.hot'
 import { stepDemo, toStep, type Demo, type DemoStep } from '../gameplay/demo.hot'
@@ -11,7 +13,7 @@ import { demoLevel, demoMates } from '../gameplay/levels'
 import { actAt, hitNow, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 import { endLook, leavePlace, lostFor, startLook, stepLook, type Look } from './houseLook.hot'
 
-export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle'
+export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle' | 'fell' | 'takeLamp' | 'setLamp'
 export type GuardView = {
   act: GuardAct; level: number; /** Rushes that have begun. */ rush: number; phase: Phase; /** Places that still stand. */ standing: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
@@ -54,7 +56,7 @@ export type HouseEvents = {
   /** The `news` flags of guard.ts, whenever there are any. */
   happened(flags: number): void
 }
-export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book', 'pour', 'pad', 'kindle']
+export const acts: readonly GuardAct[] = ['swing', 'put', 'lift', 'table', 'book', 'pour', 'pad', 'kindle', 'fell', 'takeLamp', 'setLamp']
 
 /** Metres in from the gate where the lesson begins: the camera, five and a half behind, is through the arch by then as well. */
 const yardFrom = 5.8
@@ -305,6 +307,9 @@ export function makeHouseGuard(on: HouseEvents) {
       else if (what === 'pour') pour(g)
       else if (what === 'pad') floatPad(g)
       else if (what === 'kindle') kindle(g)
+      else if (what === 'fell') fell(g)
+      else if (what === 'takeLamp') takeLantern(g)
+      else if (what === 'setLamp') setLantern(g)
       else if (what === 'lift') { if (lift(g, nearestPost(g))) saved(g) }
       else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) saved(g)
       hear(g)

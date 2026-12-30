@@ -152,8 +152,8 @@ it('the map shows every level with its stars, and a card before one is played', 
 
 it('clouds lie over every map that cannot be played yet', async () => {
   await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
-  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8'])
-  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(8)
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10'])
+  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(6)
 })
 
 it('tapping a friend shows whom its map brings', async () => {
@@ -243,7 +243,7 @@ it('says before the last level of a map that there are no paths, on the tour as 
   await set({ level: 3 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.broken)
   // The street full of holes says its own as well.
-  await set({ level: 8 })
+  await set({ level: 6 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.holes)
   // The burst dam says its own as well.
   await set({ level: levels.find(({ dam }) => dam)!.id })
@@ -289,7 +289,7 @@ it('follows the map of the level, and leaves the note out with nobody to speak o
   await set({ level: 4, mates: [{ id: 'ot', hearts: 1, lent: false }] })
   expect(one('[data-others]')).toBeNull()
   // In the desert the sandstorm is told too.
-  await set({ level: 30, mates: [{ id: 'ot', hearts: 1, lent: false }] })
+  await set({ level: 25, mates: [{ id: 'ot', hearts: 1, lent: false }] })
   expect(names('[data-best] button')).toEqual(['plant:xrong', 'plant:bui', 'animal:lacda', 'animal:dadieu', 'ghost:chui'])
   expect(one('[data-others] p').textContent).toContain(copyFor.vi.house.othersStorm)
 })
@@ -500,7 +500,7 @@ it('says why the gate lets nobody out during the lesson', async () => {
 
 it('counts down to the hole that is about to open', async () => {
   await show()
-  await set({ level: 8, phase: 'wave', holes: true, opening: 2, opensIn: 4 })
+  await set({ level: 6, phase: 'wave', holes: true, opening: 2, opensIn: 4 })
   expect(one('[data-hole]').textContent).toBe(copyFor.vi.house.opening(4))
 })
 

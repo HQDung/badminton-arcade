@@ -53,7 +53,9 @@ export const mapFriends: readonly (readonly FriendId[])[] = [
 
 /** The map a friend can be made from. Each opens with the last level of the one before. */
 export type Chapter = number
-export const chapterEnds: readonly number[] = [3, 8, 12, 16, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50]
+/** Every map has this many levels (owner, 2026-12-30). */
+export const levelsEach = 3
+export const chapterEnds: readonly number[] = mapFriends.slice(1).map((_, i) => (i + 1) * levelsEach)
 export const chapterOf = (stars: readonly number[]): Chapter => 1 + chapterEnds.filter((level) => (stars[level - 1] ?? 0) > 0).length
 export const chapterOfFriend = ({ id }: Pick<Friend, 'id'>): Chapter => 1 + mapFriends.findIndex((list) => list.includes(id))
 

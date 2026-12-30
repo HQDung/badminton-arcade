@@ -34,6 +34,8 @@ export type Raised = {
   ruin?: { whole: readonly Mesh[]; broken: readonly Mesh[]; arcs: Mesh; /** What is guarded there, in place of the map's own. */ guarded: Raised['guarded'] }
   /** The burst dam, its mounds and its water, there only in the level where it has burst (flood.ts). */
   dam?: Dam
+  /** What is there only in the last level of the map: another sky, what the storm has torn down. */
+  last?: readonly Mesh[]
   /** Every level held brings some light back. */
   setHeld?(levels: number): void
 }

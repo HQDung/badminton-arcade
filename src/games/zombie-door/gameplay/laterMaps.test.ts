@@ -8,12 +8,12 @@ import { levels, matesFor } from './levels'
 afterEach(() => useMap(1))
 const of = (map: number) => levels.filter((level) => level.map === map)
 
-it('has four levels on each of the maps three to five', () => {
-  expect(levels.slice(0, 20).map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
-  for (const map of [3, 4, 5]) expect(of(map)).toHaveLength(4)
+it('has three levels on each of the maps three to five', () => {
+  expect(levels.slice(0, 15).map(({ id }) => id)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1))
+  for (const map of [3, 4, 5]) expect(of(map)).toHaveLength(3)
   expect(of(3)[0].crowd.fast).toBeGreaterThan(0)
   expect(of(5)[0].crowd.big).toBeGreaterThan(0)
-  expect(levels[19].crowd.boss).toBe(1)
+  expect(levels[14].crowd.boss).toBe(1)
 })
 
 it('keeps every way, lamp and bed of the new maps clear, with a route from street to gate', () => {
@@ -27,7 +27,7 @@ it('keeps every way, lamp and bed of the new maps clear, with a route from stree
 })
 
 it('walks every zombie of the new maps in to the gate when nobody guards it', () => {
-  for (const level of levels.slice(8)) {
+  for (const level of levels.slice(6)) {
     const g = createGuard(level, matesFor(emptyFriends(), level.id))
     ring(g)
     g.me.x = otherX + 37
@@ -38,7 +38,7 @@ it('walks every zombie of the new maps in to the gate when nobody guards it', ()
 })
 
 it('takes a friend on the water only on a lily pad, and wades zombies slowly', () => {
-  const g = createGuard(of(3)[0], matesFor(emptyFriends(), 9))
+  const g = createGuard(of(3)[0], matesFor(emptyFriends(), 7))
   const x = otherX - 8, z = -40
   expect(inWater(x, z)).toBe(true)
   g.carrying = 'duaHau'
@@ -51,7 +51,7 @@ it('takes a friend on the water only on a lily pad, and wades zombies slowly', (
   g.carrying = 'duaHau'
   expect(canStand(g, x, z)).toBe(true)
   // A pad under a friend who was kept there comes back by itself.
-  const again = createGuard(of(3)[0], matesFor(emptyFriends(), 9), 1, [{ id: 'duaHau', x, z, yaw: 0 }])
+  const again = createGuard(of(3)[0], matesFor(emptyFriends(), 7), 1, [{ id: 'duaHau', x, z, yaw: 0 }])
   expect(again.posts.filter((p) => p.on)).toHaveLength(1)
 })
 

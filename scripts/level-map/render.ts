@@ -50,7 +50,7 @@ function strip(hex: string, py0: number, py1: number, y: number, wave: number, s
 const slab = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number): Piece => pebble(hex, x, y, z, w, h, d, undefined, 9)
 const scatter = (k: number, count: number, gap: number, seed: number, make: (i: number, x: number, z: number) => void, edge = 6.2) => {
   for (let i = 0, made = 0; made < count && i < count * 14; i++) {
-    const x = (rand(seed + i) * 2 - 1) * edge, z = wz(bands[k][0] + 24 + rand(seed + i + 400) * (bands[k][1] - bands[k][0] - 44))
+    const x = (rand(seed + i) * 2 - 1) * edge, z = wz(Math.max(bands[k][0], k === 10 ? 60 : 0) + 24 + rand(seed + i + 400) * (bands[k][1] - bands[k][0] - 44))
     if (!clear(x, z, gap)) continue
     make(i, x, z); made++
   } }
@@ -64,7 +64,10 @@ lay(() => [strip('#6d9068', b[3][1] + 4, b[3][0] - 40, 0.06, 0.5, 4)], 0, 0)
 lay(() => [strip('#dcb672', b[4][1] + 4, b[4][0] - 40, 0.08, 0.55, 5)], 0, 0)
 lay(() => [strip('#8fbb55', b[5][1] + 4, b[5][0] - 40, 0.1, 0.5, 6)], 0, 0)
 lay(() => [strip('#bd9270', b[6][1] + 4, b[6][0] - 40, 0.12, 0.45, 7)], 0, 0)
-lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
+lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 40, 0.14, 0.5, 8)], 0, 0)
+lay(() => [strip('#e3bd74', b[8][1] + 4, b[8][0] - 40, 0.16, 0.5, 10)], 0, 0)
+lay(() => [strip('#8fb163', b[9][1] + 4, b[9][0] - 40, 0.18, 0.5, 11)], 0, 0)
+lay(() => [strip('#4f7d4f', b[10][1] + 4, b[10][0] - 200, 0.2, 0.5, 12)], 0, 0)
 
 // ---- 1. the house, opened from above, a room for each level
 {
@@ -97,13 +100,13 @@ lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
   }
   for (let i = 0; i < 150; i++) { const x = (i % 10 - 4.5) * 0.98 + (Math.floor(i / 10) % 2) * 0.4, z = z0 - 0.6 - Math.floor(i / 10) * 1.55; if (z > z1 + 0.4) lay(() => [slab(['#d3b288', '#c09a70', '#caa77c'][i % 3], 0, 0.03, 0, 0.9, 0.07, 1.35)], x, z) }
   const silk = ['#d8453a', '#f0a63c', '#d8453a', '#e8743b', '#d8453a']
-  for (let k = 0; k < 4; k++) { const z = z0 - 4 - k * 5.4, y = 3.3
+  for (let k = 0; k < 3; k++) { const z = z0 - 4 - k * 5.4, y = 3.3
     all.push(bar('#6b4a3a', Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return [u * 5.6, y - (1 - u * u) * 0.75, z, 0.018] as const }), { sides: 5 }))
     for (let i = 0; i < 5; i++) { const u = (i - 2) / 2.7, x = u * 5.6, h = y - (1 - u * u) * 0.75 - 0.3; all.push(pebble(silk[(i + k) % 5], x, h, z, 0.5, 0.46, 0.5), pebble('#f0c95a', x, h + 0.24, z, 0.2, 0.07, 0.2), pebble('#f0c95a', x, h - 0.24, z, 0.2, 0.07, 0.2), bar('#f0c95a', [[x, h - 0.26, z, 0.03], [x, h - 0.5, z, 0.012]], { sides: 6 })); glow(x, h, z, 46, '#ffb35c') } }
   const table = (x: number, z: number) => { put(() => stool(0.42, 0.55, '#8d6240', '#d9a56c'), x, z, 0, 1.25); put(() => phoBowl(0.2), x - 0.16, z, 0, 1, 0.7); put(() => phoBowl(0.18), x + 0.2, z + 0.1, 0, 1, 0.7); for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; put(() => stool(0.2, 0.34, '#c8453c', '#e8604f'), x + Math.sin(a) * 0.85, z + Math.cos(a) * 0.85) } }
-  put(() => marketCart('#d8453a'), -3.5, wz(pos[5][1]) - 1.9, 0.35, 0.95); put(cheCart, 3.6, wz(pos[7][1]) + 2, -0.4, 0.95)
-  put(() => parasol(1.25, 2.3, '#e8604f'), 3.5, wz(pos[6][1]) - 2.2); table(3.5, wz(pos[6][1]) - 1.5); table(-3.5, wz(pos[7][1]) + 0.9); put(() => parasol(1.2, 2.2, '#f0a63c'), -3.5, wz(pos[7][1]) + 0.2)
-  put(scooter, 3.7, wz(pos[4][1]) + 1.9, 0.5, 1.05); put(() => bicycle('#4c8f86'), -4.1, wz(pos[8][1]) - 0.6, 1.2, 1); put(() => pottedPlant(0.3, 1), -4.4, wz(pos[4][1]) + 1.2); put(() => planter(1.4, 0.5), 4.2, wz(pos[8][1]) + 0.8, 0.1); put(mailbox, -4.3, wz(pos[6][1]) + 1.6, 0.4)
+  put(() => marketCart('#d8453a'), -3.7, wz(pos[5][1]) - 0.9, 0.35, 0.95); put(cheCart, 3.3, wz(pos[4][1]) - 0.9, -0.4, 0.95)
+  put(() => parasol(1.25, 2.3, '#e8604f'), 3.2, wz(pos[5][1]) - 0.6); table(3.2, wz(pos[5][1]) + 0.1); table(-3.5, wz(pos[6][1]) + 0.4); put(() => parasol(1.2, 2.2, '#f0a63c'), -3.5, wz(pos[6][1]) - 0.3)
+  put(scooter, 3.7, wz(pos[4][1]) + 1.9, 0.5, 1.05); put(() => bicycle('#4c8f86'), -3.9, wz(pos[6][1]) - 2.4, 1.2, 1); put(() => pottedPlant(0.3, 1), -4.4, wz(pos[4][1]) + 1.2); put(() => planter(1.4, 0.5), 4.3, wz(pos[6][1]) - 2.2, 0.1); put(mailbox, -4.3, wz(pos[5][1]) + 1.6, 0.4)
 }
 // ---- 3. the flooded park
 {
@@ -115,7 +118,7 @@ lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
     for (let i = 0; i < 9; i++) { const a = i * 0.7, fx = x + s * 1.1 + Math.sin(a) * 2.1, fz = z + Math.cos(a) * 0.95; if (clear(fx, fz, 0.55)) put(() => i % 2 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#fff4e6'][i % 3], 0.3, '#e5a341', 0, 0, 1.6), fx, fz, i, 1.4, 0.18) }
     all.push(pebble('#d9c79a', x + s * 1.1, 0.02, z, 5.6, 0.3, 3), pebble('#86b96a', x + s * 1.1, 0.09, z, 5.1, 0.34, 2.6)) }
   // planks laid along the way where it crosses the water
-  for (let n = 8; n < 13; n++) for (let i = 0; i < 15; i++) { const [px, py] = on(n, (i + 0.5) / 15), [qx, qy] = on(n, (i + 1) / 15); if (py > bot - shore - 6 || py < t + shore) continue
+  for (let n = LV[2][0] - 1; n <= LV[2][2]; n++) for (let i = 0; i < 15; i++) { const [px, py] = on(n, (i + 0.5) / 15), [qx, qy] = on(n, (i + 1) / 15); if (py > bot - shore - 6 || py < t + shore) continue
     const x = wx(px), z = wz(py), yaw = Math.atan2(wx(qx) - x, wz(qy) - z); if (nodes.some(([a, c]: number[]) => Math.hypot(a - x, c - z) < 1.35)) continue
     all.push(...move([slab(['#b98556', '#a87548', '#c4935f'][i % 3], 0, 0.36, 0, 1.75, 0.13, 0.36), slab('#7a5236', -0.72, 0.16, 0, 0.14, 0.34, 0.14), slab('#7a5236', 0.72, 0.16, 0, 0.14, 0.34, 0.14)], x, 0, z, yaw)) }
   const wet = (x: number, z: number, r: number) => clear(x, z, r) && Math.abs(x) < 4.9 && z < wz(bot - shore - 24) && z > wz(t + shore + 24) && LV[2].every((n) => { const [a, c] = nodes[n - 1], s = a > 0 ? -1 : 1; return Math.abs(x - a - s * 1.1) > 2.95 || Math.abs(z - c) > 1.75 })
@@ -123,7 +126,7 @@ lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
     all.push(...move([pebble(['#5f9f54', '#76b562', '#4f8d4b'][i % 3], 0, 0.14, 0, 0.75, 0.05, 0.68)], x, 0, z, i, 0.7 + rand(i) * 0.7))
     if (k % 4 === 0) put(() => C.lotus('#f2a0bd', '#ffd3df', '#ffd45c'), x + 0.1, z, i, 0.95, 0.16) }
   let d = 0; for (let i = 0; i < 300 && d < 5; i++) { const x = (rand(i + 7) * 2 - 1) * 4.4, z = wz(t + rand(i + 77) * (bot - t)); if (wet(x, z, 1.5)) { put(lakeDuck, x, z, i * 1.7, 1.35, 0.1); d++ } }
-  const [bx, bz] = [-3.6, wz(pos[11][1]) + 2.1]; if (wet(bx, bz, 0.9)) put(() => rowBoat(1, 2.4, 0.42), bx, bz, 0.7, 1, 0.08)
+  const [bx, bz] = [-3.6, wz(pos[8][1]) + 2.1]; if (wet(bx, bz, 0.9)) put(() => rowBoat(1, 2.4, 0.42), bx, bz, 0.7, 1, 0.08)
   for (let i = 0, z = wz(bot - 8); z > wz(t + 10); z -= 2.3, i++) for (const s of [-1, 1]) put(i % 3 === 1 ? slenderTree : roundTree, s * (6 + rand(i * 3 + s) * 0.4), z + s * 0.5, i, 0.6 + rand(i + s) * 0.16)
   for (const s of [-1, 1]) { put(() => parkBench(1.5), s * 4, wz(bot - 34), 0.1 * s, 1); put(() => streetLamp('#3b5a58'), s * 2.9, wz(bot - 26)); put(() => lampGlobe('#ffe3a0'), s * 2.9, wz(bot - 26)); glow(s * 2.9, 2.8, wz(bot - 26) + 0.44, 56, '#ffe3a0') }
   put(() => wholeParkPlant('sauRieng'), 4.3, wz(t + 30), -0.4, 1); put(() => wholeParkPlant('chuoi'), -4.4, wz(t + 34), 0.4, 1)
@@ -133,27 +136,27 @@ lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
 {
   const [t, bot] = b[3], stone = '#8f96a0', pale = '#b6bcc2'
   put(() => [...[-1.75, 1.75].flatMap((x) => [spun('#d8c8a4', [[0, 0], [0.4, 0], [0.4, 0.2], [0.3, 0.28], [0.3, 2.3], [0.4, 2.4], [0.4, 2.55], [0, 2.55]], x, 0, 0, 20), spun('#b8463b', [[0.31, 0.9], [0.33, 0.9], [0.33, 1.8], [0.31, 1.8]], x, 0, 0, 20)]),
-    bar('#d8c8a4', [[-2.1, 2.7, 0, 0.18, 0.2], [2.1, 2.7, 0, 0.18, 0.2]], { sides: 10 }), ...move(hipRoof(5.2, 1.7, 0.9, '#a5473d'), 0, 2.9, 0), ...move(hipRoof(2.6, 1.2, 0.75, '#b8543f'), 0, 3.75, 0), pebble('#e7b04e', 0, 4.6, 0, 0.3, 0.42, 0.3), pebble('#e7b04e', 0, 2.72, 0.24, 1.3, 0.34, 0.1)], wx(on(12, 0.5)[0]), wz(on(12, 0.5)[1]), 0, 0.9)
+    bar('#d8c8a4', [[-2.1, 2.7, 0, 0.18, 0.2], [2.1, 2.7, 0, 0.18, 0.2]], { sides: 10 }), ...move(hipRoof(5.2, 1.7, 0.9, '#a5473d'), 0, 2.9, 0), ...move(hipRoof(2.6, 1.2, 0.75, '#b8543f'), 0, 3.75, 0), pebble('#e7b04e', 0, 4.6, 0, 0.3, 0.42, 0.3), pebble('#e7b04e', 0, 2.72, 0.24, 1.3, 0.34, 0.1)], wx(on(9, 0.5)[0]), wz(on(9, 0.5)[1]), 0, 0.9)
   const graveAt = (x: number, z: number, i: number) => put(() => C.grave('#b9ad93', '#a5a9a6', '#6f8560', '#c9b98a', '#a8453b', '#d9b050', '#7d5148', '#96695a'), x, z, x > 0 ? -0.5 : 0.5, 0.62 + (i % 2) * 0.05)
   LV[3].forEach((n, i) => { const [x, z] = nodes[n - 1], s = x > 0 ? -1 : 1; graveAt(s * 4.7, z - 2.35, i); if (i % 2) graveAt(-s * 5, z + 0.1, i + 1)
     const lamp = C.stoneLamp(stone, pale, '#ffd98a'), lx = x + (x > 0 ? 1.7 : -1.7)
     put(() => Object.values(lamp).flat() as Piece[], lx, z - 0.4, 0, 0.95); glow(lx, 1.05, z - 0.4, 96, '#ffb347') })
-  put(() => C.stupa(4, '#a8795f', '#6f8560', '#b9b3a4', '#cbbfa5', '#7d5148', '#e0b85a', '#4a3a3e'), 4.3, wz(pos[14][1]) + 2.1, 0.3, 0.62)
-  for (const [x, up, i] of [[-5.6, 60, 3], [5.7, 200, 5], [-5.7, 290, 8], [5.6, 430, 11], [-5.4, 490, 13]]) put(() => deadTree(i, 3.6), x, wz(bot - up), i, 0.9)
-  put(() => C.censer('#a5794a'), -3.4, wz(pos[13][1]) + 1.3, 0, 0.9); put(() => C.bronzeBell('#8a7a4a', '#b9a45c'), -4.3, wz(pos[15][1]) + 2, 0.3, 0.85)
+  put(() => C.stupa(4, '#a8795f', '#6f8560', '#b9b3a4', '#cbbfa5', '#7d5148', '#e0b85a', '#4a3a3e'), 4.3, wz(pos[11][1]) + 2.1, 0.3, 0.62)
+  for (const [x, up, i] of [[-5.6, 50, 3], [5.7, 160, 5], [-5.7, 235, 8], [5.6, 345, 11], [-5.4, 390, 13]]) put(() => deadTree(i, 3.6), x, wz(bot - up), i, 0.9)
+  put(() => C.censer('#a5794a'), -3.4, wz(pos[10][1]) + 1.3, 0, 0.9); put(() => C.bronzeBell('#8a7a4a', '#b9a45c'), -4.3, wz(pos[12][1]) + 2, 0.3, 0.85)
   scatter(3, 16, 1.1, 5000, (i, x, z) => put(() => C.mushroom(0.3, ['#d8a25c', '#b9574a'][i % 2], '#e8dcc4'), x, z, i, 1.4)); scatter(3, 40, 0.9, 6000, (i, x, z) => put(() => tuft(['#6c8f62', '#4f7352', '#86a56c']), x, z, i, 1.6)); scatter(3, 5, 1.2, 6500, (i, x, z) => put(() => C.crow('#2f3040', '#d9a545'), x, z, i, 1.2))
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(conifer, s * 6.4, wz(bot - 90 - i * 145), i, 0.62)
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(conifer, s * 6.4, wz(bot - 80 - i * 110), i, 0.62)
 }
 // ---- 5. the dry safari
 {
   const [t, bot] = b[4]
-  put(safariGate, wx(on(16, 0.5)[0]), wz(on(16, 0.5)[1]), Math.PI / 2, 0.5)
+  put(safariGate, wx(on(12, 0.5)[0]), wz(on(12, 0.5)[1]), Math.PI / 2, 0.5)
   const F = (id: keyof typeof floraPieces, x: number, up: number, size = 0.8, yaw = 0) => put(floraPieces[id], x, wz(bot - up), yaw, size)
-  F('acacia', -5, 95, 0.78, 1); F('baobab', 4.8, 215, 0.72, 2); F('acacia', 5.2, 372, 0.8, 0.4); F('acacia', -5.4, 420, 0.74, 2.4); F('xrong', -4.7, 215, 0.8); F('xrong', 5, 95, 0.7, 1); F('mo', 5.2, 470, 0.7); F('ghe', 4.4, 300, 0.75, 1); F('tangda', -5.6, 160, 0.7); F('da', 5.4, 130, 0.6, 1)
+  F('acacia', -5, 73, 0.78, 1); F('baobab', 4.8, 166, 0.72, 2); F('acacia', 5.2, 286, 0.8, 0.4); F('acacia', -5.5, 270, 0.74, 2.4); F('xrong', -4.7, 166, 0.8); F('xrong', 5, 73, 0.7, 1); F('ghe', 4.4, 231, 0.75, 1); F('tangda', -5.6, 123, 0.7); F('da', 5.4, 100, 0.6, 1)
   // A water hole under two palms.
-  const [hx, hz] = [pos[19][0] > 195 ? -3.4 : 3.4, wz(pos[19][1]) + 1.2]; lay(() => [pebble('#c79a5a', 0, 0.09, 0, 4.2, 0.1, 2.9), pebble('#5fb3bd', 0, 0.13, 0, 3.6, 0.1, 2.4), pebble('#7cc9cd', -0.2, 0.17, 0.1, 2.6, 0.06, 1.5)], hx, hz)
+  const [hx, hz] = [pos[14][0] > 195 ? -3.4 : 3.4, wz(pos[14][1]) + 1.2]; lay(() => [pebble('#c79a5a', 0, 0.09, 0, 4.2, 0.1, 2.9), pebble('#5fb3bd', 0, 0.13, 0, 3.6, 0.1, 2.4), pebble('#7cc9cd', -0.2, 0.17, 0.1, 2.6, 0.06, 1.5)], hx, hz)
   put(floraPieces.cau, hx + (hx > 0 ? 1.6 : -1.6), hz - 0.9, 0.5, 0.62); for (let i = 0; i < 6; i++) put(floraPieces.lau, hx + Math.sin(i * 1.05) * 1.9, hz + Math.cos(i * 1.05) * 1.35, i, 0.4)
-  put(lionRockPieces, 0.4, wz(t + 74), 0, 0.62); put(lookout, -4.6, wz(t + 110), 0.3, 0.55)
+  put(lionRockPieces, 3.5, wz(t + 70), 0, 0.5); put(lookout, -5.3, wz(t + 50), 0.3, 0.5)
   scatter(4, 34, 1, 7000, (i, x, z) => put(floraPieces[(['co', 'bui', 'co'] as const)[i % 3]], x, z, i, 0.55 + rand(i) * 0.25)); scatter(4, 16, 0.9, 8000, (i, x, z) => put(() => boulder(0.5, 0.32, 0.42, ['#b98d5c', '#a67c52'][i % 2], i), x, z, i))
 }
 // ---- 6. the meadow of windmills
@@ -175,24 +178,40 @@ lay(() => [strip('#8aa77c', b[7][1] + 4, b[7][0] - 200, 0.14, 0.5, 8)], 0, 0)
 {
   const [t, bot] = b[7]
   lay(() => [strip('#5fb3bd', bot - 40, t + 30, 0.16, 0.5, 9, -5.4, 5.4, true)], 0, 0)
-  for (let i = 0, made = 0; made < 9 && i < 200; i++) { const x = (rand(13000 + i) * 2 - 1) * 4.4, z = wz(t + 40 + rand(13400 + i) * (bot - t - 80)); if (!clear(x, z, 1.3)) continue; made++; put(() => fruitBoat(made), x, z, rand(i) * 3, 0.6, 0.18) }
+  for (let i = 0, made = 0; made < 9 && i < 200; i++) { const x = (rand(13000 + i) * 2 - 1) * 4.4, z = wz(t + 40 + rand(13400 + i) * (bot - t - 80)); if (!clear(x, z, 1.9)) continue; made++; put(() => fruitBoat(made), x, z, rand(i) * 3, 0.6, 0.18) }
   scatter(7, 24, 0.9, 14000, (i, x, z) => put(() => [pebble(['#5f9f54', '#76b562'][i % 2], 0, 0.2, 0, 0.7, 0.05, 0.62)], x, z, i, 0.8), 4.8)
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(floraPieces.cau, s * 6.3, wz(bot - 40 - i * 110), i, 0.5)
 }
 // ---- 9. the sandstorm desert
 {
   const [t, bot] = b[8]
-  lay(() => [strip('#e3bd74', bot + 4, t - 200, 0.143, 0.5, 10)], 0, 0)
-  const [hx, hz] = [pos[31][0] > 195 ? -3.4 : 3.4, wz(pos[31][1])]; lay(() => [pebble('#c79a5a', 0, 0.2, 0, 4, 0.1, 2.8), pebble('#4fb4cf', 0, 0.25, 0, 3.3, 0.1, 2.2)], hx, hz)
+  const [hx, hz] = [pos[26][0] > 195 ? -3.4 : 3.4, wz(pos[26][1])]; lay(() => [pebble('#c79a5a', 0, 0.2, 0, 4, 0.1, 2.8), pebble('#4fb4cf', 0, 0.25, 0, 3.3, 0.1, 2.2)], hx, hz)
   for (const s of [-1, 1]) put(floraPieces.cau, hx + s * 1.9, hz - 0.8, s, 0.55)
   scatter(8, 16, 1.1, 15000, (i, x, z) => put(floraPieces.xrong, x, z, i, 0.5 + rand(i) * 0.35)); scatter(8, 22, 0.9, 16000, (i, x, z) => put(() => boulder(0.6, 0.36, 0.5, ['#c99756', '#b98d5c'][i % 2], i), x, z, i)); scatter(8, 12, 1, 17000, (i, x, z) => put(floraPieces.bui, x, z, i, 0.6))
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) put(floraPieces.xrong, s * 6.3, wz(bot - 50 - i * 130), i, 0.8)
 }
+// ---- 10. the bamboo forest, with one tall bamboo down across the ground
+{
+  const [t, bot] = b[9], culm = (long: number) => (): P => [bar('#a4bd58', [[0, 0.16, 0, 0.17], [0, 0.18, long / 2, 0.15], [0, 0.14, long, 0.1]], { sides: 12, smooth: 2 }), ...Array.from({ length: 6 }, (_, i) => bar('#7f9a40', [[0, 0.17, (i + 0.5) * long / 6, 0.18], [0, 0.17, (i + 0.5) * long / 6 + 0.07, 0.18]], { sides: 12, smooth: 0 })), ...Array.from({ length: 9 }, (_, i) => pebble(['#7fae4a', '#94bd58'][i % 2], (i % 2 - 0.5) * 0.8, 0.22, long - i * 0.2, 0.7, 0.1, 0.24, [0, i * 1.1, 0], 8))]
+  for (const s of [-1, 1]) for (let i = 0; i < 8; i++) put(floraPieces.tre, s * (5.3 + (i % 2) * 0.9), wz(bot - 18 - i * 54), i * 1.3 + s, 0.62 + rand(i * 5 + s) * 0.14)
+  LV[9].forEach((n, i) => { const [x, z] = nodes[n - 1], s = x > 0 ? -1 : 1; put(culm(3), s * 4.4, z + 1.2, -s * (1.1 + i * 0.2), 0.95) })
+  scatter(9, 30, 0.9, 18000, (i, x, z) => put(floraPieces.duongxi, x, z, i, 0.34 + rand(i) * 0.2), 4.6); scatter(9, 34, 0.7, 19000, (i, x, z) => put(() => tuft(['#86ab4e', '#a9c25e', '#6f9444']), x, z, i, 1.4), 5)
+  scatter(9, 7, 1, 19500, (i, x, z) => put(() => boulder(0.5, 0.34, 0.44, ['#98a184', '#858f76'][i % 2], i), x, z, i), 4.8)
+}
+// ---- 11. the old jungle
+{
+  const [t, bot] = b[10], lamp = C.stoneLamp('#8f96a0', '#b6bcc2', '#ffd98a')
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) put(i % 3 === 1 ? floraPieces.mo : floraPieces.rung, s * (5.7 + (i % 2) * 0.5), wz(bot - 30 - i * 78), i * 1.7 + s, 0.62 + rand(i * 7 + s) * 0.12)
+  for (let i = 0; i < 6; i++) put(i % 2 ? floraPieces.mo : floraPieces.rung, -5 + i * 2, wz(t + 62 - (i % 2) * 26), i, 0.62)
+  LV[10].forEach((n) => { const [x, z] = nodes[n - 1], s = x > 0 ? 1 : -1; put(() => Object.values(lamp).flat() as Piece[], x + s * 1.5, z - 0.5, 0, 0.8); glow(x + s * 1.5, 0.9, z - 0.5, 80, '#ffc766') })
+  scatter(10, 34, 0.9, 20000, (i, x, z) => put(floraPieces.duongxi, x, z, i, 0.36 + rand(i) * 0.22), 5); scatter(10, 16, 0.8, 21000, (i, x, z) => put(() => C.mushroom(0.3, ['#c8574a', '#e0a850'][i % 2], '#efe3c6'), x, z, i, 1.4), 5); scatter(10, 30, 0.7, 22000, (i, x, z) => put(() => tuft(['#4f8a4a', '#3f7046', '#6b9a52']), x, z, i, 1.5), 5)
+}
 // ---- stepping stones all the way, but not on the planks of the water
 for (let n = 1; n < pos.length - 1; n++) for (let i = 0; i < 9; i++) { const [px, py] = on(n, (i + 0.5) / 9), x = wx(px), z = wz(py); if (py < b[2][1] - 58 && py > b[2][0] + 58) continue
   if (nodes.some(([a, c]: number[]) => Math.hypot(a - x, c - z) < 1.15)) continue
-  const inside = py > pos[3][1] - 62 && n < 4
-  if (!inside) lay(() => [slab(['#fff3d8', '#f6e6c4', '#fffaf0'][i % 3], 0, 0.1, 0, 0.95, 0.12, 0.52)], x + (rand(i + n) - 0.5) * 0.12, z, (rand(n * 9 + i) - 0.5) * 0.5) }
+  // Each ground lies a little above the one before it, and the stones above theirs.
+  const inside = py > pos[3][1] - 62 && n < 4, lift = Math.max(0.1, 0.06 + 0.02 * b.findIndex(([top]) => py > top) + (py > b[7][0] && py < b[7][1] ? 0.02 : 0))
+  if (!inside) lay(() => [slab(['#fff3d8', '#f6e6c4', '#fffaf0'][i % 3], 0, lift, 0, 0.95, 0.12, 0.52)], x + (rand(i + n) - 0.5) * 0.12, z, (rand(n * 9 + i) - 0.5) * 0.5) }
 scatter(0, 40, 0.5, 9000, (i, x, z) => { if (z > wz(pos[1][1] + 66)) put(() => i % 2 ? tuft() : flower(['#f2a7c3', '#ffe08a', '#fff4e6'][i % 3], 0.28, '#e5a341', 0, 0, 1.5), x, z, i, 1.4) })
 
 async function shot(still: P, ground: P, w: number, h: number, scale: number, view: { x: number; pxTop: number } | null, look?: { y: number; wide: number }) {
