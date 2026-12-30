@@ -17,7 +17,6 @@ import { bar, pebble, spun } from '../../../itemShapes'
 import { classroom, fruitBoat, schoolFlag, windmill } from '../../../laterShapes'
 import { grave, lotus, pad, stoneLamp, stupa, mushroom } from '../../cemetery/rendering/cemeteryShapes'
 import { damPieces } from './damStage'
-import { guardThings } from './guardThings'
 import { airs, lastAirs } from './otherAir'
 import { makeKit, moreGuarded, skyMesh, type Geometry, type Raised } from './stageKit'
 
@@ -153,7 +152,7 @@ export function* landPieces(map: Land, scene: Scene, geometry: Geometry, root: T
   }
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[map], x, lamp.z, map === 4 ? 0.09 : 0.05)
+    guard(x, lamp.z, map === 4 ? 0.09 : 0.05)
   }
   // The camp where one wakes: a pale tent.
   if (map === 5) put(() => [spun('#efe3c6', [[0, 0], [1.6, 0], [0.12, 2], [0, 2.05]], 0, 0, 0, 10), bar('#7a5a3c', [[0, 1.9, 0, 0.04], [0, 2.4, 0, 0.03]], { sides: 6 })], bed.x - otherX + 6, 0, 0.6)

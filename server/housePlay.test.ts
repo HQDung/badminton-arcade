@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HouseRoomEngine } from './houseRoom.ts'
 import type { PvpSocket } from './roomCore.ts'
+import { lostFor } from '../src/games/zombie-door/app/keyFilm.hot'
 import { makeHouseGuard, type GuardView } from '../src/games/zombie-door/app/houseGuard'
 import { goodSpot, news, type Guard, type Kept } from '../src/games/zombie-door/gameplay/guard.ts'
 import type { HouseEvent } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
@@ -141,7 +142,10 @@ it('swings at once, moves zombies smoothly, and all see the same end', async () 
   expect(far).toBeLessThan(0.35)
   expect(back === 0 || back === moved || back / moved < 0.02 || back / moved > 0.98).toBe(true)
   for (const area of server().areas) area.hold = 0
+  // The room says it at once; one's own view says it when the film at the gate is over.
   await frames([a, b], 4)
+  for (const one of [a, b]) expect([one.view().phase, one.view().look]).toEqual(['wave', 2])
+  await frames([a, b], lostFor - 3)
   for (const one of [a, b]) expect([one.view().phase, one.view().look]).toEqual(['lost', 2])
   expect(a.events.find(({ type }) => type === 'house_lost')).toEqual(b.events.find(({ type }) => type === 'house_lost'))
 })

@@ -16,6 +16,7 @@ import { stepGuard } from '../gameplay/guard.hot'
 import { demoLevel, demoMates, levels } from '../gameplay/levels'
 import { actAt, hitNow, leftOf, nearestPost, stamp, standing, struckNow } from './houseGuard.hot'
 import { endLook, leavePlace, lostFor, startLook, stepLook, type Look } from './houseLook.hot'
+import { film } from './keyFilm.hot'
 
 export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle' | 'fell' | 'takeLamp' | 'setLamp'
 export type GuardView = {
@@ -111,12 +112,20 @@ export function makeHouseGuard(on: HouseEvents) {
     aim(g, g.me)
     walker.yaw = g.me.yaw
   }
+  /** The film of a loss is heard as well: the pieces as they meet, and the lock. */
+  function stepFilm(g: Guard, dt: number) {
+    const was = look.t
+    stepLook(look, g, dt)
+    if (look.on !== 2) return
+    if (was < film.merge && look.t >= film.merge) on.happened(news.relit)
+    if (was < film.open && look.t >= film.open) on.happened(news.placed)
+  }
   function stepRoom(g: Guard, dt: number, walker: Walker) {
     const { me } = g
     said += dt
     if (look.on) {
       const tour = look.on === 1
-      stepLook(look, g, dt)
+      stepFilm(g, dt)
       // Nobody waits for whoever still looks at the map.
       if (tour && look.on && g.phase !== 'calm') endLook(look, g)
       if (tour && !look.on) toured = true
@@ -407,7 +416,7 @@ export function makeHouseGuard(on: HouseEvents) {
         g.me.safe = 1
       } else if (look.on) {
         const tour = look.on === 1
-        stepLook(look, g, dt)
+        stepFilm(g, dt)
         if (tour && !look.on) toured = true
         return tell()
       }

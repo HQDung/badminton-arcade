@@ -41,19 +41,21 @@ export function gateStones(): P[] {
   }
   return out
 }
-/** The leaves, swung toward whoever comes, and the hooks and cages of the two lanterns. */
-export function gateIron(): P[] {
+/** Where the leaves hang, and how far each is turned as they stand open toward whoever comes. */
+export const leafAt = { x: 1.52, z: 0.42, open: (s: 1 | -1) => s < 0 ? -1.85 : -1.29 }
+/** One iron leaf from its hinge at 0 along x. */
+export function gateLeaf(): P[] {
+  const leaf: P[] = [], w = 1.42
+  for (const y of [0.22, 1.35, 2.62]) leaf.push(plate(iron, w / 2, y, 0, w, 0.07, 0.05))
+  for (const i of range(8)) { const x = 0.04 + i * (w - 0.08) / 7, top = 2.62 + 0.62 * Math.sin((1 - i / 7) * 0.4 + i / 7 * 1.45); leaf.push(bar(iron, [[x, 0.12, 0, 0.02], [x, top, 0, 0.018]], { sides: 7 }), spun(iron, [[0, 0], [0.045, 0.03], [0.03, 0.09], [0, 0.22]], x, top, 0, 8)) }
+  for (const [cx, cy, d] of [[0.36, 0.8, 1], [1.02, 0.8, -1], [0.36, 1.98, -1], [1.02, 1.98, 1]] as const) leaf.push(bar(iron, range(14).map((i) => { const a = i / 13 * 7.5, r = 0.3 - i * 0.018; return [cx + d * Math.cos(a) * r, cy + Math.sin(a) * r, 0.03, 0.015] as const }), { sides: 6, smooth: 1 }))
+  return leaf
+}
+/** The leaves, unless they hang on their own, and the hooks and cages of the two lanterns. */
+export function gateIron(leaves = true): P[] {
   const { wide } = gateSize, out: P[] = []
-  // The iron leaves, swung toward whoever comes.
-  both((s) => {
-    const leaf: P[] = [], w = 1.42
-    for (const y of [0.22, 1.35, 2.62]) leaf.push(plate(iron, w / 2, y, 0, w, 0.07, 0.05))
-    for (const i of range(8)) { const x = 0.04 + i * (w - 0.08) / 7, top = 2.62 + 0.62 * Math.sin((1 - i / 7) * 0.4 + i / 7 * 1.45); leaf.push(bar(iron, [[x, 0.12, 0, 0.02], [x, top, 0, 0.018]], { sides: 7 }), spun(iron, [[0, 0], [0.045, 0.03], [0.03, 0.09], [0, 0.22]], x, top, 0, 8)) }
-    for (const [cx, cy, d] of [[0.36, 0.8, 1], [1.02, 0.8, -1], [0.36, 1.98, -1], [1.02, 1.98, 1]] as const) leaf.push(bar(iron, range(14).map((i) => { const a = i / 13 * 7.5, r = 0.3 - i * 0.018; return [cx + d * Math.cos(a) * r, cy + Math.sin(a) * r, 0.03, 0.015] as const }), { sides: 6, smooth: 1 }))
-    // Mirrored by turning: the hinge is at the pillar's inner edge.
-    out.push(...move(leaf, s * 1.52, 0, 0.42, s < 0 ? -1.85 : -1.29))
-    return []
-  })
+  // Mirrored by turning: the hinge is at the pillar's inner edge.
+  if (leaves) both((s) => { out.push(...move(gateLeaf(), s * leafAt.x, 0, leafAt.z, leafAt.open(s))); return [] })
   both((s) => { out.push(bar(iron, [[s * wide, 2.36, 0.45, 0.03], [s * wide, 2.5, 0.72, 0.026], [s * wide, 2.36, 0.94, 0.02], [s * wide, 2.24, 0.94, 0.014]], { sides: 7, smooth: 3 }), ...move(lanternCage(0.17, 0.46, iron), s * wide, 1.78, 0.94)); return [] })
   return out
 }

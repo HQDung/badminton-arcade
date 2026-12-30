@@ -5,7 +5,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { doorShapes, plantPieces, pot } from './doorShapes'
 import { parkPlantIds, type ParkPlantId } from './friends'
 import { farGate, gateBlocks, gateBridge, gateDeck, gatePots, gateShelf } from './gateLayout'
-import { bookShelf, gateFeet, gateLamp, gateScale, oldLamp, oldLampLight, plankDeck, ropeRail, shoot } from './gateShapes'
+import { bookShelf, gateFeet, gateIron, gateLamp, gateLeaf, gateScale, leafAt, oldLamp, oldLampLight, plankDeck, ropeRail, shoot } from './gateShapes'
 import type { makeGeometry } from './geometry'
 import { move } from './itemShapes'
 import type { Piece } from './peopleShapes'
@@ -30,6 +30,8 @@ export type Gate = {
   setLit(on: boolean): void
   /** How many of the three still burn while the gate is being guarded. */
   setLamps(lit: 0 | 1 | 2 | 3): void
+  /** Turns the iron leaves of the gate over there: `shut` from open to closed, `burst` from closed to flung open the other way. */
+  swing(shut: number, burst: number): void
   meshes: Mesh[]
 }
 /** `front` is +1 when it faces +z. The arch is empty: what shows in it is up to gatePortal.ts. */
@@ -37,7 +39,10 @@ export function makeGate(scene: Scene, geometry: Geometry, at: Point, front: 1 |
   const white = geometry.paint('gate stone', '#ffffff'), turn = front > 0 ? 0 : Math.PI
   const raise = (name: string, make: () => readonly Piece[], size = gateScale, y = ground - 0.03) =>
     geometry.item(name, forTheWorld(() => move([...make()], 0, 0, 0, turn, size)), at.x, y, at.z, white)
-  const body = raise('gate', () => Object.values(doorShapes.gate).flat())
+  // Only the gate over there is ever shut, so only its leaves hang on their own.
+  const hung = front < 0, body = raise('gate', () => hung ? [...doorShapes.gate.stone, ...gateIron(false), ...doorShapes.gate.vines] : Object.values(doorShapes.gate).flat())
+  const leaves = hung ? ([-1, 1] as const).map((s) => ({ s, mesh: geometry.item(`gate leaf ${s}`, forTheWorld(() => move(gateLeaf(), 0, 0, 0, 0, gateScale)), at.x + s * front * leafAt.x * gateScale, ground - 0.03, at.z + front * leafAt.z * gateScale, white) })) : []
+  for (const { s, mesh } of leaves) mesh.rotation.y = turn + leafAt.open(s)
   const feet = raise('gate feet', gateFeet, 1, ground + 0.03)
   const [dark, bright] = [geometry.paint('gate lamp out', '#4e4b4e', 0.1), geometry.paint('gate lamp lit', '#ffcf7a', 1)]
   const lamps = ([0, 1, 2] as const).map((i) => {
@@ -48,14 +53,26 @@ export function makeGate(scene: Scene, geometry: Geometry, at: Point, front: 1 |
     mesh.material = dark
     return mesh
   })
-  const meshes = [body, feet, ...lamps]
+  const meshes = [body, feet, ...lamps, ...leaves.map(({ mesh }) => mesh)]
   // The arch with its pillars, each stub of wall, and each leaf fade on their own.
   const boxes = gateBlocks(at, front).map(({ x0, x1, z0, z1 }, i) => [x0, 0, z0, x1, i % 3 === 1 ? 2.4 : 4.4, z1])
   still(scene, meshes, [[at.x - 3.4, 0, at.z - 0.78, at.x + 3.4, 7.2, at.z + 0.78], ...boxes.filter((_, i) => i % 3)])
+  let swung = 0
   const show = (lit: number) => lamps.forEach((lamp, i) => { lamp.material = i >= 3 - lit ? bright : dark })
   return {
     setLit: (on) => show(on ? 3 : 0),
     setLamps: show,
+    swing(shut, burst) {
+      if (shut + burst === swung) return
+      swung = shut + burst
+      for (const { s, mesh } of leaves) {
+        const open = leafAt.open(s), closed = s < 0 ? 0 : -Math.PI
+        mesh.unfreezeWorldMatrix()
+        mesh.rotation.y = turn + open + (closed - open) * shut - s * burst * 1.45
+        mesh.freezeWorldMatrix()
+        mesh.getBoundingInfo().update(mesh.getWorldMatrix())
+      }
+    },
     meshes,
   }
 }

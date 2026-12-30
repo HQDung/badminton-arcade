@@ -26,14 +26,17 @@ const startPosts = 12
 export async function makeGuardArt(scene: Scene, geometry: Geometry, root: TransformNode): Promise<GuardArt> {
   let holds = () => startPosts
   const models = await loadDoorModels(scene), all: Layer[] = [], white = geometry.paint('guard friends', '#ffffff')
+  // Named soft, so that it is lit from the viewer's side (flatTone.ts) and its gold is never in the dark.
+  const golden = geometry.paint('gate key soft', '#ffffff')
+  golden.fogEnabled = false
   const crowd: GuardArt['crowd'] = []
   /** A layer that takes `per` instances for every friend, and `extra` besides. */
   const each = (made: Layer, per: number, extra = 0) => {
     crowd.push({ layer: made, per, extra })
     return made
   }
-  function layer(name: string, shape: ColoredShape, most: number, glow?: string): Layer {
-    const paint = glow ? geometry.paint(name, glow, 1) : white, mesh = geometry.shaped(`guard ${name}`, 0, 0, 0, { ...shape, uvs: [] }, paint), at = new Float32Array(most * 16)
+  function layer(name: string, shape: ColoredShape, most: number, glow?: string, own = white): Layer {
+    const paint = glow ? geometry.paint(name, glow, 1) : own, mesh = geometry.shaped(`guard ${name}`, 0, 0, 0, { ...shape, uvs: [] }, paint), at = new Float32Array(most * 16)
     if (glow) paint.disableLighting = true
     else mesh.setVerticesData('color', shape.colors)
     mesh.parent = root
@@ -178,12 +181,15 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     flame: each(glowing('flame', [bar('#ffffff', [[0, 0, 0, 0.12], [0.03, 0.22, 0, 0.17], [-0.03, 0.5, 0, 0.09], [0.05, 0.78, 0, 0.01]], { sides: 8, smooth: 3 })], startPosts * (ringFlames + innerFlames), '#ff8a3d'), ringFlames + innerFlames),
     puff: each(glowing('puff', [pebble('#ffffff', 0, 0, 0, 0.24, 0.2, 0.24, undefined, 9)], mostFoes * 3 + startPosts * 18, '#c9cf5a'), 18, mostFoes * 3),
     knot: glowing('knot', [{ hex: '#ffffff', shape: ringData(0.42, 0.06, 22) }], mostFoes, '#ef5a4a'),
+    piece: layer('key piece', models.key.piece, mostPlaces, undefined, golden), great: layer('great key', models.key.great, 1, undefined, golden), lock: layer('lock', models.key.lock, 1, undefined, golden), shackle: layer('shackle', models.key.shackle, 1),
+    flash: patch('flash', 1, '#ffeaa6', [1, 0.95, 0.75], 40, 0.95, [[0.18, 0.72], [0.4, 0.36], [0.7, 0.12], [1, 0]]),
+    gold: bits('gold', [spun('#ffffff', [[0, -0.09], [0.05, 0], [0, 0.09]], 0, 0, 0, 6)], 72, 2.4, '#ffe07a'),
     leaves: bits('leaves', [bar('#8fae4a', [[0, 0, -0.13, 0.01, 0.01], [0, 0.03, 0, 0.075, 0.015], [0, 0, 0.13, 0.01, 0.01]], { sides: 6 })], 96, 6),
     juice: bits('juice', [pebble('#ffffff', 0, 0, 0, 0.13, 0.11, 0.13, undefined, 7)], 64, 6, '#ff8f7a'),
     sparks: bits('sparks', [pebble('#ffffff', 0, 0, 0, 0.08, 0.08, 0.08, undefined, 7)], 24, 5, '#fff4d0'),
     dreams: bits('dreams', [pebble('#ffffff', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 9)], 24, -0.1, '#bcd4e6'),
     was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(startPosts * 2), holds: startPosts, crowd,
-    time: 0, reduced: false, swung: 9, touring: false, alive: 0,
+    time: 0, reduced: false, swung: 9, touring: false, filmed: -1, alive: 0,
   }
   holds = () => made.holds
   return made

@@ -13,6 +13,7 @@ import { demoLevel } from '../gameplay/levels'
 import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard, type Shown } from './guardArt.hot'
 import { stepTides } from './damStage.hot'
+import { burstNow, shutNow as gateShut } from './keyArt.hot'
 import { housePieces } from './houseStage'
 import { makeLessonLight } from './lessonLight'
 import { stepLessonLight, type LessonLight, type Lit, type Place } from './lessonLight.hot'
@@ -146,6 +147,8 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       // The gate burns as long as one place stands.
       const lit = guard?.phase === 'lost' ? 0 : 3
       if (lit !== lamps) gate.setLamps(lamps = lit)
+      const filmed = guard?.phase === 'lost' && tour?.on === 2 ? tour.t : 0
+      gate.swing(gateShut(filmed), burstNow(filmed))
       const sky = now!.sky
       // Up with an eye that rises over the map, or its foot would lie beyond what is drawn.
       const up = Math.max(0, eye.y - 6)
@@ -225,7 +228,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         for (const { mates } of guard.people) for (let i = 0; i < mates.length; i++) art.need(mates[i].id)
       }
       writeGuard(art, guard, dt, tour)
-      return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
+      return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.phase === 'lost' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },
   }
   stage.lay(first)

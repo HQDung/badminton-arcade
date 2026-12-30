@@ -252,17 +252,14 @@ export const items: Record<string, () => void> = {
     }
   },
   // --- The house on the other side of the gate, for the map over there. ---
-  // The lamp of a lane: a lantern among flowers.
+  // A place to hold: a piece of the key of the gate over its stone.
   'over-lamp'() {
-    const iron = '#33463f'
-    turned([[0, -1.4], [.42, -1.4], [.4, -1.28], [.16, -1.18], [.09, -1], [.08, .55], [.2, .66], [0, .68]], iron)
-    turned([[0, .66], [.28, .68], [.42, 1.3], [0, 1.32]], '#ffd77c')
-    turned([[.5, 1.28], [.52, 1.36], [.2, 1.62], [.06, 1.7], [0, 1.86]], iron); ring(.6, .06, iron, [0, .7, 0])
-    for (const s of [0, 1, 2, 3]) { const a = s * PI / 2 + .4; rod([[cos(a) * .3, .7, sin(a) * .3], [cos(a) * .44, 1.3, sin(a) * .44]], .035, iron) }
-    for (const [x, z, s, c] of [[-1, .1, 1, '#ff8fa3'], [.95, .2, 1.05, '#ffd24a'], [-.45, .85, .8, '#ffffff'], [.5, .9, .8, '#ff8fa3'], [-.7, -.65, .8, '#ffd24a'], [.75, -.6, .85, '#ffffff']] as const) {
-      ball([.8 * s, .62 * s, .7 * s], '#5a9a58', [x, -1.2, z])
-      for (const [dx, dy, dz] of [[-.2, .26, .1], [.18, .3, .06], [0, .14, .32]]) ball([.26, .22, .26], c, [x + dx * s, -1.2 + dy * s, z + dz * s])
-    }
+    const stone = '#8d8a96', gold = '#f0b429', deep = '#c98a1b'
+    turned([[0, -1.4], [.95, -1.4], [.98, -1.24], [.7, -1.14], [.56, -.98], [.5, -.62], [.72, -.5], [.72, -.36], [0, -.34]], stone)
+    // The bow with its ruby, the shank and the teeth, tip down.
+    ring(1.3, .2, gold, [0, 1.25, 0], [PI / 2, 0, 0]); ball(.52, '#d8344f', [0, 1.25, 0]); ring(.62, .09, deep, [0, 1.25, 0], [PI / 2, 0, 0])
+    turned([[0, -.3], [.1, -.28], [.12, -.2], [.12, .42], [.22, .46], [.22, .58], [0, .62]], gold)
+    block([.42, .17, .18], gold, [.28, -.12, 0], undefined, .05); block([.32, .15, .18], gold, [.24, .14, 0], undefined, .05)
   },
   // The mansion itself, for the way home to it.
   'over-hall'() {
