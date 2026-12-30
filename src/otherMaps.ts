@@ -1,6 +1,6 @@
 // The later maps beyond the gate: the flooded park, the cemetery island and the dry safari.
 // Only numbers, counted like otherSide.ts's: metres from the middle of the gate. No DOM or Babylon.
-import { gateBlocks } from './gateLayout'
+import { gateBlocks } from './gateLayout.ts'
 import type { Point, Rect } from './walkmap'
 
 const X = 400

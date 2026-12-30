@@ -8,18 +8,20 @@ export type ParkMember = {
 }
 export type SocialPeer = { player: ClubPlayerSnapshot; park?: ParkMember; notify: (event: ParkEvent) => void; online: boolean }
 
+type CanInvite = (code: string, host: string, guest: string) => boolean
+
 export class ParkSocial {
   private readonly invites = new Invitations()
   private writes: Promise<unknown> = Promise.resolve()
   readonly store: ParkStore
   private readonly activities: Partial<Record<Invitation['activity'], ActivityAdapter>>
-  private readonly canInviteToRace?: (code: string, host: string, guest: string) => boolean
+  private readonly canInvite: Partial<Record<Invitation['activity'], CanInvite>>
 
   constructor(store: ParkStore, activities: Partial<Record<Invitation['activity'], ActivityAdapter>>,
-    canInviteToRace?: (code: string, host: string, guest: string) => boolean) {
+    canInvite: Partial<Record<Invitation['activity'], CanInvite>> = {}) {
     this.store = store
     this.activities = activities
-    this.canInviteToRace = canInviteToRace
+    this.canInvite = canInvite
   }
 
   async identify(access: ParkAccess): Promise<ParkMember | undefined> {
@@ -89,7 +91,7 @@ export class ParkSocial {
     if (action === 'invite') {
       if ((!room && identity.busy) || other.park.busy) return notify('busy')
       const activity = message.activity ?? 'badminton'
-      if (!this.activities[activity] || (room && !this.canInviteToRace?.(room, identity.profile, other.park.profile)))
+      if (!this.activities[activity] || (room && !this.canInvite[activity]?.(room, identity.profile, other.park.profile)))
         return notify('failed')
       const request = this.invites.offer(self.player.playerId, other.player.playerId, activity, room)
       if (!request) return notify('busy')

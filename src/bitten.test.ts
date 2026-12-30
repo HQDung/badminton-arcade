@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { areaMost, biteAfterWin, cureOne, flood, readBites, rollBite, writeBites, type Mortal } from './bitten'
+import { areaMost, biteAfterWin, cureOne, flood, readBites, rollBite, writeBites, type Mortal, floodTogether, seeded } from './bitten'
+import { cityFolk } from './cityFolk'
 
 const folk: Mortal[] = (['street', 'square', 'park', 'lane', 'plaza'] as const).flatMap((area) =>
   Array.from({ length: 5 }, (_, i) => ({ id: `${area}${i}`, area, beast: i > 2 })))
@@ -72,5 +73,27 @@ it('always bites somebody, not only a few ducks', () => {
     const { who } = rollBite(1, town, dice(i * 9973331 % 2147483647))
     expect(who.some((id) => !town.find((one) => one.id === id)!.beast)).toBe(true)
     expect(new Set(who.map(areaOf)).size).toBeLessThanOrEqual(areaMost)
+  }
+})
+
+it('leaves a city full of zombies after a loss, but never all of it', () => {
+  for (let i = 1; i < 300; i++) {
+    const { who } = flood([], 1, cityFolk, dice(i * 9973331 % 2147483647))[0]
+    expect(who.length).toBeGreaterThanOrEqual(20)
+    expect(who.length).toBeLessThan(cityFolk.length * 0.85)
+  }
+})
+
+it('costs every city of a room the same, each as far as it can bear', () => {
+  for (let seed = 1; seed < 200; seed++) {
+    const { who } = rollBite(3, cityFolk, seeded(seed))
+    expect(rollBite(3, cityFolk, seeded(seed)).who).toEqual(who)
+    // A city with nobody ill keeps them all, under the level that is that player's own.
+    expect(new Set(floodTogether([], who, 1, cityFolk)[0].who)).toEqual(new Set(who))
+    // One that has some already never has more than the map may bear, nor anybody twice, and forgets nobody else.
+    const before = flood([], 2, cityFolk, seeded(seed + 1000)), after = floodTogether(before, who, 3, cityFolk), ill = after.flatMap((bite) => bite.who)
+    expect(after[0]).toEqual(before[0])
+    expect(new Set(ill).size).toBe(ill.length)
+    expect(new Set(cityFolk.filter(({ id }) => ill.includes(id)).map(({ area }) => area)).size).toBeLessThanOrEqual(areaMost)
   }
 })

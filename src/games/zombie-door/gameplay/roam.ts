@@ -1,6 +1,6 @@
 // The last level of every map has no ways: each zombie comes from anywhere along the edge and
 // wanders to the gate by a route of its own, another one each time the level is played.
-import { areas, brokenNow, layouts, mapNow, otherRoute, otherX, settleOver } from '../../../otherSide'
+import { areas, brokenNow, layouts, mapNow, otherRoute, otherX, settleOver } from '../../../otherSide.ts'
 import type { Point } from '../../../walkmap'
 
 /** Every route ends the same: before the arch and into it. */

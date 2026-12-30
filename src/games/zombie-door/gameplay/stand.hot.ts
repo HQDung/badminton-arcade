@@ -1,5 +1,5 @@
 // Where a friend can be put down. Asked every frame while one is carried, so nothing here may allocate.
-import { areaAt, inWater, otherSolids, standGround } from '../../../otherSide'
+import { areaAt, inWater, otherSolids, standGround } from '../../../otherSide.ts'
 import type { Guard } from './guard'
 
 /** Metres each friend keeps to itself, and from a wall. */

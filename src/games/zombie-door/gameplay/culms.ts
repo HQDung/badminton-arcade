@@ -1,8 +1,8 @@
 // The tall bamboo of map 10: whoever stands beside one may bring it down across the way. It hits whoever is
 // under it, lies there and slows whoever climbs over it, and stands again after the next rush.
 // In the last level the storm brings it down, one after the other, on zombies and guardians alike, and it stays down.
-import { culmLong, laterMaps } from '../../../otherMaps'
-import { shutNow } from '../../../otherSide'
+import { culmLong, laterMaps } from '../../../otherMaps.ts'
+import { shutNow } from '../../../otherSide.ts'
 import type { Guard } from './guard'
 
 export { culmLong }

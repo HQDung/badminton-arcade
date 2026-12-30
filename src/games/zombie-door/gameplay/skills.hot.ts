@@ -1,8 +1,8 @@
 // What the friends beyond the six park plants do, each something of its own.
 // Runs every frame, so nothing here may allocate.
-import { areas, bedSide, ways } from '../../../otherSide'
-import { downFor, fullPower, news, reachNow, wayOpen, type Foe, type Guard, type Post, type Trap } from './guard'
-import { dropAt, hurt, shove, dozes, light as ringOfFire } from './guard.hot'
+import { areas, bedSide, ways } from '../../../otherSide.ts'
+import { downFor, fullPower, news, reachNow, wayOpen, type Foe, type Guard, type Me, type Post, type Trap } from './guard.ts'
+import { dropAt, hurt, shove, dozes, light as ringOfFire } from './guard.hot.ts'
 
 const far = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
 const alive = (foe: Foe) => !foe.safe && foe.on && foe.hp > 0
@@ -67,6 +67,20 @@ function ahead(foe: Foe, step: number) {
   spotZ = foe.z + (turn.z - foe.z) * k
 }
 let spotX = 0, spotZ = 0
+
+/** The nearest person on their feet inside a circle who can use a gift: hurt, not running yet, or without a shield. One gift helps one. */
+function inNeed(g: Guard, x: number, z: number, wide: number, what: 'power' | 'fast' | 'shield'): Me | null {
+  let found: Me | null = null, best = wide
+  for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i], d = far(x, z, me.x, me.z)
+    if (me.down || !me.here || me.gone || d > best) continue
+    // Alone, whoever runs already runs on for longer.
+    if (what === 'power' ? me.power >= fullPower : what === 'shield' ? me.shield > 0 : me.fast > 0 && g.people.length > 1) continue
+    best = d
+    found = me
+  }
+  return found
+}
 
 /** The nearest other friend that throws, burns or stinks. */
 function copied(g: Guard, post: Post): Post | null {
@@ -218,20 +232,23 @@ export function act(g: Guard, post: Post): boolean {
     return did
   }
   if (id === 'animal:saola') {
-    if (g.me.down || g.me.power >= fullPower || far(x, z, g.me.x, g.me.z) > wide) return false
-    g.me.power = Math.min(fullPower, g.me.power + (hearts === 3 ? 2 : 1))
+    const me = inNeed(g, x, z, wide, 'power')
+    if (!me) return false
+    me.power = Math.min(fullPower, me.power + (hearts === 3 ? 2 : 1))
     return true
   }
   if (id === 'animal:dadieu') {
-    if (g.me.down || far(x, z, g.me.x, g.me.z) > wide) return false
-    g.me.fast = 3 + hearts * 2
+    const me = inNeed(g, x, z, wide, 'fast')
+    if (!me) return false
+    me.fast = 3 + hearts * 2
     return true
   }
   if (id === 'animal:tete') {
-    if (post.used >= hearts || g.me.shield > 0 || g.me.down || far(x, z, g.me.x, g.me.z) > wide) return false
+    const me = post.used >= hearts ? null : inNeed(g, x, z, wide, 'shield')
+    if (!me) return false
     post.used++
-    g.me.shield = 1
-    for (let f = near(g, g.me.x, g.me.z, 2.5); f; f = near(g, g.me.x, g.me.z, 2.5)) shove(f, g.me.x, g.me.z, 2)
+    me.shield = 1
+    for (let f = near(g, me.x, me.z, 2.5); f; f = near(g, me.x, me.z, 2.5)) shove(f, me.x, me.z, 2)
     return true
   }
   if (id === 'ghost:den') {
@@ -415,7 +432,8 @@ export function act(g: Guard, post: Post): boolean {
   } else if (id === 'animal:lacda') {
     for (let n = hearts * 2 - 1; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.miss = 2 }
   } else if (id === 'animal:vooc') {
-    const f = near(g, g.me.x, g.me.z, wide)
+    let f: Foe | null = null
+    for (let i = 0; i < g.people.length && !f; i++) if (g.people[i].here && !g.people[i].gone) f = near(g, g.people[i].x, g.people[i].z, wide)
     if (!f) return false
     hurt(g, f, hearts)
   } else if (id === 'animal:gaudo') {
@@ -463,8 +481,10 @@ export function act(g: Guard, post: Post): boolean {
   } else if (id === 'ghost:domdom') {
     for (let n = hearts + 1; n > 0; n--) { const f = near(g, x, z, wide); if (!f) break; f.glow = 4; f.sting = 3 }
   } else if (id === 'ghost:bong') {
-    // It strikes when the player strikes.
-    if (g.me.swing > 0.3) return false
+    // It strikes when a player strikes.
+    let struck = false
+    for (let i = 0; i < g.people.length; i++) if (g.people[i].swing <= 0.3) struck = true
+    if (!struck) return false
     for (let f = near(g, x, z, wide); f; f = near(g, x, z, wide)) { hurt(g, f, 1); shove(f, x, z, 0.8) }
   } else return false
   post.aimX = first.x
@@ -493,7 +513,7 @@ function legAt(way: number, z: number) {
 export function linger(g: Guard, dt: number) {
   g.cheer = Math.max(0, g.cheer - dt)
   g.hidden = Math.max(0, g.hidden - dt)
-  g.me.fast = Math.max(0, g.me.fast - dt)
+  for (let i = 0; i < g.people.length; i++) g.people[i].fast = Math.max(0, g.people[i].fast - dt)
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
     if (!post.on) continue

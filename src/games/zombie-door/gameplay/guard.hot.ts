@@ -1,12 +1,12 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
-import { areas, bedSide, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropLight, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
-import { culmSlows } from './culms'
-import { overCulm, stepCulms } from './culms.hot'
-import { climb } from './holes'
-import { climbsDown, perchLeg } from './jungle'
-import { act, linger } from './skills.hot'
+import { areas, bedSide, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
+import { armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
+import { culmSlows } from './culms.ts'
+import { overCulm, stepCulms } from './culms.hot.ts'
+import { climb } from './holes.ts'
+import { climbsDown, perchLeg } from './jungle.ts'
+import { act, linger } from './skills.hot.ts'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -78,7 +78,7 @@ export function dropAt(g: Guard, x: number, z: number) {
     drop.t = 0
     return
   }
-  g.light += dropLight
+  g.light += dropOf(g.level)
 }
 
 function ache(g: Guard, foe: Foe, amount: number) {
@@ -152,7 +152,7 @@ function send(g: Guard, dt: number) {
     }
     foe.kind = g.kinds[nth]
     foe.armor = armorOf[foe.kind]
-    foe.hp = foeKinds[foe.kind].hp
+    foe.hp = foeKinds[foe.kind].hp * thickOf(g.level)
     foe.way = way
     foe.side = g.sides[nth]
     foe.leg = 1
@@ -361,8 +361,7 @@ function burn(g: Guard, dt: number) {
   if (bunch) for (let k = 0; k < g.foes.length; k++) if (g.foes[k].on && g.foes[k].linked > 0) g.foes[k].hp -= bunch
 }
 
-function swat(g: Guard) {
-  const { me } = g
+function swat(g: Guard, me: Me) {
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z
     if (!foe.on || foe.safe || foe.hp <= 0 || x * x + z * z >= racketFar * racketFar || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0 || walled(me.x, me.z, foe.x, foe.z, 0)) continue
@@ -372,8 +371,7 @@ function swat(g: Guard) {
 }
 
 /** The racket on a nest: enough blows and it is gone until the next rush is over. */
-function breakNests(g: Guard) {
-  const { me } = g
+function breakNests(g: Guard, me: Me) {
   for (let i = 0; i < g.nests.length; i++) {
     if (g.nests[i] <= 0) continue
     const x = layouts[5].nests[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = layouts[5].nests[i].z - me.z
@@ -425,8 +423,25 @@ function stepAreas(g: Guard, dt: number) {
   for (let i = 0; i < g.areas.length; i++) g.areas[i].hurt += dt
 }
 
-function biteMe(g: Guard, foe: Foe) {
-  const { me } = g
+/** What happens to one person: where several play, the others do not hear of it. */
+function toldTo(g: Guard, me: Me, what: number) {
+  if (g.people.length > 1) me.news |= what
+  else g.news |= what
+}
+
+/** The nearest whose phone answers, or whoever is here now if nobody's does. */
+function nearestPerson(g: Guard, x: number, z: number): Me {
+  let found = g.me, best = Infinity
+  for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i], d = away(x, z, me.x, me.z)
+    if (!me.here || me.gone || d >= best) continue
+    best = d
+    found = me
+  }
+  return found
+}
+
+function biteMe(g: Guard, me: Me, foe: Foe) {
   if (me.safe > 0) return
   if (me.shield > 0) {
     me.shield--
@@ -439,16 +454,16 @@ function biteMe(g: Guard, foe: Foe) {
   me.power--
   me.mend = 0
   me.safe = 1
-  g.news |= news.bite
+  toldTo(g, me, news.bite)
   if (me.power > 0) return
   me.down = downFor
-  g.bearing = -1
-  g.carrying = null
-  g.news |= news.knocked
+  me.bearing = -1
+  me.carrying = null
+  toldTo(g, me, news.knocked)
 }
 
-function stepMe(g: Guard, dt: number) {
-  const { me } = g, before = me.swing
+function stepMe(g: Guard, me: Me, dt: number) {
+  const before = me.swing
   me.swing += dt
   me.safe = Math.max(0, me.safe - dt)
   me.pushX *= Math.exp(-dt * metre)
@@ -461,12 +476,12 @@ function stepMe(g: Guard, dt: number) {
     me.z = bedSide.z
     me.yaw = me.pushX = me.pushZ = 0
     me.safe = 1
-    g.news |= news.woke
+    toldTo(g, me, news.woke)
     return
   }
   if (before < swingHits && me.swing >= swingHits) {
-    swat(g)
-    breakNests(g)
+    swat(g, me)
+    breakNests(g, me)
   }
   if (me.power < fullPower && restful(me.x, me.z)) {
     me.mend += dt
@@ -509,7 +524,6 @@ function placeAhead(g: Guard, foe: Foe) {
 let asked = false
 
 function stepFoe(g: Guard, foe: Foe, dt: number) {
-  const { me } = g
   foe.safe = foe.camp >= 0 || !g.past && lostLand(g, foe.x, foe.z)
   if (!g.past && foe.camp < 0 && (foe.goal < 0 ? !placeAhead(g, foe) : !foe.trail || g.areas[foe.goal].hold <= 0)) {
     if (asked) return
@@ -533,15 +547,15 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     }
   }
   // Whom it goes for: the nearest it can see, awake and on their feet.
-  let prey = -2, near = sight, x = 0, z = 0
-  if (!me.down && g.hidden <= 0) {
-    const d = away(foe.x, foe.z, me.x, me.z)
-    if (d < near && !walled(foe.x, foe.z, me.x, me.z, 0.05)) {
-      near = d
-      prey = -1
-      x = me.x
-      z = me.z
-    }
+  let prey = -2, near = sight, x = 0, z = 0, whom = g.me
+  if (g.hidden <= 0) for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i], d = away(foe.x, foe.z, me.x, me.z)
+    if (me.down || !me.here || me.gone || d >= near || walled(foe.x, foe.z, me.x, me.z, 0.05)) continue
+    near = d
+    prey = -1
+    x = me.x
+    z = me.z
+    whom = me
   }
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
@@ -582,7 +596,8 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     }
   } else if (prey === -2) {
     // Its place beside the way, but in the middle of doors and of the arch.
-    const last = foe.leg >= way.length - 1, turn = way[foe.leg]
+    // The last place may fall while it looks for another way, longer than its own.
+    const last = foe.leg >= way.length - 1, turn = way[last ? way.length - 1 : foe.leg]
     x = turn.x + (foe.leg < 3 ? foe.side : 0)
     z = turn.z
     near = away(foe.x, foe.z, x, z)
@@ -607,7 +622,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     foe.stuck = 0
     if (was < biteLands && foe.bite >= biteLands) {
       if (foe.miss > 0) foe.miss--
-      else if (prey === -1) biteMe(g, foe)
+      else if (prey === -1) biteMe(g, whom, foe)
       else if (prey >= 100) biteLamp(g, prey - 100)
       else {
         const post = g.posts[prey]
@@ -630,7 +645,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     if (foe.camp < 0 && foe.stuck > 4) findWay(foe)
     return
   }
-  foe.far = near + (foe.trail ? (foe.trail.length - 1 - foe.leg) * 10 : togo[foe.way][foe.leg])
+  foe.far = near + (foe.trail ? (foe.trail.length - 1 - foe.leg) * 10 : togo[foe.way][Math.min(foe.leg, togo[foe.way].length - 1)])
   if (foe.far < foe.best - 0.15) {
     foe.best = foe.far
     foe.stuck = 0
@@ -638,7 +653,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
 }
 
 function stepFoes(g: Guard, dt: number) {
-  const wear = Math.exp(-dt * metre), slide = (1 - wear) / metre
+  const wear = Math.exp(-dt * metre), slide = (1 - wear) / metre / thickOf(g.level)
   g.broth.left = Math.max(0, g.broth.left - dt)
   asked = false
   for (let i = 0; i < g.foes.length; i++) {
@@ -690,7 +705,7 @@ function gather(g: Guard, dt: number, all: boolean) {
     drop.t += dt
     if (!all) {
       if (drop.t < dropLies) continue
-      const x = g.me.x - drop.x, z = g.me.z - drop.z, d = Math.sqrt(x * x + z * z), step = (2 + (drop.t - dropLies) * dropGains) * dt
+      const to = nearestPerson(g, drop.x, drop.z), x = to.x - drop.x, z = to.z - drop.z, d = Math.sqrt(x * x + z * z), step = (2 + (drop.t - dropLies) * dropGains) * dt
       if (d - step > takeDrop) {
         drop.x += x / d * step
         drop.z += z / d * step
@@ -698,7 +713,7 @@ function gather(g: Guard, dt: number, all: boolean) {
       }
     }
     drop.on = false
-    g.light += dropLight
+    g.light += dropOf(g.level)
     g.news |= news.drop
   }
 }
@@ -709,10 +724,13 @@ export const dozes = (g: Guard, post: Post) => post.asleep || post.area >= 0 && 
 export function stepGuard(g: Guard, dt: number): void {
   // A page that was away comes back where it was, not a minute later.
   if (dt > 0.1) dt = 0.1
-  stepMe(g, dt)
-  if (g.bearing >= 0) {
-    g.lanterns[g.bearing].x = g.me.x
-    g.lanterns[g.bearing].z = g.me.z
+  for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i]
+    if (me.gone) continue
+    stepMe(g, me, dt)
+    if (me.bearing < 0) continue
+    g.lanterns[me.bearing].x = me.x
+    g.lanterns[me.bearing].z = me.z
   }
   if (g.level.map === 9 && g.phase === 'wave') g.blown += Math.min(dt, 0.1)
   g.struck += dt
@@ -734,7 +752,7 @@ export function stepGuard(g: Guard, dt: number): void {
     // Nothing holds them back any more: whoever is nearest to the gate goes first.
     g.phase = 'lost'
     g.news |= news.lost
-    g.carrying = null
+    for (let i = 0; i < g.people.length; i++) g.people[i].carrying = null
     g.through = -1
     let best = Infinity
     for (let i = 0; i < g.foes.length; i++) {

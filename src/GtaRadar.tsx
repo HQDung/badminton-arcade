@@ -6,6 +6,7 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
+import { seatColors } from './games/zombie-door/gameplay/houseProtocol'
 import { areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId, type OpenMap } from './otherSide'
 import { ruins } from './brokenGarden'
 import { holes } from './games/zombie-door/gameplay/holes'
@@ -143,6 +144,7 @@ export function GtaCityRadar({
   haunted = false,
   getBlip,
   house: fight,
+  getCrew,
   text,
 }: {
   getPose: () => RadarPose
@@ -159,8 +161,16 @@ export function GtaCityRadar({
   getBlip?: () => Point | null
   /** How the fight over there stands, for its places on the radar. */
   house?: HouseStore
+  /** The others of a room, over there. */
+  getCrew?: () => readonly { seat: number; x: number; z: number }[] | undefined
   text: Copy
 }) {
+  const [crew, setCrew] = useState<readonly { seat: number; x: number; z: number }[]>()
+  useEffect(() => {
+    if (!getCrew) { setCrew(undefined); return }
+    const id = window.setInterval(() => setCrew(getCrew()), 160)
+    return () => window.clearInterval(id)
+  }, [getCrew])
   const [blip, setBlip] = useState<Point | null>(null)
   const stands = useSyncExternalStore(fight?.subscribe ?? hearNothing, fight?.get ?? nothing)
   useEffect(() => {
@@ -344,6 +354,10 @@ export function GtaCityRadar({
               </g>
             )}
 
+            {over && crew?.map(({ seat, x, z }) => {
+              const at = projectRadarPoint({ x, z }, pose, pose.cameraYaw, w, h, scale), pull = expanded ? 1 : Math.min(1, (cx - 7) / Math.max(1, Math.hypot(at.x - cx, at.y - cy)))
+              return <circle key={seat} data-crew={seat} cx={Math.max(6, Math.min(w - 6, cx + (at.x - cx) * pull))} cy={Math.max(6, Math.min(h - 6, cy + (at.y - cy) * pull))} r="4" fill={seatColors[seat]} stroke="#fff" strokeWidth="1.2" />
+            })}
             {blip && (() => {
               const at = projectRadarPoint({ x: pose.x + blip.x, z: pose.z + blip.z }, pose, pose.cameraYaw, w, h, scale)
               const pull = expanded ? 1 : Math.min(1, (cx - 7) / Math.max(1, Math.hypot(at.x - cx, at.y - cy)))

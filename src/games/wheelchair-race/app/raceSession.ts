@@ -6,7 +6,7 @@ import {
   raceRecorded,
   serializeBestTime,
   type GrandPrixBest,
-} from '../track/grandPrix'
+} from '../track/grandPrix.ts'
 import {
   GP_BESTS_KEY,
   GP_DAILY_KEY,
@@ -47,7 +47,7 @@ import {
   type RacePrefs,
   type RaceProgress,
   type SectorSplitComparison,
-} from '../modes/raceModes'
+} from '../modes/raceModes.ts'
 
 export const RACE_HINT_KEY = 'badminton-arcade.raceHint'
 

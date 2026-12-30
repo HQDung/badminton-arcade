@@ -1,6 +1,6 @@
 // The bamboo of map 10 as it falls. Runs every frame, so nothing here may allocate.
-import { culmFalls, culmHurts, culms, culmStuns, gustEvery, gustFirst, gustOrder, gustWarn, underCulm, upright } from './culms'
-import { news, tiredAt, type Foe, type Guard } from './guard'
+import { culmFalls, culmHurts, culms, culmStuns, gustEvery, gustFirst, gustOrder, gustWarn, underCulm, upright } from './culms.ts'
+import { news, tiredAt, type Foe, type Guard } from './guard.ts'
 
 type Hurt = (g: Guard, foe: Foe, amount: number) => void
 function land(g: Guard, i: number, hurt: Hurt) {

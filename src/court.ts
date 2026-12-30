@@ -107,6 +107,11 @@ export type GameController = {
   leaveHouse: () => void
   /** False while the other world is not ready yet. */
   enterHouse: (level: number) => boolean
+  /** A level of a room, or null for one's own house again. */
+  layRoom: (laid: import('./games/zombie-door/gameplay/houseProtocol').HouseLaid | null, seat: string, link: import('./games/zombie-door/app/houseMirror').HouseLink | null) => Promise<void>
+  /** On from a level that is over, once everybody is ready. */
+  nextInRoom: () => void
+  hearRoom: (state: import('./games/zombie-door/gameplay/houseProtocol').HouseState) => void
   guardDo: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
   houseSpots: () => import('./games/zombie-door/app/houseGuard').HouseSpots
   guardPick: (id: import('./friends').FighterId) => boolean
@@ -556,6 +561,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     startLevel: lobby.startLevel,
     leaveHouse: lobby.leaveHouse,
     enterHouse: lobby.enterHouse,
+    layRoom: lobby.layRoom,
+    hearRoom: lobby.hearRoom,
+    nextInRoom: lobby.nextInRoom,
     guardDo: lobby.guardDo,
     houseSpots: lobby.houseSpots,
     guardPick: lobby.guardPick,

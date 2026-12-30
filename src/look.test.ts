@@ -103,7 +103,7 @@ describe('the look (docs/LOOK.md)', () => {
   it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {
     expect(using(/new ShaderMaterial\(/)).toEqual(['games/badminton/app/badmintonRuntime.ts', 'games/badminton/rendering/shuttle/shuttleFire.ts', 'games/sunset-catch/rendering/lagoon/lagoon.ts', 'safariStage.ts', 'seeThrough.ts'])
     expect(using(/\bCreateBox\(/)).toEqual(['games/wheelchair-race/rendering/racers/raceModels.ts'])
-    for (const file of ['court.ts', 'lobby.ts', 'characterPreview.ts']) expect(sources.find((source) => source.file === file)!.text).toContain('flatWorld()')
+    for (const file of ['court.ts', 'lobby.ts', 'characterPreview.ts', 'rowStage.ts']) expect(sources.find((source) => source.file === file)!.text).toContain('flatWorld()')
   })
 
   it('loads smooth models: new ones come from a soft folder', () => {

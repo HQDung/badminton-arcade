@@ -1,17 +1,17 @@
 // What the one button does where the walker stands. Asked every frame.
-import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide'
-import { culmNear } from '../gameplay/culms'
-import { lanternNear } from '../gameplay/jungle'
-import { placesLeft, rushesBegun, padCost, stoneNear, storming, type Guard } from '../gameplay/guard'
+import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide.ts'
+import { culmNear } from '../gameplay/culms.ts'
+import { lanternNear } from '../gameplay/jungle.ts'
+import { mine, placesLeft, rushesBegun, padCost, stoneNear, storming, type Guard } from '../gameplay/guard.ts'
 
 const near = (g: Guard, x: number, z: number, within: number) => (g.me.x - x) * (g.me.x - x) + (g.me.z - z) * (g.me.z - z) < within * within
 
-/** The friend at hand, or -1. */
+/** The friend at hand that one may lift, or -1. */
 export function nearestPost(g: Guard) {
   let found = -1, best = 1.5 * 1.5
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i], d = (post.x - g.me.x) * (post.x - g.me.x) + (post.z - g.me.z) * (post.z - g.me.z)
-    if (!post.on || d >= best) continue
+    if (!post.on || d >= best || !mine(g, post)) continue
     best = d
     found = i
   }

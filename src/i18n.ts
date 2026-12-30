@@ -174,7 +174,7 @@ const en = {
       play: 'Three steps',
       steps: ['Pick a guardian to stand guard', 'Put it down beside the way zombies take', 'Press Start. Guardians fight by themselves'],
       signs: 'Signs',
-      rings: ['Yellow ring: a place to hold', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: how far it reaches', 'A fallen place: theirs for good. Lose them all and you lose', 'Once the zombie head is at the end of the bar, all have fallen', 'Sun drops: use them to place guardians. Tap the number to see how to get more', 'A hole with a green ring drawing in: they are about to climb out, move a guardian there', 'Many of the same guardian recover slower, so mix them. Those of this map recover faster', 'Ground lit pale blue: the water is about to reach it, move guardians to dry ground', 'Bamboo forest: stand beside bamboo and bring it down. It crushes zombies, and puts guardians under it to sleep', 'Old jungle: a green ring drawing in under a tree means zombies are about to climb down', 'Lanterns: guardians only fight zombies in the light'],
+      rings: ['Yellow ring: a place to hold', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: how far it reaches', 'A fallen place: theirs for good. Lose them all and you lose', 'Once the zombie head is at the end of the bar, all have fallen', 'Sun drops: use them to place guardians. Tap the number to see how to get more', 'A hole with a green ring drawing in: they are about to climb out, move a guardian there', 'Many of the same guardian recover slower, so mix them. Those of this map recover faster', 'Ground lit pale blue: the water is about to reach it, move guardians to dry ground', 'Bamboo forest: stand beside bamboo and bring it down. It crushes zombies, and puts guardians under it to sleep', 'Old jungle: a green ring drawing in under a tree means zombies are about to climb down', 'Lanterns: guardians only fight zombies in the light', 'From level 2 on zombies grow bigger, tougher and harder to push, and guardians recover slower. The later the level, the better it is to bring friends'],
       buttons: 'Buttons',
       does: ['Swing at zombies close by', 'Pick a guardian up to move it', 'Take a guardian away and get its sun drops back', 'Pick a level'],
     },
@@ -674,6 +674,7 @@ const en = {
 
   parkOnline: {
     title: 'Park', play: 'Play badminton', dismiss: 'Dismiss invitation',
+    inviteHouse: 'Invite to stop the zombies', houseInvitation: 'Invitation to stop the zombies', playHouse: 'Join',
     inviteRace: 'Invite to race', raceInvitation: 'Race invitation', playRace: 'Join race',
     presence: { offline: 'Offline · Go online', connecting: 'Connecting…', online: 'Online', error: 'Offline · Connection failed' },
     retry: 'Retry', players: (count: number, max: number) => `${count}/${max} players in the park`,
@@ -1247,6 +1248,18 @@ const en = {
     close: 'Goodbye, see you soon',
   },
 
+  houseRoom: {
+    title: 'Stop the zombies together', hint: '2 to 4 players, let none through the gate', ask: 'Try again with friends',
+    create: 'Create room', join: 'Join room', leave: 'Leave room', code: 'Room code', copy: 'Copy', copied: 'Copied',
+    you: 'You', guest: (n: number) => `Player ${n}`, free: 'Empty', call: 'Invite', coming: 'On the way',
+    ready: 'Ready', unready: 'Not yet', waiting: 'Waiting', away: 'Away',
+    share: 'Send this code to a friend. It starts once everybody has pressed Start',
+    hostPicks: 'Whoever made the room picks the level',
+    invite: (name: string) => `Invite ${name}`, invited: 'Invitation sent.',
+    waitingFor: (names: string) => `Waiting for ${names} to press Start`, waitingOn: (names: string) => `Waiting for ${names}`, isReady: (names: string) => `${names} is ready`,
+    shut: 'To go out, leave the room first', gone: 'The room is gone. You are back on your own.',
+    errors: { unavailable: 'Could not reach the room.', invalid: 'The room did not understand that.', unauthorized: 'This profile cannot enter the room.', full: 'The room is full.', in_progress: 'They have already started.' },
+  },
   raceOnline: {
     waitingForInvite: 'Waiting for invited players to join…',
     reward: (xu: number) => `Prize · ${xu} xu`,

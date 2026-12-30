@@ -15,6 +15,7 @@ import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
 import { pad as cemeteryPad } from '../../cemetery/rendering/cemeteryShapes'
 import { mostFoes, mostPads } from '../gameplay/guard'
+import { seatColors } from '../gameplay/houseProtocol'
 import { loadFighter } from './fighterShapes'
 import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
 
@@ -134,7 +135,10 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     return made
   }
   const dot = (name: string, most: number, hex: string) => glowing(name, [pebble('#ffffff', 0, 0, 0, 0.18, 0.1, 0.18, undefined, 7)], most, hex)
+  const owners: Layer[] = []
   const made: GuardArt = {
+    owners,
+    tellApart() { seatColors.forEach((hex, i) => owners.push(each(glowing(`owner ${i}`, [{ hex: '#ffffff', shape: ringData(1.08, 0.055, 48) }], holds(), hex), 1))) },
     all, need, plants, held: heldPlants, zombies: ((thuong, toc) => ({ thuong, toc, non: thuong, xo: thuong, nhanh: thuong, to: toc, trum: toc }))(zombie('zombie'), zombie('zombie-toc')),
     pad: layer('pad', joined(cemeteryPad('#4c8f52')), mostPads + 1), glowStone: glowing('glow stone', [pebble('#ffffff', 0, 0, 0, 0.36, 0.3, 0.36, undefined, 10)], 8, '#ffd97a'),
     // A hole in the street: the dark mouth, broken earth and stones round it. The ring draws in as one is about to climb out.

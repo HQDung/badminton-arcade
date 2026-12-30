@@ -1,27 +1,29 @@
-import { phoCashierCounter, phoKitchen, phoRoom, phoTables, phoTrash } from './phoShift'
+import { phoCashierCounter, phoKitchen, phoRoom, phoTables, phoTrash } from './phoShift.ts'
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
-import { parkLayout } from './parkLayout'
+import { parkLayout } from './parkLayout.ts'
 import {
   enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland, safariObstaclesAlong,
   safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
-} from './safariLand'
-import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
-import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
-import { casiloSite, casiloStop } from './casiloLayout'
-import { flightSolids, flightStop } from './flightLayout'
-import { circusDoor, circusFront, circusSolids } from './circusLayout'
-import { boxingDoor, boxingSolids, boxingStopBounds } from './boxingLayout'
-import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race'
+} from './safariLand.ts'
+import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout.ts'
+import juiceStand from './assets/club/juice-stand.json' with { type: 'json' }
+import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout.ts'
+import { casiloSite, casiloStop } from './casiloLayout.ts'
+import { flightSolids, flightStop } from './flightLayout.ts'
+import { circusDoor, circusFront, circusSolids } from './circusLayout.ts'
+import { boxingDoor, boxingSolids, boxingStopBounds } from './boxingLayout.ts'
+import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race/index.ts'
 import {
   craneFootprint, onWharf, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
-} from './wharfLayout'
+} from './wharfLayout.ts'
 
-export { fishingSpot, nearFishingSpot } from './wharfLayout'
-import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
-import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherSolids, otherStep, settleOver, toTheGate } from './otherSide'
+export { fishingSpot, nearFishingSpot } from './wharfLayout.ts'
+import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk.ts'
+import { houseCeiling, insideHouse, onOtherSide, otherGround, otherRoute, otherSolids, otherStep, settleOver, toTheGate } from './otherSide.ts'
 export { playerRadius }
-import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout'
+import { farGate, gateArea, gateArrival, gateBridge, gateEntry, gateFloor, gateMouth, gateSolids, gateThrough, onGatePier, outOnGatePier } from './gateLayout.ts'
+
+const { sceneOrigin: juiceOrigin, walking: juiceWalking } = juiceStand
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 

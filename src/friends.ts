@@ -1,8 +1,8 @@
 // Everyone who can be befriended in the city and taken through the door, and how
 // near they are to the player. Pure rules: no DOM, no Babylon.
-import { ghostIds } from './games/cemetery/gameplay/cemeteryGhosts'
-import { spiritIds } from './games/cemetery/gameplay/cemeterySpirits'
-import { animalIds, animalKinds } from './safariKinds'
+import { ghostIds } from './games/cemetery/gameplay/cemeteryGhosts.ts'
+import { spiritIds } from './games/cemetery/gameplay/cemeterySpirits.ts'
+import { animalIds, animalKinds } from './safariKinds.ts'
 import type { HabitatId } from './safariLand'
 
 export type FriendKind = 'plant' | 'animal' | 'ghost'
@@ -145,3 +145,7 @@ export function waterPlant(save: FriendsSave, plant: ParkPlantId): FriendsSave {
 
 export const pleasePlant = (save: FriendsSave, plant: ParkPlantId): FriendsSave =>
   plantStep(save, plant) === 'please' ? give(save, plantFriend(plant), 3) : save
+
+/** Every guardian one has, for a room: which of them suit a level is the room's to say. */
+export const broughtBy = ({ hearts }: Pick<FriendsSave, 'hearts'>): { id: FighterId; hearts: 1 | 2 | 3 }[] =>
+  friends.flatMap(({ id }) => hearts[id] ? [{ id: fighterOf(id), hearts: hearts[id] as 1 | 2 | 3 }] : [])

@@ -20,7 +20,7 @@ import { makeGeometry } from '../../../geometry'
 import { areas, brothFlood, house, otherX, useMap } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
-import { drop, createGuard, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
+import { drop, createGuard, join, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { levels, prices } from '../gameplay/levels'
 import { otherAir } from './otherAir'
@@ -353,4 +353,29 @@ it('the lesson: one night, one lamp on one thing at a time, and all of it is und
   expect(scene.meshes.filter((mesh) => mesh.name.startsWith('lesson') && mesh.isEnabled(false))).toEqual([])
   expect(stage.teach('none', at, walker, 0.1)).toBe(false)
   walker.dispose()
+})
+
+it('rings each guardian in the colour of whose it is, and nobody alone', () => {
+  const rings = () => scene.meshes.filter(({ name }) => name.startsWith('guard owner ')) as Mesh[]
+  const melon = [{ id: 'duaHau' as const, hearts: 1 as const, lent: false }]
+  useMap(1)
+  const put = (g: Guard, who: number, x: number) => {
+    g.me = g.people[who]
+    expect(pick(g, 'duaHau') && putDown(g, g.me.x + x, g.me.z - 3, 0)).toBe(true)
+  }
+  stage.setEnabled(true)
+  const alone = createGuard(levels[0], melon, 3)
+  put(alone, 0, 0)
+  draw(alone)
+  expect(rings()).toEqual([])
+  const g = createGuard(levels[0], melon, 3)
+  join(g, melon)
+  put(g, 0, -1.5)
+  put(g, 1, 1.5)
+  draw(g)
+  expect(rings()).toHaveLength(4)
+  expect(rings().map(({ thinInstanceCount }) => thinInstanceCount)).toEqual([1, 1, 0, 0])
+  // Over there only, like all of it.
+  expect(rings().every(({ layerMask }) => layerMask === own()[0].layerMask)).toBe(true)
+  stage.setEnabled(false)
 })
