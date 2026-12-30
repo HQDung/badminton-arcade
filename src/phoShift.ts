@@ -1,4 +1,4 @@
-import { phoLevels, type PhoLevel } from './phoLevels'
+import { phoLevels, type PhoLevel } from './phoLevels.ts'
 
 export const perfectNoodlesFrom = 3_000
 export const perfectNoodlesUntil = 5_000

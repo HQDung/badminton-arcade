@@ -7,7 +7,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { headAt, zombieJoints } from '../../../doorShapes'
 import type { FighterId } from '../../../friends'
 import { areas, brothFlood, inWater, layouts, otherGate, otherGround, ways } from '../../../otherSide'
-import { goesUnder, risesIn, brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
+import { goesUnder, risesIn, brothLasts, armsLength, canStand, foeKinds, reachOf, restNow, openingHole, seenAt, swingHits, thickOf, placeOpen, rushesBegun, wayNow, wayOpen, type Foe, type FoeKind, type Guard, type Post } from '../gameplay/guard'
 import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 
@@ -33,6 +33,8 @@ export type GuardArt = {
   route: Layer; beacon: Layer; dome: Layer; 'beacon hit': Layer; 'dome hit': Layer; motes: Layer; mark: Layer; pips: Layer; ready: Layer; dozing: Layer
   // Where a friend does well: the plot itself, and what points into it.
   plot: Layer; here: Layer
+  /** Whose each guardian is, by seat: made once several play. */
+  owners: Layer[]; tellApart: () => void
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
@@ -43,6 +45,8 @@ export type GuardArt = {
 }
 
 const zombieSize = 1.08
+/** How much bigger one is drawn for each time tougher it is. */
+const grows = 0.1
 const fruitSize = 0.55
 const friendSize = 1
 export const ringFlames = 22
@@ -102,11 +106,11 @@ function part(layer: Layer, joint: readonly number[], x: number, y: number, z: n
   put(layer, x + (joint[0] * c + joint[2] * s) * size, y + joint[1] * size, z + (joint[2] * c - joint[0] * s) * size, yaw, pitch, roll, size)
 }
 
-function drawZombie(art: GuardArt, foe: Foe, i: number) {
+function drawZombie(art: GuardArt, foe: Foe, i: number, thick: number) {
   const layers = art.zombies[foe.kind], t = art.time + i * 1.7, still = foe.still > 0, biting = foe.bite > 0
   // A lurching walk: the steps keep pace with the ground.
   const walk = still || biting || foe.camp >= 0 && Math.abs(foe.x - foe.campX) + Math.abs(foe.z - foe.campZ) < 0.6 ? 0 : Math.sin(art.walked[i] * 3.4 + i), sway = art.reduced ? 0 : Math.sin(t * 1.9)
-  const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
+  const pop = foe.hurt < 0.16 ? 1 + 0.12 * (1 - foe.hurt / 0.16) : 1, size = zombieSize * pop * (1 + (thick - 1) * grows) * (foe.kind === 'trum' ? 2.1 : foe.kind === 'to' ? 1.5 : foe.kind === 'nhanh' ? 0.9 : 1)
   const ground = otherGround(foe.x, foe.z), x = foe.x, z = foe.z, y = ground + Math.abs(walk) * 0.035 + (foe.hung > 0 ? 1.1 : 0) + foe.rise / climb * (foe.down ? 4.2 : -1.7), yaw = foe.yaw + Math.PI + walk * 0.05 + (foe.dance > 0 && !art.reduced ? art.time * 5 : 0)
   if (foe.mark || foe.glow > 0 || foe.sting > 0) put(art.spot, x, y + 2.15 * size, z, 0, 0, 0, 1)
   // Whoever holds a fallen place throws up its arms over it.
@@ -116,7 +120,7 @@ function drawZombie(art: GuardArt, foe: Foe, i: number) {
   part(layers.body, zombieJoints.body, x, y, z, yaw, 0, 0, size)
   part(layers.head, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4 + (still ? 0.3 : 0), tilt, size)
   if (foe.armor > 0) part(foe.kind === 'xo' ? art.bucket : art.hat, zombieJoints.head, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt, size)
-  else if (foe.hp > foeKinds[foe.kind].hp / 2) part(layers.weed, zombieJoints.weed, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt + sway * 0.05, size)
+  else if (foe.hp > foeKinds[foe.kind].hp * thick / 2) part(layers.weed, zombieJoints.weed, x, y, z, yaw + 0.1, 0.1 + chew * 0.4, tilt + sway * 0.05, size)
   part(layers.armL, zombieJoints.armL, x, y, z, yaw, still ? -2.3 : -1.15 + sway * 0.06 - chew - proud, 0, size)
   part(layers.armR, zombieJoints.armR, x, y, z, yaw, still ? -2.4 : -1.45 - sway * 0.06 - chew - proud, 0, size)
   part(layers.legL, zombieJoints.legL, x, y, z, yaw, -0.42 * walk, 0, size)
@@ -137,7 +141,7 @@ function drawZombies(art: GuardArt, g: Guard) {
       art.seenZ[i] = foe.z
       if (foe.hurt === 0) scatter(art.juice, foe.x, 1.2, foe.z, 4, 1.4, 1.8, 0.5)
       // In the dark only the eyes show.
-      if (seenAt(g, foe.x, foe.z)) drawZombie(art, foe, i)
+      if (seenAt(g, foe.x, foe.z)) drawZombie(art, foe, i, thickOf(g.level))
       else put(art.eyes, foe.x, 1.72, foe.z, foe.yaw + Math.PI, 0, 0, 1)
     } else if (art.was[i]) {
       art.was[i] = 0
@@ -211,6 +215,7 @@ function drawPost(art: GuardArt, g: Guard, i: number, dt: number) {
   const post = g.posts[i]
   const y = otherGround(post.x, post.z), t = art.time * 2.4 + i, a = post.act
   put(art.shade, post.x, y + 0.02, post.z, 0, 0, 0, 0.72)
+  if (g.people.length > 1 && post.by < art.owners.length) put(art.owners[post.by], post.x, y + 0.07, post.z, 0, 0, 0, 1)
   const layers = art.plants[post.id]
   if (dozes(g, post)) {
     if (layers) drawPlant(layers, post.id, post.x, y, post.z, post.yaw + Math.PI, 0, 0.42, friendSize, -0.04)

@@ -2,7 +2,7 @@
 // is walked as if it had never been there: the garden wall runs on, the doors of that wing are shut,
 // an alley is fenced off, and in open country trees and rocks grow where the way lay.
 // Only numbers, in world metres. No DOM or Babylon.
-import { lead, type Land } from './otherMaps'
+import { lead, type Land } from './otherMaps.ts'
 import type { Point, Rect } from './walkmap'
 
 /** `long` metres along x, or along z when `turned`; a thing that grows has only its half width. */

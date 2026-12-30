@@ -1,7 +1,7 @@
 // The dam above the flooded park has burst (the level with `dam`): after each rush but the last the water comes
 // one step nearer to the gate and swallows the ground there. Two mounds with a place to hold on each stay dry.
 // Only numbers, in world metres. No DOM or Babylon.
-import { laterMaps } from './otherMaps'
+import { laterMaps } from './otherMaps.ts'
 import type { Point } from './walkmap'
 
 /** Where the water ends after each rise, counted like every z over there: the gate is at 0. */

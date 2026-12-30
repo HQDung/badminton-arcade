@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { pace, rushesBegun, callOff, canStand, createGuard, restOf, restNow, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { pace, rushesBegun, callOff, canStand, createGuard, restOf, restNow, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, dropLight, dropOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -295,7 +295,7 @@ describe('what each of them does', () => {
 
 describe('a level from its start to its end', () => {
   it('gives more light to set up with at an easy level than at a hard one', () => {
-    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([475, 400, 350])
+    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([475, 225, 200])
   })
 
   it('they trickle in, rush and leave a breath, more often the later the level of a map', () => {
@@ -321,8 +321,35 @@ describe('a level from its start to its end', () => {
       const { kinds, ends, rushAt } = createGuard(level, []), { size, tough, hat = 0, bucket = 0, fast = 0, big = 0, boss = 0 } = level.crowd, many = (kind: string) => kinds.filter((one) => one === kind).length
       expect([kinds.length, many('toc'), many('non'), many('xo'), many('nhanh'), many('to'), many('trum')], `level ${level.id}`).toEqual([size, tough, hat, bucket, fast, big, boss])
       if (boss) expect(kinds.at(-1)).toBe('trum')
-      ends.forEach((end, i) => expect(kinds.slice(rushAt[i], end).filter((kind) => kind !== 'thuong').length).toBeGreaterThanOrEqual(kinds.slice(ends[i - 1] ?? 0, rushAt[i]).filter((kind) => kind !== 'thuong').length))
+      const strong = (list: readonly string[]) => list.filter((kind) => kind !== 'thuong').length / list.length
+      ends.forEach((end, i) => expect(strong(kinds.slice(rushAt[i], end)), `level ${level.id}`).toBeGreaterThanOrEqual(strong(kinds.slice(ends[i - 1] ?? 0, rushAt[i]))))
     }
+  })
+
+  it('grows harder for one alone from level 2 on, and leaves the first level as it was', () => {
+    for (const level of levels.slice(0, 1)) expect([level.drop, level.bites, level.thick, level.weary]).toEqual([undefined, undefined, undefined, undefined])
+    for (const level of levels.slice(1)) {
+      expect(level.thick, `level ${level.id}`).toBeGreaterThan(1.5)
+      expect(level.weary, `level ${level.id}`).toBeGreaterThan(1.5)
+      expect(dropOf(level)).toBeLessThan(dropLight)
+      expect(createGuard(level, []).areas[0].hold).toBe(level.bites)
+    }
+  })
+
+  it('a tougher zombie takes more and is pushed less far', () => {
+    const push = (thick: number) => {
+      const g = createGuard({ ...levels[3], thick }, [])
+      hide(g)
+      ring(g)
+      while (!g.foes[0].on) stepGuard(g, 0.05)
+      const foe = g.foes[0], from = foe.x
+      Object.assign(foe, { still: 9, pushX: 7, pushZ: 0 })
+      for (let i = 0; i < 20; i++) stepGuard(g, 0.05)
+      return [foe.hp, Math.abs(foe.x - from)]
+    }
+    const [soft, tough] = [push(1), push(2)]
+    expect(tough[0]).toBe(soft[0] * 2)
+    expect(tough[1]).toBeCloseTo(soft[1] / 2)
   })
 
   it('says when a rush begins, and after it wakes friends and pays for what is held', () => {
@@ -371,7 +398,7 @@ describe('what the screen needs to know', () => {
   })
 
   it('how long each friend needs before its next go', () => {
-    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.8 * 0.35, 1 * 0.35, 1.2 * 1.5, 2.6 * 1.5, 1.6 * 1.5, 5])
+    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[0]))).toEqual([0.8 * 0.35, 1 * 0.35, 1.2 * 1.5, 2.6 * 1.5, 1.6 * 1.5, 4])
     // The smell stops them for two seconds, so it leaves them a moment to walk on: a wave always ends.
     expect(restOf('sauRieng', levels[1])).toBeGreaterThan(2)
   })

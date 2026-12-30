@@ -12,7 +12,7 @@ it('brings a friend back far faster on the map it was met on', () => {
     if (fighter === 'sen' || !levels.some((level) => level.map === home)) continue
     expect(atHome(fighter, on(home)), id).toBe(true)
     expect(atHome(fighter, away), id).toBe(false)
-    expect(restOf(fighter, on(home)), id).toBeCloseTo(restOf(fighter, away) * 0.35 / 1.5)
+    expect(restOf(fighter, on(home)), id).toBeCloseTo(restOf(fighter, away) / (away.weary ?? 1) * (on(home).weary ?? 1) * 0.35 / 1.5)
   }
 })
 

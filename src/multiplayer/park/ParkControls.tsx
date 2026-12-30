@@ -14,13 +14,14 @@ export function ParkControls({ text, selected, relationship, event, invitation, 
   }
 
   const invite = invitation?.invite
-  const race = invitation?.activity === 'race'
+  const asked = (activity: ParkActivity | undefined) => activity === 'race' ? text.raceInvitation : activity === 'house' ? text.houseInvitation : text.events.invite
+  const play = invitation?.activity === 'race' ? text.playRace : invitation?.activity === 'house' ? text.playHouse : text.play
   return <>
-    {event && event.kind !== 'match' && event.kind !== 'relationships' && event.kind !== 'race_friends' && <p role="status">{event.player && <>{event.player} · </>}{event.kind === 'invite' && event.activity === 'race' ? text.raceInvitation : text.events[event.kind]}</p>}
+    {event && event.kind !== 'match' && event.kind !== 'relationships' && event.kind !== 'race_friends' && <p role="status">{event.player && <>{event.player} · </>}{event.kind === 'invite' ? asked(event.activity) : text.events[event.kind]}</p>}
     {invite && <section>
-      <p>{invitation.player} · {race ? text.raceInvitation : text.events.invite}</p>
+      <p>{invitation.player} · {asked(invitation.activity)}</p>
       <div className="room-tabs park-buttons">
-        <button type="button" disabled={disabled} onClick={() => send({ type: 'park_reply', invite, accept: true })}>{race ? text.playRace : text.play}</button>
+        <button type="button" disabled={disabled} onClick={() => send({ type: 'park_reply', invite, accept: true })}>{play}</button>
         <button type="button" disabled={disabled} onClick={() => send({ type: 'park_reply', invite, accept: false })}>{text.dismiss}</button>
       </div>
     </section>}
@@ -31,6 +32,7 @@ export function ParkControls({ text, selected, relationship, event, invitation, 
           <button type="button" key={value} disabled={disabled} onClick={() => action(value)}>{text.actions[value]}</button>,
         )}
         {!invite && <button type="button" disabled={disabled} onClick={() => action('invite', 'race')}>{text.inviteRace}</button>}
+        {!invite && <button type="button" disabled={disabled} onClick={() => action('invite', 'house')}>{text.inviteHouse}</button>}
       </div>
     </>}
   </>

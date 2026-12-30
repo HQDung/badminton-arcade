@@ -123,3 +123,15 @@ it('keeps the bitten of another level through the film', () => {
   run(12)
   expect(stage.zombies().sort()).toEqual(['di-cho', 'hoc-tro'])
 })
+
+it('builds whoever looks the same only once, and one is cured without the others', () => {
+  const { scene, stage, run } = city()
+  const alike = ['nu-sinh', 'cho-ban', 'di-choi']
+  const own = (kind: string) => scene.meshes.filter((mesh) => alike.some((id) => mesh.name.startsWith(`${kind} ${id}`)) && !('sourceMesh' in mesh)).length
+  expect(own('folk')).toBeLessThanOrEqual(3)
+  stage.show(alike)
+  expect(own('bitten')).toBeLessThanOrEqual(3)
+  stage.show(alike.slice(1))
+  run(0.1)
+  expect(stage.zombies().sort()).toEqual(alike.slice(1).sort())
+})

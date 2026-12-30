@@ -106,7 +106,7 @@ export function connectClub(request: Request, events: ParkPresenceEvents, endpoi
             last?.goku?.kamehamehaSeq === p.goku?.kamehamehaSeq
           if (last && last.x === p.x && last.z === p.z && last.yaw === p.yaw &&
               last.moving === p.moving && last.action === p.action && last.sipSeq === p.sipSeq &&
-              last.look === p.look && sameGoku) return
+              last.look === p.look && last.land === p.land && sameGoku) return
           ws.send(JSON.stringify({ type: 'club_state', ...p, look: last?.look === p.look ? undefined : p.look }))
           last = p
         }

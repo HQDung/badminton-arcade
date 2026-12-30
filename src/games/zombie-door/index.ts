@@ -9,4 +9,6 @@ export type { GuardView } from './app/houseGuard'
 export type { HousePanel, HouseWon } from './ui/GuardHud'
 
 export const loadRaidScreen = () => import('./ui/RaidScreen')
+export { roomLeftOpen, type HouseInvite, type HouseOpening, type HouseRoomNow } from './ui/houseRoomNow'
+export const loadHouseRoom = () => import('./ui/HouseRoomPanel')
 export const loadGuardHud = () => import('./ui/GuardHud')

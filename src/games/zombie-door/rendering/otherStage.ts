@@ -211,8 +211,12 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         moved = true
       }
       if (guard) {
+        if (guard.people.length > 1 && !art.owners.length) {
+          art.tellApart()
+          own(root.getChildMeshes(true))
+        }
         holdCrowd(art, guard.posts.length)
-        for (let i = 0; i < guard.mates.length; i++) art.need(guard.mates[i].id)
+        for (const { mates } of guard.people) for (let i = 0; i < mates.length; i++) art.need(mates[i].id)
       }
       writeGuard(art, guard, dt, tour)
       return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))

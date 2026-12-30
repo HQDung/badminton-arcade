@@ -1,9 +1,9 @@
 // Who visits, and when: the pure director of the cemetery's ghosts. Ghosts
 // appear behind the visitor, tag along, play their trick and vanish. There is
 // no score, no goal and no ending. Poses live in ./cemeteryGhosts.hot.
-import { cemeteryGateCrossed } from './cemetery'
-import { APPEAR, FOLLOW, LEAVE, restPose, restVisitor, type GhostPose, type VisitorPose } from './cemeteryGhosts.hot'
-import { cemeteryLand, cemeteryStopZone } from '../../../walkmap'
+import { cemeteryGateCrossed } from './cemetery.ts'
+import { APPEAR, FOLLOW, LEAVE, restPose, restVisitor, type GhostPose, type VisitorPose } from './cemeteryGhosts.hot.ts'
+import { cemeteryLand, cemeteryStopZone } from '../../../walkmap.ts'
 
 export type GhostSound = 'sting' | 'heart' | 'creak' | 'mumble' | 'giggle' | 'drip' | 'knock' | 'call' | 'rustle'
   | 'snuff' | 'flame' | 'bell' | 'clink' | 'wipe' | 'splash'

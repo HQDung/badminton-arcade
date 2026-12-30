@@ -12,6 +12,7 @@ import { firstOver, onOverSheet, overWay, overWindow, placesShown, wayLong } fro
 import { overLight, overScenery } from './overScenery'
 import { areas, brokenNow, floodNow, mapNow, shutNow } from './otherSide'
 import { holes } from './games/zombie-door/gameplay/holes'
+import { seatColors } from './games/zombie-door/gameplay/houseProtocol'
 import { SheetZoom, useSheetView } from './sheetView'
 import type { Point } from './walkmap'
 
@@ -84,6 +85,7 @@ export function OverAtlas({ player, spots, onGo, text }: { player: Point; spots:
               <g transform="scale(1.6)">{head}</g>
             </g>
           ))}
+          {spots.people?.map(({ seat, x, z }) => <circle key={seat} data-crew={seat} aria-hidden="true" transform={spot({ x, z })} r="17" fill={seatColors[seat]} stroke="#fff" strokeWidth="6" />)}
           <g className="city-atlas-me" role="img" aria-label={text.gta.playerMarkerAria} transform={`${spot(player)} scale(1.6)`}>
             <circle r="24" data-halo />
             <circle r="11" />

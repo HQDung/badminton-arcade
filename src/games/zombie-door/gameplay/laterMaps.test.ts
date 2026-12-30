@@ -87,3 +87,15 @@ it('lets the racket break a nest, and they come from the nests that are left, un
   for (let i = 0; i < 60 * 20 && !g.turn; i++) stepGuard(g, 1 / 60)
   expect([g.turn, g.nests[0] > 0, g.nests[2]]).toEqual([1, true, 0])
 })
+
+it('keeps walking when the last place falls while a zombie looks for another way', () => {
+  const g = createGuard(of(3)[2], [])
+  ring(g)
+  Object.assign(g.me, { x: otherX + 37, z: -2 })
+  for (let i = 0; i < 60 * 3; i++) stepGuard(g, 1 / 60)
+  const foe = g.foes.find(({ on }) => on)!
+  // It had come far along the way it left, and nothing stands to go for any more.
+  Object.assign(foe, { goal: 0, trail: null, leg: 40 })
+  for (const place of g.areas) place.hold = 0
+  expect(() => stepGuard(g, 1 / 60)).not.toThrow()
+})

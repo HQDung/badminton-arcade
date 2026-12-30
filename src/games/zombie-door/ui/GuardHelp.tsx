@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { friendPictures } from '../../../friendPictures'
 import type { Copy } from '../../../i18n'
 import { Sheet } from '../../../Sheet'
-import { dropLight, heldLight } from '../gameplay/guard'
+import { heldLight } from '../gameplay/guard'
 import { Art, Light } from './houseArt'
 
 /** A ring as it lies on the ground; the ones to hold have a dome over them. */
@@ -15,6 +15,7 @@ const Ground = ({ hex, dome }: { hex: string; dome?: boolean }) => (
   </svg>
 )
 const Wave = () => <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="19" width="42" height="10" rx="5" fill="#1d2b4a" /><rect x="3" y="19" width="20" height="10" rx="5" fill="#ffcf4d" /><circle cx="23" cy="24" r="10" fill="#e2573f" /><path d="M18 20l4 4M22 20l-4 4M24 20l4 4M28 20l-4 4M18 30q5-4 10 0" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /></svg>
+const Bigger = () => <svg viewBox="0 0 48 48" aria-hidden="true">{[[9, 34, 5], [21, 31, 7.5], [37, 26, 10]].map(([x, y, r]) => <g key={x} transform={`translate(${x} ${y}) scale(${r / 10})`}><circle r="10" fill="#7fae6a" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" fill="none" stroke="#1d2b4a" strokeWidth="1.8" strokeLinecap="round" /></g>)}</svg>
 const Play = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff" /></svg>
 
 export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClose: () => void; /** Plays the lesson again; missing while a round is on. */ onDemo?: () => void; /** Shows the map once more; missing while a round is on. */ onTour?: () => void }) {
@@ -34,20 +35,20 @@ export function GuardHelp({ text, onClose, onTour, onDemo }: { text: Copy; onClo
         {onTour && <button type="button" className="mode-secondary" data-tour onClick={onTour}>{copy.again}</button>}
       </>}>
       {list(copy.play, copy.steps, [<Art kind="friends" />, <Ground hex="#9fe08a" />, <Play />], 2)}
-      {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Ground hex="#7a1f2a" dome />, <Wave />, <Light />, <Ground hex="#c6ff5a" />, <Wave />, <Ground hex="#8fdcec" />, <Art kind="fell" />, <Ground hex="#c6ff5a" />, <Art kind="takeLamp" />])}
+      {list(copy.signs, copy.rings, [<Ground hex="#ffd45c" dome />, <Ground hex="#ff5a47" dome />, <Ground hex="#9fe08a" />, <Ground hex="#7a1f2a" dome />, <Wave />, <Light />, <Ground hex="#c6ff5a" />, <Wave />, <Ground hex="#8fdcec" />, <Art kind="fell" />, <Ground hex="#c6ff5a" />, <Art kind="takeLamp" />, <Bigger />])}
       {list(copy.buttons, copy.does, [<Art kind="swing" />, <Art kind="lift" />, <Art kind="pull" />, <Art kind="table" />], 0)}
     </Sheet>
   )
 }
 
 /** The ways to more light, the best first: these are the rules of guard.hot.ts. A few other friends make some too, as the book says. */
-export function LightHelp({ text, onClose, onFind }: { text: Copy; onClose: () => void; /** Shows where the lotus is; missing for whoever has one. */ onFind?: () => void }) {
+export function LightHelp({ text, drop, onClose, onFind }: { text: Copy; /** Light in one drop on this level. */ drop: number; onClose: () => void; /** Shows where the lotus is; missing for whoever has one. */ onFind?: () => void }) {
   const copy = text.house.more
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={copy.title} closeLabel={text.house.close}
       footer={onFind && <button type="button" data-book onClick={onFind}><Art kind="book" />{copy.find}</button>}>
       <ul className="house-help">
-        <li><span><Art kind="swing" /></span>{copy.beaten(dropLight)}</li>
+        <li><span><Art kind="swing" /></span>{copy.beaten(drop)}</li>
         <li><span><img src={friendPictures['plant:sen']} alt="" draggable={false} /></span>{copy.lotus}</li>
         <li><span><Ground hex="#ffd45c" dome /></span>{copy.held(heldLight)}</li>
         <li><span><Art kind="pull" /></span>{copy.pull}</li>

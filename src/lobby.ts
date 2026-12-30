@@ -1,4 +1,6 @@
 import { frameDiagnostics } from './frameDiagnostics'
+import type { HouseLaid } from './games/zombie-door/gameplay/houseProtocol'
+import type { HouseLink } from './games/zombie-door/app/houseMirror'
 import { raceDiagnostics } from './games/wheelchair-race/app/raceDiagnostics'
 import { collectLobbyCandidates, type MeshCandidates } from './lobbyCandidates.hot'
 import { concertNeedsFullRate, drawDue, lobbyRenderFps } from './renderPacing.hot'
@@ -19,7 +21,7 @@ import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
 import { befriendAt, makeBefriendFx } from './befriendFx'
 import { playBefriend, type BefriendFx, type Befriending } from './befriendFx.hot'
-import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
+import { stepClubAvatars, stepCrew, type ClubAvatar, type CrewAvatar } from './clubAvatars.hot'
 import type { ClubGoku, ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './games/badminton/rendering/court/courtFinish'
@@ -74,7 +76,7 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from 
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { bedSide, crossing, mapNow, onOtherSide, otherGate, useMap, type MapId } from './otherSide'
+import { bedSide, crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId } from './otherSide'
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
@@ -369,6 +371,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const house = makeHouseGuard({
     view(view) {
       holdRacket()
+      if (alone !== fightsAlone()) sightClub()
       dirty = true
       air.storm(!!view?.storm)
       houseEvents?.view(view)
@@ -1243,7 +1246,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return nearest
   }
 
-  type ClubWalker = ClubAvatar & {
+  type ClubWalker = CrewAvatar & {
     applyLook: (look: string | null) => void
     applyGoku: (goku: ClubGoku | undefined, reset?: boolean) => void
   }
@@ -1257,6 +1260,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  /** Over there nobody of the park is seen once one's own round is on, nor in a room, where everybody is drawn from the fight. */
+  let alone = false
+  const fightsAlone = () => overThere && (house.together() || house.guard?.phase === 'wave' || house.guard?.phase === 'lost')
+  function sightClub() {
+    alone = fightsAlone()
+    for (const a of club) a.root.setEnabled(seenOver(a.target.x, a.target.land) && !(alone && onOtherSide(a.target.x)))
+    dirty = true
+  }
   function getPlayerPositions() {
     const remotes = new Map<string, Vector3>()
     for (const a of club) remotes.set(a.target.playerId, a.root.position)
@@ -1286,7 +1297,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       avatar.walk = alternate && look === null ? alternate.walk : body.walk
     }
     const avatar: ClubWalker = {
-      root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {},
+      root, cup, target, who: 0, walk: body.walk, distance: 0,
+      act(swing, carries) {
+        body.swing(swing)
+        body.carry(carries)
+        if (body.racket.isEnabled(false) === carries) body.racket.setEnabled(!carries)
+        if (storedRacket?.isEnabled(false)) storedRacket.setEnabled(false)
+        if (swing >= 0) avatar.walk(avatar.distance, avatar.target.moving)
+      }, sipStart: -1, removeTag: () => {},
       tickGoku: now => body.tickGoku(now),
       applyLook(next) {
         if (next === look) return
@@ -1400,12 +1418,77 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       a.applyLook(p.look ?? null)
       a.applyGoku(p.goku, fresh)
     }
+    sightClub()
+  }
+
+  // Everybody else in the room one guards the house with, and where one stood before it.
+  const crew: ClubWalker[] = []
+  let cameFrom: Point | null = null, laying = 0
+  function callCrew(laid: HouseLaid | null, seat: string) {
+    const others = laid?.people.flatMap((one, who) => one.seat === seat ? [] : [{ ...one, who }]) ?? []
+    for (let i = crew.length - 1; i >= 0; i--) if (!others.some((one) => one.seat === crew[i].target.playerId)) {
+      crew[i].removeTag()
+      crew[i].root.dispose()
+      crew.splice(i, 1)
+    }
+    for (const { seat: playerId, name = '', look, who } of others) {
+      let a = crew.find((one) => one.target.playerId === playerId)
+      if (!a) {
+        a = createAvatar({ playerId, name, look, x: 0, z: 0, yaw: 0, moving: false, action: 'idle', music: null })
+        a.removeTag = createNameTag(a.root, name, paint)
+        a.applyLook(look ?? null)
+        crew.push(a)
+      }
+      a.who = who
+    }
+  }
+  /** A level the room has laid out: straight there, wherever one stands. Null brings one back to where one was. */
+  async function layRoom(laid: HouseLaid | null, seat: string, link: HouseLink | null) {
+    const nth = ++laying
+    if (!laid) {
+      const over = overThere
+      house.room(null)
+      callCrew(null, '')
+      if (over) {
+        if (cameFrom) placePlayer(cameFrom)
+        else {
+          layLevel(houseLevel)
+          placePlayer(house.guard!.me)
+        }
+        keepSide()
+      }
+      cameFrom = null
+      layMap()
+      dirty = true
+      return
+    }
+    const { map } = levels[laid.level - 1], late = () => nth !== laying || disposed || scene.isDisposed
+    askOver()
+    while (!over && !late()) {
+      await new Promise((resolve) => { window.setTimeout(resolve, 60) })
+      askOver()
+    }
+    if (late() || !await over!.raise(map, async () => scene.isDisposed ? null : 40) || late()) return
+    const again = house.together() && overThere
+    if (!house.together() && !overThere) cameFrom = { x: player.position.x, z: player.position.z }
+    stopWalking()
+    house.room(laid, seat, link)
+    callCrew(laid, seat)
+    if (!again) {
+      placePlayer(house.guard!.me)
+      keepSide()
+    }
+    layMap()
+    sightClub()
+    walkPose(0, false)
+    detectLocation()
+    frame()
     dirty = true
   }
 
   function getLocalPlayerPose(): ClubPose {
     const pose: ClubPose = { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
-      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook }
+      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook, land: onOtherSide(player.position.x) ? mapNow() : undefined }
     if (localGoku) pose.goku = {
       form: athlete.gokuState() === 'gold' ? 'gold' : 'base',
       transformSeq: gokuTransformSeq, kamehamehaSeq: gokuKamehamehaSeq,
@@ -1560,6 +1643,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function layMap() {
     const map = overThere && house.guard ? house.guard.level.map : waiting()
     useMap(map)
+    sightClub()
     if (!over?.has(map)) return
     over.lay(map)
     airNow()
@@ -1623,8 +1707,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const there = onOtherSide(player.position.x)
     if (there === overThere) return
     overThere = there
+    sightClub()
     if (there) {
-      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel, true)
+      if (!house.together() && !house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel, true)
       house.enter(player.position)
     } else {
       house.leave()
@@ -1894,6 +1979,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (stepClubAvatars(club, frameDt, now)) dirty = true
+    if (crew.length && overThere && house.guard) {
+      stepCrew(crew, house.guard)
+      if (stepClubAvatars(crew, frameDt, now)) dirty = true
+    }
     if (phoCelebrationMs !== undefined) {
       posePhoPlayerCelebration(pivot, athlete, phoYaw + Math.PI - player.rotation.y, phoCelebrationMs, reduceShipMotion)
     } else if(animate(local,now,walking,null,frameDt))dirty=true
@@ -2529,6 +2618,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
       frame()
     },
+    layRoom,
+    hearRoom: house.hear,
+    nextInRoom: house.onward,
     houseSpots: () => house.spots(),
     setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,

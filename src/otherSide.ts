@@ -2,12 +2,12 @@
 // street, 400 metres from the city so that neither is ever seen from the other. Its
 // numbers serve the walk, the camera, the radar, the zombies' ways and the 3D scene
 // (games/zombie-door/rendering/otherStage.ts). No DOM or Babylon.
-import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk'
-import { ruins } from './brokenGarden'
-import { drowned, moundHigh, onMound } from './flood'
-import { farGate, gateBlocks } from './gateLayout'
-import { laterMaps } from './otherMaps'
-import { blockBox, houseBlocks, openBlocks, phoBlocks, type Block } from './shutWays'
+import { playerRadius, pushOut, segmentHits, shortestWay } from './cornerWalk.ts'
+import { ruins } from './brokenGarden.ts'
+import { drowned, moundHigh, onMound } from './flood.ts'
+import { farGate, gateBlocks } from './gateLayout.ts'
+import { laterMaps } from './otherMaps.ts'
+import { blockBox, houseBlocks, openBlocks, phoBlocks, type Block } from './shutWays.ts'
 import type { Point, Rect } from './walkmap'
 
 export const otherX = 400
@@ -220,6 +220,8 @@ export function shutWays(which: readonly number[], fallen = false) {
   remap()
 }
 export const mapNow = () => map
+/** Whether somebody else at `x` is seen: beyond the gate everybody has a world of their own, so only on the same map (`land`). */
+export const seenOver = (x: number, land: number | undefined) => !onOtherSide(x) || land === map
 /** Puts another map beyond the gate: everything that walks, fights or is drawn reads it from here. */
 export function useMap(next: MapId) {
   if (next === map) return
@@ -235,6 +237,25 @@ export function useMap(next: MapId) {
   bedSide = to.bed
   // Map 1 is set up before these exist; later changes find them.
   remap()
+}
+
+/** Everything that says what the ground beyond the gate is like now. */
+export type Ground = { map: MapId; shut: readonly number[]; broken: boolean; flood: number; areas: readonly Area[]; ways: readonly (readonly Point[])[]; solids: readonly Rect[]; stand: Rect; bed: Point; corners: readonly Point[]; sees: Int8Array }
+/** The ground as it lies, to be put back with `useGround`: a server holds one for each room. */
+export const holdGround = (): Ground => ({ map, shut, broken, flood, areas, ways, solids: otherSolids, stand: standGround, bed: bedSide, corners, sees })
+/** Only references move, so nothing is measured again. */
+export function useGround(to: Ground) {
+  map = to.map
+  shut = to.shut
+  broken = to.broken
+  flood = to.flood
+  areas = to.areas
+  ways = to.ways
+  otherSolids = to.solids
+  standGround = to.stand
+  bedSide = to.bed
+  corners = to.corners
+  sees = to.sees
 }
 
 /** The ways that are walked now: those of the map, or the routes a level without ways has made up. */
@@ -272,7 +293,7 @@ export const otherStep = (x: number, z: number): Point => settleOver({ x: Math.m
 const padding = playerRadius + 0.035
 const standable = (at: Point) => { const p = settleOver({ x: at.x, z: at.z }); return Math.abs(p.x - at.x) < 1e-6 && Math.abs(p.z - at.z) < 1e-6 }
 const cornersNow = (): readonly Point[] => otherSolids.flatMap((r) => [r.x0 - padding, r.x1 + padding].flatMap((x) => [r.z0 - padding, r.z1 + padding].map((z) => ({ x, z })))).filter(standable)
-let corners = cornersNow(), sees = new Int8Array(corners.length ** 2)
+let corners = cornersNow(), sees: Int8Array = new Int8Array(corners.length ** 2)
 function remap() {
   corners = cornersNow()
   sees = new Int8Array(corners.length ** 2)

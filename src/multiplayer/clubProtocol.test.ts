@@ -76,3 +76,11 @@ it('rejects malformed snapshots, pose values and actions and drops spoofed ident
   expect(parseClubServerMessage('{"type":"club_player_joined","player":{}}')).toBeNull()
   expect(parseClubClientMessage('{')).toBeNull()
 })
+
+it('carries the map beyond the gate, and says when one has left it', () => {
+  const state = { type: 'club_state' as const, x: 400, z: -20, yaw: 0, moving: false, action: 'idle' as const }
+  expect(parseClubClientMessage(JSON.stringify({ ...state, land: 3 }))).toMatchObject({ land: 3 })
+  // The key is there without a value, so that the server's copy loses the old one.
+  expect(Object.keys(parseClubClientMessage(JSON.stringify(state))!)).toContain('land')
+  for (const land of [-1, 1.5, '3', 1e9]) expect(parseClubClientMessage(JSON.stringify({ ...state, land }))).toBeNull()
+})

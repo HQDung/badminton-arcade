@@ -1,6 +1,7 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { ClubPlayerSnapshot } from './multiplayer/clubProtocol'
 import { juiceCupLift, juiceSipDurationMs } from './outdoor'
+import { downFor, type Guard } from './games/zombie-door/gameplay/guard'
 import { walkSurfaceY } from './walkmap'
 
 export type ClubAvatar = {
@@ -51,4 +52,23 @@ export function stepClubAvatars(avatars: ClubAvatar[], dt: number, now: number) 
     if (a.tickGoku && a.tickGoku(now)) changed = true
   }
   return changed
+}
+
+/** Somebody who guards the same house, drawn as in the park but walked by the fight. */
+export type CrewAvatar = ClubAvatar & { who: number; act: (swing: number, carries: boolean) => void }
+
+/** Where the others of a room are now, before `stepClubAvatars` walks them there. */
+export function stepCrew(crew: CrewAvatar[], g: Guard) {
+  for (let i = 0; i < crew.length; i++) {
+    const a = crew[i], me = g.people[a.who], t = a.target
+    if (!me) continue
+    if (a.root.isEnabled(false) === me.gone) a.root.setEnabled(!me.gone)
+    t.moving = Math.abs(me.x - t.x) + Math.abs(me.z - t.z) > 0.004
+    t.x = me.x
+    t.z = me.z
+    t.yaw = me.yaw
+    a.act(me.swing < 0.36 ? me.swing / 0.36 : -1, me.carrying !== null)
+    // Over backwards, until they wake in bed.
+    a.root.rotation.x = me.down > 0 ? Math.min(1, (downFor - me.down) * 4) * Math.PI / 2 : 0
+  }
 }

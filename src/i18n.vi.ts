@@ -127,7 +127,7 @@ export const vi: Copy = {
       play: 'Ba bước',
       steps: ['Chọn hộ vệ để giữ cổng', 'Đặt hộ vệ cạnh đường zombie đi', 'Bấm Bắt đầu, hộ vệ tự đánh'],
       signs: 'Dấu hiệu',
-      rings: ['Vòng vàng: chỗ cần giữ', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie chiếm luôn, không lấy lại được. Mất hết trụ là thua', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm', 'Hố có vòng xanh thu dần: sắp chui ra, dời hộ vệ tới đó', 'Đặt nhiều hộ vệ cùng loại thì hồi chậm lại, nên phối nhiều loại. Hộ vệ hợp map hồi nhanh hơn', 'Đất sáng xanh: nước sắp dâng tới, nhấc hộ vệ sang chỗ khô', 'Rừng tre: đứng cạnh bụi tre rồi đốn, tre đè zombie nhưng cũng làm hộ vệ nằm dưới ngủ gật', 'Rừng già: cây có vòng xanh thu dần thì zombie sắp tụt xuống đó', 'Đèn xách: hộ vệ chỉ đánh được zombie trong vùng sáng'],
+      rings: ['Vòng vàng: chỗ cần giữ', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie chiếm luôn, không lấy lại được. Mất hết trụ là thua', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm', 'Hố có vòng xanh thu dần: sắp chui ra, dời hộ vệ tới đó', 'Đặt nhiều hộ vệ cùng loại thì hồi chậm lại, nên phối nhiều loại. Hộ vệ hợp map hồi nhanh hơn', 'Đất sáng xanh: nước sắp dâng tới, nhấc hộ vệ sang chỗ khô', 'Rừng tre: đứng cạnh bụi tre rồi đốn, tre đè zombie nhưng cũng làm hộ vệ nằm dưới ngủ gật', 'Rừng già: cây có vòng xanh thu dần thì zombie sắp tụt xuống đó', 'Đèn xách: hộ vệ chỉ đánh được zombie trong vùng sáng', 'Từ level 2, zombie to dần, lì đòn và khó đẩy lùi hơn, hộ vệ cũng hồi chậm hơn. Càng về sau càng nên rủ bạn bè giữ nhà cùng'],
       buttons: 'Nút bấm',
       does: ['Vung vợt đánh zombie ở gần', 'Nhấc hộ vệ lên để đổi chỗ', 'Cất hộ vệ đi, lấy lại giọt nắng', 'Chọn level'],
     },
@@ -615,6 +615,7 @@ export const vi: Copy = {
 
   parkOnline: {
     title: 'Công viên', play: 'Chơi cầu lông', dismiss: 'Bỏ qua lời mời',
+    inviteHouse: 'Mời cùng chặn zombie', houseInvitation: 'Lời mời cùng chặn zombie', playHouse: 'Vào phòng',
     inviteRace: 'Mời đua xe', raceInvitation: 'Lời mời đua xe', playRace: 'Vào phòng đua',
     presence: { offline: 'Offline · Bật Online', connecting: 'Đang kết nối…', online: 'Online', error: 'Offline · Lỗi kết nối' },
     retry: 'Thử lại', players: (count: number, max: number) => `${count}/${max} người trong công viên`,
@@ -1184,6 +1185,18 @@ export const vi: Copy = {
     close: 'Chào các cụ, hẹn gặp lại',
   },
 
+  houseRoom: {
+    title: 'Cùng chặn zombie', hint: '2 đến 4 người, đừng để zombie qua cổng', ask: 'Đánh lại cùng bạn bè',
+    create: 'Tạo phòng', join: 'Vào phòng', leave: 'Rời phòng', code: 'Mã phòng', copy: 'Chép', copied: 'Đã chép',
+    you: 'Bạn', guest: (n: number) => `Người chơi ${n}`, free: 'Trống', call: 'Mời', coming: 'Đang vào',
+    ready: 'Sẵn sàng', unready: 'Khoan đã', waiting: 'Đang chờ', away: 'Vắng mặt',
+    share: 'Gửi mã này cho bạn bè. Mọi người cùng bấm Bắt đầu là vào trận',
+    hostPicks: 'Người tạo phòng chọn level',
+    invite: (name: string) => `Mời ${name}`, invited: 'Đã gửi lời mời.',
+    waitingFor: (names: string) => `Đang chờ ${names} bấm Bắt đầu`, waitingOn: (names: string) => `Đang chờ ${names}`, isReady: (names: string) => `${names} đã sẵn sàng`,
+    shut: 'Muốn ra ngoài thì rời phòng trước', gone: 'Phòng đã đóng. Bạn về chơi một mình.',
+    errors: { unavailable: 'Không vào được phòng.', invalid: 'Phòng không hiểu yêu cầu này.', unauthorized: 'Tài khoản này không vào được phòng.', full: 'Phòng đã đủ người.', in_progress: 'Phòng đã vào trận rồi.' },
+  },
   raceOnline: {
     waitingForInvite: 'Đang chờ người được mời vào phòng…',
     reward: (xu: number) => `Tiền thưởng · ${xu} xu`,
