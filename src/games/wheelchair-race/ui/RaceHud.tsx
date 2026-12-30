@@ -108,7 +108,7 @@ export function RaceHud({
   const elapsedSec = hud?.elapsedSec ?? 0
   const hintMode = resolveRaceControlHint({ hud, hint, elapsedSec, hasUsedItem })
   const hintText = hintMode === 'start'
-    ? (keyboardHint ? text.race.hintStartDesk : text.race.hintStartTouch)
+    ? (keyboardHint ? text.race.hintStartDesk(keyLabel(leftKey), keyLabel(rightKey), keyLabel(boostKey)) : text.race.hintStartTouch)
     : hintMode === 'item'
       ? (keyboardHint ? text.race.hintItemDesk : text.race.hintItemTouch)
       : hintMode === 'glide'
@@ -122,7 +122,13 @@ export function RaceHud({
   const item = hud?.item ?? null
   const itemTitle = item ? text.race.items[item] ?? item : text.race.useItem
 
-  const calloutLabel = hud?.callout === 'trick'
+  const calloutLabel = hud?.callout === 'itemUsed' ? text.race.itemUsed
+    : hud?.callout === 'itemHit' ? text.race.itemHit
+    : hud?.callout === 'itemStruck' ? text.race.itemStruck
+    : hud?.callout === 'driftBoost1' ? text.race.driftBoost(1)
+    : hud?.callout === 'driftBoost2' ? text.race.driftBoost(2)
+    : hud?.callout === 'driftBoost3' ? text.race.driftBoost(3)
+    : hud?.callout === 'trick'
     ? text.race.trickDone
     : hud?.callout === 'pushOffEarly' ? text.race.pushOffEarly
     : hud?.callout === 'pushOffLate' ? text.race.pushOffLate
@@ -218,9 +224,12 @@ export function RaceHud({
           </div>
         </div>
 
-        {(hud?.driftGuide || hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || hud?.draftSuccess || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
+        {(hud?.driftGuide || (hud?.carveLevel ?? 0) > 0 || hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || hud?.draftSuccess || calloutLabel || hud?.podium || (hud?.glideCue && hud.glideCue !== 'none')) && (
           <div className="race-pills gta-race-pills">
-            {hud?.driftGuide && !hud.podium && !hud.finish && <span className="race-pill" role="status">{hud.carveLevel > 0 ? text.race.driftLevel(hud.carveLevel) : keyboardHint ? text.race.driftGuideKeys(keyLabel(leftKey), keyLabel(rightKey)) : text.race.driftGuideTouch}</span>}
+            {hud?.rock && <span className="race-pill" data-kind="rock" role="status">{text.race.rock}</span>}
+            {!hud?.rock && hud?.edge && <span className="race-pill" data-kind="edge" role="status">{text.race.edge}</span>}
+            {hud?.guide && <strong className="race-guide">{hud.guide}</strong>}
+            {(hud?.driftGuide || (hud?.carveLevel ?? 0) > 0) && !hud?.podium && !hud?.finish && <span className="race-pill" data-kind="drift" data-tier={hud?.carveLevel} role="status">{hud && hud.carveLevel > 0 ? text.race.driftLevel(hud.carveLevel) : keyboardHint ? text.race.driftGuideKeys(keyLabel(leftKey), keyLabel(rightKey)) : text.race.driftGuideTouch}</span>}
             {hud?.podium && <span className="race-pill" data-kind="podium">{text.race.podiumTitle}</span>}
             {hud?.glideCue === 'ready' && (
               <span className="race-pill" data-kind="glide-ready" role="status">
@@ -249,9 +258,6 @@ export function RaceHud({
             )}
             {calloutLabel && <span key={calloutLabel} className="race-pill" data-kind="callout">{calloutLabel}</span>}
             {hud?.underwater && <span className="race-pill" data-kind="underwater">{text.race.underwater}</span>}
-            {hud?.guide && <strong className="race-guide">{hud.guide}</strong>}
-            {hud?.rock && <span className="race-pill" data-kind="rock">{text.race.rock}</span>}
-            {!hud?.rock && hud?.edge && <span className="race-pill" data-kind="edge">{text.race.edge}</span>}
           </div>
         )}
       </div>

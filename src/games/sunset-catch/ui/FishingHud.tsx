@@ -261,6 +261,7 @@ export function FishingHud({
           </span>
             : rescue ? <span className="visually-hidden" role="status">{message}</span> : view.cue ? <span className="visually-hidden" role="status">{action}</span>
             : message ? <span className="catch-mission" data-dive={!!view.rehook} role="status">{message}</span>
+            : stage || view.practice ? (adv?.stripPhase ? <span ref={stripPhaseRef} className="catch-mission" role="status">{adv.stripPhase}</span> : null)
             : <span className="catch-mission" data-kind={run.order} data-complete={orderCount === orderGoal}>
               {orderCount === orderGoal ? copy.arcade.missionComplete : <>
                 {run.order !== 'combo' && <i className="catch-icon" />}

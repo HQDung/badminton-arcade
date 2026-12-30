@@ -7,5 +7,5 @@ export function readLastActivity(value: string | null): LastActivity | null {
 
 /** The wheel may launch only from the city, never from a restricted world. */
 export function canPlayActivityNow(overlay: string | null, overThere: boolean, x: number, safariGateX: number): boolean {
-  return overlay === 'wheel' && !overThere && Number.isFinite(x) && x >= safariGateX
+  return (overlay === 'wheel' || overlay === 'menu') && !overThere && Number.isFinite(x) && x >= safariGateX
 }

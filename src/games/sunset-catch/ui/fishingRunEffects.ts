@@ -65,6 +65,7 @@ export function handleRunFeedbackEffects(params: {
     if (total >= 2) playSound('cheer', total)
     vibrate(run.perfect || isGiant(caught) ? [18, 40, 32] : 22)
   } else if (caught === 'bomb' && run.blockedAt !== run.feedbackAt) vibrate(70)
+  else if (caught === 'miss' || caught === 'escaped' || caught === 'splash') vibrate(12)
   const arcadeReward = grantsArcadeProgress(run)
   if (caught === 'practice') {
     practiceDone.current = true
@@ -72,7 +73,7 @@ export function handleRunFeedbackEffects(params: {
     onSound('clean')
     vibrate([12, 30, 18])
   } else {
-    if (run.perfect && run.phase !== 'done') onSound('clean')
+    if (run.perfect && run.phase !== 'done' && caught !== 'miss' && caught !== 'escaped' && caught !== 'splash') onSound('clean')
     const kind = run.lastCatch
     if (kind && run.lastSize > 0 && run.score > popupScore && (caught === kind || caught === 'pearl')) {
       const fishBounds = run.fish.filter(f => f.readyAt === 0).map(f => ({
@@ -148,15 +149,16 @@ export function handleRunFeedbackEffects(params: {
         fishingStore.update({ curios: curioRef.current })
       }
     }
-    if (caught === 'sting' || caught === 'decoy') onSound('miss')
+    if (caught === 'sting' || caught === 'decoy' || caught === 'miss' || caught === 'escaped') onSound('miss')
+    else if (caught === 'splash') {
+      const voice = fishAudio(run)
+      onSound('strain', 0, voice.weight, voice.pitch, voice.timbre)
+    }
     else if (caught === 'armor') onSound('armor')
     else if (caught === 'bomb') onSound(run.blockedAt === run.feedbackAt ? 'clean' : 'blast')
     else if (!run.perfect && !(run.stage && run.phase === 'done')) {
       if (caught === 'octopus') onSound('steal')
-      else if (caught === 'splash') {
-        const voice = fishAudio(run)
-        onSound('strain', 0, voice.weight, voice.pitch, voice.timbre)
-      } else if (caught === 'can' || caught === 'tire' || caught === 'miss' || caught === 'boot' || caught === 'escaped') onSound('miss')
+      else if (caught === 'can' || caught === 'tire' || caught === 'boot') onSound('miss')
       else if (isGiant(caught)) {
         const voice = fishAudio(run, run.stage ? run.fish[0] : { kind: caught })
         onSound('bossClear', 0, voice.weight, voice.pitch, voice.timbre)

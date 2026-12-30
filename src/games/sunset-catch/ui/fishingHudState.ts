@@ -184,6 +184,12 @@ export function hud(run: FishingRun) {
 
 export type HudState = ReturnType<typeof hud>
 
+export function fishingFrameHud(run: FishingRun, sync: (snapshot: AdventureHudSnapshot) => void): HudState {
+  const next = hud(run)
+  if (next.adv) sync(next.adv)
+  return next
+}
+
 export function advChanged(a: AdventureHudSnapshot | null, b: AdventureHudSnapshot | null) {
   if (a === b) return false
   if (!a || !b) return true

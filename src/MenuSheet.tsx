@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { LastActivity } from './lastActivity'
 import { Sheet } from './Sheet'
 import { LazyChunk } from './LazyChunk'
 import { roomHeading, type RoomKind } from './RoomSheet'
@@ -49,6 +50,7 @@ export type MenuSheetProps = {
   onBack?: () => void
   onResume: () => void
   xu?: number
+  directPlay?: { lastActivity: LastActivity | null; enabled: boolean; onPlay: (activity: LastActivity) => void }
   court?: Omit<CourtPaneProps, 'text'>
   city?: {
     player: () => Point
@@ -175,7 +177,7 @@ export function MenuSheet(p: MenuSheetProps) {
               {(ArcadeGamePage) => <ArcadeGamePage arcade={arcade.view} text={text} />}
             </LazyChunk>
           ) : p.court && (inRoomForm || group === 'court') ? <CourtPane {...p.court} rows text={text} />
-          : <PlayPane group={group} onOpen={openGroup} court={p.court} city={p.city} arcade={arcade} text={text} />
+          : <PlayPane group={group} onOpen={openGroup} court={p.court} city={p.city} arcade={arcade} directPlay={p.directPlay} text={text} />
         )}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
@@ -243,12 +245,13 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
 
 // Every game: the quick one first, then each place on the map that has one,
 // then the small games and the ones played with a friend.
-function PlayPane({ group, onOpen, court, city, arcade, text }: {
+function PlayPane({ group, onOpen, court, city, arcade, directPlay, text }: {
   group?: Group
   onOpen: (group: Group) => void
   court?: MenuSheetProps['court']
   city?: MenuSheetProps['city']
   arcade?: MenuSheetProps['arcade']
+  directPlay?: MenuSheetProps['directPlay']
   text: Copy
 }) {
   if (group === 'mini' && arcade) return (
@@ -278,6 +281,10 @@ function PlayPane({ group, onOpen, court, city, arcade, text }: {
   return (
     <div className="menu-play">
       {arcade?.view.sessionCard}
+      {directPlay && <div className="setting-list">
+        {directPlay.lastActivity && <button type="button" disabled={!directPlay.enabled} onClick={() => directPlay.onPlay(directPlay.lastActivity!)}>{text.gta.continuePlaying(text.gta.slices[directPlay.lastActivity].label)}</button>}
+        {(['quickPlay', 'race', 'fishing'] as const).map(id => <button key={id} type="button" disabled={!directPlay.enabled} onClick={() => directPlay.onPlay(id)}>{text.gta.playNow} · {text.gta.slices[id].label}</button>)}
+      </div>}
       {court && <button type="button" className="primary" data-action="quick" onClick={court.onQuickPlay}>{text.menu.playKiki}</button>}
       {city && (
         <>

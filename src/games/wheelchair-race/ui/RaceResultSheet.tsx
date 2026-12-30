@@ -9,6 +9,7 @@ import { formatRaceClock } from '../track/grandPrix'
 import { quickRacePersonalGoal } from '../gameplay/personalGoal'
 
 export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePrefs, cupStandings, raceShortTrial, onClose, onRetry }: { text: Copy; raceResult: RaceResult; raceRecord: RaceRecordSummary | null; raceMode: RaceMode; racePrefs: RacePrefs; cupStandings: CupStandings | null; raceShortTrial: boolean; onClose: () => void; onRetry: () => void }) {
+  const feedback = quickRacePersonalGoal(raceResult, raceMode, racePrefs.steadyHands)
   const racePlace = Math.min(6, Math.max(1, raceResult.place))
   return <>
         {raceResult.failed && (
@@ -103,8 +104,8 @@ export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePr
             )}
             {raceResult.drifts !== undefined && raceResult.driftBoosts !== undefined && raceResult.tricksLanded !== undefined && <p className="race-result-desc">{text.race.raceActions(raceResult.drifts, raceResult.driftBoosts, raceResult.tricksLanded)}</p>}
             <p className="race-result-desc">{raceMode === 'quick' && raceResult.playerParticipated === false ? text.race.autoFinish : text.race.desc(racePlace)}</p>
-            {raceResult.playerParticipated && <p className="race-result-desc">{racePrefs.steadyHands ? text.race.steadyTip : (raceResult.driftBoosts ?? 0) > 0 ? text.race.driftDoneTip : text.race.driftTip}</p>}
-            {!raceShortTrial && quickRacePersonalGoal(raceResult, raceMode) !== null && <p className="race-result-desc">{text.race.personalGoal(formatRaceClock(quickRacePersonalGoal(raceResult, raceMode)!))}</p>}
+            {raceMode !== 'quick' && raceResult.playerParticipated && <p className="race-result-desc">{racePrefs.steadyHands ? text.race.steadyTip : (raceResult.driftBoosts ?? 0) > 0 ? text.race.driftDoneTip : text.race.driftTip}</p>}
+            {feedback && <p className="race-result-desc">{text.race.quickFeedback[feedback.kind](feedback.kind === 'steady' ? formatRaceClock(feedback.target) : String(feedback.target))}</p>}
           </Sheet>
         )}
   </>

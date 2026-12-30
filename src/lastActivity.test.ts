@@ -11,7 +11,8 @@ describe('last activity storage', () => {
 
 it('requires the activity wheel in the unrestricted city', () => {
   expect(canPlayActivityNow('wheel', false, 0, -230)).toBe(true)
-  expect(canPlayActivityNow('menu', false, 0, -230)).toBe(false)
+  expect(canPlayActivityNow('menu', false, 0, -230)).toBe(true)
+  expect(canPlayActivityNow('court', false, 0, -230)).toBe(false)
   expect(canPlayActivityNow('wheel', true, 0, -230)).toBe(false)
   expect(canPlayActivityNow('wheel', false, -231, -230)).toBe(false)
   expect(canPlayActivityNow('wheel', false, NaN, -230)).toBe(false)

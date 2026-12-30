@@ -42,7 +42,7 @@ if (restoreFailed) {
     root.render(<KamehamehaPreview text={text} />)
   }).catch(() => root.render(<p role="alert">{copyFor[locale].studio.unavailable}</p>))
 } else if (query.get('neon') === 'concept') {
-  void import('./games/wheelchair-race').then(({ loadNeonConcept }) => loadNeonConcept()).then(({ NeonConcept }) => root.render(<NeonConcept />)).catch(() => {
+  void import('./games/wheelchair-race/rendering/neon/NeonConcept').then(({ NeonConcept }) => root.render(<NeonConcept />)).catch(() => {
     root.render(<p>3D preview unavailable</p>)
   })
 } else if (pairCode) {

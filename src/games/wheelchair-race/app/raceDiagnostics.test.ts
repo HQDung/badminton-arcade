@@ -57,3 +57,18 @@ it('preserves focus, visibility, and pause context near gaps after sample buffer
   expect(diag.snapshot().dropped).toBe(0)
   expect(diag.gaps()).toEqual({ gaps: [], context: [] })
 })
+
+
+it('keeps the newest samples and full-session totals after overflow', () => {
+  const diag = createRaceDiagnostics()
+  for (let i = 0; i < 13000; i++) {
+    diag.record('draw', i * 20)
+    diag.record('step', i * 20, { rawElapsedMs: 20, simSpanMs: 19, cutMs: 1 })
+  }
+  const result = diag.snapshot()
+  expect(result.samples).toHaveLength(12000)
+  expect(result.samples.at(-1)?.at).toBe(12999 * 20)
+  expect([result.draws, result.steps, result.rawElapsedMs, result.simSpanMs, result.cutMs, result.drawIntervalP95Ms]).toEqual([13000, 13000, 260000, 247000, 13000, 20])
+  diag.reset()
+  expect(diag.snapshot()).toMatchObject({ draws: 0, steps: 0, drawIntervalP95Ms: null, rawElapsedMs: 0 })
+})

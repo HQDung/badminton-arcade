@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs'
+import { createElement, createRef } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { pondRun } from '../gameplay/fishing'
 import { castFishing, fightCycle, fishingFightCue, rodX, stealMs, stepFishing, type Fish } from '../gameplay/fishing.hot'
-import { fishingCopy } from '../i18n/fishingI18n'
-import { pickLossTip } from '../ui/fishingHudState'
+import { fishingCopy, endlessCopy, landscapePanelCopy } from '../i18n/fishingI18n'
+import { hud, pickLossTip } from '../ui/fishingHudState'
+import { FishingHud } from '../ui/FishingHud'
+import { pondStages } from '../modes/pond/pond.hot'
 import { powerAvailable } from '../gameplay/fishingPowers.hot'
 import { adventureHudSnapshot, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureCommandDomRefs } from '../gameplay/fishingPrompt'
 import { recall, tugGoal } from '../modes/pond/pond.hot'
@@ -543,5 +547,165 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     expect(missRun.voyage!.progress).toBe(0)
     expect(missRun.combo).toBe(2)
     expect(missRun.lastCatchCredited).toBe(false)
+  })
+
+  it('never leaks random Arcade orders into Practice or Adventure stage 1 across seeds', () => {
+    for (const lang of ['en', 'vi'] as const) {
+      const copy = fishingCopy(lang)
+      const stage = pondStages[0]
+      for (const seed of [1, 7, 42, 99, 12345]) {
+        const run = pondRun(seed, fresh, 1)
+        run.order = 'puffer'
+        const view = hud(run)
+        const html = renderToStaticMarkup(createElement(FishingHud, {
+          useSidePanel: false,
+          isEndless: false,
+          endlessState: null,
+          endlessInRest: false,
+          endlessPhaseNum: 1,
+          endlessBanner: '',
+          te: endlessCopy(lang),
+          view,
+          adv: adventureHudSnapshot(run, lang),
+          panelCopy: landscapePanelCopy(lang),
+          stage,
+          run,
+          copy,
+          stageGoalText: stage.goal,
+          starRow: null,
+          stars: 0,
+          target: stage.target,
+          uiLang: lang,
+          paused: false,
+          adventureMission: null,
+          rescue: false,
+          message: '',
+          action: '',
+          orderCount: 0,
+          orderGoal: 2,
+          orderBonus: 100,
+          stripGoalRef: createRef<HTMLElement>(),
+          stripPhaseRef: createRef<HTMLSpanElement>(),
+        }))
+        expect(html).not.toContain('+100')
+        expect(html).not.toContain(copy.arcade.missions.puffer)
+      }
+
+      // Practice run never leaks Arcade order either
+      const practiceRun = pondRun(42, fresh, 1)
+      practiceRun.practice = true
+      practiceRun.order = 'gold'
+      const practiceHtml = renderToStaticMarkup(createElement(FishingHud, {
+        useSidePanel: false,
+        isEndless: false,
+        endlessState: null,
+        endlessInRest: false,
+        endlessPhaseNum: 1,
+        endlessBanner: '',
+        te: endlessCopy(lang),
+        view: hud(practiceRun),
+        adv: adventureHudSnapshot(practiceRun, lang),
+        panelCopy: landscapePanelCopy(lang),
+        stage,
+        run: practiceRun,
+        copy,
+        stageGoalText: stage.goal,
+        starRow: null,
+        stars: 0,
+        target: stage.target,
+        uiLang: lang,
+        paused: false,
+        adventureMission: null,
+        rescue: false,
+        message: '',
+        action: '',
+        orderCount: 0,
+        orderGoal: 2,
+        orderBonus: 100,
+        stripGoalRef: createRef<HTMLElement>(),
+        stripPhaseRef: createRef<HTMLSpanElement>(),
+      }))
+      expect(practiceHtml).not.toContain('+100')
+      expect(practiceHtml).not.toContain(copy.arcade.missions.gold)
+    }
+
+    // Real Arcade mode still shows its mission order and bonus
+    const en = fishingCopy('en')
+    const arcadeRun = pondRun(42, fresh, 1)
+    arcadeRun.stage = 0
+    arcadeRun.order = 'puffer'
+    const arcadeHtml = renderToStaticMarkup(createElement(FishingHud, {
+      useSidePanel: false,
+      isEndless: false,
+      endlessState: null,
+      endlessInRest: false,
+      endlessPhaseNum: 1,
+      endlessBanner: '',
+      te: endlessCopy('en'),
+      view: hud(arcadeRun),
+      adv: null,
+      panelCopy: landscapePanelCopy('en'),
+      stage: undefined,
+      run: arcadeRun,
+      copy: en,
+      stageGoalText: '',
+      starRow: null,
+      stars: 0,
+      target: 300,
+      uiLang: 'en',
+      paused: false,
+      adventureMission: null,
+      rescue: false,
+      message: '',
+      action: '',
+      orderCount: 0,
+      orderGoal: 2,
+      orderBonus: 100,
+      stripGoalRef: createRef<HTMLElement>(),
+      stripPhaseRef: createRef<HTMLSpanElement>(),
+    }))
+    expect(arcadeHtml).toContain(en.arcade.missions.puffer)
+    expect(arcadeHtml).toContain('+100')
+  })
+
+  it('uses state-accurate done aria labels for win, timeout, and out-of-pins (EN/VI)', () => {
+    // Won stage 1
+    const won = pondRun(42, fresh, 1)
+    won.phase = 'done'
+    won.count.minnow = 3
+    expect(adventureHudSnapshot(won, 'en').ariaLabel).toBe('ROUND CLEAR')
+    expect(adventureHudSnapshot(won, 'vi').ariaLabel).toBe('HOÀN THÀNH')
+
+    // Timed out stage 1
+    const lost = pondRun(42, fresh, 1)
+    lost.phase = 'done'
+    lost.elapsed = lost.limit
+    expect(adventureHudSnapshot(lost, 'en').ariaLabel).toBe('ROUND OVER')
+    expect(adventureHudSnapshot(lost, 'vi').ariaLabel).toBe('HẾT GIỜ')
+
+    // Stage 30 out of pins with time left
+    const pinsOut = pondRun(42, fresh, 30)
+    pinsOut.phase = 'done'
+    pinsOut.elapsed = 1000
+    expect(adventureHudSnapshot(pinsOut, 'en').ariaLabel).toBe('OUT OF PINS')
+    expect(adventureHudSnapshot(pinsOut, 'vi').ariaLabel).toBe('HẾT GHIM')
+  })
+
+  it('keeps Stage 1 adventure mission non-empty and moves No Miss/Perfect Run into Details in SunsetCatch', () => {
+    const src = readFileSync('src/games/sunset-catch/ui/SunsetCatch.tsx', 'utf8')
+    expect(src).toContain('const adventureMission = stage && adv\n    ? resolveAdventureMissionDisplay')
+    expect(src).not.toContain("(run.stage !== 1 || view.feedback === 'practice')")
+    expect(src).toContain('const waterHidden = (done && !isEndless) || endlessEnded || collection')
+    expect(src).toContain('inert={waterHidden || undefined}')
+    expect(src).not.toContain('aria-hidden={((done && !isEndless) || endlessEnded || collection) || undefined}')
+    expect(src).toContain("else if (view.phase === 'done' || endlessEnded) retryButton.current?.focus({ preventScroll: true })")
+    expect(src).toContain('else if (!disabled) castButton.current?.focus({ preventScroll: true })')
+    const detailsIdx = src.indexOf('<summary>{copy.result.details}</summary>')
+    const challengeIdx = src.indexOf('copy.result.challengeNoMiss')
+    const goalIdx = src.indexOf('catch-next-goal')
+    expect(goalIdx).toBeGreaterThan(-1)
+    expect(detailsIdx).toBeGreaterThan(-1)
+    expect(goalIdx).toBeLessThan(detailsIdx)
+    expect(challengeIdx).toBeGreaterThan(detailsIdx)
   })
 })

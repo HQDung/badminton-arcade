@@ -585,6 +585,10 @@
   gap: 6px 16px;
 }
 .arcade :is(.race-pill, .race-guide) { padding: 0; font: 800 18px/1.15 var(--w-font); }
+.arcade :is(.race-pill, .race-guide) { text-shadow: 0 2px 3px #00121f, 0 0 5px #00121f; }
+.arcade .race-pill[data-kind="drift"][data-tier="1"] { color: #a9ecff; }
+.arcade .race-pill[data-kind="drift"][data-tier="2"] { color: #ffe081; }
+.arcade .race-pill[data-kind="drift"][data-tier="3"] { color: #ffb9a8; }
 .arcade .race-guide,
 .arcade .race-pill:is([data-kind="final"], [data-kind="podium"], [data-kind="trick"], [data-kind="callout"]) { color: var(--w-gold); }
 .arcade .race-pill:is([data-kind="rock"], [data-kind="edge"]) { color: var(--w-coral); }
@@ -1657,3 +1661,6 @@
 .arcade .gta-wheel-actions button, .arcade .gta-wheel-continue { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--m-go); color: #fff; font: 700 15px/1.15 var(--w-font); }
 .arcade .gta-wheel-actions button:disabled, .arcade .gta-wheel-continue:disabled { opacity: .5; }
 @media (orientation: landscape) and (max-height: 500px) { .arcade .gta-wheel-dim { gap: 4px; padding: 4px; } .arcade .gta-wheel-stage { width: min(45vh, 240px); height: min(45vh, 240px); } .arcade .gta-wheel-hint { min-height: 30px; } .arcade .gta-wheel-title { font-size: 15px; } .arcade .gta-wheel-meta { font-size: 10px; } }
+
+.arcade .race-push-preview circle { animation-name: race-push-preview; opacity: .7; }
+@keyframes race-push-preview { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 1; } }

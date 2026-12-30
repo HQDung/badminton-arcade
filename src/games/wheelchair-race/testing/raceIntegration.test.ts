@@ -321,6 +321,7 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       city.setSteer(0)
       frames(1)
       expect(city.raceHud().boost).toBe(true)
+      expect(city.raceHud().callout).toBe('driftBoost3')
       // Return across the road below the charge threshold, then charge/release again.
       city.setSteer(-0.5)
       frames(12)
@@ -394,6 +395,7 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       city.useRaceItem()
       city.stepRaceFrame()
       expect(city.raceHud().itemCharges).toBe(2)
+      expect(city.raceHud().callout).toBe('itemUsed')
 
       for (let f = 0; f < 3000 && city.raceHud().progress[0] < 1; f++) {
         const pose = city.racerPose()

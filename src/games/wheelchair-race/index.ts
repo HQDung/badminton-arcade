@@ -149,6 +149,7 @@ export {
   saveRacePrefs,
   saveRaceProgress,
   settleRaceOutcome,
+  raceRewardsEligible,
   type RaceFinishPayload,
   type RaceRecordSummary,
   type RaceSettlement,
@@ -158,4 +159,3 @@ export type { RaceHudState } from './ui/RaceHud'
 
 export const loadRaceHud = () => import('./ui/RaceHud').then((module) => ({ default: module.RaceHud }))
 export const loadRaceEntrySheet = () => import('./ui/RaceEntrySheet').then((module) => ({ default: module.RaceEntrySheet }))
-export const loadNeonConcept = () => import('./rendering/neon/NeonConcept')

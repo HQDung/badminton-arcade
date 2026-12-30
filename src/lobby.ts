@@ -57,7 +57,7 @@ import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { ARENA, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
+import { ARENA, SEA_Y, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
 import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
@@ -864,10 +864,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const height = raceCamY - pose.y + airBoostH
         raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
         camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
-        const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
         const lookDrop = rear ? 0 : raceChaseLookDrop(aspect) + (neonChase ? (aspect < 0.75 ? 2.0 : 1.3) : 0)
-        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - airLookDip - lookDrop + wingFraming * 1.15 - camera.position.y
-        const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
+        const localAim = 1.1 - lookDrop
+        const lookX = pose.x + fx * 10 - fz * sinRoll * localAim - camera.position.x
+        const lookY = pose.y + cosRoll * localAim + raceView.lift - airLookDip + wingFraming * 1.15 - camera.position.y
+        const lookZ = pose.z + fz * 10 + fx * sinRoll * localAim - camera.position.z
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
       } else camera.fov = raceFov(walkFov)
       if (raceFrameReady && raceBlendAt !== undefined) {
@@ -1811,6 +1812,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       haunted.rotation.z = roll
     }
     stepIsland(riding, now)
+    walkway?.setRaceSkyHidden(raceActive && neonRaceAtmosphere !== null && camera.position.y < SEA_Y)
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
     if (open) {
       stepOver(now)
@@ -2347,6 +2349,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         raceFovKick = 0
         raceCamLean = 0
         neonRaceAtmosphere = null
+        walkway.setRaceSkyHidden(false)
         if (neonOn) camera.layerMask = previousCameraLayers
         if (neonOn || opts?.nightLighting) setAtmosphere(prevNight)
         if (!disposed) frame()

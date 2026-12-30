@@ -5,6 +5,10 @@ const maxContexts = 240
 export function createRaceDiagnostics() {
   const samples: Sample[] = []
   let dropped = 0
+  let cursor = 0, draws = 0, steps = 0, lastDraw = 0, intervalCount = 0
+  let rawElapsedMs = 0, simSpanMs = 0, cutMs = 0
+  // Millisecond buckets, with the final bucket covering intervals of 60 seconds or more.
+  const intervals = new Uint32Array(60001)
   const largest: Sample[] = []
   const contexts: Sample[] = []
   const nearGap = (at: number) => largest.some(g => Math.abs(at - g.at) < 1000)
@@ -22,27 +26,36 @@ export function createRaceDiagnostics() {
         contexts.splice(dropIndex >= 0 ? dropIndex : 0, 1)
       }
     }
-    if (samples.length >= 12000) { dropped++; return }
-    samples.push({ kind, at, ...fields })
+    if (kind === 'draw') {
+      if (draws > 0) { intervals[Math.min(60000, Math.max(0, Math.ceil(at - lastDraw)))]++; intervalCount++ }
+      lastDraw = at; draws++
+    } else if (kind === 'step') {
+      steps++; rawElapsedMs += Number(fields.rawElapsedMs || 0); simSpanMs += Number(fields.simSpanMs || 0); cutMs += Number(fields.cutMs || 0)
+    }
+    const sample = { kind, at, ...fields }
+    if (samples.length < 12000) samples.push(sample)
+    else { samples[cursor] = sample; cursor = (cursor + 1) % 12000; dropped++ }
   }
   return {
     record,
-    reset() { samples.length = 0; largest.length = 0; contexts.length = 0; dropped = 0 },
+    reset() { samples.length = 0; largest.length = 0; contexts.length = 0; dropped = 0; cursor = 0; draws = 0; steps = 0; lastDraw = 0; intervalCount = 0; rawElapsedMs = 0; simSpanMs = 0; cutMs = 0; intervals.fill(0) },
     gaps() {
       const context = contexts.filter(s => nearGap(s.at)).slice(-40)
       return { gaps: largest.map(s => ({ kind: s.kind, at: s.at, durationMs: Number(s.rawElapsedMs || s.durationMs || 0) })), context }
     },
     snapshot() {
-      const draws = samples.filter((s) => s.kind === 'draw')
-      const intervals = draws.slice(1).map((s, i) => s.at - draws[i].at).sort((a, b) => a - b)
-      const steps = samples.filter((s) => s.kind === 'step')
-      const total = (key: string) => steps.reduce((sum, s) => sum + Number(s[key] || 0), 0)
+      let p95: number | null = null, seen = 0
+      const target = Math.ceil(intervalCount * 0.95)
+      if (target) for (let i = 0; i < intervals.length; i++) {
+        seen += intervals[i]
+        if (seen >= target) { p95 = i; break }
+      }
       return {
         now: performance.now(), visibility: document.visibilityState,
         hudText: document.querySelector('.gta-race-time')?.textContent ?? null,
-        draws: draws.length, drawIntervalP95Ms: intervals.length ? intervals[Math.ceil(intervals.length * 0.95) - 1] : null,
-        steps: steps.length, rawElapsedMs: total('rawElapsedMs'), simSpanMs: total('simSpanMs'),
-        cutMs: total('cutMs'), dropped, samples: samples.slice(),
+        draws, drawIntervalP95Ms: p95,
+        steps, rawElapsedMs, simSpanMs, cutMs, dropped,
+        samples: cursor ? samples.slice(cursor).concat(samples.slice(0, cursor)) : samples.slice(),
       }
     },
   }

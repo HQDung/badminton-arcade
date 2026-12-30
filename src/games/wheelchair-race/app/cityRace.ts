@@ -1128,7 +1128,7 @@ export function createCityRace(host: CityRaceHost) {
     m.emissiveColor = Color3.FromHexString(NEON.red).scale(0.85)
     m.specularColor = Color3.Black()
     m.disableLighting = true
-    m.alpha = 0.16
+    m.alpha = 0.28
     return m
   })() : undefined
   function rebuildRaceModelProps() {
@@ -1380,7 +1380,7 @@ export function createCityRace(host: CityRaceHost) {
   }))
   const contactCooldowns = new Map<number, number>()
   const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0, flightLift: 0, wingOpen: 0 }
-  let onlineItemUseCount = 0
+  let onlineItemUseCount: number | undefined
   let onlineRound: OnlineRaceRound | undefined
   let renderOrder: number[] = []
   const onlineNameTags: (() => void)[] = []
@@ -2299,6 +2299,7 @@ export function createCityRace(host: CityRaceHost) {
     if (!d.item || now < d.itemSpinUntil) return
     const item = d.item
     const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
+    if (racerIdx === 0) showCallout('itemUsed', now, 1100)
 
     if (item === 'thermos' || item === 'thermos3') {
       d.boostUntil = extendBoostUntil(d.boostUntil, now, THERMOS_BOOST_MS)
@@ -2467,8 +2468,8 @@ export function createCityRace(host: CityRaceHost) {
         if (Math.abs(drive[i].total - sh.s) < 1.15 && Math.abs(drive[i].lat - sh.lat) < 0.85) {
           drive[i].wobbleUntil = Math.max(drive[i].wobbleUntil, now + SHUTTLE_WOBBLE_MS)
           drive[i].speed *= 0.7
-          if (i === 0) raceAudioListener?.('rock')
-          if (sh.owner === 0) showCallout(RACER_PROFILES[i].id, now, 1200)
+          if (i === 0) { raceAudioListener?.('rock'); showCallout('itemStruck', now, 1200) }
+          if (sh.owner === 0) showCallout('itemHit', now, 1200)
           sh.active = false
           sh.mesh?.setEnabled(false)
           hit = true
@@ -2501,7 +2502,8 @@ export function createCityRace(host: CityRaceHost) {
         const ws = ((drive[i].total % gpLength) + gpLength) % gpLength
         if (Math.abs(wrappedDist(ws, peel.s, gpLength)) < 0.9 && Math.abs(drive[i].lat - peel.lat) < 0.8) {
           drive[i].wobbleUntil = Math.max(drive[i].wobbleUntil, now + PEEL_WOBBLE_MS)
-          if (i === 0) raceAudioListener?.('peel')
+          if (i === 0) { raceAudioListener?.('peel'); showCallout('itemStruck', now, 1200) }
+          else if (peel.owner === 0) showCallout('itemHit', now, 1200)
           peel.active = false
           peel.mesh?.setEnabled(false)
           tripped = true
@@ -2650,6 +2652,7 @@ export function createCityRace(host: CityRaceHost) {
             if (carveRes.releasedLevel === 3) pinkCarvesCount++
             if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(carveRes.releasedLevel)
             raceAudioListener?.('boost', carveRes.releasedLevel)
+            showCallout(carveRes.releasedLevel === 3 ? 'driftBoost3' : carveRes.releasedLevel === 2 ? 'driftBoost2' : 'driftBoost1', now, 1100)
           }
         } else {
           resetCarveState(d.carve)
@@ -3423,6 +3426,7 @@ export function createCityRace(host: CityRaceHost) {
 
   function quitRace() {
     if (!racing) return
+    const wasOnline = !!onlineRound
     racing = false
     if (onlineRound) {
       resetLapCoinMeshes()
@@ -3473,6 +3477,7 @@ export function createCityRace(host: CityRaceHost) {
       place: order.indexOf(0) + 1,
       total: activeCount,
       coins: coinsCollected,
+      ...(wasOnline ? {} : { playerParticipated }),
       aborted: true,
     }
     pendingResult = null
@@ -3734,8 +3739,8 @@ export function createCityRace(host: CityRaceHost) {
       car.carve.active = !!target.carve
       if (i === 0) {
         car.carve.sign = Math.sign(steerInput)
-        const count = target.itemUseCount ?? 0
-        if (count > onlineItemUseCount) {
+        const count = target.itemUseCount
+        if (!round.itemEventsBaseline && count !== undefined && onlineItemUseCount !== undefined && count > onlineItemUseCount) {
           if (target.usedItem === 'thermos' || target.usedItem === 'thermos3') raceAudioListener?.('thermos')
           if (target.usedItem === 'kiteTow') raceAudioListener?.('kite')
           if (target.usedItem === 'bicycleBell') raceAudioListener?.('bell')
@@ -3743,6 +3748,7 @@ export function createCityRace(host: CityRaceHost) {
           if (target.usedItem === 'shuttlecock') raceAudioListener?.('shuttle')
         }
         onlineItemUseCount = count
+        round.itemEventsBaseline = false
       }
       car.yawTrack = pointAt(car.total, grandPrixPath, driveSampleA).yaw
       poseDrive(i, now, target.fallSec)
@@ -4016,7 +4022,7 @@ export function createCityRace(host: CityRaceHost) {
     if (onlineRound) {
       // Race snapshots do not publish the server’s effective xu count.
       hudState.xuCount = undefined
-      onlineItemUseCount = 0
+      onlineItemUseCount = undefined
       const snapshot = onlineRound.snapshot
       renderOrder = raceRenderOrder(snapshot, onlineRound.seat)
       for (const slot of racerSlots) {
