@@ -73,7 +73,8 @@ export type FriendsSave = {
 }
 
 export const friendsStorageKey = 'badminton-arcade.friends'
-export const emptyFriends = (): FriendsSave => ({ open: false, hearts: {}, plays: 0, watered: {}, chapter: 1 })
+/** The melon is a friend from the very first day (owner, 2026-12-30): nobody has to make it, only to win it more hearts. */
+export const emptyFriends = (): FriendsSave => ({ open: false, hearts: { 'plant:duaHau': 1 }, plays: 0, watered: {}, chapter: 1 })
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}

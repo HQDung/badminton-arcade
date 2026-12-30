@@ -667,7 +667,7 @@ describe('a whole level', () => {
   }, 60_000)
 
   it('level 1 can be held with the friends one is lent', () => {
-    expect(lent.map(({ id }) => id)).toEqual(['chuoi', 'duaHau', 'ot'])
+    expect(lent.map(({ id }) => id)).toEqual(['duaHau', 'chuoi', 'ot'])
     for (let seed = 1; seed <= 10; seed++) {
       const g = createGuard(levels[0], lent, seed)
       for (const [id, x, z] of [['chuoi', -2, -5], ['duaHau', 2, -5], ['ot', 0, -8]] as const) { expect(pick(g, id)).toBe(true); expect(putDown(g, otherX + x, z, Math.PI)).toBe(true) }
@@ -686,11 +686,11 @@ describe('a whole level', () => {
 })
 
 describe('who may come along', () => {
-  it('lends three at level 1, and a melon to whoever has nobody that fights', () => {
-    expect(matesFor(emptyFriends(), 2)).toEqual([{ id: 'duaHau', hearts: 1, lent: true }])
+  it('keeps the melon from the start, and lends the other two of the first three at level 1', () => {
+    expect(matesFor(emptyFriends(), 2)).toEqual([{ id: 'duaHau', hearts: 1, lent: false }])
     const won = { ...openHearts(emptyFriends()), chapter: 2 as const }
     const withChilli = shakePlant(won, 'ot')
-    expect(matesFor(withChilli, 4)).toEqual([{ id: 'ot', hearts: 1, lent: false }])
-    expect(matesFor(withChilli, 1).map(({ id }) => id)).toEqual(['chuoi', 'duaHau', 'ot'])
+    expect(matesFor(withChilli, 4)).toEqual([{ id: 'ot', hearts: 1, lent: false }, { id: 'duaHau', hearts: 1, lent: false }])
+    expect(matesFor(withChilli, 1).map(({ id }) => id)).toEqual(['duaHau', 'chuoi', 'ot'])
   })
 })

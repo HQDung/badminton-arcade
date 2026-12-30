@@ -59,15 +59,14 @@ export const demoLevel: Level = { id: 0, map: 0, ways: [0], light: 100, gap: 1, 
 export const demoMates: readonly Mate[] = (['chuoi', 'duaHau', 'ot'] as const).map((id) => ({ id, hearts: 1, lent: true }))
 
 const lentFirst: readonly FighterId[] = ['chuoi', 'duaHau', 'ot']
-const fighters: readonly FighterId[] = ['duaHau', 'chuoi', 'ot', 'sauRieng', 'chomChom']
-/** One's own friends met on this level's map or before it, three on loan for level 1, and a melon for whoever has nobody that fights. */
+/** One's own friends met on this level's map or before it, the melon always among them, and on level 1 the others of the first three on loan. */
 export function matesFor(save: FriendsSave, level: number): Mate[] {
   const map = levels.find((one) => one.id === level)?.map ?? 1, mates: Mate[] = []
   for (const friend of friends) {
     const hearts = heartsOf(save, friend.id)
     if (hearts && chapterOfFriend(friend) <= map) mates.push({ id: fighterOf(friend.id), hearts, lent: false })
   }
-  for (const id of level === 1 ? lentFirst : mates.some((mate) => fighters.includes(mate.id)) ? [] : ['duaHau'] as const) if (!mates.some((mate) => mate.id === id)) mates.push({ id, hearts: 1, lent: true })
+  for (const id of level === 1 ? lentFirst : []) if (!mates.some((mate) => mate.id === id)) mates.push({ id, hearts: 1, lent: true })
   const here = levels.find((one) => one.id === level) ?? levels[0]
   return mates.sort((a, b) => Number(atHome(b.id, here)) - Number(atHome(a.id, here)))
 }

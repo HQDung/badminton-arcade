@@ -204,7 +204,7 @@ it('has no frames, and nothing too small for a thumb', () => {
 
 it('shows only who can be put down, with the book behind a button of its own', async () => {
   const root = host.ownerDocument
-  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  await show({ panel: 'friends', mine: { ...openHearts(emptyFriends()), hearts: {} } })
   expect(root.querySelector('[data-pick]')).not.toBeNull()
   expect(root.querySelector('[data-friend]')).toBeNull()
   await act(async () => root.querySelector<HTMLButtonElement>('[data-book]')!.click())
