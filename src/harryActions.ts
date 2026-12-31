@@ -2,6 +2,38 @@
 // both step one of these, so Aim, Fire, Reload and Special behave the same
 // everywhere and can be tested without a scene. Every write goes into caller
 // owned arrays, so the frame path can call it without allocating.
+export type HarryHudState = {
+  selected: boolean
+  available: boolean
+  aiming: boolean
+  busy: boolean
+}
+
+export type HarryLiveState = Omit<HarryHudState, 'selected'>
+
+export type HarryHudActions = {
+  visible: boolean
+  aimPressed: boolean
+  aimDisabled: boolean
+  fireDisabled: boolean
+  reloadDisabled: boolean
+  specialDisabled: boolean
+}
+
+/** Four action buttons, only while Harry is chosen and free to act in the city. */
+export function harryHudActions(state: HarryHudState): HarryHudActions {
+  const visible = state.selected && state.available
+  const blocked = !visible || state.busy
+  return {
+    visible,
+    aimPressed: state.aiming,
+    aimDisabled: blocked,
+    fireDisabled: blocked,
+    reloadDisabled: blocked,
+    specialDisabled: blocked,
+  }
+}
+
 export type HarryAction = 'aim' | 'fire' | 'reload' | 'special'
 export type HarryOneShot = Exclude<HarryAction, 'aim'>
 

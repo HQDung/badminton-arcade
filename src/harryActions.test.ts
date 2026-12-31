@@ -4,6 +4,7 @@ import {
   H_TORSO_YAW, harryActionBusy, HARRY_FIRE_AIMED_TOTAL, HARRY_FIRE_CARRY_TOTAL, HARRY_RELOAD_TOTAL,
   HARRY_SPECIAL_TOTAL, startHarryAction, stepHarryAction, toggleHarryAim,
 } from './harryActions'
+import { harryHudActions } from './harryActions'
 
 const pose = new Float64Array(H_POSE_COUNT)
 const at = (state: ReturnType<typeof createHarryActionState>, ms: number) => stepHarryAction(state, ms, pose)
@@ -104,4 +105,15 @@ describe('shared Harry timed pose controller', () => {
     expect(pose[H_FLASH]).toBe(0)
     expect(pose[H_TORSO_YAW]).toBe(0)
   })
+})
+
+it('shows Harry\'s four action buttons only in the city when he is selected and free to act', () => {
+  expect(harryHudActions({ selected: false, available: true, aiming: false, busy: false }))
+    .toEqual({ visible: false, aimPressed: false, aimDisabled: true, fireDisabled: true, reloadDisabled: true, specialDisabled: true })
+  expect(harryHudActions({ selected: true, available: false, aiming: true, busy: false }))
+    .toEqual({ visible: false, aimPressed: true, aimDisabled: true, fireDisabled: true, reloadDisabled: true, specialDisabled: true })
+  expect(harryHudActions({ selected: true, available: true, aiming: false, busy: false }))
+    .toEqual({ visible: true, aimPressed: false, aimDisabled: false, fireDisabled: false, reloadDisabled: false, specialDisabled: false })
+  expect(harryHudActions({ selected: true, available: true, aiming: true, busy: true }))
+    .toEqual({ visible: true, aimPressed: true, aimDisabled: true, fireDisabled: true, reloadDisabled: true, specialDisabled: true })
 })

@@ -73,7 +73,7 @@ type Callbacks = {
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
   onGokuCast?: (casting: boolean) => void
   onGokuAvailable?: (available: boolean) => void
-  onHarryState?: (state: import('./harryHud').HarryLiveState) => void
+  onHarryState?: (state: import('./harryActions').HarryLiveState) => void
 }
 
 export type GameController = {
