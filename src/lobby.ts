@@ -1484,12 +1484,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   /** A level the room has laid out: straight there, wherever one stands. Null brings one back to where one was. */
   /** The other world and one of its maps, from wherever one stands. False when `late`, or when the lobby is gone. */
   async function raiseLand(map: MapId, late = () => disposed || scene.isDisposed) {
+    landAhead = map
     askOver()
     while (!over && !late()) {
       await new Promise((resolve) => { window.setTimeout(resolve, 60) })
       askOver()
     }
-    return !late() && await over!.raise(map, async () => scene.isDisposed ? null : 40) && !late()
+    const stands = !late() && await over!.raise(map, async () => scene.isDisposed ? null : 40)
+    // The host may look at one level after the other: only the last one is kept.
+    if (stands) over!.keepOnly(wantedMaps())
+    return stands && !late()
   }
   async function layRoom(laid: HouseLaid | null, seat: string, link: HouseLink | null) {
     const nth = ++laying
@@ -1689,6 +1693,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     sightClub()
     if (!over?.has(map)) return
     over.lay(map)
+    over.keepOnly(wantedMaps())
     airNow()
     dirty = true
   }
@@ -1697,10 +1702,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const level = overThere || house.guard?.level.id === houseLevel ? house.guard?.level : undefined
     air.of(level?.map ?? waiting(), !!(level ?? (houseFresh ? demoLevel : levels[houseLevel - 1]))?.free)
   }
-  /** The next map too, so that whoever holds the last level of one walks straight on. */
+  /** The maps that may be walked on next: the one that waits, the one after it, so that whoever holds the last level of one walks straight on, and the one a room gets ready. */
+  const wantedMaps = (): MapId[] => [waiting(), mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1, ...landAhead === undefined ? [] : [landAhead]]
+  let landAhead: MapId | undefined
   function askMaps() {
     if (!over) return
-    for (const map of [waiting(), mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
+    for (const map of wantedMaps()) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
   }
   function askOver() {
     if (overAsked || !walkway || disposed || scene.isDisposed) return

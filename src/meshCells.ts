@@ -1,6 +1,7 @@
 import { Material } from '@babylonjs/core/Materials/material'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { Node } from '@babylonjs/core/node'
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import type { FarJob, FarLook } from './farShape'
@@ -77,7 +78,8 @@ export function cutIntoCells(mesh: Mesh, size = 10, fades = true) {
   const scene = mesh.getScene()
   if (!waiting.has(scene)) waiting.set(scene, [])
   waiting.get(scene)!.push(mesh)
-  drawInRuns(mesh, () => pickView(mesh, false))
+  mesh.onDisposeObservable.addOnce(stopWaiting)
+  drawCells(mesh, mesh, false)
   return mesh
 }
 
@@ -151,7 +153,7 @@ function wearCells(mesh: Mesh, cells: Cells, { indices, far }: FarLook) {
   twin.parent = mesh
   twin.alwaysSelectAsActiveMesh = true
   twin.freezeWorldMatrix()
-  drawInRuns(twin, () => pickView(mesh, true))
+  drawCells(twin, mesh, true)
   cells.far = far
 }
 
@@ -241,6 +243,15 @@ export function cutScenery(mesh: Mesh) {
     || !mesh.isWorldMatrixFrozen || mesh.geometry?.meshes.length !== 1 || mesh.material?.needAlphaBlendingForMesh(mesh)) return
   cutIntoCells(mesh, 10, false)
 }
+
+// Scenery taken away before its turn, or the list would hold on to it for good.
+function stopWaiting(gone: Node) {
+  const list = waiting.get(gone.getScene()), at = list?.indexOf(gone as Mesh) ?? -1
+  if (at >= 0) list!.splice(at, 1)
+}
+
+// Apart from where the lists are made: a function written there keeps all of them for as long as the mesh is drawn.
+const drawCells = (drawn: Mesh, cut: Mesh, afar: boolean) => drawInRuns(drawn, () => pickView(cut, afar))
 
 function drawInRuns(mesh: Mesh, pick: () => number) {
   const drawn = mesh as unknown as Drawn, whole = drawn._draw, engine = mesh.getEngine()

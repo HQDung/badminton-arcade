@@ -88,6 +88,27 @@ describe('the world in cells', () => {
   })
 })
 
+it('lets go of the lists it was made from, and of scenery taken away', async () => {
+  const { setFlagsFromString } = await import('node:v8'), { runInNewContext } = await import('node:vm')
+  setFlagsFromString('--expose_gc')
+  const gc = runInNewContext('gc') as () => void, geometry = makeGeometry(scene), paint = geometry.paint('gone', '#ffffff')
+  const cut = () => {
+    const mesh = geometry.surface('gone', [0, 60].map((x) => placed(eggData(3, 3, 3, 12), x, 0, 0)), paint), before = new WeakRef(mesh.getIndices()!)
+    cutIntoCells(mesh)
+    expect(placedCells(mesh)).toBeDefined()
+    return { mesh, before }
+  }
+  const { mesh, before } = cut(), gone = (() => { const { mesh } = cut(); const ref = new WeakRef(mesh); mesh.dispose(); return ref })()
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => { setTimeout(resolve, 10) })
+    gc()
+  }
+  expect(mesh.getIndices()!.length).toBeGreaterThan(0)
+  expect(before.deref() === undefined).toBe(true)
+  expect(gone.deref() === undefined).toBe(true)
+  mesh.dispose()
+})
+
 it('makes lighter shapes for the wide world, and only inside the call', () => {
   const make = () => [turnedData([[0, 0], [0.03, 0], [0.03, 1], [0, 1]], 20), loftData([[0, 0, 0, 0.03], [0, 1, 0, 0.03]], { sides: 12 }), eggData(0.1, 0.1, 0.1, 14)].map((shape) => shape.indices.length)
   const near = make(), far = forTheWorld(make)
