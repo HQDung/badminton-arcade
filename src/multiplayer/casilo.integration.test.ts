@@ -815,8 +815,12 @@ describe('Casilô Tiến lên 1v1 over real sockets', () => {
     // Rematch: both seats ask; the new match deals fresh 100/100 from the next decks.
     const finishedMatch = host.views.at(-1)!.matchId
     const handIndexAtRematch = handIndex
-    host.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    // The server turns it down until the other seat's word on the result has come in, so it is asked again.
+    await vi.waitFor(() => {
+      const asked = host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch
+      if (!asked) host.conn.rematch()
+      expect(asked).toBe(true)
+    }, { timeout: 3000, interval: 150 })
     expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
     guest.conn.rematch()
     await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 3000 })

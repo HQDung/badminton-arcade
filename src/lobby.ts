@@ -70,6 +70,7 @@ import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation, walkFollowFraming } from './walkCamera.hot'
 import type { FollowFraming } from './walkCamera.hot'
 import { makeFarLooks } from './meshCells'
+import { parkShapes } from './parkedShapes'
 import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
@@ -718,7 +719,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return warmGhosts(scene)
       }).then(() => { if (!disposed) return makeFarLooks(scene) }).catch((error) => {
         if (!disposed) console.warn('Club decorations unavailable.', error)
-      })
+      }).then(() => { if (!disposed) parkShapes(scene) })
     }
     if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
       const id = window.requestIdleCallback(loadDecorations, { timeout: 4000 })

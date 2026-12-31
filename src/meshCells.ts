@@ -176,12 +176,6 @@ function farMesh(mesh: Mesh, indices: Uint32Array) {
     if (buffer && !buffer.getIsInstanced()) twin.setVerticesBuffer(buffer, false)
   }
   twin.setIndices(indices, mesh.getTotalVertices())
-  // Clear only the twin's own CPU index copy (never call clearCachedData() here, because vertex buffers are shared with source).
-  if (twin.geometry) {
-    const geom = twin.geometry as unknown as { _totalIndices: number; _indices: number[] }
-    geom._totalIndices = indices.length
-    geom._indices = []
-  }
   twin.material = mesh.material
   twin.sideOrientation = mesh.sideOrientation
   twin.receiveShadows = mesh.receiveShadows
