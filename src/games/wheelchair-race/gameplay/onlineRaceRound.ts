@@ -8,7 +8,7 @@ export type OnlineRaceRound = {
   itemEventsBaseline?: boolean
   useItem: () => void
   trick: () => void
-  steer: (value: number, now: number) => void
+  steer: (value: number, now: number, throttle?: number, brake?: number, drift?: boolean, driftCancel?: boolean) => void
 }
 
 export function onlineItemUsed(previous: number | undefined, current: number | undefined, item: unknown): boolean {

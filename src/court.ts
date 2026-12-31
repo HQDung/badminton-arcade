@@ -159,6 +159,10 @@ export type GameController = {
   setRaceRearView?: (down: boolean) => void
   setRaceEquippedParts?: (parts: readonly ChairPartId[]) => void
   setRaceSteer: (value: number) => void
+  setRaceThrottle?: (value: number) => void
+  setRaceBrake?: (value: number) => void
+  setRaceDrift?: (down: boolean) => void
+  resetRaceDrift?: () => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
   raceHud: () => CityRaceHudState | null
@@ -672,6 +676,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setRaceRearView: lobby.setRaceRearView,
     setRaceEquippedParts: lobby.setRaceEquippedParts,
     setRaceSteer: lobby.setRaceSteer,
+    setRaceThrottle: lobby.setRaceThrottle,
+    setRaceBrake: lobby.setRaceBrake,
+    setRaceDrift: lobby.setRaceDrift,
+    resetRaceDrift: lobby.resetRaceDrift,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
     raceHud: lobby.raceHud,

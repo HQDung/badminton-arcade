@@ -753,6 +753,16 @@ export function raceStickControls(x: number, y: number): { steer: number; boost:
   return { steer, boost: Number.isFinite(y) && y >= 0.8 }
 }
 
+// Free-driving touch stick mapping for mobile: sideways steers, up accelerates,
+// down brakes/reverses, and full up still signals push-off/trick boost.
+export function raceDriveControls(x: number, y: number): { steer: number; throttle: number; brake: number; boost: boolean } {
+  const steer = Math.max(-1, Math.min(1, Number.isFinite(x) ? x : 0))
+  const fy = Number.isFinite(y) ? y : 0
+  const throttle = fy > 0.15 ? Math.max(0, Math.min(1, (fy - 0.15) / 0.65)) : 0
+  const brake = fy < -0.15 ? Math.max(0, Math.min(1, (-fy - 0.15) / 0.65)) : 0
+  return { steer, throttle, brake, boost: fy >= 0.8 }
+}
+
 export function boostHeld(keyDown: boolean, padDown: boolean): boolean {
   return keyDown || padDown
 }

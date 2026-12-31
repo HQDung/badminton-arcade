@@ -3,7 +3,15 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { makeCity } from '../../../city'
 import { makeGeometry } from '../../../geometry'
-import { pointAt, rollAt } from '../track/grandPrix'
+import { pointAt, rollAt, turnDelta } from '../track/grandPrix'
+
+function steerToLane(city: ReturnType<typeof makeCity>, target: number, limit = 1) {
+  const pose = city.racerPose(), point = pointAt(pose.dist), roll = rollAt(pose.dist)
+  const offset = (pose.x - point.x) * Math.cos(point.yaw) - (pose.z - point.z) * Math.sin(point.yaw)
+  const lat = offset * Math.cos(roll) + (pose.y - point.y) * Math.sin(roll)
+  const headingErr = turnDelta(point.yaw, pose.yaw)
+  city.setSteer(Math.max(-limit, Math.min(limit, (lat - target) * 0.6 + headingErr * 2.2)))
+}
 
 function stubOffscreenCanvas() {
   vi.stubGlobal('OffscreenCanvas', class {
@@ -31,14 +39,20 @@ describe('race item pause regression', () => {
         into?.push(mesh)
         return mesh
       })
+      // Player and online rival use the same independent visual pivot; the camera anchor stays outside it.
+      for (const number of ['1', '2']) {
+        const visual = scene.getTransformNodeByName(`racer ${number} trick visual`)!
+        expect(visual.parent?.name).toBe(`wheelchair racer ${number}`)
+        expect(scene.getTransformNodeByName(`racer ${number} chair`)?.parent).toBe(visual)
+        expect(scene.getTransformNodeByName(`racer ${number} front axle`)?.parent).toBe(visual)
+        expect(scene.getTransformNodeByName(`racer ${number} char`)?.parent?.parent).toBe(visual)
+      }
       const race = city.startRace({ mode: 'quick', trackId: 'city', paceClass: 'brisk', kite: false, neon: false })
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let i = 0; i < 2000 && !city.raceHud().itemSpinning; i++) {
-        const pose = city.racerPose(), point = pointAt(pose.dist), roll = rollAt(pose.dist)
-        const offset = (pose.x - point.x) * Math.cos(point.yaw) - (pose.z - point.z) * Math.sin(point.yaw)
-        const lat = offset * Math.cos(roll) + (pose.y - point.y) * Math.sin(roll)
-        city.setSteer((lat - 1.55) * 4)
+        steerToLane(city, i < 1000 ? 1.55 : -1.55)
         vi.advanceTimersByTime(25)
         city.stepRaceFrame()
       }
@@ -85,6 +99,7 @@ describe('race frame pacing regression', () => {
       const timeTo35: number[] = []
       for (const frameMs of [1000 / 60, 50, 100, 1000 / 60]) {
         const race = city.startRace({ mode: 'quick', trackId: 'city', paceClass: 'brisk', kite: false, neon: false })
+        city.setThrottle(1)
         vi.advanceTimersByTime(3000)
         city.stepRaceFrame()
         const start = city.racerPose().dist
@@ -138,6 +153,7 @@ describe('race frame pacing regression', () => {
 
       // 1. Tab-hidden jump (5000 ms) is capped to 250 ms simulation and does not leak 4.75 s into elapsedSec.
       const hiddenRace = city.startRace({ mode: 'quick', trackId: 'city', paceClass: 'brisk', kite: false, neon: false })
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let i = 0; i < 10; i++) {
@@ -157,6 +173,7 @@ describe('race frame pacing regression', () => {
 
       // 2. Pause/resume followed by 10 FPS steps keeps elapsedSec accurate.
       const pausedRace = city.startRace({ mode: 'quick', trackId: 'city', paceClass: 'brisk', kite: false, neon: false })
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let i = 0; i < 10; i++) {
@@ -176,9 +193,11 @@ describe('race frame pacing regression', () => {
 
       // 3. Short race at 10 FPS + 200 ms hitch finishes cleanly without double-finishing, and Time Trial ghost is bounded.
       const shortRace = city.startRace({ mode: 'quick', trackId: 'city', paceClass: 'brisk', shortTrial: true, kite: false, neon: false })
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let i = 0; i < 600 && city.raceHud().progress[0] < 1; i++) {
+        steerToLane(city, 0)
         vi.advanceTimersByTime(i === 10 ? 200 : 100)
         city.stepRaceFrame()
       }
@@ -189,11 +208,12 @@ describe('race frame pacing regression', () => {
       expect(shortResult.seconds).toBeLessThan(60)
 
       const ttRace = city.startRace({ mode: 'timeTrial', trackId: 'city', paceClass: 'brisk', kite: false, neon: false })
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let i = 0; i < 1200 && city.raceHud().progress[0] < 1; i++) {
         vi.advanceTimersByTime(i === 20 ? 200 : 100)
-        city.setSteer(i % 20 < 10 ? 0.8 : -0.8)
+        steerToLane(city, i % 20 < 10 ? 0.6 : -0.6)
         city.stepRaceFrame()
       }
       expect(city.raceHud().progress[0]).toBe(1)
@@ -273,7 +293,7 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
         await attempt
       }
 
-      // Real completed Quick races: pause and neutral input do not count; a push-off does.
+      // Paused input alone does not count as participation; active throttle in free-driving does.
       for (const [participated, assisted] of [[false, false], [true, true], [false, true]] as const) {
         const race = city.startRace({ mode: 'quick', steadyHands: assisted, kite: false })
         city.setRacePaused(true)
@@ -282,12 +302,26 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
         city.useRaceItem()
         city.setSteer(0)
         city.setRacePaused(false)
+        if (!participated && !assisted) {
+          vi.advanceTimersByTime(3000)
+          city.stepRaceFrame()
+          const startDist = city.racerPose().dist
+          for (let f = 0; f < 20; f++) {
+            vi.advanceTimersByTime(50)
+            city.stepRaceFrame()
+          }
+          expect(city.racerPose().dist).toBe(startDist)
+          city.quitRace()
+          expect((await race).playerParticipated).toBe(false)
+          continue
+        }
         if (participated) city.triggerRaceAction()
+        city.setThrottle(1)
         vi.advanceTimersByTime(3000)
         city.stepRaceFrame()
         let sawGuide = false
         for (let f = 0; f < 6000 && city.raceHud().progress[0] < 1; f++) {
-          city.setSteer(0)
+          steerToLane(city, 0)
           vi.advanceTimersByTime(50)
           city.stepRaceFrame()
           sawGuide ||= city.raceHud().driftGuide === true
@@ -295,7 +329,7 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
         expect(city.raceHud().progress[0]).toBe(1)
         vi.advanceTimersByTime(600)
         const result = await race
-        expect(result.playerParticipated).toBe(participated)
+        expect(result.playerParticipated).toBe(true)
         expect(result.drifts).toBe(0)
         expect(result.driftBoosts).toBe(0)
         expect(result.tricksLanded).toBe(0)
@@ -304,34 +338,45 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
 
       // Drive a full charge through actual frame steps, then release once.
       const driftRace = city.startRace({ mode: 'timeTrial', paceClass: 'brisk', kite: false })
+      city.setThrottle(1)
       const frames = (n: number) => { for (let i = 0; i < n; i++) { vi.advanceTimersByTime(50); city.stepRaceFrame() } }
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
-      frames(50) // reach carve speed
-      city.setSteer(-0.5) // make room without reaching the charge threshold
-      frames(9)
-      city.setSteer(0.56)
+      for (let i = 0; i < 40; i++) {
+        steerToLane(city, -1.5)
+        frames(1)
+      }
+      city.setSteer(-0.56)
+      city.setDrift(true)
       const levels = new Set<number>()
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 40; i++) {
         frames(1)
         levels.add(city.raceHud().carveLevel)
-        if (city.raceHud().carveLevel === 3) break
+        if (city.raceHud().carveLevel === 2) break
       }
-      expect([...levels]).toEqual(expect.arrayContaining([1, 2, 3]))
+      expect([...levels]).toEqual(expect.arrayContaining([1, 2]))
+      city.setDrift(false)
       city.setSteer(0)
       frames(1)
       expect(city.raceHud().boost).toBe(true)
-      expect(city.raceHud().callout).toBe('driftBoost3')
-      // Return across the road below the charge threshold, then charge/release again.
-      city.setSteer(-0.5)
-      frames(12)
+      expect(city.raceHud().callout).toBe('driftBoost2')
+      // Return toward center, then press Drift opposite the first drift to charge/release tier 1.
+      for (let i = 0; i < 40; i++) {
+        steerToLane(city, 0)
+        frames(1)
+      }
       city.setSteer(0.56)
-      for (let i = 0; i < 35 && city.raceHud().carveLevel < 1; i++) frames(1)
+      city.setDrift(true)
+      for (let i = 0; i < 30 && city.raceHud().carveLevel < 1; i++) frames(1)
       expect(city.raceHud().carveLevel).toBe(1)
+      city.setDrift(false)
       city.setSteer(0)
       frames(1)
       expect(city.raceHud().boost).toBe(true)
-      for (let i = 0; i < 6000 && city.raceHud().progress[0] < 1; i++) frames(1)
+      for (let i = 0; i < 6000 && city.raceHud().progress[0] < 1; i++) {
+        steerToLane(city, 0, 0.5)
+        frames(1)
+      }
       expect(city.raceHud().progress[0]).toBe(1)
       vi.advanceTimersByTime(600)
       const driftResult = await driftRace
@@ -349,7 +394,17 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       }
       const onlineRace = city.startRace({ online })
       city.setSteer(1)
+      city.setThrottle(1)
+      city.setDrift(true)
+      online.steer.mockClear()
       frames(4)
+      expect(online.steer).toHaveBeenCalled()
+      for (const call of online.steer.mock.calls) {
+        expect(call[4]).toBe(true)
+      }
+      city.resetDrift()
+      expect(online.steer.mock.calls.at(-1)?.[4]).toBe(false)
+      expect(online.steer.mock.calls.at(-1)?.[5]).toBe(true)
       city.quitRace()
       const onlineResult = await onlineRace
       expect(onlineResult.aborted).toBe(true)
@@ -359,6 +414,7 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
 
       // A subsequent assisted run cannot charge, and does not inherit the prior counts.
       const steadyRace = city.startRace({ mode: 'timeTrial', steadyHands: true, kite: false })
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       frames(50)
@@ -366,13 +422,17 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       frames(35)
       expect(city.raceHud().carveLevel).toBe(0)
       city.setSteer(0)
-      for (let i = 0; i < 6000 && city.raceHud().progress[0] < 1; i++) frames(1)
+      for (let i = 0; i < 6000 && city.raceHud().progress[0] < 1; i++) {
+        steerToLane(city, 0, 0.5)
+        frames(1)
+      }
       expect(city.raceHud().progress[0]).toBe(1)
       vi.advanceTimersByTime(600)
       expect(await steadyRace).toMatchObject({ playerParticipated: true, drifts: 0, driftBoosts: 0 })
 
       // 1) Time Trial: solo, starts with thermos3 (3 charges), records ghostSamples.
       const ttRun = city.startRace({ mode: 'timeTrial', paceClass: 'brisk' })
+      city.setThrottle(1)
       expect(city.raceHud().total).toBe(1)
       expect(city.raceHud().item).toBe('thermos3')
       expect(city.raceHud().itemCharges).toBe(3)
@@ -398,15 +458,14 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       expect(city.raceHud().callout).toBe('itemUsed')
 
       for (let f = 0; f < 3000 && city.raceHud().progress[0] < 1; f++) {
-        const pose = city.racerPose()
-        const p = pointAt(pose.dist)
-        const offset = (pose.x - p.x) * Math.cos(p.yaw) - (pose.z - p.z) * Math.sin(p.yaw)
-        const roll = rollAt(pose.dist)
-        const lat = offset * Math.cos(roll) + (pose.y - p.y) * Math.sin(roll)
         const guide = city.raceHud().guide
         const target = guide === '→' ? -0.7 : guide === '←' ? 0.7 : guide ? 1.16 : 0
-        city.setSteer((lat - target) * 4)
-        if (city.raceHud().trickOpen) city.triggerRaceAction()
+        steerToLane(city, target)
+        if (city.raceHud().trickOpen) {
+          city.setBoost(true); city.setBoost(false)
+          expect(city.isTrickZoneActive()).toBe(true) // gas / legacy boost is not a trick press
+          city.setDrift(true); city.setDrift(false)
+        }
         vi.advanceTimersByTime(50)
         city.stepRaceFrame()
       }
@@ -422,19 +481,15 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
       let livePickups = 0
       city.setCoinListener((n) => { livePickups += n })
       const cupRun = city.startRace({ mode: 'cup', laps: 2, extraLanterns: true, paceClass: 'brisk' })
+      city.setThrottle(1)
       expect(city.raceHud().total).toBe(6)
       expect(city.raceHud().laps).toBe(2)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let f = 0; f < 5000 && city.raceHud().progress[0] < 1; f++) {
-        const pose = city.racerPose()
-        const p = pointAt(pose.dist)
-        const offset = (pose.x - p.x) * Math.cos(p.yaw) - (pose.z - p.z) * Math.sin(p.yaw)
-        const roll = rollAt(pose.dist)
-        const lat = offset * Math.cos(roll) + (pose.y - p.y) * Math.sin(roll)
         const guide = city.raceHud().guide
         const target = guide === '→' ? -0.7 : guide === '←' ? 0.7 : guide ? 1.16 : 0
-        city.setSteer((lat - target) * 4)
+        steerToLane(city, target)
         vi.advanceTimersByTime(50)
         city.stepRaceFrame()
       }

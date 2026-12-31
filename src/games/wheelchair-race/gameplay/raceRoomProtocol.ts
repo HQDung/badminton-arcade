@@ -22,7 +22,7 @@ export type RaceRoomCommand =
   | { type: 'race_ready'; ready: boolean }
   | { type: 'race_push_off' }
   | { type: 'race_emote'; emote: RaceEmoteId }
-  | { type: 'race_input'; round: number; seq: number; steer: number }
+  | { type: 'race_input'; round: number; seq: number; steer: number; throttle?: number; brake?: number; drift?: boolean; driftCancel?: boolean }
   | { type: 'race_item'; round: number }
   | { type: 'race_trick'; round: number }
   | { type: 'race_rematch' | 'race_leave' }
@@ -45,7 +45,7 @@ export type RaceRoomEvent =
     result?: { id: string; rewards: Record<string, number> }
     seats: (RacerIdentity & { id: string; pace: PaceClass; ready: boolean; connected: boolean; emote?: RaceEmoteId })[]
     items?: { lanterns: number[]; hazards: RaceHazard[] }
-    cars: (Partial<RaceItemSnapshot> & { id: string; total: number; lat: number; speed: number; lap: number; finishTick: number | null; bot: boolean; fallSec?: number; boost?: boolean; kite?: boolean; wobble?: boolean; carve?: boolean; carveLevel?: 0 | 1 | 2 | 3; carveSign?: number; driftReleaseTick?: number; driftReleaseLevel?: 0 | 1 | 2 | 3; trickUntil?: number; xuCount?: number; coinMask?: number; coinsCollected?: number; drafting?: boolean })[]
+    cars: (Partial<RaceItemSnapshot> & { id: string; total: number; lat: number; speed: number; heading?: number; velS?: number; velLat?: number; lap: number; finishTick: number | null; bot: boolean; fallSec?: number; boost?: boolean; kite?: boolean; wobble?: boolean; carve?: boolean; carveLevel?: 0 | 1 | 2 | 3; carveSign?: number; driftHop?: number; turboLevel?: 0 | 1 | 2; driftReleaseTick?: number; driftReleaseLevel?: 0 | 1 | 2 | 3; trickUntil?: number; jump?: { active: boolean; gap: boolean; elapsed: number; trickAt: number }; xuCount?: number; coinMask?: number; coinsCollected?: number; pickupSeq?: number; drafting?: boolean })[]
     order: string[]
   }
 
@@ -92,11 +92,19 @@ export function parseRaceRoomCommand(raw: string): RaceRoomCommand | null {
       return next
     }
     case 'race_ready': return typeof ready === 'boolean' ? { type, ready } : null
-    case 'race_input':
-      if (typeof round === 'number' && Number.isSafeInteger(round) && typeof seq === 'number' &&
-        Number.isSafeInteger(seq) && seq >= 0 && typeof steer === 'number' && Math.abs(steer) <= 1)
-        return { type, round, seq, steer }
-      return null
+    case 'race_input': {
+      if (typeof round !== 'number' || !Number.isSafeInteger(round) || typeof seq !== 'number' ||
+        !Number.isSafeInteger(seq) || seq < 0 || typeof steer !== 'number' || !Number.isFinite(steer) || Math.abs(steer) > 1) return null
+      const throttle = value.throttle
+      const brake = value.brake
+      const drift = value.drift
+      const driftCancel = value.driftCancel
+      if (throttle !== undefined && (typeof throttle !== 'number' || !Number.isFinite(throttle) || throttle < 0 || throttle > 1)) return null
+      if (brake !== undefined && (typeof brake !== 'number' || !Number.isFinite(brake) || brake < 0 || brake > 1)) return null
+      if (drift !== undefined && typeof drift !== 'boolean') return null
+      if (driftCancel !== undefined && typeof driftCancel !== 'boolean') return null
+      return { type, round, seq, steer, ...(throttle !== undefined ? { throttle } : {}), ...(brake !== undefined ? { brake } : {}), ...(drift !== undefined ? { drift } : {}), ...(driftCancel !== undefined ? { driftCancel } : {}) }
+    }
     case 'race_item':
     case 'race_trick': return typeof round === 'number' && Number.isSafeInteger(round) ? { type, round } : null
     case 'race_rematch':

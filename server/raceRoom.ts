@@ -1,3 +1,4 @@
+import { raceJumpButton } from '../src/games/wheelchair-race/gameplay/raceJump.ts'
 import {
   createRaceSimulation, raceTickMs, stepRaceSimulation, triggerSimulationTrick, type RaceSimulation,
 } from '../src/games/wheelchair-race/gameplay/raceSimulation.ts'
@@ -9,6 +10,7 @@ import { racePrize } from '../src/games/wheelchair-race/track/grandPrix.ts'
 import {
   evaluatePushOff, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, type PaceClass, type PushOffOutcome,
 } from '../src/games/wheelchair-race/gameplay/raceRules.ts'
+import { resetManualDriftState } from '../src/games/wheelchair-race/gameplay/raceTuning.ts'
 import type { RaceTrackId } from '../src/games/wheelchair-race/track/tracks.ts'
 import type { PvpSocket } from './roomCore.ts'
 import { blocked, type ParkStore } from './park/relationships.ts'
@@ -22,6 +24,9 @@ type Seat = {
   pace: PaceClass
   ready: boolean
   steer: number
+  throttle: number | undefined
+  brake: number | undefined
+  drift: boolean | undefined
   seq: number
   inputAt: number
   reconnectUntil: number
@@ -128,10 +133,13 @@ export class RaceRoomEngine {
       })),
       items: simulation && { lanterns: simulation.items.lanterns, hazards: simulation.items.hazards },
       cars: simulation?.cars.map(car => {
-        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, drafting, trickUntil, driftReleaseTick, driftReleaseLevel } = car
+        const { id, total, lat, speed, heading, velS, velLat, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, pickupSeq, drafting, trickUntil, driftReleaseTick, driftReleaseLevel, turboLevel } = car
         const now = simulation.tick * raceTickMs
-        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, drafting, trickUntil, driftReleaseTick, driftReleaseLevel, carveLevel: car.carve.level, carveSign: car.carve.sign,
-          boost: now < car.boostUntil || now < car.draftBoostUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
+        const driftHop = car.bot ? 0 : car.manualDrift.hopLift
+        return { id, total, lat, speed, heading, velS, velLat, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, pickupSeq, drafting, trickUntil, driftReleaseTick, driftReleaseLevel, carveLevel: car.carve.level, carveSign: car.carve.sign,
+          jump: { active: car.jump.active, gap: car.jump.gap, elapsed: car.jump.elapsed, trickAt: car.jump.trickAt },
+          ...(driftHop > 0 ? { driftHop } : {}), ...(turboLevel > 0 ? { turboLevel } : {}),
+          boost: now < car.boostUntil || now < car.draftBoostUntil || now < car.turboUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
       }) ?? [],
     }
     const data = JSON.stringify(event)
@@ -177,8 +185,17 @@ export class RaceRoomEngine {
         if (room.countdownMs % 250 === 0) this.broadcast(room)
       } else if (room.phase === 'running') {
         const simulation = room.simulation!
-        const inputs = new Map(room.seats.filter(seat => seat.socket && now - seat.inputAt < 750)
-          .map(seat => [seat.id, { steer: seat.steer }]))
+        const inputs = new Map<string, { steer: number; throttle?: number; brake?: number; drift?: boolean; driftCancel?: boolean }>()
+        for (const seat of room.seats) {
+          if (!seat.socket) continue
+          if (now - seat.inputAt < 750) {
+            inputs.set(seat.id, { steer: seat.steer, throttle: seat.throttle, brake: seat.brake, drift: seat.drift })
+          } else {
+            // Stale input must cancel held drift instead of releasing a free mini-turbo.
+            seat.drift = false
+            inputs.set(seat.id, { steer: 0, throttle: 0, brake: 0, drift: false, driftCancel: true })
+          }
+        }
         stepRaceSimulation(simulation, inputs)
         if (simulation.cars.every(car => car.finishTick !== null) || simulation.tick >= 6000) {
           room.phase = 'finished'
@@ -246,7 +263,7 @@ export class RaceRoomEngine {
           if (room.seats.length + room.reserved.size - Number(!!reservation) >= raceRoomCapacity) return this.fail(socket, 'full')
           room.reserved.delete(profile)
           if (!room.reserved.size) room.privateMatch = false
-          seat = { id: crypto.randomUUID(), profile, name: command.name, look: command.look, pace: room.pace, ready: false, steer: 0, seq: -1, inputAt: 0, reconnectUntil: 0 }
+          seat = { id: crypto.randomUUID(), profile, name: command.name, look: command.look, pace: room.pace, ready: false, steer: 0, throttle: 0, brake: 0, drift: false, seq: -1, inputAt: 0, reconnectUntil: 0 }
           room.seats.push(seat)
         } else {
           if (seat.socket && seat.socket !== socket) {
@@ -254,10 +271,19 @@ export class RaceRoomEngine {
             seat.socket.close(4001, 'Race session replaced')
           }
           const car = room.simulation?.cars.find(item => item.id === seat!.id)
-          if (car) car.bot = false
+          if (car) {
+            car.bot = false
+            resetManualDriftState(car.manualDrift)
+            car.carve.active = false
+            car.carve.level = 0
+            car.carve.sign = 0
+          }
         }
         seat.seq = -1
         seat.steer = 0
+        seat.throttle = 0
+        seat.brake = 0
+        seat.drift = false
         seat.socket = socket
         this.sockets.set(socket, { room, seat })
         this.send(socket, { type: 'race_joined', code: room.code, seat: seat.id })
@@ -278,17 +304,37 @@ export class RaceRoomEngine {
       }
       return
     }
-    if (command.type === 'race_trick') {
-      if (room.phase === 'running' && command.round === room.round && room.simulation) {
-        const car = room.simulation.cars.find(item => item.id === seat.id)
-        if (car) triggerSimulationTrick(room.simulation, car)
-      }
-      return
-    }
+    // Legacy trick messages cannot establish a fresh input edge.
+    if (command.type === 'race_trick') return
     if (command.type === 'race_input') {
       if (room.phase === 'running' && command.round === room.round && command.seq > seat.seq) {
         seat.seq = command.seq
         seat.steer = command.steer
+        if (command.throttle === undefined && command.brake === undefined) {
+          seat.throttle = undefined
+          seat.brake = undefined
+        } else {
+          seat.throttle = command.throttle ?? 0
+          seat.brake = command.brake ?? 0
+        }
+        const jumpCar = room.simulation?.cars.find(item => item.id === seat.id)
+        if (jumpCar && !jumpCar.bot) {
+          if (command.driftCancel) raceJumpButton(jumpCar.jump, false, true)
+          else if (command.drift) triggerSimulationTrick(room.simulation!, jumpCar)
+          else raceJumpButton(jumpCar.jump, false)
+        }
+        if (command.driftCancel) {
+          seat.drift = false
+          const car = room.simulation?.cars.find(item => item.id === seat.id)
+          if (car && !car.bot) {
+            resetManualDriftState(car.manualDrift)
+            car.carve.active = false
+            car.carve.level = 0
+            car.carve.sign = 0
+          }
+        } else {
+          seat.drift = command.drift ?? false
+        }
         seat.inputAt = Date.now()
       }
       return
@@ -339,7 +385,7 @@ export class RaceRoomEngine {
         room.countdownMs = 3000
         room.simulation = createRaceSimulation(room.seats.map(item => ({ id: item.id, pace: room.pace })),
           crypto.getRandomValues(new Uint32Array(1))[0], 6, room.laps, room.trackId)
-        for (const item of room.seats) { item.seq = -1; item.inputAt = 0; item.pushOff = undefined }
+        for (const item of room.seats) { item.seq = -1; item.steer = 0; item.throttle = 0; item.brake = 0; item.drift = false; item.inputAt = 0; item.pushOff = undefined }
         this.schedule(room)
       }
     } else return
@@ -353,6 +399,7 @@ export class RaceRoomEngine {
     const { room, seat } = membership
     seat.socket = undefined
     seat.ready = false
+    seat.drift = false
     seat.reconnectUntil = leave ? 0 : Date.now() + 15_000
     if (room.phase === 'countdown') {
       room.phase = 'lobby'
@@ -361,7 +408,13 @@ export class RaceRoomEngine {
     }
     if (room.phase === 'running') {
       const car = room.simulation!.cars.find(item => item.id === seat.id)
-      if (car) car.bot = true
+      if (car) {
+        car.bot = true
+        resetManualDriftState(car.manualDrift)
+        car.carve.active = false
+        car.carve.level = 0
+        car.carve.sign = 0
+      }
     } else if (leave) room.seats = room.seats.filter(item => item !== seat)
     this.broadcast(room)
     this.schedule(room)

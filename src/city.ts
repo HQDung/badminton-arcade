@@ -2275,7 +2275,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   const {
     racers, raceRoot, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction,
-    useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame,
+    useRaceItem, skipFlyover, setSteer, setThrottle, setBrake, setDrift, resetDrift, isTrickZoneActive, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame,
     setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled,
     clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon,
   } = createCityRace({
@@ -2415,5 +2415,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || haunting || shroudMoving
   }
 
-  return { kept, ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, phoCarry, showPhoShift, setPhoRoomActive, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
+  return { kept, ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, phoCarry, showPhoShift, setPhoRoomActive, landing: cityLanding, startRace, quitRace, setGlowHook, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setThrottle, setBrake, setDrift, resetDrift, isTrickZoneActive, setBoost, setRaceEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx, stepRaceFxIdle, setCityNeon, stepCityNeon, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

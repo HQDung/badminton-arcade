@@ -111,7 +111,7 @@ import {
   neonModeFromQuery,
   nextRaceHintSeen,
   parseRaceHintSeen,
-  raceStickControls,
+  raceDriveControls,
   saveRaceBestTime,
   saveRaceBestTimes,
   saveRaceDailyState,
@@ -1045,7 +1045,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (gameMenuOpen) {
       joystickPointer.current = null
       setJoystickKnob({ x: 0, y: 0, active: false })
+      controller.current?.resetRaceDrift?.()
+      controller.current?.clearLobbyKeys()
       controller.current?.setRaceSteer(0)
+      controller.current?.setRaceThrottle?.(0)
+      controller.current?.setRaceBrake?.(0)
       controller.current?.setRaceBoost(false)
       controller.current?.setRacePaused?.(true)
     } else {
@@ -1160,10 +1164,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
     }
     function clear() {
+      if (raceRunning) controller.current?.resetRaceDrift?.()
       controller.current?.clearLobbyKeys()
       controller.current?.setLobbyMove(0, 0)
       if (raceRunning) {
         controller.current?.setRaceSteer(0)
+        controller.current?.setRaceThrottle?.(0)
+        controller.current?.setRaceBrake?.(0)
         controller.current?.setRaceBoost(false)
       }
       joystickPointer.current = null
@@ -1789,6 +1796,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function quitGrandPrix() {
     if (!raceRunning) return
     controller.current?.setRaceSteer(0)
+    controller.current?.setRaceThrottle?.(0)
+    controller.current?.setRaceBrake?.(0)
     controller.current?.setRaceBoost(false)
     controller.current?.quitWheelchairRace()
   }
@@ -2361,15 +2370,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setJoystickKnob({ x: 0, y: 0, active: false })
     if (raceRunning) {
       controller.current?.setRaceSteer(0)
+      controller.current?.setRaceThrottle?.(0)
+      controller.current?.setRaceBrake?.(0)
+      controller.current?.resetRaceDrift?.()
       controller.current?.setRaceBoost(false)
     } else controller.current?.setLobbyMove(0, 0)
   }
 
-  // During a race the same thumbstick steers: sideways is the wheel,
-  // pushed fully up is boost. Phones have no WASD to fall back on.
+  // During a race the same thumbstick drives freely: sideways steers,
+  // up accelerates, down brakes/reverses, and full up signals push-off/trick boost.
   function applyRaceStick(x: number, y: number) {
-    const controls = raceStickControls(x, y)
+    const controls = raceDriveControls(x, y)
     controller.current?.setRaceSteer(controls.steer)
+    controller.current?.setRaceThrottle?.(controls.throttle)
+    controller.current?.setRaceBrake?.(controls.brake)
     controller.current?.setRaceBoost(controls.boost)
   }
 
@@ -2377,6 +2391,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     joystickPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
     controller.current?.setRaceSteer(0)
+    controller.current?.setRaceThrottle?.(0)
+    controller.current?.setRaceBrake?.(0)
     controller.current?.setRaceBoost(false)
   }
 
@@ -2592,7 +2608,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!raceRunning) return
       joystickPointer.current = null
       setJoystickKnob({ x: 0, y: 0, active: false })
+      controller.current?.resetRaceDrift?.()
+      controller.current?.clearLobbyKeys()
       controller.current?.setRaceSteer(0)
+      controller.current?.setRaceThrottle?.(0)
+      controller.current?.setRaceBrake?.(0)
       controller.current?.setRaceBoost(false)
       setGameMenuOpen(true)
       return
@@ -3851,13 +3871,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onUseItem={() => controller.current?.useRaceItem?.()}
                 onSkipFlyover={() => controller.current?.skipRaceFlyover?.()}
                 onRearView={(down) => controller.current?.setRaceRearView?.(down)}
+                onDrift={(down) => controller.current?.setRaceDrift?.(down)}
+                onDriftCancel={() => controller.current?.resetRaceDrift?.()}
               />}
             </LazyChunk>
           </>
         )}
         {raceRoom && <LazyChunk load={loadRaceMultiplayerPanel} text={text} onDismiss={() => { syncOnlineRace(null); setRaceRoom(null) }}>
           {(RaceMultiplayerPanel) => <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
-            onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
+            onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward}
+            onDrift={(down) => controller.current?.setRaceDrift?.(down)}
+            onDriftCancel={() => controller.current?.resetRaceDrift?.()} />}
         </LazyChunk>}
         {houseRoom && <LazyChunk load={loadHouseRoom} text={text} onDismiss={() => leaveHouseRoom()}>
           {(HouseRoom) => <HouseRoom text={text} invite={houseRoom.invite} level={houseRoom.level} appearance={appearance} mates={broughtBy(friends)} open={currentLevel(doorSave)} parkLobby={raceParkLobby}

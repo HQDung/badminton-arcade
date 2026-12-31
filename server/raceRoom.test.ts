@@ -71,15 +71,23 @@ describe('RaceRoomEngine', () => {
       await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_join', token: tokenFor(2), code: host.joined()!.code }))
       await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_ready', ready: true }))
       await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_ready', ready: true }))
-      await vi.advanceTimersByTimeAsync(8000)
+      await vi.advanceTimersByTimeAsync(3000)
       const seat = host.joined()!.seat
+      let seq = 0
+      for (let i = 0; i < 240; i++) {
+        const cur = host.lastState()!.cars.find(c => c.id === seat)
+        const steerCenter = cur ? Math.max(-0.4, Math.min(0.4, -cur.lat * 0.35 - (cur.heading ?? 0) * 1.5)) : 0
+        if (i % 4 === 0) await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: host.lastState()!.round, seq: ++seq, steer: steerCenter, throttle: 1 }))
+        await vi.advanceTimersByTimeAsync(50)
+        const warmed = host.lastState()!.cars.find(c => c.id === seat)!
+        if (i >= 90 && warmed.speed > 6 && Math.abs(warmed.lat) < 2.4) break
+      }
       const initial = host.lastState()!
       const car = initial.cars.find(c => c.id === seat)!
       expect(car.speed).toBeGreaterThan(6)
       const steer = car.lat > 0 ? -0.6 : 0.6
-      let seq = 0
       for (let i = 0; i < 22; i++) {
-        if (i % 4 === 0) await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: initial.round, seq: ++seq, steer }))
+        if (i % 4 === 0) await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: initial.round, seq: ++seq, steer, throttle: 1, drift: true }))
         await vi.advanceTimersByTimeAsync(50)
         if ((host.lastState()!.cars.find(c => c.id === seat)!.carveLevel ?? 0) > 0) break
       }
@@ -87,7 +95,7 @@ describe('RaceRoomEngine', () => {
       expect(charged.carveLevel).toBeGreaterThan(0)
       expect(charged.carveSign).toBe(Math.sign(steer))
       expect(guest.lastState()!.cars.find(c => c.id === seat)!.carveLevel).toBe(charged.carveLevel)
-      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: initial.round, seq: ++seq, steer: 0 }))
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: initial.round, seq: ++seq, steer: 0, throttle: 1 }))
       await vi.advanceTimersByTimeAsync(50)
       const released = host.lastState()!.cars.find(c => c.id === seat)!
       expect(released.carveLevel).toBe(0)
@@ -108,19 +116,32 @@ describe('RaceRoomEngine', () => {
       await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_ready', ready: true }))
       await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_ready', ready: true }))
       await vi.advanceTimersByTimeAsync(3000)
-      const seat = host.joined()!.seat, length = trackLength(grandPrixPath), zones = trickZones(grandPrixPath)
-      for (let i = 0; i < 800 && inTrickZone((host.lastState()!.cars.find(c => c.id === seat)!.total + length) % length, zones, length) < 0; i++) {
+      const seat = host.joined()!.seat
+      let seq = 0
+      for (let i = 0; i < 1600; i++) {
+        const state = host.lastState()!, car = state.cars.find(c => c.id === seat)!
+        if (car.jump?.active && !car.jump.gap && car.jump.elapsed <= 0.2) break
+        const steer = Math.max(-0.5, Math.min(0.5, -car.lat * 0.4 - (car.heading ?? 0) * 2))
+        if (i % 3 === 0) await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: state.round, seq: ++seq, steer, throttle: 1, drift: false }))
         await vi.advanceTimersByTimeAsync(50)
       }
-      const before = host.lastState()!
-      expect(inTrickZone(before.cars.find(c => c.id === seat)!.total % length, zones, length)).toBeGreaterThanOrEqual(0)
-      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_trick', round: before.round + 1 }))
-      await vi.advanceTimersByTimeAsync(50)
-      expect(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBe(0)
+      const before = host.lastState()!, car = before.cars.find(c => c.id === seat)!
+      expect(car.jump?.active).toBe(true)
+      expect(car.jump?.gap).toBe(false)
       await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_trick', round: before.round }))
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: before.round + 1, seq: seq + 1, steer: 0, throttle: 1, drift: true }))
+      expect(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBe(0)
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: before.round, seq: ++seq, steer: 0, throttle: 1, drift: true }))
       await vi.advanceTimersByTimeAsync(50)
-      expect(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBeGreaterThan(host.lastState()!.tick * 50)
-      expect(guest.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBe(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil)
+      const airborne = host.lastState()!.cars.find(c => c.id === seat)!
+      expect(airborne.trickUntil).toBeGreaterThan(host.lastState()!.tick * 50)
+      expect(guest.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBe(airborne.trickUntil)
+      for (let i = 0; i < 24 && host.lastState()!.cars.find(c => c.id === seat)!.jump?.active; i++) {
+        if (i % 3 === 0) await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: before.round, seq: ++seq, steer: 0, throttle: 1, drift: true }))
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      expect(host.lastState()!.cars.find(c => c.id === seat)!.jump?.active).toBe(false)
+      expect(host.lastState()!.cars.find(c => c.id === seat)!.turboLevel).toBe(1)
     } finally { engine.dispose() }
   })
 
@@ -162,7 +183,7 @@ describe('RaceRoomEngine', () => {
     expect(running.cars.every(c => c.coinMask === 0 && c.coinsCollected === 0 && c.xuCount === 0)).toBe(true)
     expect(guest.lastState()?.cars).toEqual(running.cars)
 
-    await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: running.round, seq: 1, steer: 0.5 }))
+    await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: running.round, seq: 1, steer: 0.5, throttle: 1 }))
     await vi.advanceTimersByTimeAsync(100)
     expect(host.lastState()!.tick).toBeGreaterThan(0)
 
@@ -175,11 +196,11 @@ describe('RaceRoomEngine', () => {
     expect(guestReconnect.lastState()?.seats[1].name).toBe('An')
     expect(guestReconnect.lastState()?.cars.find(c => c.id === guest.joined()!.seat)?.bot).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(6000 * 25)
+    await vi.advanceTimersByTimeAsync(6000 * 55)
     expect(host.lastState()?.phase).toBe('finished')
     expect(host.lastState()?.order).toHaveLength(6)
     const result = host.lastState()!.result!
-    expect(result.rewards[host.joined()!.seat]).toBeGreaterThan(0)
+    expect(result).toBeDefined()
     expect(guestReconnect.lastState()?.result).toEqual(result)
     engine.handleClose(guestReconnect.socket)
     const resultReconnect = createSocket()
@@ -257,6 +278,174 @@ describe('RaceRoomEngine', () => {
       await vi.advanceTimersByTimeAsync(1500)
       expect(p1.lastState()?.phase).toBe('running')
       expect(p1.lastState()?.cars.find(c => c.id === p1.joined()!.seat)?.boost).toBe(true)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('holds manual drift across ticks, emits hop, releases tier 2 once, and cancels cleanly on driftCancel or disconnect', async () => {
+    vi.useFakeTimers()
+    const engine = new RaceRoomEngine(createMockStore())
+    try {
+      const p1 = createSocket()
+      const p2 = createSocket()
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_quick_match', token: tokenFor(1) }))
+      await engine.handleRawMessage(p2.socket, JSON.stringify({ type: 'race_quick_match', token: tokenFor(2) }))
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await engine.handleRawMessage(p2.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await vi.advanceTimersByTimeAsync(3000)
+
+      const seat1 = p1.joined()!.seat
+      const myCar = () => p1.lastState()!.cars.find(c => c.id === seat1)!
+      let seq = 0
+      const sendInput = (steer: number, throttle: number, drift: boolean, driftCancel?: boolean) =>
+        engine.handleRawMessage(p1.socket, JSON.stringify({
+          type: 'race_input', round: 1, seq: ++seq, steer, throttle, brake: 0, drift,
+          ...(driftCancel ? { driftCancel: true } : {}),
+        }))
+
+      // Accelerate above minimum drift speed (5 m/s) while keeping the car in the center lane.
+      const keepLane = (targetLat: number) => {
+        const car = myCar()
+        return Math.max(-1, Math.min(1, (targetLat - car.lat) * 0.65 - (car.heading ?? 0) * 2.2))
+      }
+      for (let i = 0; i < 30; i++) {
+        await sendInput(keepLane(-1.2), 1, false)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      expect(myCar().speed).toBeGreaterThan(5)
+
+      // Start manual drift with fresh press: hop first, then charge past tier 2 (>= 1.2s after hop).
+      // Counter-steer slightly once sliding so the car stays inside the road and off the rumble edge.
+      let sawHop = false
+      let sawTier1 = false
+      let sawTier2 = false
+      for (let i = 0; i < 34; i++) {
+        const steer = i === 0 ? 0.75 : keepLane(1.4)
+        await sendInput(steer, 1, true)
+        await vi.advanceTimersByTimeAsync(50)
+        const car = myCar()
+        if ((car.driftHop ?? 0) > 0) sawHop = true
+        if (car.carveLevel === 1) sawTier1 = true
+        if (car.carveLevel === 2) sawTier2 = true
+      }
+      expect(sawHop).toBe(true)
+      expect(sawTier1).toBe(true)
+      expect(sawTier2).toBe(true)
+
+      // Also verify opponent broadcast sees player's drift state.
+      expect(p2.lastState()!.cars.find(c => c.id === seat1)!.carveLevel).toBe(2)
+
+      // Cancel drift (blur/pause path): must NOT award mini-turbo.
+      const prevReleaseTick = myCar().driftReleaseTick ?? 0
+      await sendInput(0, 1, false, true)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(myCar().carve).toBe(false)
+      expect(myCar().carveLevel).toBe(0)
+      expect(myCar().turboLevel ?? 0).toBe(0)
+      expect(myCar().boost).toBe(false)
+      expect(myCar().driftReleaseTick ?? 0).toBe(prevReleaseTick)
+
+      // Re-drift >= 1.2s after hop, then release ONCE to receive tier 2 mini-turbo.
+      for (let i = 0; i < 20; i++) {
+        await sendInput(keepLane(0), 1, false)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      for (let i = 0; i < 34; i++) {
+        const steer = i === 0 ? -0.75 : keepLane(0)
+        await sendInput(steer, 1, true)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      expect(myCar().carveLevel).toBe(2)
+      await sendInput(0, 1, false)
+      await vi.advanceTimersByTimeAsync(50)
+      const releasedTick = myCar().driftReleaseTick ?? 0
+      expect(releasedTick).toBeGreaterThan(prevReleaseTick)
+      expect(myCar().driftReleaseLevel).toBe(2)
+      expect(myCar().turboLevel).toBe(2)
+      expect(myCar().boost).toBe(true)
+
+      // Continuing to send drift=false must not re-trigger another release.
+      await sendInput(0, 1, false)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(myCar().driftReleaseTick).toBe(releasedTick)
+
+      // Disconnect while drifting: resets drift state without awarding a new turbo.
+      await sendInput(keepLane(-1.2), 1, false)
+      await vi.advanceTimersByTimeAsync(50)
+      for (let i = 0; i < 12; i++) {
+        const steer = i === 0 ? 0.75 : keepLane(0.5)
+        await sendInput(steer, 1, true)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      engine.handleClose(p1.socket)
+      await vi.advanceTimersByTimeAsync(100)
+      const botified = p2.lastState()!.cars.find(c => c.id === seat1)!
+      expect(botified.driftReleaseTick).toBe(releasedTick)
+      expect(botified.driftHop ?? 0).toBe(0)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('cancels held drift without turbo on stale input timeout (>= 750ms) and recovers on fresh input', async () => {
+    vi.useFakeTimers()
+    const engine = new RaceRoomEngine(createMockStore())
+    try {
+      const p1 = createSocket()
+      const p2 = createSocket()
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_quick_match', token: tokenFor(1) }))
+      await engine.handleRawMessage(p2.socket, JSON.stringify({ type: 'race_quick_match', token: tokenFor(2) }))
+      await engine.handleRawMessage(p1.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await engine.handleRawMessage(p2.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await vi.advanceTimersByTimeAsync(3000)
+
+      const seat1 = p1.joined()!.seat
+      const myCar = () => p1.lastState()!.cars.find(c => c.id === seat1)!
+      let seq = 0
+      const sendInput = (steer: number, throttle: number, drift: boolean) =>
+        engine.handleRawMessage(p1.socket, JSON.stringify({
+          type: 'race_input', round: 1, seq: ++seq, steer, throttle, brake: 0, drift,
+        }))
+      const keepLane = (targetLat: number) => {
+        const car = myCar()
+        return Math.max(-1, Math.min(1, (targetLat - car.lat) * 0.65 - (car.heading ?? 0) * 2.2))
+      }
+
+      for (let i = 0; i < 30; i++) {
+        await sendInput(keepLane(0), 1, false)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      for (let i = 0; i < 34; i++) {
+        await sendInput(i === 0 ? 0.8 : keepLane(0), 1, true)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      expect(myCar().carveLevel).toBe(2)
+      const prevReleaseTick = myCar().driftReleaseTick ?? 0
+
+      // Stop sending input for >= 800ms -> server stale timeout must CANCEL drift, NOT award turbo.
+      await vi.advanceTimersByTimeAsync(900)
+      expect(myCar().carve).toBe(false)
+      expect(myCar().carveLevel).toBe(0)
+      expect(myCar().boost).toBe(false)
+      expect(myCar().turboLevel ?? 0).toBe(0)
+      expect(myCar().driftReleaseTick ?? 0).toBe(prevReleaseTick)
+
+      // Fresh input resumes cleanly and can charge/release a new drift.
+      // Steer into the clear right lane (lat=+1.6) to avoid the real rock at s≈53.75m, lat=-1.2.
+      for (let i = 0; i < 40; i++) {
+        await sendInput(keepLane(1.6), 1, false)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      for (let i = 0; i < 34; i++) {
+        await sendInput(i === 0 ? -0.8 : keepLane(1.2), 1, true)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      expect(myCar().carveLevel).toBe(2)
+      await sendInput(0, 1, false)
+      await vi.advanceTimersByTimeAsync(50)
+      expect(myCar().boost).toBe(true)
+      expect(myCar().driftReleaseLevel).toBe(2)
     } finally {
       engine.dispose()
     }

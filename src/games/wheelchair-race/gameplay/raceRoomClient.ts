@@ -24,6 +24,9 @@ export class RaceRoomClient {
   private inputRound = -1
   private inputSequence = 0
   private lastSteer = 0
+  private lastThrottle = 0
+  private lastBrake = 0
+  private lastDrift = false
   private inputAt = -Infinity
   private joinTimer?: ReturnType<typeof setTimeout>
 
@@ -96,18 +99,31 @@ export class RaceRoomClient {
   setReady(ready: boolean) { this.send({ type: 'race_ready', ready }) }
   pushOff() { this.send({ type: 'race_push_off' }) }
   sendEmote(emote: RaceEmoteId) { this.send({ type: 'race_emote', emote }) }
-  steer(round: number, value: number, now: number) {
+  steer(round: number, value: number, now: number, throttle = 0, brake = 0, drift = false, driftCancel = false) {
     if (this.inputRound !== round) {
       this.inputRound = round
       this.inputSequence = 0
       this.inputAt = -Infinity
     }
-    // Keep held input alive before the server's 750 ms stale-input cutoff.
-    if (Math.abs(value - this.lastSteer) < 0.02 && now - this.inputAt < 250 && value !== 0) return
-    if (value === this.lastSteer && now - this.inputAt < 250) return
+    const effectiveDrift = driftCancel ? false : drift
+    const unchanged =
+      Math.abs(value - this.lastSteer) < 0.02 &&
+      Math.abs(throttle - this.lastThrottle) < 0.02 &&
+      Math.abs(brake - this.lastBrake) < 0.02 &&
+      effectiveDrift === this.lastDrift
+    const allZero = value === 0 && throttle === 0 && brake === 0 && !effectiveDrift
+    // Always forward explicit driftCancel immediately so blur/pause never drops or converts into a release.
+    if (!driftCancel) {
+      // Keep held input alive before the server's 750 ms stale-input cutoff.
+      if (unchanged && now - this.inputAt < 250 && !allZero) return
+      if (value === this.lastSteer && throttle === this.lastThrottle && brake === this.lastBrake && effectiveDrift === this.lastDrift && now - this.inputAt < 250) return
+    }
     this.lastSteer = value
+    this.lastThrottle = throttle
+    this.lastBrake = brake
+    this.lastDrift = effectiveDrift
     this.inputAt = now
-    this.send({ type: 'race_input', round, seq: ++this.inputSequence, steer: value })
+    this.send({ type: 'race_input', round, seq: ++this.inputSequence, steer: value, throttle, brake, drift: effectiveDrift, ...(driftCancel ? { driftCancel: true } : {}) })
   }
   useItem(round: number) { this.send({ type: 'race_item', round }) }
   trick(round: number) { this.send({ type: 'race_trick', round }) }
@@ -124,6 +140,11 @@ export class RaceRoomClient {
     const socket = this.ws
     this.ws = null
     this.seat = undefined
+    this.lastSteer = 0
+    this.lastThrottle = 0
+    this.lastBrake = 0
+    this.lastDrift = false
+    this.inputAt = -Infinity
     socket?.close()
   }
 }
