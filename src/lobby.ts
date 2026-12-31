@@ -52,7 +52,7 @@ import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { circusDoor, insideCircus } from './circusLayout'
 import { beam } from './games/zombie-door/gameplay/guard'
 import { GOKU_KAME_CHARGE_END, GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
-import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cemeteryBridgeFoot, cemeteryGateIn, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipMooring, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, outdoorWalkPace, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
@@ -2159,7 +2159,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     raceRoute = target === cityStops.race
     finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : walk.waypoints[walk.waypoints.length - 1]
     followTrip = true
-    finishTrip = finish
+    finishTrip = (arrived) => {
+      if (arrived && target.x === cemeteryBridgeFoot.x && target.z === cemeteryBridgeFoot.z) {
+        // The route ends on the city bank. Face across the bridge for the next step on foot.
+        heading = Math.atan2(player.position.x - cemeteryGateIn.x, player.position.z - cemeteryGateIn.z)
+        player.rotation.y = cameraHeading = heading
+        look = 0
+        frame()
+        dirty = true
+      }
+      finish(arrived)
+    }
   }
 
   function setLite(on: boolean) {

@@ -1945,6 +1945,7 @@ export const vi: Copy = {
     newRecord: 'Kỷ lục mới',
     tapToSkip: 'Chạm để bỏ qua',
     districts: {
+      pier: { name: 'Bến cảng', sub: 'Sunset Catch' },
       ship: { name: 'Boong tàu', sub: 'Boong cảng' },
       club: { name: 'Câu lạc bộ cầu lông', sub: 'Nhà thi đấu' },
       plaza: { name: 'Quảng trường CLB', sub: 'Bờ biển' },
