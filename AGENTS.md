@@ -65,6 +65,8 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **The game's own colours**, natural proportions, and the same HUD, controls, layout, sizes and collision as before.
 - **Reuse first:** `src/itemShapes.ts`, `src/sceneryShapes.ts`, `src/peopleShapes.ts`, `src/cityShapes.ts`, `src/clubShapes.ts`, `src/safariShapes.ts`, `src/playerShapes.ts`, `src/roundShapes.ts`, and for people `src/blockShapes.ts`; model files come from `scripts/soft/` and load from a `soft/` folder.
 - **Look at it close up** in the running game, day and night, beside the old version or the approved sample, before reporting it done. Say what is still in the old style.
+- **Shapes are kept in few bytes** (`src/packedGeometry.ts`): Babylon keeps every list it is given, and plain `number[]` lists of the city took some 400 MB, enough for a phone to close the page. Meshes made in the city go through `Geometry` as usual and are packed there; never keep a second copy of a shape's lists.
+- **A deploy takes the old files away:** a missing `/assets/` file is a 404 that nobody keeps (`worker/index.ts`), and a part that fails to load offers to load the page again when the site has a newer build (`src/outdated.ts`).
 - **Keep the world light:** build scenery inside `forTheWorld`, cut big merged meshes with `cutIntoCells`, and switch far groups off (`docs/LOOK.md`, section 6).
 - **Characters are joined square blocks** with smooth round edges, one colour of hair and every detail of the original. Scenery, things and animals keep their real smooth shape.
 - **Screens have no frames** (`docs/LOOK.md`, section 8): popups open through `Sheet`, icons are drawn, words come from `src/i18n.ts` and `src/i18n.vi.ts`, and no existing control is removed or moved.

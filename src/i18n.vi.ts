@@ -12,6 +12,8 @@ export const vi: Copy = {
     failed: 'Phần này của trò chơi chưa tải được. Kiểm tra kết nối rồi thử lại.',
     retry: 'Thử lại',
     dismiss: 'Về lại trò chơi',
+    outdated: 'Trò chơi vừa có bản mới. Tải lại để chơi tiếp.',
+    reload: 'Tải lại',
   },
 
   friends: {

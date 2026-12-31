@@ -138,6 +138,7 @@ Principles: preserve the visual style in [LOOK.md](LOOK.md), keep close-up detai
 
 ### Phase 3 — Reduce Memory Footprint (P1/P2)
 - **Deduplicate eager ghost creation in `warmGhosts` (`src/seeThrough.ts`):** pre-warm one ghost per unique shader signature (`lookOf(mesh)`) instead of one per distinct material; keep lazy `makeGhost()` on demand when a mesh enters the sightline.
+- **Done, 2026-12-31: shapes kept in few bytes (`src/packedGeometry.ts`).** Plain `number[]` lists become `Float32Array`, 16-bit corners where they fit, and bytes for colours that stay exactly the same. Desktop Chrome at 390 x 844, JS memory (heap and arrays) / buffers on the graphics card, in MB: standing 648 / 216 to 356 / 181; in a zombie room 926 / 327 to 497 / 267. With the heap held to 640 MB the build before it crashed on the zombie map; this one does not. No real phone was measured.
 - **Release CPU-side cached vertex data (`src/meshCells.ts`):** safely clear cached CPU buffers (`clearCachedData()`) on `afar` twins and static non-see-through geometries once uploaded to the GPU.
 - **Future real-iPhone audit:** measure memory across repeated city ↔ fishing / Character Studio transitions with no page reload.
 
