@@ -8,8 +8,8 @@ import { levels } from './levels.ts'
 export const roomLevels: readonly number[] = levels.map(({ id }) => id)
 /** For each person beyond the first: how much the crowd grows by, and what is left of the time between two zombies. */
 export const more = { crowd: 1 / 3, gap: 0.8 }
-/** Light each person beyond the first brings from the second level on. */
-export const share = 100
+/** Light each person beyond the first brings from the second level on (owner, 2026-12-31: 200, it was 100). */
+export const share = 200
 
 /** The same from the second level on, less and less towards the last, which are full as they are. */
 const grows = { crowd: 0.25, gap: 0.12, until: 34 }

@@ -49,11 +49,11 @@ describe('everyone in the book fights', () => {
     expect(idle).toEqual([])
   }, 120000)
 
-  it('lists for a map only friends met on it or before', () => {
+  it('lists for every map all the friends one has, from later maps too', () => {
     const save = { open: true, plays: 0, watered: {}, chapter: 9, hearts: Object.fromEntries(mapFriends.flat().map((id) => [id, 1 as const])) }
     const first = matesFor(save, 1).map(({ id }) => id)
     expect(first).toContain('animal:cuu')
-    expect(first).not.toContain('animal:trau')
+    expect(first).toContain('animal:trau')
     expect(matesFor(save, levels.find((l) => l.map === 2)!.id).map(({ id }) => id)).toContain('animal:trau')
   })
 
