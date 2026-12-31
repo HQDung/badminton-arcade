@@ -555,6 +555,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const fresh = !demoSeen && !doorSave.stars[0], freshRef = useRef(fresh)
   /** A level lost together whose film at the gate is still on: what the city shows comes after it. */
   const lostTogether = useRef<{ level: number; seed: number } | null>(null)
+  /** The film of a loss was skipped while it was still at the gate. */
+  const lossSkipped = useRef(false)
   const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0), chapterOf(doorSave.stars)))
   const friendsRef = useRef(friends)
   // The chặng that has just opened, until its news is closed.
@@ -2940,13 +2942,27 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     saveSetting(biteStorageKey, writeBites(next))
   }
 
+  /** The city's part of the film; whoever has skipped the gate's part has skipped it all. */
+  function showFlood(who: readonly string[], done: () => void, still: readonly string[]) {
+    controller.current?.playFlood(who, done, still)
+    if (!lossSkipped.current) return
+    lossSkipped.current = false
+    controller.current?.skipFlood()
+  }
+
+  /** The tour, or the film of a loss from the gate on. */
+  function skipOver() {
+    lossSkipped.current = houseStore.get()?.look === 2
+    controller.current?.guardSkip()
+  }
+
   // A lost level: the zombies come through, and the player only watches.
   function loseDoor(level: number) {
     const next = flood(bitesRef.current, level, cityFolk, Math.random)
     controller.current?.leaveHouse()
     keepBites(next)
     setRaid('film')
-    controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
+    showFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
   }
 
   /** A level lost together: the same film for everybody, and each city keeps the victims as it can. */
@@ -2967,7 +2983,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     keepBites(next)
     setRaid('film')
     const ill = next.flatMap((bite) => bite.who)
-    controller.current?.playFlood(who, () => {
+    showFlood(who, () => {
       controller.current?.setBitten(ill)
       setRaid((now) => now && 'guide')
     }, ill.filter((id) => !who.includes(id)))
@@ -2992,7 +3008,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.stingerSound('fail')
     controller.current?.leaveHouse()
     setRaid('trial film')
-    controller.current?.playFlood(next, () => {
+    showFlood(next, () => {
       controller.current?.setBitten(ill)
       setRaid((now) => now && 'trial')
     }, ill)
@@ -3009,6 +3025,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     houseStore.set(view)
     setOverThere(view !== null)
     setHouseQuiet(false)
+    if (view?.phase === 'calm') lossSkipped.current = false
     if (lostTogether.current && !view?.together) window.setTimeout(floodNow, 0)
     if (!view) {
       // Walked out of a real level: the next visit is taught anew, as long as level 1 is not held. Not after the lesson's own
@@ -3676,7 +3693,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh && !houseRoom} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onSkip={() => controller.current?.guardSkip()} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
+              onDo={doInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} />}
           </LazyChunk>
         )}
@@ -4032,6 +4049,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
           {(Raid) => <Raid text={text} film={raid === 'film' || raid === 'trial film'} trial={raid === 'trial film' || raid === 'trial'} onFriends={online && !houseRoom && raid === 'guide' && bites.length ? () => openHouseRoom(undefined, bites.at(-1)!.level) : undefined}
+            onSkip={() => controller.current?.skipFlood()}
             onGo={() => { setRaid(null); if (houseRoom) return leaveHouseRoom(); if (raid === 'trial' && !controller.current?.enterHouse(currentLevel(doorRef.current))) goToPlace('gate') }}
             onAgain={() => { setRaid(null); if (houseRoom) return againTogether(); if (raid === 'trial') { if (controller.current?.enterHouse(1)) controller.current.guardDemo(); else goToPlace('gate'); return } if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>

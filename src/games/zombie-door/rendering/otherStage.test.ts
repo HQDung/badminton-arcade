@@ -283,7 +283,7 @@ it('raises the pho street beside the house, and shows one of them at a time', as
 it('a level shows its own ways and places and no others: on the ground, from above, and where they come from', () => {
   stage.setEnabled(true)
   const shut = () => [1, 2].map((way) => own().find((m) => m.name === `other block ${way}`)!.isEnabled(false))
-  const guarded = () => [0, 1, 2].map((i) => own().find((m) => m.name === `other stays ${i}`)!.isEnabled(false))
+  const guarded = () => [0, 1, 2].map((i) => own().find((m) => m.name === `other glow ${i}`)!.isEnabled(false))
   const laid = () => [0, 1, 2].map((way) => own().find((m) => m.name === `other path ${way}`)!.isEnabled(false)), tour = { on: 1, drawn: 1, place: -1 }
   const look = (level: number) => {
     const g = createGuard(levels[level], everyone, 3)
@@ -301,7 +301,7 @@ it('a level shows its own ways and places and no others: on the ground, from abo
     const ruin = () => ['other house', 'other wings', 'other garden', 'other ruins', 'other fires'].map((name) => own().find((m) => m.name === name)!.isEnabled(false))
     expect(ruin()).toEqual([true, true, true, false, false])
     expect(look(2)).toEqual([[false, false, false], [false, false], [false, false, false], false, 0, 3])
-    expect([0, 1, 2].map((i) => own().find((m) => m.name === `ruin stays ${i}`)!.isEnabled(false))).toEqual([true, true, true])
+    expect([0, 1, 2].map((i) => own().find((m) => m.name === `ruin glow ${i}`)!.isEnabled(false))).toEqual([true, true, true])
     expect(ruin()).toEqual([true, false, false, true, true])
     expect(look(0)).toEqual([[true, false, false], [true, true], [true, false, false], true, 1, 1])
   } finally { createGuard(levels[0], []) }
@@ -318,8 +318,8 @@ it('rings and domes every place to hold, turns red the one under attack, and put
   g.areas[1].hold = 0
   draw(g)
   expect(marks()).toEqual([1, 1, 2, 1, 2])
-  // Four people hold four, and every one of them is marked and shows what is guarded there.
-  const many = createGuard(forMany(levels[1], 4), everyone), melons = () => own().filter((m) => /(guarded|stays) \d/.test(m.name) && m.isEnabled()).length
+  // Four people hold four, and every one of them is marked and has light on the ground there.
+  const many = createGuard(forMany(levels[1], 4), everyone), melons = () => own().filter((m) => /glow \d/.test(m.name) && m.isEnabled()).length
   draw(g)
   const three = melons()
   draw(many)

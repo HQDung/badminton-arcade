@@ -279,8 +279,12 @@ export function makeHouseGuard(on: HouseEvents) {
       startLook(look, guard, 1)
       tell()
     },
-    /** Gives the view back at once. Only the tour can be skipped, never a loss. */
+    /** Gives the view back at once from a tour; over a lost level it goes to the end of the film at the gate, which is told as lost then. */
     skip() {
+      if (look.on === 2) {
+        look.t = lostFor
+        return tell()
+      }
       if (look.on !== 1) return
       endLook(look, guard)
       toured = true

@@ -252,14 +252,12 @@ export const items: Record<string, () => void> = {
     }
   },
   // --- The house on the other side of the gate, for the map over there. ---
-  // A place to hold: a piece of the key of the gate over its stone.
+  // A place to hold: a piece of the key of the gate.
   'over-lamp'() {
-    const stone = '#8d8a96', gold = '#f0b429', deep = '#c98a1b'
-    turned([[0, -1.4], [.95, -1.4], [.98, -1.24], [.7, -1.14], [.56, -.98], [.5, -.62], [.72, -.5], [.72, -.36], [0, -.34]], stone)
-    // The bow with its ruby, the shank and the teeth, tip down.
-    ring(1.3, .2, gold, [0, 1.25, 0], [PI / 2, 0, 0]); ball(.52, '#d8344f', [0, 1.25, 0]); ring(.62, .09, deep, [0, 1.25, 0], [PI / 2, 0, 0])
-    turned([[0, -.3], [.1, -.28], [.12, -.2], [.12, .42], [.22, .46], [.22, .58], [0, .62]], gold)
-    block([.42, .17, .18], gold, [.28, -.12, 0], undefined, .05); block([.32, .15, .18], gold, [.24, .14, 0], undefined, .05)
+    const gold = '#f0b429', deep = '#c98a1b'
+    ring(1.7, .36, gold, [0, 1.15, 0], [PI / 2, 0, 0]); ball(.42, '#d8344f', [0, 2.15, 0])
+    turned([[0, -1.4], [.2, -1.38], [.25, -1.25], [.25, .1], [.4, .16], [.4, .42], [0, .46]], gold); turned([[.38, .16], [.44, .2], [.44, .38], [.38, .42]], deep)
+    block([.95, .36, .36], gold, [.5, -1.05, 0], undefined, .08); block([.78, .34, .36], gold, [.42, -.4, 0], undefined, .08)
   },
   // The mansion itself, for the way home to it.
   'over-hall'() {
