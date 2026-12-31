@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useState, type ComponentType, type ReactNode } from 'react'
 import type { Copy } from './i18n'
+import { outdated } from './outdated'
 
 // A screen the player did not need yet ships as its own chunk (PR #55). That is
 // fine until the download fails on a flaky network: React then has nothing to
@@ -22,7 +23,7 @@ type ChunkBoundaryProps = {
   children: ReactNode
 }
 
-type ChunkBoundaryState = { failed: boolean }
+type ChunkBoundaryState = { failed: boolean; outdated?: boolean }
 
 // Error boundaries still have to be class components; the retry button resets
 // this state and asks the owner for a fresh lazy component in one update.
@@ -33,7 +34,13 @@ class ChunkBoundary extends Component<ChunkBoundaryProps, ChunkBoundaryState> {
     return { failed: true }
   }
 
+  // After a deploy the files of the open page are gone, so asking for them again never helps.
+  componentDidCatch() {
+    void outdated().then((is) => { if (is) this.setState({ outdated: true }) })
+  }
+
   private retry = () => {
+    if (this.state.outdated) return location.reload()
     this.setState({ failed: false })
     this.props.onRetry()
   }
@@ -46,8 +53,8 @@ class ChunkBoundary extends Component<ChunkBoundaryProps, ChunkBoundaryState> {
     const { text, onDismiss } = this.props
     return (
       <div className="chunk-error" role="alert">
-        <p>{text.chunk.failed}</p>
-        <button type="button" className="mode-secondary" onClick={this.retry}>{text.chunk.retry}</button>
+        <p>{this.state.outdated ? text.chunk.outdated : text.chunk.failed}</p>
+        <button type="button" className="mode-secondary" onClick={this.retry}>{this.state.outdated ? text.chunk.reload : text.chunk.retry}</button>
         {onDismiss && (
           <button type="button" className="mode-secondary" onClick={onDismiss}>{text.chunk.dismiss}</button>
         )}
