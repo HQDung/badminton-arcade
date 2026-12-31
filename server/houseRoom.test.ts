@@ -125,14 +125,14 @@ it('keeps blocked people apart', async () => {
   expect(b.error()).toBe('unauthorized')
 })
 
-it('gives each only their own friends, of this map or before it', async () => {
+it('gives each only their own friends, from later maps as well', async () => {
   const a = phone(1, 3, [{ id: 'duaHau', hearts: 3 }, { id: 'chuoi', hearts: 2 }, { id: 'ot', hearts: 2 }]), b = phone(2, 1, [])
   await a.create()
   await b.join(a.last('house_joined')!.code)
   await a.say({ type: 'house_level', level: 2 })
   for (const one of [a, b]) await one.say({ type: 'house_ready', ready: true })
   const { people } = a.last('house_laid')!
-  expect(people.map(({ mates }) => mates.map(({ id, hearts }) => `${id}${hearts}`).sort())).toEqual([['chuoi2', 'duaHau3'], ['duaHau1']])
+  expect(people.map(({ mates }) => mates.map(({ id, hearts }) => `${id}${hearts}`).sort())).toEqual([['chuoi2', 'duaHau3', 'ot2'], ['duaHau1']])
   const { round } = b.room()
   await b.say({ type: 'house_do', round, seq: 1, what: 'pick', id: 'chuoi' })
   expect(b.state().people[1][10]).toBe('')

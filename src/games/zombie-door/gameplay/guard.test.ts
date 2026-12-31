@@ -398,7 +398,8 @@ describe('what the screen needs to know', () => {
   })
 
   it('how long each friend needs before its next go', () => {
-    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[0]))).toEqual([0.8 * 0.35, 1 * 0.35, 1.2 * 1.5, 2.6 * 1.5, 1.6 * 1.5, 4])
+    const rests = ['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[0]))
+    ;[0.8 * 0.35, 1 * 0.35, 1.2 * 0.35 / 1.05, 2.6, 1.6 * 0.35 / 1.05, 4].forEach((rest, i) => expect(rests[i]).toBeCloseTo(rest))
     // The smell stops them for two seconds, so it leaves them a moment to walk on: a wave always ends.
     expect(restOf('sauRieng', levels[1])).toBeGreaterThan(2)
   })

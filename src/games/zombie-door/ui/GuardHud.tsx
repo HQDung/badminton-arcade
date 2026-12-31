@@ -11,7 +11,7 @@ import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { atHome, dropOf, fullPower, reachOf, restOf } from '../gameplay/guard'
+import { aheadBy, atHome, dropOf, fullPower, later, mapsAhead, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
@@ -221,28 +221,30 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
 const Reach = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>
 const Clock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></svg>
 
-/** Those who suit the map first, the ones still to be befriended as black shapes, then everybody else one has. */
+/** Those who suit the map first, the ones still to be befriended as black shapes, then those from later maps, then everybody else one has. */
 function Tray({ view, text, locale, onPick, onMissing }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: FighterId) => void; onMissing: (id: FriendId) => void }) {
   const names = locale === 'vi' ? friendCopyVi : friendCopyEn
   const copy = text.house, level = levels.find((l) => l.id === view.level) ?? levels[0], number = (n: number) => n.toLocaleString(locale)
-  const best = view.mates.filter(({ id }) => atHome(id, level)), others = view.mates.filter(({ id }) => !atHome(id, level))
+  const best = view.mates.filter(({ id }) => atHome(id, level)), ahead = ({ id, lent }: GuardView['mates'][number]) => lent ? 0 : mapsAhead(id, level)
+  const further = view.mates.filter((mate) => ahead(mate) > 0), others = view.mates.filter((mate) => !atHome(mate.id, level) && !ahead(mate))
   const missing = mapFriends[level.map - 1].filter((id) => atHome(fighterOf(id), level) && !best.some((mate) => friendOf(mate.id) === id))
   // In the lesson one card glows; in the game nobody is told whom to take.
   const pointed = view.demo === 1 || view.demo === 4 ? view.mates.find(({ id }) => fights(id) && prices[id] <= view.light)?.id : undefined
   // In the lesson the rest lies in the dark and cannot be pressed.
   const dark = !!pointed
-  const card = ({ id, hearts, lent }: GuardView['mates'][number]) => {
-    const { name, effect } = names[friendOf(id)]
+  const card = (mate: GuardView['mates'][number]) => {
+    const { id, hearts, lent } = mate, { name, effect } = names[friendOf(id)], quicker = ahead(mate) ? aheadBy(id, level) : 0
     return (
       <button key={id} type="button" data-pick={id} data-focus={id === pointed || undefined} disabled={view.light < prices[id] || dark && id !== pointed} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
         <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
         {!lent && <Hearts count={hearts} />}
         <b>{name}</b>
         {atHome(id, level) && <em data-home>{copy.suits}</em>}
+        {quicker > 0 && <em data-ahead>{copy.stronger(quicker)}</em>}
         <small>{effect}</small>
         <span className="house-stats">
           {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
-          {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>}
+          {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(Math.round(restOf(id, level, lent) * 100) / 100))}><Clock />{copy.seconds(number(Math.round(restOf(id, level, lent) * 100) / 100))}</span>}
         </span>
         <span className="house-light"><Light />{prices[id]}</span>
       </button>
@@ -266,6 +268,13 @@ function Tray({ view, text, locale, onPick, onMissing }: { view: GuardView; text
           })}
         </div>
       </section>
+      {further.length > 0 && !dark && (
+        <section data-further>
+          <h3>{copy.further}</h3>
+          <p>{copy.furtherNote(Math.round(later * 100))}</p>
+          <div className="house-tray">{further.map(card)}</div>
+        </section>
+      )}
       {others.length > 0 && !dark && (
         <section data-others>
           <h3>{copy.others}</h3>
