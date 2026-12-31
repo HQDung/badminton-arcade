@@ -14,7 +14,7 @@ import { loadGlb } from './loadGlb'
 import type { Piece } from './peopleShapes'
 import { eggData, loftData, placed, ringData, turnedData, type Shape } from './roundShapes'
 
-const pistolAssets = import.meta.glob<string>('./assets/harry/soft/pistol.glb', { eager: true, import: 'default', query: '?url&no-inline' })
+const pistolAssets = import.meta.glob<string>('./assets/harry/soft/pistol.glb', { eager: true, import: 'default', query: '?inline' })
 const pistolUrl = pistolAssets['./assets/harry/soft/pistol.glb'] ?? 'harry-pistol-missing.glb'
 
 import type { HarryFinish } from './characterAppearance'
