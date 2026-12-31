@@ -23,6 +23,7 @@ function walk() {
   scene.activeCamera = camera
   const effect = makeSeeThrough(scene)
   const stage = makeCemeteryStage(scene, makeGeometry(scene))
+  stage.raise()
   let now = 1000
   const run = (seconds: number, x = cemeteryGateX, z = -21) => {
     for (let i = 0; i < seconds * 20; i++) stage.animate(now += 50, x, z, true)

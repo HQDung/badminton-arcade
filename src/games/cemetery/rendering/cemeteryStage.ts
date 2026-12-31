@@ -20,7 +20,7 @@ import { ghostGroups, ghostModels, ghostSpread, type GhostGroup } from './cemete
 import { loadCemeteryModel } from './cemeteryModels'
 import { makeSpirits, type SpiritEvent } from '../gameplay/cemeterySpirits'
 import { makeSpiritStage } from './cemeterySpiritStage'
-import { buildCemeteryScenery, type Soup } from './cemeteryScenery'
+import { cemeteryPieces, type Soup } from './cemeteryScenery'
 import { cutIntoCells } from '../../../meshCells'
 import { forTheWorld } from '../../../roundShapes'
 import { lightIsland, moveParade, moveVisit, recordTrail, type GhostRig, type Trail } from './cemeteryStage.hot'
@@ -43,7 +43,13 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
   let shown = -1
   let parading = false
 
-  const scenery = (name: string, soup: Soup, glow: boolean) => {
+  const surface = (name: string, glow: boolean) => {
+    const material = geometry.paint(`cemetery ${name}`, '#ffffff', glow ? 1 : 0)
+    material.specularColor.set(0, 0, 0)
+    material.disableLighting = glow
+    return material
+  }
+  const scenery = (name: string, soup: Soup, material: StandardMaterial) => {
     const mesh = new Mesh(`cemetery ${name}`, scene)
     const data = new VertexData()
     data.positions = soup.positions
@@ -51,25 +57,31 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     data.colors = soup.colors
     data.indices = soup.indices
     data.applyToMesh(mesh)
-    if (!glow) cutIntoCells(mesh)
-    const material = geometry.paint(`cemetery ${name}`, '#ffffff', glow ? 1 : 0)
-    material.specularColor.set(0, 0, 0)
-    material.disableLighting = glow
+    if (material === stone) cutIntoCells(mesh)
     mesh.material = material
     mesh.isPickable = false
     mesh.freezeWorldMatrix()
     return mesh
   }
-  const built = forTheWorld(buildCemeteryScenery)
-  const island = [scenery('island', built.lit, false), scenery('lamps', built.glow, true)]
-  const yard = [scenery('deep yard', built.deep, false), scenery('deep yard lamps', built.deepGlow, true)]
-  const gate = [scenery('gate', built.gate, false), scenery('gate lamps', built.gateGlow, true)]
-  const stone = island[0].material as StandardMaterial
-  yard[0].material = gate[0].material = stone
-  adoptThings(scene, island, groupBlocks([...built.lit.blocks, ...built.glow.blocks]))
-  adoptThings(scene, yard, groupBlocks([...built.deep.blocks, ...built.deepGlow.blocks]))
-  // The gate is one thing, however wide.
-  adoptThings(scene, gate, groupBlocks([...built.gate.blocks, ...built.gateGlow.blocks], 40))
+  const stone = surface('island', false)
+  function* pieces() {
+    const making = cemeteryPieces()
+    let made = forTheWorld(() => making.next())
+    while (!made.done) {
+      yield
+      made = forTheWorld(() => making.next())
+    }
+    const built = made.value
+    // The gate is one thing, however wide.
+    for (const [name, lit, glow, wide] of [['island', built.lit, built.glow], ['deep yard', built.deep, built.deepGlow], ['gate', built.gate, built.gateGlow, 40]] as const) {
+      const solid = scenery(name, lit, stone)
+      yield
+      const shining = scenery(name === 'island' ? 'lamps' : `${name} lamps`, glow, surface(name === 'island' ? 'lamps' : `${name} lamps`, true))
+      yield
+      adoptThings(scene, [solid, shining], groupBlocks([...lit.blocks, ...glow.blocks], wide))
+      yield
+    }
+  }
   lightIsland(stone.diffuseColor, stone.emissiveColor, 0)
 
   const node = (name: string, parent: TransformNode | null, x = 0, y = 0, z = 0) => {
@@ -195,6 +207,21 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
   }
 
   return {
+    /** Builds the island. `pause` lets a frame through and tells how many milliseconds to work next, or null when
+     * it is no longer wanted; without it everything is built in one go. */
+    raise(pause?: () => Promise<number | null>): Promise<void> | void {
+      const work = pieces()
+      if (!pause) { while (!work.next().done) { /* the next piece */ } return }
+      return (async () => {
+        for (;;) {
+          const time = await pause()
+          if (time === null) return
+          const until = performance.now() + time
+          do if (work.next().done) return
+          while (performance.now() < until)
+        }
+      })()
+    },
     ghosts,
     state,
     // How the ghosts are pushing the visitor's avatar about this frame.

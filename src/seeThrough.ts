@@ -280,6 +280,23 @@ export function adoptThings(scene: Scene, meshes: AbstractMesh[], things = group
   refreshThings(scene)
 }
 
+// Before scenery is taken away for good, or the effect would hold on to all of it.
+export function forgetThings(scene: Scene, meshes: readonly AbstractMesh[]) {
+  const system = systems.get(scene)
+  if (!system) return
+  const gone = new Set(meshes)
+  for (const { mesh, ghost } of system.adopted) if (ghost && gone.has(mesh)) ghost.dispose()
+  system.adopted = system.adopted.filter(({ mesh }) => !gone.has(mesh))
+  system.sources = system.sources.filter((source) => !source.meshes.every((mesh) => gone.has(mesh)))
+  for (const mesh of gone) {
+    const { material } = mesh
+    if (!material || material.getBindedMeshes().some((other) => !gone.has(other as AbstractMesh))) continue
+    system.ghosts.get(material)?.dispose()
+    system.ghosts.delete(material)
+  }
+  system.stale = true
+}
+
 // Call after scenery was swapped for a loaded model, or taken away. The list is
 // put together once at the next frame, however many pieces arrived.
 export function refreshThings(scene: Scene) {

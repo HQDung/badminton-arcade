@@ -63,3 +63,14 @@ it('forwards every upgrade to the lobby and dispatches park, PvP, Casilô, race 
     lobby['houseEngine'].dispose()
   }
 })
+
+it('says that a file of an earlier build is gone, and never sends the page in its place to be kept', async () => {
+  const page = () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=31556952, immutable' } })
+  const script = new Response('export {}', { headers: { 'Content-Type': 'text/javascript' } })
+  const ask = (path: string, answer: Response) => worker.fetch(new Request(`https://arcade.test${path}`), { ASSETS: { fetch: async () => answer }, PVP_LOBBY: {} as never })
+  const gone = await ask('/assets/MenuSheet-old.js', page())
+  expect(gone.status).toBe(404)
+  expect(gone.headers.get('Cache-Control')).toBe('no-store')
+  expect(await ask('/assets/MenuSheet-new.js', script)).toBe(script)
+  expect((await ask('/some/place', page())).status).toBe(200)
+})

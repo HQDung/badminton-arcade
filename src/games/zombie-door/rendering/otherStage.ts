@@ -7,7 +7,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGate, type Gate } from '../../../farGate'
 import { areas, brokenNow, floodNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId, type OpenMap } from '../../../otherSide'
-import { refreshThings, warmShaders } from '../../../seeThrough'
+import { forgetThings, refreshThings, warmShaders } from '../../../seeThrough'
 import { placeHeld, risesIn, wayOpen, type Guard } from '../gameplay/guard'
 import { demoLevel } from '../gameplay/levels'
 import { holdCrowd, makeGuardArt } from './guardArt'
@@ -41,6 +41,8 @@ export type OtherStage = {
   raise(map: MapId, pause: Pause): Promise<boolean>
   /** Shows one of the maps that stand. */
   lay(map: MapId): void
+  /** Takes away every other map that stands, but for the one that is shown: each holds some 35 MB. */
+  keepOnly(wanted: readonly MapId[]): void
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
@@ -118,6 +120,19 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       lampsOwn = layouts[map].areas.length
       for (let i = 0; i < lampsOwn; i++) next.setPlace(i, true)
       refreshThings(scene)
+    },
+    keepOnly(wanted) {
+      for (const map of Object.keys(maps).map(Number) as MapId[]) {
+        const old = maps[map]!
+        if (old === now || wanted.includes(map)) continue
+        delete maps[map]
+        delete asked[map]
+        // Its paints are its own (`makeKit`), so they go with it.
+        const meshes = old.root.getChildMeshes(), paints = new Set(meshes.map(({ material }) => material))
+        forgetThings(scene, meshes)
+        old.root.dispose()
+        for (const paint of paints) paint?.dispose()
+      }
     },
     warm() {
       // Whoever comes for the lesson gets its night at once, instead of a stop while it is made.

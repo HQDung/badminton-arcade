@@ -145,6 +145,12 @@ export default {
       return stub.fetch(request)
     }
 
-    return env.ASSETS.fetch(request)
+    const asset = await env.ASSETS.fetch(request)
+    // A file of an earlier build is gone. Without this the page itself was sent in its place, to be kept for a year,
+    // and whoever had the game open through a deploy could never load that part again.
+    if (url.pathname.startsWith('/assets/') && asset.headers.get('Content-Type')?.includes('text/html')) {
+      return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
+    }
+    return asset
   },
 }

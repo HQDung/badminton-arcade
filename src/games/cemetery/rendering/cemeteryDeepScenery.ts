@@ -33,7 +33,7 @@ const pillar = '#7a2f26'
 const bronze = '#7d6a45'
 const flat = { soft: 0 } as const
 
-export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: Brush<P>) {
+export function* dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: Brush<P>): Generator<void, void> {
   const { ferry, bell, pavilion, grove, well } = cemeterySpots
 
   const incense = (p: Pen, x: number, y: number, z: number, n = 3) => {
@@ -86,6 +86,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     p.put(lotusBud(C.stone2, 0.3, 0.9), 0, 4.12, 0)
     lantern(p, silks[0], -q * 0.75, 2.7, 0.3, 0.9)
   }
+  yield
 
   // The burner court, where the ways part.
   {
@@ -111,16 +112,18 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
       stoneLantern(at.burner.x + Math.cos(a) * 4.4, at.burner.z + Math.sin(a) * 4.4)
     }
   }
+  yield
 
   // The stupa garden: monks' brick towers, each a little shorter than the last.
-  at.stupas.forEach(({ x, z }, k) => {
+  for (const [k, { x, z }] of at.stupas.entries()) {
     const p = pen(x, z, k * 0.35, 1 - (k % 3) * 0.1)
     const brick = ['#a9704c', '#98806a', '#8d6650'][k % 3]
     p.put(stupa(3 + (k & 1), brick, C.moss, C.stone, C.trim, C.tile, C.gold, '#171c22'))
     p.put(censer('#7a9a93'), 0, 0.15, 1.15, 0, 0.8)
     if (k % 2 === 0) incense(p, 0, 0.4, 1.15)
     candle(p, 0.42, 0.18, 1.1)
-  })
+    yield
+  }
 
   // Inside the pavilion: an altar, hangings, and the paper things for burning.
   {
@@ -150,13 +153,15 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     const h = pen(at.horse.x, at.horse.z, 0.5)
     h.put(paperHorse(paper, C.red, C.gold, '#171c22'))
   }
+  yield
   // Stone dogs sit either side of its steps.
-  at.dogs.forEach(({ x, z }, k) => {
+  for (const [k, { x, z }] of at.dogs.entries()) {
     const p = pen(x, z, k ? -0.25 : 0.25)
     p.block(C.stone, 0, 0.18, 0, 0.8, 0.36, 1)
     p.put(guardian(C.stone2, C.stone, C.iron, false), 0, 0.36, -0.04, 0, 0.88)
     p.put([limb(C.red, Array.from({ length: 9 }, (_, i): Ring => { const a = i / 8 * Math.PI * 2; return [Math.sin(a) * 0.185, 1.29 - Math.cos(a) * 0.04, 0.02 + Math.cos(a) * 0.18, 0.03] }), { sides: 6 }), pebble(C.gold, 0, 1.22, 0.23, 0.09, 0.09, 0.09)])
-  })
+    yield
+  }
 
   // By the bell: a drum on its stand, a stele on a tortoise, cloth banners.
   {
@@ -179,6 +184,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     const t = pen(bell.x, bell.z)
     for (const x of [-1.6, 1.6]) lantern(t, silks[0], x * 0.8, 2.55, 1.3, 0.8)
   }
+  yield
 
   // The moon gate: a plastered wall with a round way through.
   {
@@ -202,6 +208,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     p.band(C.trim, arc(half, -0.9, Math.PI + 0.9), 0, 0.2, 0.5)
     p.put([{ hex: C.tile, shape: sheetData((u, v) => { const a = (v - 0.5) * 2.5; return [(u - 0.5) * reach * 2, high - 0.04 + Math.cos(a) * 0.26, Math.sin(a) * 0.4] }, 2, 12, 0.06) }, limb(C.ridge, [[-reach, high + 0.27, 0, 0.09], [reach, high + 0.27, 0, 0.09]], { sides: 9 })])
   }
+  yield
 
   // The kapok: bare grey limbs, red blossom, and petals all round its foot.
   {
@@ -239,6 +246,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     incense(s, 0, 0.55, 0)
     for (const q of [-1, 1]) candle(s, q * 0.36, 0.35, 0)
   }
+  yield
 
   // The ferry: a kerbed pool with lotus, reeds, adrift lamps, a willow, a wreck.
   {
@@ -291,6 +299,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     b.put(upturnedHull('#5a4030', '#4c3527'))
     b.put([pebble(C.moss, 0.2, 0.62, 0, 1.4, 0.16, 0.5)])
   }
+  yield
 
   // Round the well: jars, a bucket, tumbled stones and a dead tree with crows.
   {
@@ -317,18 +326,21 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
       t.put(crow('#20242b', C.gold), x, y, z, x)
     }
   }
+  yield
 
   // The grove's undergrowth, and stones round each of its three lamps.
   for (const { x, z } of cemeteryGroveLamps) for (let i = 0; i < 5; i++) {
     const a = i * 1.26 + x
     pen(x + Math.cos(a) * 0.55, z + Math.sin(a) * 0.55, a).put(boulder(0.36, 0.24, 0.28, C.stone, i + 2), 0, -0.02)
   }
+  yield
   for (let i = 0; i < 46; i++) {
     const a = Math.PI + rnd() * Math.PI
     const r = 4.3 + rnd() * 3
     const p = pen(grove.x + Math.cos(a) * r, grove.z + Math.sin(a) * r, rnd() * 6)
     for (let j = 0; j < 6; j++) p.leaf(i % 3 ? C.leaf : C.leaf2, 0, 0.02, 0, j * 1.05, 0.75, 0.16, 0.95, 0.7)
   }
+  yield
 
   // The little shrine at the eastern wall, its own path of stones to it.
   {
@@ -347,16 +359,18 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     }
     for (let i = 0; i < 7; i++) pen(ferry.x + 3 + i * 1.25, ferry.z + 1.6 + i * 0.75, rnd(), 1, 0.03).put([layer(C.stone, flagstone(0.78, 0.6, i * 1.3), 0, 0.02, 0, 0.08)])
   }
+  yield
 
   // Old earth mounds nobody tends, each with a leaning board and a bowl.
-  at.mounds.forEach(({ x, z }, k) => {
+  for (const [k, { x, z }] of at.mounds.entries()) {
     const p = pen(x, z, k * 0.9 - 1, 0.9 + (k % 3) * 0.12)
     p.put([spun('#5c5140', [[1.2, 0], [1.05, 0.16], [0.75, 0.32], [0, 0.34]], 0, 0, 0, 22), spun(C.moss, [[0.84, 0.24], [0.72, 0.38], [0.46, 0.54], [0.2, 0.62], [0, 0.64]], 0, 0, 0, 20)])
     for (let i = 0; i < 6; i++) p.leaf(i & 1 ? C.leaf2 : C.leaf3, Math.cos(i * 2.4) * 0.5, 0.42, Math.sin(i * 2.4) * 0.5, i * 1.3, 0.4, 0.1, 0.55, 0.3)
     p.put([panel('#6d5540', tablet(0.38, 1.28), 0, 0, 1.12, 0.08, [0, 0, k & 1 ? 0.14 : -0.1]), ...[0, 1, 2].map((i) => panel('#2b2620', roundedRect(0.13, 0.11, 0.04, 2), (k & 1 ? -0.03 : 0.02) * i - (k & 1 ? 0.06 : -0.04), 0.5 + i * 0.22, 1.17, 0.02))])
     p.put([spun(C.stone2, [[0, 0], [0.07, 0], [0.08, 0.03], [0.14, 0.12], [0.13, 0.13], [0.07, 0.06], [0, 0.05]], 0, 0, 0, 14)], 0.4, 0.03, 1.3)
     if (k % 2 === 0) incense(p, 0.05, 0.02, 1.45, 2)
-  })
+    yield
+  }
 
   // Stone lanterns mark the four long ways, one each side by turns.
   const ways: readonly (readonly [Point, Point])[] = [[at.burner, well], [at.burner, grove], [pavilion, ferry], [pavilion, bell]]
@@ -370,6 +384,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
       stoneLantern(x, z, 0.8)
     }
   }
+  yield
 
   // Grass, stones, mushrooms and joss paper over what is left of the lawn.
   const onWay = (x: number, z: number) => ways.some(([a, b]) => {
@@ -383,6 +398,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     || Math.abs(x - cemeteryGateX) < 1 && z > at.burner.z
   const inSolid = (x: number, z: number) => cemeteryDeepSolids.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)
   for (let i = 0; i < 1000; i++) {
+    if (i % 100 === 99) yield
     const x = cemeteryDeep.x0 + 0.8 + rnd() * (cemeteryDeep.x1 - cemeteryDeep.x0 - 1.6)
     const z = cemeteryDeep.z0 + 0.8 + rnd() * (cemeteryDeep.z1 - cemeteryDeep.z0 - 1.6)
     if (pool(x, z) || floor(x, z) || onWay(x, z) || inSolid(x, z)) continue
@@ -398,4 +414,5 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
       for (let j = 0; j < 4; j++) p.leaf([C.leaf2, C.leaf3, C.leaf][i % 3], 0, 0.02, 0, j * 1.6, 0.26 * tall, 0.09, 0.42 * tall, 0.16)
     }
   }
+  yield
 }

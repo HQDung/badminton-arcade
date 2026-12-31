@@ -441,3 +441,29 @@ it.each([1, 3, 4])('a loss of %i pieces: they close into one key, the first of t
   draw(createGuard(levels[1], everyone))
   expect([leaf(), drawn('guard great key'), drawn('guard lock')]).toEqual([open, 0, 0])
 })
+
+it('takes away the maps nobody needs, all that belongs to them, and raises them again', async () => {
+  stage.setEnabled(true)
+  stage.lay(1)
+  const others = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const
+  stage.keepOnly([])
+  const count = () => ({ meshes: scene.meshes.length, geometries: scene.geometries.length, paints: scene.materials.length, nodes: scene.transformNodes.length }), least = count()
+  for (const map of others) {
+    expect(await stage.raise(map, async () => 50)).toBe(true)
+    expect(count().meshes, `map ${map}`).toBeGreaterThan(least.meshes)
+    stage.lay(map)
+    // Its walls fade for whoever stands behind one, which makes copies of them.
+    for (let i = 0; i < 6; i++) effect.step(new Vector3(otherX, 4, otherGate.z - 2 - i * 5), { x: otherX, y: 0.05, z: otherGate.z - 12 - i * 5 }, true, 0.05)
+    stage.lay(1)
+    stage.keepOnly([])
+    expect(stage.has(map)).toBe(false)
+    expect(count(), `map ${map}`).toEqual(least)
+  }
+  // The one that is shown always stays, and whatever is asked for.
+  expect(await stage.raise(2, async () => 50)).toBe(true)
+  stage.lay(2)
+  stage.keepOnly([1])
+  expect([stage.has(1), stage.has(2)]).toEqual([true, true])
+  stage.lay(1)
+  stage.setEnabled(false)
+}, 60000)

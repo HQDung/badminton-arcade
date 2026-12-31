@@ -83,12 +83,13 @@ function snapshot(scene: Scene) {
 
 type SceneSnapshot = ReturnType<typeof snapshot>
 
-function arrayDifference(actual: number[] | null, expected: number[] | null) {
+function arrayDifference(actual: number[] | null, expected: number[] | null, near = 1e-4) {
   if (actual === null || expected === null) return actual === expected ? undefined : 'null mismatch'
   if (actual.length !== expected.length) return `length ${actual.length} !== ${expected.length}`
   for (let i = 0; i < actual.length; i++) {
     // The two ways round sums in a different order: a tenth of a millimetre is the same place.
-    if (!Object.is(actual[i], expected[i]) && !(Math.abs(actual[i] - expected[i]) < 1e-4)) return `index ${i}: ${actual[i]} !== ${expected[i]}`
+    // `near` is wider for the way a face looks, worked out from places already kept in four bytes: 0.0014 at most (0.08 of a degree) when measured.
+    if (!Object.is(actual[i], expected[i]) && !(Math.abs(actual[i] - expected[i]) < near)) return `index ${i}: ${actual[i]} !== ${expected[i]}`
   }
   return undefined
 }
@@ -111,7 +112,7 @@ function geometryDifferences(actual: SceneSnapshot, expected: SceneSnapshot) {
       if (!Object.is(a[key], b[key])) add(`mesh ${i} ${key}: ${a[key]} !== ${b[key]}`)
     }
     for (let k = 0; k < kinds.length; k++) {
-      const difference = arrayDifference(a.buffers[k], b.buffers[k])
+      const difference = arrayDifference(a.buffers[k], b.buffers[k], kinds[k] === VertexBuffer.NormalKind ? 2e-3 : undefined)
       if (difference) add(`mesh ${i} ${a.name} ${kinds[k]}: ${difference}`)
     }
     const difference = arrayDifference(a.indices, b.indices)
@@ -157,7 +158,7 @@ function build(initialBlockMaterialDirtyMechanism = false, check?: (scene: Scene
   try {
     const geometry = makeGeometry(scene)
     const light = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene)
-    buildWalkway(scene, geometry, light, () => {})
+    buildWalkway(scene, geometry, light, () => {}).cemetery.raise()
     check?.(scene)
     expect(scene.blockMaterialDirtyMechanism).toBe(initialBlockMaterialDirtyMechanism)
     return snapshot(scene)
@@ -219,7 +220,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
   } finally {
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)
 
 it('restores the caller material dirty setting after building', () => {
   const restoreCanvas = stubCanvas()
@@ -230,7 +231,7 @@ it('restores the caller material dirty setting after building', () => {
   } finally {
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)
 
 
 it('builds the fishing sign, updates its language, and disposes its texture', async () => {
@@ -268,4 +269,4 @@ it('builds the fishing sign, updates its language, and disposes its texture', as
     draw.mockRestore()
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)

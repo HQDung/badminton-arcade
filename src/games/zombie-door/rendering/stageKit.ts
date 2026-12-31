@@ -1,5 +1,6 @@
 // What every map beyond the gate is raised with: still batches, the lights of each place to
 // hold with their pools on the ground, and the sky.
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -58,7 +59,8 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
     paint.disableLighting = true
     return paint
   }
-  const white = geometry.paint('other side', '#ffffff'), glowing = shining('other lights', '#ffcf82')
+  // Made with the first thing that wears it, so that none is left over when the map is taken away.
+  let white: StandardMaterial | undefined, glowing: StandardMaterial | undefined
   // Lights and pools of each place to hold, and last those of nowhere in particular.
   const lit: Piece[][] = [...areas.map(() => []), []], pools: Pool[][] = lit.map(() => []), of = (x: number, z: number) => { const at = areaAt(otherX + x, z, areas); return at < 0 ? areas.length : at }
   let batch: Piece[] = [], boxes: Box[] = []
@@ -73,7 +75,7 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
     guard(x: number, z: number, y: number) { under[of(x, z)].push({ x, y, z, r: 5.5 }) },
     hides: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => { boxes.push([otherX + x0, y0, z0, otherX + x1, y1, z1]) },
     finish(title: string) {
-      const mesh = keep(geometry.item(title, batch, otherX, 0, 0, white))
+      const mesh = keep(geometry.item(title, batch, otherX, 0, 0, white ??= geometry.paint('other side', '#ffffff')))
       adoptThings(scene, [mesh], Float32Array.from(boxes.flat()))
       // In squares, so that only what is in view is drawn; nothing small is left out far away.
       if (cells) cutIntoCells(mesh, 10, false)
@@ -85,7 +87,7 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
     guarded: () => areas.map((_, i) => keep(poolMesh(scene, geometry, `${name} glow ${i}`, under[i]))),
     /** The lights and the pools of each place, once all are set. */
     lights: () => lit.map((pieces, i) => [
-      ...(pieces.length ? [keep(geometry.item(`${name} lights ${i}`, pieces, otherX, 0, 0, glowing))] : []),
+      ...(pieces.length ? [keep(geometry.item(`${name} lights ${i}`, pieces, otherX, 0, 0, glowing ??= shining('other lights', '#ffcf82')))] : []),
       ...(pools[i].length ? [keep(poolMesh(scene, geometry, `${name} pools ${i}`, pools[i]))] : []),
     ].map((mesh, k) => { if (!k && pieces.length) adoptThings(scene, [mesh], new Float32Array(0)); return mesh })),
   }

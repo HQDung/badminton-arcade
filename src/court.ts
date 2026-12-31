@@ -25,6 +25,7 @@ import type { ChairPartId } from './games/wheelchair-race'
 import { color, makeGeometry, vector } from './geometry'
 import { makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cutScenery, makeFarLooks } from './meshCells'
+import { parkShapes } from './parkedShapes'
 import { makeVenue } from './games/badminton/rendering/court/venue'
 import { makeLobby } from './lobby'
 import { createConcertAudio } from './games/tuan-tour/audio/player'
@@ -333,6 +334,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   lobby.warm()
   const drawable = waitForScene(scene)
   void drawable.then(() => makeFarLooks(scene)).catch((error) => { console.warn('Far looks unavailable.', error) })
+    .then(() => lobbyReadyPromise).then(() => { if (!scene.isDisposed) parkShapes(scene) })
   const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).

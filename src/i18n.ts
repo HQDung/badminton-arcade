@@ -57,6 +57,8 @@ const en = {
     failed: 'This part of the game did not load. Check your connection, then try again.',
     retry: 'Retry',
     dismiss: 'Back to the game',
+    outdated: 'The game has just been updated. Load it again to go on.',
+    reload: 'Load again',
   },
 
   // --- Beyond the door by the bridge ----------------------------------------
