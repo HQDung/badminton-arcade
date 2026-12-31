@@ -26,6 +26,9 @@
 .arcade .house-skip:active { scale: .95; }
 /* On the tour it stands where Start will, as big as that, and the words go under it. */
 .arcade .house-skip[data-tour] { top: calc(var(--hud-top) + 150px); right: auto; left: 50%; translate: -50% 0; height: 56px; padding: 0 22px; border-radius: 28px; font-size: 20px; }
+/* Over the film of a loss: in the middle, low enough to leave the great key and the gate in sight. On a phone above the stick. */
+.arcade .house-skip[data-lost] { top: auto; right: auto; bottom: calc(var(--safe-bottom) + 48px); left: 50%; translate: -50% 0; height: 56px; padding: 0 22px; border-radius: 28px; font-size: 20px; }
+@media (max-width: 600px) { .arcade .house-skip[data-lost] { bottom: calc(var(--safe-bottom) + 176px); } }
 /* The word about a level without ways goes under Start as well, or the button would lie over it. */
 .arcade .house-say[data-tour], .arcade .house-say[data-free] { top: calc(var(--hud-top) + 150px + 72px); }
 /* The lesson: all is dark and shut but the thing to do now, and the way out. */
