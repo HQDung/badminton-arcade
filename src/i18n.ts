@@ -470,6 +470,13 @@ const en = {
     kamehameha: 'Kamehameha', casting: 'Casting Kamehameha…',
   },
 
+  harry: {
+    title: 'Harry Potter', finish: 'Pistol finish',
+    finishes: { bright: 'Bright silver', muted: 'Muted silver' },
+    actionsAria: 'Actions',
+    actions: { aim: 'Aim', fire: 'Fire', reload: 'Reload', special: 'Special' },
+  },
+
   parkOnline: {
     title: 'Park', play: 'Play badminton', dismiss: 'Dismiss invitation',
     inviteRace: 'Invite to race', raceInvitation: 'Race invitation', playRace: 'Join race',
@@ -523,7 +530,7 @@ const en = {
     dressColor: 'Dress color', dressNote: 'A dress temporarily covers your top and bottom selections.',
     eyewear: 'Eyewear', headwear: 'Headwear', hairAccessories: 'Hair accessories', carry: 'Carry', backpack: 'Backpack',
     costume: 'Costume', noCostume: 'None',
-    samples: 'Character', sampleClub: 'Club player', sampleGoku: 'Goku', sampleBack: 'Use club player', gokuForm: 'Form',
+    samples: 'Character', sampleClub: 'Club player', sampleGoku: 'Goku', sampleHarry: 'Harry Potter', sampleBack: 'Use club player', gokuForm: 'Form',
     randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
   },
 

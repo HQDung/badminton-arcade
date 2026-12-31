@@ -23,6 +23,9 @@ import { poseTunSkin, strollTunArms } from './tunSkin.hot'
 import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './games/badminton/gameplay/stroke'
 import { stepGokuPlayer } from './gokuPlayer.hot'
 import type { GokuGameForm, GokuPlayer } from './gokuPlayer'
+import { stepHarryPlayer } from './harryPlayer.hot'
+import type { HarryFinish, HarryPlayer } from './harryPlayer'
+import type { HarryAction } from './harryActions'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
 export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
@@ -436,12 +439,17 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
     stepGoku()
+    stepHarry(true, performance.now())
     rigUpdate?.(collect(contact))
   }
 
   // A swing on the walk, from 0 to 1 and below 0 for none; and both arms out, to carry somebody.
   let swingAt = -1, carries = false
+  let walkMoving = false, walkStride = 0, walkAction = ''
   function walk(distance: number, moving: boolean, lateral = 0, action = '', time = 0) {
+    walkMoving = moving
+    walkStride = distance * 5.6
+    walkAction = action
     const stride = distance * 5.6
     const bounce = moving ? 0.055 * Math.abs(Math.sin(stride)) : 0
     pelvis.position.set(0, 0.925 - hipDrop + bounce, baseZ)
@@ -510,6 +518,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
     stepGoku()
+    stepHarry(false, performance.now())
     rigUpdate?.(collect())
   }
 
@@ -531,10 +540,24 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   let gokuTransformAt: number | undefined
   let gokuKamePending = false
   const gokuReadyCallbacks: Array<() => void> = []
+  let harryPlayer: HarryPlayer | undefined
+  let harryKit: typeof import('./harryPlayer') | undefined
+  let harryLoading: Promise<void> | undefined
+  let harryActive = false
+  let harryFinishWanted: HarryFinish = 'bright'
+  let harryReducedWanted = false
+  let harrySuppressedWanted = false
+  const harryReadyCallbacks: Array<() => void> = []
 
   function flushGokuReady() {
     if (!gokuReadyCallbacks.length) return
     const callbacks = gokuReadyCallbacks.splice(0)
+    for (const callback of callbacks) callback()
+  }
+
+  function flushHarryReady() {
+    if (!harryReadyCallbacks.length) return
+    const callbacks = harryReadyCallbacks.splice(0)
     for (const callback of callbacks) callback()
   }
 
@@ -570,19 +593,45 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     })
   }
 
+  function ensureHarry() {
+    if (harryPlayer || harryLoading || scene.isDisposed) return
+    harryLoading = import('./harryPlayer').then(module => {
+      harryKit = module
+      harryLoading = undefined
+      if (!harryActive || harryPlayer || scene.isDisposed) { flushHarryReady(); return }
+      harryPlayer = module.createHarryPlayer(scene, geometry, root ?? null)
+      module.setHarryPlayerFinish(harryPlayer, harryFinishWanted)
+      module.setHarryPlayerReduced(harryPlayer, harryReducedWanted)
+      module.setHarryPlayerSuppressed(harryPlayer, harrySuppressedWanted)
+      module.setHarryPlayerActive(harryPlayer, true)
+      dress(appearance)
+      refreshAppearance()
+      walk(0, false)
+      flushHarryReady()
+    }).catch(error => {
+      harryLoading = undefined
+      harryActive = false
+      if (!scene.isDisposed) console.warn('Harry player unavailable.', error)
+      refreshAppearance()
+      flushHarryReady()
+    })
+  }
+
   let awaiting = false
   const standIn = [pelvis, shadow, sleeve, upper, lower, wrist, ...legs.flatMap(({ thigh, calf, foot, contactShadow }) => [thigh, calf, foot, contactShadow])]
 
   function refreshAppearance() {
     const gokuOn = gokuActive && !!gokuPlayer
+    const harryOn = harryActive && !!harryPlayer
+    const presetOn = gokuOn || harryOn
     if (tun) {
-      const showTun = !gokuOn && !tallLook
+      const showTun = !presetOn && !tallLook
       tun.body.setEnabled(showTun)
       tun.skin?.root.setEnabled(showTun)
       for (const { leg } of tun.legs) leg.setEnabled(showTun)
     }
     // The authored shoulder and bone lengths only fit the authored body.
-    if (gokuOn) {
+    if (presetOn) {
       arm.position.set(0.22, 0.41, 0)
       upperLength = 0.264
       lowerLength = 0.255
@@ -599,12 +648,12 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       racket.parent = wrist
     }
     for (const mesh of hidden) {
-      mesh.isVisible = gokuOn
+      mesh.isVisible = presetOn
         ? mesh.isDescendantOf(racket)
         : mesh.isDescendantOf(racket) || (!tun && !cosmetics)
     }
     for (const mesh of exposed) {
-      if (gokuOn) {
+      if (presetOn) {
         mesh.isVisible = mesh.isDescendantOf(racket)
         continue
       }
@@ -612,7 +661,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       if (tallLook) mesh.isVisible = true
     }
     // The outfit brings its own neck, arms, hands and lower legs.
-    if (gokuOn) {
+    if (presetOn) {
       for (const mesh of ownLimbs) {
         if (!mesh.isDescendantOf(racket)) mesh.isVisible = false
       }
@@ -625,8 +674,9 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (!blockFox || appearance === next) return
     appearance = next
     const wantsGoku = next?.character === 'goku'
-    const switched = gokuActive !== wantsGoku
-    if (switched) {
+    const wantsHarry = next?.character === 'harry'
+    const gokuSwitched = gokuActive !== wantsGoku
+    if (gokuSwitched) {
       gokuActive = wantsGoku
       if (!wantsGoku) {
         gokuFormWanted = 'base'
@@ -646,6 +696,25 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
         }
       }
     } else if (wantsGoku) ensureGoku()
+    const harrySwitched = harryActive !== wantsHarry
+    if (harrySwitched) {
+      harryActive = wantsHarry
+      if (!wantsHarry) harryFinishWanted = 'bright'
+      else {
+        harryFinishWanted = next?.harryFinish ?? 'bright'
+        ensureHarry()
+      }
+      if (harryPlayer && harryKit) {
+        harryKit.setHarryPlayerFinish(harryPlayer, harryFinishWanted)
+        harryKit.setHarryPlayerReduced(harryPlayer, harryReducedWanted)
+        harryKit.setHarryPlayerActive(harryPlayer, wantsHarry)
+        if (!wantsHarry) harryKit.cancelHarryPlayerActions(harryPlayer)
+      }
+    } else if (wantsHarry) {
+      if (next?.harryFinish && next.harryFinish !== harryFinishWanted) setHarryFinish(next.harryFinish)
+      ensureHarry()
+    }
+    const switched = gokuSwitched || harrySwitched
     if (switched && awaiting) {
       cosmetics?.dispose()
       cosmetics = undefined
@@ -653,7 +722,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     } else if (!awaiting) dress(next)
     refreshAppearance()
     if (wantsGoku && gokuPlayer) pose(-1000)
-    if (switched && !wantsGoku) flushGokuReady()
+    if (gokuSwitched && !wantsGoku) flushGokuReady()
+    if (harrySwitched && !wantsHarry) flushHarryReady()
   }
 
   /** While its own model is on the way nobody stands here: the procedural figure is another character, and must not flash by first. */
@@ -667,7 +737,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   function dress(next?: Appearance) {
     const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
     cosmetics?.dispose()
-    cosmetics = gokuActive ? undefined
+    cosmetics = gokuActive || harryActive ? undefined
       : !next || next.original ? undefined
         : tun?.skin ? next.costume && costumeKit ? costumeKit.wearInCity(scene, geometry, next, next.costume, tun) : buildFittedAppearance(scene, geometry, next, tun)
           : buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, upper, lower, offSleeve, offElbow, offForearm, wrist, legs })
@@ -753,6 +823,57 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (!gokuActive || gokuPlayer || scene.isDisposed) { callback(); return }
     ensureGoku()
     gokuReadyCallbacks.push(callback)
+  }
+
+  function stepHarry(court: boolean, now: number) {
+    if (!harryActive || !harryPlayer || !harryKit) return
+    harryKit.syncHarryPlayer(harryPlayer)
+    if (harryPlayer.suppressed !== harrySuppressedWanted) harryKit.setHarryPlayerSuppressed(harryPlayer, harrySuppressedWanted)
+    stepHarryPlayer(harryPlayer, pelvis.position, shoulders.rotation, wrist.position, wrist.rotationQuaternion,
+      legs[0].foot.position, legs[1].foot.position, legs[0].foot.rotation.y, legs[1].foot.rotation.y,
+      court ? false : walkMoving, court ? 0 : walkStride, court ? '' : walkAction, carries, court, now, 0.15)
+  }
+
+  function setHarryFinish(finish: HarryFinish) {
+    harryFinishWanted = finish
+    if (harryPlayer && harryKit) harryKit.setHarryPlayerFinish(harryPlayer, finish)
+  }
+
+  function setHarryReduced(reduced: boolean) {
+    harryReducedWanted = reduced
+    if (harryPlayer && harryKit) harryKit.setHarryPlayerReduced(harryPlayer, reduced)
+  }
+
+  function setHarrySuppressed(suppressed: boolean) {
+    harrySuppressedWanted = suppressed
+    if (harryPlayer && harryKit) harryKit.setHarryPlayerSuppressed(harryPlayer, suppressed)
+  }
+
+  function harryAction(action: HarryAction, now: number) {
+    if (!harryActive || !harryPlayer || !harryKit) return false
+    return harryKit.startHarryPlayerAction(harryPlayer, action, now)
+  }
+
+  function harryAiming() {
+    return !!harryPlayer && !!harryKit && harryKit.harryPlayerAiming(harryPlayer)
+  }
+
+  function harryBusy() {
+    return !!harryPlayer && !!harryKit && harryKit.harryPlayerBusy(harryPlayer)
+  }
+
+  function harryFlash() {
+    return !!harryPlayer && !!harryKit && harryKit.harryPlayerFlash(harryPlayer)
+  }
+
+  function cancelHarryActions() {
+    if (harryPlayer && harryKit) harryKit.cancelHarryPlayerActions(harryPlayer)
+  }
+
+  function whenHarryReady(callback: () => void) {
+    if (!harryActive || harryPlayer || scene.isDisposed) { callback(); return }
+    ensureHarry()
+    harryReadyCallbacks.push(callback)
   }
 
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
@@ -865,5 +986,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   return { pose, walk, swing: (progress: number) => { swingAt = progress }, carry: (on: boolean) => { carries = on }, lobbyExpression, setExpression, setAppearance, awaitModel, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket,
-    setGokuForm, setGokuReduced, startGokuTransform, startGokuKamehameha, cancelGokuKamehameha, gokuCasting, gokuAnimating, tickGoku, whenGokuReady, gokuState, goku: () => gokuPlayer }
+    setGokuForm, setGokuReduced, startGokuTransform, startGokuKamehameha, cancelGokuKamehameha, gokuCasting, gokuAnimating, tickGoku, whenGokuReady, gokuState, goku: () => gokuPlayer,
+    setHarryFinish, setHarryReduced, setHarrySuppressed, harryAction, harryAiming, harryBusy, harryFlash, cancelHarryActions, whenHarryReady, harry: () => harryPlayer }
 }

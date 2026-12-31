@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/export-goku.mjs",
-    "prebuild": "node scripts/export-goku.mjs",
-    "pretest": "node scripts/export-goku.mjs",
+    "predev": "node scripts/export-goku.mjs && node scripts/export-harry.mjs",
+    "prebuild": "node scripts/export-goku.mjs && node scripts/export-harry.mjs",
+    "pretest": "node scripts/export-goku.mjs && node scripts/export-harry.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:fishing": "tsc --noEmit && vite build --config vite.fishing.ts",

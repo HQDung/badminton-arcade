@@ -8,6 +8,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import type { Appearance } from './characterAppearance'
+import type { HarryAction } from './harryActions'
+import type { HarryFinish } from './harryModel'
 import { renderCharacterPreview } from './characterPreview.hot'
 import { makeGeometry } from './geometry'
 import { loadTun } from './tunModel'
@@ -46,22 +48,28 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearanc
     const athlete = makeAthlete(scene, makeGeometry(scene), root, true)
     root.position.z = -athlete.baseZ
     athlete.racket.setEnabled(false)
-    let selectionIsGoku = look.character === 'goku'
+    let selection = look.character
     let tunRequested = false
     // Without the model the procedural figure also covers the original look.
     function requestTun() {
       if (tunRequested) return
       tunRequested = true
       void loadTun(scene, athlete, () => athlete.walk(0, false), () => {
-        if (!selectionIsGoku && !scene.isDisposed) onShown()
+        if (!selection && !scene.isDisposed) onShown()
       }).catch(() => {})
     }
-    if (!selectionIsGoku) requestTun()
+    function watchSelected() {
+      if (selection === 'goku') athlete.whenGokuReady(() => {
+        if (selection === 'goku' && !scene.isDisposed) onShown()
+      })
+      else if (selection === 'harry') athlete.whenHarryReady(() => {
+        if (selection === 'harry' && !scene.isDisposed) onShown()
+      })
+    }
+    if (!selection) requestTun()
     athlete.setAppearance(look)
     athlete.walk(0, false)
-    if (selectionIsGoku) athlete.whenGokuReady(() => {
-      if (selectionIsGoku && !scene.isDisposed) onShown()
-    })
+    watchSelected()
     let reduced = false
     const resize = new ResizeObserver(() => engine.resize())
     resize.observe(canvas)
@@ -69,21 +77,25 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearanc
 
     return {
       appearance(value: Appearance) {
-        const wasGoku = selectionIsGoku
-        selectionIsGoku = value.character === 'goku'
+        const previous = selection
+        selection = value.character
         athlete.setAppearance(value)
         athlete.walk(0, false)
-        if (selectionIsGoku) athlete.whenGokuReady(() => {
-          if (selectionIsGoku && !scene.isDisposed) onShown()
-        })
-        else {
+        watchSelected()
+        if (!selection) {
           requestTun()
-          if (wasGoku && !scene.isDisposed) onShown()
+          if (previous && !scene.isDisposed) onShown()
         }
       },
       gokuForm(form: 'base' | 'gold') { athlete.setGokuForm(form) },
       kamehameha() { athlete.startGokuKamehameha(performance.now()) },
-      reduceMotion(value: boolean) { reduced = value; athlete.setGokuReduced(value) },
+      harryFinish(finish: HarryFinish) { athlete.setHarryFinish(finish) },
+      harryAction(action: HarryAction) { return athlete.harryAction(action, performance.now()) },
+      reduceMotion(value: boolean) {
+        reduced = value
+        athlete.setGokuReduced(value)
+        athlete.setHarryReduced(value)
+      },
       angle(value: number) { yaw = value; frame() },
       zoom(value: number) { radius = value; frame() },
       dispose() {

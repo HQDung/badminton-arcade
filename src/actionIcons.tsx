@@ -10,10 +10,32 @@ export type ActionKind =
   | 'tent'
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
   | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door' | 'throw' | 'friends' | 'hand' | 'can' | 'sun' | 'stake' | 'leaf' | 'dice'
+  | 'aim' | 'fire' | 'reload' | 'special'
 
 const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 const art: Record<ActionKind, ReactNode> = {
+  aim: <>
+    <circle cx="24" cy="24" r="13" {...ink} stroke="#fff" strokeWidth="3.200" />
+    <circle cx="24" cy="24" r="3.600" fill="#ffd45c" />
+    <path d="M24 5v8M24 35v8M5 24h8M35 24h8" {...ink} stroke="#fff" strokeWidth="3.200" />
+  </>,
+  fire: <>
+    <path d="M24 24L7 12q8 10 3 18t14-6Z" fill="#ffd45c" />
+    <path d="M24 24l16-15q-6 11 1 17t-17-2Z" fill="#ff8a4c" />
+    <path d="M24 24L9 32q11-2 15 8t0-16Z" fill="#fff4dc" />
+    <circle cx="24" cy="24" r="4.400" fill="#fff" />
+  </>,
+  reload: <>
+    <path d="M12 24a12 12 0 0 1 19-9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
+    <path d="M36 24a12 12 0 0 1-19 9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
+    <path d="M30 8l4 6.600-8 1.400M18 40l-4-6.600 8-1.400" {...ink} stroke="#ffd45c" strokeWidth="3.400" />
+  </>,
+  special: <>
+    <path d="M10 14l4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#ffd45c" transform="translate(8 0)" />
+    <path d="M34 8l2.800 5.600L42 16l-5.200 2.400L34 24l-2.800-5.600L26 16l5.200-2.400Z" fill="#fff4dc" />
+    <path d="M31 31l2.400 4.800L38 38l-4.600 2.200L31 45l-2.400-4.800L24 38l4.600-2.200Z" fill="#ff8a4c" />
+  </>,
   friends: <><path d="M24 11Q15 5 5 8v31q10-2 19 4 9-6 19-4V8q-10-3-19 3Z" fill="#fff4dc" /><path d="M24 11v31" {...ink} stroke="#d9b98a" strokeWidth="2.400" /><path d="M14 30q-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2q0 4-7 9Z" fill="#ff6b8a" /><path d="M29 18l9-1M29 25l9-1M29 32l6-1" {...ink} stroke="#8fc07a" strokeWidth="3" /></>,
   hand: <><path d="M14 27V13a3 3 0 0 1 6 0v9-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-7a3 3 0 0 1 6 0v14q0 15-13 15-9 0-13-8l-6-11q-1-4 3-4 2 0 5 5Z" fill="#ffd9b8" /><path d="M20 22v6M26 22v6M32 23v5" {...ink} stroke="#e0a884" strokeWidth="1.800" /></>,
   can: <><path d="M12 19q0-13 12-13t13 12" {...ink} stroke="#e0584d" strokeWidth="3.600" /><path d="M31 27L43 15" {...ink} stroke="#2f7a72" strokeWidth="5" /><path d="M10 19h22l3 23H7Z" fill="#3f9a90" /><path d="M10 25h23" {...ink} stroke="#7fd0c6" strokeWidth="2.600" /><path d="M39 11l8 7" {...ink} stroke="#ffd45c" strokeWidth="5" /></>,

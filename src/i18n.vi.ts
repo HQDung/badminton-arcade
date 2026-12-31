@@ -413,6 +413,13 @@ export const vi: Copy = {
     kamehameha: 'Kamehameha', casting: 'Đang phát Kamehameha…',
   },
 
+  harry: {
+    title: 'Harry Potter', finish: 'Lớp sơn súng',
+    finishes: { bright: 'Bạc sáng', muted: 'Bạc mờ' },
+    actionsAria: 'Hành động',
+    actions: { aim: 'Ngắm', fire: 'Bắn', reload: 'Nạp đạn', special: 'Đặc biệt' },
+  },
+
   parkOnline: {
     title: 'Công viên', play: 'Chơi cầu lông', dismiss: 'Bỏ qua lời mời',
     inviteRace: 'Mời đua xe', raceInvitation: 'Lời mời đua xe', playRace: 'Vào phòng đua',
@@ -466,7 +473,7 @@ export const vi: Copy = {
     dressColor: 'Màu váy', dressNote: 'Váy sẽ tạm che áo và quần đã chọn.',
     eyewear: 'Kính', headwear: 'Đồ đội đầu', hairAccessories: 'Phụ kiện tóc', carry: 'Mang theo', backpack: 'Ba lô',
     costume: 'Bộ đồ diễn', noCostume: 'Không mặc',
-    samples: 'Nhân vật', sampleClub: 'Nhân vật câu lạc bộ', sampleGoku: 'Goku', sampleBack: 'Dùng nhân vật câu lạc bộ', gokuForm: 'Dạng',
+    samples: 'Nhân vật', sampleClub: 'Nhân vật câu lạc bộ', sampleGoku: 'Goku', sampleHarry: 'Harry Potter', sampleBack: 'Dùng nhân vật câu lạc bộ', gokuForm: 'Dạng',
     randomize: 'Ngẫu nhiên', reset: 'Đặt lại', cancel: 'Hủy', save: 'Lưu ngoại hình',
   },
 

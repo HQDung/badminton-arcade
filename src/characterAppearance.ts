@@ -116,12 +116,17 @@ type Swatch = typeof palettes[keyof typeof palettes][number][1]
 export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimColor' | 'bottomColor' | 'shoeColor' | 'dressColor' | 'dressTrimColor'
 export type ToggleField = 'freckles' | 'moustache' | 'beard' | 'backpack'
 
+export type HarryFinish = 'bright' | 'muted'
+export const harryFinishes: readonly HarryFinish[] = ['bright', 'muted']
+
 export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender; build: Build } &
   Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean> & {
     /** Clothes of a circus act, worn over the chosen ones. */
     costume?: ActId
     /** A Character Studio sample standing in front of the club look underneath. */
-    character?: 'goku'
+    character?: 'goku' | 'harry'
+    /** Pistol finish for the Harry sample; bright silver/black by default. */
+    harryFinish?: HarryFinish
   }>
 
 export const colorPalettes = {
@@ -175,10 +180,12 @@ export function normalizeAppearance(value: unknown): Appearance {
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1 || !('original' in value)) return defaults
 
   const record = value as Record<string, unknown>
-  const character = record.character === 'goku' ? 'goku' as const : undefined
+  const character = record.character === 'goku' || record.character === 'harry' ? record.character : undefined
+  const harryFinish: HarryFinish | undefined = character === 'harry'
+    ? (record.harryFinish === 'muted' ? 'muted' : 'bright') : undefined
   // The club player keeps its own clothes and may still be tall.
   if (record.original !== false) {
-    if (character) return { ...defaults, ...(record.build === 'tall' ? { build: 'tall' as const } : {}), character }
+    if (character) return { ...defaults, ...(record.build === 'tall' ? { build: 'tall' as const } : {}), character, ...(harryFinish ? { harryFinish } : {}) }
     return record.original === true && record.build === 'tall' ? { ...defaults, build: 'tall' } : defaults
   }
   // Older looks could use the skirt without a gender field.
@@ -203,7 +210,7 @@ export function normalizeAppearance(value: unknown): Appearance {
   for (const field of detailFields) clean[field] = record[field] === true
   const costume = actIds.find((id) => id === record.costume)
   const result: Appearance = costume ? { ...clean, costume } : clean
-  return character ? { ...result, character } : result
+  return character ? { ...result, character, ...(harryFinish ? { harryFinish } : {}) } : result
 }
 
 export function readAppearance(raw: string | null): Appearance {

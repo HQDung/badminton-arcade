@@ -361,12 +361,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     layMap()
   }
-  /** Over there the racket is in the hand, unless the hands carry somebody. */
-  function holdRacket(goku = athlete.goku()?.active === true) {
-    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !goku
+  /** Over there the racket is in the hand, unless the hands carry somebody or a Studio sample stands here. */
+  function holdRacket(preset = athlete.goku()?.active === true || athlete.harry()?.active === true) {
+    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !preset
     athlete.carry(overThere && carries)
     if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
-    backMount.setEnabled(!inHand && !goku)
+    backMount.setEnabled(!inHand && !preset)
     if (!inHand || racketAsked) return
     racketAsked = true
     void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
@@ -514,6 +514,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
   }
   let open = false
+  let onRide = false
   let lite = false
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
@@ -1495,6 +1496,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const direct = (keyboard || stick) && !house.down() && !casting
     if (direct) streetTurn = 0
     const riding = rideAlong()
+    onRide = riding
+    athlete.setHarrySuppressed(riding || raceActive || overThere)
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
@@ -1645,7 +1648,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (onDeckNow && !reduceShipMotion) dirty = true
     }
     localMoving = walking
-    if (athlete.goku()?.active) {
+    if (athlete.goku()?.active || athlete.harry()?.active) {
       holdRacket()
       walkPose(distance, walking)
       dirty = true
@@ -1743,7 +1746,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     localGoku = appearance.character === 'goku'
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
-    holdRacket()
+    holdRacket(appearance.character === 'goku' || appearance.character === 'harry')
     showWalker()
     dirty = true
   }
@@ -1939,6 +1942,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     cancelGokuKamehameha: () => athlete.cancelGokuKamehameha(),
     goku: () => athlete.goku(),
     gokuState: () => athlete.gokuState(),
+    harryState: () => ({
+      available: athlete.harry()?.active === true && !raceActive && !onRide && !overThere,
+      aiming: athlete.harryAiming(),
+      busy: athlete.harryBusy(),
+      flash: athlete.harryFlash(),
+    }),
+    harryAction(action: import('./harryActions').HarryAction, now: number) {
+      if (!athlete.harry()?.active || raceActive || onRide || overThere) return false
+      const started = athlete.harryAction(action, now)
+      if (started) dirty = true
+      return started
+    },
+    setHarrySuppressed: (on: boolean) => athlete.setHarrySuppressed(on),
+    setHarryFinish: (finish: import('./characterAppearance').HarryFinish) => athlete.setHarryFinish(finish),
+    setHarryReduced: (reduced: boolean) => athlete.setHarryReduced(reduced),
+    cancelHarryActions: () => athlete.cancelHarryActions(),
     setConcertShowMode(mode: 'show' | 'idle') {
       concertShowMode = mode
       walkway?.setConcertShowMode(mode)

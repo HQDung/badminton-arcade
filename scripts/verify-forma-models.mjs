@@ -1,4 +1,5 @@
 import { verifyGoku } from './verify-goku.mjs'
+import { verifyHarry } from './verify-harry.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -203,6 +204,7 @@ async function inspectConcertCrowd() {
 
 try {
   await verifyGoku(assets)
+  await verifyHarry(assets)
   await inspectConcertCrowd()
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))

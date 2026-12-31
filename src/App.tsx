@@ -49,6 +49,7 @@ import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, legacyGokuCharacterKey, migrateLegacyGoku, wearsClubShirt, type Appearance } from './characterAppearance'
 import { gokuHudActions } from './gokuHud'
+import { harryHudActions, type HarryLiveState } from './harryHud'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
@@ -386,6 +387,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [gokuForm, setGokuForm] = useState<'base' | 'gold' | 'transforming'>('base')
   const [gokuCasting, setGokuCasting] = useState(false)
   const [gokuAvailable, setGokuAvailable] = useState(false)
+  const harrySelected = appearance.character === 'harry'
+  const [harryLive, setHarryLive] = useState<HarryLiveState>({ available: false, aiming: false, busy: false })
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
   const [gameMenuOpen, setGameMenuOpen] = useState(false)
@@ -666,6 +669,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const gokuHud = gokuHudActions({ selected: gokuSelected, form: gokuForm, casting: gokuCasting, available: gokuAvailable })
   const gokuHudVisible = !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
+  const harryHud = harryHudActions({ selected: harrySelected, available: harryLive.available, aiming: harryLive.aiming, busy: harryLive.busy })
+  const harryHudVisible = !raceRunning && !studioOpen && chrome.overlay === null && walking && chrome.lobby && !overThere
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
@@ -739,6 +744,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onGokuForm: setGokuForm,
         onGokuCast: setGokuCasting,
         onGokuAvailable: setGokuAvailable,
+        onHarryState: setHarryLive,
         onPaused: () => {
           courtGesture.current = null
           joystickPointer.current = null
@@ -2712,6 +2718,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setGokuCasting(false)
       setGokuAvailable(false)
     }
+    if (next.character !== 'harry') setHarryLive({ available: false, aiming: false, busy: false })
     if (name) {
       saveSetting(playerNameKey, name)
       window.dispatchEvent(new Event(playerNameChanged))
@@ -2960,6 +2967,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onClick={() => controller.current?.kamehamehaGoku()}>
                 {gokuCasting ? text.goku.casting : text.goku.kamehameha}
               </button>
+            </div>
+          )}
+          {harryHudVisible && harryHud.visible && (
+            <div className="harry-actions" role="group" aria-label={text.harry.actionsAria}>
+              {(['aim', 'fire', 'reload', 'special'] as const).map((action) => (
+                <button key={action} type="button" className="harry-action-btn"
+                  aria-label={text.harry.actions[action]} title={text.harry.actions[action]}
+                  aria-pressed={action === 'aim' ? harryHud.aimPressed : undefined}
+                  disabled={action === 'aim' ? harryHud.aimDisabled : action === 'fire' ? harryHud.fireDisabled
+                    : action === 'reload' ? harryHud.reloadDisabled : harryHud.specialDisabled}
+                  onClick={() => controller.current?.harryAction(action)}>
+                  <ActionIcon kind={action} />
+                </button>
+              ))}
             </div>
           )}
           {walking && chrome.wallet && !raceRunning && !overThere && (
