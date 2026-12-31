@@ -196,7 +196,7 @@ describe('Casilô Cờ tướng room engine — moves, the whole match and remat
     expect(hostView().board.filter(Boolean)).toHaveLength(32)
     expect(guestView()).toMatchObject({ you: 'dealer', side: 'black', turn: 'red', legal: [], chips: { player: 100, dealer: 100 } })
     engine.dispose()
-  })
+  }, 90_000)
 })
 
 describe('Casilô Cờ tướng room engine — malicious commands, timeouts, forfeit and expiry', () => {

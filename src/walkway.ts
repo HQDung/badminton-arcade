@@ -1564,8 +1564,10 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const shadowsOn = fxState.shadows && enabled
     if (sunsetKey.shadowEnabled !== shadowsOn) {
       sunsetKey.shadowEnabled = shadowsOn
-      // Materials keep the shadow sampler until their light defines are rebuilt (GL sampler mismatch otherwise).
-      scene.markAllMaterialsAsDirty(Constants.MATERIAL_LightDirtyFlag)
+      // The light itself has every mesh it falls on rebuild its light defines, so that none keeps the shadow sampler.
+      // Never markAllMaterialsAsDirty here: it goes through all meshes once for every material, and the game stood
+      // still for that just when a weak phone was struggling.
+      scene.resetCachedMaterial()
     }
     syncOceanMirror()
     const showTown = enabled
