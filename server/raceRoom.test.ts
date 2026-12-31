@@ -4,6 +4,8 @@ import { RaceRoomEngine } from './raceRoom.ts'
 import type { PvpSocket } from './roomCore.ts'
 import type { ParkStore } from './park/relationships.ts'
 import type { RaceRoomEvent } from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
+import { inTrickZone, trickZones } from '../src/games/wheelchair-race/gameplay/raceRules.ts'
+import { grandPrixPath, trackLength } from '../src/games/wheelchair-race/track/grandPrix.ts'
 
 const tokenFor = (n: number) => n.toString(16).padStart(64, '0')
 
@@ -60,6 +62,68 @@ describe('RaceRoomEngine', () => {
     vi.useRealTimers()
   })
 
+  it('publishes held steering charge and released drift boost to both seats', async () => {
+    vi.useFakeTimers()
+    const engine = new RaceRoomEngine(createMockStore())
+    const host = createSocket(), guest = createSocket()
+    try {
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_create', token: tokenFor(1) }))
+      await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_join', token: tokenFor(2), code: host.joined()!.code }))
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await vi.advanceTimersByTimeAsync(8000)
+      const seat = host.joined()!.seat
+      const initial = host.lastState()!
+      const car = initial.cars.find(c => c.id === seat)!
+      expect(car.speed).toBeGreaterThan(6)
+      const steer = car.lat > 0 ? -0.6 : 0.6
+      let seq = 0
+      for (let i = 0; i < 22; i++) {
+        if (i % 4 === 0) await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: initial.round, seq: ++seq, steer }))
+        await vi.advanceTimersByTimeAsync(50)
+        if ((host.lastState()!.cars.find(c => c.id === seat)!.carveLevel ?? 0) > 0) break
+      }
+      const charged = host.lastState()!.cars.find(c => c.id === seat)!
+      expect(charged.carveLevel).toBeGreaterThan(0)
+      expect(charged.carveSign).toBe(Math.sign(steer))
+      expect(guest.lastState()!.cars.find(c => c.id === seat)!.carveLevel).toBe(charged.carveLevel)
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: initial.round, seq: ++seq, steer: 0 }))
+      await vi.advanceTimersByTimeAsync(50)
+      const released = host.lastState()!.cars.find(c => c.id === seat)!
+      expect(released.carveLevel).toBe(0)
+      expect(released.driftReleaseLevel).toBe(charged.carveLevel)
+      expect(released.driftReleaseTick).toBe(host.lastState()!.tick)
+      expect(released.boost).toBe(true)
+      expect(guest.lastState()!.cars.find(c => c.id === seat)!.driftReleaseTick).toBe(released.driftReleaseTick)
+    } finally { engine.dispose() }
+  })
+
+  it('accepts tricks only from the racing seat in the current round', async () => {
+    vi.useFakeTimers()
+    const engine = new RaceRoomEngine(createMockStore())
+    const host = createSocket(), guest = createSocket()
+    try {
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_create', token: tokenFor(1) }))
+      await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_join', token: tokenFor(2), code: host.joined()!.code }))
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await engine.handleRawMessage(guest.socket, JSON.stringify({ type: 'race_ready', ready: true }))
+      await vi.advanceTimersByTimeAsync(3000)
+      const seat = host.joined()!.seat, length = trackLength(grandPrixPath), zones = trickZones(grandPrixPath)
+      for (let i = 0; i < 800 && inTrickZone((host.lastState()!.cars.find(c => c.id === seat)!.total + length) % length, zones, length) < 0; i++) {
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      const before = host.lastState()!
+      expect(inTrickZone(before.cars.find(c => c.id === seat)!.total % length, zones, length)).toBeGreaterThanOrEqual(0)
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_trick', round: before.round + 1 }))
+      await vi.advanceTimersByTimeAsync(50)
+      expect(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBe(0)
+      await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_trick', round: before.round }))
+      await vi.advanceTimersByTimeAsync(50)
+      expect(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBeGreaterThan(host.lastState()!.tick * 50)
+      expect(guest.lastState()!.cars.find(c => c.id === seat)!.trickUntil).toBe(host.lastState()!.cars.find(c => c.id === seat)!.trickUntil)
+    } finally { engine.dispose() }
+  })
+
   it('runs a 2-player race with AI fill, seat-bound input, disconnect fallback, reconnect and rematch', async () => {
     vi.useFakeTimers()
     const engine = new RaceRoomEngine(createMockStore())
@@ -95,6 +159,8 @@ describe('RaceRoomEngine', () => {
       expect.objectContaining({ id: guest.joined()!.seat, name: 'An' }),
     ])
     expect(running.cars.filter(c => !c.bot)).toHaveLength(2)
+    expect(running.cars.every(c => c.coinMask === 0 && c.coinsCollected === 0 && c.xuCount === 0)).toBe(true)
+    expect(guest.lastState()?.cars).toEqual(running.cars)
 
     await engine.handleRawMessage(host.socket, JSON.stringify({ type: 'race_input', round: running.round, seq: 1, steer: 0.5 }))
     await vi.advanceTimersByTimeAsync(100)

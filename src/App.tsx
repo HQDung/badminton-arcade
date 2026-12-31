@@ -2152,6 +2152,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     onlineRace.current = round
     game.unlockAudio()
     game.clearLobbyKeys()
+    game.setRaceCoinListener(earnXu)
     resetRaceStick()
     setRaceRunning(true)
     void game.startWheelchairRace({ online: round })
@@ -2673,8 +2674,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function goToCourtGate() {
     if (courtMenu.step !== 'closed') closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
+    if (trip) cancelTravel()
     const game = controller.current
     if (!game) return
+    if (inHall) {
+      setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
+      return
+    }
     const travel: Travel = { id: 'quick', label: text.lobby.courtPlace, target: singlesGate }
     const generation = ++travelGeneration.current
     setTrip(travel)
@@ -2864,7 +2870,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  function goToPlace(place: CityStop | 'gate', friend?: FriendId) {
+  function openPlayGameAt(place: CityStop | 'gate', closingMenu = false) {
+    const busy = studioOpenRef.current || casiloOpenRef.current ||
+      (closingMenu ? chromeRef.current.overlay !== null && chromeRef.current.overlay !== 'menu'
+        : !canCompleteLobbyWalk(chromeRef.current, false))
+    if (busy) return
+    if (place === 'race') openRaceEntry()
+    else if (place === 'pho') openPhoLevels()
+    else if (place === 'boxing') openBoxing()
+    else if (place === 'rap-xiec') openCircus()
+    else if (place === 'flappy-bird') { openFishingNow(); setFlightOpen(true) }
+    else if (place === 'gate') controller.current?.enterHouse(currentLevel(doorRef.current))
+    else if (place === 'safari' && closingMenu) setSafariDeskRequest((n) => n + 1)
+  }
+
+  function goToPlace(place: CityStop | 'gate', friend?: FriendId, openOnArrive = false) {
     if (casiloCardLockedRef.current) return
     const game = controller.current
     if (!game) return
@@ -2872,9 +2892,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     leaveHouseRoom()
     if (trip) cancelTravel()
     if (place === 'nghia-trang' && cityStop === place && !friend) return
-    if (place === 'pho' && cityStop === place) {
-      openPhoLevels()
-      return
+    if (place === 'tuan-tour' && cityStop === place && !friend) return
+    if (openOnArrive && !friend) {
+      const alreadyThere =
+        (place === 'race' && atWheelchairRace) ||
+        (place === 'pho' && cityStop === 'pho') ||
+        (place === 'boxing' && cityStop === 'boxing') ||
+        (place === 'rap-xiec' && cityStop === 'rap-xiec') ||
+        (place === 'flappy-bird' && cityStop === 'flappy-bird') ||
+        (place === 'gate' && doorSpot === 'gate') ||
+        (place === 'safari' && cityStop === 'safari')
+      if (alreadyThere) {
+        openPlayGameAt(place, true)
+        return
+      }
     }
     // A friend is run to right up to where it is.
     const target = friend ? friendSpot(friend) : place === 'gate' ? gateArrival : cityArrival(place)
@@ -2884,9 +2915,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     game.walkToStop(target.x, target.z, (arrived) => {
       if (generation !== travelGeneration.current) return
       setTrip((current) => current === travel ? null : current)
-      if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
-      if (place === 'race') openRaceEntry()
-      else if (place === 'pho') openPhoLevels()
+      if (!arrived || !openOnArrive || friend) return
+      if (!canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
+      openPlayGameAt(place, false)
+    })
+  }
+
+  function goToFishingAndOpen() {
+    if (trip) cancelTravel()
+    if (atFishingSpot) {
+      const busy = studioOpenRef.current || casiloOpenRef.current ||
+        (chromeRef.current.overlay !== null && chromeRef.current.overlay !== 'menu')
+      if (!busy) openFishingNow()
+      return
+    }
+    walkToFishingSpot((arrived) => {
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) {
+        openFishing()
+      }
     })
   }
 
@@ -3316,6 +3362,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
   const [safariPill, setSafariPill] = useState(false)
+  const [safariDeskRequest, setSafariDeskRequest] = useState(0)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // Keep park presence mounted during matches after the first walk.
@@ -3701,7 +3748,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} openDeskRequest={safariDeskRequest} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -3976,12 +4023,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 player: () => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 },
                 quest: cityQuest,
                 onGo: (place) => { closeMenuSheet(); goToPlace(place) },
+                onGoGame: (place) => { closeMenuSheet(); goToPlace(place, undefined, true) },
                 onCourt: goToCourtGate,
                 onShip: goToShipCourt,
                 onFish: () => {
                   closeMenuSheet()
                   if (trip) cancelTravel()
                   walkToFishingSpot(() => {})
+                },
+                onFishGame: () => {
+                  closeMenuSheet()
+                  goToFishingAndOpen()
                 },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 onCasilo: openCasilo,

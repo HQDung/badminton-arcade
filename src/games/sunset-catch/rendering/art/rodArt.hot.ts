@@ -13,7 +13,6 @@ export const rodLayout = [
   { size: 143, head: 56, tipX: 1.52, tipZ: .64, originY: 46, gripX: 207, seated: false, tilt: .27 }, // Claw
   { size: 128, head: 46, tipX: 1.625, tipZ: .71875, originY: 51, gripX: 215, seated: false, tilt: 0 }, // Pirate Cannon v4.1
   { size: 128, head: 48, tipX: 1.5, tipZ: .6875, originY: 52, gripX: 253, seated: true, tilt: 0 }, // Seagull Squadron
-  { size: 128, head: 46, tipX: -0.75, tipZ: 0.44, originY: 52, gripX: 232, seated: false, tilt: 0 }, // Hover Carpet
 ] as const
 const lines = ['#ffd47e', '#8a91a5', '', '#ff5699', '', '#675374', '#536681', '']
 const dash = [3, 4]
@@ -275,341 +274,6 @@ function glow(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, x: number
   ctx.drawImage(atlas, 128, effectY, 128, 128, x - w / 2, y - h / 2, w, h)
 }
 
-function drawCarpetStars(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, time: number, reduced: boolean, burst = false) {
-  if (reduced) return
-  const count = burst ? 7 : 3
-  for (let i = 0; i < count; i++) {
-    if (burst) {
-      const a = i / count * Math.PI * 2 + time * 2.4
-      const r = (18 + (i % 2) * 8 + Math.sin(time * 8 + i) * 3) * s
-      glint(ctx, i % 2 === 0 ? '#ffe48b' : '#fff7cf', cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.72, (2.2 + (i % 2) * 0.8) * s, (2.2 + (i % 2) * 0.8) * s)
-    } else {
-      const phase = (time * 1.4 + i * 0.37) % 1
-      const sx = cx + (i - 1) * 26 * s - phase * 10 * s
-      const sy = cy + 6 * s + Math.sin(time * 2.6 + i * 2.1) * 8 * s
-      ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.88
-      glint(ctx, i === 1 ? '#fff7cf' : '#ffe08a', sx, sy, 2.2 * s, 2.2 * s)
-    }
-  }
-  ctx.globalAlpha = 1
-}
-
-function drawHoldRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, holdMs: number) {
-  const left = Math.max(0, 1 - holdMs / 1000)
-  const steps = Math.ceil(left * 4)
-  ctx.fillStyle = '#ffe08a'
-  for (let i = 0; i < steps; i++) {
-    const a = -Math.PI * 0.5 + i * Math.PI * 0.5
-    const x = cx + Math.cos(a) * 12 * s
-    const y = cy + Math.sin(a) * 5.4 * s
-    mark(ctx, x - 1.6 * s, y - 1.4 * s, 3.2 * s, 2.8 * s)
-  }
-  ctx.strokeStyle = '#fff6c8'
-  ctx.lineWidth = 1.6 * s
-  ctx.beginPath()
-  ctx.ellipse(cx, cy, 15 * s, 7 * s, 0, 0, Math.PI * 2)
-  ctx.stroke()
-}
-
-export const carpetCellIcon = 39
-export const carpetCellFlat = 40
-export const carpetCellScoop = 41
-export const carpetCellRoll = 42
-export const carpetCellTassel = 43
-export const carpetMissGagMs = 550
-export const carpetDiveTransitionMs = 300
-export const carpetHoverScale = 0.9
-
-const carpetWaveStrips = 16
-const carpetWaveFreq = Math.PI * 2.2
-const carpetWaveSpeed = 3.6
-// Shared bottom-left tassel knot in cell 40's 4-unit space (1 unit = 32px in 128px cell).
-const carpetKnotUnitX = -1.42
-const carpetKnotUnitY = 0.44
-const carpetKnotNormT = (carpetKnotUnitX + 2) / 4
-
-export function carpetHoverBobY(time: number, scale: number, reduced = false) {
-  return reduced ? 0 : Math.sin(time * 2.0) * 3.0 * scale
-}
-
-// Shared wring-shake & hop motion reused by BOTH the miss roll (rodBody) and the catch roll wrap.
-export function carpetRollShake(k: number, reduced = false) {
-  return reduced ? 0 : Math.sin(k * Math.PI * 5) * (1 - k * 0.65) * 0.22
-}
-
-export function carpetRollHop(k: number, scale: number, reduced = false) {
-  return reduced ? 0 : Math.sin(k * Math.PI) * -9 * scale
-}
-
-function drawCarpetWaterDrops(ctx: CanvasRenderingContext2D, k: number, s: number, alphaScale = 1) {
-  const a = Math.max(0, (1 - k * 1.15) * alphaScale)
-  if (a <= 0.02) return
-  ctx.fillStyle = '#c8fff5'
-  for (let i = 0; i < 6; i++) {
-    const dir = i % 2 === 0 ? -1 : 1
-    const tier = Math.floor(i / 2)
-    const dx = dir * (16 + tier * 9 + k * 28) * s
-    const dy = (-6 - tier * 5 + k * k * 42) * s
-    ctx.globalAlpha = a
-    mark(ctx, dx - 1.8 * s, dy - 1.8 * s, 3.6 * s, 3.6 * s)
-  }
-  ctx.globalAlpha = 1
-}
-
-export function carpetStateBank(time: number, angle: number, holdMs: number, reduced = false) {
-  if (holdMs > 0) return Math.max(-0.52, Math.min(0.52, Math.PI * 0.2 - angle * 0.58))
-  return reduced ? 0 : Math.sin(time * 2.0) * 0.025 + angle * 0.04
-}
-
-export function carpetStateShrink(holdMs: number) {
-  return holdMs > 800 ? 1 - 0.12 * Math.min(1, (holdMs - 800) / 200) : 1
-}
-
-export function carpetStateBrakeX(holdMs: number, scale: number) {
-  return holdMs > 0 ? Math.min(1, holdMs / 80) * 2.5 * scale : 0
-}
-
-// Pure scalar helpers so rodBody and fishingArt compute the EXACT same bottom-left tassel knot.
-export function carpetKnotLocalX(size: number, time: number, angle: number, holdMs: number, reduced = false) {
-  const s = size / 128
-  const u = size / 4
-  const bank = carpetStateBank(time, angle, holdMs, reduced)
-  const shrink = carpetStateShrink(holdMs)
-  const lx = carpetKnotUnitX * u
-  const ly = carpetKnotUnitY * u * shrink
-  return -carpetStateBrakeX(holdMs, s) + lx * Math.cos(bank) - ly * Math.sin(bank)
-}
-
-export function carpetKnotLocalY(size: number, time: number, angle: number, holdMs: number, reduced = false) {
-  const s = size / 128
-  const u = size / 4
-  const bank = carpetStateBank(time, angle, holdMs, reduced)
-  const shrink = carpetStateShrink(holdMs)
-  const bobY = holdMs > 0 ? 0 : carpetHoverBobY(time, s, reduced)
-  const lx = carpetKnotUnitX * u
-  const ly = carpetKnotUnitY * u * shrink
-  return bobY + lx * Math.sin(bank) + ly * Math.cos(bank)
-}
-
-// Legacy exports kept stable; horizontal figure-8 is intentionally disabled.
-export function carpetOrbitX(cx: number, _time: number, _rx: number, _reduced = false) {
-  return cx
-}
-
-export function carpetOrbitY(cy: number, time: number, ry: number, reduced = false) {
-  return reduced ? cy : cy + Math.sin(time * 2.0) * Math.min(ry, 3.0)
-}
-
-function carpetWaveWeight(t: number) {
-  // Smoothly pins wave displacement to 0 at the bottom-left tassel knot, then ramps up across the cloth.
-  const d = Math.abs(t - carpetKnotNormT)
-  const k = Math.min(1, d / 0.24)
-  return k * k * (3 - 2 * k)
-}
-
-function drawCarpetWave(
-  ctx: CanvasRenderingContext2D,
-  atlas: HTMLCanvasElement,
-  size: number,
-  phase: number,
-  amp: number,
-  reduced: boolean,
-  withTassels: boolean,
-  tasselSway: number,
-  pinBottomLeft = false,
-  leftCurl = 0,
-  rightCurl = 0,
-) {
-  const srcX = carpetCellFlat % 4 * 128
-  const srcY = Math.floor(carpetCellFlat / 4) * 128
-  const srcW = 128 / carpetWaveStrips
-  const dstW = size / carpetWaveStrips
-  const half = size * 0.5
-  const curling = leftCurl > 0.001 || rightCurl > 0.001
-
-  if (reduced && !curling || (amp <= 0.001 && !curling)) {
-    model(ctx, atlas, carpetCellFlat, 0, 0, size)
-  } else {
-    for (let i = 0; i < carpetWaveStrips; i++) {
-      const t0 = i / carpetWaveStrips
-      const t1 = (i + 1) / carpetWaveStrips
-      const w0 = pinBottomLeft ? carpetWaveWeight(t0) : 1
-      const w1 = pinBottomLeft ? carpetWaveWeight(t1) : 1
-      const c0 = t0 < 0.5 ? -Math.pow((0.5 - t0) * 2, 1.85) * leftCurl : -Math.pow((t0 - 0.5) * 2, 1.85) * rightCurl
-      const c1 = t1 < 0.5 ? -Math.pow((0.5 - t1) * 2, 1.85) * leftCurl : -Math.pow((t1 - 0.5) * 2, 1.85) * rightCurl
-      const y0 = (Math.sin(phase + t0 * carpetWaveFreq) * amp * w0) + c0
-      const y1 = (Math.sin(phase + t1 * carpetWaveFreq) * amp * w1) + c1
-      const slope = (y1 - y0) / dstW
-      ctx.save()
-      ctx.translate(-half + i * dstW, y0)
-      ctx.transform(1, slope, 0, 1, 0, 0)
-      ctx.drawImage(atlas, srcX + i * srcW, srcY, srcW, 128, 0, -half, dstW + 0.55, size)
-      ctx.restore()
-    }
-  }
-  if (withTassels) {
-    const u = size / 4
-    const leftAmp = reduced || amp <= 0.001 ? 0 : Math.sin(phase + 0.14 * carpetWaveFreq) * amp
-    const rightAmp = reduced || amp <= 0.001 ? 0 : Math.sin(phase + 0.86 * carpetWaveFreq) * amp
-    const ts = size * 0.3
-    for (let i = 0; i < 4; i++) {
-      const isLeft = i % 2 === 0
-      const isTop = i < 2
-      const fx = (isLeft ? carpetKnotUnitX : 1.38) * u
-      const baseFy = isLeft ? (isTop ? -0.34 : carpetKnotUnitY) * u : (isTop ? -0.62 : 0.16) * u
-      // Bottom-left knot stays rock-solid when pinned; top-left breathes lightly; right corners ride the full wave.
-      const edgeDy = isLeft
-        ? (pinBottomLeft ? (isTop ? leftAmp * 0.32 : 0) : leftAmp)
-        : rightAmp
-      const swayScale = pinBottomLeft && isLeft && !isTop ? 0.35 : 1
-      const sway = reduced ? 0 : Math.sin(phase * 1.15 + i * 1.35) * tasselSway * swayScale
-      ctx.save()
-      ctx.translate(fx, baseFy + edgeDy)
-      ctx.rotate(sway)
-      model(ctx, atlas, carpetCellTassel, 0, 0, ts)
-      ctx.restore()
-    }
-  }
-}
-
-export function drawCarpetAimThread(
-  ctx: CanvasRenderingContext2D,
-  startX: number,
-  startY: number,
-  endX: number,
-  endY: number,
-  dirSin: number,
-  dirCos: number,
-  pixelUnit: number,
-  holdMs: number,
-  reduced: boolean,
-) {
-  ctx.save()
-  ctx.lineCap = 'round'
-  const tension = holdMs > 0 ? Math.min(1, holdMs / 280) : 0
-  const dist = Math.hypot(endX - startX, endY - startY)
-  const slack = reduced ? 0 : (1 - tension) * Math.min(20, dist * 0.24)
-  // Leave the knot downward with natural slack, arrive at the waterline tangent to the underwater cast ray.
-  const c1x = startX + (endX - startX) * 0.12 - slack * 0.5
-  const c1y = startY + dist * 0.42 + slack * 0.35
-  const c2x = endX - dirSin * Math.min(34, dist * 0.45)
-  const c2y = endY - dirCos * Math.min(34, dist * 0.45)
-
-  ctx.beginPath()
-  ctx.moveTo(startX, startY)
-  ctx.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY)
-  ctx.strokeStyle = '#ffd86b'
-  ctx.lineWidth = (2.8 + tension * 1.4) * pixelUnit
-  ctx.globalAlpha = 0.32 + tension * 0.28
-  ctx.stroke()
-
-  ctx.strokeStyle = '#fff2a6'
-  ctx.lineWidth = (1.3 + tension * 0.55) * pixelUnit
-  ctx.globalAlpha = 0.84 + tension * 0.14
-  ctx.stroke()
-
-  // Crisp warm water-entry shimmer right where the golden thread pierces the surface.
-  ctx.globalAlpha = 0.55 + tension * 0.35
-  ctx.fillStyle = '#fff6c8'
-  ctx.beginPath()
-  ctx.ellipse(endX, endY, (6.5 + tension * 2.5) * pixelUnit, 1.8 * pixelUnit, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-function carpetTailMouth(width: number, round: boolean) {
-  return -width * (round ? 0.23 : 0.19)
-}
-
-function carpetHeadMouth(width: number, round: boolean) {
-  return width * (round ? 0.015 : -0.045)
-}
-
-// Keep only the two ends of the fish visible once the wrap has closed.
-export function clipCarpetFish(ctx: CanvasRenderingContext2D, width: number,
-  direction: number, progress: number, round = false) {
-  if (progress < 0.14 || progress > 0.86) return
-  const tail = carpetTailMouth(width, round) * direction
-  const head = carpetHeadMouth(width, round) * direction
-  const left = Math.min(tail, head)
-  const right = Math.max(tail, head)
-  const bound = width * 3
-  ctx.beginPath()
-  ctx.rect(-bound, -bound, left + bound, bound * 2)
-  ctx.rect(right, -bound, bound - right, bound * 2)
-  ctx.clip()
-}
-
-// Both halves use the same fish-local coordinates. The front edge climbs from the
-// belly during the coil, then drops to release the fish at the shore.
-export function drawCarpetSleeve(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, width: number,
-  direction: number, progress: number, front: boolean, round = false) {
-  if (progress <= 0 || progress >= 1) return
-  const curl = Math.min(1, progress / 0.14, (1 - progress) / 0.16)
-  const closed = curl * curl * (3 - 2 * curl)
-  const tail = carpetTailMouth(width, round)
-  const gill = carpetHeadMouth(width, round)
-  const bottom = width * (round ? 0.20 : 0.135)
-  const top = -width * (round ? 0.22 : 0.135)
-  const edge = bottom + (top - bottom) * closed
-  const lip = width * 0.023
-
-  const backTop = bottom - (bottom - top + lip) * Math.min(1, closed * 1.45)
-  const rim = front ? edge : backTop
-
-  ctx.save()
-  ctx.scale(direction, 1)
-  ctx.beginPath()
-  if (front) {
-    ctx.moveTo(tail, edge)
-    ctx.quadraticCurveTo((tail + gill) / 2, edge - lip, gill, edge)
-    ctx.bezierCurveTo(gill + lip, edge + lip, gill + lip, bottom - lip, gill, bottom)
-  } else {
-    ctx.moveTo(tail, backTop)
-    ctx.quadraticCurveTo((tail + gill) / 2, backTop - lip, gill, backTop)
-    ctx.quadraticCurveTo(gill - lip, (backTop + bottom) / 2, gill, bottom)
-  }
-  ctx.quadraticCurveTo((tail + gill) / 2, bottom + lip, tail, bottom)
-  ctx.quadraticCurveTo(tail - lip, (rim + bottom) / 2, tail, rim)
-  ctx.closePath()
-  ctx.fillStyle = front ? '#212a68' : '#131b49'
-  ctx.fill()
-  if (front) {
-    ctx.save()
-    ctx.clip()
-    const cell = carpetCellFlat
-    ctx.drawImage(atlas, cell % 4 * 128 + 22, Math.floor(cell / 4) * 128 + 46, 84, 36,
-      tail - lip, edge, gill - tail + lip * 2, bottom - edge)
-    ctx.restore()
-  }
-  ctx.lineWidth = Math.max(0.65, width * 0.012)
-  ctx.strokeStyle = front ? '#ffd86b' : '#bc8642'
-  ctx.stroke()
-  if (front && closed > 0.15) {
-    const seam = gill - lip * 1.4
-    ctx.beginPath()
-    ctx.moveTo(seam, edge)
-    ctx.quadraticCurveTo(seam + lip, (edge + bottom) / 2, seam, bottom)
-    ctx.strokeStyle = '#dfa84d'
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-export function drawCarpetWrapEffects(ctx: CanvasRenderingContext2D, x: number, y: number,
-  s: number, time: number, wrapProgress: number, perfect: boolean, reduced: boolean) {
-  if (reduced || wrapProgress < 0 || wrapProgress >= 0.96) return
-  if (!reduced && wrapProgress >= 0.06 && wrapProgress < 0.34) {
-    ctx.save()
-    ctx.translate(x, y)
-    drawCarpetWaterDrops(ctx, Math.min(1, (wrapProgress - 0.06) / 0.28), s * 0.85, 0.85)
-    ctx.restore()
-  }
-  if (perfect && !reduced && wrapProgress >= 0.3) {
-    drawCarpetStars(ctx, x, y, s * 1.05, time, reduced, true)
-  }
-}
-
 // Cell 7: the boom lies right of the cab and above the deck.
 const cranePixel = rodLayout[1].size / 128
 const craneDx = (64 + 32 * rodLayout[1].tipX - 50) * cranePixel
@@ -625,7 +289,7 @@ export function craneShiftY(angle: number) {
 
 export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, size: number, time: number,
   angle: number, pulling: boolean, extension: number, drop = 0, brace = 0, boom = 0, flex = 0, angler?: HTMLCanvasElement, binocAngle?: number,
-  reduced = false, holdMs = 0, roll = false, missAgeMs = 0) {
+  _reduced = false) {
   ctx.save()
   const u = size / 4
   const x = -rodLayout[id].tipX * u
@@ -655,48 +319,6 @@ export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
     return
   }
   if (id === 2 && pulling) ctx.rotate(.075 * brace)
-
-  // Hover Carpet (#8): hovers steadily above open water with fabric wave ripple, brakes pitching toward aim while held, rolls itself shaking off water on miss.
-  if (id === 8) {
-    const hoverSize = size * carpetHoverScale
-    const s = hoverSize / 128
-    const cx = x, cy = y
-    if (roll) {
-      const k = Math.max(0, Math.min(1, missAgeMs / carpetMissGagMs))
-      const shake = carpetRollShake(k, reduced)
-      const hop = carpetRollHop(k, s, reduced)
-      ctx.save()
-      ctx.translate(cx, cy + hop)
-      ctx.rotate(shake)
-      model(ctx, atlas, carpetCellRoll, 0, -0.05 * (hoverSize / 4), hoverSize * 0.94)
-      if (!reduced) drawCarpetWaterDrops(ctx, k, s)
-      ctx.restore()
-      ctx.restore()
-      return
-    }
-    if (pulling) {
-      // Out on the water; the carpet itself is drawn at the hook by rodEnd.
-      ctx.restore()
-      return
-    }
-    const isHolding = holdMs > 0
-    const bobY = isHolding ? 0 : carpetHoverBobY(time, s, reduced)
-    const bank = carpetStateBank(time, angle, holdMs, reduced)
-    const brakeX = carpetStateBrakeX(holdMs, s)
-    const shrink = carpetStateShrink(holdMs)
-    const waveAmp = reduced ? 0 : (isHolding ? 1.6 : 4.6) * s
-    const phase = time * carpetWaveSpeed
-    ctx.save()
-    ctx.translate(cx - brakeX, cy + bobY)
-    ctx.rotate(bank)
-    ctx.scale(1, shrink)
-    drawCarpetWave(ctx, atlas, hoverSize, phase, waveAmp, reduced, true, isHolding ? 0.07 : 0.19, true)
-    drawCarpetStars(ctx, 0, 0, s, time, reduced, false)
-    if (isHolding) drawHoldRing(ctx, 0, -0.05 * (hoverSize / 4), s * 1.4, holdMs)
-    ctx.restore()
-    ctx.restore()
-    return
-  }
 
   // Pirate Cannon v4.1 (#6): yokeFar (37) -> articulated barrel (36) -> yokeNear + pin + gears + crank (38)
   if (id === 6) {
@@ -1045,53 +667,18 @@ function grabPair(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, cell:
 const endCells = [12, 13, 14, 15, 16, 17] as const
 
 export function rodEnd(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, x: number, y: number,
-  unit: number, time: number, angle: number, caught: boolean, perfect: boolean, grip = 0, reduced = false, wrapProgress = -1) {
+  unit: number, time: number, angle: number, caught: boolean, perfect: boolean, grip = 0, reduced = false) {
   ctx.save()
   ctx.translate(x, y)
   const size = rodLayout[id].head * unit
   const u = size / 4
-  if (!caught && id !== 4 && id !== 5 && id !== 7 && id < 8) ctx.rotate(-angle)
+  if (!caught && id !== 4 && id !== 5 && id !== 7) ctx.rotate(-angle)
   if (id === 0) ctx.translate(0, .16 * u * Math.sin(time * 6))
   if (id === 4) {
     ctx.globalAlpha = .62
     ctx.translate(0, caught ? 1.16 * u : 0)
     ctx.scale(caught ? 1.38 : .83, .8)
     glow(ctx, atlas, 0, 0, size * 1.55, size * .48)
-  }
-  if (id === 8) {
-    const s = 1.15 * unit
-    const carpetSize = 48 * unit
-    ctx.save()
-    if (caught) {
-      // The fish-local sleeve takes over between the flat approach and release.
-      const p = wrapProgress >= 0 ? Math.max(0, Math.min(1, wrapProgress)) : 0.5
-      if (p < 0.09) {
-        const k = p / 0.09
-        const ease = k * k * (3 - 2 * k)
-        ctx.translate(0, (6 - 4 * ease) * s)
-        if (!reduced) ctx.rotate((1 - ease) * Math.max(-0.4, Math.min(0.4, -angle * 0.35)))
-        ctx.scale(1 - 0.18 * ease, 1 - 0.08 * ease)
-        ctx.globalAlpha = 1 - ease
-        drawCarpetWave(ctx, atlas, carpetSize, time * carpetWaveSpeed * 1.1, reduced ? 0 : 2.2 * unit * (1 - ease), reduced, false, 0)
-      }
-      if (p >= 0.84) {
-        const k = (p - 0.84) / 0.16
-        const ease = k * k * (3 - 2 * k)
-        ctx.save()
-        ctx.translate(0, (2 + 4 * ease) * s)
-        ctx.scale(0.84 + 0.16 * ease, 0.9 + 0.1 * ease)
-        ctx.globalAlpha = ease
-        drawCarpetWave(ctx, atlas, carpetSize, time * carpetWaveSpeed, reduced ? 0 : 1.8 * unit * ease, reduced, false, 0)
-        ctx.restore()
-      }
-    } else {
-      if (!reduced) ctx.rotate(Math.max(-0.85, Math.min(0.85, -angle * 0.65)))
-      drawCarpetWave(ctx, atlas, carpetSize, time * carpetWaveSpeed * 1.35, reduced ? 0 : 2.8 * unit, reduced, false, 0)
-      if (!reduced) drawCarpetStars(ctx, 0, 0, s * 0.78, time, reduced, false)
-    }
-    ctx.restore()
-    ctx.restore()
-    return
   }
   let cell = id < endCells.length ? endCells[id] : 12 + id
   if (id === 6) {
@@ -1146,115 +733,9 @@ export function catchLift(progress: number, hold: number) {
   return t * t * (2 - t)
 }
 
-function previewNewRod(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, _id: number, time: number) {
-  const reduced = time === 0
-  const cycle = reduced ? 1.8 : time % 3.6
-  const fishSize = 78
-  const hoverX = 212
-  const hoverY = 66
-  const fishX = 212
-  const fishY = 152
-  const bodySize = 148
-  const anchorX = hoverX + rodLayout[8].tipX * (bodySize / 4)
-  const anchorY = hoverY - rodLayout[8].tipZ * (bodySize / 4)
-  if (reduced) {
-    ctx.save()
-    ctx.translate(fishX, fishY)
-    drawCarpetSleeve(ctx, atlas, fishSize, 1, 0.5, false)
-    ctx.save()
-    clipCarpetFish(ctx, fishSize, 1, 0.5)
-    model(ctx, atlas, gearFxFishCell, 0, 0, fishSize)
-    ctx.restore()
-    drawCarpetSleeve(ctx, atlas, fishSize, 1, 0.5, true)
-    ctx.restore()
-    ctx.save()
-    ctx.translate(anchorX, anchorY)
-    rodBody(ctx, atlas, 8, bodySize, 0, 0, false, 0, 0, 0, 0, 0, undefined, undefined, true, 0, false, 0)
-    ctx.restore()
-    return
-  }
-  // Synchronized sequence: pinned knot & thread behind knot -> anticipation -> dive -> under-swim -> two-edge wrap -> lift -> unfurl -> roll
-  const diving = cycle >= 1.15 && cycle < 1.9
-  const caught = cycle >= 1.9 && cycle < 3.05
-  const rolled = cycle >= 3.05
-  if (rolled) {
-    const rk = Math.min(1, (cycle - 3.05) / 0.55)
-    const riseEase = Math.min(1, rk * 2.2)
-    const yNow = fishY + (hoverY - fishY) * (riseEase * riseEase * (3 - 2 * riseEase))
-    ctx.save()
-    ctx.translate(anchorX, yNow - rodLayout[8].tipZ * (bodySize / 4))
-    rodBody(ctx, atlas, 8, bodySize, cycle, 0.16, false, 0, 0, 0, 0, 0, undefined, undefined, false, 0, rk > 0.2, Math.max(0, (rk - 0.2) * carpetMissGagMs))
-    ctx.restore()
-    return
-  }
-  if (!diving && !caught) {
-    const isHold = cycle > 0.55 && cycle < 1.15
-    const holdMs = isHold ? (cycle - 0.55) * 1000 : 0
-    const hoverDrawSize = bodySize * carpetHoverScale
-    const knotX = hoverX + carpetKnotLocalX(hoverDrawSize, cycle, 0.16, holdMs, false)
-    const knotY = hoverY + carpetKnotLocalY(hoverDrawSize, cycle, 0.16, holdMs, false)
-    // Thread drawn BEFORE rodBody so it tucks cleanly behind the pinned bottom-left tassel knot!
-    drawCarpetAimThread(ctx, knotX, knotY, fishX - 24, fishY - 12, 0.16, 0.98, 1.05, holdMs, false)
-    ctx.save()
-    ctx.translate(anchorX, anchorY)
-    rodBody(ctx, atlas, 8, bodySize, cycle, 0.16, false, 0, 0, 0, 0, 0, undefined, undefined, false, holdMs, false, 0)
-    ctx.restore()
-    return
-  }
-  if (diving) {
-    const k = Math.min(1, (cycle - 1.15) / 0.75)
-    let dx = hoverX
-    let dy = hoverY
-    let rot = 0.15
-    if (k < 0.2) {
-      const ak = k / 0.2
-      const windup = Math.sin(ak * Math.PI * 0.5)
-      dy = hoverY - windup * 12
-      dx = hoverX + windup * 4
-      rot = 0.15 + windup * 0.32
-    } else {
-      const dk = (k - 0.2) / 0.8
-      const ease = dk * dk * (3 - 2 * dk)
-      dx = hoverX + 4 * (1 - ease) + (fishX - hoverX) * ease
-      dy = (hoverY - 12) + ((fishY + 14) - (hoverY - 12)) * ease
-      rot = 0.47 * (1 - ease * 0.75)
-    }
-    ctx.save()
-    ctx.translate(dx, dy)
-    ctx.rotate(rot)
-    drawCarpetWave(ctx, atlas, 108, cycle * carpetWaveSpeed * 1.35, 3.0, false, false, 0)
-    drawCarpetStars(ctx, 0, 0, 0.9, cycle, false, false)
-    ctx.restore()
-    model(ctx, atlas, gearFxFishCell, fishX, fishY, fishSize * 0.82)
-    return
-  }
-  const wrapProgress = Math.max(0, Math.min(1, (cycle - 1.9) / 1.15))
-  // Hold near catch point while rolling up & shaking water (0..0.32), then lift rolled tube up to shore.
-  const liftK = Math.max(0, Math.min(1, (wrapProgress - 0.32) / 0.56))
-  const liftEase = liftK * liftK * (3 - 2 * liftK)
-  const pullY = fishY - liftEase * 32
-  const perfect = wrapProgress > 0.45
-  rodEnd(ctx, atlas, 8, fishX, pullY, 1.45, cycle, 0, true, perfect, 0, false, wrapProgress)
-  ctx.save()
-  ctx.translate(fishX, pullY)
-  ctx.rotate(carpetRollShake(Math.min(1, wrapProgress / 0.32)) * 0.5)
-  drawCarpetSleeve(ctx, atlas, fishSize, 1, wrapProgress, false)
-  ctx.save()
-  clipCarpetFish(ctx, fishSize, 1, wrapProgress)
-  model(ctx, atlas, gearFxFishCell, 0, 0, fishSize)
-  ctx.restore()
-  drawCarpetSleeve(ctx, atlas, fishSize, 1, wrapProgress, true)
-  ctx.restore()
-  drawCarpetWrapEffects(ctx, fishX, pullY, 1.45, cycle, wrapProgress, perfect, false)
-}
-
 export function previewRod(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, time: number) {
   ctx.setTransform(2, 0, 0, 2, 0, 0)
   ctx.clearRect(0, 0, 300, 208)
-  if (id >= 8) {
-    previewNewRod(ctx, atlas, id, time)
-    return
-  }
   const beam = id === 4
   const frog = id === 3
   const hand = id === 2 || id === 5

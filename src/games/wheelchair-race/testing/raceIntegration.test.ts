@@ -339,7 +339,7 @@ describe('Wheelchair Race 3D integration (K1-K5)', () => {
 
       // Online results are server-owned; closing the scene returns no offline telemetry.
       const online = {
-        active: true, seat: 'player', steer: vi.fn(), useItem: vi.fn(),
+        active: true, seat: 'player', steer: vi.fn(), useItem: vi.fn(), trick: vi.fn(),
         snapshot: {
           type: 'race_state' as const, phase: 'running' as const, round: 1, countdownMs: 0, tick: 1,
           seats: [{ id: 'player', pace: 'brisk' as const, ready: true, connected: true }],

@@ -168,12 +168,6 @@ function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boolean) {
   if (fish && cell>=0 && cell<7) {
     const toward=Math.atan2(run.hookY-fish.y,(run.hookX-fish.x)*fish.direction)/Math.PI
     stepFishMotion(runtime.active,fishMotionProfile(fish.kind,run.stage),run.motion,caught?'caught':'hooked',run.motion-runtime.activeStarted,lineLoad(run),run.seed,toward,reduced)
-    // Keep the exposed cheek joined to the torso under the carpet. The rig
-    // rotates triangle groups independently, which opens their shared edge.
-    if (run.gear?.rodId === 8 && run.caught === fish && fish.kind === 'minnow') {
-      runtime.active.headYaw = 0
-      runtime.active.bodyYaw = 0
-    }
     if (run.phase==='aim' && fish===runtime.heldFish) {runtime.active.roll=0;runtime.active.pitch=0;runtime.active.bounce=0}
   }
   writeRigAngles(runtime,false)

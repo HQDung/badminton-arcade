@@ -56,9 +56,11 @@ export type MenuSheetProps = {
     player: () => Point
     quest: QuestState
     onGo: (place: CityStop | 'gate') => void
+    onGoGame?: (place: CityStop | 'gate') => void
     onCourt: () => void
     onShip: () => void
     onFish: () => void
+    onFishGame?: () => void
     onBoard: () => void
     onCasilo: () => void
     /** Guarding the house with others; missing where there is no server. */
@@ -277,8 +279,8 @@ function PlayPane({ group, onOpen, court, city, arcade, directPlay, text }: {
   )
   const walk = (id: GamePlaceId) => {
     if (id === 'court') city!.onCourt()
-    else if (id === 'fish') city!.onFish()
-    else city!.onGo(id as Exclude<GamePlaceId, 'court' | 'fish' | 'casilo'>)
+    else if (id === 'fish') (city!.onFishGame ?? city!.onFish)()
+    else (city!.onGoGame ?? city!.onGo)(id as Exclude<GamePlaceId, 'court' | 'fish' | 'casilo'>)
   }
   const last = directPlay?.enabled ? directPlay.lastActivity : null
   const heroId = last === 'quickPlay' ? 'court' : last === 'fishing' ? 'fish' : last

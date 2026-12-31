@@ -193,6 +193,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 
 - Keep names and Character Studio looks with the room seat. Use the server's grid order for shared racer colours and numbers, even when the local camera uses slot zero.
 - The server resolves takeoff and rescue at the same track gap the scene renders. At the rail, an inward steering input overrides outward corner drift.
+- Local and online races use the same 50 track Xu positions. Online snapshots carry each racer's current-lap pickup mask, cumulative pickup count and effective Xu; redraw the local racer's coins from its own snapshot and reset the mask each lap. Keep Sky Serpent's start camera, racers, flags and countdown on the elevated track.
 
 ### Tuấn Tour
 

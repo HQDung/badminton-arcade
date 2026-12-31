@@ -206,7 +206,7 @@ it('ships all six power-ups and nine rod models in inventory order', async () =>
   expect(cells.slice(39, 44)).toEqual([
     'Hover Carpet', 'Carpet Flat', 'Carpet Scoop', 'Carpet Roll', 'Flying Fringe',
   ])
-  for (let skin = 0; skin < 9; skin++) {
+  for (let skin = 0; skin < 8; skin++) {
     const kit = gear(25, skin)
     expect(cells[kit.rodCell]).toBe(kit.rod)
   }

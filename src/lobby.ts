@@ -54,7 +54,7 @@ import { beam } from './games/zombie-door/gameplay/guard'
 import { GOKU_KAME_CHARGE_END, GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
 import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipMooring, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
+  cameraCeiling, gangwaySlope, inRoofedRoom, outdoorWalkPace, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
 import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
@@ -839,10 +839,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (hud?.flyover) {
         const t = ((now - raceStartClock) / 3000) * Math.PI * 0.65
         camera.fov = raceFov(walkFov)
-        camera.position.set(ARENA.x - 10 * Math.cos(t), ARENA.floorTop + 6.5, ARENA.z + 10 * Math.sin(t))
-        const lx = ARENA.x - 0.5 - camera.position.x
-        const ly = ARENA.floorTop + 0.9 - camera.position.y
-        const lz = ARENA.z + 4.5 - camera.position.z
+        const sky = hud.trackId === 'skySerpent' && pose
+        const centreX = sky ? pose.x : ARENA.x
+        const centreY = sky ? pose.y : ARENA.floorTop
+        const centreZ = sky ? pose.z : ARENA.z
+        camera.position.set(centreX - 10 * Math.cos(t), centreY + 6.5, centreZ + 10 * Math.sin(t))
+        const lx = centreX - 0.5 - camera.position.x
+        const ly = centreY + 0.9 - camera.position.y
+        const lz = centreZ + 4.5 - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (hud?.podium) {
         const fov = raceFov(walkFov)
@@ -1824,8 +1828,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // Longer strides on the island, and a run when something is after the visitor.
   function pace() {
     if (onOtherSide(player.position.x)) return overRun * house.boost()
-    if (!island) return 1
-    return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
+    const safariPace = island && onFoot(island.safari, player.position.x)
+    if (safariPace) return safariPace / walkSpeed
+    if (phoReturn || raceActive || introActive) return 1
+    return outdoorWalkPace(player.position, open)
   }
 
   const coarseInput = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches

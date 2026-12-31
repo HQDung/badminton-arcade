@@ -7,6 +7,7 @@ export type OnlineRaceRound = {
   snapshot: RaceRoomState
   itemEventsBaseline?: boolean
   useItem: () => void
+  trick: () => void
   steer: (value: number, now: number) => void
 }
 

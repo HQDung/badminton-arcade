@@ -2221,15 +2221,13 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(stageNumber(121)).toBe(0)
     expect(rewardStages).toHaveLength(30)
     expect(new Set(rewardStages).size).toBe(30)
-    expect(rods).toHaveLength(9)
+    expect(rods).toHaveLength(8)
     expect(rodCells).toHaveLength(rods.length)
     expect(new Set(rodCells).size).toBe(rods.length)
     expect(rodCells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell <= 43)).toBe(true)
-    // Hover Carpet (8) carries milestone 22 between Pirate Cannon (20) and Seagull Squadron (25).
     expect(rodRequirements[0]).toBe(0)
     expect(rodRequirements[6]).toBe(20)
     expect(rodRequirements[7]).toBe(25)
-    expect(rodRequirements[8]).toBe(22)
     expect(new Set(rodRequirements).size).toBe(rodRequirements.length)
     expect(rodRequirements.every((needed) => needed >= 0 && needed <= rewardStages.length)).toBe(true)
     for (let count = 0; count <= rewardStages.length + 1; count++) {
