@@ -3406,6 +3406,7 @@ export function createCityRace(host: CityRaceHost) {
     const wasOnline = !!onlineRound
     racing = false
     if (onlineRound) {
+      resetOnlinePoseCache()
       resetLapCoinMeshes()
       for (const remove of onlineNameTags) remove()
       onlineNameTags.length = 0
@@ -3737,27 +3738,63 @@ export function createCityRace(host: CityRaceHost) {
   }
 
   let onlineDriftReleaseTick = 0
+  let onlineCountdownSec = -1
+  let onlineCountdownGo = false
+  const onlineShuttleEnabled: boolean[] = []
+  const onlinePeelEnabled: boolean[] = []
+  const onlineLanternEnabled: boolean[] = []
+  let onlineCoinMask = -1
+
+  function resetOnlinePoseCache() {
+    onlineCountdownSec = -1
+    onlineCountdownGo = false
+    onlineShuttleEnabled.length = 0
+    onlinePeelEnabled.length = 0
+    onlineLanternEnabled.length = 0
+    onlineCoinMask = -1
+  }
+
+  function setPoolMeshEnabled(mesh: { setEnabled(value: boolean): void } | null | undefined, cache: boolean[], index: number, enabled: boolean) {
+    if (!mesh || cache[index] === enabled) return
+    cache[index] = enabled
+    mesh.setEnabled(enabled)
+  }
+
   function poseOnlineRound(round: OnlineRaceRound, now: number, alpha: number, dt = 0) {
     const serverTime = round.snapshot.tick * raceTickMs
     const seconds = round.snapshot.phase === 'countdown' ? countdownSeconds(round.snapshot.countdownMs) : 0
+    const countdownGo = round.snapshot.phase === 'running' && serverTime < 500
     hudState.countdown = seconds
-    neonLayer?.setCountdown(seconds, round.snapshot.phase === 'running' && serverTime < 500)
+    if (seconds !== onlineCountdownSec || countdownGo !== onlineCountdownGo) {
+      onlineCountdownSec = seconds
+      onlineCountdownGo = countdownGo
+      neonLayer?.setCountdown(seconds, countdownGo)
+    }
     let shuttleIndex = 0
     let peelIndex = 0
     for (const hazard of round.snapshot.items?.hazards ?? []) {
       const shuttle = hazard.kind === 'shuttlecock'
-      const mesh = shuttle ? shuttlePool[shuttleIndex++]?.mesh : peelPool[peelIndex++]?.mesh
+      const index = shuttle ? shuttleIndex++ : peelIndex++
+      const mesh = shuttle ? shuttlePool[index]?.mesh : peelPool[index]?.mesh
       if (!mesh) continue
       const p = pointAt(hazard.s, grandPrixPath, driveSampleA)
       mesh.position.set(p.x + Math.cos(p.yaw) * hazard.lat, p.y + (shuttle ? 0.55 : 0.14), p.z - Math.sin(p.yaw) * hazard.lat)
       mesh.rotation.set(shuttle ? Math.PI / 2 : 0, p.yaw, 0)
-      mesh.setEnabled(true)
+      setPoolMeshEnabled(mesh, shuttle ? onlineShuttleEnabled : onlinePeelEnabled, index, true)
     }
-    for (; shuttleIndex < shuttlePool.length; shuttleIndex++) shuttlePool[shuttleIndex].mesh?.setEnabled(false)
-    for (; peelIndex < peelPool.length; peelIndex++) peelPool[peelIndex].mesh?.setEnabled(false)
+    for (; shuttleIndex < shuttlePool.length; shuttleIndex++) {
+      setPoolMeshEnabled(shuttlePool[shuttleIndex].mesh, onlineShuttleEnabled, shuttleIndex, false)
+    }
+    for (; peelIndex < peelPool.length; peelIndex++) {
+      setPoolMeshEnabled(peelPool[peelIndex].mesh, onlinePeelEnabled, peelIndex, false)
+    }
     for (let i = 0; i < allLanternSlots.length; i++) {
       const slot = allLanternSlots[i]
-      slot.mesh?.setEnabled(!slot.extraNight && (round.snapshot.items?.lanterns[i] ?? 0) <= serverTime)
+      const enabled = !slot.extraNight && (round.snapshot.items?.lanterns[i] ?? 0) <= serverTime
+      if (slot.mesh && onlineLanternEnabled[i] !== enabled) {
+        onlineLanternEnabled[i] = enabled
+        slot.mesh.setEnabled(enabled)
+      }
     }
     for (let i = 0; i < renderOrder.length; i++) {
       const target = round.snapshot.cars[renderOrder[i]]
@@ -3787,7 +3824,16 @@ export function createCityRace(host: CityRaceHost) {
         }
         onlineCoinTotal = total
         const mask = target.coinMask ?? 0
-        for (let c = 0; c < coinMeshes.length; c++) coinMeshes[c].setEnabled(Math.floor(mask / 2 ** c) % 2 === 0)
+        if (mask !== onlineCoinMask) {
+          for (let c = 0; c < coinMeshes.length; c++) {
+            const bit = 2 ** c
+            const enabled = Math.floor(mask / bit) % 2 === 0
+            if (onlineCoinMask < 0 || enabled !== (Math.floor(onlineCoinMask / bit) % 2 === 0)) {
+              coinMeshes[c].setEnabled(enabled)
+            }
+          }
+          onlineCoinMask = mask
+        }
         const released = target.driftReleaseTick ?? 0
         if (released > onlineDriftReleaseTick && target.driftReleaseLevel) {
           if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(target.driftReleaseLevel)
@@ -4105,6 +4151,7 @@ export function createCityRace(host: CityRaceHost) {
       countdownUntil = 0
       hudState.countdown = 0
       for (const coin of coinMeshes) coin.setEnabled(true)
+      resetOnlinePoseCache()
       ensureGridFlags()
       gridFlagsRoot?.setEnabled(true)
       setStartLights(2)
