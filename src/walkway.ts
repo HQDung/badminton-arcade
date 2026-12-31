@@ -16,6 +16,8 @@ import { dressCoast } from './coastalDetails'
 import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { loadCopy, type Locale } from './i18n'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -87,7 +89,7 @@ import { keepStillShadows } from './stillShadows'
 import { forTheWorld, placed, ringData, roundedRect } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
-import { dockOrigin, dockTurn, fromWharf, wharfBridge, wharfTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
+import { dockOrigin, dockTurn, fromWharf, originalWharfGate, wharfBridge, wharfTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
 export type ParkEvents = { spot(spot: ParkSpot | null): void; done(plant: ParkPlantId, act: ParkAct): void; sound(kind: 'shake' | 'water' | 'fill' | 'please' | 'heart'): void }
 const quietFolk: FolkEvents = { cured() {}, near() {}, sound() {} }
@@ -458,6 +460,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
+  const fishingGateParts: Mesh[] = []
   buildFishingWharf(
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
     (pieces, x, y, z, yaw = 0) => {
@@ -469,7 +472,38 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       put(pieces, at.x, y, at.z, yaw + wharfTurn)
     },
     seaY,
+    (pieces, x, y, z, yaw = 0) => {
+      const at = fromWharf({ x, z })
+      put(pieces, at.x, y, at.z, yaw + wharfTurn, fishingGateParts)
+    },
   )
+  const fishingGate = Mesh.MergeMeshes(fishingGateParts, true, true, undefined, false, true)!
+  fishingGate.name = 'fishing gate and sign'
+  fishingGate.isPickable = false
+  const fishingSignTexture = new DynamicTexture('fishing gate text', { width: 1024, height: 256 }, scene, false)
+  const fishingSignMaterial = paint('fishing gate text', '#ffffff')
+  fishingSignMaterial.disableLighting = true
+  fishingSignMaterial.emissiveTexture = fishingSignTexture
+  fishingSignMaterial.backFaceCulling = false
+  const fishingSign = CreatePlane('fishing gate text', { width: 1.42, height: 0.50 }, scene)
+  const fishingSignAt = fromWharf({ x: -70.76, z: originalWharfGate.z + 0.165 })
+  fishingSign.position.set(fishingSignAt.x, 3.12, fishingSignAt.z)
+  fishingSign.rotation.y = wharfTurn
+  fishingSign.material = fishingSignMaterial
+  fishingSign.isPickable = false
+  let signRevision = 0
+  const updateFishingSign = () => {
+    const locale: Locale = document.documentElement.lang === 'vi' ? 'vi' : 'en'
+    const revision = ++signRevision
+    void loadCopy(locale).then((copy) => {
+      if (scene.isDisposed || revision !== signRevision) return
+      fishingSignTexture.drawText(copy.city.map.places.fish, null, 207, 'bold 220px system-ui, sans-serif', '#fff0d2', '#2f6fa8')
+    })
+  }
+  updateFishingSign()
+  const fishingLocaleObserver = new MutationObserver(updateFishingSign)
+  fishingLocaleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+  scene.onDisposeObservable.addOnce(() => { fishingLocaleObserver.disconnect(); fishingSignTexture.dispose() })
 
   // Coastal lookout balcony extending out over the ocean on the right side.
   block('#c49368', 19.3 + balconyOffset, -0.025, shipMooring.z, 5.2, 0.14, 7.4)
@@ -1409,6 +1443,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   circusMesh.receiveShadows = true
   circusMesh.freezeWorldMatrix()
   adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...flightSign.lights, ...city.signs], things)
+  adoptThings(scene, [fishingGate, fishingSign])
   adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
   const cityBoxingMesh = buildCityBoxingRing(scene, solid)
   adoptThings(scene, [cityBoxingMesh], new Float32Array(boxingThings()))

@@ -11,10 +11,7 @@ type Widen<T> =
 
 export const catchPopupVi: Widen<typeof catchPopupEn> = { record: 'Kỷ lục mới', cm: 'cm', kg: 'kg' }
 
-export const rodGuideVi: Widen<typeof rodGuideEn> = {
-  carpet: 'Giữ để khóa hướng tối đa 1 giây · Nhả để lao xuống',
-  holdRelease: 'Nhả để lao xuống',
-}
+export const rodGuideVi: Widen<typeof rodGuideEn> = {}
 
 export const endlessVi: Widen<typeof endlessEn> = {
   title: 'Vực vô tận',

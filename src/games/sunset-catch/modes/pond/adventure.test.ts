@@ -68,7 +68,7 @@ it('shows route numbers, 26 active coasts including Phase 5A species, and never 
   expect(nextRod([], 1)).toContain('Stage 16')
   expect(nextRod([], 15)).toContain('Pirate Cannon · 15/20')
   expect(nextRod([], 19)).toContain('Pirate Cannon · 19/20')
-  expect(nextRod([], 20)).toContain('Hover Carpet · 20/22')
+  expect(nextRod([], 20)).toContain('Seagull Squadron · 20/25')
   expect(nextRod([], 24)).toContain('Seagull Squadron · 24/25')
   for (const count of [25, 30]) {
     expect(nextRod([], count)).toBe('All Adventure styles unlocked')

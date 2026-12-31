@@ -24,6 +24,7 @@ export type RaceRoomCommand =
   | { type: 'race_emote'; emote: RaceEmoteId }
   | { type: 'race_input'; round: number; seq: number; steer: number }
   | { type: 'race_item'; round: number }
+  | { type: 'race_trick'; round: number }
   | { type: 'race_rematch' | 'race_leave' }
 
 export type RaceRoomError = 'invalid' | 'unavailable' | 'unauthorized' | 'full' | 'in_progress'
@@ -44,7 +45,7 @@ export type RaceRoomEvent =
     result?: { id: string; rewards: Record<string, number> }
     seats: (RacerIdentity & { id: string; pace: PaceClass; ready: boolean; connected: boolean; emote?: RaceEmoteId })[]
     items?: { lanterns: number[]; hazards: RaceHazard[] }
-    cars: (Partial<RaceItemSnapshot> & { id: string; total: number; lat: number; speed: number; lap: number; finishTick: number | null; bot: boolean; fallSec?: number; boost?: boolean; kite?: boolean; wobble?: boolean; carve?: boolean; xuCount?: number; drafting?: boolean })[]
+    cars: (Partial<RaceItemSnapshot> & { id: string; total: number; lat: number; speed: number; lap: number; finishTick: number | null; bot: boolean; fallSec?: number; boost?: boolean; kite?: boolean; wobble?: boolean; carve?: boolean; carveLevel?: 0 | 1 | 2 | 3; carveSign?: number; driftReleaseTick?: number; driftReleaseLevel?: 0 | 1 | 2 | 3; trickUntil?: number; xuCount?: number; coinMask?: number; coinsCollected?: number; drafting?: boolean })[]
     order: string[]
   }
 
@@ -96,7 +97,8 @@ export function parseRaceRoomCommand(raw: string): RaceRoomCommand | null {
         Number.isSafeInteger(seq) && seq >= 0 && typeof steer === 'number' && Math.abs(steer) <= 1)
         return { type, round, seq, steer }
       return null
-    case 'race_item': return typeof round === 'number' && Number.isSafeInteger(round) ? { type, round } : null
+    case 'race_item':
+    case 'race_trick': return typeof round === 'number' && Number.isSafeInteger(round) ? { type, round } : null
     case 'race_rematch':
     case 'race_leave': return { type }
     default: return null
