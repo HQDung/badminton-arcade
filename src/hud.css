@@ -409,6 +409,43 @@
 .arcade .coach-pill .coach-tip::after { left: auto; right: 34px; border-top-color: #fff; }
 .arcade .lobby-hint { padding: 0; font: 700 14px/1.2 var(--w-font); }
 .arcade .lobby-hint[data-locked="true"] { color: var(--w-gold); }
+.arcade .lobby-sprint-btn {
+  position: absolute;
+  right: calc(var(--w-edge) + 4px);
+  bottom: calc(var(--safe-bottom) + var(--w-act) + 58px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--w-rim);
+  border-radius: 999px;
+  background: rgba(29, 43, 74, 0.72);
+  color: #fff;
+  font: 800 14px/1 var(--w-font);
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 3px rgba(26, 31, 68, 0.3), 0 5px 12px rgba(26, 31, 68, 0.32);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.arcade .lobby-sprint-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.arcade .lobby-sprint-btn small {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(26, 31, 68, 0.22);
+  font: 800 12px/1 var(--w-font);
+}
+.arcade .lobby-sprint-btn[data-active="true"] {
+  border-color: #fff;
+  background: var(--w-gold);
+  color: var(--w-navy);
+}
+.arcade .lobby-sprint-btn:active { transform: scale(0.95); }
+.arcade .lobby-sprint-btn:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 3px; }
 
 /* ---------------------------------------------------------------------------
    4. Court: the score in the sky, two swing buttons under the thumbs

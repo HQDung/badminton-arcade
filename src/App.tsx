@@ -465,6 +465,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [feed, setFeed] = useState<GtaFeedItem[]>([])
   const feedSeq = useRef(0)
   const [radarExpanded, setRadarExpanded] = useState(false)
+  const [lobbySprint, setLobbySprint] = useState(false)
+  function toggleLobbySprint() {
+    setLobbySprint((prev) => {
+      const next = !prev
+      controller.current?.setLobbySprint?.(next)
+      return next
+    })
+  }
   const [onboard, setOnboard] = useState<OnboardStep>(() => readOnboardStep(readSetting(onboardedStorageKey)))
   const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
   const stampRef = useRef(stampBook)
@@ -3683,6 +3691,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
+            {walking && chrome.lobby && !raceRunning && !overThere && !phoActive && !trip && (
+              <button
+                type="button"
+                className="lobby-sprint-btn"
+                data-active={lobbySprint ? 'true' : undefined}
+                aria-pressed={lobbySprint}
+                aria-label={text.lobby.sprintAria(lobbySprint)}
+                title={text.lobby.sprintAria(lobbySprint)}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={toggleLobbySprint}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M13 2L4.5 13H11l-1 9 9.5-11H13l0-9Z" fill="currentColor" />
+                </svg>
+                <span>{text.lobby.sprint}</span>
+                {lobbySprint && <small>{'2×'}</small>}
+              </button>
+            )}
             {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}

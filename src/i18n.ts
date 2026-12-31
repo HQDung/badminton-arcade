@@ -1266,6 +1266,8 @@ const en = {
     cancelTravel: 'Stop walking there',
     courtPlace: 'the court',
     shipPlace: 'the ship deck',
+    sprint: 'Sprint',
+    sprintAria: (on: boolean) => on ? 'Turn off sprint (2× speed)' : 'Turn on sprint (2× speed)',
   },
 
   nursing: {
