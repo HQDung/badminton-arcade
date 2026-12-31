@@ -12,7 +12,7 @@ import { BowlingTable } from './BowlingTable'
 import { copyFor } from './i18n'
 import type { CasiloMoney } from './casiloWallet'
 import { shuffledTienLenDeck, TIEN_LEN_STAKE } from './casiloTienLen'
-import { shuffledXiDachDeck, XI_DACH_POLICY, scoreXiDach } from './casiloXiDach'
+import { applyXiDach, newXiDachState, shuffledXiDachDeck, XI_DACH_POLICY, scoreXiDach } from './casiloXiDach'
 import { CHESS_STAKE } from './casiloChess'
 import { XIANGQI_STAKE } from './casiloXiangqi'
 import { BOWLING_PROFILES, BOWLING_STAKE, bowlingRolls } from './casiloBowling'
@@ -47,6 +47,8 @@ async function click(label: string) {
 }
 
 beforeEach(() => {
+  // A hand left half played is remembered and would open in the next test.
+  sessionStorage.clear()
   vi.useFakeTimers()
   container = document.createElement('div')
   document.body.append(container)
@@ -92,14 +94,28 @@ describe('Casilô live wallet tables', () => {
     expect([3, 5]).toContain(purse.xu)
   })
 
-  it('charges a Xì dách hand once under a Strict Mode update replay', async () => {
+  // The deal is fixed for each case: left to chance, a rare hand where both hold a natural gave the stake back.
+  it.each([
+    ['an ordinary hand', null, 2],
+    ['a natural', 'player', 4],
+    ['a dealer natural', 'dealer', 2],
+    ['two equal naturals', 'push', 3],
+  ] as const)('charges a Xì dách hand once under a Strict Mode update replay: %s', async (_, outcome, xu) => {
+    const seed = Array.from({ length: 20000 }, (_, index) => index + 1).find((candidate) => {
+      const dealt = applyXiDach(newXiDachState(), 'player', { type: 'bet', stake: 1, deck: shuffledXiDachDeck(candidate) })
+      return dealt.ok && (dealt.state.result?.outcome ?? null) === outcome
+    })
+    expect(seed).toBeDefined()
+    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(input: T): T => {
+      if (input instanceof Uint32Array) input[0] = seed!
+      return input
+    })
     const purse = money(3)
     await render(<StrictMode><XiDachTable text={text} onClose={() => {}} wallet={purse} /></StrictMode>)
     await click(text.casilo.xiDach.playBot)
     await click(text.casilo.xiDach.stakeButton(1))
-    expect(purse.xu).toBeGreaterThanOrEqual(2)
-    // A natural pays its stake plus winnings. No replay may repeat either ledger delta.
-    expect([2, 4]).toContain(purse.xu)
+    // No replay may repeat the stake or what is paid back.
+    expect(purse.xu).toBe(xu)
   })
 
   it('funds the Hold’em blind once and loses only that reserve on a fold', async () => {
