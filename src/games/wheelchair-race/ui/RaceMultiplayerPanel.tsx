@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
 import { CheckIcon, CloseIcon, WindIcon } from '../../../icons'
@@ -46,6 +46,151 @@ function racerIdentity(appearance?: Appearance) {
     look: appearance ? encodeAppearance(appearance) : undefined,
   }
 }
+
+function sameLobbyView(a: RaceRoomState | undefined, b: RaceRoomState): boolean {
+  if (!a || a.round !== b.round || a.phase !== b.phase || a.trackId !== b.trackId || a.laps !== b.laps
+    || a.pace !== b.pace || a.reservedSeats !== b.reservedSeats || a.result?.id !== b.result?.id) return false
+  if (a.phase === 'countdown' && Math.ceil(a.countdownMs / 1000) !== Math.ceil(b.countdownMs / 1000)) return false
+  if (a.seats.length !== b.seats.length) return false
+  for (let i = 0; i < a.seats.length; i++) {
+    const sa = a.seats[i], sb = b.seats[i]
+    if (sa.id !== sb.id || sa.ready !== sb.ready || sa.connected !== sb.connected
+      || sa.pace !== sb.pace || sa.emote !== sb.emote || sa.name !== sb.name) return false
+  }
+  return true
+}
+
+const MemoRaceRadar = memo(GtaRaceRadar)
+
+type OnlineRaceHudProps = {
+  state: RaceRoomState
+  mySeat: string
+  activeTrack: RaceTrackId
+  activeLaps: number
+  activeLength: number
+  rank: number
+  lap: number
+  glideCue: GlideSpeedCue
+  heldItem?: { name: RaceItemId; usable: boolean; charges: number }
+  connecting: boolean
+  itemUsedCue: boolean
+  text: Copy
+  onClose: () => void
+  onUseItem: () => void
+  onTrick: () => void
+}
+
+const OnlineRaceHud = memo(function OnlineRaceHud({
+  state,
+  mySeat,
+  activeTrack,
+  activeLaps,
+  activeLength,
+  rank,
+  lap,
+  glideCue,
+  heldItem,
+  connecting,
+  itemUsedCue,
+  text,
+  onClose,
+  onUseItem,
+  onTrick,
+}: OnlineRaceHudProps) {
+  const copy = text.raceOnline
+  const radarProgress = useMemo(() => {
+    const order = raceRenderOrder(state, mySeat)
+    return order.map(index => Math.max(0, state.cars[index]?.total ?? 0) / (activeLength * activeLaps))
+  }, [state, mySeat, activeLength, activeLaps])
+  const liveClock = formatRaceClock((state.tick * raceTickMs) / 1000)
+  const myCar = state.cars.find(car => car.id === mySeat)
+  const xuPips = myCar?.xuCount === undefined ? undefined : Math.min(XU_SPEED_CAP, Math.max(0, myCar.xuCount))
+  const driftLevel = myCar?.carveLevel ?? 0
+  const releasedLevel = myCar?.driftReleaseLevel ?? 0
+  const driftReleased = releasedLevel > 0 && state.tick - (myCar?.driftReleaseTick ?? 0) < 22
+  const trickOpen = myCar && myCar.total >= 0 && myCar.finishTick === null && myCar.fallSec === undefined &&
+    inTrickZone(myCar.total % activeLength, activeTrack === 'skySerpent' ? skyTricks : cityTricks, activeLength) >= 0
+
+  return (
+    <div className="race-hud gta-race-hud online-race-hud" aria-label={copy.position(rank, state.cars.length)}>
+      <div className="gta-race-tl">
+        <MemoRaceRadar
+          progress={radarProgress}
+          laps={activeLaps}
+          total={state.cars.length}
+          playerColor="#cbe86b"
+          text={text}
+          trackId={activeTrack}
+        />
+        <button type="button" className="race-quit gta-sq-btn" aria-label={copy.leave} title={copy.leave} onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+
+      <div className="gta-race-telem">
+        <div className="gta-race-pos" aria-hidden="true">
+          <strong style={{ color: '#cbe86b' }}>{rank}</strong>
+          <span>/{state.cars.length}</span>
+        </div>
+        <div className="gta-race-clock">
+          <span className="gta-race-lap">{text.race.lap(lap, activeLaps)}</span>
+          <span className="gta-race-time">{liveClock}</span>
+        </div>
+        {connecting && <span className="race-pill" data-kind="connecting" role="status">{text.parkOnline.presence.connecting}</span>}
+      </div>
+
+      {(itemUsedCue || glideCue !== 'none' || myCar?.drafting || trickOpen || driftLevel > 0 || driftReleased) && (
+        <div className="race-pills gta-race-pills">
+          {driftLevel > 0 && <span className="race-pill" data-kind="drift" data-tier={driftLevel}>{text.race.driftLevel(driftLevel)}</span>}
+          {driftReleased && <span className="race-pill" data-kind="callout">{text.race.driftBoost(releasedLevel)}</span>}
+          {itemUsedCue && <span className="race-pill" data-kind="callout">{text.race.itemUsed}</span>}
+          {glideCue !== 'none' && (
+            <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
+              {glideCue === 'ready' ? text.race.glideReady : text.race.glideLow}
+            </span>
+          )}
+          {myCar?.drafting && (
+            <span className="race-pill race-draft-cue" data-kind="draft"><WindIcon />{text.race.drafting}</span>
+          )}
+          {trickOpen && <button type="button" className="race-pill" data-kind="trick" onClick={onTrick}>{text.race.trickPrompt}</button>}
+        </div>
+      )}
+
+      <div className="gta-race-br">
+        {myCar?.boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
+        <div className="gta-race-item-row">
+          <button
+            type="button"
+            className="race-item-slot gta-race-item online-race-item"
+            data-ready={Boolean(heldItem && heldItem.usable && !connecting)}
+            onClick={onUseItem}
+            disabled={!heldItem || !heldItem.usable || connecting}
+            aria-label={heldItem ? text.race.items[heldItem.name] : text.race.useItem}
+            title={heldItem ? text.race.items[heldItem.name] : text.race.useItem}
+          >
+            <span className="race-item-arrival" aria-hidden="true">
+              <span className="race-item-icon"><RaceItemIcon item={heldItem?.name ?? null} /></span>
+            </span>
+            {heldItem && <span className="race-item-count">×{heldItem.charges}</span>}
+          </button>
+        </div>
+        {xuPips !== undefined && (
+          <div className="gta-race-xu" role="img" aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
+            <div className="gta-race-xu-ring" aria-hidden="true">
+              <svg viewBox="0 0 100 100">
+                <g fill="none" strokeWidth="6" transform="rotate(135 50 50)">
+                  <circle cx="50" cy="50" r="46" stroke="#ffc53d55" strokeDasharray={`${xuArc} 999`} />
+                  <circle className="gta-race-xu-fill" cx="50" cy="50" r="46" strokeDasharray={`${xuArc * xuPips / XU_SPEED_CAP} 999`} />
+                </g>
+              </svg>
+              <strong>{xuPips}/{XU_SPEED_CAP}</strong>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+})
 
 export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobby, onClose, onRound, onReward }: Props) {
   const copy = text.raceOnline
@@ -113,7 +258,11 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
             : { name, usable, charges })
           if (round.current?.snapshot.round === next.round) {
             round.current.snapshot = next
-            setState(previous => !previous || previous.phase !== next.phase || next.phase === 'countdown' || next.tick - previous.tick >= 5 ? next : previous)
+            setState(previous => {
+              if (!previous || previous.phase !== next.phase) return next
+              if (next.phase === 'countdown') return sameLobbyView(previous, next) ? previous : next
+              return next.tick - previous.tick >= 5 || next.tick < previous.tick ? next : previous
+            })
           } else {
             endRound()
             const live = {
@@ -140,7 +289,7 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
           clearTimeout(itemCueTimer)
           if (round.current && next.phase === 'finished') round.current.snapshot = next
           endRound()
-          setState(next)
+          setState(previous => sameLobbyView(previous, next) ? previous : next)
         }
       },
       onReconnecting: () => { itemBaseline = true; setItemUsedCue(false); clearTimeout(itemCueTimer); setConnecting(true) },
@@ -215,6 +364,9 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
     }
   }
 
+  const handleUseItem = useCallback(() => round.current?.useItem(), [])
+  const handleTrick = useCallback(() => round.current?.trick(), [])
+
   const event = parkLobby?.event
   const inviteStatus = event?.kind === 'invite' && event.activity === 'race' && !event.player ? copy.inviteSent
     : event?.kind === 'accepted' || event?.kind === 'declined' || event?.kind === 'expired'
@@ -228,94 +380,24 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
   const activeLength = activeTrack === 'skySerpent' ? skyLength : cityLength
   const leave = <button type="button" className="mode-secondary" onClick={onClose}>{copy.leave}</button>
   if (state?.phase === 'running') {
-    const order = raceRenderOrder(state, mySeat)
-    const radarProgress = order.map(index => Math.max(0, state.cars[index]?.total ?? 0) / (activeLength * activeLaps))
-    const liveClock = formatRaceClock((state.tick * raceTickMs) / 1000)
-    const myCar = state.cars.find(car => car.id === mySeat)
-    const xuPips = myCar?.xuCount === undefined ? undefined : Math.min(XU_SPEED_CAP, Math.max(0, myCar.xuCount))
-    const driftLevel = myCar?.carveLevel ?? 0
-    const releasedLevel = myCar?.driftReleaseLevel ?? 0
-    const driftReleased = releasedLevel > 0 && state.tick - (myCar?.driftReleaseTick ?? 0) < 22
-    const trickOpen = myCar && myCar.total >= 0 && myCar.finishTick === null && myCar.fallSec === undefined &&
-      inTrickZone(myCar.total % activeLength, activeTrack === 'skySerpent' ? skyTricks : cityTricks, activeLength) >= 0
     return (
-      <div className="race-hud gta-race-hud online-race-hud" role="status" aria-label={copy.position(rank, state.cars.length)}>
-        <div className="gta-race-tl">
-          <GtaRaceRadar
-            progress={radarProgress}
-            laps={activeLaps}
-            total={state.cars.length}
-            playerColor="#cbe86b"
-            text={text}
-            trackId={activeTrack}
-          />
-          <button type="button" className="race-quit gta-sq-btn" aria-label={copy.leave} title={copy.leave} onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </div>
-
-        <div className="gta-race-telem">
-          <div className="gta-race-pos" aria-hidden="true">
-            <strong style={{ color: '#cbe86b' }}>{rank}</strong>
-            <span>/{state.cars.length}</span>
-          </div>
-          <div className="gta-race-clock">
-            <span className="gta-race-lap">{text.race.lap(lap, activeLaps)}</span>
-            <span className="gta-race-time">{liveClock}</span>
-          </div>
-          {connecting && <span className="race-pill" data-kind="connecting" role="status">{text.parkOnline.presence.connecting}</span>}
-        </div>
-
-        {(itemUsedCue || glideCue !== 'none' || myCar?.drafting || trickOpen || driftLevel > 0 || driftReleased) && (
-          <div className="race-pills gta-race-pills">
-            {driftLevel > 0 && <span className="race-pill" data-kind="drift" data-tier={driftLevel}>{text.race.driftLevel(driftLevel)}</span>}
-            {driftReleased && <span className="race-pill" data-kind="callout">{text.race.driftBoost(releasedLevel)}</span>}
-            {itemUsedCue && <span className="race-pill" data-kind="callout">{text.race.itemUsed}</span>}
-            {glideCue !== 'none' && (
-              <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
-                {glideCue === 'ready' ? text.race.glideReady : text.race.glideLow}
-              </span>
-            )}
-            {myCar?.drafting && (
-              <span className="race-pill race-draft-cue" data-kind="draft"><WindIcon />{text.race.drafting}</span>
-            )}
-            {trickOpen && <button type="button" className="race-pill" data-kind="trick" onClick={() => round.current?.trick()}>{text.race.trickPrompt}</button>}
-          </div>
-        )}
-
-        <div className="gta-race-br">
-          {myCar?.boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
-          <div className="gta-race-item-row">
-            <button
-              type="button"
-              className="race-item-slot gta-race-item online-race-item"
-              data-ready={Boolean(heldItem && heldItem.usable && !connecting)}
-              onClick={() => round.current?.useItem()}
-              disabled={!heldItem || !heldItem.usable || connecting}
-              aria-label={heldItem ? text.race.items[heldItem.name] : text.race.useItem}
-              title={heldItem ? text.race.items[heldItem.name] : text.race.useItem}
-            >
-              <span className="race-item-arrival" aria-hidden="true">
-                <span className="race-item-icon"><RaceItemIcon item={heldItem?.name ?? null} /></span>
-              </span>
-              {heldItem && <span className="race-item-count">×{heldItem.charges}</span>}
-            </button>
-          </div>
-          {xuPips !== undefined && (
-            <div className="gta-race-xu" role="img" aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
-              <div className="gta-race-xu-ring" aria-hidden="true">
-                <svg viewBox="0 0 100 100">
-                  <g fill="none" strokeWidth="6" transform="rotate(135 50 50)">
-                    <circle cx="50" cy="50" r="46" stroke="#ffc53d55" strokeDasharray={`${xuArc} 999`} />
-                    <circle className="gta-race-xu-fill" cx="50" cy="50" r="46" strokeDasharray={`${xuArc * xuPips / XU_SPEED_CAP} 999`} />
-                  </g>
-                </svg>
-                <strong>{xuPips}/{XU_SPEED_CAP}</strong>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <OnlineRaceHud
+        state={state}
+        mySeat={mySeat}
+        activeTrack={activeTrack}
+        activeLaps={activeLaps}
+        activeLength={activeLength}
+        rank={rank}
+        lap={lap}
+        glideCue={glideCue}
+        heldItem={heldItem}
+        connecting={connecting}
+        itemUsedCue={itemUsedCue}
+        text={text}
+        onClose={onClose}
+        onUseItem={handleUseItem}
+        onTrick={handleTrick}
+      />
     )
   }
 
