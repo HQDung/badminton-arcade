@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { crews, forMany, share } from './forMany'
+import { bigCrews, crews, forMany, share } from './forMany'
 import { armsLength, createGuard, goodSpot, holdField, join, pick, pour, putDown, ring, useField, type Guard, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { parseHouseCommand } from './houseProtocol'
@@ -39,8 +39,15 @@ it('from the second level on brings a bigger crowd, more light and a hardness of
     expect(many.weary).toBeCloseTo(level.weary! * hard)
     expect(many.crowd.boss).toBe(level.crowd.boss)
   }
-  // Whoever comes after the fourth finds a level as well.
-  expect(forMany(levels[5], 6).extra).toBe(1)
+  // From the fifth on a hardness of its own as well, with no further way or place.
+  for (const level of levels.slice(1)) {
+    const hard = [4, 5, 6, 7, 8].map((people) => forMany(level, people).weary! / level.weary!), [five, six, eight] = bigCrews[level.id]
+    expect(hard[2]).toBeCloseTo(six)
+    expect(hard[4]).toBeCloseTo(eight)
+    expect(hard[1]).toBeCloseTo(five)
+    expect(hard[3]).toBeCloseTo((six + eight) / 2)
+    expect(forMany(level, 8).extra).toBe(1)
+  }
 })
 it('says all of every map in few bytes, with what several people did there', () => {
   for (const { id, map } of levels) {

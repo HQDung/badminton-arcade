@@ -628,6 +628,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // Guarding the house with others: the room one is in, who is in it, and whether its sheet is asked for in the middle of a level.
   const [houseRoom, setHouseRoom] = useState<HouseOpening | null>(null)
   const [houseRoomNow, setHouseRoomNow] = useState<HouseRoomNow | null>(null)
+  // A level of the room is on, but the walker still stands in the city while its map is raised.
+  const [houseRoomComing, setHouseRoomComing] = useState(false)
+  const houseLaying = useRef(0)
   const [houseRoomShown, setHouseRoomShown] = useState(false)
   const onlineRace = useRef<OnlineRaceRound | null>(null)
   const recentRaceResults = useRef(new Set<string>())
@@ -735,7 +738,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     racePaused: gameMenuOpen && inRace,
     raceResult: raceCard && raceResult !== null,
     raceEntry: raceEntryOpen || (!!raceRoom && !raceRunning),
-    houseRoom: !!houseRoom && (houseRoomNow?.phase !== 'play' || houseRoomShown),
+    houseRoom: !!houseRoom && (houseRoomNow?.phase !== 'play' || houseRoomShown || houseRoomComing),
     // First-run welcome: only while simply standing in town — never over a
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
@@ -2195,6 +2198,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function leaveHouseRoom(gone = false) {
     if (!houseRoom) return
     setHouseRoom(null)
+    houseLaying.current++
+    setHouseRoomComing(false)
     setHouseRoomNow(null)
     setHouseRoomShown(false)
     setHousePanel(null)
@@ -2202,6 +2207,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     void controller.current?.layRoom(null, '', null)
     if (gone) notify(text.houseRoom.gone)
   }
+
+  // The map is raised while everybody still waits in the room, so that nobody has to be near the gate; not for each level that is only passed by.
+  const roomLevel = houseRoom && houseRoomNow?.phase === 'lobby' ? houseRoomNow.level : null
+  useEffect(() => {
+    if (roomLevel === null) return
+    const timer = window.setTimeout(() => controller.current?.prepareRoom(roomLevel), 600)
+    return () => window.clearTimeout(timer)
+  }, [roomLevel])
 
   async function joinParkMatch(code: string, ticket: string, activity?: ParkActivity) {
     if (phase !== 'walking' || inRace || raceRoom || houseRoom || pvpRef.current.active) return false
@@ -3848,7 +3861,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         </LazyChunk>}
         {houseRoom && <LazyChunk load={loadHouseRoom} text={text} onDismiss={() => leaveHouseRoom()}>
           {(HouseRoom) => <HouseRoom text={text} invite={houseRoom.invite} level={houseRoom.level} appearance={appearance} mates={broughtBy(friends)} open={currentLevel(doorSave)} parkLobby={raceParkLobby}
-            shown={chrome.overlay === 'houseRoom'} onHide={() => setHouseRoomShown(false)} onRoom={setHouseRoomNow}
+            shown={chrome.overlay === 'houseRoom'} arriving={houseRoomComing} onHide={() => setHouseRoomShown(false)} onRoom={setHouseRoomNow}
             onLaid={(laid, seat, link) => {
               if (laid) {
                 setHousePanel(null)
@@ -3856,7 +3869,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 setRaid(null)
                 setHouseRoomShown(false)
               }
-              void controller.current?.layRoom(laid, seat, link)
+              const nth = ++houseLaying.current
+              setHouseRoomComing(!!laid && !overThere)
+              void controller.current?.layRoom(laid, seat, link).finally(() => { if (nth === houseLaying.current) setHouseRoomComing(false) })
             }}
             onState={(state) => controller.current?.hearRoom(state)} onLost={loseTogether} onClose={leaveHouseRoom} />}
         </LazyChunk>}

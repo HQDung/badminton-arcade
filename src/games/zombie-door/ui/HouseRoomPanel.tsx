@@ -29,6 +29,8 @@ type Props = {
   parkLobby?: RaceParkLobby
   /** The sheet is asked for in the middle of a level. */
   shown: boolean
+  /** The level is on, but its map is not there yet. */
+  arriving?: boolean
   onHide: () => void
   onRoom: (room: HouseRoomNow | null) => void
   onLaid: (laid: HouseLaid | null, seat: string, link: HouseLink | null) => void
@@ -39,7 +41,7 @@ type Props = {
 }
 
 export default function HouseRoomPanel(props: Props) {
-  const { text, invite, parkLobby, shown, onHide, onClose } = props, copy = text.houseRoom
+  const { text, invite, parkLobby, shown, arriving, onHide, onClose } = props, copy = text.houseRoom
   const client = useRef<HouseClient | null>(null), token = useRef(''), alive = useRef(true)
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(true), [error, setError] = useState<HouseError | null>(null)
   const [typed, setTyped] = useState(''), [code, setCode] = useState(''), [me, setMe] = useState(''), [room, setRoom] = useState<HouseRoomEvent | null>(null), [copied, setCopied] = useState(false)
@@ -61,7 +63,7 @@ export default function HouseRoomPanel(props: Props) {
       // Past the last level a room can play: everybody is back here.
       if (phase.current === 'play' && event.phase === 'lobby') props.onLaid(null, '', null)
       phase.current = event.phase
-      props.onRoom({ phase: event.phase, seats: event.seats, me: seat.current })
+      props.onRoom({ phase: event.phase, level: event.level, seats: event.seats, me: seat.current })
     } else if (event.type === 'house_laid') {
       phase.current = 'play'
       // Whoever has no name yet is called by their seat, over their head as in the list.
@@ -138,7 +140,7 @@ export default function HouseRoomPanel(props: Props) {
   const leave = <button type="button" className="mode-secondary" data-leave onClick={() => onClose(false)}>{copy.leave}</button>
   const free = mostPeople - (room?.seats.length ?? 0) - (room?.reserved ?? 0)
   return (
-    <Sheet open className="house-sheet house-room" title={copy.title} closeLabel={lobby ? copy.leave : text.house.close} onClose={lobby ? () => onClose(false) : onHide}
+    <Sheet open className="house-sheet house-room" title={copy.title} closeLabel={lobby || arriving ? copy.leave : text.house.close} onClose={lobby || arriving ? () => onClose(false) : onHide}
       footer={room && (lobby ? <>
         {!alone && <button type="button" className="primary" data-ready={mine?.ready || undefined} disabled={busy || room.reserved > 0} onClick={() => client.current?.send({ type: 'house_ready', ready: !mine?.ready })}>{mine?.ready ? copy.unready : text.house.start}</button>}
         {leave}
@@ -156,6 +158,7 @@ export default function HouseRoomPanel(props: Props) {
       )}
       {room && <>
         {lobby && <button type="button" className="house-code" aria-label={`${copy.code} ${code}. ${copy.copy}`} onClick={copyCode}><b>{code}</b><span>{copied ? <><CheckIcon />{copy.copied}</> : copy.copy}</span></button>}
+        {arriving && <p className="house-hint" role="status">{copy.arriving}</p>}
         <Seats room={room} me={me} text={text} onShare={share} />
         {lobby && alone && <p className="house-hint">{copy.share}</p>}
         {lobby && <>
@@ -189,17 +192,21 @@ function Levels({ now, open, text, onPick }: { now: number; open: number; text: 
   )
 }
 
+/** How many stand side by side. */
+const inRow = 4
 /** Everybody as they look in the game, side by side on a ring of their colour; a place that is free is a button that sends the code. */
 function Seats({ room, me, text, onShare }: { room: HouseRoomEvent; me: string; text: Copy; onShare: () => void }) {
   const copy = text.houseRoom, lobby = room.phase === 'lobby', canvas = useRef<HTMLCanvasElement>(null), stage = useRef<ReturnType<typeof mountRow> | null>(null)
   const people = room.seats.map(({ id, look, ready, start }) => ({ id, look, ready: lobby ? ready : start })), latest = useRef(people)
   latest.current = people
+  // A second row once the first is full.
+  const places = room.seats.length + room.reserved < inRow && lobby || !lobby && room.seats.length <= inRow ? inRow : mostPeople
   useEffect(() => {
     let here = true
     // Without WebGL or the file the rings and the names still say all there is to know.
     import('../../../rowStage').then(({ mountRow }) => {
       if (!here || !canvas.current) return
-      stage.current = mountRow(canvas.current, mostPeople, !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      stage.current = mountRow(canvas.current, inRow, mostPeople / inRow, !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       stage.current.show(latest.current)
     }).catch(() => {})
     return () => {
@@ -210,7 +217,7 @@ function Seats({ room, me, text, onShare }: { room: HouseRoomEvent; me: string; 
   }, [])
   useEffect(() => { stage.current?.show(latest.current) }, [room])
   return (
-    <div className="house-stage">
+    <div className="house-stage" data-rows={places / inRow}>
       <ol className="house-seats">
         {room.seats.map((one, i) => {
           const set = one.here && (lobby ? one.ready : one.start)
@@ -222,7 +229,7 @@ function Seats({ room, me, text, onShare }: { room: HouseRoomEvent; me: string; 
             </li>
           )
         })}
-        {Array.from({ length: Math.max(0, mostPeople - room.seats.length) }, (_, i) => (
+        {Array.from({ length: Math.max(0, places - room.seats.length) }, (_, i) => (
           <li key={i} data-free>
             {lobby && i >= room.reserved ? <button type="button" data-invite aria-label={copy.call} onClick={onShare}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg></button> : <i aria-hidden="true" />}
             <span>{!lobby ? copy.free : i < room.reserved ? copy.coming : copy.call}</span>

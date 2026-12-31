@@ -20,7 +20,7 @@ import { makeGeometry } from '../../../geometry'
 import { areas, brothFlood, house, otherGate, otherX, useMap } from '../../../otherSide'
 import { makeSeeThrough } from '../../../seeThrough'
 import { seeThrough } from '../../../seeThrough.hot'
-import { drop, createGuard, join, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
+import { drop, createGuard, join, mostPeople, pick, pour, putDown, ring, type Guard } from '../gameplay/guard'
 import { stepGuard } from '../gameplay/guard.hot'
 import { forMany } from '../gameplay/forMany'
 import { castFilm, film, lock, lostFor, reach } from '../app/keyFilm.hot'
@@ -387,8 +387,8 @@ it('rings each guardian in the colour of whose it is, and nobody alone', () => {
   put(g, 0, -1.5)
   put(g, 1, 1.5)
   draw(g)
-  expect(rings()).toHaveLength(4)
-  expect(rings().map(({ thinInstanceCount }) => thinInstanceCount)).toEqual([1, 1, 0, 0])
+  expect(rings()).toHaveLength(mostPeople)
+  expect(rings().map(({ thinInstanceCount }) => thinInstanceCount)).toEqual([1, 1, ...Array.from({ length: mostPeople - 2 }, () => 0)])
   // Over there only, like all of it.
   expect(rings().every(({ layerMask }) => layerMask === own()[0].layerMask)).toBe(true)
   stage.setEnabled(false)

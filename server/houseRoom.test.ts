@@ -61,15 +61,15 @@ async function melon(one: Phone, i: number, guard: Guard, seq = 1) {
   await one.say({ type: 'house_do', round, seq: seq + 1, what: 'put' })
 }
 
-it('lets up to four in and refuses the fifth', async () => {
-  const { phones, code } = await gather(4)
-  expect(phones[0].room().seats.map(({ name }) => name)).toEqual(['P1', 'P2', 'P3', 'P4'])
-  const fifth = phone(5)
-  await fifth.join(code)
-  expect(fifth.error()).toBe('full')
+it('lets up to eight in and refuses the ninth', async () => {
+  const { phones, code } = await gather(8)
+  expect(phones[0].room().seats.map(({ name }) => name)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'])
+  const ninth = phone(9)
+  await ninth.join(code)
+  expect(ninth.error()).toBe('full')
 })
 
-it.each([2, 3, 4])('starts only once all %i have pressed Start', async (count) => {
+it.each([2, 3, 4, 8])('starts only once all %i have pressed Start', async (count) => {
   const { phones } = await gather(count)
   for (const one of phones.slice(0, -1)) await one.say({ type: 'house_ready', ready: true })
   await phones[0].say({ type: 'house_ready', ready: false })

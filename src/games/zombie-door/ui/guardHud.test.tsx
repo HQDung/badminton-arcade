@@ -541,7 +541,7 @@ it('counts down to the water, and says whom it sent home', async () => {
 
 it('in a room says for whom one waits, and offers the room where the levels were', async () => {
   const seat = (id: string, start: boolean) => ({ id, name: id === 'me' ? undefined : 'Mai', ready: true, start, here: true }), onRoom = vi.fn()
-  const room = (mine: boolean, theirs: boolean) => ({ phase: 'play' as const, me: 'me', seats: [seat('me', mine), seat('you', theirs)] })
+  const room = (mine: boolean, theirs: boolean) => ({ phase: 'play' as const, level: 1, me: 'me', seats: [seat('me', mine), seat('you', theirs)] })
   await set({ together: true, toured: true })
   await show({ room: room(false, true), onRoom })
   expect(one('[data-start]').textContent).toContain('Mai')

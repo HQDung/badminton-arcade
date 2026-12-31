@@ -6,7 +6,7 @@ export type HouseInvite = { code: string; ticket?: string; resume?: string }
 /** How the screen opens: into a room one is asked to, or straight into a new one for the level one is stuck at. */
 export type HouseOpening = { invite?: HouseInvite; level?: number }
 /** Who is in the room, for the HUD. */
-export type HouseRoomNow = Pick<HouseRoomEvent, 'phase' | 'seats'> & { me: string }
+export type HouseRoomNow = Pick<HouseRoomEvent, 'phase' | 'seats' | 'level'> & { me: string }
 
 export const backKey = 'badminton-arcade.house-room'
 /** The room one was in a moment ago, before the page was loaded anew. Read once. */

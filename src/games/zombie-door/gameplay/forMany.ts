@@ -13,7 +13,7 @@ export const share = 200
 
 /** The same from the second level on, less and less towards the last, which are full as they are. */
 const grows = { crowd: 0.25, gap: 0.12, until: 34 }
-/** How much tougher zombies are, and how much longer guardians rest, for two, three and four people (and whoever comes after them) than for one alone.
+/** How much tougher zombies are, and how much longer guardians rest, for two, three and four people than for one alone.
  *  Measured with players that play by themselves, so that two hold a level about six times in ten and four about three in four. */
 export const crews: Readonly<Record<number, readonly [two: number, three: number, four: number]>> = {
   2: [1.55, 1.79, 2.3], 3: [1.1, 1.31, 1.5],
@@ -28,6 +28,23 @@ export const crews: Readonly<Record<number, readonly [two: number, three: number
   28: [0.5, 0.74, 0.8], 29: [0.62, 0.8, 0.88], 30: [0.63, 0.79, 0.63],
   31: [0.97, 1.14, 1.39], 32: [0.91, 1.08, 1.43], 33: [0.82, 0.99, 1.17],
 }
+/** The same for five, six and eight, measured so that they hold a level about three times in four; seven lies half way between. They share four places,
+ *  so where those are easily overrun it is less than for four. */
+export const bigCrews: Readonly<Record<number, readonly [five: number, six: number, eight: number]>> = {
+  2: [1.99, 2.25, 2.09], 3: [1.59, 1.63, 1.59], 4: [2.74, 2.98, 3.51], 5: [1.57, 1.78, 2.08],
+  6: [1.6, 2.18, 2.9], 7: [1.14, 1.19, 1.24], 8: [1.34, 1.26, 1.49], 9: [0.94, 0.82, 0.74],
+  10: [1.33, 1.47, 1.45], 11: [1.28, 1.33, 1.49], 12: [1.12, 1.16, 1.45], 13: [0.61, 0.7, 0.94],
+  14: [0.69, 0.72, 0.83], 15: [0.56, 0.55, 0.56], 16: [0.88, 0.99, 1.11], 17: [0.87, 1.01, 1.15],
+  18: [0.85, 0.96, 1.01], 19: [0.68, 0.76, 0.93], 20: [0.61, 0.69, 0.93], 21: [0.66, 0.71, 1.02],
+  22: [0.85, 0.97, 1.11], 23: [0.87, 1.14, 1.31], 24: [0.94, 1.01, 1.21], 25: [0.49, 0.56, 0.66],
+  26: [0.5, 0.58, 0.65], 27: [0.6, 0.67, 0.81], 28: [0.37, 0.52, 0.68], 29: [0.49, 0.59, 0.96],
+  30: [0.26, 0.5, 0.26], 31: [0.86, 1.02, 1.26], 32: [0.92, 1.02, 1.49], 33: [0.82, 1.01, 1.24],
+}
+const hardFor = (level: number, people: number) => {
+  if (people < 5) return crews[level][people - 2]
+  const [five, six, eight] = bigCrews[level]
+  return people === 5 ? five : people === 6 ? six : people === 7 ? (six + eight) / 2 : eight
+}
 /** Several people get all three ways of the map, however few one alone has, and from the fourth on a way and a place more for each. */
 const opened = (level: Level, people: number): Level => {
   const extra = Math.min(moreWays[level.map].length, Math.max(0, people - 3))
@@ -39,7 +56,7 @@ export function forMany(alone: Level, people: number): Level {
   if (!extra) return alone
   const level = opened(alone, people)
   const late = level.id > 1, left = (grows.until - level.id) / (grows.until - 2)
-  const crowded = late ? grows.crowd * left : more.crowd, closer = late ? 1 - grows.gap * left : more.gap, hard = late ? crews[level.id][Math.min(extra, 3) - 1] : 1
+  const crowded = late ? grows.crowd * left : more.crowd, closer = late ? 1 - grows.gap * left : more.gap, hard = late ? hardFor(level.id, people) : 1
   const crowd = Object.fromEntries(Object.entries(level.crowd).map(([kind, count]) => [kind, kind === 'boss' ? count : Math.round(count * (1 + extra * crowded))])) as Level['crowd']
   return {
     ...level, crowd, gap: level.gap * closer ** extra, light: level.light + (late ? extra * share : 0),
