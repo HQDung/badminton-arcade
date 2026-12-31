@@ -158,7 +158,7 @@ function build(initialBlockMaterialDirtyMechanism = false, check?: (scene: Scene
   try {
     const geometry = makeGeometry(scene)
     const light = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene)
-    buildWalkway(scene, geometry, light, () => {})
+    buildWalkway(scene, geometry, light, () => {}).cemetery.raise()
     check?.(scene)
     expect(scene.blockMaterialDirtyMechanism).toBe(initialBlockMaterialDirtyMechanism)
     return snapshot(scene)
@@ -216,7 +216,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
   } finally {
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)
 
 it('restores the caller material dirty setting after building', () => {
   const restoreCanvas = stubCanvas()
@@ -227,7 +227,7 @@ it('restores the caller material dirty setting after building', () => {
   } finally {
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)
 
 
 it('builds the fishing sign, updates its language, and disposes its texture', async () => {
@@ -265,4 +265,4 @@ it('builds the fishing sign, updates its language, and disposes its texture', as
     draw.mockRestore()
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)

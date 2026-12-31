@@ -686,6 +686,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.folk.show(bittenIds)
     if (friendsNow) built.park.setFriends(friendsNow)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
+    // In pieces, while the page is still loading: nobody sees the island missing, and the page never stands still for it.
+    await built.cemetery.raise(slices(() => true))
+    if (disposed) return
     await waitForScene(scene)
     if (disposed) return
     open = true
