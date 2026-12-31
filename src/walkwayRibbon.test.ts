@@ -158,7 +158,7 @@ function build(initialBlockMaterialDirtyMechanism = false, check?: (scene: Scene
   try {
     const geometry = makeGeometry(scene)
     const light = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene)
-    buildWalkway(scene, geometry, light, () => {})
+    buildWalkway(scene, geometry, light, () => {}).cemetery.raise()
     check?.(scene)
     expect(scene.blockMaterialDirtyMechanism).toBe(initialBlockMaterialDirtyMechanism)
     return snapshot(scene)

@@ -22,7 +22,9 @@ type Vec = readonly [number, number, number]
 const rgb = (hex: string): Vec => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Vec
 
 // The gate has soups of its own so it can turn see-through as one thing.
-export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gateGlow: Soup; deep: Soup; deepGlow: Soup } {
+type Scenery = { lit: Soup; glow: Soup; gate: Soup; gateGlow: Soup; deep: Soup; deepGlow: Soup }
+/** The scenery piece by piece, so that whoever builds it can let a frame through in between. */
+export function* cemeteryPieces(): Generator<void, Scenery> {
   const soup = (): Soup => ({ positions: [], normals: [], colors: [], indices: [], blocks: [] })
   let lit = soup()
   let glow = soup()
@@ -342,6 +344,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       if (i % 9 === 0) b.put(blossom(C.flower, C.gold), 0.24, 0.03, 0.1, 0, 0.55)
     }
   }
+  yield
 
   // The lotus pond: still water, a stone kerb, pads, blooms and floating lamps.
   {
@@ -365,6 +368,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       }
     }
   }
+  yield
 
   // Tam quan: three arches under two flights of tiles, lanterns in the openings.
   const island = { lit, glow }
@@ -408,6 +412,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       s.put(guardian(C.stone2, C.stone, C.iron), 0, 0.72, -0.05, 0, 0.95)
     }
   }
+  yield
 
   lit = island.lit
   glow = island.glow
@@ -467,9 +472,10 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       u.put([spun('#ffcf70', [[0, 0], [0.03, 0.03], [0.035, 0.07], [0.012, 0.15], [0, 0.18]])], x, 1.42, 0, 0, 1, true)
     }
   }
+  yield
 
   // Graves: a tiled headstone in a low horseshoe wall, a mosaic mound, incense.
-  ;[...cemeteryGraves, ...cemeteryDeepDress.graves].forEach(({ x, z }, k) => {
+  for (const [k, { x, z }] of [...cemeteryGraves, ...cemeteryDeepDress.graves].entries()) {
     const b = pen(x, z, 0, 0.92)
     const mosaic = ['#669892', '#bd9253', '#9a6879'][k % 3]
     const wall = k & 1 ? C.wall2 : C.stone
@@ -481,7 +487,8 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       b.put([pebble('#ff7a3c', 0.05, 0.77, 1.28, 0.05, 0.06, 0.05, undefined, 6)], 0, 0, 0, 0, 1, true)
     }
     for (const q of [-1, 1]) b.put(blossom(q > 0 ? '#e8cf95' : '#e8b0a8', C.gold, 7), q * 0.5, 0.13, 1.42, 0, 0.9)
-  })
+    yield
+  }
 
   // The banyan: a fluted trunk, hanging roots, a red sash, and its shrine.
   {
@@ -509,9 +516,10 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     arch(s, 0, 1.12, 0.42, 0.48, 0.58, C.trim, C.glow, true)
     roof(s, 1.86, 1.7, 1.5, 2, 0.3)
   }
+  yield
 
   // Areca palms, frangipani, bamboo and bananas.
-  ;[...cemeteryPalms, ...cemeteryDeepDress.palms].forEach(({ x, z }, k) => {
+  for (const [k, { x, z }] of [...cemeteryPalms, ...cemeteryDeepDress.palms].entries()) {
     const b = pen(x, z, k * 1.7)
     b.put([
       spun('#9aa08f', [[0, 0], [0.27, 0], [0.2, 0.4], ...Array.from({ length: 11 }, (_, i) => { const y = 0.8 + i * 0.48, r = 0.195 - i * 0.0045; return [[r, y - 0.05], [r + 0.022, y], [r, y + 0.05]] as [number, number][] }).flat(), [0.14, 6.1], [0, 6.1]], 0, 0, 0, 11),
@@ -525,8 +533,9 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       b.put([limb(C.leaf, [0, 0.33, 0.66, 1].map((k): Ring => [...rib(k), 0.045 - k * 0.035]), { sides: 6 })])
       for (let j = 0; j < 11; j++) for (const side of [-1, 1]) { const k = 0.14 + j * 0.082, [lx, ly, lz] = rib(k); b.leaf(i % 2 ? C.leaf2 : C.leaf3, lx, ly, lz, a + side * (1.15 - k * 0.55), 0.62 - Math.abs(k - 0.45) * 0.5, 0.1, 0.06, 0.26) }
     }
-  })
-  ;[...cemeteryFrangipani, ...cemeteryDeepDress.frangipani].forEach(({ x, z }, k) => {
+    yield
+  }
+  for (const [k, { x, z }] of [...cemeteryFrangipani, ...cemeteryDeepDress.frangipani].entries()) {
     const b = pen(x, z, k * 2.1, 1.05)
     b.put([limb('#a09683', [[0, 0, 0, 0.32], [0.03, 0.5, 0, 0.22], [0, 1.95, 0, 0.18]], { sides: 11, ends: 0 }),
       ...([[-1.1, 3.2, 0.2], [1.2, 3.3, -0.2], [0.1, 3.6, 0.9], [0.2, 3.5, -1]] as const).map(([dx, dy, dz]) => limb('#a09683', [[0, 1.7, 0, 0.16], [dx * 0.55, 2.35, dz * 0.55, 0.13], [dx, dy, dz, 0.07]], { sides: 9 }))])
@@ -537,7 +546,8 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       foliage(b, i % 2 ? C.leaf : C.leaf2, fx, fy - 0.14, fz, 0.56, 0.34, i)
       for (let j = 0; j < 2; j++) b.put(blossom(C.flower, '#f0c25a'), fx + Math.cos(j * 2.6 + i) * 0.27, fy + 0.13, fz + Math.sin(j * 2.6 + i) * 0.27, i, 0.95)
     }
-  })
+    yield
+  }
   for (let i = 0; i < 40; i++) {
     const x = cemeteryBamboo.x0 + rnd() * (cemeteryBamboo.x1 - cemeteryBamboo.x0)
     const z = cemeteryBamboo.z0 + rnd() * (cemeteryBamboo.z1 - cemeteryBamboo.z0)
@@ -548,20 +558,23 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     for (let j = 1; j < 6; j++) b.post('#a6ba76', -lean * (j / 6) * high, (high * j) / 6, 0, 0.096, 0.096, 0.05, 5)
     for (let j = 0; j < 8; j++) b.leaf(j & 1 ? C.leaf2 : C.leaf3, -lean * high * (0.55 + j * 0.055), high * (0.55 + j * 0.055), 0, j * 2.4 + i, 0.85, 0.16, 0.05, 0.3)
   }
-  ;[...cemeteryBananas, ...cemeteryDeepDress.bananas].forEach(({ x, z }, k) => {
+  yield
+  for (const [k, { x, z }] of [...cemeteryBananas, ...cemeteryDeepDress.bananas].entries()) {
     const b = pen(x, z, k * 1.3)
     b.put([limb('#97a666', [[0, 0, 0, 0.28], [0, 0.5, 0, 0.21], [0, 2.5, 0, 0.12]], { sides: 11, ends: 0 })])
     for (let i = 0; i < 8; i++) b.leaf(i % 2 ? C.leaf2 : C.leaf3, 0, 2.3, 0, i * 2.4, 2.1, 0.66, 1.9 - (i % 3) * 0.4, 2.2)
-  })
+    yield
+  }
 
   // Lanterns on bent iron posts.
-  cemeteryLanterns.forEach(({ x, z, side }, k) => {
+  for (const [k, { x, z, side }] of cemeteryLanterns.entries()) {
     const b = pen(x, z, side > 0 ? 0 : Math.PI)
     b.post(C.stone, 0, 0, 0, 0.24, 0.3, 0.22, 8)
     b.post(C.iron, 0, 0.2, 0, 0.05, 0.07, 2.2, 6)
     b.put([limb(C.iron, [[0, 2.36, 0, 0.05], [0.06, 2.6, 0, 0.045], [0.26, 2.76, 0, 0.042], [0.48, 2.72, 0, 0.04], [0.58, 2.6, 0, 0.03]], { sides: 8, smooth: 3 }), pebble(C.gold, 0, 2.42, 0, 0.17, 0.15, 0.17)])
     lantern(b, silks[(k >> 1) % 3], 0.58, 2.02, 0, 1.15)
-  })
+    yield
+  }
 
   // The low wall: ochre plaster, a tiled cap and capped piers.
   for (const f of cemeteryFences) {
@@ -581,6 +594,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       p.put(lotusBud(C.stone2, 0.2, 0.46, 0), x, 1.68, 0)
     }
   }
+  yield
 
   // The footbridge: planks, red rails and gold-knobbed posts.
   {
@@ -599,6 +613,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       }
     }
   }
+  yield
   // The deep yard behind the house: five places, each with its own spirit. It
   // has soups of its own, so it is skipped whenever it lies out of view.
   const deep = { lit: soup(), glow: soup() }
@@ -674,7 +689,8 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       p.post(C.iron, 0, 0, 0, 0.05, 0.07, 1.9, 6)
       lantern(p, silks[Math.abs(x) % 3], 0, 1.6, 0, 0.9)
     }
-    dressDeepYard({ pen, roof, arch, lantern, rnd })
+    yield* dressDeepYard({ pen, roof, arch, lantern, rnd })
   }
+  yield
   return { lit: island.lit, glow: island.glow, deep: deep.lit, deepGlow: deep.glow, gate: gate.lit, gateGlow: gate.glow }
 }
