@@ -71,16 +71,16 @@ it('lists every game that has a place on the map', async () => {
   const games = places.filter(({ id }) => placeKind[id] === 'game').map(({ id }) => id)
   expect([...host.querySelectorAll('[data-game]')].map((tile) => tile.getAttribute('data-game')).sort()).toEqual(games.sort())
   expect(games).toEqual(expect.arrayContaining(['rap-xiec', 'gate']))
-  await click('[data-game="casilo"]')
+  await click('[data-game="casilo"] .menu-game-main')
   expect(city.onCasilo).toHaveBeenCalledTimes(1)
-  await click('[data-game="rap-xiec"]')
+  await click('[data-game="rap-xiec"] .menu-game-main')
   expect(city.onGo).toHaveBeenCalledWith('rap-xiec')
 })
 
 it('has one quick play on the court page', async () => {
   await act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={text} city={city}
     court={{ step: 'mode', place: 'far', pvp: { active: false, players: [] }, onQuickPlay: vi.fn(), onPvp: vi.fn() } as unknown as MenuSheetProps['court']} />))
-  await click('[data-game="court"]')
+  await click('[data-game="court"] .menu-game-main')
   expect(host.querySelectorAll('[data-action="quick"]')).toHaveLength(1)
 })
 
@@ -114,18 +114,69 @@ it('has six rows on the me tab, with everything under them', async () => {
 })
 
 
-it('offers direct activities and the last activity, respecting the guard', async () => {
+it('routes each direct activity and keeps pins usable when direct play is disabled', async () => {
   const onPlay = vi.fn()
   const showDirect = (enabled: boolean) => act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={text} city={city} directPlay={{ lastActivity: 'race', enabled, onPlay }} />))
   await showDirect(true)
-  const direct = [...host.querySelectorAll('button')].filter(b => b.textContent?.includes(text.gta.playNow))
-  expect(direct).toHaveLength(3)
-  await act(async () => direct[2].click())
-  expect(onPlay).toHaveBeenCalledWith('fishing')
-  await act(async () => button(text.gta.continuePlaying(text.gta.slices.race.label))!.click())
-  expect(onPlay).toHaveBeenCalledWith('race')
+  expect(host.querySelectorAll('[data-game]')).toHaveLength(12)
+  expect(host.querySelector('h3')?.textContent).toContain('(12)')
+  await click('[data-game="fish"] .menu-game-main')
+  await click('.menu-hero')
+  expect(onPlay.mock.calls.map(call => call[0])).toEqual(['fishing', 'race'])
   await showDirect(false)
-  expect([...host.querySelectorAll('button')].filter(b => b.textContent?.includes(text.gta.playNow)).every(b => b.disabled)).toBe(true)
+  expect(host.querySelector<HTMLButtonElement>('[data-game="race"] .menu-game-main')?.disabled).toBe(true)
+  expect(host.querySelector<HTMLButtonElement>('[data-game="fish"] .menu-game-main')?.disabled).toBe(true)
+  await click('[data-game="race"] .menu-game-location')
+  await click('[data-game="fish"] .menu-game-location')
+  await click('[data-game="court"] .menu-game-location')
+  expect(city.onGo).toHaveBeenCalledWith('race')
+  expect(city.onFish).toHaveBeenCalled()
+  expect(city.onCourt).toHaveBeenCalled()
+  expect(host.querySelector('button button')).toBeNull()
+})
+
+it('aligns footer actions at the bottom across dual, route-only, and casilo tiles in EN/VI', async () => {
+  for (const locale of ['en', 'vi'] as const) {
+    const loc = copyFor[locale]
+    await act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={loc} city={city} directPlay={{ lastActivity: null, enabled: true, onPlay: vi.fn() }} />))
+    const tiles = [...host.querySelectorAll('[data-game]')]
+    expect(tiles).toHaveLength(12)
+    expect(host.querySelector('.menu-pin-key')).toBeNull()
+    expect(host.querySelector('button button')).toBeNull()
+    for (const tile of tiles) {
+      const id = tile.getAttribute('data-game')!
+      const isDual = id === 'court' || id === 'race' || id === 'fish'
+      expect(tile.querySelector('.menu-game-body img')).not.toBeNull()
+      expect(tile.querySelector('.menu-game-copy strong')?.textContent).toBe(loc.menu.games[id as keyof typeof loc.menu.games])
+      if (isDual) {
+        expect(tile.querySelectorAll('button')).toHaveLength(2)
+        expect(tile.querySelector('.menu-game-copy small')?.textContent).toBe(id === 'court' ? loc.menu.modes : loc.menu.play)
+        expect(tile.querySelector('.menu-game-location')?.textContent).toContain(loc.menu.goToLocation)
+        expect(tile.querySelector('.menu-game-footer')).toBeNull()
+      } else {
+        expect(tile.querySelectorAll('button')).toHaveLength(1)
+        const footer = tile.querySelector('.menu-game-footer')
+        expect(footer).not.toBeNull()
+        expect(footer?.textContent).toContain(id === 'casilo' ? loc.menu.open : loc.menu.goToLocation)
+        expect(footer?.textContent?.includes('⌖')).toBe(id !== 'casilo')
+        expect(tile.querySelector('.menu-game-copy small')).toBeNull()
+      }
+    }
+  }
+})
+
+it('shares the sound control with settings across tabs', async () => {
+  const onAudio = vi.fn()
+  const render = (tab: MenuTab, muted: boolean) => act(async () => root.render(<MenuSheet open tabs tab={tab} xu={20} onTab={() => {}} onClose={() => {}} onResume={() => {}} text={text} city={city} settings={{ ...settings, muted, onAudio }} />))
+  await render('play', false)
+  expect(host.querySelector('.menu-mute')?.getAttribute('aria-pressed')).toBe('true')
+  await click('.menu-mute')
+  expect(onAudio).toHaveBeenCalledTimes(1)
+  await render('book', true)
+  expect(host.querySelector('.menu-mute')?.getAttribute('aria-pressed')).toBe('false')
+  await render('me', true)
+  await click('[data-open="audio"]')
+  expect(host.querySelector('[data-row="sound"]')?.getAttribute('aria-pressed')).toBe('false')
 })
 
 it('moves challenge to the stadium gate, excludes ship from Play games, and returns to club on result', async () => {
@@ -135,7 +186,7 @@ it('moves challenge to the stadium gate, excludes ship from Play games, and retu
   ))
   await renderCourt('far')
   expect(host.querySelector('[data-game="ship"]')).toBeNull()
-  await click('[data-game="court"]')
+  await click('[data-game="court"] .menu-game-main')
   expect(host.querySelector('[data-action="challenge"]')).toBeNull()
   await renderCourt('gate', 'en')
   expect(host.querySelector('[data-action="challenge"]')).not.toBeNull()
@@ -236,7 +287,7 @@ it('offers the two AI matches with Bruno locked until unlocked in both locales',
     const render = (brunoOpen: boolean) => act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor[locale]} city={city}
       court={{ step: 'mode', place: 'gate', pvp: { active: false, players: [] }, brunoOpen, bestScore: 0, bestStreak: 0, onMatchKiki: kiki, onMatchBruno: bruno } as unknown as MenuSheetProps['court']} />))
     await render(false)
-    if (host.querySelector('[data-game="court"]')) await click('[data-game="court"]')
+    if (host.querySelector('[data-game="court"]')) await click('[data-game="court"] .menu-game-main')
     expect(host.querySelector('[data-action="match-kiki"]')?.textContent).toBe(copyFor[locale].menu.matchKiki)
     expect(host.querySelector<HTMLButtonElement>('[data-action="match-bruno"]')?.disabled).toBe(true)
     await click('[data-action="match-kiki"]')

@@ -12,7 +12,7 @@ import { wharfMouth } from './wharfLayout'
 import { concertBridge, concertStageAnchor } from './games/tuan-tour/layout'
 import { casiloCentre } from './casiloLayout'
 import { sheetWindow, type SheetView } from './sheetWindow'
-import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, shipMooring, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish' | 'gate'
   | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'flappy-bird' | 'casilo' | 'boxing'>
@@ -82,7 +82,7 @@ export const places: readonly Place[] = [
   place('garden', -156, 63, [748, 104]),
   place('khu-dan-cu', -122, 42, [624, north], ['co-lan', 'chu-bay']),
   place('bus', -41.5, 39, [326, north]),
-  place('ship', 32.6, 31, [50, street]),
+  place('ship', shipEntry.x, shipEntry.z, markAt(shipEntry)),
   place('fish', fishingSpot.x, fishingSpot.z, markAt(fishingSpot)),
   // The old gate, at the end of the next bridge along.
   place('gate', farGate.x, farGate.z, markAt(farGate)),
@@ -148,7 +148,13 @@ export const lanes: readonly Line[] = [
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
+const shoreWays: Line[] = (['ship', 'fish'] as const).flatMap((id) => {
+  const { mark } = places.find((place) => place.id === id)!
+  const y = mark.y + 13
+  return [[mark.x, y, 105, y], [105, y, 105, street]]
+})
 const streets: readonly Line[] = [
+  ...shoreWays,
   [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
   [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 134, 170, street],
   // The bridge to the cemetery, and the way round to the wharf.
@@ -220,6 +226,7 @@ function turnOff({ id, mark }: Place, point: Point): Point {
   if (id === 'gate') return { x: farGate.x, z: -7.1 }
   if (id === 'tuan-tour') return { x: 0, z: concertBridge.z0 }
   if (id === 'fish') return wharfMouth
+  if (id === 'ship') return { x: 17.5, z: shipMooring.z }
   const lane = lanes.find(([x, y]) => x === mark.x && y === mark.y + 13)
   const y = lane ? lane[3] : street
   const line = streets.find(([, y0, , y1]) => y0 === y && y1 === y)!

@@ -72,6 +72,9 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - `src/look.test.ts` and `src/lookRules.test.ts` must pass. A new model goes on one of the lists in `lookRules.test.ts`. Lower the counts when you replace something old; never raise them to get a change through.
 - **Write new rules down:** when the owner gives a new rule or a fix teaches one, add it to `docs/LOOK.md` or this file in the same change.
 
+### Waterfront layout
+- The moored ship and fishing wharf occupy the swapped shore positions: the ship is beside the club at z = -3, and the fishing bridge at z = 31. The ship hull and rig are scaled to 90% in x and z, without scaling the player; keep the boarding route, deck bounds, map and camera in sync.
+
 ### Safari Pace (`pacing` in `src/safariKinds.ts`)
 - **One hunt at a time:** one predator, or one pride of lions. It leaves after about two scratches, and the next hunt waits 26 to 38 seconds.
 - **Calm at the gate:** no hunt for 25 seconds after coming in and nobody races the car for 15. At most two animals run beside a car at once; the others graze and only step out of its way.

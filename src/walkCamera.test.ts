@@ -7,14 +7,14 @@ import { Viewport } from '@babylonjs/core/Maths/math.viewport'
 import { Scene } from '@babylonjs/core/scene'
 import { aftMast, aftMastRadius, aftSailPoint } from './courtShipRig'
 import { clipShipRig, minShipRigClip, shipRigBounds, walkElevation, walkFollowFraming, type FollowFraming } from './walkCamera.hot'
-import { mooredShipHeightScale, shipDeck, shipDeckY, shipMooring, wallZ } from './walkmap'
+import { mooredShipHeightScale, mooredShipWidthScale, shipDeck, shipDeckY, shipMooring, wallZ } from './walkmap'
 
 // The lobby's follow camera at the ship deck (same values as src/lobby.ts).
 const orbitPitch = 0.48
 const defaultZoom = 6.8
 const signFraming = 1.55
-const mastX = shipMooring.x - aftMast.x
-const mastZ = shipMooring.z - aftMast.z
+const mastX = shipMooring.x - aftMast.x * mooredShipWidthScale
+const mastZ = shipMooring.z - aftMast.z * mooredShipWidthScale
 // Top of the walker's hair above the deck (pelvis, shoulders and hair in src/athlete.ts).
 const headTop = 1.85
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -27,7 +27,7 @@ function deckFrame(z: number): DeckFrame {
   const camHeight = shoulderY + defaultZoom * Math.sin(orbitPitch)
   const reach = defaultZoom * Math.cos(orbitPitch)
   const wide = 1
-  const targetY = shipDeckY + 0.85 + signFraming * wide * clamp((z - 19.5) / 4, 0, 1)
+  const targetY = shipDeckY + 0.85 + signFraming * wide * clamp((z - shipMooring.z + 31 - 19.5) / 4, 0, 1)
   const clip = clipShipRig(mastX, (shoulderY - shipDeckY) / mooredShipHeightScale, z, 0,
     (camHeight - shoulderY) / mooredShipHeightScale, reach)
   const follow: FollowFraming = { height: 0, pitch: 0 }
@@ -36,7 +36,7 @@ function deckFrame(z: number): DeckFrame {
 }
 
 function walkFov(aspect: number, z: number) {
-  const plaza = clamp((z - wallZ) / 10, 0, 1)
+  const plaza = clamp((z - shipMooring.z + 31 - wallZ) / 10, 0, 1)
   return Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plaza) / aspect))
 }
 
@@ -67,33 +67,33 @@ describe('walk camera', () => {
   it('clips the moved starboard aft rig and keeps the centre and side views clear', () => {
     // The lobby ship is turned a half-turn in walkway.ts, so the shared starboard
     // aft mast (x=4.4) sits at local -x from the mooring centre.
-    expect(mastX).toBeCloseTo(28.2, 6)
-    expect(mastZ).toBeCloseTo(40.9, 6)
-    expect(clipShipRig(mastX, 1.25, shipMooring.z + 4, 0, 4.25, 8)).toBeCloseTo(5.5 / 8)
+    expect(mastX).toBeCloseTo(28.64, 6)
+    expect(mastZ).toBeCloseTo(5.91, 6)
+    expect(clipShipRig(mastX, 1.25, shipMooring.z + 4, 0, 4.25, 8)).toBeCloseTo((9.5 * mooredShipWidthScale - 4) / 8)
 
     // A sightline from the deck to the starboard gaff sail's luff hits the rig box.
     const sail = aftSailPoint(0, 0.5)
-    const sailX = shipMooring.x - sail[0]
-    const sailZ = shipMooring.z - sail[2]
+    const sailX = shipMooring.x - sail[0] * mooredShipWidthScale
+    const sailZ = shipMooring.z - sail[2] * mooredShipWidthScale
     const fromZ = shipMooring.z + 3.4
     expect(clipShipRig(shipMooring.x, 1.25, fromZ, sailX - shipMooring.x, 4.25, sailZ - fromZ))
-      .toBeCloseTo((9.5 - 3.4) / (sailZ - fromZ))
+      .toBeCloseTo((9.5 * mooredShipWidthScale - 3.4) / (sailZ - fromZ))
 
     // The old centreline aft sightline is now clear of the rig.
-    expect(clipShipRig(32.6, 1.25, 34.4, 0, 4.25, 8.16)).toBe(1)
-    expect(clipShipRig(32.6, 1.25, 34.4, 0, 2, 4)).toBe(1)
-    expect(clipShipRig(32.6, 1.25, 34.4, 8.16, 4.25, 0)).toBe(1)
+    expect(clipShipRig(shipMooring.x, 1.25, shipMooring.z + 3.4, 0, 4.25, 8.16)).toBe(1)
+    expect(clipShipRig(shipMooring.x, 1.25, shipMooring.z + 3.4, 0, 2, 4)).toBe(1)
+    expect(clipShipRig(shipMooring.x, 1.25, shipMooring.z + 3.4, 8.16, 4.25, 0)).toBe(1)
     // The moved starboard sail's inboard edge crosses this side-to-side view.
-    expect(clipShipRig(36.8, 1.25, 39, -7, 3.5, 6)).toBeCloseTo(4.8 / 7)
-    expect(clipShipRig(30, 1.25, 25, 0, 4.25, -8.16)).toBe(1)
+    expect(clipShipRig(shipMooring.x + 4.2 * mooredShipWidthScale, 1.25, shipMooring.z + 8 * mooredShipWidthScale, -7 * mooredShipWidthScale, 3.5, 6 * mooredShipWidthScale)).toBeCloseTo(4.8 / 7)
+    expect(clipShipRig(30, 1.25, shipMooring.z - 6, 0, 4.25, -8.16)).toBe(1)
   })
 
   it('clips the aft rig at the deck edge without snapping or collapsing the camera', () => {
     const edgeZ = shipDeck.z1
-    expect(edgeZ).toBe(shipMooring.z + 9)
+    expect(edgeZ).toBeCloseTo(shipMooring.z + 8.05)
     const edge = clipShipRig(mastX, 1.25, edgeZ, 0, 4.25, 8)
-    const nearEdge = clipShipRig(mastX, 1.25, 39.99, 0, 4.25, 8)
-    const approaching = clipShipRig(mastX, 1.25, 39.90, 0, 4.25, 8)
+    const nearEdge = clipShipRig(mastX, 1.25, edgeZ - 0.01, 0, 4.25, 8)
+    const approaching = clipShipRig(mastX, 1.25, edgeZ - 0.1, 0, 4.25, 8)
     expect(edge).toBeCloseTo(0.5 / 8, 6)
     expect(nearEdge).toBeCloseTo(0.51 / 8, 6)
     expect(approaching).toBeCloseTo(0.6 / 8, 6)
@@ -109,10 +109,10 @@ describe('walk camera', () => {
 
   it('handles sightlines that start on the aft collision face or strictly inside the box', () => {
     // The aft rig box's deck-facing face sits half a metre past the inclusive
-    // deck edge, at world z=40.5 (local z=9.5).
-    const faceZ = shipMooring.z + 9.5
+    // deck edge (local z=9.5 before the horizontal scale).
+    const faceZ = shipMooring.z + 9.5 * mooredShipWidthScale
     const faceX = shipMooring.x - 2
-    expect(faceZ).toBe(40.5)
+    expect(faceZ).toBeCloseTo(5.55)
     expect(faceZ - shipDeck.z1).toBeCloseTo(0.5, 6)
     // Turning into the box from its deck-facing face takes the minimum positive clip.
     expect(clipShipRig(faceX, 1.25, faceZ, 0, 4.25, 8)).toBeCloseTo(minShipRigClip, 12)
@@ -129,7 +129,7 @@ describe('walk camera', () => {
     expect(clipShipRig(faceX, 11.5, faceZ, 0, 0, 8)).toBe(1)
     // Strictly inside the aft box keeps a positive, non-zero clip in every
     // direction and never reports the sightline clear.
-    const insideZ = shipMooring.z + 10.5
+    const insideZ = shipMooring.z + 10.5 * mooredShipWidthScale
     for (const [dx, dy, dz] of [[0, 0, 8], [0, 0, -8], [8, 0, 0], [0, 4.25, 0], [-8, 4.25, -8]]) {
       const clip = clipShipRig(faceX, 1.25, insideZ, dx, dy, dz)
       expect(clip).toBeCloseTo(minShipRigClip, 12)
@@ -140,28 +140,28 @@ describe('walk camera', () => {
 
   it('keeps a clear forward court view at the aft deck edge for portrait and desktop', () => {
     for (const [width, height] of [[390, 844], [1280, 800]] as const) {
-      for (const z of [39, 39.5, 39.73, shipDeck.z1]) {
+      for (const z of [shipDeck.z1 - 1, shipDeck.z1 - 0.5, shipDeck.z1 - 0.27, shipDeck.z1]) {
         const frame = deckFrame(z)
         // The camera keeps the lobby's full follow height, well above the walker's head.
         expect(frame.height).toBeCloseTo(shipDeckY + 1.25 + defaultZoom * Math.sin(orbitPitch), 6)
         expect(frame.height - (shipDeckY + headTop)).toBeGreaterThan(2)
         // The horizontal follow stops in front of the rig's collision face.
         expect(frame.camera.x).toBeCloseTo(mastX, 6)
-        expect(frame.camera.z).toBeLessThanOrEqual(shipMooring.z + 9.5 + 1e-9)
+        expect(frame.camera.z).toBeLessThanOrEqual(shipMooring.z + 9.5 * mooredShipWidthScale + 1e-9)
         // No rig box contains the camera point.
-        const lx = frame.camera.x - shipMooring.x
+        const lx = (frame.camera.x - shipMooring.x) / mooredShipWidthScale
         const ly = (frame.height - shipDeckY) / mooredShipHeightScale
-        const lz = frame.camera.z - shipMooring.z
+        const lz = (frame.camera.z - shipMooring.z) / mooredShipWidthScale
         for (const rig of shipRigBounds) {
           const within = (value: number, lo: number, hi: number) => value > lo && value < hi
           expect(within(lx, rig.x0, rig.x1) && within(ly, rig.y0, rig.y1) && within(lz, rig.z0, rig.z1)).toBe(false)
         }
         // The real mast and sail stay further back than the box face, leaving room
         // for their sway and the near plane.
-        expect(Math.hypot(frame.camera.x - mastX, frame.camera.z - mastZ) - aftMastRadius(ly)).toBeGreaterThan(0.2)
+        expect(Math.hypot(frame.camera.x - mastX, frame.camera.z - mastZ) - aftMastRadius(ly) * mooredShipWidthScale).toBeGreaterThan(0.2)
         let luffZ = Infinity
-        for (let step = 0; step <= 10; step++) luffZ = Math.min(luffZ, shipMooring.z - aftSailPoint(0, step / 10)[2])
-        expect(luffZ - frame.camera.z).toBeGreaterThan(0.5)
+        for (let step = 0; step <= 10; step++) luffZ = Math.min(luffZ, shipMooring.z - aftSailPoint(0, step / 10)[2] * mooredShipWidthScale)
+        expect(luffZ - frame.camera.z).toBeGreaterThan(0.5 * mooredShipWidthScale)
         // The follow frame looks down the court instead of up over the walker's head.
         expect(frame.pitch).toBeLessThan(-0.3)
         expect(frame.pitch).toBeGreaterThan(-0.9)
@@ -196,12 +196,12 @@ describe('walk camera', () => {
   })
 
   it('approaches the aft deck edge without a camera snap', () => {
-    let previous = deckFrame(34)
+    let previous = deckFrame(shipDeck.z1 - 6)
     let previousPitch = previous.pitch
     for (let step = 1; step <= 600; step++) {
-      const frame = deckFrame(34 + step / 100)
+      const frame = deckFrame(shipDeck.z1 - 6 + step / 100)
       expect(frame.camera.x).toBeCloseTo(mastX, 6)
-      expect(frame.camera.z).toBeLessThanOrEqual(shipMooring.z + 9.5 + 1e-9)
+      expect(frame.camera.z).toBeLessThanOrEqual(shipMooring.z + 9.5 * mooredShipWidthScale + 1e-9)
       expect(Math.abs(frame.camera.z - previous.camera.z)).toBeLessThan(0.02)
       expect(Math.abs(frame.pitch - previousPitch)).toBeLessThan(0.005)
       expect(frame.height).toBeCloseTo(previous.height, 6)
@@ -210,7 +210,7 @@ describe('walk camera', () => {
     }
     // Crossing the point where the follow ray first touches the rig's face keeps
     // the height, position and pitch continuous.
-    const boundary = shipMooring.z + 9.5 - defaultZoom * Math.cos(orbitPitch)
+    const boundary = shipMooring.z + 9.5 * mooredShipWidthScale - defaultZoom * Math.cos(orbitPitch)
     const before = deckFrame(boundary - 0.01)
     const after = deckFrame(boundary + 0.01)
     expect(before.clip).toBe(1)

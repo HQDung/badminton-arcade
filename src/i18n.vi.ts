@@ -367,6 +367,7 @@ export const vi: Copy = {
     tabs: { city: 'Bản đồ', play: 'Chơi', book: 'Sổ', me: 'Tôi' },
     groups: { court: 'Cầu lông', mini: 'Trò nhỏ', friends: 'Chơi cùng bạn', character: 'Nhân vật', gestures: 'Cử chỉ', audio: 'Âm thanh', display: 'Hiển thị', controls: 'Điều khiển' },
     games: { court: 'Cầu lông', race: 'Đua xe', boxing: 'Đấm vào mồm', 'rap-xiec': 'Xiếc', 'flappy-bird': 'Flappy Bird', gate: 'Zombie', safari: 'Safari', 'nghia-trang': 'Nghĩa trang', casilo: 'Casilô', fish: 'Câu cá', 'tuan-tour': 'Tuấn Tour', pho: 'Phở' },
+    gamesTitle: 'Trò chơi', suggested: 'Gợi ý', playAgain: 'Chơi lại', goToLocation: 'Đến vị trí', modes: 'Chế độ', open: 'Mở', play: 'Chơi', unavailable: 'Chưa khả dụng',
     onMap: 'Trên bản đồ', more: 'Thêm',
     tabsAria: 'Các mục của menu',
   },

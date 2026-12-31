@@ -11,6 +11,8 @@ import {
   cityStops,
   cityZones,
   coastalBalcony,
+  onShipDeck,
+  shipGangway,
   fishingSpot,
   isWalkSegmentClear,
   plaza,
@@ -208,7 +210,7 @@ function gpsGoalKey(goal: Point): string {
 
 function gpsWalkRegion(point: Point): 'city' | 'ship' | 'club' {
   if (point.x < -18) return 'city'
-  if (point.x > coastalBalcony.x1) return 'ship'
+  if (onShipDeck(point) || (point.x > coastalBalcony.x1 && point.x <= shipGangway.x1 && point.z >= shipGangway.z0 && point.z <= shipGangway.z1)) return 'ship'
   return 'club'
 }
 
