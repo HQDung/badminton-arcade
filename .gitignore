@@ -14,9 +14,6 @@ scripts/level-map/
 scripts/map-items/
 formal/
 migrations/
-sunset-catch/
-server/
-worker/
 src/assets/**/forma/*.forma
 !src/assets/goku/forma/goku.forma
 !src/assets/harry/forma/pistol.forma
