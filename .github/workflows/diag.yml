@@ -12,9 +12,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - name: Count files
+      - run: npm run build > /tmp/build.log 2>&1 || { tail -50 /tmp/build.log; exit 1; }
+      - name: Report modules
         run: |
+          grep -E 'modules transformed|built in' /tmp/build.log
+          echo "dist=$(find dist -type f | wc -l)"
           echo "dist=$(find dist -type f | wc -l)"
           echo "src=$(find src -type f | wc -l)"
           echo "tracked=$(git ls-files | wc -l)"
