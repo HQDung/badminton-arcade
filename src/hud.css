@@ -419,7 +419,7 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 14px;
-  border: 2px solid var(--w-rim);
+  border: 0;
   border-radius: 999px;
   background: rgba(29, 43, 74, 0.72);
   color: #fff;
@@ -430,7 +430,7 @@
   pointer-events: auto;
   touch-action: manipulation;
   user-select: none;
-  transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: transform 0.1s ease, background-color 0.14s ease, color 0.14s ease;
 }
 .arcade .lobby-sprint-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
 .arcade .lobby-sprint-btn small {
@@ -440,7 +440,6 @@
   font: 800 12px/1 var(--w-font);
 }
 .arcade .lobby-sprint-btn[data-active="true"] {
-  border-color: #fff;
   background: var(--w-gold);
   color: var(--w-navy);
 }
