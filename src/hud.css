@@ -730,6 +730,12 @@
 .arcade .ghost-book-tab img { width: 44px; height: 48px; }
 
 .arcade .safari-notes { left: var(--w-edge-l); top: calc(var(--hud-top) + var(--w-map) + 10px); }
+/* Under the online/offline line, never over it; offline that line has up to three rows of words below it. Messages go under the car in their turn. */
+.arcade { --safari-top: calc(var(--hud-top) + var(--w-map)); --safari-under: 52px; }
+.arcade[data-radar-expanded="true"] { --safari-top: calc(var(--hud-top) + 124px); }
+.arcade:has(#park-privacy) { --safari-under: 98px; }
+.arcade .arena:has(.room-chip-wrap) .safari-notes { top: calc(var(--safari-top) + var(--safari-under)); }
+.arcade .arena:has(.room-chip-wrap):has(.safari-car) .gta-feed { top: calc(var(--safari-top) + var(--safari-under) + 44px); }
 .arcade .safari-car,
 .arcade .safari-found { height: auto; min-height: 36px; padding: 0; gap: 9px; border: 0; background: none; color: #fff; filter: var(--w-lift); }
 .arcade .safari-car img { width: 50px; height: 32px; }
@@ -1513,6 +1519,7 @@
   .arcade .gta-feed,
   .arcade[data-lobby="true"] .gta-feed { width: 280px; }
   .arcade[data-radar-expanded="true"] .gta-feed { top: calc(var(--hud-top) + 204px); }
+  .arcade[data-radar-expanded="true"] { --safari-top: calc(var(--hud-top) + 194px); }
   .arcade[data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed { top: calc(var(--hud-top) + 244px); }
   .arcade .city-place-banner,
   .arcade .arena:has(.gta-feed) .city-place-banner,
