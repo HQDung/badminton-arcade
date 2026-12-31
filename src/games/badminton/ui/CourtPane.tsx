@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { emptyCareer, type CareerProgress } from '../app/career'
+import { MasteryPanel } from './MasteryPanel'
+import type { MasteryProgress, MasteryStyle } from '../app/mastery'
+import { CareerJourney } from './CareerJourney'
 import { chainGoal, brunoUnlockScore, brunoUnlockStreak } from '../gameplay/rally'
 import { CheckIcon } from '../../../icons'
 import type { Copy } from '../../../i18n'
@@ -26,12 +30,16 @@ export type CourtPaneProps = {
   pvpStatus: string
   pvpMessage: string
   onRoomCode: (code: string) => void
-  /** Where the player is: at the court gate, on the ship deck, or walking elsewhere. */
-  place: 'gate' | 'deck' | 'far'
-  /** Quick Play: at the gate/ship this enters straight away; from afar it walks to the ship court first. */
+  /** Where the player is: at the stadium gate or walking elsewhere. */
+  place: 'gate' | 'far'
+  /** Quick Play walks to the stadium when needed. */
   onQuickPlay: () => void
-  /** Kiki Challenge (ahead streak), only offered on the ship deck as before. */
+  onMatchKiki: () => void
+  onMatchBruno: () => void
+  /** Kiki Challenge (ahead streak) at the stadium. */
   onChallenge: () => void
+  onDaily?: () => void
+  daily?: { day: string; best: number; completed: boolean }
   onBruno: () => void
   onPvp: () => void
   onBackMode: () => void
@@ -42,6 +50,10 @@ export type CourtPaneProps = {
   onToggleReady: () => void
   pvp: CourtPanePvp
   brunoOpen: boolean
+  career?: CareerProgress
+  mastery?: MasteryProgress
+  masteryStyle?: MasteryStyle
+  onMastery?: (style: MasteryStyle) => void
   bestStreak: number
   bestScore: number
   /** In the Menu the choices lie as rows under a heading, without the big picture. */
@@ -60,7 +72,15 @@ export function CourtPane(p: CourtPaneProps) {
         <div className="mode-actions">
           {!p.rows && <img className="mode-hero" src={placeItem('court')} alt="" width="240" height="176" />}
           <button className="primary" type="button" data-action="quick" onClick={p.onQuickPlay}>{text.menu.playKiki}</button>
-          {p.place === 'deck' && (
+          <CareerJourney progress={p.career ?? emptyCareer()} brunoOpen={p.brunoOpen} text={text} />
+          {p.mastery && p.onMastery && <MasteryPanel progress={p.mastery} selected={p.masteryStyle} onSelect={p.onMastery} text={text} />}
+          <button className="mode-secondary" type="button" data-action="match-kiki" disabled={pvp.active && pvp.roomState === 'playing'} onClick={p.onMatchKiki}>{text.menu.matchKiki}</button>
+          <button className="mode-secondary" type="button" data-action="match-bruno" disabled={!p.brunoOpen || pvp.active && pvp.roomState === 'playing'} onClick={p.onMatchBruno}
+            title={p.brunoOpen ? undefined : text.menu.unlockBest(p.bestStreak, p.bestScore)}>{text.menu.matchBruno}{!p.brunoOpen && ` · ${text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}`}</button>
+          {p.onDaily && <button className="mode-secondary" type="button" data-action="daily" onClick={p.onDaily}>
+            {text.menu.daily(p.daily?.day ?? "", p.daily?.best ?? 0, p.daily?.completed ?? false)}
+          </button>}
+          {p.place === 'gate' && (
             <button className="mode-secondary" type="button" data-action="challenge" onClick={p.onChallenge}>
               {text.menu.challenge(chainGoal(0, text).target)}
             </button>

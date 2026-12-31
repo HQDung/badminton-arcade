@@ -1673,3 +1673,99 @@
 
 .arcade .race-push-preview circle { animation-name: race-push-preview; opacity: .7; }
 @keyframes race-push-preview { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 1; } }
+
+/* Badminton goals stay readable without covering the shot controls. */
+.arcade .arena-status { display: grid; justify-items: center; gap: 3px; }
+.arcade .arena-goals { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; max-width: min(92vw, 600px); margin: 0; padding: 2px 6px; list-style: none; border-radius: 6px; background: #10231ee8; color: #fff; font: 600 10px/1.25 var(--w-font); }
+.arcade .arena-goals li { white-space: nowrap; }
+.arcade .arena-goal-star .ui-icon { width: 10px; height: 10px; color: #ffc93f; opacity: .5; vertical-align: middle; }
+.arcade .arena-goal-star[data-done="true"] .ui-icon { opacity: 1; }
+.arcade .sheet .run-goals { align-items: start; }
+.arcade .sheet .run-goals li { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; color: #fff; opacity: 1; font: 600 11px/1.2 var(--w-font); }
+.arcade .sheet .run-goals li .ui-icon { color: #ffc93f; opacity: .5; }
+.arcade .sheet .run-goals li[data-done="true"] .ui-icon { opacity: 1; }
+.arcade .sheet .run-goals li:nth-child(2) { translate: none; }
+.arcade .receive-lesson { display: grid; justify-items: center; max-width: min(80vw, 330px); padding: 4px 8px; border-radius: 8px; color: white; background: #10231eee; font: 600 12px/1.25 var(--w-font); text-align: center; }
+.arcade[data-reduced="true"] .receive-gesture { opacity: 1; }
+/* Match scoreboard stays in flow beside pause, separate from Quick Play's .solo-score. */
+.arcade .match-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0 12px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - var(--w-btn) - 8px);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  filter: var(--w-lift);
+  pointer-events: none;
+}
+.arcade .match-side,
+.arcade .match-center {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  min-width: 0;
+}
+.arcade .match-name,
+.arcade .match-target {
+  color: #fff;
+  font: 800 11px/1.1 var(--w-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: var(--w-ink-shadow);
+  white-space: nowrap;
+}
+.arcade .match-target { color: var(--w-gold); }
+.arcade .match-points {
+  color: #fff;
+  font: 800 34px/1 var(--w-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #392839, 0 3px 10px #30203999;
+}
+.arcade .match-sep {
+  color: #fff;
+  font: 800 28px/1.1 var(--w-font);
+  text-shadow: 0 2px 0 #392839, 0 3px 10px #30203999;
+}
+@media (max-width: 380px) {
+  .arcade .match-score { gap: 0 8px; }
+  .arcade .match-name,
+  .arcade .match-target { font-size: 10px; }
+  .arcade .match-points { font-size: 30px; }
+  .arcade .match-sep { font-size: 24px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .arcade .arena-goals { font-size: 9px; }
+  .arcade .sheet .run-goals .ui-icon { width: 28px; height: 28px; }
+  .arcade .sheet.result-sheet .result-body { align-items: start; }
+  .arcade .match-score { gap: 0 10px; }
+  .arcade .match-name,
+  .arcade .match-target { font-size: 10px; line-height: 1.05; }
+  .arcade .match-points { font-size: 28px; }
+  .arcade .match-sep { font-size: 22px; }
+}
+
+.arcade .sheet .career-journey { display: grid; gap: 6px; min-width: 0; margin: 12px 0; text-align: left; color: var(--m-ink-2); font: 500 14px/1.35 var(--w-font); }
+.arcade .sheet .career-journey > strong { color: #fff; font-size: 17px; }
+.arcade .sheet .career-journey p { margin: 0; overflow-wrap: anywhere; }
+.arcade .sheet .career-steps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.arcade .sheet .career-steps li[data-done="true"] { color: var(--m-gold); }
+
+/* Cosmetic score colours, available in solo play only. */
+.arcade [data-mastery="kiki"] { --mastery-color: #84f4cb; }
+.arcade [data-mastery="bruno"] { --mastery-color: #ffd36a; }
+.arcade [data-mastery="daily"] { --mastery-color: #e1b4ff; }
+.arcade .solo-score[data-mastery] .solo-points,
+.arcade .match-score[data-mastery] .match-points { color: var(--mastery-color); }
+.arcade .sheet .mastery-panel { display: grid; gap: 6px; margin: 12px 0; text-align: left; font: 500 14px/1.35 var(--w-font); }
+.arcade .sheet .mastery-panel > strong { color: #fff; font-size: 17px; }
+.arcade .sheet .mastery-panel p { margin: 0; }
+.arcade .sheet .mastery-choice { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; text-align: left; }
+.arcade .sheet .mastery-choice small { font-size: 12px; }
+.arcade .sheet .mastery-choice[aria-pressed="true"] { outline: 2px solid var(--m-gold); outline-offset: -2px; }

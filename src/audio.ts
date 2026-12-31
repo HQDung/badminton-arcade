@@ -347,6 +347,13 @@ export function makeCourtAudio() {
       const context = core.getContext()
       if (context && !core.isMuted()) core.crowd(context.currentTime, 0.062)
     },
+    quickFireStrike() {
+      const context = core.getContext()
+      if (!context || core.isMuted()) return
+      const at = context.currentTime
+      core.layer('noise', at, 0.1, 5800, 1400, 0.19, 0.002)
+      core.layer('tone', at, 0.13, 190, 72, 0.18, 0.003)
+    },
     finishingStrike() {
       const context = core.getContext()
       if (!context || core.isMuted()) return

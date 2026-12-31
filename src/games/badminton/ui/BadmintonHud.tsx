@@ -1,11 +1,13 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { Copy } from '../../../i18n'
-import { BrokenHeartIcon, CheckIcon, HeartIcon, ShuttleIcon, SignalIcon, SwingIcon, SwipeIcon, TargetIcon } from '../../../icons'
+import { BrokenHeartIcon, CheckIcon, HeartIcon, ShuttleIcon, SignalIcon, StarIcon, SwingIcon, SwipeIcon, TargetIcon } from '../../../icons'
 import type { Side } from '../gameplay/game'
-import { livesMax, type MissAttempt, type RallyState } from '../gameplay/rally'
+import { livesMax, runGoals, type MissAttempt, type RallyState } from '../gameplay/rally'
 import type { ReceiverGuide, TimingCue } from '../app/badmintonRuntime'
 import type { PlayerRole, RoomPlayerInfo } from '../../../multiplayer/protocol'
 import type { streakSignTier } from '../gameplay/feel'
+import type { MasteryStyle } from '../app/mastery'
+import type { SoloMatchSnapshot } from '../gameplay/soloMatch'
 
 type PvpHudState = {
   active: boolean
@@ -24,6 +26,8 @@ type ChallengeBadge = {
 export function BadmintonScoreBar(props: {
   text: Copy
   pvp: PvpHudState
+  soloMatch?: SoloMatchSnapshot
+  masteryStyle?: MasteryStyle
   shownPoints: number
   shownMultiplier: number
   shownTier: ReturnType<typeof streakSignTier>
@@ -32,7 +36,23 @@ export function BadmintonScoreBar(props: {
   /** The shuttle just dropped: the heart that went is drawn broken. */
   justMissed: boolean
 }) {
-  const { text, pvp, shownPoints, shownMultiplier, shownTier, shownStreak, shownLives, justMissed } = props
+  const { text, pvp, soloMatch, masteryStyle, shownPoints, shownMultiplier, shownTier, shownStreak, shownLives, justMissed } = props
+  if (soloMatch) return (
+    <div className="match-score" data-mastery={!pvp.active ? masteryStyle : undefined} role="status" aria-label={text.menu.matchScore(soloMatch.score.player, soloMatch.score.opponent)}>
+      <div className="match-side">
+        <span className="match-name">{text.menu.matchYou}</span>
+        <b className="match-points">{soloMatch.score.player}</b>
+      </div>
+      <div className="match-center">
+        <span className="match-target">{text.menu.matchToFive}</span>
+        <b className="match-sep" aria-hidden="true">:</b>
+      </div>
+      <div className="match-side">
+        <span className="match-name">{soloMatch.rally.opponent === 'kiki' ? 'Kiki' : 'Bruno'}</span>
+        <b className="match-points">{soloMatch.score.opponent}</b>
+      </div>
+    </div>
+  )
   if (pvp.active) {
     const rivalOn = pvp.players.find((p) => p.role !== pvp.role)?.connected === true
     return (
@@ -44,7 +64,7 @@ export function BadmintonScoreBar(props: {
     )
   }
   return (
-    <div className="score solo-score">
+    <div className="score solo-score" data-mastery={masteryStyle}>
       <div className="score-col solo-points-col"><span>{text.hud.points}</span><div className="solo-points-row">
         <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={text.hud.pointsAria(shownPoints)}>{shownPoints}</b>
         {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
@@ -83,6 +103,7 @@ export function BadmintonArenaHeader(props: {
   quickTarget: number | null
   quickProgress: number
   challenge: ChallengeBadge | undefined
+  rally: RallyState | undefined
   showCharge: boolean
   fireReady: boolean
   perfectCharge: number
@@ -91,8 +112,9 @@ export function BadmintonArenaHeader(props: {
 }) {
   const {
     text, pvpActive, shownTier, shownTierLabel, quickTarget, quickProgress,
-    challenge, showCharge, fireReady, perfectCharge, showArenaStreak, shownStreak,
+    challenge, rally, showCharge, fireReady, perfectCharge, showArenaStreak, shownStreak,
   } = props
+  const goals = rally && !pvpActive ? runGoals(rally, text, challenge ? { ...challenge, done: challenge.progress >= challenge.target } : quickTarget !== null ? { target: quickTarget, progress: quickProgress, done: quickProgress >= quickTarget } : undefined) : []
   return (
     <div className="arena-header">
       {!pvpActive ? (
@@ -109,6 +131,7 @@ export function BadmintonArenaHeader(props: {
             {quickTarget !== null && <GoalCount done={Math.min(quickProgress, quickTarget)} target={quickTarget} />}
             {challenge && <GoalCount done={challenge.progress} target={challenge.target} />}
           </span>
+          {goals.length > 0 && <ul className="arena-goals" aria-label={text.result.runGoals}>{goals.map(goal => <li key={goal.id} aria-label={text.result.goalAria(goal.label, goal.done, goal.progress, goal.target)}><span className="arena-goal-star" data-done={goal.done} aria-hidden="true"><StarIcon /></span> {goal.label} · {goal.progress}/{goal.target}</li>)}</ul>}
         </div>
       ) : <span />}
       <div className="arena-badges">
@@ -139,6 +162,7 @@ export function BadmintonPlayOverlay(props: {
   soloAccent: string | undefined
   shownStreak: number
   showGesture: boolean
+  movement: 'swipe' | 'drag'
   guide: ReceiverGuide
   leftButton: RefObject<HTMLButtonElement | null>
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
@@ -150,7 +174,7 @@ export function BadmintonPlayOverlay(props: {
   const {
     text, playing, canSwing, pvpActive, playCue, timingWindow, timingCue,
     swingMiss, rally, cueDir, hitAccent, reduced, soloAccent, shownStreak,
-    showGesture, guide, leftButton, onPointerDown, onPointerMove, onPointerUp,
+    showGesture, movement, guide, leftButton, onPointerDown, onPointerMove, onPointerUp,
     onPointerCancel, onKeyboardSwing,
   } = props
   // These cues are drawn: arrows, a tick, or the two buttons lighting up.
@@ -165,7 +189,7 @@ export function BadmintonPlayOverlay(props: {
           {cueDir === 'left' || cueDir === 'right' ? <SwipeIcon side={cueDir} /> : playCue === text.cue.inPosition && <CheckIcon />}
           <span className="cue-words" data-shown={!drawnCue}>{playCue}</span>
         </span>}
-        {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}
+        {showGesture && <span className="receive-lesson"><span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" /><span>{movement === 'swipe' ? text.hud.swipeLesson : text.hud.dragLesson}</span></span>}
       </div>}
       {canSwing && <p id="receive-controls" className="visually-hidden">
         {pvpActive ? text.hud.receivePvp : text.hud.receive}

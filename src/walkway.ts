@@ -8,7 +8,6 @@ import {
 } from './games/sunset-catch'
 import { buildAquarium } from './aquarium'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
-import { baseline, singlesSideline } from './games/badminton/gameplay/rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { stepFlocks, stepSeaBreeze } from './seaBreeze.hot'
@@ -29,7 +28,6 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
@@ -530,33 +528,6 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
   ship.scaling.y = mooredShipHeightScale
   ship.rotation.y = Math.PI
-  const { x: shipX, z: shipZ } = shipMooring
-  // Keep the fixed playing surface above the deck at maximum cosmetic sway.
-  block('#479378', shipX, shipDeckY + 0.015, shipZ, 6.5, 0.10, 13.8, fillers, 'plain')
-  for (const offset of [-3.03, -singlesSideline, singlesSideline, 3.03]) {
-    block('#fff6dc', shipX + offset, shipDeckY + 0.07, shipZ, 0.04, 0.008, 13.4, fillers, 'plain')
-  }
-  for (const offset of [-baseline, -5.94, -1.98, 1.98, 5.94, baseline]) {
-    block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 6.09, 0.008, 0.04, fillers, 'plain')
-  }
-  for (const offset of [-4.34, 4.34]) {
-    block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 0.04, 0.008, 4.7, fillers, 'plain')
-  }
-  for (const offset of [-3.07, 3.07]) put([items.spun('#334644', [[0, 0], [0.17, 0], [0.16, 0.04], [0.06, 0.08], [0.05, 0.14], [0.045, 1.52], [0.06, 1.55], [0, 1.58]])], shipX + offset, shipDeckY + 0.02, shipZ)
-  put([items.bar('#fff6dc', [[-3.07, 0, 0, 0.026, 0.032], [0, -0.012, 0, 0.026, 0.032], [3.07, 0, 0, 0.026, 0.032]], { sides: 8, square: 3, smooth: 4 })], shipX, shipDeckY + 1.55, shipZ)
-  const shipNetLines: Vector3[][] = []
-  for (let i = 0; i <= 28; i++) {
-    const x = shipX + (i / 28 - 0.5) * 6.12
-    shipNetLines.push([vector(x, shipDeckY + 0.79, shipZ), vector(x, shipDeckY + 1.55, shipZ)])
-  }
-  for (let i = 0; i <= 5; i++) {
-    const y = 0.79 + i * 0.15
-    shipNetLines.push([vector(shipX - 3.06, shipDeckY + y, shipZ), vector(shipX + 3.06, shipDeckY + y, shipZ)])
-  }
-  const deckNet = CreateLineSystem('moored ship net', { lines: shipNetLines }, scene)
-  deckNet.color = Color3.FromHexString('#244c46')
-  deckNet.alpha = 0.68
-
   const oceanMat = paint('sunset ocean surface', '#ffffff')
   // Do not draw the old reflection shader after its mirror texture is removed.
   oceanMat.allowShaderHotSwapping = false
@@ -981,7 +952,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
+    skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh,
     raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, ...flightSign.lights, flightSign.beams, ...flightSign.coins, flightSign.sparks, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,

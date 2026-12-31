@@ -3,6 +3,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MenuSheet, type MenuSheetProps, type MenuTab } from './MenuSheet'
+import { BadmintonResultSheet } from './games/badminton/ui/BadmintonResult'
+import { BadmintonPlayOverlay } from './games/badminton/ui/BadmintonHud'
 import { copyFor } from './i18n'
 import { newQuest } from './cityGame'
 import { placeKind, places } from './cityPlaces'
@@ -124,4 +126,150 @@ it('offers direct activities and the last activity, respecting the guard', async
   expect(onPlay).toHaveBeenCalledWith('race')
   await showDirect(false)
   expect([...host.querySelectorAll('button')].filter(b => b.textContent?.includes(text.gta.playNow)).every(b => b.disabled)).toBe(true)
+})
+
+it('moves challenge to the stadium gate, excludes ship from Play games, and returns to club on result', async () => {
+  const renderCourt = (place: 'gate' | 'far', locale: 'en' | 'vi' = 'vi') => act(async () => root.render(
+    <MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor[locale]} city={city}
+      court={{ step: 'mode', place, pvp: { active: false, players: [] }, onQuickPlay: vi.fn(), onChallenge: vi.fn(), onBruno: vi.fn(), onPvp: vi.fn() } as unknown as MenuSheetProps['court']} />,
+  ))
+  await renderCourt('far')
+  expect(host.querySelector('[data-game="ship"]')).toBeNull()
+  await click('[data-game="court"]')
+  expect(host.querySelector('[data-action="challenge"]')).toBeNull()
+  await renderCourt('gate', 'en')
+  expect(host.querySelector('[data-action="challenge"]')).not.toBeNull()
+
+  for (const locale of ['en', 'vi'] as const) {
+    const locText = copyFor[locale]
+    await act(async () => root.render(
+      <BadmintonResultSheet
+        text={locText}
+        phase="finished"
+        pvp={{ active: false, role: null, players: [], lastResult: null, matchEnd: null }}
+        rally={{
+          rally: 5, best: 5, target: 4, over: true, winner: 'player', reason: 'miss',
+          points: 5, bonus: 0, opponent: 'kiki', strokes: [], miss: null,
+        } as never}
+        review={undefined}
+        bestScore={5}
+        newScoreRecord={false}
+        runHighlight={undefined}
+        newStreakRecord={false}
+        quickTarget={null}
+        quickProgress={0}
+        quickPlayBest={null}
+        challenge={undefined}
+        newBruno={false}
+        breakReason={undefined}
+        missed={undefined}
+        resultButton={{ current: null }}
+        onReturnToHall={vi.fn()}
+        onRematch={vi.fn()}
+        onRetrySolo={vi.fn()}
+      />,
+    ))
+    expect(host.querySelector('.mode-back')?.textContent).toBe(locText.result.backToClub)
+  }
+})
+
+it('retries solo only once from the explicit button, never from result content', async () => {
+  const retry = vi.fn()
+  await act(async () => root.render(<BadmintonResultSheet
+    text={copyFor.en} phase="finished"
+    pvp={{ active: false, role: null, players: [], lastResult: null, matchEnd: null }}
+    rally={{ points: 5 } as never} review={{ points: 5, bestStreak: 2, returns: 3, perfectCount: 1, openCornerCount: 1, fireSmashCount: 0 } as never}
+    bestScore={5} newScoreRecord={false} runHighlight={undefined} newStreakRecord={false}
+    quickTarget={6} quickProgress={2} quickPlayBest={0} challenge={undefined} newBruno={false}
+    breakReason={undefined} missed={undefined} resultButton={{ current: null }}
+    onReturnToHall={vi.fn()} onRematch={vi.fn()} onRetrySolo={retry} />))
+  for (const selector of ['.result-body', '.run-goals li', '.solo-result-stats']) {
+    await act(async () => host.querySelector(selector)!.dispatchEvent(new Event('pointerup', { bubbles: true })))
+  }
+  expect(retry).not.toHaveBeenCalled()
+  expect(host.querySelector('.run-goals')?.textContent).toContain('2/6')
+  await click('.sheet-foot .primary')
+  await click('.sheet-foot .primary')
+  expect(retry).toHaveBeenCalledTimes(1)
+})
+
+it('allows one retry for each of two successive completed runs', async () => {
+  const retry = vi.fn()
+  const result = () => <BadmintonResultSheet
+    text={copyFor.en} phase="finished"
+    pvp={{ active: false, role: null, players: [], lastResult: null, matchEnd: null }}
+    rally={{ points: 1 } as never} review={undefined} bestScore={1} newScoreRecord={false}
+    runHighlight={undefined} newStreakRecord={false} quickTarget={null} quickProgress={0}
+    quickPlayBest={null} challenge={undefined} newBruno={false} breakReason="early" missed={undefined}
+    resultButton={{ current: null }} onReturnToHall={vi.fn()} onRematch={vi.fn()} onRetrySolo={retry} />
+  for (let run = 1; run <= 2; run++) {
+    await act(async () => root.render(result()))
+    expect(host.querySelector('.miss-reason')?.textContent).toContain(copyFor.en.review.reason.early)
+    await click('.sheet-foot .primary')
+    await click('.sheet-foot .primary')
+    expect(retry).toHaveBeenCalledTimes(run)
+    await act(async () => root.render(null))
+  }
+})
+
+
+it('shows the first movement lesson without relying on animation, in both languages', async () => {
+  for (const locale of ['en', 'vi'] as const) {
+    const text = copyFor[locale]
+    const overlay = (showGesture: boolean) => <BadmintonPlayOverlay text={text} playing canSwing pvpActive={false}
+      playCue={undefined} timingWindow={false} timingCue="closed" swingMiss={undefined} rally={undefined}
+      cueDir="left" hitAccent={undefined} reduced soloAccent={undefined} shownStreak={0}
+      showGesture={showGesture} movement="swipe" guide={{ inPosition: false, positionLesson: 'move' }}
+      leftButton={{ current: null }} onPointerDown={vi.fn()} onPointerMove={vi.fn()} onPointerUp={vi.fn()}
+      onPointerCancel={vi.fn()} onKeyboardSwing={vi.fn()} />
+    await act(async () => root.render(overlay(true)))
+    expect(host.querySelector('.receive-lesson')?.textContent).toContain(text.hud.swipeLesson)
+    expect(host.querySelector('.receive-gesture')?.getAttribute('data-visible')).toBe('true')
+    await act(async () => root.render(overlay(false)))
+    expect(host.querySelector('.receive-lesson')).toBeNull()
+  }
+})
+
+it('offers the two AI matches with Bruno locked until unlocked in both locales', async () => {
+  const kiki = vi.fn(), bruno = vi.fn()
+  for (const locale of ['en', 'vi'] as const) {
+    const render = (brunoOpen: boolean) => act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor[locale]} city={city}
+      court={{ step: 'mode', place: 'gate', pvp: { active: false, players: [] }, brunoOpen, bestScore: 0, bestStreak: 0, onMatchKiki: kiki, onMatchBruno: bruno } as unknown as MenuSheetProps['court']} />))
+    await render(false)
+    if (host.querySelector('[data-game="court"]')) await click('[data-game="court"]')
+    expect(host.querySelector('[data-action="match-kiki"]')?.textContent).toBe(copyFor[locale].menu.matchKiki)
+    expect(host.querySelector<HTMLButtonElement>('[data-action="match-bruno"]')?.disabled).toBe(true)
+    await click('[data-action="match-kiki"]')
+    await render(true)
+    expect(host.querySelector<HTMLButtonElement>('[data-action="match-bruno"]')?.disabled).toBe(false)
+    await click('[data-action="match-bruno"]')
+  }
+  expect(kiki).toHaveBeenCalledTimes(2)
+  expect(bruno).toHaveBeenCalledTimes(2)
+  await act(async () => root.render(<MenuSheet open tabs tab="play" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={text} city={city}
+    court={{ step: 'mode', place: 'gate', pvp: { active: true, roomState: 'playing', players: [] }, brunoOpen: true, bestScore: 0, bestStreak: 0, onMatchKiki: kiki, onMatchBruno: bruno } as unknown as MenuSheetProps['court']} />))
+  expect(host.querySelector<HTMLButtonElement>('[data-action="match-kiki"]')?.disabled).toBe(true)
+  expect(host.querySelector<HTMLButtonElement>('[data-action="match-bruno"]')?.disabled).toBe(true)
+})
+
+it('shows match score and retries only from the explicit rematch button', async () => {
+  const retry = vi.fn()
+  const { makeSoloMatch } = await import('./games/badminton/gameplay/soloMatch')
+  const snapshot = makeSoloMatch(2).state
+  const result = { ...snapshot, phase: 'finished' as const, winner: 'player' as const, score: { player: 5, opponent: 4 } }
+  for (const locale of ['en', 'vi'] as const) {
+    await act(async () => root.render(<BadmintonResultSheet text={copyFor[locale]} phase="finished"
+      pvp={{ active: false, role: null, players: [], lastResult: null, matchEnd: null }}
+      rally={snapshot.rally} review={undefined} soloMatch={result} bestScore={0} newScoreRecord={false}
+      runHighlight={undefined} newStreakRecord={false} quickTarget={null} quickProgress={0} quickPlayBest={null}
+      challenge={undefined} newBruno={false} breakReason={undefined} missed={undefined} resultButton={{ current: null }}
+      onReturnToHall={vi.fn()} onRematch={vi.fn()} onRetrySolo={retry} />))
+    expect(host.textContent).toContain(copyFor[locale].menu.matchScore(5, 4))
+    expect(host.textContent).toContain(copyFor[locale].result.win)
+    await click('.result-summary')
+    expect(retry).not.toHaveBeenCalled()
+  }
+  await click('.result-sheet .primary')
+  await click('.result-sheet .primary')
+  expect(retry).toHaveBeenCalledTimes(1)
 })

@@ -102,3 +102,9 @@ export function opponentTelegraph(reply: RallyState['reply'], sinceLaunch: numbe
   }
   return { kind: 'standard', crouch: 0, lean: 0, swingOffset: 0, windupLift: 0 }
 }
+
+// The reach peaks before the rival contacts the return and settles by the next feed.
+export function quickCornerReach(progress: number, reducedMotion: boolean) {
+  if (reducedMotion || progress <= 0 || progress >= 1) return 0
+  return Math.sin(Math.PI * progress) * 0.3
+}
