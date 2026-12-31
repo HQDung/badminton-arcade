@@ -6,12 +6,14 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGate, type Gate } from '../../../farGate'
-import { brokenNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId } from '../../../otherSide'
+import { areas, brokenNow, floodNow, shutNow, layouts, mapNow, otherGate, otherOnly, type MapId, type OpenMap } from '../../../otherSide'
 import { refreshThings, warmShaders } from '../../../seeThrough'
-import { placeHeld, wayOpen, type Guard } from '../gameplay/guard'
+import { placeHeld, risesIn, wayOpen, type Guard } from '../gameplay/guard'
 import { demoLevel } from '../gameplay/levels'
 import { holdCrowd, makeGuardArt } from './guardArt'
 import { placeBurns, writeGuard, type Shown } from './guardArt.hot'
+import { stepTides } from './damStage.hot'
+import { burstNow, shutNow as gateShut } from './keyArt.hot'
 import { housePieces } from './houseStage'
 import { makeLessonLight } from './lessonLight'
 import { stepLessonLight, type LessonLight, type Lit, type Place } from './lessonLight.hot'
@@ -42,8 +44,11 @@ export type OtherStage = {
 }
 /** How long the next slice may take, or null when the lobby is gone. */
 type Pause = () => Promise<number | null>
-const land = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
-const makers = { 0: land(0), 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9) } as const
+const land = (map: OpenMap) => (scene: Scene, geometry: Geometry, root: TransformNode) => landPieces(map, scene, geometry, root)
+const makers = { 0: land(0), 1: housePieces, 2: phoPieces, 3: land(3), 4: land(4), 5: land(5), 6: land(6), 7: land(7), 8: land(8), 9: land(9), 10: land(10), 11: land(11) } as const
+
+/** Whether a way is one of the map's own three, which are there while no level is laid out. */
+const ownWay = (way: number) => way < 3
 
 function anyOpen(g: Guard, ways: readonly number[]) {
   for (let i = 0; i < ways.length; i++) if (wayOpen(g, ways[i])) return true
@@ -55,7 +60,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
   root.setEnabled(false)
   const making = makeGuardArt(scene, geometry, root), maps: Partial<Record<MapId, Raised>> = {}, asked: Partial<Record<MapId, Promise<boolean>>> = {}
   const own = (meshes: readonly { layerMask: number }[]) => { for (const mesh of meshes) mesh.layerMask = otherOnly }
-  let guard: Guard | null = null, tour: Shown | null = null, lamps = -1, held = 0, now: Raised | undefined, burns: boolean[] = []
+  let guard: Guard | null = null, tour: Shown | null = null, lamps = -1, held = 0, now: Raised | undefined, burns: boolean[] = [], lampsOwn = 3
   async function build(map: MapId, wait: Pause) {
     const land = new TransformNode(`other map ${map}`, scene)
     land.parent = root
@@ -72,7 +77,9 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         value.setHeld?.(held)
         // Every way is open until a level shuts one.
         for (const { mesh } of value.blocks) mesh.setEnabled(false)
+        for (const mesh of value.last ?? []) mesh.setEnabled(false)
         for (const mesh of value.ruin ? [...value.ruin.broken, value.ruin.arcs, ...value.ruin.guarded.flatMap((one) => Object.values(one))] : []) mesh.setEnabled(false)
+        for (const mesh of value.dam?.stands ?? []) mesh.setEnabled(false)
         await warmShaders(scene, value.meshes)
         maps[map] = value
         return true
@@ -106,8 +113,10 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       // Whoever fought on the map before is gone with it, and all its lamps burn.
       guard = null
       writeGuard(art, null, 0)
-      burns = layouts[map].areas.map(() => true)
-      burns.forEach((_, i) => next.setPlace(i, true))
+      burns = next.guarded.map(() => true)
+      for (const { mesh, ways } of next.paths) mesh.setEnabled(ways.some(ownWay))
+      lampsOwn = layouts[map].areas.length
+      for (let i = 0; i < lampsOwn; i++) next.setPlace(i, true)
       refreshThings(scene)
     },
     warm() {
@@ -134,10 +143,12 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       root.setEnabled(on)
       refreshThings(scene)
     },
-    step(dt, _seconds, eye) {
+    step(dt, seconds, eye) {
       // The gate burns as long as one place stands.
       const lit = guard?.phase === 'lost' ? 0 : 3
       if (lit !== lamps) gate.setLamps(lamps = lit)
+      const filmed = guard?.phase === 'lost' && tour?.on === 2 ? tour.t : 0
+      gate.swing(gateShut(filmed), burstNow(filmed))
       const sky = now!.sky
       // Up with an eye that rises over the map, or its foot would lie beyond what is drawn.
       const up = Math.max(0, eye.y - 6)
@@ -151,7 +162,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       }
       const paved = moved
       for (const { mesh, ways } of now!.paths) {
-        const walked = !guard || anyOpen(guard, ways)
+        const walked = guard ? anyOpen(guard, ways) : ways.some(ownWay)
         if (mesh.isEnabled(false) === walked) continue
         mesh.setEnabled(walked)
         moved = true
@@ -160,6 +171,11 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         const stands = shutNow().includes(way)
         if (mesh.isEnabled(false) === stands) continue
         mesh.setEnabled(stands)
+        moved = true
+      }
+      const last = now!.last, ends = !!guard?.level.free
+      if (last?.length && last[0].isEnabled(false) !== ends) {
+        for (const mesh of last) mesh.setEnabled(ends)
         moved = true
       }
       const ruin = now!.ruin, fallen = brokenNow()
@@ -178,9 +194,17 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
           moved = true
         }
       }
+      const dam = now!.dam, risen = floodNow()
+      if (dam) {
+        for (const mesh of dam.stands) if (mesh.isEnabled(false) !== risen >= 0) {
+          mesh.setEnabled(risen >= 0)
+          moved = true
+        }
+      }
       if (moved !== paved) refreshThings(scene)
+      if (dam && stepTides(dam.tides, risen, guard !== null && risesIn(guard) > 0, art.reduced, seconds, dt)) moved = true
       for (let i = 0; i < burns.length; i++) {
-        const { stays, lives, glow } = (fallen && ruin ? ruin.guarded : now!.guarded)[i], held = !guard || placeHeld(i), whole = held && (!guard || placeBurns(guard, i, art.reduced))
+        const { stays, lives, glow } = (fallen && ruin ? ruin.guarded : now!.guarded)[i], there = i < (guard ? guard.areas : areas).length, held = there && (!guard || placeHeld(i)), whole = held && (!guard || placeBurns(guard, i, art.reduced))
         if (stays.isEnabled(false) !== held || lives.isEnabled(false) !== whole) {
           stays.setEnabled(held)
           lives.setEnabled(whole)
@@ -189,17 +213,22 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
           moved = true
         }
         // The lights of the wings went out with them.
-        const on = (!guard || placeBurns(guard, i, art.reduced)) && !(fallen && i > 0)
+        const on = there && (!guard || placeBurns(guard, i, art.reduced)) && !(fallen && i > 0)
         if (on === burns[i]) continue
-        now!.setPlace(i, burns[i] = on)
+        burns[i] = on
+        if (i < lampsOwn) now!.setPlace(i, on)
         moved = true
       }
       if (guard) {
+        if (guard.people.length > 1 && !art.owners.length) {
+          art.tellApart()
+          own(root.getChildMeshes(true))
+        }
         holdCrowd(art, guard.posts.length)
-        for (let i = 0; i < guard.mates.length; i++) art.need(guard.mates[i].id)
+        for (const { mates } of guard.people) for (let i = 0; i < mates.length; i++) art.need(mates[i].id)
       }
       writeGuard(art, guard, dt, tour)
-      return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
+      return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.phase === 'lost' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },
   }
   stage.lay(first)

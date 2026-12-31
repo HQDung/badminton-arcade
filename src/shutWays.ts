@@ -2,7 +2,7 @@
 // is walked as if it had never been there: the garden wall runs on, the doors of that wing are shut,
 // an alley is fenced off, and in open country trees and rocks grow where the way lay.
 // Only numbers, in world metres. No DOM or Babylon.
-import { lead, type Land } from './otherMaps'
+import { lead, type Land } from './otherMaps.ts'
 import type { Point, Rect } from './walkmap'
 
 /** `long` metres along x, or along z when `turned`; a thing that grows has only its half width. */
@@ -37,8 +37,8 @@ function offWay(p: Point, way: readonly Point[]) {
   }
   return best
 }
-const grows: Partial<Record<number, readonly Land[]>> = { 3: ['tree', 'tree', 'rock'], 4: ['grave', 'grave', 'tree'], 5: ['tree', 'rock'], 6: ['tree'], 7: ['tree'], 9: ['cactus', 'rock', 'palm'] }
-const halves: Partial<Record<Land, number>> = { tree: 0.45, rock: 0.8, grave: 0.6, cactus: 0.6, palm: 0.4 }
+const grows: Partial<Record<number, readonly Land[]>> = { 3: ['tree', 'tree', 'rock'], 4: ['grave', 'grave', 'tree'], 5: ['tree', 'rock'], 6: ['tree'], 7: ['tree'], 9: ['cactus', 'rock', 'palm'], 10: ['bamboo'], 11: ['tree', 'rock'] }
+const halves: Partial<Record<Land, number>> = { tree: 0.45, rock: 0.8, grave: 0.6, cactus: 0.6, palm: 0.4, bamboo: 0.6 }
 
 /** Open country: what grows there anyway, thick where the way came in and scattered all along it. */
 export function openBlocks(map: number, { ways, areas, solids, water, nests }: Open): readonly Block[] {

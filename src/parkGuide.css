@@ -1,0 +1,9 @@
+/* A few words over the park, without a frame, and the button they speak of glowing where it always stands. */
+.park-guide { position: fixed; z-index: 30; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 140px); display: grid; justify-items: center; gap: 8px; text-align: center; pointer-events: none; color: #fff; font-weight: 800; text-shadow: 0 1px 3px rgb(30 18 40 / 90%), 0 0 10px rgb(30 18 40 / 70%); }
+.park-guide p { margin: 0; max-width: 22em; font-size: 17px; line-height: 1.35; }
+.park-guide div { display: flex; gap: 10px; pointer-events: auto; }
+.park-guide button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: rgb(46 33 64 / 82%); color: #fff; font: inherit; font-size: 15px; }
+.park-guide button.primary { background: #ff6b4a; }
+.arcade:has(.park-guide[data-step="2"]) #city-action-pill .gta-keycap { animation: park-guide-glow 0.9s ease-in-out infinite alternate; }
+@keyframes park-guide-glow { from { box-shadow: 0 0 0 0 #ffd45c; } to { box-shadow: 0 0 6px 9px rgb(255 212 92 / 70%); } }
+@media (prefers-reduced-motion: reduce) { .arcade:has(.park-guide[data-step="2"]) #city-action-pill .gta-keycap { animation: none; box-shadow: 0 0 0 5px #ffd45c; } }

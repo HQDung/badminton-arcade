@@ -2,7 +2,10 @@
 // the first visit to it, and after the one that got through when the level is lost.
 // The fight waits meanwhile, but for the crowd at the end of the lesson, which is watched as it runs. Runs every frame, so nothing here may allocate.
 import { areas, otherGate } from '../../../otherSide'
-import { placeOpen, type Guard } from '../gameplay/guard'
+import { mostPeople, placeOpen, type Guard } from '../gameplay/guard'
+import { castFilm, film, lostFor, meet, part } from './keyFilm.hot'
+
+export { lostFor }
 
 /** `on` is 0 for none, 1 for the tour of a map, 2 for a lost level, 3 for the crowd that ends the lesson and 4 for the place the lesson tells of; `share` is how much of the view is the look's own.
  *  `beat` says what the tour is showing: 1 the ways they come by, 2 the places to hold, 3 the gate; `drawn` is how much of the
@@ -10,40 +13,38 @@ import { placeOpen, type Guard } from '../gameplay/guard'
 export type Look = { on: 0 | 1 | 2 | 3 | 4; beat: 0 | 1 | 2 | 3; t: number; share: number; cut: boolean; eyeX: number; eyeY: number; eyeZ: number; atX: number; atY: number; atZ: number; drawn: number; place: number }
 
 /** The tour is one shot, like a film: up from behind the walker, across the whole map, down past each place to
- *  hold from left to right, round to the gate and home behind the walker. The eye never stops on the way. */
+ *  hold, the farthest from the gate first and left to right in a row, round to the gate and home behind the walker. The eye never stops on the way. */
 const rise = 2.2, home = 2
-const most = 3
+/** One place more than the three of every map for each further person (moreWays.ts). */
+const most = Math.max(3, mostPeople)
 /** How many of them this level holds: only those are flown past. */
 let places = most
 /** What the flight goes through: twice the view over the map (it glides between them), each place, and twice the gate. */
 const mostStops = most + 4
 let stops = mostStops
-/** The second each of them is reached. */
-const timeAt = new Float64Array([0, 5.8, 8.8, 11.2, 13.6, 16, 18.4])
+/** The second each of them is reached, when no two places lie wide apart; `timeAt` is for the tour that is on. */
+const soonest = new Float64Array(mostStops)
+for (let k = 1; k < mostStops; k++) soonest[k] = k < 2 ? 5.8 : 8.8 + (k - 2) * 2.4
+const timeAt = Float64Array.from(soonest)
+/** From one place to the next farther than this, in metres, takes longer, at `wideSpeed` for what is beyond. */
+const wide = 46, wideSpeed = 16
 /** Seconds the tour takes that is on, or was last. */
 export const tourLong = () => timeAt[stops - 1]
-/** Over the lost level: to the gate, and after the zombie into the arch. The last picture stays until the film. */
-const over = 0.7
-export const lostFor = 2.4
 /** From the place of the lesson the eye has farther to go. */
 const overWatched = 1.7
-const foeFrom = -2.6, foeTo = 0.6, runUp = 14
 /** The crowd of the lesson, in one shot that goes along with whoever is ahead: before them at first, then round their
  *  side, and behind them at the arch, where the film of a loss takes over. In radians from straight before them,
  *  metres out and up, and how far before the gate the turn begins and ends. */
 const lifts = 1.4, sideTo = 2.84, outFrom = 9.5, outTo = 8.8, upFrom = 5, upTo = 2.5, turnFrom = -13, turnTo = -3, firstAt = -17
 /** How far they have come, as the eye follows it: never back, however they are shoved. */
 let front = firstAt
-/** From further off the view cuts to the gate: the house stands in between. */
-const nearby = 12
-
-const smooth = (k: number) => k * k * (3 - 2 * k)
-const part = (t: number, from: number, long: number) => smooth(Math.max(0, Math.min(1, (t - from) / long)))
 
 // The flight, laid out as a tour starts: six numbers for each stop, where the eye is and what it looks at.
 const track = new Float64Array(mostStops * 6), flown = new Float64Array(6)
-/** The places from left to right, as they are flown past. */
+/** The places as they are flown past: row by row down the map towards the gate, each row from left to right. */
 const order = new Uint8Array(most)
+/** Places no farther apart than this, in metres towards the gate, are in one row. */
+const rowDeep = 3
 
 function aim(l: Look, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY: number, atZ: number) {
   l.eyeX = eyeX
@@ -58,11 +59,18 @@ function sortPlaces(g: Guard) {
   places = 0
   for (let i = 0; i < areas.length; i++) if (placeOpen(g, i)) order[places++] = i
   stops = places + 4
-  for (let i = 1; i < places; i++) for (let k = i; k > 0 && areas[order[k]].lamp.x < areas[order[k - 1]].lamp.x; k--) {
-    const last = order[k]
-    order[k] = order[k - 1]
-    order[k - 1] = last
+  for (let i = 1; i < places; i++) for (let k = i; k > 0 && areas[order[k]].lamp.z < areas[order[k - 1]].lamp.z; k--) swap(k)
+  for (let from = 0, to = 1; from < places; from = to++) {
+    while (to < places && areas[order[to]].lamp.z - areas[order[from]].lamp.z <= rowDeep) to++
+    for (let i = from + 1; i < to; i++) for (let k = i; k > from && areas[order[k]].lamp.x < areas[order[k - 1]].lamp.x; k--) swap(k)
   }
+}
+
+/** Changes a place with the one before it. */
+function swap(k: number) {
+  const last = order[k]
+  order[k] = order[k - 1]
+  order[k - 1] = last
 }
 
 function put(k: number, eyeX: number, eyeY: number, eyeZ: number, atX: number, atY: number, atZ: number) {
@@ -88,6 +96,11 @@ function layFlight(g: Guard) {
   }
   put(places + 2, x, 15, z + 7.5, x, 1.6, z - 1)
   put(places + 3, x, 14, z + 6, x, 1.6, z - 1)
+  let late = 0
+  for (let k = 1; k < stops; k++) {
+    if (k > 2 && k < places + 2) late += Math.max(0, Math.hypot(track[k * 6 + 3] - track[k * 6 - 3], track[k * 6 + 5] - track[k * 6 - 1]) - wide) / wideSpeed
+    timeAt[k] = soonest[k] + late
+  }
 }
 
 /** How fast number `c` changes at stop `k`, per second. Heights settle where they level off, so that the eye never dips below a stop. */
@@ -176,29 +189,16 @@ export function stepLook(l: Look, g: Guard, dt: number) {
     l.share = l.cut ? 1 : part(l.t, 0, lifts)
     return
   }
-  const k = Math.max(0, Math.min(1, (l.t - over * 0.6) / (lostFor - over)))
-  if (g.through >= 0) {
-    // The nearest one leads, and all the others stream in behind it, two or three abreast.
-    let n = 0
-    for (let i = 0; i < g.foes.length; i++) {
-      const foe = g.foes[i]
-      if (!foe.on) continue
-      const at = i === g.through ? 0 : ++n, row = Math.ceil(at / 3)
-      const toX = x + (at ? ((at - 1) % 3 - 1) * 0.85 + (row % 2 ? 0.2 : -0.2) : 0), toZ = z + foeFrom - row * 0.95 + (foeTo - foeFrom) * k
-      // Whoever is about runs up; whoever is far off, behind the house, is simply there.
-      const near = Math.hypot(foe.x - toX, foe.z - toZ) < runUp ? 1 - Math.exp(-dt * 6) : 1
-      foe.x += (toX - foe.x) * near
-      foe.z += (toZ - foe.z) * near
-      foe.yaw = Math.PI
-      foe.still = foe.bite = 0
-      foe.hurt = 9
-    }
-  }
-  aim(l, x + 2.6 - k * 1.1, 2.5 - k * 0.3, z - 8.4 + k * 2, x, 1.35, z)
+  castFilm(g, l.t, dt)
+  // Up at the key as it closes, down to the lock from the side, and after them through the arch.
+  const near = l.cut ? +(l.t >= film.walk) : part(l.t, film.take + 0.1, 1), after = l.cut ? +(l.t >= film.flood) : part(l.t, film.burst, 0.9), k = Math.max(0, Math.min(1, (l.t - film.flood) / (lostFor - film.flood)))
+  const eyeX = 0.9 + (2.1 - 0.9) * near, eyeY = 2.7 + (2.3 - 2.7) * near, eyeZ = -7.4 + (7.4 - 3.9) * near, atY = meet.y - 0.9 + (1.5 - meet.y + 0.9) * near, atZ = meet.z + (-1.1 - meet.z) * near
+  aim(l, x + eyeX + (2.6 - k * 1.1 - eyeX) * after, eyeY + (2.6 - k * 0.3 - eyeY) * after, z + eyeZ + (-7.4 + k * 1.2 - eyeZ) * after, x, atY + (1.45 - atY) * after, z + atZ * (1 - after))
   if (watched) {
     const to = l.cut ? 1 : part(l.t, 0, overWatched)
     aim(l, last[0] + (l.eyeX - last[0]) * to, last[1] + (l.eyeY - last[1]) * to, last[2] + (l.eyeZ - last[2]) * to,
       last[3] + (l.atX - last[3]) * to, last[4] + (l.atY - last[4]) * to, last[5] + (l.atZ - last[5]) * to)
   }
-  l.share = watched || l.cut || Math.hypot(g.me.x - x, g.me.z - z) > nearby ? 1 : part(l.t, 0, over)
+  // It looks the other way than the walker does, so it cuts there: turning round would sweep it through walls and people.
+  l.share = 1
 }

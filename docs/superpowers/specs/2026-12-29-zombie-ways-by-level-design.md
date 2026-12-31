@@ -8,7 +8,6 @@
 
 **My calls:**
 - The first and the last wave of each old level are kept, the middle one is gone. Light, prices and level numbers stay.
-- Maps with four or five levels use a different set of ways in every level.
 - A roaming zombie passes one or two places on its way, starts from the far edge or a side (from a nest in the dry safari) and walks at most 110 metres.
 - The paving, the arrows of the tour, the marks above the ways and the lines on the map are all gone in the last level; a line of words says so before it starts.
 - The lesson is unchanged.
@@ -43,3 +42,33 @@ For every later map:
 - The last level changes the place itself, not only how zombies walk. Seen from above and at eye level it must not be taken for the level before.
 - What to do is shown by the place: where friends belong, and what is held.
 - No map uses the break of the map before it.
+
+## One way of playing for each map (2026-12-30)
+
+The owner: more ideas, so that nothing repeats and grows dull. Idea 2 (holes) is built as level 6. All others below are proposals that wait for the owner's yes; each asks for something no other map asks for.
+
+| Map | Break of its last level | What the player does that is new |
+| --- | --- | --- |
+| 1 House | The garden in ruins (built) | holds a ring round the gate |
+| 2 Pho street | Holes in the ground (built, level 6) | reads which hole lights up and moves friends there in time |
+| 3 Flooded park | The dam bursts (built, level 9): water rises in steps and swallows low ground | gives ground up and moves friends to what is still dry |
+| 4 Cemetery | The lanterns go out one by one | runs to light them again, choosing which side to see |
+| 5 Dry safari | Stampede: a herd crosses a lane told by its dust | keeps friends out of the lane and lets the zombies be caught in it |
+| 6 Windmill meadow | A whirlwind wanders and carries off whoever it meets | watches its path and takes friends out of it, or lets it take zombies away |
+| 7 School yard | The bell: zombies stand like stone, then all run | sets friends up while they stand |
+| 8 Floating market | The places to hold are boats that drift | moves the defence along with them |
+| 9 Desert | Sand buries places and friends | digs them out with the racket while the storm blows |
+| 10 Bamboo forest | A gale throws the bamboo down and it stays there (built, level 30) | fells tall bamboo onto whoever is under it; in the gale, reads the lit strip and takes guardians out of it |
+| 11 Old jungle | Night: only what a lantern lights is seen (built, level 33) | watches which tree they climb down; at night, carries three lanterns to where light is wanted |
+
+The dark night (idea 3) is the last level of map 11, far from the cemetery.
+
+### The burst dam, as built (owner's yes, 2026-12-30)
+
+- Approved: the water rises three times, each time after a rush, told beforehand; the two mounds with a place to hold always stay dry; a friend it reaches goes home with all their light; lily pads float; friends may be lifted and set down again during the fight.
+- My numbers: it ends 50, 36 and 22 metres from the gate, twelve seconds are given, and a mound is 4.5 metres round its place, so that friends set up well ahead of it have to move. A simple bot loses most often with friends far ahead and left alone, and wins with those who are moved or added.
+- The crowd went from 36 to 44, since zombies wade slowly.
+
+## Three levels in every map (owner, 2026-12-30)
+
+Maps 2 to 5 had four or five levels. Now every map has three and its last level is three times its number. The levels that were too many (old 5, 7, 10, 14 and 19) left their maps, and two new maps took their place at the end: 10, the bamboo forest, and 11, the old jungle. Old saves are carried over by `renumber` in `save/doorSave.ts`: stars stay with the level they were won on, and what was open stays open.

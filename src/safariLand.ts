@@ -4,7 +4,7 @@
 //
 // The plan below is written at size 1 and set down
 // in the world by `size`, `middleX` and `middleZ`.
-import { earth, ford, mud, shore, surfaceOf } from './safariSurface'
+import { earth, ford, mud, shore, surfaceOf } from './safariSurface.ts'
 
 export type LandPoint = { x: number; z: number }
 export type HabitatId = 'savan' | 'hoa' | 'samac' | 'dam' | 'rung' | 'dem' | 'tuyet' | 'bien' | 'lua'

@@ -6,8 +6,11 @@ import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { overPlaces, overWay } from './overMap'
-import { areas, blocksOf, brokenNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId } from './otherSide'
+import { seatColors } from './games/zombie-door/gameplay/houseProtocol'
+import { allWays, areas, blocksOf, brokenNow, floodNow, hallWalls, ruinBox, cart, emptyHouses, gardenWalls, house, houseWalls, layouts, mapNow, nestSpots, onOtherSide, otherGate, otherX, shops, shutNow, street, type MapId, type OpenMap } from './otherSide'
 import { ruins } from './brokenGarden'
+import { holes } from './games/zombie-door/gameplay/holes'
+import { damFoot, floodEnds, mounds, moundWide } from './flood'
 import { blockBox } from './shutWays'
 import type { Rect } from './walkmap'
 import {
@@ -71,34 +74,36 @@ const radarWorldMarkup = { __html: radarWorld }
 // The other side of the old gate: the garden, the street, the house and its walls.
 const plate = (r: Rect, fill: string) => `<rect x="${r.x0.toFixed(1)}" y="${r.z0.toFixed(1)}" width="${(r.x1 - r.x0).toFixed(1)}" height="${(r.z1 - r.z0).toFixed(1)}" rx=".4" fill="${fill}"/>`
 const overLine = (way: readonly Point[]) => `<polyline points="${way.map(({ x, z }) => `${x},${z}`).join(' ')}" fill="none" stroke="#7d8784" stroke-width="2.4" stroke-linejoin="round"/>`
-const landSheet = (map: 0 | 3 | 4 | 5 | 6 | 7 | 8 | 9, earth: string) => {
-  const { water, ways, things, nests } = layouts[map]
-  return { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, earth) + water.map((r) => plate(r, '#4f97a6')).join('') + ways.map((w) => [lead(w), ...w]).map(overLine).join('')
+const landSheet = (map: OpenMap, earth: string) => {
+  const { water, things, nests } = layouts[map]
+  return { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, earth) + water.map((r) => plate(r, '#4f97a6')).join('') + allWays(map).map((w) => [lead(w), ...w]).map(overLine).join('')
     + things.map(({ x, z, half, kind }) => plate({ x0: x - half - 0.4, x1: x + half + 0.4, z0: z - half - 0.4, z1: z + half + 0.4 }, kind === 'grave' ? '#8a8494' : kind === 'rock' ? '#9a9486' : '#2f5f3a')).join('')
     + nests.map(({ x, z }) => plate({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 }, '#6d3f5f')).join('') }
 }
-const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + layouts[1].ways.map(overLine).join('')
+const overWorldMarkup = { 0: landSheet(0, '#5c8a56'), 1: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + allWays(1).map(overLine).join('')
   + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + gardenWalls.map(({ x, z, long, turned }) => plate(turned ? { x0: x - 0.4, x1: x + 0.4, z0: z - long / 2, z1: z + long / 2 } : { x0: x - long / 2, x1: x + long / 2, z0: z - 0.4, z1: z + 0.4 }, '#a7a294')).join('')
   + plate(house.outer, '#e3c79a') + houseWalls.map((r) => plate(r, '#7d4a40')).join('') },
-  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + layouts[2].ways.map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e') }
+  2: { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#7a4f4c') + plate({ x0: otherX - 38, x1: otherX + 38, z0: -78, z1: 1.8 }, '#cdb08c') + allWays(2).map(overLine).join('') + shops.map((r) => plate(r, '#a85c4c')).join('') + plate(cart, '#c8453c') }, 3: landSheet(3, '#4f7f4a'), 4: landSheet(4, '#39414f'), 5: landSheet(5, '#a98450'), 6: landSheet(6, '#6f9a3f'), 7: landSheet(7, '#9a7458'), 8: landSheet(8, '#688060'), 9: landSheet(9, '#c9a45e'), 10: landSheet(10, '#6f9450'), 11: landSheet(11, '#46704a') }
 
 const drawnRadar = new Map<string, { __html: string }>()
 /** The first map in ruins. */
 const brokenRadar = { __html: plate({ x0: otherX - 90, x1: otherX + 90, z0: -120, z1: 40 }, '#3f5a52') + plate(street, '#7d8784') + emptyHouses.map(({ x, z }) => plate({ x0: x - 3.8, x1: x + 3.8, z0: z - 3.8, z1: z + 3.8 }, '#5d6b6b')).join('')
   + plate(house.outer, '#8f7d62') + plate(house.rooms[0], '#e3c79a') + hallWalls.map((r) => plate(r, '#7d4a40')).join('') + ruins.map((ruin) => plate(ruinBox(ruin), ruin.kind === 'roof' ? '#7d4a40' : '#a7a294')).join('') }
+/** The three every map has; the further ones are drawn only for the people who hold them. */
+const ownWays = [0, 1, 2]
 /** The ground over there with only those `ways` that a level comes by: they are the only lines on it, in their order. */
-function overMarkup(map: MapId, ways?: readonly number[]) {
+function overMarkup(map: MapId, ways: readonly number[] = ownWays) {
   if (brokenNow()) return brokenRadar
-  if (!ways) return overWorldMarkup[map]
   const shut = shutNow(), key = `${map} ${ways.join()} ${shut.join()}`
   let known = drawnRadar.get(key), way = 0
   if (!known) drawnRadar.set(key, known = { __html: overWorldMarkup[map].__html.replace(/<polyline[^>]*>/g, (line) => ways.includes(way++) ? line : '')
+    + (map === 5 ? nestSpots.filter((_, i) => i > 2 && ways.includes(i)).map(({ x, z }) => plate({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 }, '#6d3f5f')).join('') : '')
     + blocksOf(map).filter((block) => shut.includes(block.way)).map((block) => plate(blockBox(block), block.long === undefined ? '#2f5f3a' : block.kind === 'bed' ? '#7f9a5a' : '#a7a294')).join('') })
   return known
 }
 
-const radarGround = { 0: '#5c8a56', 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a' }
+const radarGround = { 0: '#5c8a56', 1: '#2b4c48', 2: '#6a4444', 3: '#4f7f4a', 4: '#39414f', 5: '#a98450', 6: '#6f9a3f', 7: '#9a7458', 8: '#688060', 9: '#b8955a', 10: '#7d8a48', 11: '#3c6040' }
 
 /** The six places one holds over there: a warm lamp, or none and the ground gone dark once zombies have it. */
 function PlacesToHold({ dark, places, size }: { dark: readonly number[] | undefined; places: readonly number[] | undefined; size: number }) {
@@ -112,6 +117,18 @@ function PlacesToHold({ dark, places, size }: { dark: readonly number[] | undefi
       </g>
     )
   })}</>
+}
+
+/** The water of the burst dam so far, the ground it takes next once that is told, and the mounds that stay dry. */
+function Flood({ risen, soon }: { risen: number; soon: boolean }) {
+  const from = risen ? floodEnds[risen - 1] : damFoot, next = floodEnds[risen]
+  return (
+    <g data-flood={risen}>
+      {risen > 0 && <rect x={otherX - 38} y={damFoot} width={76} height={from - damFoot} fill="#5fb0c0" />}
+      {next !== undefined && <rect x={otherX - 38} y={from} width={76} height={next - from} fill="#c9f6ff" fillOpacity={soon ? 0.5 : 0.14} />}
+      {mounds.map(({ x, z }) => <circle key={x} cx={x} cy={z} r={moundWide} fill="#6f9f58" stroke="#d6c08a" strokeWidth={0.6} />)}
+    </g>
+  )
 }
 
 const hearNothing = () => () => {}
@@ -129,6 +146,7 @@ export function GtaCityRadar({
   haunted = false,
   getBlip,
   house: fight,
+  getCrew,
   text,
 }: {
   getPose: () => RadarPose
@@ -145,8 +163,16 @@ export function GtaCityRadar({
   getBlip?: () => Point | null
   /** How the fight over there stands, for its places on the radar. */
   house?: HouseStore
+  /** The others of a room, over there. */
+  getCrew?: () => readonly { seat: number; x: number; z: number }[] | undefined
   text: Copy
 }) {
+  const [crew, setCrew] = useState<readonly { seat: number; x: number; z: number }[]>()
+  useEffect(() => {
+    if (!getCrew) { setCrew(undefined); return }
+    const id = window.setInterval(() => setCrew(getCrew()), 160)
+    return () => window.clearInterval(id)
+  }, [getCrew])
   const [blip, setBlip] = useState<Point | null>(null)
   const stands = useSyncExternalStore(fight?.subscribe ?? hearNothing, fight?.get ?? nothing)
   useEffect(() => {
@@ -269,6 +295,7 @@ export function GtaCityRadar({
             <rect x="0" y="0" width={w} height={h} fill={over ? radarGround[mapNow()] : "#3ba3bd"} />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
               <g key={over ? `over ${mapNow()} ${stands?.ways?.join()} ${brokenNow()}` : 'city'} dangerouslySetInnerHTML={over ? overMarkup(mapNow(), stands?.ways) : radarWorldMarkup} />
+              {over && floodNow() >= 0 && <Flood risen={floodNow()} soon={(stands?.risesIn ?? 0) > 0} />}
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline
@@ -290,6 +317,7 @@ export function GtaCityRadar({
                 </g>
               )}
               {over && fight && <PlacesToHold places={stands?.places} dark={stands?.dark} size={2.1 / scale} />}
+              {over && stands?.holes && holes.map(({ x, z }, i) => <circle key={i} data-hole={stands.opening === i || undefined} cx={x} cy={z} r={(stands.opening === i ? 2.6 : 1.6) / scale} fill={stands.opening === i ? '#c6ff5a' : '#241820'} />)}
               {over && <path transform={`translate(${otherGate.x} ${otherGate.z}) scale(${-0.4 / scale})`} d="M0-12l11 3V0c0 7-4 11-11 13C-7 11-11 7-11 0v-9z" fill="#ef4b3a" stroke="#fff" strokeWidth="2.5" />}
               {places.map(({ id, at }) => (
                 <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />
@@ -328,6 +356,10 @@ export function GtaCityRadar({
               </g>
             )}
 
+            {over && crew?.map(({ seat, x, z }) => {
+              const at = projectRadarPoint({ x, z }, pose, pose.cameraYaw, w, h, scale), pull = expanded ? 1 : Math.min(1, (cx - 7) / Math.max(1, Math.hypot(at.x - cx, at.y - cy)))
+              return <circle key={seat} data-crew={seat} cx={Math.max(6, Math.min(w - 6, cx + (at.x - cx) * pull))} cy={Math.max(6, Math.min(h - 6, cy + (at.y - cy) * pull))} r="4" fill={seatColors[seat]} stroke="#fff" strokeWidth="1.2" />
+            })}
             {blip && (() => {
               const at = projectRadarPoint({ x: pose.x + blip.x, z: pose.z + blip.z }, pose, pose.cameraYaw, w, h, scale)
               const pull = expanded ? 1 : Math.min(1, (cx - 7) / Math.max(1, Math.hypot(at.x - cx, at.y - cy)))

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyFor, loadCopy } from '../../../i18n'
 import { makeHouseStore } from '../app/houseStore'
 import { acts, type GuardView } from '../app/houseGuard'
-import { prices } from '../gameplay/levels'
+import { levels, prices } from '../gameplay/levels'
 import { houseButton } from './houseKey'
 import { sceneOf } from './Lesson'
 import GuardHud, { type GuardHudProps } from './GuardHud'
@@ -16,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
+  act: 'swing', beams: false, level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -48,6 +48,14 @@ it('one coral button, and it says what it does', async () => {
   }
   expect(said.size).toBe(acts.length)
   expect(said).toContain(copyFor.vi.house.acts.swing)
+})
+
+it('the racket of whoever wears Goku is a beam, and only the racket', async () => {
+  await show()
+  await set({ act: 'swing', beams: true })
+  expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.beam)
+  await set({ act: 'lift', beams: true })
+  expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.acts.lift)
 })
 
 it('answers the finger as it lands, once, and the keyboard too', async () => {
@@ -152,8 +160,8 @@ it('the map shows every level with its stars, and a card before one is played', 
 
 it('clouds lie over every map that cannot be played yet', async () => {
   await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
-  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8'])
-  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(8)
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10'])
+  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(6)
 })
 
 it('tapping a friend shows whom its map brings', async () => {
@@ -204,7 +212,7 @@ it('has no frames, and nothing too small for a thumb', () => {
 
 it('shows only who can be put down, with the book behind a button of its own', async () => {
   const root = host.ownerDocument
-  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  await show({ panel: 'friends', mine: { ...openHearts(emptyFriends()), hearts: {} } })
   expect(root.querySelector('[data-pick]')).not.toBeNull()
   expect(root.querySelector('[data-friend]')).toBeNull()
   await act(async () => root.querySelector<HTMLButtonElement>('[data-book]')!.click())
@@ -238,15 +246,22 @@ it('offers to take away whoever one stands beside, and only then', async () => {
 it('says before the last level of a map that there are no paths, on the tour as well', async () => {
   await show()
   expect(one('[data-free]')).toBeNull()
+  const plain = levels.find(({ free, broken, holes, dam }) => free && !broken && !holes && !dam)!.id
   // The garden in ruins says its own.
   await set({ level: 3 })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.broken)
-  await set({ level: 8 })
+  // The street full of holes says its own as well.
+  await set({ level: 6 })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.holes)
+  // The burst dam says its own as well.
+  await set({ level: levels.find(({ dam }) => dam)!.id })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.dam)
+  await set({ level: plain })
   expect(one('[data-free]').textContent).toBe(copyFor.vi.house.free)
-  await set({ level: 8, look: 1, beat: 1 })
+  await set({ level: plain, look: 1, beat: 1 })
   expect(one('.house-say').textContent).toContain(copyFor.vi.house.free)
   expect(host.textContent).not.toContain(copyFor.vi.house.tour[0])
-  await set({ level: 8, look: 0, beat: 0, phase: 'wave' })
+  await set({ level: plain, look: 0, beat: 0, phase: 'wave' })
   expect(one('[data-free]')).toBeNull()
 })
 
@@ -282,7 +297,7 @@ it('follows the map of the level, and leaves the note out with nobody to speak o
   await set({ level: 4, mates: [{ id: 'ot', hearts: 1, lent: false }] })
   expect(one('[data-others]')).toBeNull()
   // In the desert the sandstorm is told too.
-  await set({ level: 30, mates: [{ id: 'ot', hearts: 1, lent: false }] })
+  await set({ level: 25, mates: [{ id: 'ot', hearts: 1, lent: false }] })
   expect(names('[data-best] button')).toEqual(['plant:xrong', 'plant:bui', 'animal:lacda', 'animal:dadieu', 'ghost:chui'])
   expect(one('[data-others] p').textContent).toContain(copyFor.vi.house.othersStorm)
 })
@@ -489,4 +504,34 @@ it('says why the gate lets nobody out during the lesson', async () => {
   await show({ door: { stars: [], posts: [] } })
   await set({ demo: 3, phase: 'wave', shut: true })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.demo.shut)
+})
+
+it('counts down to the hole that is about to open', async () => {
+  await show()
+  await set({ level: 6, phase: 'wave', holes: true, opening: 2, opensIn: 4 })
+  expect(one('[data-hole]').textContent).toBe(copyFor.vi.house.opening(4))
+})
+
+it('counts down to the water, and says whom it sent home', async () => {
+  await show()
+  const { id } = levels.find(({ dam }) => dam)!
+  await set({ level: id, phase: 'wave', risen: 0, risesIn: 7 })
+  expect(one('[data-flood]').textContent).toBe(copyFor.vi.house.rising(7))
+  await set({ level: id, phase: 'wave', risen: 1, washed: 2 })
+  expect(one('[data-flood]')).toBeNull()
+  expect(one('[data-washed]').textContent).toBe(copyFor.vi.house.washed(2))
+})
+
+it('in a room says for whom one waits, and offers the room where the levels were', async () => {
+  const seat = (id: string, start: boolean) => ({ id, name: id === 'me' ? undefined : 'Mai', ready: true, start, here: true }), onRoom = vi.fn()
+  const room = (mine: boolean, theirs: boolean) => ({ phase: 'play' as const, me: 'me', seats: [seat('me', mine), seat('you', theirs)] })
+  await set({ together: true, toured: true })
+  await show({ room: room(false, true), onRoom })
+  expect(one('[data-start]').textContent).toContain('Mai')
+  expect(one('[data-open="levels"]')).toBeNull()
+  await press(one('[data-open="room"]'))
+  expect(onRoom).toHaveBeenCalled()
+  await show({ room: room(true, false), onRoom })
+  expect(one('[data-start]')).toBeNull()
+  expect(one('[data-wait]').textContent).toContain('Mai')
 })

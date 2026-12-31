@@ -4,8 +4,8 @@ import { createGuard, pace, reachNow, wayNow } from './guard'
 import { levels } from './levels'
 
 it('has three levels on each of the maps six to eight', () => {
-  expect(levels.map((level) => level.id)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1))
-  expect(levels.slice(20, 29).map((level) => level.map)).toEqual([6, 6, 6, 7, 7, 7, 8, 8, 8])
+  expect(levels.map((level) => level.id)).toEqual(Array.from({ length: 33 }, (_, i) => i + 1))
+  expect(levels.slice(15, 24).map((level) => level.map)).toEqual([6, 6, 6, 7, 7, 7, 8, 8, 8])
 })
 
 it('leaves every way of them open to walk, with its lamp on it', () => {
@@ -19,7 +19,7 @@ it('leaves every way of them open to walk, with its lamp on it', () => {
 })
 
 it('the wind makes a throw go further until a rush is over, then shorter', () => {
-  const g = createGuard(levels[20], [])
+  const g = createGuard(levels[15], [])
   const at = (turn: number) => reachNow({ ...g, turn }, 'duaHau', 1)
   expect(at(0)).toBeGreaterThan(at(1))
   expect(reachNow({ ...g, level: levels[0] }, 'duaHau', 1)).toBe(7)
@@ -27,7 +27,7 @@ it('the wind makes a throw go further until a rush is over, then shorter', () =>
 })
 
 it('after the school bell they rush in by fours', () => {
-  const g = createGuard(levels[23], [])
+  const g = createGuard(levels[18], [])
   const gaps = pace(g.level, () => 0.5).gaps.slice(1, 5)
   expect(gaps.slice(0, 3).every((gap) => gap < g.level.gap)).toBe(true)
   expect(gaps[3]).toBeGreaterThan(g.level.gap)
@@ -35,7 +35,7 @@ it('after the school bell they rush in by fours', () => {
 })
 
 it('the floating market opens other ways after every rush', () => {
-  const g = createGuard(levels[26], [])
+  const g = createGuard(levels[21], [])
   const open = (turn: number) => g.level.ways.map((way) => wayNow({ ...g, turn }, way)).sort().join()
   expect(new Set([open(0), open(1), open(2)]).size).toBe(3)
   expect(wayNow({ ...g, level: levels[0], turn: 2 }, 1)).toBe(1)

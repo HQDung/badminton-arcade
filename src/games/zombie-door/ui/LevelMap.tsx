@@ -65,7 +65,7 @@ function Clouds({ map, nearest, leaving }: { map: number; nearest: boolean; leav
 /** What is opened over the map: a level, or a whole map with its friends. */
 type Card = { map: number; level?: number }
 
-export function LevelMap({ text, door, now, walk, built = levels.length, onLevel, onClose }: {
+export function LevelMap({ text, door, now, walk, built = levels.length, onLevel, onClose, onTogether }: {
   text: Copy
   door: DoorSave
   /** The level that waits in the house. */
@@ -75,6 +75,8 @@ export function LevelMap({ text, door, now, walk, built = levels.length, onLevel
   built?: number
   onLevel: (level: number) => void
   onClose: () => void
+  /** Opens a room to guard a level with others. */
+  onTogether?: (level?: number) => void
 }) {
   const field = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null)
   const [walking, setWalking] = useState(walk !== null && walk < built), [card, setCard] = useState<Card | null>(null)
@@ -121,7 +123,7 @@ export function LevelMap({ text, door, now, walk, built = levels.length, onLevel
   const first = (map: number) => levelMaps[map].levels.includes(next) ? next : levelMaps[map].levels[0]
   return (
     <Sheet open onClose={onClose} className="house-sheet level-sheet" closeLabel={text.house.close}
-      title={<StarSum name={text.house.levels} sum={sum} />}>
+      title={<StarSum name={text.house.levels} sum={sum} />} footer={onTogether && !walking && <button type="button" className="mode-secondary" data-together onClick={() => onTogether()}>{text.houseRoom.title}</button>}>
       <div ref={field} className="level-map" style={{ '--wide': wide, '--high': high } as CSSProperties}>
         <img className="level-scene" src={pictures.scene} alt="" draggable={false} />
         <svg className="level-way" viewBox={`0 0 ${wide} ${high}`} aria-hidden="true">
@@ -154,6 +156,7 @@ export function LevelMap({ text, door, now, walk, built = levels.length, onLevel
           <div className="level-friends">{mapFriends[card.map].map((id, i) => <img key={id} src={friendPictures[id]} alt="" draggable={false} style={{ animationDelay: `${i * 90}ms` }} />)}</div>
           {card.level === undefined && <p>{text.door.newFriends(mapFriends[card.map].length)}</p>}
           <button type="button" className="primary" data-play aria-label={text.door.play} onClick={() => onLevel(card.level ?? first(card.map))}><Play /></button>
+          {onTogether && card.level !== undefined && <button type="button" className="mode-secondary" data-with onClick={() => onTogether(card.level)}>{text.houseRoom.title}</button>}
         </Sheet>
       )}
     </Sheet>

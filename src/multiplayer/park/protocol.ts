@@ -2,7 +2,9 @@ import type { FriendshipAction, ParkRelationship } from './relationship.ts'
 
 export const PARK_INVITE_MS = 20_000
 
-export type ParkActivity = 'badminton' | 'race'
+export type ParkActivity = 'badminton' | 'race' | 'house'
+/** Those one can be invited to while a room of theirs is open already. */
+const rooms: readonly unknown[] = ['race', 'house']
 
 export type ParkAccess = { token: string; meet: boolean }
 export type ParkAction = FriendshipAction | 'wave' | 'block' | 'report' | 'invite'
@@ -23,13 +25,13 @@ export function parseParkCommand(m: Record<string, unknown>): ParkCommand | null
     && typeof m.target === 'string' && m.target.length <= 40) {
     const activity = m.activity
     if (m.room !== undefined) {
-      if (m.action === 'invite' && activity === 'race' && typeof m.room === 'string' && /^[A-Z0-9]{6}$/.test(m.room))
-        return { type: m.type, action: m.action, target: m.target, activity, room: m.room }
+      if (m.action === 'invite' && rooms.includes(activity) && typeof m.room === 'string' && /^[A-Z0-9]{6}$/.test(m.room))
+        return { type: m.type, action: m.action, target: m.target, activity: activity as ParkActivity, room: m.room }
       return null
     }
     if (activity === undefined) return { type: m.type, action: m.action as ParkAction, target: m.target }
-    if (m.action === 'invite' && (activity === 'badminton' || activity === 'race'))
-      return { type: m.type, action: m.action, target: m.target, activity }
+    if (m.action === 'invite' && (activity === 'badminton' || rooms.includes(activity)))
+      return { type: m.type, action: m.action, target: m.target, activity: activity as ParkActivity }
   }
   if (m.type === 'park_reply' && typeof m.invite === 'string' && m.invite.length <= 40 && typeof m.accept === 'boolean')
     return { type: m.type, invite: m.invite, accept: m.accept }

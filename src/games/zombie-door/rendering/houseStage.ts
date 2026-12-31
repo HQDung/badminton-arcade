@@ -8,6 +8,7 @@ import { cottage, fountain, lampGlobe, parkBench, planter, streetLamp } from '..
 import { cafeChair } from '../../../clubShapes'
 import { bookShelf, flagstones, oldLamp, oldLampLight, plankDeck, rand, range } from '../../../gateShapes'
 import { bar, move, spun } from '../../../itemShapes'
+import { moreWays } from '../../../moreWays'
 import { benches, blocksOf, brokenAreas, deadTrees, emptyHouses, flowerBeds, furniture, gardenFountain, gardenLamps, gardenWalls, hallColumns, hallLamps, hedges, house, houseCeiling, lanes, layouts, otherGate, otherX, ofHall, porch, porchColumns, stillStanding, streetLamps, walls, type Wall } from '../../../otherSide'
 import {
   bed, boards, bulb, candleFlames, ceiling, chandelier, chimney, deadTree, floorBoards, flowerBed, gardenWall, ground, longTable, mapTable, porchFrame, rug, steps, tuft, wall, wardrobe, wildHedge, windowBars, windowGlass,
@@ -16,11 +17,10 @@ import type { Piece } from '../../../peopleShapes'
 import { placed } from '../../../roundShapes'
 import { hipRoof } from '../../../sceneryShapes'
 import { adoptThings, refreshThings } from '../../../seeThrough'
-import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import { fires } from '../../../brokenGarden'
 import { flame, gateArcs, ruinPieces } from './ruinPieces'
-import { makeKit, poolMesh, skyMesh, type Geometry, type Raised } from './stageKit'
+import { makeKit, moreGuarded, poolMesh, skyMesh, type Geometry, type Raised } from './stageKit'
 
 const { outer, hall, wide, wingHigh, hallHigh } = house
 const middle = (outer.z0 + outer.z1) / 2
@@ -47,6 +47,14 @@ export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNo
   ] as const).entries()) {
     for (const [x0, x1, z0, z1, hexes, gaps] of strips) { put(() => flagstones(x0, x1, z0, z1, hexes, 1.05, gaps)); yield }
     paths.push({ mesh: finish(`other path ${way}`), ways: [way] })
+  }
+  // Those for more people branch off in the garden and go round the house.
+  for (const [i, { way }] of moreWays[1].entries()) {
+    for (const [k, b] of way.slice(3, -2).entries()) {
+      const a = way[k + 2]
+      put(() => flagstones(-1.7, 1.7, -0.3, Math.hypot(b.x - a.x, b.z - a.z) + 0.3, path, 1.05, 0.04), a.x - otherX, 0.006 + k * 0.0006, a.z, Math.atan2(b.x - a.x, b.z - a.z))
+    }
+    paths.push({ mesh: finish(`other path ${3 + i}`), ways: [3 + i] })
   }
   yield
 
@@ -152,7 +160,7 @@ export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNo
   // The lantern of each place, that is put out when it is lost.
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[1], x, lamp.z, Math.abs(x) < wide && lamp.z > outer.z0 ? 0.095 : 0.05)
+    guard(x, lamp.z, Math.abs(x) < wide && lamp.z > outer.z0 ? 0.095 : 0.05)
   }
   // Light falls out of the windows and the doors.
   for (const [x, z] of [[-10, -31.4], [10, -31.4], [-16.6, -26], [16.6, -26], [-16.6, -18], [16.6, -18], [-10, -12.6], [10, -12.6], [0, -12.4]]) pool(x, z, 6.4)
@@ -239,12 +247,12 @@ export function* housePieces(scene: Scene, geometry: Geometry, root: TransformNo
   })
   yield
 
-  const guarded = kitGuarded()
+  const further = moreGuarded(scene, geometry, root, 1, 0.05), furtherRuin = moreGuarded(scene, geometry, root, 1, 0.05, true), guarded = [...kitGuarded(), ...further.guarded]
   // Round the gate of the ruins stands what is held there.
   const last = makeKit(scene, geometry, root, brokenAreas, 'ruin')
-  for (const { lamp } of brokenAreas) last.guard(guardThings[1], lamp.x - otherX, lamp.z, 0.05)
-  const ruinGuarded = last.guarded()
-  meshes.push(...last.meshes)
+  for (const { lamp } of brokenAreas) last.guard(lamp.x - otherX, lamp.z, 0.05)
+  const ruinGuarded = [...last.guarded(), ...furtherRuin.guarded]
+  meshes.push(...last.meshes, ...further.meshes, ...furtherRuin.meshes)
   const burning = lights()
   yield
   const sky = skyMesh(scene, geometry, 'other sky', airs[1].sky)

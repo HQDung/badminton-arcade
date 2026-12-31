@@ -26,7 +26,7 @@ for _name in ("phong", "dinh", "nhai", "luoi", "chui", "den", "do", "chuong", "g
 for _name in "buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau vang voi volt".split():
     MODELS.append(("safari", _name))
 # Written by scripts/make-door-forma.mjs.
-for _name in "duaHau ot sauRieng chuoi chomChom sen zombie zombie-toc gate".split():
+for _name in "duaHau ot sauRieng chuoi chomChom sen zombie zombie-toc gate key".split():
     MODELS.append(("door", _name))
 
 

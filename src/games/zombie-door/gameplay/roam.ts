@@ -1,6 +1,6 @@
 // The last level of every map has no ways: each zombie comes from anywhere along the edge and
 // wanders to the gate by a route of its own, another one each time the level is played.
-import { areas, brokenNow, layouts, mapNow, otherRoute, otherX, settleOver } from '../../../otherSide'
+import { areas, brokenNow, extraNow, layouts, nestSpots, mapNow, otherRoute, otherX, settleOver } from '../../../otherSide.ts'
 import type { Point } from '../../../walkmap'
 
 /** Every route ends the same: before the arch and into it. */
@@ -11,7 +11,7 @@ const long = (route: readonly Point[]) => route.reduce((sum, p, i) => i ? sum + 
 /** One route for each of `count` zombies, clear of everything that stands on the map that is laid out. */
 export function roam(count: number, random: () => number): Point[][] {
   const between = (low: number, high: number) => low + (high - low) * random()
-  const last = layouts[mapNow()].ways[0].slice(-home), nests = layouts[5].nests
+  const last = layouts[mapNow()].ways[0].slice(-home), nests = nestSpots.slice(0, 3 + extraNow())
   return Array.from({ length: count }, (_, i) => {
     // From the far edge or one of the sides; in the dry safari they rise from the nests in turn.
     const edge = random(), z = between(-62, brokenNow() ? -18 : -34)

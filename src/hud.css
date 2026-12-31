@@ -1013,7 +1013,8 @@
 .arcade .sheet :is(.mode-tile, .city-map-pin):not(:disabled):active { background: var(--m-fill); }
 
 /* The map. */
-.arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 110dvh - 110px)); }
+/* As wide as leaves room under the map for today's quest: the map is 1.28 times as wide as it is tall. */
+.arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 128dvh - 326px)); }
 .arcade .sheet.city-atlas-open .sheet-scroll { padding-inline: clamp(8px, 2vw, 24px); }
 .arcade .sheet .city-map { gap: 24px; }
 .arcade .sheet .city-atlas { flex-direction: column; background: none; }
@@ -1022,6 +1023,10 @@
 .arcade .sheet .city-atlas .city-atlas-card { position: static; display: grid; grid-template-columns: 72px 1fr auto; gap: 16px; align-items: center; padding: 16px 0 0; border-radius: 0; background: none; color: #fff; }
 .arcade .sheet .city-atlas-card > img { display: block; width: 72px; height: 72px; object-fit: contain; }
 .arcade .sheet .city-atlas-card .city-atlas-info strong { font: 800 26px/1.05 var(--w-font); }
+/* The other world's map is taller than wide: on desktop it gives way to the go row under it, and to the buttons after that when there is room. */
+@media (orientation: landscape) and (min-height: 600.02px) {
+  .arcade .sheet .over-atlas { width: min(100%, max(100dvh - 440px, min(360px, 100dvh - 310px)) * .95); margin-inline: auto; }
+}
 /* A phone held sideways (short and wide) keeps its map beside the arrow, so that the go button stays on the screen. Taller screens, desktop included, put the arrow and its list under the map. */
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .sheet.city-atlas-open .sheet-frame { width: 100%; max-width: 960px; }

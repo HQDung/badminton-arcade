@@ -1,9 +1,9 @@
 // Pure Wheelchair Race modes, Festival Cup standings, pace-class unlocks,
 // Time Trial local ghost, Daily Challenge, and Chair Parts Shop.
 // No Babylon or DOM imports.
-import { BASE_RACE_SPEED, PACE_CLASS_MULTIPLIERS, type PaceClass } from '../gameplay/raceRules'
-import { parseBestTime, serializeBestTime, trackLength, type GrandPrixBest } from '../track/grandPrix'
-import { trackPathFor, type RaceTrackId } from '../track/tracks'
+import { BASE_RACE_SPEED, PACE_CLASS_MULTIPLIERS, type PaceClass } from '../gameplay/raceRules.ts'
+import { parseBestTime, serializeBestTime, trackLength, type GrandPrixBest } from '../track/grandPrix.ts'
+import { trackPathFor, type RaceTrackId } from '../track/tracks.ts'
 
 export type RaceMedal = 'gold' | 'silver' | 'bronze'
 

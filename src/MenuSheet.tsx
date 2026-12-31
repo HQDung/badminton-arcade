@@ -61,6 +61,8 @@ export type MenuSheetProps = {
     onFish: () => void
     onBoard: () => void
     onCasilo: () => void
+    /** Guarding the house with others; missing where there is no server. */
+    onHouseRoom?: () => void
     stamps: StampBook
     onStamps: () => void
     /** The book of friends, once the door has been held. */
@@ -268,6 +270,7 @@ function PlayPane({ group, onOpen, court, city, arcade, directPlay, text }: {
       {court && (
         <button type="button" onClick={court.onPvp}><MenuIcon kind="friends" /><span>{text.menu.playPvp}<small>{text.arcade.friendHints.court}</small></span></button>
       )}
+      {city?.onHouseRoom && <button type="button" data-house-room onClick={city.onHouseRoom}><MenuIcon kind="towers" /><span>{text.houseRoom.title}<small>{text.houseRoom.hint}</small></span></button>}
       <button type="button" onClick={() => arcade.onOpen('duel')}><MenuIcon kind="towers" /><span>{text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small></span></button>
       <button type="button" onClick={() => arcade.onOpen('city')}><MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span></button>
     </div>

@@ -46,3 +46,12 @@ it('after the lesson the film says that only in the real game they bite for real
   await act(async () => document.querySelector<HTMLButtonElement>('[data-real]')!.click())
   expect(on.onGo).toHaveBeenCalledTimes(1)
 })
+
+it('offers to ask friends in only where that is possible', async () => {
+  await show(false)
+  expect(host.querySelector('[data-friends]')).toBeNull()
+  const onFriends = vi.fn()
+  await act(async () => root.render(<RaidScreen text={copyFor.vi} film={false} {...on} onFriends={onFriends} />))
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-friends]')!.click())
+  expect(onFriends).toHaveBeenCalledTimes(1)
+})

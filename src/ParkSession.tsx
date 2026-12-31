@@ -5,14 +5,14 @@ import { MusicControls, type MusicHandle } from './MusicControls'
 import { RoomSheet } from './RoomSheet'
 import { CLUB_MAX_PLAYERS, type ClubPlayerSnapshot } from './multiplayer/clubProtocol'
 import { ParkControls } from './multiplayer/park/ParkControls'
-import type { ParkCommand, ParkEvent } from './multiplayer/park/protocol'
+import type { ParkActivity, ParkCommand, ParkEvent } from './multiplayer/park/protocol'
 import { useParkInteraction } from './multiplayer/park/useParkInteraction'
 import { useParkPresence } from './multiplayer/park/useParkPresence'
 
 export type RaceParkLobby = {
   friends: Pick<ClubPlayerSnapshot, 'playerId' | 'name'>[]
   event?: ParkEvent
-  invite: (target: string, room: string) => void
+  invite: (target: string, room: string, activity?: ParkActivity) => void
 }
 
 export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, musicRequest, parkAvailable, onParkMatch, onCreateCharacter, onRaceLobby, text }: {
@@ -24,7 +24,7 @@ export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, 
   muted: boolean
   musicRequest: number
   parkAvailable: boolean
-  onParkMatch: (code: string, ticket: string, activity?: "badminton" | "race") => Promise<boolean>
+  onParkMatch: (code: string, ticket: string, activity?: ParkActivity) => Promise<boolean>
   onCreateCharacter: (onReady: (name: string) => void) => void
   onRaceLobby?: (lobby: RaceParkLobby | undefined) => void
   text: Copy
@@ -73,7 +73,7 @@ export function ParkSession({ controller, visible, sheet, chip, onSheet, muted, 
     onRaceLobby?.(phase === 'online' ? {
       friends: raceFriends,
       event,
-      invite: (target, room) => presence.connection.current?.park({ type: 'park_action', action: 'invite', activity: 'race', target, room }),
+      invite: (target, room, activity = 'race') => presence.connection.current?.park({ type: 'park_action', action: 'invite', activity, target, room }),
     } : undefined)
   }, [event, onRaceLobby, phase, raceFriends, presence.connection])
   useEffect(() => () => onRaceLobby?.(undefined), [onRaceLobby])

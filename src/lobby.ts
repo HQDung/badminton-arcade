@@ -1,4 +1,6 @@
 import { frameDiagnostics } from './frameDiagnostics'
+import type { HouseLaid } from './games/zombie-door/gameplay/houseProtocol'
+import type { HouseLink } from './games/zombie-door/app/houseMirror'
 import { raceDiagnostics } from './games/wheelchair-race/app/raceDiagnostics'
 import { collectLobbyCandidates, type MeshCandidates } from './lobbyCandidates.hot'
 import { concertNeedsFullRate, drawDue, lobbyRenderFps } from './renderPacing.hot'
@@ -19,7 +21,7 @@ import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
 import { befriendAt, makeBefriendFx } from './befriendFx'
 import { playBefriend, type BefriendFx, type Befriending } from './befriendFx.hot'
-import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
+import { stepClubAvatars, stepCrew, type ClubAvatar, type CrewAvatar } from './clubAvatars.hot'
 import type { ClubGoku, ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './games/badminton/rendering/court/courtFinish'
@@ -46,7 +48,8 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { circusDoor, insideCircus } from './circusLayout'
-import { GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
+import { beam } from './games/zombie-door/gameplay/guard'
+import { GOKU_KAME_CHARGE_END, GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
 import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
@@ -74,7 +77,7 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from 
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { bedSide, crossing, mapNow, onOtherSide, otherGate, useMap, type MapId } from './otherSide'
+import { bedSide, crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId } from './otherSide'
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
@@ -369,6 +372,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const house = makeHouseGuard({
     view(view) {
       holdRacket()
+      if (alone !== fightsAlone()) sightClub()
       dirty = true
       air.storm(!!view?.storm)
       houseEvents?.view(view)
@@ -468,7 +472,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       player.rotation.y = guardSpot.yaw
       frame()
     }
-    const swung = (g?.me.swing ?? 9) / 0.36
+    if (g?.me.down && athlete.gokuCasting()) athlete.cancelGokuKamehameha()
+    const swung = g?.me.beams && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
     athlete.swing(swung < 1 ? swung : -1)
     if (swung < 1.4) dirty = true
     if (streetTurn > 0) {
@@ -566,6 +571,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       stopMeters: Math.max(-GOKU_KAME_START_OFFSET, hit.distance - GOKU_KAME_START_OFFSET),
       hitObstacle: true,
     }
+  }
+  /** In a fight the beam begins with the hands already charged, so that it goes off when the rules say (`beam.from`): milliseconds. */
+  const castAhead = (GOKU_KAME_CHARGE_END - beam.from) * 1000
+  /** Turned to where the fight has aimed it. */
+  function castInFight() {
+    const { me } = house.guard!
+    player.rotation.y = me.yaw
+    const clip = kamehamehaClipAt(player.position.x, player.position.z, me.yaw)
+    athlete.startGokuKamehameha(performance.now() - castAhead, clip.stopMeters, clip.hitObstacle)
+    dirty = true
   }
   const query = new URLSearchParams(location.search)
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
@@ -1243,7 +1258,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return nearest
   }
 
-  type ClubWalker = ClubAvatar & {
+  type ClubWalker = CrewAvatar & {
     applyLook: (look: string | null) => void
     applyGoku: (goku: ClubGoku | undefined, reset?: boolean) => void
   }
@@ -1257,6 +1272,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  /** Over there nobody of the park is seen once one's own round is on, nor in a room, where everybody is drawn from the fight. */
+  let alone = false
+  const fightsAlone = () => overThere && (house.together() || house.guard?.phase === 'wave' || house.guard?.phase === 'lost')
+  function sightClub() {
+    alone = fightsAlone()
+    for (const a of club) a.root.setEnabled(seenOver(a.target.x, a.target.land) && !(alone && onOtherSide(a.target.x)))
+    dirty = true
+  }
   function getPlayerPositions() {
     const remotes = new Map<string, Vector3>()
     for (const a of club) remotes.set(a.target.playerId, a.root.position)
@@ -1286,7 +1309,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       avatar.walk = alternate && look === null ? alternate.walk : body.walk
     }
     const avatar: ClubWalker = {
-      root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {},
+      root, cup, target, who: 0, struck: 9, walk: body.walk, distance: 0,
+      act(swing, carries) {
+        body.swing(swing)
+        body.carry(carries)
+        const holds = !carries && appearance.character !== 'goku'
+        if (body.racket.isEnabled(false) !== holds) body.racket.setEnabled(holds)
+        if (storedRacket?.isEnabled(false)) storedRacket.setEnabled(false)
+        if (swing >= 0) avatar.walk(avatar.distance, avatar.target.moving)
+      }, sipStart: -1, removeTag: () => {},
+      cast() {
+        const { x, z, yaw } = avatar.target
+        root.position.set(x, walkSurfaceY(x, z), z)
+        root.rotation.y = yaw
+        const clip = kamehamehaClipAt(x, z, yaw)
+        body.cancelGokuKamehameha()
+        body.startGokuKamehameha(performance.now() - castAhead, clip.stopMeters, clip.hitObstacle)
+      },
       tickGoku: now => body.tickGoku(now),
       applyLook(next) {
         if (next === look) return
@@ -1400,12 +1439,77 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       a.applyLook(p.look ?? null)
       a.applyGoku(p.goku, fresh)
     }
+    sightClub()
+  }
+
+  // Everybody else in the room one guards the house with, and where one stood before it.
+  const crew: ClubWalker[] = []
+  let cameFrom: Point | null = null, laying = 0
+  function callCrew(laid: HouseLaid | null, seat: string) {
+    const others = laid?.people.flatMap((one, who) => one.seat === seat ? [] : [{ ...one, who }]) ?? []
+    for (let i = crew.length - 1; i >= 0; i--) if (!others.some((one) => one.seat === crew[i].target.playerId)) {
+      crew[i].removeTag()
+      crew[i].root.dispose()
+      crew.splice(i, 1)
+    }
+    for (const { seat: playerId, name = '', look, who } of others) {
+      let a = crew.find((one) => one.target.playerId === playerId)
+      if (!a) {
+        a = createAvatar({ playerId, name, look, x: 0, z: 0, yaw: 0, moving: false, action: 'idle', music: null })
+        a.removeTag = createNameTag(a.root, name, paint)
+        a.applyLook(look ?? null)
+        crew.push(a)
+      }
+      a.who = who
+    }
+  }
+  /** A level the room has laid out: straight there, wherever one stands. Null brings one back to where one was. */
+  async function layRoom(laid: HouseLaid | null, seat: string, link: HouseLink | null) {
+    const nth = ++laying
+    if (!laid) {
+      const over = overThere
+      house.room(null)
+      callCrew(null, '')
+      if (over) {
+        if (cameFrom) placePlayer(cameFrom)
+        else {
+          layLevel(houseLevel)
+          placePlayer(house.guard!.me)
+        }
+        keepSide()
+      }
+      cameFrom = null
+      layMap()
+      dirty = true
+      return
+    }
+    const { map } = levels[laid.level - 1], late = () => nth !== laying || disposed || scene.isDisposed
+    askOver()
+    while (!over && !late()) {
+      await new Promise((resolve) => { window.setTimeout(resolve, 60) })
+      askOver()
+    }
+    if (late() || !await over!.raise(map, async () => scene.isDisposed ? null : 40) || late()) return
+    const again = house.together() && overThere
+    if (!house.together() && !overThere) cameFrom = { x: player.position.x, z: player.position.z }
+    stopWalking()
+    house.room(laid, seat, link)
+    callCrew(laid, seat)
+    if (!again) {
+      placePlayer(house.guard!.me)
+      keepSide()
+    }
+    layMap()
+    sightClub()
+    walkPose(0, false)
+    detectLocation()
+    frame()
     dirty = true
   }
 
   function getLocalPlayerPose(): ClubPose {
     const pose: ClubPose = { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
-      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook }
+      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook, land: onOtherSide(player.position.x) ? mapNow() : undefined }
     if (localGoku) pose.goku = {
       form: athlete.gokuState() === 'gold' ? 'gold' : 'base',
       transformSeq: gokuTransformSeq, kamehamehaSeq: gokuKamehamehaSeq,
@@ -1560,10 +1664,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function layMap() {
     const map = overThere && house.guard ? house.guard.level.map : waiting()
     useMap(map)
+    sightClub()
     if (!over?.has(map)) return
     over.lay(map)
-    air.of(map)
+    airNow()
     dirty = true
+  }
+  /** The air of the level beyond the gate: the last one of a map may have its own. */
+  function airNow() {
+    const level = overThere || house.guard?.level.id === houseLevel ? house.guard?.level : undefined
+    air.of(level?.map ?? waiting(), !!(level ?? (houseFresh ? demoLevel : levels[houseLevel - 1]))?.free)
   }
   /** The next map too, so that whoever holds the last level of one walks straight on. */
   function askMaps() {
@@ -1618,8 +1728,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const there = onOtherSide(player.position.x)
     if (there === overThere) return
     overThere = there
+    sightClub()
     if (there) {
-      if (!house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel, true)
+      if (!house.together() && !house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel, true)
       house.enter(player.position)
     } else {
       house.leave()
@@ -1658,6 +1769,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (approachesGate(player.position) || overThere) askOver()
     if (!over || !overThere) return
     over.show(house.guard, house.look)
+    airNow()
     air.rise(house.look.on === 1 ? house.look.share : 0)
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
@@ -1726,7 +1838,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
     if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     // Nor does the player stand in the way of a tour or of the crowd; they are back as the view comes home.
-    const unseen = filming || raceActive || ((house.look.on === 1 || house.look.on === 3) && house.look.share === 1)
+    const unseen = filming || raceActive || ((house.look.on >= 1 && house.look.on <= 3) && house.look.share === 1)
     if (player.isEnabled(false) === unseen) player.setEnabled(!unseen)
     if (filming || watching) frame(now)
     else if (!riding && !raceActive && !casting && (direct || walk.waypoints.length > 0)) {
@@ -1888,6 +2000,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (stepClubAvatars(club, frameDt, now)) dirty = true
+    if (crew.length && overThere && house.guard) {
+      stepCrew(crew, house.guard)
+      // The film at the gate belongs to the zombies alone.
+      if (house.look.on === 2) for (const { root } of crew) root.setEnabled(false)
+      if (stepClubAvatars(crew, frameDt, now)) dirty = true
+    }
     if (phoCelebrationMs !== undefined) {
       posePhoPlayerCelebration(pivot, athlete, phoYaw + Math.PI - player.rotation.y, phoCelebrationMs, reduceShipMotion)
     } else if(animate(local,now,walking,null,frameDt))dirty=true
@@ -2008,6 +2126,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setAppearance(appearance: Appearance) {
     localLook = encodeAppearance(appearance)
     localGoku = appearance.character === 'goku'
+    house.setBeams(localGoku)
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
     holdRacket()
@@ -2305,6 +2424,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return started
     },
     startGokuKamehameha(now: number) {
+      if (overThere && house.guard?.me.beams) {
+        if (!house.strike()) return false
+        castInFight()
+        return true
+      }
       const clip = kamehamehaClipAt(player.position.x, player.position.z, player.rotation.y)
       const started = athlete.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
       if (started) gokuKamehamehaSeq++
@@ -2497,7 +2621,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       // Asked for before its map stands: all at once now, a moment's wait.
       void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
-    guardDo: (): GuardAct | null => house.act(),
+    guardDo(): GuardAct | null {
+      if (house.guard?.me.beams && athlete.gokuState() === 'transforming') return null
+      const did = house.act(), me = house.guard?.me
+      if (did === 'swing' && me?.beams && me.swing === 0) castInFight()
+      return did
+    },
     guardPick: (id: FighterId) => house.pick(id),
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
@@ -2523,6 +2652,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
       frame()
     },
+    layRoom,
+    hearRoom: house.hear,
+    nextInRoom: house.onward,
     houseSpots: () => house.spots(),
     setHousePaused: (on: boolean) => house.setPaused(on),
     safari: () => island?.safari,

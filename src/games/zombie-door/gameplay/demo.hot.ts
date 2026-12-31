@@ -1,8 +1,8 @@
 // The short lesson before the first level: one way, a few steps of it, and the real rules of
 // guard.hot.ts all along. This only says who comes when, and when a step has been understood.
 // Runs every frame, so nothing here may allocate.
-import { ways } from '../../../otherSide'
-import { news, togo, type Guard } from './guard'
+import { ways } from '../../../otherSide.ts'
+import { news, togo, type Guard } from './guard.ts'
 
 /** What the player does now: 1 takes a friend, 2 puts it down, 3 watches it fight, 4 puts down a second one with the light
  *  that fell, 5 reads what the buttons are, 6 beats a zombie by hand, 7 is overrun. */

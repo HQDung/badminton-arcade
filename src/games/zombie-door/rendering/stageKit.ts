@@ -8,11 +8,14 @@ import type { Scene } from '@babylonjs/core/scene'
 import { rand, range } from '../../../gateShapes'
 import type { makeGeometry } from '../../../geometry'
 import { move } from '../../../itemShapes'
+import { keyStand, standLight } from '../../../keyShapes'
 import { cutIntoCells } from '../../../meshCells'
-import { areaAt, otherX, type Area } from '../../../otherSide'
+import { moreWays } from '../../../moreWays'
+import { areaAt, otherX, type Area, type MapId } from '../../../otherSide'
 import type { Piece } from '../../../peopleShapes'
 import { forTheWorld } from '../../../roundShapes'
 import { adoptThings } from '../../../seeThrough'
+import type { Dam } from './damStage'
 import { seen, type Air } from './otherAir'
 
 export type Geometry = ReturnType<typeof makeGeometry>
@@ -31,6 +34,10 @@ export type Raised = {
   guarded: readonly { stays: Mesh; lives: Mesh; glow: Mesh }[]
   /** The map as it lies in ruins: what is gone then, what is there instead, and the arcs round the gate that show where friends stand well. */
   ruin?: { whole: readonly Mesh[]; broken: readonly Mesh[]; arcs: Mesh; /** What is guarded there, in place of the map's own. */ guarded: Raised['guarded'] }
+  /** The burst dam, its mounds and its water, there only in the level where it has burst (flood.ts). */
+  dam?: Dam
+  /** What is there only in the last level of the map: another sky, what the storm has torn down. */
+  last?: readonly Mesh[]
   /** Every level held brings some light back. */
   setHeld?(levels: number): void
 }
@@ -64,12 +71,12 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
     /** All of them one warm colour: a glowing paint takes none from the corners. */
     light: (make: () => readonly Piece[], x = 0, y = 0, z = 0, yaw = 0, area = of(x, z)) => put(make, x, y, z, yaw, 1, lit[area]),
     pool: (x: number, z: number, across: number, y = 0.045) => { pools[of(x, z)].push({ x, y, z, r: across / 2 }) },
-    /** Stands what is guarded at a place: the part that stays with everything else, the part that lives apart. */
-    guard(thing: { stays: () => readonly Piece[]; lives: () => readonly Piece[] }, x: number, z: number, y: number) {
+    /** Stands the stone of a place, over which a piece of the key floats (keyArt.hot.ts), and the light in its bowl, which goes out once it is lost. */
+    guard(x: number, z: number, y: number) {
       const area = of(x, z)
-      put(thing.stays, x, 0.03, z, 0, 1, still[area])
+      put(keyStand, x, 0.03, z, 0, 1, still[area])
       under[area].push({ x, y, z, r: 5.5 })
-      put(thing.lives, x, 0.03, z, 0, 1, alive[area])
+      put(standLight, x, 0.03, z, 0, 1, alive[area])
       round[area]?.push([otherX + x - 1, 0, z - 1, otherX + x + 1, 3, z + 1])
     },
     hides: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => { boxes.push([otherX + x0, y0, z0, otherX + x1, y1, z1]) },
@@ -97,6 +104,16 @@ export function makeKit(scene: Scene, geometry: Geometry, root: TransformNode, a
       ...(pools[i].length ? [keep(poolMesh(scene, geometry, `${name} pools ${i}`, pools[i]))] : []),
     ].map((mesh, k) => { if (!k && pieces.length) adoptThings(scene, [mesh], new Float32Array(0)); return mesh })),
   }
+}
+
+/** What is guarded at the places a map has only for more people (moreWays.ts): in a kit of its own, so that no light of the map belongs to them. */
+export function moreGuarded(scene: Scene, geometry: Geometry, root: TransformNode, map: MapId, y: number, fallen = false) {
+  const spots = moreWays[map].map(({ area, ruin }) => fallen && ruin || area), kit = makeKit(scene, geometry, root, spots, fallen ? 'more ruin' : `more ${map}`)
+  for (const { lamp } of spots) kit.guard(lamp.x - otherX, lamp.z, y)
+  const guarded = kit.guarded()
+  // Nothing of it is there until somebody holds it.
+  for (const { stays, lives, glow } of guarded) for (const mesh of [stays, lives, glow]) mesh.setEnabled(false)
+  return { guarded, meshes: kit.meshes }
 }
 
 export type Pool = { x: number; y: number; z: number; r: number }

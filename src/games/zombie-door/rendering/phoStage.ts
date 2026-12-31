@@ -6,16 +6,15 @@ import type { Scene } from '@babylonjs/core/scene'
 import { cottage, crate, planter } from '../../../cityShapes'
 import { flagstones, range } from '../../../gateShapes'
 import { move, parasol, pottedPlant, scooter, steam, stool } from '../../../itemShapes'
-import { blocksOf, brothFlood, cart, lanternStrings, layouts, otherX, phoThings, shopRows, type PhoThing } from '../../../otherSide'
+import { allWays, blocksOf, brothFlood, cart, lanternStrings, layouts, otherX, phoThings, shopRows, type PhoThing } from '../../../otherSide'
 import { bambooFence, ground } from '../../../otherShapes'
 import type { Piece } from '../../../peopleShapes'
 import { lanternString, phoCart, phoTable, shopHigh, shopHouse } from '../../../phoShapes'
 import { bicycle } from '../../../sceneryShapes'
 import { adoptThings } from '../../../seeThrough'
-import { guardThings } from './guardThings'
 import { airs } from './otherAir'
 import type { Point } from '../../../walkmap'
-import { makeKit, skyMesh, type Geometry, type Raised } from './stageKit'
+import { makeKit, moreGuarded, skyMesh, type Geometry, type Raised } from './stageKit'
 
 const turns = { south: Math.PI, north: 0, east: Math.PI / 2, west: -Math.PI / 2 } as const
 const things: Record<PhoThing['kind'], { make: (n: number) => Piece[]; high: number }> = {
@@ -29,7 +28,7 @@ const things: Record<PhoThing['kind'], { make: (n: number) => Piece[]; high: num
 }
 
 export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode): Generator<void, Raised> {
-  const { areas, ways } = layouts[2], kit = makeKit(scene, geometry, root, areas, 'pho', true), { put, guard, light, pool, hides, finish, keep } = kit
+  const { areas } = layouts[2], kit = makeKit(scene, geometry, root, areas, 'pho', true), { put, guard, light, pool, hides, finish, keep } = kit
 
   // --- the ground: warm paving, and dark flags along the ways they take ---
   put(() => ground('#a68a6c', -60, 60, -120, 40))
@@ -40,7 +39,7 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   finish('pho ground')
   // Stretches by who takes them: two of the ways meet before the gate.
   const taken = new Map<string, { a: Point; b: Point; by: number[] }>()
-  for (const [w, way] of ways.entries()) for (let i = 1; i < way.length - 2; i++) {
+  for (const [w, way] of allWays(2).entries()) for (let i = 1; i < way.length - 2; i++) {
     const a = way[i - 1], b = way[i], key = `${a.x} ${a.z} ${b.x} ${b.z}`, known = taken.get(key)
     if (known) known.by.push(w)
     else taken.set(key, { a, b, by: [w] })
@@ -84,7 +83,7 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   // --- what stands in the street ---
   for (const { lamp } of areas) {
     const x = lamp.x - otherX
-    guard(guardThings[2], x, lamp.z, 0.055)
+    guard(x, lamp.z, 0.055)
   }
   phoThings.forEach(({ kind, x, z, yaw, half }, i) => {
     const { make, high } = things[kind], wide = kind === 'parasol' ? 1.4 : half + 0.3
@@ -101,7 +100,7 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   yield
 
   // --- the fences across an alley no zombie comes by ---
-  const blocks = ways.map((_, way) => {
+  const blocks = layouts[2].ways.map((_, way) => {
     for (const { way: of, x, z, long = 0, half, turned } of blocksOf(2)) if (of === way) {
       put(() => bambooFence(long), x - otherX, 0, z, turned ? Math.PI / 2 : 0)
       const [a, b] = turned ? [half, long / 2] : [long / 2, half]
@@ -133,7 +132,8 @@ export function* phoPieces(scene: Scene, geometry: Geometry, root: TransformNode
   }
   finish('pho beyond')
   yield
-  const guarded = kit.guarded(), burning = kit.lights()
+  const further = moreGuarded(scene, geometry, root, 2, 0.055), guarded = [...kit.guarded(), ...further.guarded], burning = kit.lights()
+  kit.meshes.push(...further.meshes)
   yield
   const sky = skyMesh(scene, geometry, 'pho sky', airs[2].sky)
   kit.meshes.push(sky)

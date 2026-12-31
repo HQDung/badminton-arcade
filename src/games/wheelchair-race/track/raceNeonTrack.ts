@@ -4,9 +4,9 @@
 //
 // Track facts come from the existing Grand Prix geometry (grandPrix.ts):
 // nothing here moves a rock, coin, strip or the track itself.
-import { grandPrixPath, pointAt, SEA_Y, trackLength, turnDelta, type TrackPoint } from './grandPrix'
+import { grandPrixPath, pointAt, SEA_Y, trackLength, turnDelta, type TrackPoint } from './grandPrix.ts'
 import type { CupRaceVariant } from '../modes/raceModes'
-import { DRIFT_TIERS, NEON_ATMOSPHERES, type NeonAtmosphere } from '../rendering/neon/raceNeon'
+import { DRIFT_TIERS, NEON_ATMOSPHERES, type NeonAtmosphere } from '../rendering/neon/raceNeon.ts'
 
 // --- Query mode -----------------------------------------------------------
 // The neon skin is on for every race; `?neon=off` is the escape hatch and

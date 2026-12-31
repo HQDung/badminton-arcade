@@ -28,7 +28,7 @@ export {
   trackLength,
   type GrandPrixBest,
   type TrackTerrain,
-} from './track/grandPrix'
+} from './track/grandPrix.ts'
 
 export {
   FESTIVAL_CUP_RACES,
@@ -75,7 +75,7 @@ export {
   type RaceMode,
   type RacePrefs,
   type SectorSplitComparison,
-} from './modes/raceModes'
+} from './modes/raceModes.ts'
 
 export {
   canReopenKiteAfterTow,
@@ -119,14 +119,14 @@ export {
   type KiteSampleInput,
   type MissedTakeoffOutcome,
   type KiteSegment,
-} from './gameplay/raceKite'
+} from './gameplay/raceKite.ts'
 
 export {
   neonModeFromQuery,
   trialCupIndexFromQuery,
-} from './track/raceNeonTrack'
+} from './track/raceNeonTrack.ts'
 
-export { RACER_PROFILES } from './gameplay/raceRules'
+export { RACER_PROFILES } from './gameplay/raceRules.ts'
 
 export {
   RACE_HINT_KEY,
@@ -153,7 +153,7 @@ export {
   type RaceFinishPayload,
   type RaceRecordSummary,
   type RaceSettlement,
-} from './app/raceSession'
+} from './app/raceSession.ts'
 
 export type { RaceHudState } from './ui/RaceHud'
 

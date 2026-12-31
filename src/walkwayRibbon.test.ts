@@ -195,7 +195,9 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
     // Pin the street budget after Neon Sync removed the eight race-only coastal groves,
-    // PR #174 added the front push rims, and the moored ship badminton court was removed (-1 mesh, -706 verts, -1870 indices).
+    // PR #174 added the front push rims (6 racers + ghost: +7 meshes, +2023 verts, +12138 indices),
+    // 2026-12-30 added 34 more people and animals to be bitten (+96 meshes, +151543 verts, +831162 indices as counted here; 82 share geometry, 9 more draw calls on the plaza),
+    // and the moored ship badminton court was removed (-1 mesh, -706 verts, -1870 indices).
     // Both render paths still compare every mesh, including the separate Phở service layer.
     const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
     expect(street.some(({ name }) => name === 'moored ship net')).toBe(false)
@@ -204,7 +206,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
       vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
       indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
       materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
-    }).toEqual({ meshes: 1290, vertices: 2770240, indices: 11567172, materials: 196 })
+    }).toEqual({ meshes: 1386, vertices: 2921783, indices: 12398334, materials: 196 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

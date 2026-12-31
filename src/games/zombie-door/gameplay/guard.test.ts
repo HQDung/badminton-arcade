@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
 import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { pace, rushesBegun, callOff, canStand, createGuard, restOf, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { pace, rushesBegun, callOff, canStand, createGuard, restOf, restNow, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, dropLight, dropOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -149,6 +149,19 @@ describe('friends on guard', () => {
     expect(pick(g, 'ot')).toBe(false)
   })
 
+  it('rest longer the more of one kind stand, much longer far from their own map, and alone as ever', () => {
+    const g = createGuard({ ...levels[3], light: 1000 }, all)
+    const place = (id: ParkPlantId, z: number) => { expect(pick(g, id)).toBe(true); expect(putDown(g, otherX - 3, z, 0)).toBe(true) }
+    place('duaHau', -20)
+    expect(restNow(g, 'duaHau')).toBe(restOf('duaHau', g.level))
+    place('duaHau', -23); place('duaHau', -26)
+    expect(restNow(g, 'duaHau')).toBeCloseTo(restOf('duaHau', g.level) * 1.6)
+    // The price stays what it was, and another kind is not slowed by them.
+    expect(g.light).toBe(1000 - 3 * prices.duaHau)
+    place('ot', -29)
+    expect(restNow(g, 'ot')).toBe(restOf('ot', g.level))
+  })
+
   it('come back to where they were kept, while the light lasts', () => {
     const g = createGuard({ ...levels[0], light: 90 }, all.filter(({ id }) => id !== 'sen'), 1, [
       { id: 'chuoi', x: NaN, z: -25, yaw: 0 }, { id: 'duaHau', x: otherX - 5.5, z: -24, yaw: 0 }, { id: 'sen', x: otherX, z: -30, yaw: 0 },
@@ -190,8 +203,8 @@ describe('what each of them does', () => {
     expect(lost(foes)[9]).toBe(0)
   })
 
-  it.each([[1, 3], [2, 4], [3, 5]] as const)('chilli at %i hearts burns a ring of three metres round it for %i seconds', (hearts, seconds) => {
-    const { g, foes, post } = range('ot', hearts, [[2.8, 0], [-2.8, 0], [0, -2.8], [1, 1], [3.3, 0], [0, 3.3]])
+  it.each([[1, 3], [2, 4], [3, 5]] as const)('chilli at %i hearts burns a ring of four metres round it for %i seconds', (hearts, seconds) => {
+    const { g, foes, post } = range('ot', hearts, [[3.8, 0], [-3.8, 0], [0, -3.8], [1, 1], [4.3, 0], [0, 4.3]])
     run(g, 0.3)
     post.wait = 99
     run(g, 6)
@@ -241,7 +254,7 @@ describe('what each of them does', () => {
     expect(lost(foes)).toEqual([1, 1, 1])
   })
 
-  it.each([['duaHau', 7], ['chomChom', 6], ['chuoi', 5], ['ot', 3]] as const)('%s touches nobody beyond its own circle of %i metres', (id, wide) => {
+  it.each([['duaHau', 7], ['chomChom', 6], ['chuoi', 5], ['ot', 4]] as const)('%s touches nobody beyond its own circle of %i metres', (id, wide) => {
     expect(reachOf(id, 3)).toBe(wide)
     // One at the very edge draws it out; the others stand just beyond, close to the first.
     const { g, foes } = range(id, 3, [[wide - 0.1, 0], [wide + 0.2, 0.2], [wide + 0.3, -0.3]])
@@ -282,7 +295,7 @@ describe('what each of them does', () => {
 
 describe('a level from its start to its end', () => {
   it('gives more light to set up with at an easy level than at a hard one', () => {
-    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([475, 400, 350])
+    expect(levels.slice(0, 3).map((level) => level.light)).toEqual([475, 225, 200])
   })
 
   it('they trickle in, rush and leave a breath, more often the later the level of a map', () => {
@@ -293,8 +306,10 @@ describe('a level from its start to its end', () => {
       ends.forEach((end, i) => {
         const from = ends[i - 1] ?? 0, mean = (list: number[]) => list.reduce((sum, gap) => sum + gap, 0) / list.length
         // In the rush they come at least twice as fast as before it.
-        expect(mean(gaps.slice(rushAt[i] + 1, end)), `level ${level.id}`).toBeLessThan(mean(gaps.slice(from + 1, rushAt[i])) / 2)
-        if (i) expect(gaps[from]).toBeGreaterThan(level.gap * 4)
+        // Out of holes they come in packs, each told of first; only those of a pack come closer in a rush.
+        const within = (list: number[], first: number) => level.holes ? list.filter((_, k) => (first + k) % 5) : list
+        expect(mean(within(gaps.slice(rushAt[i] + 1, end), rushAt[i] + 1)), `level ${level.id}`).toBeLessThan(mean(within(gaps.slice(from + 1, rushAt[i]), from + 1)) / (level.holes ? 1.5 : 2))
+        if (i) expect(gaps[from]).toBeGreaterThan(level.holes ? 5 : level.gap * 4)
       })
     }
     expect(levels.slice(0, 3).map(({ rushes }) => rushes)).toEqual([1, 2, 3])
@@ -306,8 +321,35 @@ describe('a level from its start to its end', () => {
       const { kinds, ends, rushAt } = createGuard(level, []), { size, tough, hat = 0, bucket = 0, fast = 0, big = 0, boss = 0 } = level.crowd, many = (kind: string) => kinds.filter((one) => one === kind).length
       expect([kinds.length, many('toc'), many('non'), many('xo'), many('nhanh'), many('to'), many('trum')], `level ${level.id}`).toEqual([size, tough, hat, bucket, fast, big, boss])
       if (boss) expect(kinds.at(-1)).toBe('trum')
-      ends.forEach((end, i) => expect(kinds.slice(rushAt[i], end).filter((kind) => kind !== 'thuong').length).toBeGreaterThanOrEqual(kinds.slice(ends[i - 1] ?? 0, rushAt[i]).filter((kind) => kind !== 'thuong').length))
+      const strong = (list: readonly string[]) => list.filter((kind) => kind !== 'thuong').length / list.length
+      ends.forEach((end, i) => expect(strong(kinds.slice(rushAt[i], end)), `level ${level.id}`).toBeGreaterThanOrEqual(strong(kinds.slice(ends[i - 1] ?? 0, rushAt[i]))))
     }
+  })
+
+  it('grows harder for one alone from level 2 on, and leaves the first level as it was', () => {
+    for (const level of levels.slice(0, 1)) expect([level.drop, level.bites, level.thick, level.weary]).toEqual([undefined, undefined, undefined, undefined])
+    for (const level of levels.slice(1)) {
+      expect(level.thick, `level ${level.id}`).toBeGreaterThan(1.5)
+      expect(level.weary, `level ${level.id}`).toBeGreaterThan(1.5)
+      expect(dropOf(level)).toBeLessThan(dropLight)
+      expect(createGuard(level, []).areas[0].hold).toBe(level.bites)
+    }
+  })
+
+  it('a tougher zombie takes more and is pushed less far', () => {
+    const push = (thick: number) => {
+      const g = createGuard({ ...levels[3], thick }, [])
+      hide(g)
+      ring(g)
+      while (!g.foes[0].on) stepGuard(g, 0.05)
+      const foe = g.foes[0], from = foe.x
+      Object.assign(foe, { still: 9, pushX: 7, pushZ: 0 })
+      for (let i = 0; i < 20; i++) stepGuard(g, 0.05)
+      return [foe.hp, Math.abs(foe.x - from)]
+    }
+    const [soft, tough] = [push(1), push(2)]
+    expect(tough[0]).toBe(soft[0] * 2)
+    expect(tough[1]).toBeCloseTo(soft[1] / 2)
   })
 
   it('says when a rush begins, and after it wakes friends and pays for what is held', () => {
@@ -356,7 +398,7 @@ describe('what the screen needs to know', () => {
   })
 
   it('how long each friend needs before its next go', () => {
-    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[1]))).toEqual([0.4, 0.5, 1.2, 2.6, 2, 5])
+    expect(['duaHau', 'chuoi', 'chomChom', 'sauRieng', 'ot', 'sen'].map((id) => restOf(id as ParkPlantId, levels[0]))).toEqual([0.8 * 0.35, 1 * 0.35, 1.2 * 1.5, 2.6 * 1.5, 1.6 * 1.5, 4])
     // The smell stops them for two seconds, so it leaves them a moment to walk on: a wave always ends.
     expect(restOf('sauRieng', levels[1])).toBeGreaterThan(2)
   })
@@ -639,7 +681,7 @@ describe('a whole level', () => {
   it.each(levels)('level $id ends, whoever stands in the doors', (level) => {
     for (let seed = 1; seed <= 20; seed++) {
       const g = createGuard(rich(level), all, seed)
-      const later: Record<number, number[][]> = { 3: [[0, -10], [0, -20], [-18, -9], [18, -9], [-24, -40], [24, -40]], 4: [[0, -10], [0, -20], [-11, -24], [11, -24], [0, -40], [0, -50]], 5: [[0, -6], [0, -20], [-14, -18], [14, -18], [-20, -34], [20, -34]] }
+      const later: Record<number, number[][]> = { 3: [[0, -10], [0, -20], [-18, -9], [18, -9], [-24, -40], [24, -40]], 4: [[0, -10], [0, -20], [-11, -24], [11, -24], [0, -40], [0, -50]], 5: [[0, -6], [0, -20], [-14, -18], [14, -18], [-20, -34], [20, -34]], 11: [[0, -24], [0, -40], [4, -16], [0, -12], [-12, -20], [8, -28]] }
       const at = later[level.map] ?? [[0, -33], [0, -36], [0, -15], [0, -12], level.map === 1 ? [-11, -24.2] : [-11, -20], level.map === 1 ? [11, -14.6] : [8, -30]]
       all.forEach(({ id }, i) => { pick(g, id); putDown(g, otherX + at[i][0], at[i][1], 0) })
       expect(keep(g)).toHaveLength(6)
@@ -652,7 +694,7 @@ describe('a whole level', () => {
   }, 60_000)
 
   it('level 1 can be held with the friends one is lent', () => {
-    expect(lent.map(({ id }) => id)).toEqual(['chuoi', 'duaHau', 'ot'])
+    expect(lent.map(({ id }) => id)).toEqual(['duaHau', 'chuoi', 'ot'])
     for (let seed = 1; seed <= 10; seed++) {
       const g = createGuard(levels[0], lent, seed)
       for (const [id, x, z] of [['chuoi', -2, -5], ['duaHau', 2, -5], ['ot', 0, -8]] as const) { expect(pick(g, id)).toBe(true); expect(putDown(g, otherX + x, z, Math.PI)).toBe(true) }
@@ -671,11 +713,11 @@ describe('a whole level', () => {
 })
 
 describe('who may come along', () => {
-  it('lends three at level 1, and a melon to whoever has nobody that fights', () => {
-    expect(matesFor(emptyFriends(), 2)).toEqual([{ id: 'duaHau', hearts: 1, lent: true }])
+  it('keeps the melon from the start, and lends the other two of the first three at level 1', () => {
+    expect(matesFor(emptyFriends(), 2)).toEqual([{ id: 'duaHau', hearts: 1, lent: false }])
     const won = { ...openHearts(emptyFriends()), chapter: 2 as const }
     const withChilli = shakePlant(won, 'ot')
-    expect(matesFor(withChilli, 4)).toEqual([{ id: 'ot', hearts: 1, lent: false }])
-    expect(matesFor(withChilli, 1).map(({ id }) => id)).toEqual(['chuoi', 'duaHau', 'ot'])
+    expect(matesFor(withChilli, 4)).toEqual([{ id: 'ot', hearts: 1, lent: false }, { id: 'duaHau', hearts: 1, lent: false }])
+    expect(matesFor(withChilli, 1).map(({ id }) => id)).toEqual(['duaHau', 'chuoi', 'ot'])
   })
 })

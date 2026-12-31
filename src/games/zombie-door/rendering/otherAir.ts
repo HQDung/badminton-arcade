@@ -19,6 +19,13 @@ export const airs: Record<MapId, Air> = {
   7: { mist: '#c9876a', thick: 0.013, lamp: [1, 0.9, 0.82], sky: [[1, '#3a3168'], [0.6, '#6b4a80'], [0.3, '#a8647a'], [0.14, '#c9876a'], [-1, '#c9876a']] },
   8: { mist: '#9fc7c4', thick: 0.014, lamp: [0.94, 0.97, 0.96], sky: [[1, '#2f5566'], [0.6, '#4d7f88'], [0.3, '#7aaaab'], [0.14, '#9fc7c4'], [-1, '#9fc7c4']] },
   9: { mist: '#ecc98a', thick: 0.01, lamp: [1, 0.95, 0.82], sky: [[1, '#4f8fc4'], [0.6, '#8ab8d4'], [0.3, '#d8cfa8'], [0.14, '#ecc98a'], [-1, '#ecc98a']] },
+  10: { mist: '#cfe0b4', thick: 0.011, lamp: [0.98, 1, 0.9], sky: [[1, '#5a9a9a'], [0.6, '#86bcae'], [0.3, '#b4d6ba'], [0.14, '#cfe0b4'], [-1, '#cfe0b4']] },
+  11: { mist: '#8fb894', thick: 0.014, lamp: [0.9, 0.97, 0.86], sky: [[1, '#3a7078'], [0.6, '#578f86'], [0.3, '#78a88c'], [0.14, '#8fb894'], [-1, '#8fb894']] },
+}
+/** The last level of a map may have a sky of its own: the storm over the bamboo, and night in the jungle. */
+export const lastAirs: Partial<Record<MapId, Air>> = {
+  10: { mist: '#6f8580', thick: 0.016, lamp: [0.8, 0.84, 0.84], sky: [[1, '#2c3a44'], [0.6, '#3f525a'], [0.3, '#5a7070'], [0.14, '#6f8580'], [-1, '#6f8580']] },
+  11: { mist: '#17233a', thick: 0.026, lamp: [0.5, 0.58, 0.82], sky: [[1, '#060a18'], [0.6, '#0d1528'], [0.3, '#17233a'], [-1, '#17233a']] },
 }
 export const seen = 160
 /** How much thicker the haze is in a sandstorm. */
@@ -27,7 +34,7 @@ const stormThick = 3.5
 /** Swaps the scene's fog, sight and light; `set(false)` puts back what was there, or what `rebase` found since. */
 export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { sun: Light; ambient: HemisphericLight; rim: Light }) {
   const fog = Color3.FromHexString(airs[1].mist), lamp = new Color3(...airs[1].lamp), kept = { fog: new Color3(), clear: new Color4(), thick: 0, far: 0 }
-  let on = false, blowing = false, high = 0, { thick } = airs[1]
+  let on = false, blowing = false, high = 0, { thick } = airs[1], now = airs[1]
   const hold = () => {
     kept.fog.copyFrom(scene.fogColor)
     kept.clear.copyFrom(scene.clearColor)
@@ -56,11 +63,14 @@ export function otherAir(scene: Scene, camera: Camera, { sun, ambient, rim }: { 
       high = value
       if (on) lay()
     },
-    /** Which map's air it is. */
-    of(map: MapId) {
-      fog.copyFrom(Color3.FromHexString(airs[map].mist))
-      lamp.copyFromFloats(...airs[map].lamp)
-      thick = airs[map].thick
+    /** Which map's air it is, and whether its last level is played. Asked every frame. */
+    of(map: MapId, ends = false) {
+      const air = ends && lastAirs[map] || airs[map]
+      if (air === now) return
+      now = air
+      fog.copyFrom(Color3.FromHexString(air.mist))
+      lamp.copyFromFloats(...air.lamp)
+      thick = air.thick
       if (on) lay()
     },
     set(value: boolean) {
