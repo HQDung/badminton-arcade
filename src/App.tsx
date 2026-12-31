@@ -1,3 +1,5 @@
+import { masteryProgress, masterySelectionKey, readMasteryStyle, type MasteryStyle } from './games/badminton/app/mastery'
+import { badmintonDailyKey, createDailyTracker, dailySeed } from './games/badminton/app/daily'
 import { fishingVisit } from './fishingVisit'
 import { useShortRaceTrial } from './games/wheelchair-race/gameplay/shortRace'
 import { canPlayActivityNow, lastActivityKey, readLastActivity, type LastActivity } from './lastActivity'
@@ -38,6 +40,8 @@ import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireS
 import { BadmintonArenaHeader, BadmintonPlayOverlay, BadmintonPvpCountdown, BadmintonScoreBar } from './games/badminton/ui/BadmintonHud'
 import { BadmintonResultSheet } from './games/badminton/ui/BadmintonResult'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
+import type { SoloMatchSnapshot } from './games/badminton/gameplay/soloMatch'
+import { careerStorageKey, createCareerTracker } from './games/badminton/app/career'
 import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './games/badminton/app/grip'
 import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
@@ -635,6 +639,27 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [timingCue, setTimingCue] = useState<TimingCue>('closed')
   const [guide, setGuide] = useState<ReceiverGuide>({ inPosition: false })
   const [rally, setRally] = useState<RallyState>()
+  const [soloMatch, setSoloMatch] = useState<SoloMatchSnapshot>()
+  const soloMatchActive = useRef(false)
+  const [badmintonDaily] = useState(() => createDailyTracker(readSetting(badmintonDailyKey), raw => saveSetting(badmintonDailyKey, raw)))
+  const [, setDailyRevision] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setDailyRevision(n => n + 1), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const dailyRun = useRef<string | undefined>(undefined)
+  const [careerTracker] = useState(() => createCareerTracker(readSetting(careerStorageKey), raw => saveSetting(careerStorageKey, raw)))
+  const [careerProgress, setCareerProgress] = useState(() => careerTracker.progress)
+  const mastery = masteryProgress(careerProgress, badmintonDaily.anyCompleted)
+  const [masteryChoice, setMasteryChoice] = useState(() => readSetting(masterySelectionKey))
+  const activeMasteryStyle = readMasteryStyle(masteryChoice, mastery)
+  function selectMastery(style: MasteryStyle) {
+    if (!mastery[style]) return
+    const next = activeMasteryStyle === style ? null : style
+    setMasteryChoice(next)
+    if (next) saveSetting(masterySelectionKey, next)
+    else removeSetting(masterySelectionKey)
+  }
   const [review, setReview] = useState<MatchReview>()
   const [bestScore, setBestScore] = useState(() => readBestNumber(bestScoreKey))
   const bestScoreRef = useRef(bestScore)
@@ -644,7 +669,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [newStreakRecord, setNewStreakRecord] = useState(false)
   const [newBruno, setNewBruno] = useState(false)
   const rivalRef = useRef<Opponent>('kiki')
-  const soloShipCourt = useRef(false)
+  const walkingToQuickCourt = useRef(false)
   const soloChallenge = useRef(false)
   const quickPlayBest = useRef<number | null>(null)
   const quickPlayTarget = useRef<number | null>(null)
@@ -652,7 +677,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [grip, setGrip] = useState(() => readGrip(readSetting(gripSettingKey), readSetting(legacyGripQuestKey)))
   const gripRef = useRef(grip)
   const shownPoints = rally?.points ?? 0
-  const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
+  const shownStreak = soloMatch ? 0 : pvp.active ? pvp.streak : rally?.streak ?? 0
   const shownLives = rally?.lives ?? livesMax
   const shownTier = streakSignTier(shownStreak)
   const shownTierLabel = streakTierLabel(shownStreak, text)
@@ -668,7 +693,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       : highlightWinner ? text.rally.cornerHighlight(highlightWinner.shot.side, highlightPoints)
         : review?.clutchCount ? text.rally.clutchHighlight : undefined
   const brunoOpen = rivalUnlocked('bruno', bestStreak, bestScore)
-  const canSwing = phase === 'playing'
+  const canSwing = phase === 'playing' && (!soloMatch || soloMatch.phase === 'rally')
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const courtOpen = walking && courtMenu.step !== 'closed'
@@ -752,7 +777,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
   const cornerHint = openCorner ? text.cue.aimCorner(openCorner) : ''
   const movementCue = needsMove ? moveHint : ''
-  const rallyNotice = !pvp.active && rally ? rallyMessage(rally, text) : ''
+  const rallyNotice = soloMatch?.result ? text.menu.matchPoint(soloMatch.result.scorer === 'player') : !pvp.active && rally && !soloMatch ? rallyMessage(rally, text) : ''
   const showGesture = guide.positionLesson === 'move'
   const showArenaStreak = pvp.active && shownStreak >= 2
   const perfectCharge = !pvp.active && phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
@@ -769,13 +794,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
-  const playCue = pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
+  const playCue = soloMatch?.result ? text.menu.matchPoint(soloMatch.result.scorer === 'player') : pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
     : swingMiss ? reasonLabel(swingMiss, text)
     : timingWindow ? (incoming && openingServe(incoming) ? text.cue.tapToHit : text.cue.tap)
       : guide.positionLesson === 'confirm' ? text.cue.inPosition
         : cornerHint || movementCue || rallyNotice ||
           (incoming && openingServe(incoming) ? text.cue.ring : '')
-  const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
+  const cueDir = !soloMatch?.result && !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
 
 
   // A game finished anywhere in the city: the watered plants have waited long enough.
@@ -793,6 +818,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!mounted) return
       const game = mountCourt(surface, {
         onRally: setRally,
+        onSoloMatch: (state) => {
+          const progress = careerTracker.finish(state)
+          if (progress) setCareerProgress(progress)
+          setSoloMatch(state)
+        },
+        onSoloFinish: (state) => {
+          const progress = careerTracker.finish(state)
+          if (progress) setCareerProgress(progress)
+          setSoloMatch(state)
+          finishedAtRef.current = performance.now()
+          setGameMenuOpen(false)
+          setHubOpen(false)
+          setPhase('finished')
+        },
         onTimingWindow: setTimingCue,
         onGuide: setGuide,
         onSwingMiss: setSwingMiss,
@@ -825,7 +864,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           sound: (kind) => { if (kind === 'cure') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'throw' ? 'cast' : 'splash') },
         },
         onGateApproach: (near) => {
-          if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
+          if (!near || walkingToQuickCourt.current || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
           joystickPointer.current = null
           orbitPointer.current = null
           setJoystickKnob({ x: 0, y: 0, active: false })
@@ -847,6 +886,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
+          if (dailyRun.current) {
+            if (!badmintonDaily.finish(result.bestStreak)) return
+            tellPlayed()
+            setDailyRevision(n => n + 1)
+            setReview(result)
+            finishedAtRef.current = performance.now()
+            setGameMenuOpen(false)
+            setHubOpen(false)
+            setPhase('finished')
+            return
+          }
           tellPlayed()
           if (quickPlayTarget.current !== null) {
             quickPlayBest.current = keepBestNumber(quickPlayBestKey, quickPlayBest.current ?? 0, result.bestStreak).best
@@ -1170,8 +1220,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function start(
     rival: Opponent,
-    { enter = false, teachMovement = enter, ship = soloShipCourt.current, challenge = false, quickPlay = false, returnHere = false }:
-      { enter?: boolean; teachMovement?: boolean; ship?: boolean; challenge?: boolean; quickPlay?: boolean; returnHere?: boolean } = {},
+    { enter = false, teachMovement = enter, challenge = false, quickPlay = false, returnHere = false, match = false, daily = false }:
+      { enter?: boolean; teachMovement?: boolean; challenge?: boolean; quickPlay?: boolean; returnHere?: boolean; match?: boolean; daily?: boolean } = {},
   ) {
     const game = controller.current
     if (casiloCardLockedRef.current || !game) return
@@ -1179,26 +1229,30 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setStingerQueue(clearResultStingers)
     clearCityOverlaysForCourt()
     setReview(undefined)
+    dailyRun.current = daily ? localDay() : undefined
+    if (dailyRun.current) badmintonDaily.start(dailyRun.current)
+    else badmintonDaily.cancel()
+    soloMatchActive.current = match
+    careerTracker.start(match ? rival : undefined)
+    setSoloMatch(undefined)
     setNewScoreRecord(false)
     setNewStreakRecord(false)
     setNewBruno(false)
     rivalRef.current = rival
-    soloShipCourt.current = ship
     quickReturnHere.current = returnHere
-    soloChallenge.current = challenge
+    soloChallenge.current = challenge || daily
     if (quickPlay) quickPlayBest.current ??= readBestNumber(quickPlayBestKey)
     quickPlayTarget.current = quickPlay ? quickPlayGoal(quickPlayBest.current ?? 0) : null
     brunoBeforeRun.current = rivalUnlocked('bruno', bestStreakRef.current, bestScoreRef.current)
     setSwingMiss(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
-    game.selectShipCourt(ship)
-    const seed = quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
-    game.start(rival, enter, teachMovement, seed)
+    const seed = dailyRun.current ? dailySeed(dailyRun.current) : quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
+    game.start(rival, enter, daily ? false : teachMovement, seed, match ? Math.floor(Math.random() * 0x100000000) : undefined)
   }
 
   function retrySolo() {
-    start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null, returnHere: quickReturnHere.current })
+    start(rivalRef.current, { daily: !!dailyRun.current, challenge: soloChallenge.current && !dailyRun.current, quickPlay: quickPlayTarget.current !== null, returnHere: quickReturnHere.current, match: soloMatchActive.current })
   }
 
   function switchGrip() {
@@ -1300,7 +1354,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setTrip(null)
     setWheelOpen(false)
     if (chromeRef.current.overlay === 'menu') closeMenuSheet()
-    if (activity === 'quickPlay') start('kiki', { ship: false, quickPlay: true, teachMovement: true, returnHere: true })
+    if (activity === 'quickPlay') start('kiki', { quickPlay: true, teachMovement: true, returnHere: true })
     else if (activity === 'race') { setRaceMode('quick'); startGrandPrix('quick', undefined, { skipIntro: true, respectUnlock: true }) }
     else { openFishingNow(true); setFishingDirect(true) }
   }
@@ -1325,16 +1379,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       closeWheel: () => setWheelOpen(false),
       getChrome: () => chromeRef.current,
       isStudioOpen: () => studioOpenRef.current || casiloOpenRef.current,
-      atQuickPlay: onDeck || inHall,
+      atQuickPlay: inHall,
       startQuickPlayNow: () => {
         setTrip(null)
-        if (inHall && !onDeck) {
-          start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
-        } else {
-          start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
-        }
+        start('kiki', { enter: true, teachMovement: true, quickPlay: true })
       },
-      walkToQuickPlay: walkToShipForQuickPlay,
+      walkToQuickPlay: walkToCourtForQuickPlay,
       atRace: atWheelchairRace,
       openRaceEntry,
       walkToRace: walkToRaceSpot,
@@ -1839,7 +1889,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       getServerNow: () => client.getServerNow(),
     }
     if (startNew) {
-      controller.current?.selectShipCourt(next.venue === 'ship')
       controller.current?.startPvp(view)
     } else controller.current?.updatePvp(view)
   }
@@ -1994,8 +2043,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function returnToHall() {
     setStingerQueue(clearResultStingers)
-    const ship = pvpRef.current.active ? onDeck : soloShipCourt.current
     soloChallenge.current = false
+    dailyRun.current = undefined
+    badmintonDaily.cancel()
+    soloMatchActive.current = false
+    careerTracker.cancel()
+    setSoloMatch(undefined)
     quickPlayTarget.current = null
     if (pvpRef.current.active) {
       pvpClientRef.current?.leaveRoom()
@@ -2005,7 +2058,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.stopPvp()
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
-    controller.current?.selectShipCourt(ship)
     controller.current?.returnToHall(parkMatch.current || quickReturnHere.current ? 'park' : 'inside')
     parkMatch.current = false
     quickReturnHere.current = false
@@ -2013,7 +2065,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function openCourtMenu() {
-    controller.current?.selectShipCourt(onDeck)
     joystickPointer.current = null
     orbitPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
@@ -2130,7 +2181,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     try {
       const client = ensurePvpClient()
       await client.connect()
-      client.createRoom(undefined, onDeck ? 'ship' : 'stadium')
+      client.createRoom(undefined, 'stadium')
     } catch {
       setCourtMenu((prev) => ({
         ...prev,
@@ -2550,17 +2601,23 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   // --- Court actions shared by the gate sheet and the Menu's Play tab ------
-  function playAtCourt(rival: 'kiki' | 'bruno', opts: { challenge?: boolean } = {}) {
-    const ship = onDeck
+  function playAtCourt(rival: 'kiki' | 'bruno', opts: { challenge?: boolean; match?: boolean } = {}) {
+    if (opts.match && pvpRef.current.active && pvpRef.current.roomState === 'playing') return
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
-    start(rival, { enter: !ship && !inHall, ship, challenge: opts.challenge })
+    start(rival, { enter: !inHall, challenge: opts.challenge, match: opts.match })
+  }
+
+  function dailyAtCourt() {
+    closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    start('kiki', { enter: !inHall, daily: true })
   }
 
   function challengeAtGate() {
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
-    start('kiki', { ship: true, challenge: true })
+    start('kiki', { enter: !inHall, challenge: true })
   }
 
   function goToCourtGate() {
@@ -2697,6 +2754,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function cancelTravel() {
     travelGeneration.current++
+    walkingToQuickCourt.current = false
     if (!trip) return
     setTrip(null)
     controller.current?.stopLobbyWalk()
@@ -2708,39 +2766,32 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     goQuickPlay()
   }
 
-  function walkToShipForQuickPlay(onArrive: (arrived: boolean) => void) {
+  function walkToCourtForQuickPlay(onArrive: (arrived: boolean) => void) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
-    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace, target: shipEntry }
+    const travel: Travel = { id: 'quick', label: text.lobby.courtPlace, target: singlesGate }
     const generation = ++travelGeneration.current
     setTrip(travel)
-    game.walkToShip((arrived) => {
+    walkingToQuickCourt.current = true
+    game.walkToStop(singlesGate.x, singlesGate.z, (arrived) => {
       if (generation !== travelGeneration.current) return
+      walkingToQuickCourt.current = false
       setTrip((current) => current === travel ? null : current)
       onArrive(arrived)
     })
   }
 
-  // Quick Play: one tap from anywhere. On the ship deck it plays straight
-  // away, under the stadium roof it enters the court, otherwise it walks to
-  // the ship court first and starts when it arrives.
   function goQuickPlay() {
-    const game = controller.current
-    if (!game) return
-    if (onDeck) {
-      setTrip(null)
-      start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
-      return
-    }
+    if (!controller.current) return
     if (inHall) {
       setTrip(null)
-      start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+      start('kiki', { enter: true, teachMovement: true, quickPlay: true })
       return
     }
-    walkToShipForQuickPlay((arrived) => {
+    walkToCourtForQuickPlay((arrived) => {
       if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) {
-        start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+        start('kiki', { enter: true, teachMovement: true, quickPlay: true })
       }
     })
   }
@@ -3232,8 +3283,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       pill = pillButton('throw', text.door.throwAt, undefined, () => controller.current?.throwFruit(), text.door.help, 'cure')
     } else if (cityStop === 'casilo') {
       pill = pillButton('dice', text.city.stops.casilo.pill, text.city.stops.casilo.label, openCasilo, undefined, 'casilo')
-    } else if (inHall || onDeck) {
-      pill = pillButton('shuttle', onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
+    } else if (inHall) {
+      pill = pillButton('shuttle', text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
       const distance = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
       pill = pillButton(questAction[questStepId], text.city.shortQuests[questStepId], text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle, 'quest')
@@ -3295,7 +3346,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
     <main inert={chrome.overlay === 'fishing' || studioOpen || casiloOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
       <h1 className="visually-hidden">{text.brand.name}</h1>
-      <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
+      <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally && !soloMatch
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
         {parkMounted && (
@@ -3320,6 +3371,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             <BadmintonScoreBar
               text={text}
               pvp={pvp}
+              soloMatch={soloMatch}
+              masteryStyle={pvp.active ? undefined : activeMasteryStyle}
               shownPoints={shownPoints}
               shownMultiplier={shownMultiplier}
               shownTier={shownTier}
@@ -3401,12 +3454,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {phase === 'playing' && (
           <BadmintonArenaHeader
             text={text}
-            pvpActive={pvp.active}
+            pvpActive={pvp.active || !!soloMatch}
             shownTier={shownTier}
             shownTierLabel={shownTierLabel}
             quickTarget={quickTarget}
             quickProgress={quickProgress}
             challenge={challenge}
+            rally={rally}
             showCharge={showCharge}
             fireReady={fireReady}
             perfectCharge={perfectCharge}
@@ -3473,7 +3527,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 <span className="coach-tip">{text.onboard.coachJoystick}</span>
               </div>
             )}
-            {coachPill && (inHall || onDeck) && (
+            {coachPill && inHall && (
               <div className="coach coach-pill" role="status">
                 <span className="coach-tip">{text.onboard.coachPill}</span>
               </div>
@@ -3631,6 +3685,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           soloAccent={soloAccent}
           shownStreak={shownStreak}
           showGesture={showGesture}
+          movement={movement}
           guide={guide}
           leftButton={leftButton}
           onPointerDown={beginCourtGesture}
@@ -3650,6 +3705,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             pvp={pvp}
             rally={rally}
             review={review}
+            soloMatch={soloMatch}
+            career={careerProgress}
+            brunoOpen={brunoOpen}
             bestScore={bestScore}
             newScoreRecord={newScoreRecord}
             runHighlight={runHighlight}
@@ -3658,11 +3716,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             quickProgress={quickProgress}
             quickPlayBest={quickPlayBest.current}
             challenge={challenge}
+            daily={dailyRun.current ? { day: dailyRun.current, ...badmintonDaily.get(dailyRun.current) } : undefined}
             newBruno={newBruno}
             breakReason={breakReason}
             missed={missed}
-            soloShipCourt={soloShipCourt.current}
-            finishedAt={finishedAtRef.current}
             resultButton={resultButton}
             onReturnToHall={returnToHall}
             onRematch={requestPvpRematch}
@@ -3721,9 +3778,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 pvpStatus: courtMenu.pvpStatus,
                 pvpMessage: courtMenu.pvpMessage ? pvpMessageText(courtMenu.pvpMessage, text) : '',
                 onRoomCode: (roomCode) => setCourtMenu((prev) => ({ ...prev, roomCode, pvpStatus: 'idle' })),
-                place: onDeck ? 'deck' : inHall ? 'gate' : 'far',
+                place: inHall ? 'gate' : 'far',
                 onQuickPlay: quickPlayFromSheet,
+                onMatchKiki: () => playAtCourt('kiki', { match: true }),
+                onMatchBruno: () => playAtCourt('bruno', { match: true }),
                 onChallenge: challengeAtGate,
+                onDaily: dailyAtCourt,
+                daily: { day: localDay(), ...badmintonDaily.get(localDay()) },
                 onBruno: () => playAtCourt('bruno'),
                 onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
                 onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
@@ -3741,6 +3802,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   copied: pvp.copied,
                 },
                 brunoOpen,
+                career: careerProgress,
+                mastery, masteryStyle: activeMasteryStyle, onMastery: selectMastery,
                 bestStreak,
                 bestScore,
               }}

@@ -427,13 +427,5 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   for (const node of [...scene.rootNodes]) {
     if (node !== stadium && !originalRoots.has(node) && !shared.has(node as Mesh)) node.parent = stadium
   }
-  function setMooredCourt(active: boolean) {
-    stadium.setEnabled(!active)
-    if (courtSunMesh) {
-      courtSunMesh.unfreezeWorldMatrix()
-      courtSunMesh.position.set(active ? -22 : 0, active ? 12 : 0, 0)
-      courtSunMesh.freezeWorldMatrix()
-    }
-  }
-  return { stadium, cloudsMesh, setMooredCourt, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
+  return { stadium, cloudsMesh, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
 }

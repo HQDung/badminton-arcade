@@ -1,16 +1,9 @@
 import { frameDiagnostics } from './frameDiagnostics'
 import type { PhoShift } from './phoShift'
 import { flatWorld } from './flatTone'
-import { flagWind } from './games/badminton/rendering/court/courtMotion.hot'
-import { OceanSunGlint } from './oceanSunGlint'
-import { stepSea } from './games/badminton/rendering/shuttle/flight.hot'
 import { contactShadow } from './games/badminton/rendering/court/courtFinish'
-import { makeMooredShip, shipWaterline } from './mooredShip'
-import { rockMooredShip } from './mooredShip.hot'
 import { waitForScene } from './lobbyReady'
-import { makeOceanRippleTexture } from './sunsetSky'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { courtCloudOffset, stepCourtBreeze } from './atmosphere.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -34,11 +27,12 @@ import { makeVenue } from './games/badminton/rendering/court/venue'
 import { makeLobby } from './lobby'
 import { createConcertAudio } from './games/tuan-tour/audio/player'
 import { concertStageAnchor } from './games/tuan-tour/layout'
-import { shipEntry, startInside, startOutside } from './walkmap'
+import { startInside, startOutside } from './walkmap'
 import { canvasSharpSteps, makeGovernor, shaderFx } from './perf'
 import { news } from './games/zombie-door/gameplay/guard'
 import type { Side } from './games/badminton/gameplay/game'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
+import type { SoloMatchSnapshot } from './games/badminton/gameplay/soloMatch'
 import {
   createBadmintonRuntime,
   type PvpCourtView,
@@ -51,6 +45,8 @@ export type { PvpCourtView, ReceiverGuide, TimingCue }
 type Callbacks = {
   onRally: (state: RallyState) => void
   onFinish: (review: MatchReview) => void
+  onSoloMatch: (state: SoloMatchSnapshot) => void
+  onSoloFinish: (state: SoloMatchSnapshot) => void
   onTimingWindow: (cue: TimingCue) => void
   onSwingMiss: (reason?: MissAttempt['reason']) => void
   onGuide: (guide: ReceiverGuide) => void
@@ -79,7 +75,7 @@ type Callbacks = {
 
 export type GameController = {
   ready: Promise<void>
-  start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) => void
+  start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number, soloSeed?: number) => void
   startPvp: (view: PvpCourtView) => void
   updatePvp: (view: PvpCourtView) => void
   previewPvpSwing: (shotId: number, side: Side) => void
@@ -136,7 +132,6 @@ export type GameController = {
   /** The walker does what it takes to befriend whatever stands there. */
   befriend?: (kind: import('./befriendFx.hot').Befriending, x: number, y: number, z: number) => void
   stingerSound: (kind: StingerSound) => void
-  selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
@@ -208,7 +203,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const query = new URLSearchParams(location.search)
   let inLobby = true
   let needsRender = true
-  let shipCourt = false
   let reducedMotion = false
   let quality = 0
   let appliedNight = -1
@@ -217,18 +211,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
-    const closeShipView = shipCourt && !inLobby && aspect < 1
-    // Keep the camera on the centerline and ahead of the aft mast.
-    const x = 0
-    const y = shipCourt ? 5.5 : 5
-    const z = shipCourt ? 10.35 : 12.8
-    if (courtCameraBase.x !== x || courtCameraBase.y !== y || courtCameraBase.z !== z) {
-      courtCameraBase.set(x, y, z)
-      camera.position.copyFrom(courtCameraBase)
-      camera.setTarget(courtLookAt)
-    }
-    const halfWidth = closeShipView ? 0.493 : shipCourt ? 0.54 : 0.435
-    camera.fov = Math.max(shipCourt && !closeShipView ? 1.04 : 0.79, 2 * Math.atan(halfWidth / aspect))
+    camera.fov = Math.max(0.79, 2 * Math.atan(0.435 / aspect))
   }
 
   const geometry = makeGeometry(scene)
@@ -241,29 +224,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const stadiumModules = courtModules.filter((module) => !sharedModules.includes(module))
   for (const { fallback } of stadiumModules) for (const mesh of fallback) mesh.parent = venue.stadium
 
-  const mooring = new TransformNode('court at sea', scene)
-  const ship = makeMooredShip(scene, geometry, () => { needsRender = true })
-  const pennants = scene.getMeshByName('wind pennants')!
   const net = scene.getMeshByName('net')!
   const tape = scene.getMeshByName('net tape')!
-  ship.parent = mooring
-  ship.position.y = -0.13
-  const sea = CreateGround('mooring water', { width: 340, height: 340 }, scene)
-  const seaMaterial = paint('mooring water', '#ffffff')
-  seaMaterial.diffuseTexture = makeOceanRippleTexture(scene, 34, 34).texture
-  const shipGlint = new OceanSunGlint(seaMaterial)
-  sea.material = seaMaterial
-  sea.position.y = ship.position.y + shipWaterline
-  sea.parent = mooring
-  sea.isPickable = false
-  mooring.setEnabled(false)
-
-  function selectShipCourt(selected: boolean) {
-    shipCourt = selected
-    frameCourt()
-    venue.setMooredCourt(selected)
-    mooring.setEnabled(selected)
-  }
 
   const shadow = paint('opponent shadow', '#102b29', 1)
   shadow.disableLighting = true
@@ -328,7 +290,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const clamped = Math.max(0, Math.min(1, level))
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
-    shipGlint.strength = Math.max(0, 1 - clamped * 1.45) * 1.22
     cast.alpha = 0.29 - 0.21 * clamped
     lighting.setAtmosphere(clamped)
     venue.setAtmosphere(clamped)
@@ -506,13 +467,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     drewLobby = false
     badminton.step(delta)
-    if (shipCourt && (needsRender || !reducedMotion)) {
-      const now = performance.now()
-      stepSea(shipGlint, now, reducedMotion || quality >= 2)
-      flagWind(pennants.rotation, now, reducedMotion || quality >= 2)
-      rockMooredShip(ship.rotation, now, reducedMotion)
-      needsRender = true
-    }
     if (needsRender) {
       const nightFactor = badminton.nightFactor
       motes.setEnabled(!inLobby && !reducedMotion && quality === 0 && nightFactor < 0.7)
@@ -538,7 +492,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   return {
     ready,
-    selectShipCourt,
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,
     walkToStop: lobby.walkToStop,
@@ -584,18 +537,17 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       concertAudio.setActive(true)
       badminton.resetForLobby()
       lobby.reset(spot === 'park' ? lobby.getLocalPlayerPose()
-        : spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
-      selectShipCourt(false)
+        : spot === 'outside' ? startOutside : startInside)
       // Draw the outside spawn before queued model loads can delay the next animation frame.
       if (lobbyReady && spot === 'outside') lobby.render(0, performance.now(), coarsePointer, true)
     },
-    start(opponent, enter, teachMovement, quickPlaySeed) {
+    start(opponent, enter, teachMovement, quickPlaySeed, soloSeed) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
       concertAudio.setActive(false)
-      badminton.start(opponent, enter, teachMovement, quickPlaySeed, frameCourt)
+      badminton.start(opponent, enter, teachMovement, quickPlaySeed, frameCourt, soloSeed)
     },
     startPvp(view) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }

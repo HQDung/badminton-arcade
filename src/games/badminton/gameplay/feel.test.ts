@@ -148,3 +148,14 @@ it('matches contact feedback to the awarded return even when fire resets charge'
   expect(returnAccent({ ...hit, clutchSave: true })).toBe('clutch')
   expect(returnAccent({ ...hit, fireSmash: true })).toBe('fire')
 })
+
+
+describe('quick corner reach', () => {
+  it('reaches and recovers without motion when reduced', async () => {
+    const { quickCornerReach } = await import('./feel')
+    expect(quickCornerReach(0, false)).toBe(0)
+    expect(quickCornerReach(0.5, false)).toBeCloseTo(0.3)
+    expect(quickCornerReach(1, false)).toBe(0)
+    expect(quickCornerReach(0.5, true)).toBe(0)
+  })
+})
