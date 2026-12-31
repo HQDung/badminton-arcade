@@ -1,4 +1,6 @@
 import { frameDiagnostics } from './frameDiagnostics'
+import { noteDrawnFrame } from './FpsCounter'
+import { drawDue, type RenderPacing } from './renderPacing.hot'
 import type { PhoShift } from './phoShift'
 import { flatWorld } from './flatTone'
 import { contactShadow } from './games/badminton/rendering/court/courtFinish'
@@ -342,9 +344,24 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let deviceRatio = window.devicePixelRatio
   let sharpCeiling = forced >= 1 ? 1 : 2
   let sharp: readonly number[] = [1]
+  let downgrades = 0
+  let lastDowngradeReason: string | null = null
+  const courtPacing: RenderPacing = { fps: 0, next: 0 }
+  function syncGovernorDiag() {
+    frameDiagnostics?.setGovernor({
+      quality,
+      sharp: quality >= 1 ? 1 / 1.45 : sharp[sharp.length - 1],
+      downgrades,
+      lastReason: lastDowngradeReason,
+    })
+  }
   const governor = makeGovernor(setQuality, 0, step => {
     sharpCeiling = sharp[step]
     sizeCanvas()
+  }, (reason, value) => {
+    downgrades++
+    lastDowngradeReason = `${reason}:${value}`
+    syncGovernorDiag()
   })
 
   function sizeCanvas() {
@@ -357,6 +374,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (engine.getHardwareScalingLevel() !== scale) engine.setHardwareScalingLevel(scale)
       else engine.resize()
     }
+    syncGovernorDiag()
     needsRender = true
   }
   sizeCanvas()
@@ -451,6 +469,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
           if (lobbyReady) lobby.renderFrozen()
         } else {
           scene.render()
+          noteDrawnFrame()
           frameDiagnostics?.draw('badminton')
         }
       }
@@ -472,7 +491,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     drewLobby = false
     badminton.step(delta)
-    if (needsRender) {
+    if (needsRender && drawDue(courtPacing, performance.now(), 60, false)) {
       const nightFactor = badminton.nightFactor
       motes.setEnabled(!inLobby && !reducedMotion && quality === 0 && nightFactor < 0.7)
       if (motes.isEnabled()) {
@@ -485,7 +504,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         breezeSeconds = stepCourtBreeze(breezeSeconds, delta, reducedMotion || quality >= 2)
         venue.cloudsMesh.position.x = courtCloudOffset(breezeSeconds)
       }
+      const renderStarted = frameDiagnostics ? performance.now() : 0
       scene.render()
+      noteDrawnFrame()
+      if (frameDiagnostics) frameDiagnostics.recordRender(performance.now() - renderStarted)
       frameDiagnostics?.draw('badminton')
       governor.frame(delta)
     }

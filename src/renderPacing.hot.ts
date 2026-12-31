@@ -20,11 +20,12 @@ export function drawDue(pacing: RenderPacing, now: number, fps: number, wake: bo
   return true
 }
 
-export function lobbyRenderFps(mobile: boolean, racing: boolean, outdoors: boolean, active: boolean, moving: boolean) {
+export function lobbyRenderFps(mobile: boolean, racing: boolean, outdoors: boolean, active: boolean, moving: boolean, idleMs = 0) {
   if (racing) return 60
-  if (!outdoors || active) return 0
+  if (!outdoors || active) return 60
   if (moving) return mobile ? 30 : 60
-  return mobile ? 15 : 20
+  if (mobile) return idleMs >= 3000 ? 10 : 15
+  return 20
 }
 
 // A distant, visible stage still animates, but only spectators on the platform need full-rate drawing.

@@ -127,8 +127,26 @@ export async function makeFarLooks(scene: Scene) {
 const canThin = (mesh: Mesh) => mesh.getVerticesDataKinds().every((kind) => /^(position|normal|color|uv2?|world\d|matrix)$/.test(kind))
   && mesh.isVerticesDataPresent('normal') && !mesh.morphTargetManager && !mesh.material?.getActiveTextures().length
 
+// Minimum source index count and triangle savings required before creating a separate `afar` twin mesh.
+const minFarIndices = 18_000
+const minFarSavingsRatio = 0.25
+
 function wearCells(mesh: Mesh, cells: Cells, { indices, far }: FarLook) {
   if (!indices.length) return
+  const sourceIndices = mesh.getTotalIndices()
+  if (sourceIndices < minFarIndices) return
+  // Check whether the coarsest level actually saves enough triangles to justify a second draw call.
+  const levels = farErrors.length
+  let farTotal = 0
+  for (let c = 0; c < cells.count; c++) {
+    let best = cells.spans[c * 2 + 1]
+    for (let level = 0; level < levels; level++) {
+      const len = far[(c * levels + level) * 2 + 1]
+      if (len > 0 && len < best) best = len
+    }
+    farTotal += best
+  }
+  if (farTotal > sourceIndices * (1 - minFarSavingsRatio)) return
   const twin = farMesh(mesh, indices)
   twin.parent = mesh
   twin.alwaysSelectAsActiveMesh = true
@@ -156,6 +174,12 @@ function farMesh(mesh: Mesh, indices: Uint32Array) {
     if (buffer && !buffer.getIsInstanced()) twin.setVerticesBuffer(buffer, false)
   }
   twin.setIndices(indices, mesh.getTotalVertices())
+  // Clear only the twin's own CPU index copy (never call clearCachedData() here, because vertex buffers are shared with source).
+  if (twin.geometry) {
+    const geom = twin.geometry as unknown as { _totalIndices: number; _indices: number[] }
+    geom._totalIndices = indices.length
+    geom._indices = []
+  }
   twin.material = mesh.material
   twin.sideOrientation = mesh.sideOrientation
   twin.receiveShadows = mesh.receiveShadows
