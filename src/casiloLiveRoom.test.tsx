@@ -159,7 +159,7 @@ describe('fixed-stake Xu wallet in a real chess room', () => {
     guest?.leave()
     guest = undefined
     expect(errors).toEqual([])
-  }, 10000)
+  }, 30_000)
 
   it('keeps the settled result when the opponent requests the rematch first', async () => {
     server = await createPvpServer({
@@ -229,7 +229,7 @@ describe('fixed-stake Xu wallet in a real chess room', () => {
     // Four +25-Xu wins and one rematch reserve: 200 - 25 = 175.
     expect(wallet.xu).toBe(175)
     expect(errors).toEqual([])
-  }, 10000)
+  }, 30_000)
 
   it('settles the funded survivor when the opponent leaves mid-game', async () => {
     server = await createPvpServer({

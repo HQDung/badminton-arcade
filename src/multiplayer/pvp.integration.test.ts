@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket as NodeWebSocket } from 'ws'
 import { createPvpServer, type PvpServerHandle } from '../../server/roomManager.ts'
 import { PvpClient, type WebSocketConstructor } from './client.ts'
 import { isValidRoomCode4, type ServerMessage } from './protocol.ts'
 import { pvpShuttlePoint, pvpTimingCue } from '../games/badminton/multiplayer/pvpScene.ts'
+
+// Sockets are real, the clock of the game is not: it only moves when a test moves it. With the real clock a
+// busy machine swung too late and the shot was judged a miss.
+const realSetTimeout = globalThis.setTimeout, realClearTimeout = globalThis.clearTimeout
 
 const WsImpl = NodeWebSocket as unknown as WebSocketConstructor
 
@@ -11,10 +15,10 @@ function waitForMessage<T extends ServerMessage['type']>(
   client: PvpClient,
   type: T,
   predicate?: (msg: Extract<ServerMessage, { type: T }>) => boolean,
-  timeoutMs = 3000,
+  timeoutMs = 10_000,
 ): Promise<Extract<ServerMessage, { type: T }>> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const timer = realSetTimeout(() => {
       unsubscribe()
       reject(new Error(`Timeout waiting for ${type}`))
     }, timeoutMs)
@@ -23,20 +27,25 @@ function waitForMessage<T extends ServerMessage['type']>(
       if (msg.type !== type) return
       const typed = msg as Extract<ServerMessage, { type: T }>
       if (predicate && !predicate(typed)) return
-      clearTimeout(timer)
+      realClearTimeout(timer)
       unsubscribe()
       resolve(typed)
     })
   })
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => realSetTimeout(resolve, ms))
+/** Moves the clock of the game to a moment. */
+const goTo = (at: number) => vi.advanceTimersByTime(Math.max(0, at - Date.now()))
 
 describe('1vs1 WebSocket server + client integration', () => {
   const servers: PvpServerHandle[] = []
   const clients: PvpClient[] = []
 
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }) })
+
   afterEach(async () => {
+    vi.useRealTimers()
     for (const client of clients.splice(0)) {
       client.disconnect()
     }
@@ -124,22 +133,22 @@ describe('1vs1 WebSocket server + client integration', () => {
     expect([hostStart.venue, guestStart.venue]).toEqual([venue, venue])
 
     // Host hits shot 1 on time
-    await sleep(Math.max(0, hostStart.firstShot.contactAt - Date.now()))
+    goTo(hostStart.firstShot.contactAt)
     const shot1Promise = waitForMessage(guest, 'shot_result', (m) => m.shotId === 1)
     host.sendSwing(1, 'right')
     const shot1 = await shot1Promise
-    expect(['perfect', 'good']).toContain(shot1.quality)
+    expect(shot1.quality).toBe('perfect')
     expect(shot1.streak).toBe(1)
     expect(shot1.nextShot?.targetPlayer).toBe('guest')
     expect(shot1.nextShot?.side).toBe('right')
 
     // Guest hits shot 2 on time
     const shot2 = shot1.nextShot!
-    await sleep(Math.max(0, shot2.contactAt - Date.now()))
+    goTo(shot2.contactAt)
     const shot2ResultPromise = waitForMessage(host, 'shot_result', (m) => m.shotId === 2)
     guest.sendSwing(2, 'left')
     const shot2Result = await shot2ResultPromise
-    expect(['perfect', 'good']).toContain(shot2Result.quality)
+    expect(shot2Result.quality).toBe('perfect')
     expect(shot2Result.streak).toBe(2)
     expect(shot2Result.nextShot?.targetPlayer).toBe('host')
 
@@ -147,6 +156,7 @@ describe('1vs1 WebSocket server + client integration', () => {
     const timeoutResult = waitForMessage(host, 'shot_result', (msg) => msg.shotId === 3)
     const hostEndPromise = waitForMessage(host, 'match_end')
     const guestEndPromise = waitForMessage(guest, 'match_end')
+    goTo(shot2Result.nextShot!.deadlineAt + 200)
     const [hostEnd, guestEnd] = await Promise.all([hostEndPromise, guestEndPromise])
     expect((await timeoutResult).quality).toBe('miss')
     expect(hostEnd.winner).toBe('guest')
@@ -178,8 +188,10 @@ describe('1vs1 WebSocket server + client integration', () => {
     const joined = await joinedPromise
 
     // Guest disconnects and reconnects before grace expires
+    const guestGone = waitForMessage(host, 'room_state', (msg) => msg.players.some((player) => !player.connected))
     guest.disconnect()
-    await sleep(50)
+    await guestGone
+    vi.advanceTimersByTime(150)
     const guestReconnected = await makeClient()
     const rejoinedPromise = waitForMessage(guestReconnected, 'room_joined')
     const reconnectedState = waitForMessage(guestReconnected, 'room_state')
@@ -195,15 +207,17 @@ describe('1vs1 WebSocket server + client integration', () => {
     await startPromise
 
     const endPromise = waitForMessage(host, 'match_end')
+    const goneAgain = waitForMessage(host, 'room_state', (msg) => msg.players.some((player) => !player.connected))
     guestReconnected.disconnect()
+    await goneAgain
+    vi.advanceTimersByTime(200)
     const end = await endPromise
     expect(end.winner).toBe('host')
     expect(end.reason).toBe('disconnect')
 
     // Host leaves -> room cleaned up
     host.leaveRoom()
-    await sleep(30)
-    expect(server.getRoomCount()).toBe(0)
+    await vi.waitFor(() => expect(server.getRoomCount()).toBe(0))
   })
 
   it('preserves countdown, mirrored direction, contact continuity and pressure timing', async () => {

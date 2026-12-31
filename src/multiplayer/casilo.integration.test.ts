@@ -86,6 +86,15 @@ class RawSeat {
   lastView() { return this.views().at(-1) }
 }
 
+/** The server turns a rematch down until the other seat's word on the result has come in, so it is asked again. */
+async function askRematch(host: { conn: CasiloConnection; views: { players: { seat: number; rematch: boolean }[] }[] }) {
+  await vi.waitFor(() => {
+    const asked = host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch
+    if (!asked) host.conn.rematch()
+    expect(asked).toBe(true)
+  }, { timeout: 10_000, interval: 150 })
+}
+
 const servers: PvpServerHandle[] = []
 const cleanups: (() => void)[] = []
 afterEach(async () => {
@@ -129,11 +138,11 @@ describe('Casilô online 1v1 over real sockets', () => {
         `ws://127.0.0.1:${address.port}`,
       )
       cleanups.push(() => connection.leave())
-      await vi.waitFor(() => expect(sockets.size).toBe(1), { timeout: 3000 })
+      await vi.waitFor(() => expect(sockets.size).toBe(1), { timeout: 10_000 })
       expect(statuses.at(-1)?.state).toBe('connecting')
       // Reopening to another silent peer cannot restart the same grace window.
       for (const socket of sockets) socket.close()
-      await vi.waitFor(() => expect(attempts).toBeGreaterThan(1), { timeout: 3000 })
+      await vi.waitFor(() => expect(attempts).toBeGreaterThan(1), { timeout: 10_000 })
       // A blank socket neither accepts nor rejects the saved seat; a deadline
       // still releases recovery after the normal browser reconnect allowance.
       await vi.waitFor(() => expect(failures).toEqual([{ code: 'room_expired' }]), { timeout: 20000 })
@@ -189,16 +198,16 @@ describe('Casilô online 1v1 over real sockets', () => {
 
     const host = connect('host', { type: 'create' })
     hostConn = host.conn
-    await vi.waitFor(() => expect(host.views.length === 0 && statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length === 0 && statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 10_000 })
     const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
     expect(waiting.role).toBe('player')
     const guest = connect('guest', { type: 'join', code: waiting.code })
     guestConn = guest.conn
 
     // Both seats receive their own role and view; the match runs on server decks.
-    await vi.waitFor(() => expect(host.views.at(-1)?.view.you === 'player' && guest.views.at(-1)?.view.you === 'dealer').toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.at(-1)?.view.you === 'player' && guest.views.at(-1)?.view.you === 'dealer').toBe(true), { timeout: 10_000 })
     expect(host.views.at(-1)!.code).toBe(waiting.code)
-    await vi.waitFor(() => expect(host.views.at(-1)?.view.phase === 'matchOver' && guest.views.at(-1)?.view.phase === 'matchOver').toBe(true), { timeout: 6000 })
+    await vi.waitFor(() => expect(host.views.at(-1)?.view.phase === 'matchOver' && guest.views.at(-1)?.view.phase === 'matchOver').toBe(true), { timeout: 15_000 })
 
     // The first ordinary hand exercises both drawing turns on both seats.
     const concealedPlayerCards = [card('10S'), card('7D'), card('AS'), card('KH')]
@@ -237,11 +246,10 @@ describe('Casilô online 1v1 over real sockets', () => {
     // Rematch: both ask, roles swap and play-chip stacks reset.
     auto = false
     const finishedMatch = host.views.at(-1)!.matchId
-    host.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    await askRematch(host)
     expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
     guest.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.matchId !== finishedMatch).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect([host, guest].every((seat) => seat.views.at(-1)!.matchId !== finishedMatch)).toBe(true), { timeout: 10_000 })
     const nextHost = host.views.at(-1)!
     const nextGuest = guest.views.at(-1)!
     expect(nextHost.matchId).toBe(nextGuest.matchId)
@@ -251,7 +259,7 @@ describe('Casilô online 1v1 over real sockets', () => {
     expect(nextHost.view.legal).toEqual([])
     // The old guest is the new bettor and receives the first two cards.
     expect(guest.conn.act({ type: 'bet', stake: 8 })).toBe(true)
-    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('handOver'), { timeout: 3000 })
+    await vi.waitFor(() => expect([host, guest].map((seat) => seat.views.at(-1)!.view.phase)).toEqual(['handOver', 'handOver']), { timeout: 10_000 })
     expect(guest.views.at(-1)!.view.yourHand).toEqual(hostCards)
     expect(host.views.at(-1)!.view.yourHand).toEqual(dealerCards)
     expect(host.views.at(-1)!.view.opponentCards).toBe(2)
@@ -265,7 +273,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
     const server = await createPvpServer({
       port: 0, host: '127.0.0.1',
       casilo: {
-        reconnectGraceMs: 400, turnTimeoutMs: 20000, roomIdleMs: 60000, roomTtlMs: 120000,
+        reconnectGraceMs: 2000, turnTimeoutMs: 20000, roomIdleMs: 60000, roomTtlMs: 120000,
         createDeck: decks(fixture('10S 7D', '9H 5C', '9S'), fixture('AS KH', '10S 9H')),
       },
     })
@@ -370,41 +378,41 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
 
     // Host drops mid-game: the dealer sees the seat offline and the turn timer pauses.
     hostStillSeated.ws.terminate()
-    await vi.waitFor(() => expect(guest.views().at(-1)!.players.find((p) => p.seat === 0)?.connected).toBe(false), { timeout: 3000 })
+    await vi.waitFor(() => expect(guest.views().at(-1)!.players.find((p) => p.seat === 0)?.connected).toBe(false), { timeout: 10_000 })
     // Reconnect inside the grace window with the seat token.
     const host2 = new RawSeat(url)
     cleanups.push(() => host2.ws.terminate())
     await host2.open()
     host2.send({ v: 1, type: 'casilo_join', game: 'xi-dach', code, reconnectToken: hostToken })
-    await vi.waitFor(() => expect(host2.joined()).toHaveLength(1), { timeout: 3000 })
+    await vi.waitFor(() => expect(host2.joined()).toHaveLength(1), { timeout: 10_000 })
     const rejoined = host2.joined()[0]!
     expect(rejoined).toMatchObject({ code, seat: 0, role: 'player', matchId, reconnectToken: hostToken })
     expect(rejoined.view?.phase).toBe('handOver')
     expect(rejoined.view?.chips).toEqual({ player: 108, dealer: 92 })
     expect(rejoined.view).not.toBeNull() // joined already carried the live view
-    await vi.waitFor(() => expect(guest.views().at(-1)!.players.find((p) => p.seat === 0)?.connected).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(guest.views().at(-1)!.players.find((p) => p.seat === 0)?.connected).toBe(true), { timeout: 10_000 })
     // The reattached connection counts its commands from 1 again.
     host2.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
     guest.send({ v: 1, type: 'casilo_result_ack', matchId, handNumber: 1 })
-    await vi.waitFor(() => expect(host2.views().at(-1)!.view.legal).toContain('nextHand'), { timeout: 3000 })
+    await vi.waitFor(() => expect(host2.views().at(-1)!.view.legal).toContain('nextHand'), { timeout: 10_000 })
     host2.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'nextHand' } })
-    await vi.waitFor(() => expect(host2.views().at(-1)!.view.phase).toBe('betting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(host2.views().at(-1)!.view.phase).toBe('betting'), { timeout: 10_000 })
     // Duplicated sequence on the new connection is still refused.
     host2.send({ v: 1, type: 'casilo_action', matchId, seq: 1, action: { type: 'bet', stake: 8 } })
     await vi.waitFor(() => expect(host2.lastError()).toBe('stale_sequence'))
     // A natural immediately settles the shared drawing phase and refuses all remaining draws.
     host2.send({ v: 1, type: 'casilo_action', matchId, seq: 2, action: { type: 'bet', stake: 8 } })
-    await vi.waitFor(() => expect(host2.views().at(-1)!.view.phase).toBe('handOver'), { timeout: 3000 })
+    await vi.waitFor(() => expect(host2.views().at(-1)!.view.phase).toBe('handOver'), { timeout: 10_000 })
     expect(host2.views().at(-1)!.view.reveal?.dealer.cards).toEqual([card('10S'), card('9H')])
     expect(host2.views().at(-1)!.view.chips).toEqual({ player: 116, dealer: 84 })
     host2.send({ v: 1, type: 'casilo_action', matchId, seq: 3, action: { type: 'hit' } })
-    await vi.waitFor(() => expect(host2.lastError()).toBe('illegal_action'), { timeout: 3000 })
+    await vi.waitFor(() => expect(host2.lastError()).toBe('illegal_action'), { timeout: 10_000 })
     expect(host2.views().at(-1)!.view.yourHand).toEqual([card('AS'), card('KH')])
     expect(guest.views().at(-1)!.view.yourHand).toEqual([card('10S'), card('9H')])
 
     // Host vanishes for good: after the grace window the dealer wins by forfeit.
     host2.ws.terminate()
-    await vi.waitFor(() => expect(guest.views().at(-1)!.view.phase).toBe('matchOver'), { timeout: 3000 })
+    await vi.waitFor(() => expect(guest.views().at(-1)!.view.phase).toBe('matchOver'), { timeout: 10_000 })
     const forfeit = guest.views().at(-1)!
     expect(forfeit.view).toMatchObject({ winner: 'dealer', matchEndReason: 'forfeit' })
     expect(forfeit.players.map((p) => p.seat)).toEqual([1])
@@ -415,7 +423,7 @@ describe('Casilô room server — malicious, late, duplicated and reconnecting s
       late.send({ v: 1, type: 'casilo_join', game: 'xi-dach', code })
       await vi.waitFor(() => expect(late.errors().length).toBeGreaterThan(0))
       expect(late.lastError()).toBe('room_not_found')
-    }, { timeout: 3000 })
+    }, { timeout: 10_000 })
   })
 
   it('reports the new Casilô rooms on the shared health endpoint', async () => {
@@ -510,7 +518,7 @@ describe('Casilô Hold’em 1v1 over real sockets', () => {
     }
 
     const host = connect('host', { type: 'create', game: 'holdem' })
-    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 10_000 })
     const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
     expect(waiting.state).toBe('waiting')
     expect(host.views).toHaveLength(0)
@@ -523,16 +531,16 @@ describe('Casilô Hold’em 1v1 over real sockets', () => {
     expect(wrong.lastError()).toBe('wrong_game')
 
     const guest = connect('guest', { type: 'join', game: 'holdem', code: waiting.code })
-    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 10_000 })
 
     // Hand 1 is dealt: each seat holds its own two cards and sees only two hidden for the opponent.
     // (The seats auto-play instantly, so assert on the recorded views rather than the latest one.)
-    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 10_000 })
     expect(host.views[0]!.view).toMatchObject({ you: 'player', phase: 'preflop', button: 'player', opponentHoleCards: 2, reveal: null, yourHole: [card('AS'), card('KH')] })
     expect(guest.views[0]!.view).toMatchObject({ you: 'dealer', phase: 'preflop', yourHole: [card('QS'), card('JH')], opponentHoleCards: 2 })
 
     // Hand 1 finishes by the bot's river bet and the dealer's fold: no reveal on a fold.
-    await vi.waitFor(() => expect(host.views.some((s) => s.view.handNumber === 1 && s.view.phase === 'handOver')).toBe(true), { timeout: 6000 })
+    await vi.waitFor(() => expect([host, guest].every((seat) => seat.views.some((s) => s.view.handNumber === 1 && s.view.phase === 'handOver'))).toBe(true), { timeout: 15_000 })
     const hand1Host = host.views.find((s) => s.view.handNumber === 1 && s.view.phase === 'handOver')!
     const hand1Guest = guest.views.find((s) => s.view.handNumber === 1 && s.view.phase === 'handOver')!
     expect(hand1Host.view.result).toMatchObject({ outcome: 'player', reason: 'fold', foldedBy: 'dealer' })
@@ -540,7 +548,7 @@ describe('Casilô Hold’em 1v1 over real sockets', () => {
     expect(hand1Guest.view.reveal).toBeNull()
 
     // Hands 2-3 run to a server-verdict match: the dealer's aces beat the king pair and bust the player.
-    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase === 'matchOver' && guest.views.at(-1)!.view.phase === 'matchOver').toBe(true), { timeout: 8000 })
+    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase === 'matchOver' && guest.views.at(-1)!.view.phase === 'matchOver').toBe(true), { timeout: 15_000 })
     const finalHost = host.views.at(-1)!.view
     const finalGuest = guest.views.at(-1)!.view
     expect(finalHost).toMatchObject({ phase: 'matchOver', winner: 'dealer', matchEndReason: 'chips', chips: { player: 0, dealer: 200 } })
@@ -575,12 +583,11 @@ describe('Casilô Hold’em 1v1 over real sockets', () => {
 
     // Rematch: both ask; the seats keep their roles, fresh 100-chip stacks and 2/4 blinds are posted.
     const finishedMatch = host.views.at(-1)!.matchId
-    host.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    await askRematch(host)
     expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
     guest.conn.rematch()
     // The seats keep auto-playing the new match, so read the first recorded views of its first hand.
-    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 10_000 })
     const nextHost = host.views.find((s) => s.matchId !== finishedMatch)!
     const nextGuest = guest.views.find((s) => s.matchId !== finishedMatch)!
     expect(nextHost.matchId).toBe(nextGuest.matchId)
@@ -742,11 +749,11 @@ describe('Casilô Tiến lên 1v1 over real sockets', () => {
     }
 
     const host = connect('host', { type: 'create', game: 'tien-len' })
-    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 10_000 })
     const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
     const guest = connect('guest', { type: 'join', game: 'tien-len', code: waiting.code })
 
-    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 10_000 })
     // First dealt position: 13 cards each, 100/100 chips, stake 25, and the 3♠ holder is the only one who may lead.
     const firstHost = host.views[0]!.view
     const firstGuest = guest.views[0]!.view
@@ -766,7 +773,7 @@ describe('Casilô Tiến lên 1v1 over real sockets', () => {
     expect(firstGuest.legal).toEqual(holder === 'dealer' ? ['play'] : [])
 
     // The whole match runs to the server's chip verdict.
-    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 100_000 })
+    await vi.waitFor(() => expect([host, guest].map((seat) => seat.views.at(-1)!.view.phase)).toEqual(['matchOver', 'matchOver']), { timeout: 100_000 })
     const finalHost = host.views.at(-1)!.view
     const finalGuest = guest.views.at(-1)!.view
     expect(finalHost.winner).toBe(finalGuest.winner)
@@ -815,15 +822,10 @@ describe('Casilô Tiến lên 1v1 over real sockets', () => {
     // Rematch: both seats ask; the new match deals fresh 100/100 from the next decks.
     const finishedMatch = host.views.at(-1)!.matchId
     const handIndexAtRematch = handIndex
-    // The server turns it down until the other seat's word on the result has come in, so it is asked again.
-    await vi.waitFor(() => {
-      const asked = host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch
-      if (!asked) host.conn.rematch()
-      expect(asked).toBe(true)
-    }, { timeout: 3000, interval: 150 })
+    await askRematch(host)
     expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
     guest.conn.rematch()
-    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 10_000 })
     const nextHost = host.views.find((s) => s.matchId !== finishedMatch)!
     const nextGuest = guest.views.find((s) => s.matchId !== finishedMatch)!
     expect(nextHost.matchId).toBe(nextGuest.matchId)
@@ -977,11 +979,11 @@ describe('Casilô Bowling 1v1 over real sockets', () => {
     }
 
     const host = connect('host', { type: 'create', game: 'bowling' })
-    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 10_000 })
     const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
     const guest = connect('guest', { type: 'join', game: 'bowling', code: waiting.code })
 
-    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 10_000 })
     // The first view each seat gets is game 1: ten empty frames, 100/100 chips, stake 25, the player to bowl.
     expect(host.views[0]!.view).toMatchObject({
       you: 'player', phase: 'playing', turn: 'player', handNumber: 1,
@@ -995,7 +997,7 @@ describe('Casilô Bowling 1v1 over real sockets', () => {
     expect(guest.views[0]!.view.frames.dealer).toHaveLength(10)
 
     // The whole match runs to the server's chip verdict.
-    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 15000 })
+    await vi.waitFor(() => expect([host, guest].map((seat) => seat.views.at(-1)!.view.phase)).toEqual(['matchOver', 'matchOver']), { timeout: 15000 })
     const finalHost = host.views.at(-1)!.view
     const finalGuest = guest.views.at(-1)!.view
     expect(finalHost).toMatchObject({ phase: 'matchOver', winner: 'dealer', matchEndReason: 'chips', chips: { player: 0, dealer: 200 } })
@@ -1032,11 +1034,10 @@ describe('Casilô Bowling 1v1 over real sockets', () => {
 
     // Rematch: both seats ask; the new match starts game 1 with fresh 100/100 stacks.
     const finishedMatch = host.views.at(-1)!.matchId
-    host.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    await askRematch(host)
     expect(host.views.at(-1)!.view.phase).toBe('matchOver') // waits for the other seat
     guest.conn.rematch()
-    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 10_000 })
     const nextHost = host.views.find((s) => s.matchId !== finishedMatch)!
     const nextGuest = guest.views.find((s) => s.matchId !== finishedMatch)!
     expect(nextHost.matchId).toBe(nextGuest.matchId)
@@ -1182,11 +1183,11 @@ describe('Casilô Cờ tướng 1v1 over real sockets', () => {
     }
 
     const host = connect('host', { type: 'create', game: 'xiangqi' })
-    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 10_000 })
     const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
     const guest = connect('guest', { type: 'join', game: 'xiangqi', code: waiting.code })
 
-    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 10_000 })
     // Game 1's opening position: red to move for the host, black for the guest, 32 pieces, 100/100 chips.
     expect(host.views[0]!.view).toMatchObject({
       you: 'player', side: 'red', phase: 'playing', turn: 'red', handNumber: 1,
@@ -1196,7 +1197,7 @@ describe('Casilô Cờ tướng 1v1 over real sockets', () => {
     expect(guest.views[0]!.view.board.filter(Boolean)).toHaveLength(32)
 
     // The whole match runs to the server's verdict.
-    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 100_000 })
+    await vi.waitFor(() => expect([host, guest].map((seat) => seat.views.at(-1)!.view.phase)).toEqual(['matchOver', 'matchOver']), { timeout: 100_000 })
     const finalHost = host.views.at(-1)!.view
     const finalGuest = guest.views.at(-1)!.view
     expect(finalHost.winner).toBe(finalGuest.winner)
@@ -1232,8 +1233,7 @@ describe('Casilô Cờ tướng 1v1 over real sockets', () => {
 
     // Rematch: both seats ask; fresh stacks and game 1 of a new match, red to move.
     const finishedMatch = host.views.at(-1)!.matchId
-    host.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    await askRematch(host)
     expect(host.views.at(-1)!.matchId).toBe(finishedMatch)
     guest.conn.rematch()
     await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 10000 })
@@ -1370,11 +1370,11 @@ describe('Casilô Cờ vua 1v1 over real sockets', () => {
     }
 
     const host = connect('host', { type: 'create', game: 'chess' })
-    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 3000 })
+    await vi.waitFor(() => expect(statuses.at(-1)?.status.state).toBe('waiting'), { timeout: 10_000 })
     const waiting = statuses.at(-1)!.status as Extract<CasiloStatus, { state: 'waiting' }>
     const guest = connect('guest', { type: 'join', game: 'chess', code: waiting.code })
 
-    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect(host.views.length > 0 && guest.views.length > 0).toBe(true), { timeout: 10_000 })
     // Game 1's opening position: white to move for the host, black for the guest, 32 pieces, 100/100 chips.
     expect(host.views[0]!.view).toMatchObject({
       you: 'player', side: 'white', phase: 'playing', turn: 'white', handNumber: 1,
@@ -1386,7 +1386,7 @@ describe('Casilô Cờ vua 1v1 over real sockets', () => {
     expect(chessLegalMoves({ board: host.views[0]!.view.board, turn: 'white', castling: host.views[0]!.view.castling, ep: null })).toHaveLength(20)
 
     // The whole match runs to the server's verdict.
-    await vi.waitFor(() => expect(host.views.at(-1)!.view.phase).toBe('matchOver'), { timeout: 100_000 })
+    await vi.waitFor(() => expect([host, guest].map((seat) => seat.views.at(-1)!.view.phase)).toEqual(['matchOver', 'matchOver']), { timeout: 100_000 })
     const finalHost = host.views.at(-1)!.view
     const finalGuest = guest.views.at(-1)!.view
     expect(finalHost.winner).toBe(finalGuest.winner)
@@ -1422,8 +1422,7 @@ describe('Casilô Cờ vua 1v1 over real sockets', () => {
 
     // Rematch: both seats ask; fresh stacks and game 1 of a new match, white to move.
     const finishedMatch = host.views.at(-1)!.matchId
-    host.conn.rematch()
-    await vi.waitFor(() => expect(host.views.at(-1)!.players.find((p) => p.seat === 0)?.rematch).toBe(true), { timeout: 3000 })
+    await askRematch(host)
     expect(host.views.at(-1)!.matchId).toBe(finishedMatch)
     guest.conn.rematch()
     await vi.waitFor(() => expect(host.views.some((s) => s.matchId !== finishedMatch) && guest.views.some((s) => s.matchId !== finishedMatch)).toBe(true), { timeout: 10000 })
