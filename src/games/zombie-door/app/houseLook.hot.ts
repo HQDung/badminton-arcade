@@ -190,9 +190,9 @@ export function stepLook(l: Look, g: Guard, dt: number) {
     return
   }
   castFilm(g, l.t, dt)
-  // Up at the key as it closes, down to the lock from the side, and after them through the arch.
+  // Up at the key as it closes, from far enough to have all of it under the button that skips, down to the lock from the side, and after them through the arch.
   const near = l.cut ? +(l.t >= film.walk) : part(l.t, film.take + 0.1, 1), after = l.cut ? +(l.t >= film.flood) : part(l.t, film.burst, 0.9), k = Math.max(0, Math.min(1, (l.t - film.flood) / (lostFor - film.flood)))
-  const eyeX = 0.9 + (2.1 - 0.9) * near, eyeY = 2.7 + (2.3 - 2.7) * near, eyeZ = -7.4 + (7.4 - 3.9) * near, atY = meet.y - 0.9 + (1.5 - meet.y + 0.9) * near, atZ = meet.z + (-1.1 - meet.z) * near
+  const eyeX = 0.9 + (2.1 - 0.9) * near, eyeY = 2.7 + (2.3 - 2.7) * near, eyeZ = -9.7 + (9.7 - 3.9) * near, atY = meet.y - 0.4 + (1.5 - meet.y + 0.4) * near, atZ = meet.z + (-1.1 - meet.z) * near
   aim(l, x + eyeX + (2.6 - k * 1.1 - eyeX) * after, eyeY + (2.6 - k * 0.3 - eyeY) * after, z + eyeZ + (-7.4 + k * 1.2 - eyeZ) * after, x, atY + (1.45 - atY) * after, z + atZ * (1 - after))
   if (watched) {
     const to = l.cut ? 1 : part(l.t, 0, overWatched)
