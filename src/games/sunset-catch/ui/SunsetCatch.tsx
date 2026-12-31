@@ -12,7 +12,7 @@ import { sunsetText, sunsetPower } from '../i18n/sunsetLocale'
 import { fishingLayoutTop } from './fishingLayout'
 import { catchPopupActive, finalCatchPopupFor, type FinalCatchPopup } from '../rendering/fx/catchPopup'
 import { bonusStages, nextAdventure, route, stageNumber, visibleStars } from '../modes/pond/adventure'
-import { sweepTrialCopy, endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, rodGuideCopy, type Locale } from '../i18n/fishingI18n'
+import { sweepTrialCopy, endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type Locale } from '../i18n/fishingI18n'
 import { isoWeekInfo, isEndlessUnlocked } from '../modes/endless/endlessSchedule'
 import {
   ENDLESS_PAUSE_RESUME_MS,
@@ -439,7 +439,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       if (castNow) {
         if (!preview) { onPlayed?.(); onCast?.() }
         setView(hud(run))
-        playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
+        playSound('cast')
         if (!useSwitch) vibrate(8)
       }
       return
@@ -598,7 +598,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (run.started && !preview) { onPlayed?.(); if (!recalled) onCast?.() }
     setView(hud(run))
     syncHudDom()
-    playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
+    playSound('cast')
     if (!useSwitch) vibrate(8)
   }
 
@@ -974,24 +974,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const showPreCastAssist = Boolean(adventurePlay && beforeCast && !isEndless && (assistEligibleHere || run.assistActive))
   const coach = done && stage && !isEndless && !stars ? nearMissCoach(run, equipped.count, equipped.rodId, uiLang) : null
   const rodShortName = adventureRodLabel(activeGear.rodId, uiLang)
-  const rodGuide = rodGuideCopy(activeLocale)
-  const [rodTip, setRodTip] = useState('')
-  const rodTipTimer = useRef<number | undefined>(undefined)
-  useEffect(() => {
-    if (!inGame || resting || !stage) return
-    const id = activeGear.rodId
-    if (id !== 8) return
-    let seen = false
-    try {
-      seen = localStorage.getItem('badminton-arcade.rodGuide.' + id) === '1'
-      if (!seen) localStorage.setItem('badminton-arcade.rodGuide.' + id, '1')
-    } catch { /* ignore */ }
-    if (seen) return
-    setRodTip(rodGuide.carpet)
-    window.clearTimeout(rodTipTimer.current)
-    rodTipTimer.current = window.setTimeout(() => setRodTip(''), 1500)
-  }, [inGame, resting, stage, activeGear.rodId, activeLocale])
-  useEffect(() => () => window.clearTimeout(rodTipTimer.current), [])
   const hasRodEffects = Boolean(adv?.assistActive || view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
     (stage?.tool && (view.remaining > 0 || run.stage === 30)))
   const pinToolBadge = run.stage === 30 && stage?.tool && run.voyage
@@ -1274,7 +1256,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {run.perfect ? copy.hud.perfectBadge(1) : stage.metric === 'combo' ? `${run.combo}×` : `${pondCount(run)}/${stage.target}`}
           </b>}
       </>}
-      {rodTip && <div className="catch-rod-tip" role="status">{rodTip}</div>}
       {!stage && !resting && (view.cue || rescue) && (
         <FishingCoachOverlay
           view={view} result={result} rescue={rescue} action={action}

@@ -48,8 +48,8 @@ it('blows nowhere else', () => {
   expect(storming(g)).toBe(false)
 })
 
-it('takes the desert friends to the desert and no earlier', () => {
+it('takes the desert friends to the desert, and back to earlier maps as well', () => {
   const save = { open: true, plays: 0, watered: {}, hearts: { 'animal:lacda': 1 } } as never
   expect(matesFor(save, 25).some((mate) => mate.id === 'animal:lacda')).toBe(true)
-  expect(matesFor(save, 24).some((mate) => mate.id === 'animal:lacda')).toBe(false)
+  expect(matesFor(save, 24).some((mate) => mate.id === 'animal:lacda')).toBe(true)
 })

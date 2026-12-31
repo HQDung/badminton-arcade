@@ -759,11 +759,8 @@ function centredHit(run: FishingRun, x: number, y: number, vx: number, vy: numbe
   return Math.abs(x * vy - y * vx) <= r * frac * Math.hypot(vx, vy)
 }
 
-export function aimHoldEligible(run: FishingRun) {
-  if (adventureRodId(run) !== 8 || run.phase !== 'aim' || run.practice) return false
-  if (run.voyage?.rehookUntil) return false
-  if (run.stage && pondStages[run.stage - 1]?.boss) return false
-  return run.elapsed < run.limit
+export function aimHoldEligible(_run: FishingRun) {
+  return false
 }
 
 export function beginAimHold(run: FishingRun) {

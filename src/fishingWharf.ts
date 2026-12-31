@@ -6,6 +6,8 @@ import type { Rect } from './walkmap'
 import { fromWharf, originalBaitHut, originalWharfBoat, originalWharfBridge, originalWharfDeck, originalWharfGate, originalWharfJetty, originalWharfLamps, originalWharfTable, wharfShoreX } from './wharfLayout'
 import * as items from './itemShapes'
 import * as club from './clubShapes'
+import * as build from './buildingShapes'
+import { roundedRect } from './roundShapes'
 import { crate } from './cityShapes'
 import type { Piece } from './peopleShapes'
 
@@ -13,7 +15,7 @@ type Block = (hex: string, x: number, y: number, z: number, w: number, h: number
 
 type Put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void
 
-export function buildFishingWharf(block: Block, shine: Put, put: Put, seaY: number) {
+export function buildFishingWharf(block: Block, shine: Put, put: Put, seaY: number, gatePut: Put) {
   const metal = '#403b42'
   const red = '#c8452f'
   const cream = '#fff0d2'
@@ -64,11 +66,10 @@ export function buildFishingWharf(block: Block, shine: Put, put: Put, seaY: numb
   rail(west, south, west, originalWharfBoat.z - 1.2)
   rail(west, originalWharfBoat.z + 1.2, west, north)
 
-  // The red gate over the bridge.
-  put(club.seaGate(originalWharfGate.half + 0.2, red, metal), -71, 0.05, originalWharfGate.z)
-  // A fish hangs from it: no words needed.
-  put(items.move(items.fish('#f0b03f', '#e0862f', '#ffd27a'), 0, 0, 0, Math.PI / 2, 1.15), -71, 2.36, originalWharfGate.z)
-  for (const dx of [-0.3, 0.3]) put(club.chain(0.3, metal), -71 + dx, 2.68, originalWharfGate.z)
+  // Keep the gate and its attached sign in a dedicated see-through group.
+  gatePut(club.seaGate(originalWharfGate.half + 0.2, red, metal), -71, 0.05, originalWharfGate.z)
+  gatePut([build.panel('#2f6fa8', roundedRect(1.98, 0.58, 0.12, 6), 0, 0, 0, 0.1)], -71, 3.12, originalWharfGate.z + 0.10)
+  gatePut(items.move(items.fish('#f0b03f', '#e0862f', '#ffd27a'), 0, 0, 0, Math.PI / 2, 0.55), -71.67, 3.12, originalWharfGate.z + 0.19)
 
   // The bait hut looks north, at whoever comes over the bridge.
   {

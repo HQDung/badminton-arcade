@@ -140,7 +140,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, openDeskRequest = 0, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -156,6 +156,8 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   /** Who has been befriended, and where a new heart is kept. */
   friends: FriendsSave
   onFriend: (change: (save: FriendsSave) => FriendsSave) => void
+  /** Incremented by the Play menu when choosing Safari while already standing at the desk. */
+  openDeskRequest?: number
   text: Copy
 }) {
   const copy = text.city.safari
@@ -279,10 +281,13 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   }, [controller, active, atDesk])
   // Never again while they stay there: it would come back each time it is closed.
   const asked = useRef(false)
+  const lastDeskRequest = useRef(0)
   useEffect(() => {
     if (!atDesk) asked.current = false
     if (!atDesk || !active) { setDeskOpen(false); return }
-    if (!deskAsks(atDesk, active, asked.current)) return
+    const requested = openDeskRequest > lastDeskRequest.current
+    if (requested) lastDeskRequest.current = openDeskRequest
+    if (!requested && !deskAsks(atDesk, active, asked.current)) return
     asked.current = true
     const game = controller.current
     const safari = game?.safari?.()
@@ -294,7 +299,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     game?.clearLobbyKeys()
     game?.setLobbyMove(0, 0)
     setDeskOpen(true)
-  }, [atDesk, active, controller])
+  }, [atDesk, active, controller, openDeskRequest])
   // The one just met shows for a moment.
   useEffect(() => {
     if (!found) return

@@ -1,6 +1,6 @@
-import { atHome } from './guard.ts'
+import { atHome, mapsAhead } from './guard.ts'
 // The levels that are open so far, and who may come along to guard the house.
-import { chapterOfFriend, fighterOf, friends, heartsOf, type FighterId, type FriendId, type FriendsSave } from '../../../friends.ts'
+import { fighterOf, friends, heartsOf, type FighterId, type FriendId, type FriendsSave } from '../../../friends.ts'
 import { skills } from './skills.ts'
 import type { Level, Mate } from './guard'
 
@@ -66,18 +66,20 @@ export const demoLevel: Level = { id: 0, map: 0, ways: [0], light: 100, gap: 1, 
 export const demoMates: readonly Mate[] = (['chuoi', 'duaHau', 'ot'] as const).map((id) => ({ id, hearts: 1, lent: true }))
 
 const lentFirst: readonly FighterId[] = ['chuoi', 'duaHau', 'ot']
-/** One's own friends met on this level's map or before it, the melon always among them, and on level 1 the others of the first three on loan. */
+/** All of one's own friends, those from later maps as well (owner, 2026-12-31), the melon always among them, and on level 1 the others of the first three on loan. */
 export function matesFor(save: FriendsSave, level: number): Mate[] {
   return matesOf((id) => heartsOf(save, id), level)
 }
 /** The same from hearts alone, for a room on the server, which has nobody's save. */
 export function matesOf(heartsNow: (id: FriendId) => 0 | 1 | 2 | 3, level: number): Mate[] {
-  const map = levels.find((one) => one.id === level)?.map ?? 1, mates: Mate[] = []
+  const mates: Mate[] = []
   for (const friend of friends) {
     const hearts = heartsNow(friend.id)
-    if (hearts && chapterOfFriend(friend) <= map) mates.push({ id: fighterOf(friend.id), hearts, lent: false })
+    if (hearts) mates.push({ id: fighterOf(friend.id), hearts, lent: false })
   }
   for (const id of level === 1 ? lentFirst : []) if (!mates.some((mate) => mate.id === id)) mates.push({ id, hearts: 1, lent: true })
   const here = levels.find((one) => one.id === level) ?? levels[0]
-  return mates.sort((a, b) => Number(atHome(b.id, here)) - Number(atHome(a.id, here)))
+  // Those who suit the map, then those from later maps with the latest first, then the others.
+  const rank = ({ id, lent }: Mate) => atHome(id, here) ? Infinity : lent ? 0 : mapsAhead(id, here)
+  return mates.map((mate) => ({ mate, at: rank(mate) })).sort((a, b) => a.at === b.at ? 0 : b.at - a.at).map(({ mate }) => mate)
 }

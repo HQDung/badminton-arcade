@@ -1,5 +1,5 @@
 import {
-  createRaceSimulation, raceTickMs, stepRaceSimulation, type RaceSimulation,
+  createRaceSimulation, raceTickMs, stepRaceSimulation, triggerSimulationTrick, type RaceSimulation,
 } from '../src/games/wheelchair-race/gameplay/raceSimulation.ts'
 import {
   parseRaceRoomCommand, raceRoomCapacity, type RaceEmoteId, type RaceRoomEvent, type RaceRoomError,
@@ -128,9 +128,9 @@ export class RaceRoomEngine {
       })),
       items: simulation && { lanterns: simulation.items.lanterns, hazards: simulation.items.hazards },
       cars: simulation?.cars.map(car => {
-        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, drafting } = car
+        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, drafting, trickUntil, driftReleaseTick, driftReleaseLevel } = car
         const now = simulation.tick * raceTickMs
-        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, drafting,
+        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, drafting, trickUntil, driftReleaseTick, driftReleaseLevel, carveLevel: car.carve.level, carveSign: car.carve.sign,
           boost: now < car.boostUntil || now < car.draftBoostUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
       }) ?? [],
     }
@@ -166,10 +166,8 @@ export class RaceRoomEngine {
       if (room.phase === 'countdown') {
         room.countdownMs -= raceTickMs
         if (room.countdownMs === 0) {
-          room.simulation = createRaceSimulation(room.seats.map(seat => ({ id: seat.id, pace: room.pace })),
-            crypto.getRandomValues(new Uint32Array(1))[0], 6, room.laps, room.trackId)
           for (const seat of room.seats) {
-            const car = room.simulation.cars.find(item => item.id === seat.id)
+            const car = room.simulation!.cars.find(item => item.id === seat.id)
             if (car && seat.pushOff === 'boost') car.boostUntil = PUSH_OFF_BOOST_MS
             else if (car && seat.pushOff === 'wobble') car.wobbleUntil = PUSH_OFF_EARLY_WOBBLE_MS
             seat.pushOff = undefined
@@ -275,8 +273,15 @@ export class RaceRoomEngine {
     if (command.type === 'race_leave') return this.detach(socket, true)
     if (command.type === 'race_item') {
       if (room.phase === 'running' && command.round === room.round && room.simulation) {
-        const car = room.simulation.cars.find(item => item.id === seat.id)
+        const car = room.simulation!.cars.find(item => item.id === seat.id)
         if (car) useSimulationItem(room.simulation, car, room.simulation.tick * raceTickMs)
+      }
+      return
+    }
+    if (command.type === 'race_trick') {
+      if (room.phase === 'running' && command.round === room.round && room.simulation) {
+        const car = room.simulation.cars.find(item => item.id === seat.id)
+        if (car) triggerSimulationTrick(room.simulation, car)
       }
       return
     }
@@ -332,7 +337,9 @@ export class RaceRoomEngine {
         room.round++
         room.roundId = crypto.randomUUID()
         room.countdownMs = 3000
-        for (const item of room.seats) { item.seq = -1; item.inputAt = 0 }
+        room.simulation = createRaceSimulation(room.seats.map(item => ({ id: item.id, pace: room.pace })),
+          crypto.getRandomValues(new Uint32Array(1))[0], 6, room.laps, room.trackId)
+        for (const item of room.seats) { item.seq = -1; item.inputAt = 0; item.pushOff = undefined }
         this.schedule(room)
       }
     } else return
@@ -350,6 +357,7 @@ export class RaceRoomEngine {
     if (room.phase === 'countdown') {
       room.phase = 'lobby'
       room.countdownMs = 0
+      room.simulation = undefined
     }
     if (room.phase === 'running') {
       const car = room.simulation!.cars.find(item => item.id === seat.id)

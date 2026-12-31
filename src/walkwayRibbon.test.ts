@@ -6,6 +6,8 @@ import { Scene } from '@babylonjs/core/scene'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
@@ -198,6 +200,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     // PR #174 added the front push rims (6 racers + ghost: +7 meshes, +2023 verts, +12138 indices),
     // 2026-12-30 added 34 more people and animals to be bitten (+96 meshes, +151543 verts, +831162 indices as counted here; 82 share geometry, 9 more draw calls on the plaza),
     // and the moored ship badminton court was removed (-1 mesh, -706 verts, -1870 indices).
+    // The fishing gate and text are separate meshes/materials; the new sign replaces the hanging fish and chains.
     // Both render paths still compare every mesh, including the separate Phở service layer.
     const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
     expect(street.some(({ name }) => name === 'moored ship net')).toBe(false)
@@ -206,7 +209,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
       vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
       indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
       materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
-    }).toEqual({ meshes: 1386, vertices: 2921783, indices: 12398334, materials: 196 })
+    }).toEqual({ meshes: 1388, vertices: 2921500, indices: 12396360, materials: 198 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {
@@ -221,6 +224,44 @@ it('restores the caller material dirty setting after building', () => {
   try {
     build(true)
   } finally {
+    restoreCanvas()
+  }
+}, 30000)
+
+
+it('builds the fishing sign, updates its language, and disposes its texture', async () => {
+  const restoreCanvas = stubCanvas()
+  const originalLang = document.documentElement.lang
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  const draw = vi.spyOn(DynamicTexture.prototype, 'drawText')
+  try {
+    document.documentElement.lang = 'en'
+    scene.useRightHandedSystem = true
+    buildWalkway(scene, makeGeometry(scene), new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene), () => {})
+    const gate = scene.getMeshByName('fishing gate and sign')!
+    const sign = scene.getMeshByName('fishing gate text')!
+    expect(gate.getTotalVertices()).toBeGreaterThan(0)
+    expect(sign.getTotalVertices()).toBe(4)
+    expect(gate.isPickable).toBe(false)
+    expect(sign.isPickable).toBe(false)
+    const texture = (sign.material as StandardMaterial).emissiveTexture as DynamicTexture
+    expect(texture).toBeInstanceOf(DynamicTexture)
+    await vi.waitFor(() => expect(draw.mock.calls.some(args => args[0] === 'Fishing')).toBe(true))
+    document.documentElement.lang = 'vi'
+    await vi.waitFor(() => expect(draw.mock.calls.some(args => args[0] === 'Câu cá')).toBe(true))
+    const dispose = vi.spyOn(texture, 'dispose')
+    scene.dispose()
+    expect(dispose).toHaveBeenCalled()
+    const calls = draw.mock.calls.length
+    document.documentElement.lang = 'en'
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draw).toHaveBeenCalledTimes(calls)
+  } finally {
+    scene.dispose()
+    engine.dispose()
+    document.documentElement.lang = originalLang
+    draw.mockRestore()
     restoreCanvas()
   }
 }, 30000)

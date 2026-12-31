@@ -248,7 +248,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
-      post.wait += restNow(g, post.id)
+      post.wait += restNow(g, post.id, post.by)
       post.act = 0
       for (let n = 0; n < post.hearts; n++) dropAt(g, post.x + (n - (post.hearts - 1) / 2) * 0.7, post.z + 0.6)
       continue
@@ -258,7 +258,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id.includes(':')) {
       if (post.wait > 0) continue
       if (act(g, post)) {
-        if (post.wait <= 0) post.wait = restNow(g, post.id)
+        if (post.wait <= 0) post.wait = restNow(g, post.id, post.by)
         post.act = 0
         post.yaw = Math.atan2(post.x - post.aimX, post.z - post.aimZ)
       }
@@ -269,7 +269,7 @@ function stepPosts(g: Guard, dt: number) {
     const foe = g.foes[found]
     post.yaw += turnTo(post.yaw, Math.atan2(post.x - foe.x, post.z - foe.z)) * (1 - Math.exp(-dt * 7))
     if (post.wait > 0) continue
-    post.wait = restNow(g, post.id)
+    post.wait = restNow(g, post.id, post.by)
     post.act = 0
     post.aimX = foe.x
     post.aimZ = foe.z

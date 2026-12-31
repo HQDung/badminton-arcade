@@ -43,23 +43,43 @@ export const nextBlow = (me: Me) => me.beams ? beam.rest : swingRest
 export const landsAt = (me: Me) => me.beams ? beam.from : swingHits
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
-/** Seconds a friend rests between two goes. */
 /** A friend fighting on the map it was met on: it suits the place. The lotus, which makes the light, is left out. */
 export const atHome = (id: FighterId, level: Level) => id !== 'sen' && chapterOfFriend({ id: friendOf(id) }) === level.map
 /** How much longer a friend far from its own map rests. */
 export const slower = 1.5
-/** Those who suit the map are back twice as fast; the others are slower here. The lesson and the lotus are left as they are. */
-export const restOf = (id: FighterId, level: Level) => id === 'sen' ? level.lotus : skillOf(id).rest * (atHome(id, level) ? 0.35 : level.map ? slower : 1) * (level.weary ?? 1)
+/** How many maps after this one a friend was met. The lotus and the lesson know nothing of it. */
+export const mapsAhead = (id: FighterId, level: Level) => id === 'sen' || !level.map ? 0 : Math.max(0, chapterOfFriend({ id: friendOf(id) }) - level.map)
+/** How much quicker than those who suit the map a friend from a later one is, for each map it is ahead (owner, 2026-12-31: small even steps, without end). */
+export const later = 0.05
+/** Those who stop zombies, lure them or send them back. From a later map none of them is ever quicker than its own `rest`, or
+ *  the zombies would stand there for good and the level would never end. */
+const holders: ReadonlySet<FighterId> = new Set<FighterId>(['sauRieng', 'plant:duoc', 'plant:mo', 'plant:bui', 'plant:duongxi', 'animal:cong', 'animal:vang', 'animal:sutu', 'ghost:giay', 'ghost:thay'])
+/** Seconds a friend rests between two goes. Those who suit the map are back about four times as fast as the others, those from later maps faster still.
+ *  The lesson and the lotus are left as they are, and one on `loan` has not been earned: it gains nothing by its map. */
+export function restOf(id: FighterId, level: Level, loan = false) {
+  if (id === 'sen') return level.lotus
+  const ahead = loan ? 0 : mapsAhead(id, level)
+  const own = skillOf(id).rest, rest = own * (ahead ? 0.35 / (1 + later * ahead) : atHome(id, level) ? 0.35 : level.map ? slower : 1) * (level.weary ?? 1)
+  return ahead && holders.has(id) ? Math.max(own, rest) : rest
+}
+/** How many percent quicker one from a later map really is here than it would be if it suited the map: nothing for a holder at its limit. */
+export const aheadBy = (id: FighterId, level: Level) => mapsAhead(id, level) ? Math.max(0, Math.round((skillOf(id).rest * 0.35 * (level.weary ?? 1) / restOf(id, level) - 1) * 100)) : 0
+/** Whether somebody has this friend only on loan. */
+function onLoan(g: Guard, id: FighterId, by: number) {
+  const { mates } = g.people[by]
+  for (let i = 0; i < mates.length; i++) if (mates[i].id === id) return mates[i].lent
+  return false
+}
 /** How much longer every one more of the same friend makes each of them rest, as a share of one's own rest: little for
- *  those who suit the map. No friend alone is weaker for it, and a crowd of one kind never adds up to much. */
+ *  those who suit the map or come from a later one. No friend alone is weaker for it, and a crowd of one kind never adds up to much. */
 export const crowding = { home: 0.1, away: 0.3 }
-/** The rest of a friend as it stands now. The lotus and the lesson are left alone. */
-export function restNow(g: Guard, id: FighterId): number {
-  const rest = restOf(id, g.level)
+/** The rest of a friend as it stands now, and whose it is. The lotus and the lesson are left alone. */
+export function restNow(g: Guard, id: FighterId, by = 0): number {
+  const loan = onLoan(g, id, by), rest = restOf(id, g.level, loan)
   if (id === 'sen' || !g.level.map) return rest
   let same = 0
   for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on && g.posts[i].id === id) same++
-  return rest * (1 + Math.max(0, same - 1) * (atHome(id, g.level) ? crowding.home : crowding.away))
+  return rest * (1 + Math.max(0, same - 1) * (atHome(id, g.level) || !loan && mapsAhead(id, g.level) ? crowding.home : crowding.away))
 }
 export const reachOf = circleOf
 /** How many bites a friend takes before it nods off: the old tree and the bamboo stand in the way on purpose. */
@@ -75,8 +95,8 @@ export function costAt(g: Guard, id: FighterId, x: number, z: number): number {
 }
 /** On the desert a sandstorm blows for six seconds after every ten of fighting. */
 export const storming = (g: Guard) => g.level.map === 9 && g.phase === 'wave' && g.blown % 16 >= 10
-/** What a map does to a fight. In a sandstorm only those who suit the desert see as far as ever. On the meadow the wind carries throws further until a rush is over and shorter until the next is. */
-export const reachNow = (g: Guard, id: FighterId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (storming(g) && !atHome(id, g.level) ? 0.5 : 1) * (g.level.map !== 6 ? 1 : g.turn % 2 ? 0.75 : 1.25)
+/** What a map does to a fight. In a sandstorm only those who suit the desert or come from a later map see as far as ever. On the meadow the wind carries throws further until a rush is over and shorter until the next is. */
+export const reachNow = (g: Guard, id: FighterId, hearts: 1 | 2 | 3) => reachOf(id, hearts) * (storming(g) && !atHome(id, g.level) && !mapsAhead(id, g.level) ? 0.5 : 1) * (g.level.map !== 6 ? 1 : g.turn % 2 ? 0.75 : 1.25)
 /** How a level breathes. It falls into as many stretches as it has rushes: in each they trickle in first, by ones, and the
  *  second half comes all at once; then nobody for a while. `gaps` are the seconds before each zombie, `ends` how many are out
  *  once each stretch is over and `rushAt` once its rush begins. In the school yard they trickle in by fours. */

@@ -279,13 +279,14 @@ it('puts those who suit the map first, the missing ones as black shapes, and eve
   await show({ panel: 'friends' })
   // Map 1. The lotus, which keeps the level's own pace, is not one of them.
   expect(names('[data-best] button')).toEqual(['duaHau', 'plant:chuoi', 'animal:cuu', 'ghost:phong'])
-  expect(names('[data-others] button')).toEqual(['ot', 'sen'])
+  expect(names('[data-further] button')).toEqual(['ot'])
+  expect(names('[data-others] button')).toEqual(['sen'])
   expect(one('[data-others] p').textContent).toBe(copyFor.vi.house.othersNote)
   // Black shapes say no name, and cannot be put down.
   const missing = one('[data-missing="ghost:phong"]')
   expect(missing.textContent).toBe(`? ? ?${copyFor.vi.friends.homes.cemetery}`)
   expect(missing.getAttribute('aria-label')).toContain(copyFor.vi.friends.unknown)
-  await act(async () => one('[data-others] [data-pick="ot"]').click())
+  await act(async () => one('[data-further] [data-pick="ot"]').click())
   expect(on.onPick).toHaveBeenCalledWith('ot')
 })
 
@@ -300,6 +301,18 @@ it('follows the map of the level, and leaves the note out with nobody to speak o
   await set({ level: 25, mates: [{ id: 'ot', hearts: 1, lent: false }] })
   expect(names('[data-best] button')).toEqual(['plant:xrong', 'plant:bui', 'animal:lacda', 'animal:dadieu', 'ghost:chui'])
   expect(one('[data-others] p').textContent).toContain(copyFor.vi.house.othersStorm)
+})
+
+it('lists those from later maps between, each with how much faster it is, but nobody on loan', async () => {
+  await show({ panel: 'friends' })
+  await set({ level: 3, mates: [{ id: 'duaHau', hearts: 1, lent: false }, { id: 'plant:lau', hearts: 1, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: false }] })
+  expect(names('[data-further] button')).toEqual(['plant:lau', 'ot'])
+  expect(names('[data-others] button')).toEqual(['sen'])
+  expect([...host.querySelectorAll('[data-ahead]')].map((tag) => tag.textContent)).toEqual([copyFor.vi.house.stronger(10), copyFor.vi.house.stronger(5)])
+  expect(one('[data-further] p').textContent).toBe(copyFor.vi.house.furtherNote(5))
+  await set({ level: 1, mates: [{ id: 'ot', hearts: 1, lent: true }] })
+  expect(one('[data-further]')).toBeNull()
+  expect(names('[data-others] button')).toEqual(['ot'])
 })
 
 it('a black shape tells where to find the friend and runs there; Back returns to the tray', async () => {

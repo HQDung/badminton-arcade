@@ -110,6 +110,7 @@ export class RaceRoomClient {
     this.send({ type: 'race_input', round, seq: ++this.inputSequence, steer: value })
   }
   useItem(round: number) { this.send({ type: 'race_item', round }) }
+  trick(round: number) { this.send({ type: 'race_trick', round }) }
   rematch() { this.send({ type: 'race_rematch' }) }
 
   leave() {

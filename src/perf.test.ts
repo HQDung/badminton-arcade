@@ -73,4 +73,34 @@ describe('sharpness', () => {
     for (let i = 0; i < 2000; i++) governor.frame(16.7)
     expect(heard).toEqual([])
   })
+
+  it('does not downgrade on a steady 30 FPS browser cap', () => {
+    const heard: string[] = []
+    const governor = makeGovernor(
+      (level) => heard.push(`level ${level}`),
+      2,
+      (left) => heard.push(`sharp ${left}`),
+      (reason, value) => heard.push(`${reason}:${value}`),
+    )
+    for (let i = 0; i < 2000; i++) governor.frame(1000 / 30)
+    expect(heard).toEqual([])
+    for (let i = 0; i < 2000; i++) governor.frame(32.8 + (i % 3) * 0.5)
+    expect(heard).toEqual([])
+    expect(governor.level).toBe(0)
+  })
+
+  it('still downgrades on irregular ~33.5 ms frames or genuinely slow frames', () => {
+    const heard: string[] = []
+    const governor = makeGovernor(
+      (level) => heard.push(`level ${level}`),
+      1,
+      (left) => heard.push(`sharp ${left}`),
+      (reason, value) => heard.push(`${reason}:${value}`),
+    )
+    for (let i = 0; i < 600; i++) governor.frame(i % 2 === 0 ? 25 : 42)
+    expect(heard).toContain('sharp 0')
+    expect(heard).toContain('sharp:0')
+    expect(heard).toContain('level 1')
+    expect(heard).toContain('quality:1')
+  })
 })

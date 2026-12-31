@@ -6,6 +6,8 @@ import { makeCity } from '../../../city'
 import type { Piece } from '../../../peopleShapes'
 import { ARENA, pointAt, rollAt, streetHalfWidth, trackLength } from '../track/grandPrix'
 import { trackSigns } from '../track/raceNeonTrack'
+import { skySerpentPath } from '../track/tracks'
+import { computeKiteSegment, kiteFlightLift } from '../gameplay/raceKite'
 import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
 import { buildRacerCharacterMeshes, ELDER_LOOKS, lookFromAppearance } from '../rendering/racers/raceRacerArt'
 import { computePodiumCameraDistance, pushPose, racerRigPose, samplePush, sampleRacerRig } from '../rendering/racers/raceView.hot'
@@ -337,3 +339,66 @@ it('swaps road markings, coins, boost pads and lanterns in Neon Circuit, keeping
     vi.unstubAllGlobals()
   }
 })
+
+it('renders online Sky Serpent coins, the player count and a lap reset from snapshots', () => {
+  vi.stubGlobal('OffscreenCanvas', class {
+    getContext() { return { fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {}, measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }), strokeRect() {}, createLinearGradient: () => ({ addColorStop() {} }) } }
+  })
+  vi.useFakeTimers()
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  scene.useRightHandedSystem = true
+  try {
+    const geometry = makeGeometry(scene)
+    const material = geometry.paint('online test', '#fff')
+    const city = makeCity(scene, geometry, (color, x, y, z, w, h, d, into) => {
+      const mesh = geometry.box(color, x, y, z, w, h, d, material)
+      into?.push(mesh)
+      return mesh
+    })
+    const car = (id: string) => ({ id, total: 0, lat: 0, speed: 0, lap: 0, finishTick: null, bot: false, xuCount: 0, coinMask: 0, coinsCollected: 0, carve: false, carveLevel: 0 as 0 | 1 | 2 | 3, carveSign: 0, driftReleaseTick: 0, driftReleaseLevel: 0 as 0 | 1 | 2 | 3 })
+    const round = { active: true, seat: 'a', useItem() {}, trick() {}, steer() {}, snapshot: { type: 'race_state' as const, phase: 'countdown' as const, round: 1, countdownMs: 3000, tick: 0, trackId: 'skySerpent' as const, seats: [], cars: [car('a'), car('b')], order: ['a', 'b'] } }
+    city.startRace({ online: round, neon: false })
+    round.snapshot.cars[0].carve = true
+    round.snapshot.cars[0].carveLevel = 2
+    round.snapshot.cars[0].carveSign = -1
+    city.stepRaceFrame()
+    expect(scene.getMeshByName('carve spark ring')?.isEnabled()).toBe(true)
+    expect(city.racerPose().carveLean).toBeLessThan(0)
+    round.snapshot.cars[0].carve = false
+    round.snapshot.cars[0].carveLevel = 0
+    city.stepRaceFrame()
+    expect(scene.getMeshByName('carve spark ring')?.isEnabled()).toBe(false)
+    expect(city.racerPose().y).toBeGreaterThan(20)
+    expect(city.coinMeshes[0].position.y).toBeGreaterThan(20)
+    expect(city.raceHud().countdown).toBe(3)
+    expect(city.coinMeshes[40].isEnabled()).toBe(true)
+    round.snapshot.cars[0].coinMask = 2 ** 40
+    round.snapshot.cars[0].xuCount = 1
+    round.snapshot.cars[0].coinsCollected = 1
+    city.stepRaceFrame()
+    expect(city.coinMeshes[40].isEnabled()).toBe(false)
+    expect(city.raceHud().xuCount).toBe(1)
+    round.snapshot.cars[0].coinMask = 0
+    round.snapshot.cars[0].lap = 1
+    city.stepRaceFrame()
+    expect(city.coinMeshes[40].isEnabled()).toBe(true)
+    const kite = computeKiteSegment(skySerpentPath)
+    const middle = (kite.gapStartS + kite.gapEndS) / 2
+    round.snapshot.cars[0].lap = 0
+    round.snapshot.cars[0].total = middle
+    city.stepRaceFrame()
+    expect(city.racerPose().flightLift).toBeCloseTo(kiteFlightLift(middle, kite), 4)
+    expect(city.racerPose().y).toBeGreaterThan(pointAt(middle, skySerpentPath).y)
+    round.snapshot.cars[0].total = kite.gapEndS + 1
+    for (let i = 0; i < 30; i++) { vi.advanceTimersByTime(50); city.stepRaceFrame() }
+    expect(city.racerPose().flightLift).toBe(0)
+    expect(city.racerPose().y).toBeCloseTo(pointAt(city.racerPose().dist, skySerpentPath).y + 0.09, 0)
+    city.quitRace()
+  } finally {
+    scene.dispose()
+    engine.dispose()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  }
+}, 15000)

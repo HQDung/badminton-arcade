@@ -10,7 +10,7 @@ import juiceStand from './assets/club/juice-stand.json' with { type: 'json' }
 import { concertBridge, concertSolids, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout.ts'
 import { casiloSite, casiloStop } from './casiloLayout.ts'
 import { flightSolids, flightStop } from './flightLayout.ts'
-import { circusDoor, circusFront, circusSolids } from './circusLayout.ts'
+import { circusDoor, circusFront, circusSolids, insideCircus } from './circusLayout.ts'
 import { boxingDoor, boxingSolids, boxingStopBounds } from './boxingLayout.ts'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './games/wheelchair-race/index.ts'
 import {
@@ -1436,6 +1436,12 @@ export function inRoofedRoom(x: number, z: number) {
   const within = (rect: Rect) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1
   for (const { interior, doorway } of cityEnterables) if (within(interior) || within(doorway)) return true
   return false
+}
+
+export function outdoorWalkPace(point: Point, open: boolean) {
+  return open && point.z > wallZ && !insideFoyer(point.x, point.z) &&
+    !inRoofedRoom(point.x, point.z) && !insideCircus(point) && !onShipDeck(point) &&
+    !onSafari(point.x, point.z) && !onOtherSide(point.x) ? 1.4 : 1
 }
 
 // The doorway of the enterable city building whose interior holds the point:

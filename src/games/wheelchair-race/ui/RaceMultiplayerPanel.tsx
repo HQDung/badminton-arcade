@@ -14,7 +14,7 @@ import { RACE_TRACK_IDS, trackPathFor, type RaceTrackId } from '../track/tracks'
 import { raceTickMs } from '../gameplay/raceSimulation'
 import { RaceRoomClient, type RaceRoomState } from '../gameplay/raceRoomClient'
 import { onlineItemUsed, raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
-import { XU_SPEED_CAP, type PaceClass, type RaceItemId } from '../gameplay/raceRules'
+import { inTrickZone, trickZones, XU_SPEED_CAP, type PaceClass, type RaceItemId } from '../gameplay/raceRules'
 import { RACE_EMOTES, raceRoomCapacity, type RaceRoomError } from '../gameplay/raceRoomProtocol'
 
 export type RaceInvite = { code: string; ticket: string }
@@ -37,6 +37,8 @@ const cityKiteSegment = computeKiteSegment(trackPathFor('city'))
 const skyKiteSegment = computeKiteSegment(trackPathFor('skySerpent'))
 const cityLength = trackLength(trackPathFor('city'))
 const skyLength = trackLength(trackPathFor('skySerpent'))
+const cityTricks = trickZones(trackPathFor('city'))
+const skyTricks = trickZones(trackPathFor('skySerpent'))
 
 function racerIdentity(appearance?: Appearance) {
   return {
@@ -91,7 +93,7 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
         setConnecting(false)
       },
       onState: (next, seat) => {
-        const player = next.phase === 'running' ? next.cars.find(car => car.id === seat) : undefined
+        const player = next.phase === 'running' || next.phase === 'countdown' ? next.cars.find(car => car.id === seat) : undefined
         if (next.result && Object.hasOwn(next.result.rewards, seat)) onRewardRef.current?.(next.result.id, next.result.rewards[seat])
         if (player) {
           if (!itemBaseline && itemRound === next.round && onlineItemUsed(itemCount, player.itemUseCount, player.usedItem)) {
@@ -111,11 +113,13 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
             : { name, usable, charges })
           if (round.current?.snapshot.round === next.round) {
             round.current.snapshot = next
+            setState(previous => !previous || previous.phase !== next.phase || next.phase === 'countdown' || next.tick - previous.tick >= 5 ? next : previous)
           } else {
             endRound()
             const live = {
               active: true, seat, snapshot: next,
               useItem: () => client.useItem(next.round),
+              trick: () => client.trick(next.round),
               steer: (value: number, now: number) => client.steer(next.round, value, now),
             }
             round.current = live
@@ -229,6 +233,11 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
     const liveClock = formatRaceClock((state.tick * raceTickMs) / 1000)
     const myCar = state.cars.find(car => car.id === mySeat)
     const xuPips = myCar?.xuCount === undefined ? undefined : Math.min(XU_SPEED_CAP, Math.max(0, myCar.xuCount))
+    const driftLevel = myCar?.carveLevel ?? 0
+    const releasedLevel = myCar?.driftReleaseLevel ?? 0
+    const driftReleased = releasedLevel > 0 && state.tick - (myCar?.driftReleaseTick ?? 0) < 22
+    const trickOpen = myCar && myCar.total >= 0 && myCar.finishTick === null && myCar.fallSec === undefined &&
+      inTrickZone(myCar.total % activeLength, activeTrack === 'skySerpent' ? skyTricks : cityTricks, activeLength) >= 0
     return (
       <div className="race-hud gta-race-hud online-race-hud" role="status" aria-label={copy.position(rank, state.cars.length)}>
         <div className="gta-race-tl">
@@ -257,8 +266,10 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
           {connecting && <span className="race-pill" data-kind="connecting" role="status">{text.parkOnline.presence.connecting}</span>}
         </div>
 
-        {(itemUsedCue || glideCue !== 'none' || myCar?.drafting) && (
+        {(itemUsedCue || glideCue !== 'none' || myCar?.drafting || trickOpen || driftLevel > 0 || driftReleased) && (
           <div className="race-pills gta-race-pills">
+            {driftLevel > 0 && <span className="race-pill" data-kind="drift" data-tier={driftLevel}>{text.race.driftLevel(driftLevel)}</span>}
+            {driftReleased && <span className="race-pill" data-kind="callout">{text.race.driftBoost(releasedLevel)}</span>}
             {itemUsedCue && <span className="race-pill" data-kind="callout">{text.race.itemUsed}</span>}
             {glideCue !== 'none' && (
               <span className="race-pill" data-kind={glideCue === 'ready' ? 'glide-ready' : 'glide-low'} role="status">
@@ -268,6 +279,7 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
             {myCar?.drafting && (
               <span className="race-pill race-draft-cue" data-kind="draft"><WindIcon />{text.race.drafting}</span>
             )}
+            {trickOpen && <button type="button" className="race-pill" data-kind="trick" onClick={() => round.current?.trick()}>{text.race.trickPrompt}</button>}
           </div>
         )}
 

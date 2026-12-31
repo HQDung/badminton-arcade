@@ -71,12 +71,14 @@ interface CloudStorageOptions {
 function parseEndlessRecord(raw: unknown): EndlessRecord | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const r = raw as Record<string, unknown>
+  // Migrate retired Hover Carpet (#8) to default Bamboo Classic (#0) without dropping the record.
+  const rodId = r.rodId === 8 ? 0 : r.rodId
   if (
     !Number.isSafeInteger(r.score) || (r.score as number) < 0 ||
     !Number.isInteger(r.wave) || (r.wave as number) < 1 ||
     !Number.isInteger(r.bosses) || (r.bosses as number) < 0 ||
     typeof r.weekCode !== 'string' || !parseWeekCode(r.weekCode) ||
-    !Number.isInteger(r.rodId) || (r.rodId as number) < 0 || (r.rodId as number) >= rods.length
+    !Number.isInteger(rodId) || (rodId as number) < 0 || (rodId as number) >= rods.length
   ) {
     return undefined
   }
@@ -85,7 +87,7 @@ function parseEndlessRecord(raw: unknown): EndlessRecord | undefined {
     wave: r.wave as number,
     bosses: r.bosses as number,
     weekCode: r.weekCode,
-    rodId: r.rodId as number,
+    rodId: rodId as number,
   }
 }
 

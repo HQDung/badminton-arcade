@@ -20,14 +20,17 @@ describe('lobby pacing', () => {
     }
   })
 
-  it('only caps outdoor idle, outdoor walking and races', () => {
+  it('caps outdoor idle (10 FPS mobile after 3 s), walking, races, and previously uncapped states at 60 FPS', () => {
     expect(lobbyRenderFps(true, false, true, false, false)).toBe(15)
+    expect(lobbyRenderFps(true, false, true, false, false, 2999)).toBe(15)
+    expect(lobbyRenderFps(true, false, true, false, false, 3000)).toBe(10)
     expect(lobbyRenderFps(false, false, true, false, false)).toBe(20)
+    expect(lobbyRenderFps(false, false, true, false, false, 5000)).toBe(20)
     expect(lobbyRenderFps(true, false, true, false, true)).toBe(30)
     expect(lobbyRenderFps(false, false, true, false, true)).toBe(60)
     expect(lobbyRenderFps(true, true, false, true, false)).toBe(60)
-    expect(lobbyRenderFps(true, false, true, true, false)).toBe(0)
-    expect(lobbyRenderFps(true, false, false, false, true)).toBe(0)
+    expect(lobbyRenderFps(true, false, true, true, false)).toBe(60)
+    expect(lobbyRenderFps(true, false, false, false, true)).toBe(60)
   })
 
   it('paces spawn and walking even with a visible concert, and keeps full rate on the platform', () => {

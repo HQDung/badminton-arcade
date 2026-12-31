@@ -1382,6 +1382,7 @@ export function createCityRace(host: CityRaceHost) {
   const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0, flightLift: 0, wingOpen: 0 }
   let onlineItemUseCount: number | undefined
   let onlineRound: OnlineRaceRound | undefined
+  let onlineCoinTotal = 0
   let renderOrder: number[] = []
   const onlineNameTags: (() => void)[] = []
   const previousRaceLooks: RacerLook[] = []
@@ -1431,7 +1432,7 @@ export function createCityRace(host: CityRaceHost) {
     orangeFlagMat.backFaceCulling = false
     const cyanFlagMat = paint('grid flag cyan', '#2BE8E0', 0.55)
     cyanFlagMat.backFaceCulling = false
-    const gate = pointAt(0)
+    const gate = pointAt(0, grandPrixPath)
     const perpX = Math.cos(gate.yaw)
     const perpZ = -Math.sin(gate.yaw)
     const offset = streetHalfWidth + 0.95
@@ -2379,7 +2380,7 @@ export function createCityRace(host: CityRaceHost) {
   }
 
   function triggerRaceAction() {
-    if (onlineRound) return
+    if (onlineRound) { if (onlineRound.active && onlineRound.snapshot.phase === 'running') onlineRound.trick(); return }
     if (!racing || pausedAt) return
     const now = performance.now()
     if (flyoverUntil > 0) {
@@ -2844,24 +2845,7 @@ export function createCityRace(host: CityRaceHost) {
       if (drive[index].total >= raceDistance && !crossedOrder.includes(index)) crossedOrder.push(index)
     }
 
-    // Neon layer per-racer state: boost pulse, drift rays, trails, last lap.
-    if (neonLayer && neonLayerVisible) {
-      for (let i = 0; i < racers.length; i++) {
-        const d = drive[i]
-        const active = i < activeCount
-        const boosting = active && (now < d.boostUntil || now < d.kiteUntil || now < d.draftBoostUntil)
-        const drifting = active && d.carve.active && d.carve.level > 0
-        const level = d.carve.level
-        const underwater = active && pointAt(d.total, grandPrixPath, driveSampleB).y < SEA_Y
-        neonLayer.setRacerState(i, active ? d.speed : 0, boosting, drifting, level, underwater, active)
-        if (prevDriftActive[i] === 1 && (!d.carve.active || level === 0)) {
-          neonLayer.releaseDrift(i, prevDriftLevel[i] || 1)
-        }
-        prevDriftActive[i] = drifting ? 1 : 0
-        prevDriftLevel[i] = level
-      }
-      neonLayer.setLastLap(laps > 1 && Math.floor(Math.max(0, drive[0].total) / gpLength) + 1 >= laps)
-    }
+    updateDriftNeon(now)
 
     // Time Trial ghost chair update + recording.
     if (raceMode === 'timeTrial') {
@@ -2885,31 +2869,7 @@ export function createCityRace(host: CityRaceHost) {
       ghostRoot.setEnabled(false)
     }
 
-    // Carve ring + 1/2/3 rim spark branches matching DRIFT_TIERS (blue / orange / pink).
-    const branches = driftBranchCount(drive[0].carve.level)
-    if (branches > 0 && !(neonTrack && raceNeonOn)) {
-      if (branches === 1) {
-        carveRingMat.emissiveColor.set(0.259, 0.722, 1.0)
-        carveBranchMat?.emissiveColor.set(0.259, 0.722, 1.0)
-      } else if (branches === 2) {
-        carveRingMat.emissiveColor.set(1.0, 0.447, 0.0)
-        carveBranchMat?.emissiveColor.set(1.0, 0.447, 0.0)
-      } else {
-        carveRingMat.emissiveColor.set(1.0, 0.361, 0.812)
-        carveBranchMat?.emissiveColor.set(1.0, 0.361, 0.812)
-      }
-      carveRingMesh.setEnabled(true)
-      const pulse = reducedMotion ? 1 : 0.85 + Math.sin(now * 0.025) * 0.22
-      for (let i = 0; i < carveSparkBranches.length; i++) {
-        const b = carveSparkBranches[i]
-        const on = b.tier < branches
-        b.mesh.setEnabled(on)
-        if (on) b.mesh.scaling.set(1, pulse * (0.9 + b.tier * 0.18), 1)
-      }
-    } else {
-      carveRingMesh.setEnabled(false)
-      for (let i = 0; i < carveSparkBranches.length; i++) carveSparkBranches[i].mesh.setEnabled(false)
-    }
+    updateDriftRing(now)
 
     // HUD & audio updates.
     hudState.lap = Math.min(laps, Math.floor(Math.max(0, drive[0].total) / gpLength) + 1)
@@ -3065,8 +3025,25 @@ export function createCityRace(host: CityRaceHost) {
   })
 
   function resetGrid(opts: RaceStartOptions = {}, buildNeon = true) {
-    applyActiveTrack(opts.online ? (opts.online.snapshot.trackId ?? 'city') : (opts.trackId ?? 'city'))
+    const changedTrack = applyActiveTrack(opts.online ? (opts.online.snapshot.trackId ?? 'city') : (opts.trackId ?? 'city'))
+    if (changedTrack && gridFlagsRoot) {
+      gridFlagsRoot.dispose()
+      gridFlagsRoot = null
+      gridFlagPivots.length = 0
+    }
     hudState.trackId = activeTrackId
+    for (let c = 0; c < coinMeshes.length; c++) {
+      const distance = gpLength * c / coinMeshes.length
+      gpStats.coins[c] = distance
+      const p = pointAt(distance, grandPrixPath, driveSampleA)
+      const inGap = neonTrack && isInKiteFlightGap(distance, kiteSegment)
+      const orient = Quaternion.RotationAxis(Vector3.Up(), p.yaw)
+        .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(distance)))
+        .multiply(Quaternion.RotationAxis(alongDeck, inGap ? 0 : rollAt(distance)))
+      const lift = new Vector3(0, neonTrack ? 0.62 : 0.48, 0).applyRotationQuaternion(orient)
+      coinMeshes[c].position.set(p.x + lift.x, p.y + lift.y + (inGap ? kiteFlightLift(distance, kiteSegment) + 0.15 : 0), p.z + lift.z)
+      coinMeshes[c].rotationQuaternion = neonTrack ? orient : orient.multiply(Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2))
+    }
     raceMode = opts.mode ?? 'quick'
     paceClass = opts.paceClass ?? 'brisk'
     laps = Math.max(1, opts.laps ?? 1)
@@ -3168,7 +3145,7 @@ export function createCityRace(host: CityRaceHost) {
       d.speed = 0
       d.stuck = false
       d.visYaw = 0
-      d.yawTrack = pointAt(d.total).yaw
+      d.yawTrack = pointAt(d.total, grandPrixPath).yaw
       d.xuCount = 0
       d.boostUntil = 0
       d.wobbleUntil = 0
@@ -3707,8 +3684,64 @@ export function createCityRace(host: CityRaceHost) {
   const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
 
+  function updateDriftNeon(now: number) {
+    const activeCount = onlineRound ? renderOrder.length : raceMode === 'timeTrial' ? 1 : racers.length
+    // Neon layer per-racer state: boost pulse, drift rays, trails, last lap.
+    if (neonLayer && neonLayerVisible) {
+      for (let i = 0; i < racers.length; i++) {
+        const d = drive[i]
+        const active = i < activeCount
+        const boosting = active && (now < d.boostUntil || now < d.kiteUntil || now < d.draftBoostUntil)
+        const drifting = active && d.carve.active && d.carve.level > 0
+        const level = d.carve.level
+        const underwater = active && pointAt(d.total, grandPrixPath, driveSampleB).y < SEA_Y
+        neonLayer.setRacerState(i, active ? d.speed : 0, boosting, drifting, level, underwater, active)
+        if (prevDriftActive[i] === 1 && (!d.carve.active || level === 0)) {
+          neonLayer.releaseDrift(i, prevDriftLevel[i] || 1)
+        }
+        prevDriftActive[i] = drifting ? 1 : 0
+        prevDriftLevel[i] = level
+      }
+      neonLayer.setLastLap(laps > 1 && Math.floor(Math.max(0, drive[0].total) / gpLength) + 1 >= laps)
+    }
+
+  }
+
+  function updateDriftRing(now: number) {
+    // Carve ring + 1/2/3 rim spark branches matching DRIFT_TIERS (blue / orange / pink).
+    const branches = driftBranchCount(drive[0].carve.level)
+    if (branches > 0 && !(neonTrack && raceNeonOn)) {
+      if (branches === 1) {
+        carveRingMat.emissiveColor.set(0.259, 0.722, 1.0)
+        carveBranchMat?.emissiveColor.set(0.259, 0.722, 1.0)
+      } else if (branches === 2) {
+        carveRingMat.emissiveColor.set(1.0, 0.447, 0.0)
+        carveBranchMat?.emissiveColor.set(1.0, 0.447, 0.0)
+      } else {
+        carveRingMat.emissiveColor.set(1.0, 0.361, 0.812)
+        carveBranchMat?.emissiveColor.set(1.0, 0.361, 0.812)
+      }
+      carveRingMesh.setEnabled(true)
+      const pulse = reducedMotion ? 1 : 0.85 + Math.sin(now * 0.025) * 0.22
+      for (let i = 0; i < carveSparkBranches.length; i++) {
+        const b = carveSparkBranches[i]
+        const on = b.tier < branches
+        b.mesh.setEnabled(on)
+        if (on) b.mesh.scaling.set(1, pulse * (0.9 + b.tier * 0.18), 1)
+      }
+    } else {
+      carveRingMesh.setEnabled(false)
+      for (let i = 0; i < carveSparkBranches.length; i++) carveSparkBranches[i].mesh.setEnabled(false)
+    }
+
+  }
+
+  let onlineDriftReleaseTick = 0
   function poseOnlineRound(round: OnlineRaceRound, now: number, alpha: number, dt = 0) {
     const serverTime = round.snapshot.tick * raceTickMs
+    const seconds = round.snapshot.phase === 'countdown' ? countdownSeconds(round.snapshot.countdownMs) : 0
+    hudState.countdown = seconds
+    neonLayer?.setCountdown(seconds, round.snapshot.phase === 'running' && serverTime < 500)
     let shuttleIndex = 0
     let peelIndex = 0
     for (const hazard of round.snapshot.items?.hazards ?? []) {
@@ -3736,9 +3769,31 @@ export function createCityRace(host: CityRaceHost) {
       car.boostUntil = target.boost ? now + 100 : 0
       car.kiteUntil = target.kite ? now + 100 : 0
       car.wobbleUntil = target.wobble ? now + 100 : 0
+      if (i === 0 && (target.carveLevel ?? 0) > car.carve.level) raceAudioListener?.('carve', target.carveLevel)
       car.carve.active = !!target.carve
+      car.carve.level = target.carveLevel ?? 0
+      car.carve.sign = target.carveSign ?? 0
+      car.trickLeftSec = Math.max(0, ((target.trickUntil ?? 0) - serverTime) / 1000)
+      car.xuCount = target.xuCount ?? 0
+      car.drafting = !!target.drafting
       if (i === 0) {
-        car.carve.sign = Math.sign(steerInput)
+        hudState.xuCount = Math.min(10, car.xuCount)
+        const total = target.coinsCollected ?? onlineCoinTotal
+        const collected = Math.max(0, total - onlineCoinTotal)
+        if (collected) {
+          coinsCollected += collected
+          coinListener?.(collected)
+          raceAudioListener?.('coin', 1)
+        }
+        onlineCoinTotal = total
+        const mask = target.coinMask ?? 0
+        for (let c = 0; c < coinMeshes.length; c++) coinMeshes[c].setEnabled(Math.floor(mask / 2 ** c) % 2 === 0)
+        const released = target.driftReleaseTick ?? 0
+        if (released > onlineDriftReleaseTick && target.driftReleaseLevel) {
+          if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(target.driftReleaseLevel)
+          raceAudioListener?.('boost', target.driftReleaseLevel)
+        }
+        onlineDriftReleaseTick = released
         const count = target.itemUseCount
         if (!round.itemEventsBaseline && count !== undefined && onlineItemUseCount !== undefined && count > onlineItemUseCount) {
           if (target.usedItem === 'thermos' || target.usedItem === 'thermos3') raceAudioListener?.('thermos')
@@ -3753,6 +3808,12 @@ export function createCityRace(host: CityRaceHost) {
       car.yawTrack = pointAt(car.total, grandPrixPath, driveSampleA).yaw
       poseDrive(i, now, target.fallSec)
     }
+    hudState.speed = drive[0].speed
+    hudState.boost = now < drive[0].boostUntil
+    hudState.drafting = drive[0].drafting
+    updateDriftNeon(now)
+    updateDriftRing(now)
+    stepRaceParticles(dt, now)
   }
 
   function stepRaceFrame() {
@@ -4020,10 +4081,11 @@ export function createCityRace(host: CityRaceHost) {
     lastFrameAt = now
     onlineRound = opts?.online
     if (onlineRound) {
-      // Race snapshots do not publish the server’s effective xu count.
-      hudState.xuCount = undefined
+      hudState.xuCount = 0
       onlineItemUseCount = undefined
       const snapshot = onlineRound.snapshot
+      onlineDriftReleaseTick = snapshot.cars.find(car => car.id === onlineRound!.seat)?.driftReleaseTick ?? 0
+      onlineCoinTotal = snapshot.cars.find(car => car.id === onlineRound!.seat)?.coinsCollected ?? 0
       renderOrder = raceRenderOrder(snapshot, onlineRound.seat)
       for (const slot of racerSlots) {
         previousRaceLooks.push(slot.look)
@@ -4042,7 +4104,9 @@ export function createCityRace(host: CityRaceHost) {
       flyoverUntil = 0
       countdownUntil = 0
       hudState.countdown = 0
-      for (const coin of coinMeshes) coin.setEnabled(false)
+      for (const coin of coinMeshes) coin.setEnabled(true)
+      ensureGridFlags()
+      gridFlagsRoot?.setEnabled(true)
       setStartLights(2)
       racing = true
       poseOnlineRound(onlineRound, now, 1)

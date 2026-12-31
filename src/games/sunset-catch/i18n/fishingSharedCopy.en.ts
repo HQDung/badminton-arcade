@@ -1,9 +1,6 @@
 export const catchPopupEn = { record: 'New record', cm: 'cm', kg: 'kg' }
 
-export const rodGuideEn = {
-  carpet: 'Hold aim up to 1s to lock the direction · Release to dive',
-  holdRelease: 'Release to dive',
-}
+export const rodGuideEn = {}
 
 export const endlessEn = {
   title: 'Endless Abyss',

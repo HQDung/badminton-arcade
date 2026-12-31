@@ -1,10 +1,9 @@
 import { rewardStages, stageNumber } from '../modes/pond/adventure'
 
-export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine', 'Pirate Cannon', 'Seagull Squadron', 'Hover Carpet'] as const
-export const rodCells = [6, 7, 8, 9, 10, 11, 25, 26, 39] as const
+export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine', 'Pirate Cannon', 'Seagull Squadron'] as const
+export const rodCells = [6, 7, 8, 9, 10, 11, 25, 26] as const
 // Distinct boss milestones (30 across 120 stages). Star upgrades never count twice.
-// Hover Carpet (8) sits at 22 reward stages, between Pirate Cannon (20) and Seagull Squadron (25).
-export const rodRequirements = [0, 1, 5, 8, 12, 15, 20, 25, 22] as const
+export const rodRequirements = [0, 1, 5, 8, 12, 15, 20, 25] as const
 
 type RodPassiveMeta = {
   readonly id: number
@@ -52,11 +51,6 @@ const rodPassives: readonly RodPassiveMeta[] = [
     id: 7,
     en: { name: 'Seagull Squadron', short: 'Gulls', role: 'Rescue Dive', summary: 'U-turn scoop on miss (80% pts) · No line' },
     vi: { name: 'Seagull Squadron', short: 'Hải âu', role: 'Quắp bù', summary: 'Hụt ngoặt U vớt 1 cá (80% điểm) · Không dây' },
-  },
-  {
-    id: 8,
-    en: { name: 'Hover Carpet', short: 'Carpet', role: 'Aim Hold', summary: 'Hold aim up to 1s to lock direction · Release to dive' },
-    vi: { name: 'Hover Carpet', short: 'Thảm bay', role: 'Giữ hướng', summary: 'Giữ để khóa hướng tối đa 1 giây · Nhả để lao xuống' },
   },
 ] as const
 
