@@ -237,7 +237,7 @@ export function stepHarryPlayer(
   joints.torso.rotationQuaternion!.copyFrom(qTorso)
   joints.head.rotationQuaternion!.copyFrom(IDENTITY)
 
-  vTorsoOrigin.set(pelvis.x, pelvis.y + TORSO_DY, pelvis.z)
+  vTorsoOrigin.set(pelvis.x, pelvis.y + pelvisLift + TORSO_DY, pelvis.z)
   vScratch.set(SHOULDER_LOCAL_X, SHOULDER_LOCAL_Y, 0).applyRotationQuaternionInPlace(qTorso).addInPlace(vTorsoOrigin)
   vShoulderR.copyFrom(vScratch)
   vScratch.set(-SHOULDER_LOCAL_X, SHOULDER_LOCAL_Y, 0).applyRotationQuaternionInPlace(qTorso).addInPlace(vTorsoOrigin)
@@ -316,10 +316,10 @@ export function stepHarryPlayer(
   } else orientHand(qTorso, joints.armL, joints.forearmL, joints.handL, IDENTITY)
 
   // Legs keep the athlete's walking or stroke cycle underneath the upper body.
-  vHip.set(pelvis.x + HIP_LOCAL_X, pelvis.y + HIP_LOCAL_Y, pelvis.z)
+  vHip.set(pelvis.x + HIP_LOCAL_X, pelvis.y + pelvisLift + HIP_LOCAL_Y, pelvis.z)
   solveLeg(vHip.x, vHip.y, vHip.z, footR.x, footR.y + ANKLE_Y, footR.z, yawR,
     joints.thighR, joints.shinR, joints.footR)
-  vHip.set(pelvis.x - HIP_LOCAL_X, pelvis.y + HIP_LOCAL_Y, pelvis.z)
+  vHip.set(pelvis.x - HIP_LOCAL_X, pelvis.y + pelvisLift + HIP_LOCAL_Y, pelvis.z)
   solveLeg(vHip.x, vHip.y, vHip.z, footL.x, footL.y + ANKLE_Y, footL.z, yawL,
     joints.thighL, joints.shinL, joints.footL)
 
