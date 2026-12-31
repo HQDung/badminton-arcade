@@ -1,4 +1,6 @@
 import { frameDiagnostics } from './frameDiagnostics'
+import { noteDrawnFrame } from './FpsCounter'
+import { installCandidateFilter } from './activeCandidates'
 import type { HouseLaid } from './games/zombie-door/gameplay/houseProtocol'
 import type { HouseLink } from './games/zombie-door/app/houseMirror'
 import { raceDiagnostics } from './games/wheelchair-race/app/raceDiagnostics'
@@ -101,8 +103,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void, onDoorSpot?: (spot: GateSpot | null) => void, folkEvents?: FolkEvents, parkEvents?: ParkEvents, houseEvents?: HouseEvents, onCircus?: () => void) {
   flatWorld()
   const scene = new Scene(engine)
+  installCandidateFilter(scene)
   const candidates: MeshCandidates = { data: [], length: 0 }
-  scene.getActiveMeshCandidates = () => collectLobbyCandidates(scene.meshes, candidates)
+  const origGetCandidates = scene.getActiveMeshCandidates
+  scene.getActiveMeshCandidates = () => collectLobbyCandidates(origGetCandidates().data, candidates)
+  if (frameDiagnostics) {
+    const rawEval = (scene as unknown as { _evaluateActiveMeshes: () => void })._evaluateActiveMeshes.bind(scene)
+    ;(scene as unknown as { _evaluateActiveMeshes: () => void })._evaluateActiveMeshes = () => {
+      const t0 = performance.now()
+      rawEval()
+      frameDiagnostics?.recordActiveMeshes(performance.now() - t0)
+    }
+  }
   scene.detachControl()
   scene.useRightHandedSystem = true
   const lighting = makeStadiumLighting(scene)
@@ -1691,7 +1703,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       stage.setHeld(houseHeld)
       over = stage
       layMap()
-      portal.ready(!lite)
+      portal.ready(!lite && !coarseInput)
       portal.ahead = 2
       askMaps()
     }).catch((error) => {
@@ -1748,7 +1760,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   /** After the camera has taken its place: which world is round the arch, and which shows in it. */
   function stepGate() {
     const near = nearGate(player.position)
-    if (near && !gateNear) portal.ready(!lite)
+    if (near && !gateNear) portal.ready(!lite && !coarseInput)
     gateNear = near
     if (!over) portal.state.crossed = false
     // The one that gets through is followed into the arch, which opens for it as it does for a walker.
@@ -1816,7 +1828,65 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
   }
 
+  const coarseInput = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
   let lastExpression = -Infinity
+  let idleSince = 0
+  let lastVisualAt = 0
+  let visualPending = false
+  let lastWalking = false
+  let lastConcert = false
+  let lastActive = false
+  let lastMoving = false
+  let lastOutdoors = false
+  let lastBefriending = false
+
+  function stepVisual(now: number, visDt: number, walking: boolean, concert: boolean) {
+    if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
+      lastExpression = now
+      athlete.lobbyExpression(now * 0.001, walking, lite)
+      dirty = true
+    }
+    if (open && !lite && (raceActive || player.position.z > wallZ)) dirty = walkway?.animateVisitors(now) || dirty
+    if (concert) dirty = true
+    if (open && walkway) dirty = walkway.animateFlight(now, player.position.x, player.position.z, reduceShipMotion) || dirty
+    if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    if (open && walkway && !neonRaceAtmosphere) {
+      const ghosts = walkway.cemetery
+      // The walker faces -z at rotation 0; the ghosts count from +z.
+      ghosts.face(player.rotation.y + Math.PI)
+      dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+      const { x, y, roll, spin } = ghosts.visitor
+      haunted.position.x = -x
+      haunted.position.y = y
+      haunted.rotation.y = spin
+      haunted.rotation.z = roll
+    }
+    // Whatever stands between the camera and the walker turns see-through, or the place or gate a map's tour is at.
+    const watching = house.look.on > 0
+    const filming = walkway?.folk.movie.on === true
+    const touring = house.look.on === 1 && house.look.beat > 1
+    // Up to a little before it: the thing itself and the arch stay solid.
+    if (touring) toured.set(house.look.atX, 0, house.look.atZ + (house.look.place < 0 ? 4 : 2.6))
+    if (seeThrough.step(camera.position, touring ? toured : player.position, open && !raceActive && !introActive && !filming && (!watching || touring) && !portal.state.lag && portal.state.open < 0.5, visDt)) dirty = true
+    // Animate blinking runway lights toward the Singles Court gate when inside the hall.
+    if (inHall) {
+      const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
+      const pulseB = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006 + Math.PI))
+      runwayLime.scaleToRef(pulseA, runwayMatA.emissiveColor)
+      runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
+      if (!lite) dirty = true
+    }
+    if (effects.waving && !lite && player.position.z > wallZ) dirty = true
+    // Exterior neon: the track's rails keep flowing while the circuit is in
+    // view from the city, so walking frames redraw around it.
+    if (open && !lite && !raceActive && player.position.z > wallZ && walkway?.stepCityNeon(now)) dirty = true
+    if (walkway && (dirty || (onDeckNow && !reduceShipMotion))) {
+      rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
+      if (onDeckNow && !reduceShipMotion) dirty = true
+    }
+    walkway?.setReflectionThrottle?.(lastOutdoors && !lastMoving && !lastActive ? 2 : 1)
+  }
+
   function step(elapsed: number, now: number, mobile: boolean) {
     let walking = false
     frameDt = Math.min(elapsed, 0.1)
@@ -1904,29 +1974,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (raceFx) dirty = true
       if (dirty && phoCelebrationMs === undefined) walkPose(distance, false)
     }
-    if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
-      lastExpression = now
-      athlete.lobbyExpression(now * 0.001, walking, lite)
-      dirty = true
-    }
-    if (open && !lite && (raceActive || player.position.z > wallZ)) dirty = walkway?.animateVisitors(now) || dirty
     // Lite quality keeps the concert stage show, its light beams and its
     // fireworks; only the reduced-motion setting calms the show down.
     const concert = open && walkway?.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) === true
-    if (concert) dirty = true
-    if (open && walkway) dirty = walkway.animateFlight(now, player.position.x, player.position.z, reduceShipMotion) || dirty
-    if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
-    if (open && walkway && !neonRaceAtmosphere) {
-      const ghosts = walkway.cemetery
-      // The walker faces -z at rotation 0; the ghosts count from +z.
-      ghosts.face(player.rotation.y + Math.PI)
-      dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
-      const { x, y, roll, spin } = ghosts.visitor
-      haunted.position.x = -x
-      haunted.position.y = y
-      haunted.rotation.y = spin
-      haunted.rotation.z = roll
-    }
     stepIsland(riding, now)
     walkway?.setRaceSkyHidden(raceActive && neonRaceAtmosphere !== null && camera.position.y < SEA_Y)
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
@@ -1937,19 +1987,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     applyIslandLight()
     if (air.on) air.light()
     else if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
-    // Whatever stands between the camera and the walker turns see-through, or the place or gate a map's tour is at.
-    const touring = house.look.on === 1 && house.look.beat > 1
-    // Up to a little before it: the thing itself and the arch stay solid.
-    if (touring) toured.set(house.look.atX, 0, house.look.atZ + (house.look.place < 0 ? 4 : 2.6))
-    if (seeThrough.step(camera.position, touring ? toured : player.position, open && !raceActive && !introActive && !filming && (!watching || touring) && !portal.state.lag && portal.state.open < 0.5, frameDt)) dirty = true
-    // Animate blinking runway lights toward the Singles Court gate when inside the hall.
-    if (inHall) {
-      const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
-      const pulseB = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006 + Math.PI))
-      runwayLime.scaleToRef(pulseA, runwayMatA.emissiveColor)
-      runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
-      if (!lite) dirty = true
-    }
     const befriending = friendFx !== null && playBefriend(friendFx, frameDt)
     if (befriending) dirty = true
     // Non-blocking voxel orange juice sip animation + orange voxel bubble burst.
@@ -1986,14 +2023,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         dirty = true
       }
     }
-    if (effects.waving && !lite && player.position.z > wallZ) dirty = true
-    // Exterior neon: the track's rails keep flowing while the circuit is in
-    // view from the city, so walking frames redraw around it.
-    if (open && !lite && !raceActive && player.position.z > wallZ && walkway?.stepCityNeon(now)) dirty = true
-    if (walkway && (dirty || (onDeckNow && !reduceShipMotion))) {
-      rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
-      if (onDeckNow && !reduceShipMotion) dirty = true
-    }
     localMoving = walking
     if (athlete.goku()?.active) {
       holdRacket()
@@ -2020,22 +2049,37 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       raceFx || concertNeedsFullRate(concert, player.position.x, player.position.z) ||
       casting || athlete.gokuState() === 'transforming' || !!local.action ||
       !!neighbor || befriending || sipStartedAt !== undefined
-    return lobbyRenderFps(mobile, raceActive, outdoors, active, moving)
+    lastWalking = walking
+    lastConcert = concert
+    lastActive = active
+    lastMoving = moving
+    lastOutdoors = outdoors
+    lastBefriending = befriending
+    visualPending = (open && walkway !== undefined && !lite && player.position.z > wallZ) || concert || inHall || (onDeckNow && !reduceShipMotion)
+    if (moving || active || !outdoors || wakeDraw || idleSince === 0) idleSince = now
+    return lobbyRenderFps(mobile, raceActive, outdoors, active, moving, now - idleSince)
   }
 
   function render(elapsed: number, now: number, mobile: boolean, force = false) {
+    const stepStarted = frameDiagnostics ? performance.now() : 0
     const fps = step(elapsed, now, mobile)
+    if (frameDiagnostics) frameDiagnostics.recordStep(performance.now() - stepStarted)
     const changed = dirty
-    pendingDraw ||= changed || force || wakeDraw
+    pendingDraw ||= changed || force || wakeDraw || visualPending
     dirty = false
     if (!pendingDraw) return false
     if (!drawDue(pacing, now, fps, force || wakeDraw)) {
       if (changed) scene.animate()
       return false
     }
+    const visDt = lastVisualAt > 0 ? Math.min(0.25, Math.max(0.001, (now - lastVisualAt) / 1000)) : frameDt
+    lastVisualAt = now
+    stepVisual(now, visDt, lastWalking, lastConcert)
+    dirty = false
+    void lastBefriending
     pendingDraw = false
     wakeDraw = false
-    const drawStarted = raceDiagnostics && raceActive ? performance.now() : 0
+    const drawStarted = frameDiagnostics || (raceDiagnostics && raceActive) ? performance.now() : 0
     if (phoReturn) renderLobbyScene()
     else {
       portal.fit()
@@ -2043,6 +2087,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       else drawPortal(portal)
       requestVisibleArchitecture()
     }
+    noteDrawnFrame()
+    if (frameDiagnostics) frameDiagnostics.recordRender(performance.now() - drawStarted)
     frameDiagnostics?.draw(raceActive ? 'race' : 'lobby')
     if (raceDiagnostics && raceActive) raceDiagnostics.record('draw', performance.now(), { durationMs: performance.now() - drawStarted, targetFps: fps, hidden: document.hidden })
     return true
@@ -2506,6 +2552,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     renderFrozen() {
       renderLobbyScene()
+      noteDrawnFrame()
       frameDiagnostics?.draw(raceActive ? 'race' : 'lobby')
     },
     quitWheelchairRace() {

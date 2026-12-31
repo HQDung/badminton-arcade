@@ -68,6 +68,7 @@ import { attachBlockMaterial } from './blockMaterial'
 import { attachFlatTone, flatTone } from './flatTone'
 import { clubLink } from './cityPlan'
 import { adoptThings, dimGlow, setGhostMaker } from './seeThrough'
+import { setMeshExcluded } from './activeCandidates'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { ShaderFx } from './perf'
 import { stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
@@ -971,10 +972,13 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.25, blurKernelSize: 28 })
-  // Keep Neon Sync's broader halo during neon races, while capping lobby blur <= 32 on high-DPR views.
+  // Keep Neon Sync's broader halo during neon races, while capping lobby blur on high-DPR/mobile views.
+  const coarseGlow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
   const haloWidth = () => {
     const scale = Math.min(1, scene.getEngine().getHardwareScalingLevel())
-    glowLayer.blurKernelSize = neonSkyVariant ? Math.min(84, 68 / scale) : Math.min(32, Math.round(24 / scale))
+    glowLayer.blurKernelSize = neonSkyVariant
+      ? Math.min(84, 68 / scale)
+      : coarseGlow ? 16 : Math.min(32, Math.round(24 / scale))
   }
   haloWidth()
   const halo = scene.getEngine().onResizeObservable.add(haloWidth)
@@ -1614,14 +1618,22 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const nearCasilo = Math.hypot(x - casiloMidX, z - casiloMidZ) < 88
     const nearPark = Math.hypot(x - parkMidX, z - parkMidZ) < 92
     const nearConcert = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) < 95
-    if (cityBoxingMesh.isEnabled(false) !== nearBox) cityBoxingMesh.setEnabled(nearBox)
+    if (cityBoxingMesh.isEnabled(false) !== nearBox) {
+      cityBoxingMesh.setEnabled(nearBox)
+      setMeshExcluded(scene, cityBoxingMesh, !nearBox)
+    }
     casilo.setEnabled(nearCasilo)
     park.setEnabled(nearPark)
     concert.setEnabled(nearConcert)
   }
 
+  function setReflectionThrottle(rate: number) {
+    if (oceanMirror.refreshRate !== rate) oceanMirror.refreshRate = rate
+  }
+
   return {
     followSky,
+    setReflectionThrottle,
     setRaceSkyHidden(hidden: boolean) {
       if (raceSkyHidden === hidden) return
       raceSkyHidden = hidden

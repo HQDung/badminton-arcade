@@ -12,6 +12,26 @@ it('counts rendered frames by activity and snapshots copies', () => {
   expect(before.scenes).toBeGreaterThanOrEqual(0)
 })
 
+it('tracks frame gap percentiles, timings, and governor state', () => {
+  const d = createFrameDiagnostics()
+  for (let i = 0; i < 10; i++) d.draw('lobby', 1000 + i * 33.3)
+  d.draw('lobby', 1000 + 10 * 33.3 + 120)
+  d.recordStep(1.5)
+  d.recordStep(2.5)
+  d.recordRender(8)
+  d.recordActiveMeshes(2.4)
+  d.setGovernor({ quality: 0, sharp: 1.4, downgrades: 1, lastReason: 'sharp:1' })
+  const snap = d.snapshot()
+  expect(snap.frameGaps.longFrames).toBe(1)
+  expect(snap.frameGaps.p50).toBeCloseTo(33.3, 1)
+  expect(snap.timing).toEqual({ stepAvgMs: 2, renderAvgMs: 8, activeMeshesAvgMs: 2.4 })
+  expect(snap.governor).toEqual({ quality: 0, sharp: 1.4, downgrades: 1, lastReason: 'sharp:1' })
+  d.reset()
+  const after = d.snapshot()
+  expect(after.frameGaps.count).toBe(0)
+  expect(after.timing.stepAvgMs).toBe(0)
+})
+
 it('counts live Babylon resources and releases them after dispose', async () => {
   const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine')
   const { Scene } = await import('@babylonjs/core/scene')
