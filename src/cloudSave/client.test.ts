@@ -36,5 +36,6 @@ describe('arcade save selection', () => {
     expect(compare('park', base.values, base, remote)).toBe('download')
     expect(compare('park', {}, undefined, remote)).toBe('download')
     expect(compare('park', { xu: '170' }, base, remote)).toBe('conflict')
+    expect(compare('park', base.values, base, { ...base, revision: 1 })).toBe('unavailable')
   })
 })

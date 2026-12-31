@@ -1,0 +1,191 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.5249999761581421,
+      -0.3050000071525574,
+      -1.0169999599456787
+    ],
+    "max": [
+      9.260000228881836,
+      0.7210000157356262,
+      1.8880000114440918
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 9442,
+  "materials": [
+    {
+      "name": "piece #ffc52b",
+      "color": [
+        1,
+        0.773,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "piece #ffe98f",
+      "color": [
+        1,
+        0.914,
+        0.561
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "piece #e0405a",
+      "color": [
+        0.878,
+        0.251,
+        0.353
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "piece #d98e1c",
+      "color": [
+        0.851,
+        0.557,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #ffc52b",
+      "color": [
+        1,
+        0.773,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #ffe98f",
+      "color": [
+        1,
+        0.914,
+        0.561
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #3fa7c4",
+      "color": [
+        0.247,
+        0.655,
+        0.769
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #d98e1c",
+      "color": [
+        0.851,
+        0.557,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #e0405a",
+      "color": [
+        0.878,
+        0.251,
+        0.353
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #ff9aa6",
+      "color": [
+        1,
+        0.604,
+        0.651
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "lock #8f6b35",
+      "color": [
+        0.561,
+        0.42,
+        0.208
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "lock #b58b45",
+      "color": [
+        0.71,
+        0.545,
+        0.271
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "lock #e0b865",
+      "color": [
+        0.878,
+        0.722,
+        0.396
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "lock #241d1a",
+      "color": [
+        0.141,
+        0.114,
+        0.102
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "shackle #aeb3bd",
+      "color": [
+        0.682,
+        0.702,
+        0.741
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

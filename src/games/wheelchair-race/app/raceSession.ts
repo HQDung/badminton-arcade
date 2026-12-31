@@ -6,7 +6,7 @@ import {
   raceRecorded,
   serializeBestTime,
   type GrandPrixBest,
-} from '../track/grandPrix'
+} from '../track/grandPrix.ts'
 import {
   GP_BESTS_KEY,
   GP_DAILY_KEY,
@@ -47,7 +47,7 @@ import {
   type RacePrefs,
   type RaceProgress,
   type SectorSplitComparison,
-} from '../modes/raceModes'
+} from '../modes/raceModes.ts'
 
 export const RACE_HINT_KEY = 'badminton-arcade.raceHint'
 
@@ -66,6 +66,7 @@ export type RaceFinishPayload = {
   place: number
   seconds: number
   aborted?: boolean
+  playerParticipated?: boolean
   coins?: number
   xuCount?: number
   pinkCarves?: number
@@ -189,6 +190,11 @@ export type RaceSettlement = {
  * Keeps persistence writes and React/wallet side-effects in the caller while
  * guaranteeing the exact `gp-*` formats and reward rules stay inside the feature.
  */
+/** Older results without the participation field retain their existing behaviour. */
+export function raceRewardsEligible(mode: RaceMode, participated: boolean | undefined): boolean {
+  return mode !== 'quick' || participated !== false
+}
+
 export function settleRaceOutcome(params: {
   result: RaceFinishPayload
   activeMode: RaceMode
@@ -202,9 +208,10 @@ export function settleRaceOutcome(params: {
   configKey?: string
 }): RaceSettlement {
   const { result, activeMode, activeCup, paceClass, progress, ghost, today, currentDailyState, currentBest, configKey } = params
-  const prize = racePlacementPayout(result)
+  const eligible = raceRewardsEligible(activeMode, result.playerParticipated)
+  const prize = eligible ? racePlacementPayout(result) : 0
 
-  if (!raceRecorded(result)) {
+  if (!eligible || !raceRecorded(result)) {
     return {
       recorded: false,
       prize,

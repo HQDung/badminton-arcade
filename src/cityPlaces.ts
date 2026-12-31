@@ -4,16 +4,18 @@
 // safari, far bigger than the city, lies beyond the city's own part of the sheet
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
 import { circusTent } from './circusLayout'
+import { flightRing } from './flightLayout'
+import { boxingRing } from './boxingLayout'
 import { farGate, gateArrival } from './gateLayout'
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
 import { wharfMouth } from './wharfLayout'
 import { concertBridge, concertStageAnchor } from './games/tuan-tour/layout'
 import { casiloCentre } from './casiloLayout'
 import { sheetWindow, type SheetView } from './sheetWindow'
-import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, shipMooring, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish' | 'gate'
-  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'casilo'>
+  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour' | 'rap-xiec' | 'flappy-bird' | 'casilo' | 'boxing'>
 
 export type Place = {
   id: PlaceId
@@ -80,7 +82,7 @@ export const places: readonly Place[] = [
   place('garden', -156, 63, [748, 104]),
   place('khu-dan-cu', -122, 42, [624, north], ['co-lan', 'chu-bay']),
   place('bus', -41.5, 39, [326, north]),
-  place('ship', 32.6, 31, [50, street]),
+  place('ship', shipEntry.x, shipEntry.z, markAt(shipEntry)),
   place('fish', fishingSpot.x, fishingSpot.z, markAt(fishingSpot)),
   // The old gate, at the end of the next bridge along.
   place('gate', farGate.x, farGate.z, markAt(farGate)),
@@ -95,15 +97,19 @@ export const places: readonly Place[] = [
   // The concert stage on Lot 14, named Tuấn Tour on both maps.
   place('tuan-tour', concertStageAnchor.x, concertStageAnchor.z, markAt(concertStageAnchor)),
   place('rap-xiec', circusTent.x, circusTent.z, [498, 108]),
+  // Behind the pho shop.
+  place('flappy-bird', flightRing.x, flightRing.z, [326, 404]),
   // Casilô on its approved mainland parcel opposite the cemetery.
   place('casilo', casiloCentre.x, casiloCentre.z, [624, south]),
+  // Jawbreaker Ring ("Đấm vào mồm") on column C, row N2.
+  place('boxing', boxingRing.x, boxingRing.z, [624, 108]),
 ]
 
 // Every place says whether there is a game to play there. The games are listed
 // on the Menu's Play tab in this order, so a new place cannot be left out of it.
 export const placeKind = {
-  court: 'game', race: 'game', 'rap-xiec': 'game', gate: 'game', safari: 'game', 'nghia-trang': 'game', casilo: 'game', fish: 'game', 'tuan-tour': 'game',
-  ship: 'walk', garden: 'walk', park: 'walk', 'khu-dan-cu': 'walk', bus: 'walk', nursing: 'walk', pho: 'walk', grocery: 'walk', square: 'walk',
+  court: 'game', race: 'game', boxing: 'game', 'rap-xiec': 'game', 'flappy-bird': 'game', gate: 'game', safari: 'game', 'nghia-trang': 'game', casilo: 'game', fish: 'game', 'tuan-tour': 'game', pho: 'game',
+  ship: 'walk', garden: 'walk', park: 'walk', 'khu-dan-cu': 'walk', bus: 'walk', nursing: 'walk', grocery: 'walk', square: 'walk',
 } as const satisfies Record<PlaceId, 'game' | 'walk'>
 export type GamePlaceId = { [Id in PlaceId]: (typeof placeKind)[Id] extends 'game' ? Id : never }[PlaceId]
 export const gamePlaces = (Object.keys(placeKind) as PlaceId[]).filter((id): id is GamePlaceId => placeKind[id] === 'game')
@@ -138,11 +144,17 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['rap-xiec', 151], ['casilo', street]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['rap-xiec', 151], ['flappy-bird', 356], ['boxing', 151], ['casilo', street]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
+const shoreWays: Line[] = (['ship', 'fish'] as const).flatMap((id) => {
+  const { mark } = places.find((place) => place.id === id)!
+  const y = mark.y + 13
+  return [[mark.x, y, 105, y], [105, y, 105, street]]
+})
 const streets: readonly Line[] = [
+  ...shoreWays,
   [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
   [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 134, 170, street],
   // The bridge to the cemetery, and the way round to the wharf.
@@ -214,6 +226,7 @@ function turnOff({ id, mark }: Place, point: Point): Point {
   if (id === 'gate') return { x: farGate.x, z: -7.1 }
   if (id === 'tuan-tour') return { x: 0, z: concertBridge.z0 }
   if (id === 'fish') return wharfMouth
+  if (id === 'ship') return { x: 17.5, z: shipMooring.z }
   const lane = lanes.find(([x, y]) => x === mark.x && y === mark.y + 13)
   const y = lane ? lane[3] : street
   const line = streets.find(([, y0, , y1]) => y0 === y && y1 === y)!

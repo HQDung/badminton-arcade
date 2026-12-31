@@ -10,8 +10,8 @@ import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { ActionIcon } from './actionIcons'
-import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, owedForOldCars, passStorageKey, readMet, readPass, rideBars, rideTraits, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId, type RideTrait } from './safariKinds'
-import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen , groundY } from './safariLand'
+import { albumIds, animalKinds, cars, emptyBag, emptyPass, goodIds, goods, hasTicket, orderCost, metStorageKey, owedForOldCars, passStorageKey, readMet, readPass, rideBars, rideCost, rideTraits, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId, type RideTrait } from './safariKinds'
+import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, wentOut, safariLand, setSafariOpen , groundY } from './safariLand'
 import { type Animal, answerOffer, endTrip, giveRide, headHome, honk, nearCar, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
 import { animalPictures } from './safariPictures'
@@ -115,7 +115,7 @@ export function safariActs(safari: Safari): Act[] {
   } else {
     if (nearCar(safari)) acts.push('getIn')
     if (bag.air) acts.push('horn')
-    if (bag.shoes) acts.push('shoes')
+    if (safari.shoes) acts.push('shoes')
   }
   for (const id of ['fruit', 'fish', 'zebra'] as const) if (bag[id]) acts.push(id)
   acts.push('map')
@@ -140,7 +140,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, openDeskRequest = 0, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -156,6 +156,8 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   /** Who has been befriended, and where a new heart is kept. */
   friends: FriendsSave
   onFriend: (change: (save: FriendsSave) => FriendsSave) => void
+  /** Incremented by the Play menu when choosing Safari while already standing at the desk. */
+  openDeskRequest?: number
   text: Copy
 }) {
   const copy = text.city.safari
@@ -199,7 +201,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const dress = (safari: Safari, paid: boolean) => {
     dressed.current = safari
     safari.sound = (name) => controller.current?.safariSound?.(name)
-    Object.assign(safari.bag, passNow.current.bag)
+    if (paid) Object.assign(safari.bag, passNow.current.bag)
     for (const id of metNow.current) safari.met.add(id)
     if (paid) giveRide(safari, passNow.current.ride)
     if (boards.current && safari.own) stepIn(safari, safari.own)
@@ -211,6 +213,8 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     const look = () => {
       const game = controller.current
       const safari = game?.safari?.()
+      // Back in the city after a reload, before the island is there: that visit is over.
+      if (game && !safari && passNow.current.inside) keep(emptyPass())
       const paid = hasTicket(passNow.current, localDay())
       // A ticket that runs out at midnight never locks anyone in.
       if (paid || !safari || safari.visitor.x > safariBoomX) setSafariOpen(paid)
@@ -225,32 +229,41 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       }
       if (goodIds.some((id) => safari.bag[id] !== passNow.current.bag[id])) keep({ ...passNow.current, bag: { ...safari.bag } })
       const { visitor } = safari
-      if (visitor.x < safariGateX) roamed.current.add(roadPart(visitor.x, visitor.z))
-      const home = active && backAtGate(visitor.x, visitor.z) && tripDone(roamed.current)
-      headHome(safari, home && visitor.car !== null)
-      if (home && (!visitor.car || offBridge(visitor.x))) {
-        // The trip is over: ticket and goods are used up, the cars are kept. The visitor is put at the
-        // desk, which opens by itself and offers the next.
+      if (visitor.x < safariGateX) {
+        roamed.current.add(roadPart(visitor.x, visitor.z))
+        if (!passNow.current.inside) keep({ ...passNow.current, inside: true })
+      }
+      // Ticket, shoes, cars and goods are all used up.
+      const finish = () => {
         roamed.current.clear()
         last.current = null
-        keep(afterTrip(passNow.current))
+        keep(emptyPass())
         Object.assign(safari.bag, emptyBag())
         endTrip(safari)
         setSafariOpen(false)
+      }
+      const out = passNow.current.inside && wentOut(visitor.x, visitor.car !== null)
+      // On foot they just walk on, wherever they were going.
+      if (out && !visitor.car) finish()
+      const home = active && backAtGate(visitor.x, visitor.z) && tripDone(roamed.current)
+      headHome(safari, home && visitor.car !== null)
+      if (visitor.car ? out || (home && offBridge(visitor.x)) : home) {
+        // The trip is over. The visitor is put at the desk, which opens by itself and offers the next.
+        finish()
         game?.clearLobbyKeys()
         game?.setLobbyMove(0, 0)
         game?.leaveSafari?.()
         return
       }
       if (active) stepOffer(safari)
-      const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
+      const there = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       if (visitor.car) last.current = visitor.car
       // The plants to befriend: a seed is picked on foot, and food thrown by the mother calls a helper.
       const all = mothers(safariLand()), { friends: known } = held.current
       setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => canBefriend(known, `plant:${id}`)) : null)
       setBeast(active && !visitor.car ? nearAnimal(known, safari.animals, visitor) : null)
       const next = {
-        acts: active && out ? safariActs(safari).join() : '',
+        acts: active && there ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
         hunted: active && visitor.hunted,
         worn: safari.worn,
@@ -268,10 +281,13 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   }, [controller, active, atDesk])
   // Never again while they stay there: it would come back each time it is closed.
   const asked = useRef(false)
+  const lastDeskRequest = useRef(0)
   useEffect(() => {
     if (!atDesk) asked.current = false
     if (!atDesk || !active) { setDeskOpen(false); return }
-    if (!deskAsks(atDesk, active, asked.current)) return
+    const requested = openDeskRequest > lastDeskRequest.current
+    if (requested) lastDeskRequest.current = openDeskRequest
+    if (!requested && !deskAsks(atDesk, active, asked.current)) return
     asked.current = true
     const game = controller.current
     const safari = game?.safari?.()
@@ -283,7 +299,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     game?.clearLobbyKeys()
     game?.setLobbyMove(0, 0)
     setDeskOpen(true)
-  }, [atDesk, active, controller])
+  }, [atDesk, active, controller, openDeskRequest])
   // The one just met shows for a moment.
   useEffect(() => {
     if (!found) return
@@ -498,16 +514,15 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
   text: Copy
 }) {
   const copy = text.city.safari
-  const [ride, setRide] = useState<RideId>(pass.ride)
+  // Someone with today's ticket keeps their ride, swaps it for one they own, or pays for more.
+  const inside = hasTicket(pass, localDay())
+  const [ride, setRide] = useState<RideId>(inside ? pass.ride : 'foot')
   const [packs, setPacks] = useState<Bag>(emptyBag)
   const cost = orderCost({ ride, packs }, pass, localDay())
   const enough = canAfford(wallet, cost)
-  // Someone with today's ticket keeps their ride, swaps it for one they own, or pays for more.
-  const inside = hasTicket(pass, localDay())
   const rides = inside ? [pass.ride, ...rideIds.filter((id) => id !== pass.ride)] : rideIds
   const enter = !inside ? copy.enter(cost) : cost ? copy.pay(cost) : ride === pass.ride ? copy.keepOn : copy.swap(copy.ride[ride].name)
-  const most = (id: GoodId) => id === 'shoes' && pass.bag.shoes ? 0 : goods[id].max
-  const change = (id: GoodId, by: number) => setPacks((now) => ({ ...now, [id]: Math.max(0, Math.min(most(id), now[id] + by)) }))
+  const change = (id: GoodId, by: number) => setPacks((now) => ({ ...now, [id]: Math.max(0, Math.min(goods[id].max, now[id] + by)) }))
   const bar = (label: string, picture: ReactNode, full: number) => (
     <span className="safari-bar" role="img" aria-label={`${label} ${full}/5`}>{picture}{[1, 2, 3, 4, 5].map((i) => <i key={i} data-on={i <= full} />)}</span>
   )
@@ -526,7 +541,7 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
             <input type="radio" name="safari-ride" checked={ride === id} onChange={() => setRide(id)} />
             <img src={shopPictures[id]} alt="" width="144" height="90" />
             <b>{copy.ride[id].name}</b>
-            <em>{inside && id === pass.ride ? <><CheckIcon /> {copy.using}</> : id === 'foot' ? copy.free : pass.cars.includes(id) ? copy.owned : <><CoinIcon /> {cars[id].cost}</>}</em>
+            <em>{inside && id === pass.ride ? <><CheckIcon /> {copy.using}</> : id === 'foot' ? copy.free : pass.paid.includes(id) && inside ? copy.owned : <><CoinIcon /> {rideCost(id)}</>}</em>
             {bar(copy.speed, speedArt, rideBars[id][0])}
             {bar(copy.safety, shieldArt, rideBars[id][1])}
             <span className="safari-traits" role="img" aria-label={copy.ride[id].note} title={copy.ride[id].note}>{rideTraits[id].map((trait) => <i key={trait} data-trait={trait}>{traitArt[trait]}</i>)}</span>
@@ -539,11 +554,11 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
           <article key={id}>
             <img src={shopPictures[id]} alt="" width="72" height="45" />
             <div><b>{copy.good[id].name}</b><small>{copy.good[id].note}</small></div>
-            <em>{id === 'shoes' && pass.bag.shoes ? copy.owned : <><CoinIcon /> {goods[id].cost}</>}</em>
+            <em><CoinIcon /> {goods[id].cost}</em>
             <span className="safari-count">
               <button type="button" aria-label={copy.less(copy.good[id].name)} disabled={packs[id] === 0} onClick={() => change(id, -1)}>−</button>
               <output>{packs[id]}</output>
-              <button type="button" aria-label={copy.more(copy.good[id].name)} disabled={packs[id] >= most(id)} onClick={() => change(id, 1)}>+</button>
+              <button type="button" aria-label={copy.more(copy.good[id].name)} disabled={packs[id] >= goods[id].max} onClick={() => change(id, 1)}>+</button>
             </span>
           </article>
         ))}

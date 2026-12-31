@@ -115,6 +115,14 @@ describe('Carve drift, edge rules, steady hands, and track features (K1)', () =>
     expect(c.active).toBe(false)
   })
 
+  it('engages drift with moderate analog steer (0.6) and reaches tier 1 quickly', () => {
+    const c = createCarveState()
+    stepCarve(c, { steer: 0.6, speed: 9, dt: 0.24, onEdge: false, hitRock: false })
+    expect(c.active).toBe(true)
+    stepCarve(c, { steer: 0.6, speed: 9, dt: 0.36, onEdge: false, hitRock: false })
+    expect(c.level).toBe(1)
+  })
+
   it('cancels carve charge on edge touch, rock hit, slow speed, or steadyHands', () => {
     for (const bad of [
       { onEdge: true, hitRock: false, speed: 9, steadyHands: false },

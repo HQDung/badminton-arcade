@@ -1,3 +1,4 @@
+import { fishingSpot, wharfBridge, wharfEntry, wharfMouth } from './wharfLayout'
 import { otherX } from './otherSide'
 import { describe, expect, it } from 'vitest'
 import {
@@ -13,6 +14,7 @@ import {
   projectCityPoint,
   projectCityRect,
   projectGrandPrixTrack,
+  projectNextRaceTurn,
   projectRadarEdgeMarker,
   projectRadarPoint,
   projectRacerProgress,
@@ -92,9 +94,9 @@ describe('gtaMap projection', () => {
     }
   })
 
-  it('keeps all 23 city stops strictly inside the full map frame', () => {
+  it('keeps all 25 city stops strictly inside the full map frame', () => {
     const entries = Object.entries(cityStops)
-    expect(entries).toHaveLength(23)
+    expect(entries).toHaveLength(25)
     for (const [id, stop] of entries) {
       const p = projectCityPoint(stop, 300, 186)
       expect(p.x, `${id}.x`).toBeGreaterThan(0)
@@ -196,6 +198,14 @@ describe('grand prix track radar projection', () => {
 })
 
 describe('districtForState', () => {
+  it('switches from the plaza to the fishing pier at the bridge and keeps the label through the fishing spot', () => {
+    const districtAt = (pos: Point) => districtForState({ stop: null, inHall: false, onDeck: false, pos })
+    expect(districtAt(wharfMouth)).toBe('plaza')
+    expect(districtAt({ x: wharfBridge.x0, z: wharfMouth.z })).toBe('pier')
+    expect(districtAt(wharfEntry)).toBe('pier')
+    expect(districtAt(fishingSpot)).toBe('pier')
+  })
+
   it('names nothing on the other side of the old gate', () => {
     expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: otherX, z: -5 } })).toBeNull()
   })
@@ -443,4 +453,53 @@ it('searches for the way to a city stop only once during a whole drive on the sa
   const before = gpsRouteStats.solves
   for (let x = -260; x > -760; x -= 5) expect(resolveCityGpsRoute({ x, z: 60 }, cityStops.bus).length).toBeGreaterThan(1)
   expect(gpsRouteStats.solves - before).toBe(1)
+})
+
+describe('projectNextRaceTurn', () => {
+  it('points into an upcoming left or right turn from a long straight instead of pointing straight ahead', () => {
+    const rightTurnLoop = [
+      { x: -50, y: 0, z: -60 },
+      { x: -50, y: 0, z: 60 },
+      { x: 50, y: 0, z: 60 },
+      { x: 50, y: 0, z: -60 },
+    ]
+    const leftTurnLoop = [
+      { x: 50, y: 0, z: -60 },
+      { x: 50, y: 0, z: 60 },
+      { x: -50, y: 0, z: 60 },
+      { x: -50, y: 0, z: -60 },
+    ]
+    // Player is early on the north-bound straight (0°), well before the turn.
+    const rightAhead = projectNextRaceTurn(0.05, 64, 64, 1, rightTurnLoop)
+    expect(rightAhead).not.toBeNull()
+    expect(rightAhead!.angleDeg).toBeGreaterThan(180)
+    expect(rightAhead!.angleDeg).toBeLessThan(330)
+
+    const leftAhead = projectNextRaceTurn(0.05, 64, 64, 1, leftTurnLoop)
+    expect(leftAhead).not.toBeNull()
+    expect(leftAhead!.angleDeg).toBeGreaterThan(30)
+    expect(leftAhead!.angleDeg).toBeLessThan(180)
+  })
+
+  it('stays continuous across lap boundaries and hides turns after the final finish', () => {
+    const beforeLap = projectNextRaceTurn(0.495, 64, 64, 2)
+    const afterLap = projectNextRaceTurn(0.505, 64, 64, 2)
+    expect(beforeLap).not.toBeNull()
+    expect(afterLap).not.toBeNull()
+    expect(Math.hypot(afterLap!.x - beforeLap!.x, afterLap!.y - beforeLap!.y)).toBeLessThan(6)
+
+    // Approaching and past the final finish line: no turn after the finish.
+    expect(projectNextRaceTurn(0.995, 64, 64, 2)).toBeNull()
+    expect(projectNextRaceTurn(1.0, 64, 64, 2)).toBeNull()
+  })
+
+  it('advances smoothly past a turn onto the next curve', () => {
+    const beforeCorner = projectNextRaceTurn(0.01, 64, 64, 1)
+    const afterCorner = projectNextRaceTurn(0.14, 64, 64, 1)
+    expect(beforeCorner).not.toBeNull()
+    expect(afterCorner).not.toBeNull()
+    expect(Math.hypot(afterCorner!.x - beforeCorner!.x, afterCorner!.y - beforeCorner!.y)).toBeGreaterThan(2)
+    const player = projectRacerProgress(0.01, 64, 64, 1)
+    expect(Math.hypot(beforeCorner!.x - player.x, beforeCorner!.y - player.y)).toBeGreaterThan(1)
+  })
 })

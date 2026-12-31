@@ -6,8 +6,8 @@ export type Told = 'good' | 'near' | 'miss' | 'bulb' | 'won'
  *  -1 or 1 along `x` or `y`, or the space bar, 0. `cancel` is a touch the phone took away, which is not letting go. */
 export type Input = { kind: 'down' | 'up' | 'move' | 'key' | 'cancel'; x: number; y?: number }
 export type Act = {
-  /** `ease` widens every margin; `bulbs` are lit already, so the act goes on from there. */
-  begin(part: Part, ease: number, bulbs: number): void
+  /** `ease` widens every margin; `bulbs` are lit already, so the act goes on from there. Each level is a way of its own to play. */
+  begin(part: Part, ease: number, bulbs: number, level?: Level): void
   input(i: Input): void
   step(seconds: number, tell: (told: Told) => void): void
 }
@@ -31,14 +31,9 @@ export type Show<A extends Act = Act> = {
 export const allBulbs = 10, breathFrom = 9, rushFrom = 3
 export const fallTime = 2.4, longestStep = 0.05
 const helpAfter = 3, helped = 1.3
-/** How fast an act's own clock runs on each level, and how wide its margins are. */
-export const pace = { 1: 1, 2: 1.15, 3: 1.3 } as const, margin = { 1: 1, 2: 0.9, 3: 0.8 } as const
-
-/** Only the first level is learnt: the others start in the rush, with what an act asks of one who knows it. */
+/** Every level is learnt from its gentle start, for each has a way of its own; none is only a faster one. */
 function begin(s: Show): void {
-  const ease = margin[s.level] * (s.fallsHere >= helpAfter ? helped : 1)
-  if (s.level > 1 && s.part === 'learn') s.act.begin('rush', ease, rushFrom)
-  else s.act.begin(s.part, ease, s.bulbs)
+  s.act.begin(s.part, s.fallsHere >= helpAfter ? helped : 1, s.bulbs, s.level)
 }
 
 export function createShow<A extends Act>(act: A, level: Level = 1): Show<A> {
@@ -69,7 +64,7 @@ export function stepShow(s: Show, seconds: number): void {
   }
   // The next part begins once the act has finished its step.
   let turned = false
-  s.act.step(dt * pace[s.level], (told) => {
+  s.act.step(dt, (told) => {
     if (s.phase !== 'play') return
     if (told === 'miss') {
       s.falls++

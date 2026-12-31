@@ -1,3 +1,5 @@
+import { copyFor } from "../../../i18n"
+
 import { describe, expect, it } from 'vitest'
 import { hitWindow, isPerfect, judge, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Side } from './game'
@@ -693,8 +695,8 @@ describe('Quick Play', () => {
     const normal = trace()
     const quick = trace(0)
     expect(quick.slice(0, 3)).toEqual(normal.slice(0, 3))
-    expect(quick.slice(3, 10).map(feed => feed.window)).toEqual([154, 154, 154, 139, 139, 139, 124])
-    expect(quick.slice(3).every(feed => feed.window < hitWindow)).toBe(true)
+    expect(quick.slice(3, 10).map(feed => feed.window)).toEqual([170, 170, 170, 155, 155, 155, 140])
+    expect(quick.slice(3).every(feed => feed.window <= hitWindow)).toBe(true)
     expect(quick.slice(3, 7).map(feed => feed.reply)).not.toEqual(quick.slice(7, 11).map(feed => feed.reply))
     expect(new Set(quick.slice(3).map(feed => feed.reply))).toEqual(new Set(['drive', 'lift', 'cross', 'short']))
     expect(new Set(quick.slice(3).map(feed => feed.receive))).toEqual(new Set([-1, 0, 1]))
@@ -715,8 +717,8 @@ describe('Quick Play', () => {
       const range = runs.flatMap(feeds => feeds.slice(first - 1, last))
       return range.reduce((sum, feed) => sum + feed.duration, 0) / range.length
     }
-    expect(average(7, 10)).toBeLessThanOrEqual(1120)
-    expect(average(13, 24)).toBeLessThanOrEqual(950)
+    expect(average(7, 10)).toBeLessThanOrEqual(1300)
+    expect(average(13, 24)).toBeLessThanOrEqual(1100)
   })
 
   it('punishes repeated covered returns, rewards open corners and gives a recovery lob after Fire Smash', () => {
@@ -737,6 +739,27 @@ describe('Quick Play', () => {
     expect(open.feed.contact - open.feed.start).toBeGreaterThan(covered.feed.contact - covered.feed.start)
     expect(fire.reply).toBe('lift')
     expect(fire.feed.contact - fire.feed.start).toBeGreaterThan(open.feed.contact - open.feed.start)
+  })
+
+  it('makes an open Good useful, with an even longer recovery after an open Perfect', () => {
+    const next = (side: 'open' | 'covered', offset: number) => {
+      const match = makeRallyMatch('kiki', { instant: true, quickPlaySeed: 3 })
+      for (let n = 1; n <= 3; n++) hit(match, side === 'open' ? other(match.state.cover) : match.state.cover, offset)
+      return match.state.feed.contact - match.state.feed.start
+    }
+    expect(next('open', 65)).toBeGreaterThan(next('covered', 65))
+    expect(next('open', 0)).toBeGreaterThan(next('open', 65))
+  })
+
+  it('allows crossing from either edge after a miss during the pause', () => {
+    const match = makeRallyMatch('kiki', { instant: true, quickPlaySeed: 2 })
+    for (let n = 1; n <= 3; n++) hit(match, other(match.state.cover))
+    const feed = match.state.feed
+    const drop = match.advance(releaseAt(feed) + 1, 0)
+    if (drop.phase !== 'drop') throw new Error('Expected miss')
+    const next = match.advance(drop.until, 0)
+    const farthest = Math.max(Math.abs(receiveX(next.receive) - receiveSpacing), Math.abs(receiveX(next.receive) + receiveSpacing))
+    expect(next.feed.contact - next.feed.start - timingWindowFor(next.feed) - farthest / 0.0066).toBeGreaterThanOrEqual(250)
   })
 
   it('keeps the difficulty tier after a miss and advances only past the saved Quick Play best', () => {
@@ -786,5 +809,16 @@ it.each(['kiki', 'bruno'] as const)('lands missed %s feeds without reversing, an
     if (returned.phase !== 'return') throw new Error('Expected a successful return')
     expect(rallyShuttle(returned, at)).toEqual(rallyShuttle(incoming, at))
     match.advance(returned.until, receiveX(incoming.receive))
+  }
+})
+
+it('uses the active mode target for the same chain goal in HUD and results', () => {
+  const progress = { openCornerCount: 2, fireSmashCount: 0, bestStreak: 4 }
+  for (const locale of ['en', 'vi'] as const) {
+    const text = copyFor[locale]
+    const quick = runGoals(progress, text, { progress: 4, target: 7, done: false })
+    const challenge = runGoals(progress, text, { progress: 5, target: 5, done: true })
+    expect(quick.find(goal => goal.id === 'chain')).toMatchObject({ progress: 4, target: 7, done: false, label: text.rally.chainGoal(7) })
+    expect(challenge.find(goal => goal.id === 'chain')).toMatchObject({ progress: 5, target: 5, done: true, label: text.rally.chainGoal(5) })
   }
 })

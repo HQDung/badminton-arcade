@@ -253,7 +253,7 @@ function glyphPieces(glyph: readonly string[], z: number, grow: number, thick: n
 }
 
 // Square and in one piece, with every detail of the first voxel racers (docs/LOOK.md, People).
-export function racerTorsoPieces(look: RacerLook): Piece[] {
+export function racerTorsoPieces(look: RacerLook, racingKit = false): Piece[] {
   const rows: Row[] = [[0.01, 0.36, 0.22, 0, 0.03], [0.2, 0.385, 0.232, 0, 0.03], [0.35, 0.4, 0.232, 0, 0.03], [0.418, 0.27, 0.19, 0, 0.03]]
   return [
     solid(look.jersey, cut, rows, 0.026, [0.012, 0.012]),
@@ -262,11 +262,74 @@ export function racerTorsoPieces(look: RacerLook): Piece[] {
     solid(shade(look.skin, 0.84), cut, [[0.38, 0.13, 0.125, 0, 0.035], [0.48, 0.13, 0.125, 0, 0.04]], 0.02, [0, 0]),
     solid(look.trim, cut, [[0.392, 0.215, 0.19, 0, 0.03], [0.44, 0.185, 0.17, 0, 0.033]], 0.024, [0.008, 0.01]),
     ...both((side) => [block(look.trim, cut, [side * 0.193, 0.3, 0.05], [0.028, 0.16, 0.15], 0.01)]),
-    // The number plate on the back, above the low backrest.
-    block(look.trim, cut, [0, 0.24, -0.09], [0.284, 0.254, 0.02], 0.008),
-    block('#fbfaf4', cut, [0, 0.24, -0.097], [0.258, 0.228, 0.022], 0.008),
-    ...glyphPieces(DIGITS[look.number], -0.11, 0, 0.012, look.ink),
+    ...(racingKit ? raceJerseyMark(look.number) : [
+      block(look.trim, cut, [0, 0.24, -0.09], [0.284, 0.254, 0.02], 0.008),
+      block('#fbfaf4', cut, [0, 0.24, -0.097], [0.258, 0.228, 0.022], 0.008),
+      ...glyphPieces(DIGITS[look.number], -0.11, 0, 0.012, look.ink),
+    ]),
   ]
+}
+
+function raceJerseyMark(number: RacerLook['number']): Piece[] {
+  const mark = (x: number, y: number, width: number, height: number, roll = 0, color = '#e2e7ea') =>
+    block(color, cut, [x, y, -0.087], [width, height, 0.012], 0.005, [0, 0, roll])
+  switch (number) {
+    case '1': return both(side => [mark(side * 0.065, 0.31, 0.15, 0.05, side * 0.52)])
+    case '2': return [mark(0, 0.31, 0.29, 0.058)]
+    case '3': return both(side => [mark(side * 0.13, 0.32, 0.064, 0.085)])
+    case '4': return [mark(0, 0.31, 0.32, 0.11, 0, '#29313b')]
+    case '5': return [mark(0, 0.23, 0.32, 0.074, 0.57)]
+    case '6': return [mark(0, 0.22, 0.092, 0.29)]
+  }
+}
+
+const helmetCrowns = [
+  [0.87, 0.375, 0.34, 0.032], [0.84, 0.40, 0.35, 0.025],
+  [0.94, 0.36, 0.33, 0.025], [0.92, 0.43, 0.37, 0.027],
+  [0.87, 0.36, 0.44, -0.052], [0.84, 0.41, 0.38, 0.005],
+] as const
+
+function helmetPieces(look: RacerLook, accent: string): Piece[] {
+  const [top, width, depth, rear] = helmetCrowns[Number(look.number) - 1]
+  const rows: Row[] = [
+    [0.695, width * 0.90, depth * 0.91, 0, 0.035],
+    [0.754, width, depth, 0, rear + 0.018],
+    [top, look.number === '4' ? 0.065 : width * 0.7, depth * 0.68, 0, rear + 0.02],
+  ]
+  const bandZ = rear + 0.018 - depth / 2
+  const mark = (x: number, width: number, height: number, angle = 0) =>
+    block(accent, cut, [x, 0.754, bandZ], [width, height, 0.022], 0.008, [0, 0, angle])
+  const markings = [
+    [mark(0, 0.062, 0.096)],
+    [mark(-0.085, 0.145, 0.076)],
+    [mark(-0.08, 0.052, 0.092), mark(0.08, 0.052, 0.092)],
+    [],
+    [mark(0, 0.22, 0.058, 0.58)],
+    [mark(0, 0.26, 0.046)],
+  ]
+  return [
+    solid(look.jersey, cut, rows, 0.04, [0.01, 0.036]),
+    ...markings[Number(look.number) - 1],
+  ]
+}
+
+const tireMarks = [[0.40], [0.72, 0.72], [0.33, 0.33], [Math.PI], [0.26, 0.26], [0.22, 0.22, 0.22]]
+
+export function buildRacerTireMarks(scene: Scene, look: RacerLook, material: StandardMaterial): Mesh {
+  const arcs = tireMarks[Number(look.number) - 1]
+  const pieces: Piece[] = []
+  for (let i = 0; i < arcs.length; i++) {
+    const length = arcs[i]
+    const center = i * Math.PI * 2 / arcs.length
+    const steps = Math.ceil(length / 0.19)
+    const rows: [number, number, number, number, number][] = []
+    for (let step = 0; step <= steps; step++) {
+      const a = center + length * (step / steps - 0.5)
+      rows.push([0.028, Math.cos(a) * 0.313, Math.sin(a) * 0.313, 0.006, 0.013])
+    }
+    pieces.push(tuft(shade(look.jersey, 0.75), cut, rows))
+  }
+  return buildBakedMesh(scene, `racer tire paint ${look.number}`, pieces, material)
 }
 
 export function racerHeadPieces(look: RacerLook): Piece[] {
@@ -325,7 +388,14 @@ export function racerHeadPieces(look: RacerLook): Piece[] {
   return pieces
 }
 
-export function racerLegPieces(look: RacerLook): Piece[] {
+export function racerLegPieces(look: RacerLook, kneeling = false): Piece[] {
+  if (kneeling) return both(side => {
+    const x = side * 0.10
+    return [
+      tuft(look.pantsColor, cut, [[x, 0.51, -0.04, 0.14, 0.13], [x, 0.49, 0.18, 0.136, 0.125], [x, 0.425, 0.32, 0.12, 0.12], [x, 0.413, 0.21, 0.105, 0.092], [x, 0.411, 0.05, 0.09, 0.08]]),
+      block(look.shoeColor, cut, [x, 0.415, -0.015], [0.101, 0.084, 0.14], 0.018),
+    ]
+  })
   return both((side) => {
     const x = side * 0.105, shoe = (hex: string, low: number, high: number, grow: number) => solid(hex, cut, [[low, 0.122 + grow, 0.212 + grow, x, 0.36], [high, 0.118 + grow, 0.196 + grow, x, 0.352]], 0.02, [0.005, grow ? 0.004 : 0.016])
     return [
@@ -345,10 +415,10 @@ export const racerArm = {
     tuft(shade(jersey, 0.82), cut, [[0, -0.2, 0, 0.127, 0.133], [0, -0.232, 0, 0.127, 0.133]]),
   ],
   forearm: (skin: string): Piece[] => [tuft(skin, cut, [[0, 0.03, 0, 0.092, 0.096], [0, -0.06, 0, 0.09, 0.094], [0, -0.195, 0, 0.08, 0.084]])],
-  glove: (side: number): Piece[] => [
+  glove: (side: number, palm = '#253447'): Piece[] => [
     tuft('#1b2735', cut, [[0, -0.16, 0, 0.096, 0.1], [0, -0.186, 0, 0.096, 0.1]]),
-    tuft('#253447', cut, [[0, -0.18, 0, 0.088, 0.094], [0, -0.21, 0.002, 0.1, 0.104], [0, -0.28, 0.01, 0.092, 0.09]]),
-    block('#253447', cut, [-side * 0.05, -0.225, 0.03], [0.032, 0.056, 0.036], 0.008, [-0.4, 0, 0]),
+    tuft(palm, cut, [[0, -0.18, 0, 0.088, 0.094], [0, -0.21, 0.002, 0.1, 0.104], [0, -0.28, 0.01, 0.092, 0.09]]),
+    block(palm, cut, [-side * 0.05, -0.225, 0.03], [0.032, 0.056, 0.036], 0.008, [-0.4, 0, 0]),
   ],
 }
 
@@ -357,26 +427,36 @@ export function buildRacerCharacterMeshes(
   id: string,
   look: RacerLook,
   sharedMat: StandardMaterial,
+  racingKit = false,
+  accent = look.trim,
 ): { torsoMesh: Mesh; headMesh: Mesh; legsMesh: Mesh } {
   return {
-    torsoMesh: buildBakedMesh(scene, `racer_${id}_torso`, racerTorsoPieces(look), sharedMat),
-    headMesh: buildBakedMesh(scene, `racer_${id}_head`, racerHeadPieces(look), sharedMat),
-    legsMesh: buildBakedMesh(scene, `racer_${id}_legs`, racerLegPieces(look), sharedMat),
+    torsoMesh: buildBakedMesh(scene, `racer_${id}_torso`, racerTorsoPieces(look, racingKit), sharedMat),
+    headMesh: buildBakedMesh(scene, `racer_${id}_head`, racingKit ? [...racerHeadPieces(look), ...helmetPieces(look, accent)] : racerHeadPieces(look), sharedMat),
+    legsMesh: buildBakedMesh(scene, `racer_${id}_legs`, racerLegPieces(look, true), sharedMat),
   }
 }
 
-// Luminous racer number for the Neon Circuit chair: the same 5 x 3 glyph as the
-// back badge, one layer further back so it covers the painted digits and can
-// use a per-racer emissive accent material. Parent it to the torso slot; the
-// scene rebuilds it whenever a race starts (player accent) or the Forma model
-// finishes loading.
 export function buildRacerNumberMesh(
   scene: Scene,
   id: string,
   number: RacerLook['number'],
-  material: StandardMaterial,
+  plateMaterial: StandardMaterial,
+  digitMaterial: StandardMaterial,
 ): Mesh {
-  return buildGlyphMesh(scene, `racer_${id}_number`, DIGITS[number], material)
+  const plate = buildBakedMesh(scene, `racer_${id}_plate`, [
+    block('#ffffff', cut, [0, 0.24, -0.104], [0.284, 0.254, 0.024], 0.012),
+  ], plateMaterial)
+  const border = [
+    ...both(side => [
+      block('#ffffff', cut, [side * 0.124, 0.24, -0.12], [0.012, 0.215, 0.008], 0.004),
+      block('#ffffff', cut, [0, 0.24 + side * 0.106, -0.12], [0.245, 0.012, 0.008], 0.004),
+    ]),
+  ]
+  const digits = buildBakedMesh(scene, `racer_${id}_number`,
+    [...border, ...glyphPieces(DIGITS[number], -0.133, 0.002, 0.016, '#ffffff')], digitMaterial)
+  digits.parent = plate
+  return plate
 }
 
 // Time Trial ghost identifier: a luminous "G" badge on the ghost's back, so

@@ -38,7 +38,6 @@ export type FishingSound =
   | 'inflate'
   | 'pop'
   | 'armor'
-  | 'carpet'
 
 export function createFishingPlayer(core: AudioCore) {
   let backing: AudioBuffer | undefined
@@ -228,13 +227,6 @@ export function createFishingPlayer(core: AudioCore) {
       case 'armor':
         core.layer('tone', at, 0.13, 1020, 410, 0.095)
         core.layer('noise', at, 0.09, 3400, 1300, 0.075)
-        break
-      case 'carpet':
-        // Gust of wind, a cloth snap and a faint tassel chime.
-        core.layer('noise', at, 0.18, 1600, 520, 0.06)
-        core.layer('noise', at + 0.08, 0.12, 700, 260, 0.09)
-        core.layer('tone', at + 0.14, 0.12, 1480, 1320, 0.025)
-        core.layer('tone', at + 0.22, 0.1, 1860, 1720, 0.02)
         break
     }
   }

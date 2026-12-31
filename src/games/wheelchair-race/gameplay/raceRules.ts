@@ -92,12 +92,12 @@ export function computeTopSpeed(p: SpeedParams): number {
 }
 
 // --- Carve (drift) -------------------------------------------------------
-export const CARVE_STEER_THRESHOLD = 0.7
-const CARVE_RELEASE_THRESHOLD = 0.45
-export const CARVE_ENGAGE_SEC = 0.35
+export const CARVE_STEER_THRESHOLD = 0.55
+const CARVE_RELEASE_THRESHOLD = 0.35
+export const CARVE_ENGAGE_SEC = 0.22
 export const CARVE_MIN_SPEED = 6
-export const CARVE_LEVEL_SEC = [0.6, 1.2, 2.0] as const
-export const CARVE_BOOST_MS = [0, 500, 1000, 1500] as const
+export const CARVE_LEVEL_SEC = [0.35, 0.80, 1.35] as const
+export const CARVE_BOOST_MS = [0, 600, 1150, 1750] as const
 
 export type CarveLevel = 0 | 1 | 2 | 3
 
@@ -255,6 +255,14 @@ export type LanternRow = { s: number; lats: readonly number[] }
 
 export function tailwindStrips(points: readonly TrackPoint[] = grandPrixPath): TailwindStrip[] {
   const L = trackLength(points)
+  if (points !== grandPrixPath) {
+    return [0.06, 0.22, 0.42, 0.69, 0.88].map((frac) => ({
+      s: L * frac,
+      lat: 0,
+      halfLen: 3.8,
+      halfWidth: 1.15,
+    }))
+  }
   // Long east straight (after start climb), top of spiral exit, beach ramp climb.
   return [
     { s: L * (34 / 749.27), lat: 0, halfLen: 3.5, halfWidth: 1.05 },
@@ -265,6 +273,13 @@ export function tailwindStrips(points: readonly TrackPoint[] = grandPrixPath): T
 
 export function trickZones(points: readonly TrackPoint[] = grandPrixPath): TrickZone[] {
   const L = trackLength(points)
+  if (points !== grandPrixPath) {
+    return [0.16, 0.34, 0.72, 0.78, 0.84, 0.90].map((frac) => ({
+      s: L * frac,
+      halfLen: 6.5,
+      label: 'crest' as const,
+    }))
+  }
   // Four west-skyline crests plus the waterline splashdown.
   return [
     { s: L * (165 / 749.27), halfLen: 6, label: 'crest' },
@@ -277,6 +292,15 @@ export function trickZones(points: readonly TrackPoint[] = grandPrixPath): Trick
 
 export function lanternRows(points: readonly TrackPoint[] = grandPrixPath): LanternRow[] {
   const L = trackLength(points)
+  if (points !== grandPrixPath) {
+    return [
+      { s: L * 0.08, lats: [-1.55, 0, 1.55] },
+      { s: L * 0.25, lats: [-1.65, -0.55, 0.55, 1.65] },
+      { s: L * 0.44, lats: [-1.55, 0, 1.55] },
+      { s: L * 0.71, lats: [-1.65, -0.55, 0.55, 1.65] },
+      { s: L * 0.89, lats: [-1.55, 0, 1.55] },
+    ]
+  }
   // 4 rows: after start climb, shop street, before spiral, seabed straight before hairpin.
   return [
     { s: L * (42 / 749.27), lats: [-1.55, 0, 1.55] },

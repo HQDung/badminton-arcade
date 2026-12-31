@@ -3,22 +3,27 @@
 import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
-import { friendOf, type FighterId, type FriendsSave, type ParkPlantId } from '../../../friends'
+import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
+import type { FriendStop } from '../../../friendPlaces'
 import { FriendBook } from '../../../FriendBook'
 import type { Copy, Locale } from '../../../i18n'
 import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { atHome, fullPower, lampCount, reachOf, restOf } from '../gameplay/guard'
+import { aheadBy, atHome, dropOf, fullPower, later, mapsAhead, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
 import { Art, Hearts, Light, Stars } from './houseArt'
+import { GuardHelp, LightHelp } from './GuardHelp'
+import { houseButton } from './houseKey'
+import { Lesson } from './Lesson'
 import { LevelMap } from './LevelMap'
+import type { HouseRoomNow } from './houseRoomNow'
 import './guardHud.css'
 
-export type HousePanel = 'friends' | 'levels' | 'won' | null
+export type HousePanel = 'friends' | 'levels' | 'won' | 'help' | 'light' | null
 export type HouseWon = { stars: 0 | 1 | 2 | 3; xu: number; first: boolean; /** The level, when the map shows the way on from it. */ walk: number | null }
 export type GuardHudProps = {
   text: Copy
@@ -27,45 +32,78 @@ export type GuardHudProps = {
   store: HouseStore
   /** False while a trip or somebody else's sheet owns the screen. */
   hud: boolean
+  /** Has never played: the lesson begins a few steps further in, and until then nothing else asks for attention. */
+  fresh: boolean
   panel: HousePanel
   door: DoorSave
   won: HouseWon | null
   onDo: () => void
   onStart: () => void
+  /** Ends the tour of a map. */
+  onSkip: () => void
+  onTour: () => void
+  /** The lesson: begins it, goes on from the step that is read, and leaves it for the game. */
+  onDemo: () => void
+  onNext: () => void
+  onReal: () => void
   onPick: (id: FighterId) => void
   onPull: () => void
   onDrop: () => void
   onPanel: (panel: HousePanel) => void
   /** Who has been befriended: once the book is open, it and the tray are one screen. */
   mine: FriendsSave
-  onGo: (place: 'park', plant?: ParkPlantId) => void
+  onGo: (place: FriendStop, friend: FriendId) => void
   onLevel: (level: number) => void
   onPark: () => void
+  /** In a room: who is there; `onRoom` shows them, and opens a room from the map of levels. */
+  room?: HouseRoomNow | null
+  onRoom?: (level?: number) => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, panel, door, won, onDo, onStart, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
-  const copy = text.house, close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
+  const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken, holes, dam, windy, night } = levels.find(({ id }) => id === view.level) ?? levels[0]
+  /** What is new on this map, said in the calm before a level. */
+  const word = broken ? copy.broken : holes ? copy.holes : dam ? copy.dam : windy ? copy.windy : night ? copy.night : free ? copy.free : map === 10 ? copy.bamboo : map === 11 ? copy.jungle : null
+  const together = view.together ? room : null, me = together?.seats.find(({ id }) => id === together.me), others = together?.seats.filter(({ id, here }) => id !== together.me && here) ?? []
+  const nameOf = (one: (typeof others)[number]) => one.name ?? text.houseRoom.guest(together!.seats.indexOf(one) + 1), pressed = others.filter(({ start }) => start).map(nameOf), missing = others.filter(({ start }) => !start).map(nameOf)
+  const close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
   return (
     <>
-      {hud && !panel && <>
-        <Standing view={view} text={text} />
-        {view.rest > 0 && <b key={view.rest} className="house-count" role="timer">{view.rest}</b>}
-        {view.phase === 'wave' && <div key={`wave ${view.wave}`} className="house-alarm" role="status"><ZombieMark />{copy.alarm}</div>}
+      {hud && !panel && fresh && !view.demo && <p className="house-say" role="status">{copy.demo.walk}</p>}
+      {hud && !panel && (!fresh || view.demo > 0) && <>
+        {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
+        {view.look === 1 && <button type="button" className="house-skip" data-skip data-tour onClick={onSkip}>{copy.skip}<Skip /></button>}
+        {view.look === 2 && view.phase !== 'lost' && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<Skip /></button>}
+        {view.demo > 0 && (!view.look || view.look >= 3) && <Lesson view={view} text={text} desktop={desktop} onNext={onNext} onSkip={onReal} />}
+        {view.struck && !view.demo && view.standing > 0 && <div key={`fell ${view.standing}`} className="house-alarm house-fell" role="alert"><ZombieMark />{copy.fell(view.standing)}</div>}
+        {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}
+        {view.phase === 'wave' && !view.demo && <div key={view.rush} className="house-alarm" data-quiet={view.struck || undefined} data-rush={view.rush > 0 || undefined} role="status"><ZombieMark />{view.rush ? copy.rush : copy.alarm}</div>}
         {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
-        {view.phase === 'calm' && !view.rest && !view.down && !view.carrying && (
-          <button type="button" className="house-start" data-start onClick={onStart}>
+        {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" data-tour role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? word : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
+        {word && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{word}</p>}
+        {view.opensIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-hole role="timer">{copy.opening(view.opensIn)}</p>}
+        {view.risesIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-flood role="timer">{copy.rising(view.risesIn)}</p>}
+        {view.washed > 0 && !view.risesIn && !view.look && !view.down && <p className="house-say" data-low data-washed role="status">{copy.washed(view.washed)}</p>}
+        {learning && !view.demo && !view.look && !view.down && view.phase === 'wave' && (view.hit >= 0 || view.rush === 0) && <p className="house-say" data-low role="status">{view.hit >= 0 ? copy.rescue : copy.fight}</p>}
+        {together && view.shut && !view.look && <p className="house-say" data-low role="status">{text.houseRoom.shut}</p>}
+        {view.phase === 'calm' && me?.start && !view.look && missing.length > 0 && <p className="house-say" data-wait role="status">{text.houseRoom.waitingFor(missing.join(', '))}</p>}
+        {view.phase === 'calm' && !view.demo && !view.needs && !view.down && !view.carrying && !view.look && !me?.start && (
+          <button type="button" className="house-start" data-start data-focus={focus === 'start' || pressed.length > 0 || undefined} onClick={onStart}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
             <span>{copy.start}</span>
+            {pressed.length > 0 ? <small>{text.houseRoom.isReady(pressed.join(', '))}</small> : focus === 'start' && <small>{copy.ready}</small>}
           </button>
         )}
-        {!view.down && <Buttons view={view} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} />}
+        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} />}
       </>}
-      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} />}
+      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} onMore={() => onPanel('light')} />}
       {panel === 'levels' && (
-        <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} />
+        <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} onTogether={onRoom} />
       )}
+      {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} onGo={onGo} />}
+      {panel === 'help' && <GuardHelp text={text} onClose={close} onTour={view.phase === 'calm' ? () => { close(); onTour() } : undefined} onDemo={view.phase === 'calm' && !view.together ? onDemo : undefined} />}
       {panel === 'won' && won && (
         <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
           footer={<>
@@ -80,68 +118,100 @@ export default function GuardHud({ text, locale, desktop, store, hud, panel, doo
   )
 }
 
+/** The one button that glows, where it always stands, so that it is found again later: the friends, and Start. Whom to take and where to put them is up to the player. */
+type Focus = 'friends' | 'act' | 'start' | null
+const fights = (id: FighterId) => id !== 'sen' && id !== 'animal:trau'
+function focusOf(view: GuardView, learning: boolean): Focus {
+  if (view.look || view.down) return null
+  // The lesson lights its one button itself.
+  if (view.demo) return null
+  if (view.needs) return view.carrying ? null : 'friends'
+  if (!learning) return null
+  if (view.phase === 'wave') return view.rush === 0 && view.act === 'swing' ? 'act' : null
+  return view.phase === 'calm' && !view.carrying ? 'start' : null
+}
+
 /** Who can be put down now; the whole book is a button away. */
-function Friends({ view, text, locale, mine, onClose, onPick, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
-  const [book, setBook] = useState(false)
-  if (book) return <FriendBook save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
+function Friends({ view, text, locale, mine, onClose, onPick, onGo, onMore }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void; onMore: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
+  const [book, setBook] = useState<boolean | FriendId>(false)
+  if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={text.house.friends} closeLabel={text.house.close} badge={<span className="house-light"><Light />{view.light}</span>}
-      footer={mine.open && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
-      <Tray view={view} text={text} locale={locale} onPick={onPick} />
+      footer={mine.open && !view.demo && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
+      {!view.demo && view.mates.some(({ id }) => prices[id] > view.light) && <button type="button" data-book data-more onClick={onMore}><Light />{text.house.more.title}</button>}
+      <Tray view={view} text={text} locale={locale} onPick={onPick} onMissing={setBook} />
     </Sheet>
   )
 }
 
-function Standing({ view, text }: { view: GuardView; text: Copy }) {
+/** How to get more light; the lotus is a page of the book away for whoever has not met it. */
+function More({ view, text, locale, mine, onClose, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onGo'>) {
+  const [find, setFind] = useState(false)
+  if (find) return <FriendBook start="plant:sen" save={mine} locale={locale} text={text} onClose={() => setFind(false)} onGo={onGo} />
+  return <LightHelp text={text} drop={dropOf(levels[view.level - 1] ?? levels[0])} onClose={onClose} onFind={mine.open && !view.mates.some(({ id }) => id === 'sen') ? () => setFind(true) : undefined} />
+}
+
+function Standing({ view, text, onHelp, onMore }: { view: GuardView; text: Copy; onHelp: () => void; onMore: () => void }) {
   return (
     <>
     {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
-    {view.struck && <div className="house-struck" aria-hidden="true" />}
+    {(view.struck || view.hit >= 0) && <div className="house-struck" data-through={view.struck || undefined} aria-hidden="true" />}
     <div className="house-top">
-      <div className="house-lamps" role="img" aria-label={text.door.lamps(view.lamps)} data-struck={view.struck || undefined}>
-        {Array.from({ length: lampCount }, (_, i) => <svg key={i} viewBox="0 0 24 28" data-on={i < view.lamps || undefined}><path d="M3 27V12a9 9 0 0 1 18 0v15Z" /></svg>)}
-      </div>
-      <div className="house-waves" role="img" aria-label={text.house.wave(Math.min(view.wave + 1, view.waves), view.waves)}>
-        {view.left > 0 && <b className="house-left" aria-label={text.house.left(view.left)}><ZombieMark />{view.left}</b>}
-        {Array.from({ length: view.waves }, (_, i) => <i key={i} data-on={i < view.wave ? 'done' : i === view.wave && view.phase === 'wave' ? 'now' : undefined} />)}
-      </div>
+      {!view.demo && <div className="house-waves" role="img" aria-label={text.house.round(fallen(view))}>
+        <i><s style={{ width: `${fallen(view)}%` }} /><b style={{ left: `${fallen(view)}%` }}><ZombieMark /></b></i>
+      </div>}
     </div>
-    <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
+    {!view.demo && !view.down && <button type="button" className="house-ask" data-help aria-haspopup="dialog" aria-label={text.house.help.title} onClick={onHelp}>?</button>}
+    {view.down
+      ? <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
+      : <button type="button" className="house-light house-purse" data-more aria-haspopup="dialog" aria-label={text.door.light(view.light)} title={text.house.more.title} onClick={onMore}>
+        <Light />{view.light}<svg className="house-plus" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M12 6.5v11M6.5 12h11" /></svg>
+      </button>}
     </>
   )
 }
+
+/** How much of the round has fallen, in percent. */
+function fallen({ level, phase, left, crowd }: GuardView): number {
+  if (phase !== 'wave') return phase === 'won' ? 100 : 0
+  const size = crowd ?? levels.find(({ id }) => id === level)?.crowd.size ?? left
+  return size ? Math.round(Math.max(0, Math.min(1, 1 - left / size)) * 100) : 0
+}
+
+const People = () => <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="8.500" cy="8" r="3.500" /><circle cx="16.500" cy="9" r="2.800" /><path d="M2 19.500c0-4 2.700-6.500 6.500-6.500s6.500 2.500 6.500 6.500zM16.500 19.500H22c0-3.600-2-6-5.500-6-.9 0-1.700.2-2.400.5 1.600 1.300 2.400 3.200 2.400 5.500z" /></g></svg>
+const Skip = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l9-7zM13 5v14l9-7z" /></svg>
 
 const ZombieMark = () => (
   <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
 )
 
-function Buttons({ view, text, desktop, onDo, onPull, onDrop, onPanel }: { view: GuardView; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel'>) {
-  const copy = text.house, pressed = useRef(false), stuck = view.act === 'put' && !view.room
+function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, onRoom }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom'>) {
+  const copy = text.house, stuck = view.act === 'put' && !view.room, beam = view.act === 'swing' && view.beams
   // Space does what E does; E itself is looked after by the app, like every action button.
-  const act = useRef(onDo)
-  act.current = onDo
   useEffect(() => {
     if (!desktop) return
     const key = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return
       event.preventDefault()
-      act.current()
+      houseButton()?.click()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [desktop])
   return (
     <div className="house-acts" role="group" aria-label={copy.actions}>
-      {view.phase === 'calm' && !view.rest && !view.carrying && <button type="button" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
+      {onRoom && !view.carrying && <button type="button" data-open="room" aria-haspopup="dialog" aria-label={text.houseRoom.title} onClick={() => onRoom()}><People /></button>}
+      {view.phase === 'calm' && !onRoom && !view.demo && !view.carrying && <button type="button" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
       {view.carrying
         ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
-        : <button type="button" data-open="friends" aria-haspopup="dialog" aria-label={text.house.friends} onClick={() => onPanel('friends')}><Art kind="friends" /></button>}
+        : <button type="button" data-open="friends" data-focus={focus === 'friends' || undefined} aria-haspopup="dialog" aria-label={focus === 'friends' ? copy.place : copy.friends} onClick={() => onPanel('friends')}><Art kind="friends" />{desktop && (view.demo === 1 || view.demo === 4) && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}{focus === 'friends' && !view.demo && <span className="house-tip" aria-hidden="true">{copy.place}</span>}</button>}
       {view.pullable && <button type="button" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
-      {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. */}
-      <button type="button" id="house-act" data-main data-act={view.act} aria-label={copy.acts[view.act]} aria-disabled={stuck || undefined}
-        onPointerDown={(event) => { if (event.button) return; pressed.current = true; onDo() }}
-        onClick={() => { if (!pressed.current) onDo(); pressed.current = false }}>
-        <Art kind={view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
+      {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
+          a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}
+      <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || undefined}
+        onPointerDown={(event) => { if (!event.button) onDo() }}
+        onClick={(event) => { if (!event.detail) onDo() }}>
+        <Art kind={beam ? 'beam' : view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
       </button>
       <div className="house-power" role="img" aria-label={copy.power(view.power)}>{Array.from({ length: fullPower }, (_, i) => <i key={i} data-on={i < view.power || undefined} />)}</div>
     </div>
@@ -151,28 +221,67 @@ function Buttons({ view, text, desktop, onDo, onPull, onDrop, onPanel }: { view:
 const Reach = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></svg>
 const Clock = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></svg>
 
-function Tray({ view, text, locale, onPick }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: FighterId) => void }) {
+/** Those who suit the map first, the ones still to be befriended as black shapes, then those from later maps, then everybody else one has. */
+function Tray({ view, text, locale, onPick, onMissing }: { view: GuardView; text: Copy; locale: Locale; onPick: (id: FighterId) => void; onMissing: (id: FriendId) => void }) {
   const names = locale === 'vi' ? friendCopyVi : friendCopyEn
   const copy = text.house, level = levels.find((l) => l.id === view.level) ?? levels[0], number = (n: number) => n.toLocaleString(locale)
+  const best = view.mates.filter(({ id }) => atHome(id, level)), ahead = ({ id, lent }: GuardView['mates'][number]) => lent ? 0 : mapsAhead(id, level)
+  const further = view.mates.filter((mate) => ahead(mate) > 0), others = view.mates.filter((mate) => !atHome(mate.id, level) && !ahead(mate))
+  const missing = mapFriends[level.map - 1].filter((id) => atHome(fighterOf(id), level) && !best.some((mate) => friendOf(mate.id) === id))
+  // In the lesson one card glows; in the game nobody is told whom to take.
+  const pointed = view.demo === 1 || view.demo === 4 ? view.mates.find(({ id }) => fights(id) && prices[id] <= view.light)?.id : undefined
+  // In the lesson the rest lies in the dark and cannot be pressed.
+  const dark = !!pointed
+  const card = (mate: GuardView['mates'][number]) => {
+    const { id, hearts, lent } = mate, { name, effect } = names[friendOf(id)], quicker = ahead(mate) ? aheadBy(id, level) : 0
+    return (
+      <button key={id} type="button" data-pick={id} data-focus={id === pointed || undefined} disabled={view.light < prices[id] || dark && id !== pointed} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
+        <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
+        {!lent && <Hearts count={hearts} />}
+        <b>{name}</b>
+        {atHome(id, level) && <em data-home>{copy.suits}</em>}
+        {quicker > 0 && <em data-ahead>{copy.stronger(quicker)}</em>}
+        <small>{effect}</small>
+        <span className="house-stats">
+          {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
+          {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(Math.round(restOf(id, level, lent) * 100) / 100))}><Clock />{copy.seconds(number(Math.round(restOf(id, level, lent) * 100) / 100))}</span>}
+        </span>
+        <span className="house-light"><Light />{prices[id]}</span>
+      </button>
+    )
+  }
   return (
-    <div className="house-tray">
-      {view.mates.map(({ id, hearts, lent }) => {
-        const { name, effect } = names[friendOf(id)]
-        return (
-          <button key={id} type="button" data-pick={id} disabled={view.light < prices[id]} aria-label={text.door.seed(name, prices[id])} onClick={() => onPick(id)}>
-            <img src={friendPictures[friendOf(id)]} alt="" draggable={false} />
-            {!lent && <Hearts count={hearts} />}
-            <b>{name}</b>
-            {atHome(id, level) && <em data-home>{copy.suits}</em>}
-            <small>{effect}</small>
-            <span className="house-stats">
-              {id !== 'sen' && id !== 'animal:trau' && <span role="img" aria-label={copy.reach(number(reachOf(id, hearts)))}><Reach />{copy.metres(number(reachOf(id, hearts)))}</span>}
-              {id !== 'animal:trau' && id !== 'animal:cay' && <span role="img" aria-label={copy.rest(number(restOf(id, level)))}><Clock />{copy.seconds(number(restOf(id, level)))}</span>}
-            </span>
-            <span className="house-light"><Light />{prices[id]}</span>
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <section data-best>
+        <h3>{copy.best}</h3>
+        <div className="house-tray">
+          {best.map(card)}
+          {!dark && missing.map((id) => {
+            const { home } = friends.find((friend) => friend.id === id)!
+            return (
+              <button key={id} type="button" data-missing={id} aria-label={`${text.friends.unknown}, ${text.friends.homes[home]}`} onClick={() => onMissing(id)}>
+                <img src={friendPictures[id]} alt="" draggable={false} />
+                <b>? ? ?</b>
+                <small>{text.friends.homes[home]}</small>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      {further.length > 0 && !dark && (
+        <section data-further>
+          <h3>{copy.further}</h3>
+          <p>{copy.furtherNote(Math.round(later * 100))}</p>
+          <div className="house-tray">{further.map(card)}</div>
+        </section>
+      )}
+      {others.length > 0 && !dark && (
+        <section data-others>
+          <h3>{copy.others}</h3>
+          <p>{copy.othersNote}{level.map === 9 && ` ${copy.othersStorm}`}</p>
+          <div className="house-tray">{others.map(card)}</div>
+        </section>
+      )}
+    </>
   )
 }

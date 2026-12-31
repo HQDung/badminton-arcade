@@ -109,6 +109,9 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     await click(host, text.raceOnline.ready)
     await click(guest, text.raceOnline.ready)
     expect(guest.textContent).toContain(text.raceOnline.starts(3))
+    expect(onHostRound.mock.calls[0][0]?.snapshot.phase).toBe('countdown')
+    expect(onGuestRound.mock.calls[0][0]?.snapshot.phase).toBe('countdown')
+    expect(onGuestRound.mock.calls[0][0]?.snapshot.cars).toHaveLength(6)
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
 
     const hostRound = onHostRound.mock.calls[0][0]!
@@ -118,6 +121,32 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     const playerIndex = raceRenderOrder(guestRound.snapshot, guestRound.seat)[0]
     expect(playerIndex).toBe(1)
     expect(guest.querySelector('dialog')).toBeNull()
+    await act(async () => {
+      const snapshot = structuredClone(guestRound.snapshot)
+      snapshot.tick = 20
+      snapshot.cars[playerIndex].xuCount = 4
+      snapshot.cars[playerIndex].drafting = true
+      snapshot.cars[playerIndex].carve = true
+      snapshot.cars[playerIndex].carveLevel = 2
+      snapshot.cars[playerIndex].carveSign = -1
+      sockets[1].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(snapshot) }))
+    })
+    expect(guest.querySelector('[aria-label="' + text.race.xuAria(4, 10) + '"]')).not.toBeNull()
+    expect(guest.textContent).toContain(text.race.drafting)
+    expect(guest.textContent).toContain(text.race.driftLevel(2))
+    expect(guest.textContent).toContain('0:01.0')
+    await act(async () => {
+      const snapshot = structuredClone(guestRound.snapshot)
+      snapshot.tick = 367 // A dropped snapshot need not land on a multiple of five.
+      snapshot.cars[playerIndex].carveLevel = 0
+      snapshot.cars[playerIndex].driftReleaseTick = 366
+      snapshot.cars[playerIndex].driftReleaseLevel = 2
+      sockets[1].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(snapshot) }))
+    })
+    expect(guest.textContent).toContain('0:18.4')
+    expect(guest.textContent).toContain(text.race.driftBoost(2))
+    guestRound.trick()
+    expect(sockets[1].commands.at(-1)).toEqual({ type: 'race_trick', round: 1 })
     const view = { ...guestRound.snapshot.cars[playerIndex] }
     await act(async () => {
       guestRound.steer(-0.75, 0)

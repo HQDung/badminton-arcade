@@ -80,9 +80,9 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/club/soft/` | vịt ở quảng trường | 1 | 90.184 | `node scripts/soft/ducks.mjs` |
 | `src/assets/club/soft/` | chó | 1 | 266.472 | `node scripts/soft/dog.mjs` |
 | `src/assets/club/soft/` | ninja | 1 | 561.800 | `node scripts/soft/melt.mjs` |
-| `src/assets/club/soft/` | quầy, tàu gỗ, kệ xe, chậu cây, cổng nhỏ, túi vợt | 8 | 766.508 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/club/soft/` | quầy, tàu gỗ, kệ xe, chậu cây, cổng nhỏ, túi vợt | 8 | 783.776 | `node scripts/soft/kit.mjs [tên ...]` |
 | `src/assets/club/soft/` | thuyền buồm | 1 | 92.164 | `node scripts/soft/things.mjs club/sunset-sailboat` |
-| `src/assets/court/soft/` | ghế khán giả, đèn sân, cột treo đồ, vợt | 4 | 150.272 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/court/soft/` | ghế khán giả, đèn sân, cột treo đồ, vợt | 4 | 150.940 | `node scripts/soft/kit.mjs [tên ...]` |
 | `src/assets/court/soft/` | hai quả cầu | 2 | 131.328 | `node scripts/soft/things.mjs court/<tên>` |
 | `src/assets/court/people/soft/` | đầu Zinnia, Kiki, Bruno, Orson; thân Kiki và Bruno | 13 | 339.616 | `node scripts/soft/people.mjs` |
 | `src/assets/court/people/soft/` | vợt của Kiki và Bruno | 2 | 106.040 | `node scripts/soft/kit.mjs [tên ...]` |
@@ -92,7 +92,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
 | `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
-| `src/assets/door/soft/` | cây. quả. zombie. cổng | 9 | 1.269.004 | `node scripts/soft/door.mjs [tên ...]` |
+| `src/assets/door/soft/` | cây. quả. zombie. cổng. chìa khóa | 10 | 1.388.840 | `node scripts/soft/door.mjs [tên ...]` |
 
 - Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
 - Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/games/cemetery/rendering/cemeterySpiritParts.ts` và `src/games/cemetery/rendering/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
@@ -310,6 +310,7 @@ Ngày 26/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - [zombie.forma](../src/assets/door/forma/zombie.forma) → [spec](../src/assets/door/zombie.json) → [zombie.glb](../src/assets/door/zombie.glb): 544.456 byte, 10.304 tam giác, 34 vật liệu. Zombie thường.
 - [zombie-toc.forma](../src/assets/door/forma/zombie-toc.forma) → [spec](../src/assets/door/zombie-toc.json) → [zombie-toc.glb](../src/assets/door/zombie-toc.glb): 544.452 byte, 10.304 tam giác, 34 vật liệu. Zombie áo đỏ sẫm.
 - [gate.forma](../src/assets/door/forma/gate.forma) → [spec](../src/assets/door/gate.json) → [gate.glb](../src/assets/door/gate.glb): 488.740 byte, 8.426 tam giác, 12 vật liệu. Cổng đá, dùng cho cả hai bên.
+- [key.forma](../src/assets/door/forma/key.forma) → [spec](../src/assets/door/key.json) → [key.glb](../src/assets/door/key.glb): 493.324 byte, 9.442 tam giác. Mảnh chìa khóa, chìa lớn và ổ khóa của cổng.
 
 ### Casilô — mô hình Forma 3D và bảng tầng
 
@@ -464,3 +465,14 @@ Khỉ, voi, chim cánh cụt, hải cẩu, sư tử, đà điểu, hươu cao c�
 - Dùng cho toàn bộ HUD và popup (`--w-font` trong `src/hud.css`), hai tệp không chỉnh sửa trong `src/assets/fonts/`:
   - `baloo-2-latin-wght-normal.woff2`: 33.188 byte.
   - `baloo-2-vietnamese-wght-normal.woff2`: 9.888 byte.
+
+## Flappy Bird
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 29/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/flappy-bird/forma/`, spec ở `src/assets/flappy-bird/<tên>.json`. Game nạp bản mịn trong `src/assets/flappy-bird/soft/`.
+
+| Model | Bản Forma | Bản mịn |
+|---|---|---|
+| `bird` | 144.784 byte, 2.718 tam giác | 39.828 byte, 2.224 tam giác |
+| `ring` | 59.952 byte, 1.100 tam giác | 23.008 byte, 1.404 tam giác |
+
+- `node scripts/make-flight-forma.mjs` xuất lại GLB và spec từ nguồn Forma, rồi làm bản mịn từ `src/games/flappy-bird/rendering/shapes.ts`. Kiểm tra bằng `node scripts/verify-forma-models.mjs`.

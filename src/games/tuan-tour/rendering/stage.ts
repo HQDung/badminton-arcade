@@ -23,6 +23,8 @@ import {
 } from '../layout'
 import type { makeGeometry } from '../../../geometry'
 import { adoptThings, refreshThings, setGhostMaker } from '../../../seeThrough'
+import stageUrl from '../../../assets/concert/soft/stage.glb?packed-glb'
+import singerUrl from '../../../assets/concert/soft/singer.glb?packed-glb'
 
 export type ConcertSingerRig = { root: TransformNode; joints: Record<string, TransformNode | undefined> }
 export type ConcertLed = { node: TransformNode; material: StandardMaterial; channel: number }
@@ -58,8 +60,6 @@ export type ConcertHandle = {
   dispose: () => void
 }
 
-const stageUrl = new URL('../../../assets/concert/soft/stage.glb', import.meta.url).href
-const singerUrl = new URL('../../../assets/concert/soft/singer.glb', import.meta.url).href
 const singerNodes = ['Pelvis', 'Torso', 'Head', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
 const ledNames = ['LedCenter', 'LedLeft', 'LedRight', 'LedLower', 'LedHeader', 'DeckTrimLed']
 

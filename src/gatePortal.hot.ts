@@ -1,6 +1,6 @@
 // The gate as an open way: one step up to it, the arch shows the world beyond, seen as if both
-// lay on either side of it, while everything round the arch stays this world. The picture goes
-// over to the new world only when the eye has passed through the arch as well. Runs every
+// lay on either side of it, while everything round the arch stays this world. As soon as one
+// has stepped through, the old world round the arch melts into the new one. Runs every
 // frame, so nothing here may allocate; gatePortal.ts sets it up.
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture'
@@ -20,10 +20,13 @@ const fronts = [1, -1] as const
 const archWide = 1.9
 const archHigh = 5.4
 const washing = 4
+/** How fast the old world round the arch melts away: quickly, for until then two worlds are drawn in every frame. */
+const melting = 3.5
 
 /** `shown` is the world round the arch, `open` how much of the other one shows in it. After a
- *  step through (`crossed`) the world stays until the eye follows; `wash` fades the old one out. */
-export type PortalState = { shown: 0 | 1; open: number; wash: number; crossed: boolean; lag: boolean }
+ *  step through (`crossed`) the old world lags behind the walker while the new one comes in over
+ *  all of it (`melt`, 0 to 1); `wash` fades an old one out that is not looked at through the arch. */
+export type PortalState = { shown: 0 | 1; open: number; wash: number; melt: number; crossed: boolean; lag: boolean }
 type At = { x: number; y: number; z: number }
 
 /** How far the way is open for a walker so far in front of the arch and so far to its side. */
@@ -49,17 +52,20 @@ export function stepPortal(s: PortalState, eye: At, me: At, dt: number): void {
   const here = onOtherSide(me.x) ? 1 : 0, { x, z } = gates[here], front = fronts[here]
   const eyeAhead = (eye.z - z) * front, ahead = (me.z - z) * front
   s.wash = Math.max(0, s.wash - dt * washing)
+  if (s.lag) s.melt = Math.min(1, s.melt + dt * melting)
   if (s.crossed) {
     s.crossed = false
+    s.melt = 0
     // Whoever walks toward the eye is through before it could follow.
     if (eyeAhead < 0) s.lag = true
     else s.wash = 1
   } else if (here !== s.shown && !s.lag) s.wash = 0
-  if (s.lag && eyeAhead >= 0) s.lag = false
+  if (s.lag && (eyeAhead >= 0 || s.melt >= 1)) s.lag = false
   else if (s.lag && !seenThrough(eye.x - x, eye.y, eyeAhead, me.x - x, me.y + 1, ahead, 0)) {
     s.lag = false
-    s.wash = 1
+    s.wash = 1 - s.melt
   }
+  if (!s.lag) s.melt = 0
   s.shown = s.lag ? here ? 0 : 1 : here
   s.open = s.lag ? 1 : eyeAhead > 0.02 ? openness(ahead, Math.abs(me.x - x)) : 0
 }
@@ -102,6 +108,9 @@ export type Portal = {
   within: boolean
   /** Whether the picture is among those the scene draws: only while the way is open. */
   taking: boolean
+  /** How many pictures of the other world are still to be taken before anybody looks: the first ones are slow, and
+   *  would stop whoever walks through. */
+  ahead: number
 }
 
 function take(p: Portal, on: boolean) {
@@ -144,11 +153,44 @@ export function listBeyond(p: Portal): AbstractMesh[] {
 export const walkerBeyond = (p: Portal) => { if (p.within) place(p, 1 - p.state.shown, onOtherSide(stood.x) ? 1 : 0) }
 export const walkerBack = (p: Portal) => { if (p.within) place(p, p.state.shown, onOtherSide(stood.x) ? 1 : 0) }
 
+/** The two sheets have shaders of their own, and the arch another one once it is quite open: it is drawn far
+ *  below the ground for that, and the sheet over the screen too faint to be seen. */
+function showSheets(p: Portal, on: boolean, alpha: number) {
+  p.arch.alwaysSelectAsActiveMesh = on
+  p.arch.position.y += on ? -under : under
+  p.arch.setEnabled(on)
+  p.screen.setEnabled(on)
+  if (p.arch.material) p.arch.material.alpha = alpha
+  if (p.screen.material) p.screen.material.alpha = 0.001
+}
+const under = 60
+
+/** The city as always, and besides, unseen, the picture one gets right before the gate. */
+function lookAhead(p: Portal) {
+  const { eye, camera, scene } = p, engine = scene.getEngine()
+  p.ahead--
+  eye.position.set(otherGate.x, 5, otherGate.z + 6)
+  eye.rotation.set(-0.44, 0, 0)
+  eye.fov = camera.fov
+  eye.layerMask = p.layers[1]
+  Matrix.PerspectiveFovRHToRef(eye.fov, engine.getRenderWidth() / engine.getRenderHeight(), eye.minZ, p.far[1], p.projection)
+  p.projection.markAsUpdated()
+  eye.getViewMatrix(true).multiplyToRef(p.projection, across)
+  Frustum.GetPlanesToRef(across, planes)
+  take(p, true)
+  const alpha = p.ahead ? 0.5 : 1
+  showSheets(p, true, alpha)
+  scene.render()
+  showSheets(p, false, alpha)
+  take(p, false)
+}
+
 /** Draws the frame: the shown world, and the other one in its arch when the way is open. */
 export function drawPortal(p: Portal): void {
-  const { state: s, camera, eye, walker, scene } = p, { shown, open, wash } = s
+  const { state: s, camera, eye, walker, scene } = p, { shown, open, wash, melt } = s
   camera.layerMask = p.layers[shown]
   if (!open && !wash) {
+    if (p.ahead && !shown) return lookAhead(p)
     if (p.arch.isEnabled(false)) p.arch.setEnabled(false)
     if (p.screen.isEnabled(false)) p.screen.setEnabled(false)
     p.within = false
@@ -173,16 +215,17 @@ export function drawPortal(p: Portal): void {
   // What it can see is told by the whole picture: cutting the near side off bends the far one.
   eye.getViewMatrix(true).multiplyToRef(p.projection, across)
   Frustum.GetPlanesToRef(across, planes)
-  if (!wash) nearPlaneAt(p.projection, eye.getViewMatrix(), eye.position, to.z, fronts[beyond])
+  // Over the whole screen it is all there, the gate itself as well.
+  if (!wash && !melt) nearPlaneAt(p.projection, eye.getViewMatrix(), eye.position, to.z, fronts[beyond])
   p.projection.markAsUpdated()
   take(p, true)
 
   p.arch.setEnabled(!wash)
-  p.screen.setEnabled(wash > 0)
+  p.screen.setEnabled(wash > 0 || melt > 0)
   p.arch.position.set(from.x, p.arch.position.y, from.z)
   // As much of it as the way is open, or as the old world has not faded yet.
-  const sheet = wash ? p.screen : p.arch
-  if (sheet.material) sheet.material.alpha = wash || open
+  if (p.arch.material) p.arch.material.alpha = open
+  if (p.screen.material) p.screen.material.alpha = Math.min(0.999, wash || melt)
   scene.render()
 
   camera.position.copyFrom(home)

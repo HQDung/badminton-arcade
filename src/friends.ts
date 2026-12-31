@@ -1,8 +1,8 @@
 // Everyone who can be befriended in the city and taken through the door, and how
 // near they are to the player. Pure rules: no DOM, no Babylon.
-import { ghostIds } from './games/cemetery/gameplay/cemeteryGhosts'
-import { spiritIds } from './games/cemetery/gameplay/cemeterySpirits'
-import { animalIds, animalKinds } from './safariKinds'
+import { ghostIds } from './games/cemetery/gameplay/cemeteryGhosts.ts'
+import { spiritIds } from './games/cemetery/gameplay/cemeterySpirits.ts'
+import { animalIds, animalKinds } from './safariKinds.ts'
 import type { HabitatId } from './safariLand'
 
 export type FriendKind = 'plant' | 'animal' | 'ghost'
@@ -53,7 +53,9 @@ export const mapFriends: readonly (readonly FriendId[])[] = [
 
 /** The map a friend can be made from. Each opens with the last level of the one before. */
 export type Chapter = number
-export const chapterEnds: readonly number[] = [3, 8, 12, 16, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50]
+/** Every map has this many levels (owner, 2026-12-30). */
+export const levelsEach = 3
+export const chapterEnds: readonly number[] = mapFriends.slice(1).map((_, i) => (i + 1) * levelsEach)
 export const chapterOf = (stars: readonly number[]): Chapter => 1 + chapterEnds.filter((level) => (stars[level - 1] ?? 0) > 0).length
 export const chapterOfFriend = ({ id }: Pick<Friend, 'id'>): Chapter => 1 + mapFriends.findIndex((list) => list.includes(id))
 
@@ -73,7 +75,8 @@ export type FriendsSave = {
 }
 
 export const friendsStorageKey = 'badminton-arcade.friends'
-export const emptyFriends = (): FriendsSave => ({ open: false, hearts: {}, plays: 0, watered: {}, chapter: 1 })
+/** The melon is a friend from the very first day (owner, 2026-12-30): nobody has to make it, only to win it more hearts. */
+export const emptyFriends = (): FriendsSave => ({ open: false, hearts: { 'plant:duaHau': 1 }, plays: 0, watered: {}, chapter: 1 })
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -142,3 +145,7 @@ export function waterPlant(save: FriendsSave, plant: ParkPlantId): FriendsSave {
 
 export const pleasePlant = (save: FriendsSave, plant: ParkPlantId): FriendsSave =>
   plantStep(save, plant) === 'please' ? give(save, plantFriend(plant), 3) : save
+
+/** Every guardian one has, for a room: which of them suit a level is the room's to say. */
+export const broughtBy = ({ hearts }: Pick<FriendsSave, 'hearts'>): { id: FighterId; hearts: 1 | 2 | 3 }[] =>
+  friends.flatMap(({ id }) => hearts[id] ? [{ id: fighterOf(id), hearts: hearts[id] as 1 | 2 | 3 }] : [])

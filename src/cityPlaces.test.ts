@@ -2,9 +2,9 @@ import { concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
 import { describe, expect, it } from 'vitest'
 import { cityGround } from './cityGround'
 import { placeInk, placeItem } from './cityPlaceArt'
-import { cityView, fitView, nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, sheetWorld, streetWay, viewHeight, wayEnd, worldView, zoomView } from './cityPlaces'
+import { cityView, fitView, gamePlaces, nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, sheetWorld, streetWay, viewHeight, wayEnd, worldView, zoomView } from './cityPlaces'
 import { habitats, safariIsland, safariOutline } from './safariLand'
-import { cityStops, cityWestLand, regions, route, type CityStop, type Point } from './walkmap'
+import { cityStops, cityWestLand, fishingSpot, shipEntry, regions, route, type CityStop, type Point } from './walkmap'
 
 // Even-odd test: is a point on this piece of ground?
 const covers = (shape: readonly Point[], { x, z }: Point) => {
@@ -17,6 +17,17 @@ const covers = (shape: readonly Point[], { x, z }: Point) => {
 }
 
 describe('city map places', () => {
+  it('marks both relocated shore destinations at their actual positions', () => {
+    expect(places.find((place) => place.id === 'ship')?.at).toEqual(shipEntry)
+    expect(places.find((place) => place.id === 'fish')?.at).toEqual(fishingSpot)
+  })
+
+  it('lists Phở in Play with the existing restaurant art and destination', () => {
+    expect(gamePlaces).toContain('pho')
+    expect(placeItem('pho')).toContain('pho')
+    expect(placeOfStop('pho').id).toBe('pho')
+  })
+
   it('reaches every stop in the city, each from exactly one item', () => {
     for (const stop of Object.keys(cityStops) as CityStop[]) {
       expect(places.filter((place) => place.id === stop || place.inside?.includes(stop)), stop).toHaveLength(1)

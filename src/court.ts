@@ -1,14 +1,11 @@
+import { frameDiagnostics } from './frameDiagnostics'
+import { noteDrawnFrame } from './FpsCounter'
+import { drawDue, type RenderPacing } from './renderPacing.hot'
+import type { PhoShift } from './phoShift'
 import { flatWorld } from './flatTone'
-import { flagWind } from './games/badminton/rendering/court/courtMotion.hot'
-import { OceanSunGlint } from './oceanSunGlint'
-import { stepSea } from './games/badminton/rendering/shuttle/flight.hot'
 import { contactShadow } from './games/badminton/rendering/court/courtFinish'
-import { makeMooredShip, shipWaterline } from './mooredShip'
-import { rockMooredShip } from './mooredShip.hot'
 import { waitForScene } from './lobbyReady'
-import { makeOceanRippleTexture } from './sunsetSky'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { courtCloudOffset, stepCourtBreeze } from './atmosphere.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -22,7 +19,7 @@ import type { CemeteryStage } from './games/cemetery/rendering/cemeteryStage'
 import type { Safari, SafariSound } from './safariSim'
 import type { Appearance } from './characterAppearance'
 import type { AudioTimbre, FishingSound } from './games/sunset-catch'
-import { makeCourtAudio, type StingerSound } from './audio'
+import { makeCourtAudio, type PhoSound, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race'
 import { color, makeGeometry, vector } from './geometry'
@@ -32,11 +29,12 @@ import { makeVenue } from './games/badminton/rendering/court/venue'
 import { makeLobby } from './lobby'
 import { createConcertAudio } from './games/tuan-tour/audio/player'
 import { concertStageAnchor } from './games/tuan-tour/layout'
-import { shipEntry, startInside, startOutside } from './walkmap'
-import { makeGovernor, shaderFx, sharpSteps } from './perf'
+import { startInside, startOutside } from './walkmap'
+import { canvasSharpSteps, makeGovernor, shaderFx } from './perf'
 import { news } from './games/zombie-door/gameplay/guard'
 import type { Side } from './games/badminton/gameplay/game'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
+import type { SoloMatchSnapshot } from './games/badminton/gameplay/soloMatch'
 import {
   createBadmintonRuntime,
   type PvpCourtView,
@@ -49,6 +47,8 @@ export type { PvpCourtView, ReceiverGuide, TimingCue }
 type Callbacks = {
   onRally: (state: RallyState) => void
   onFinish: (review: MatchReview) => void
+  onSoloMatch: (state: SoloMatchSnapshot) => void
+  onSoloFinish: (state: SoloMatchSnapshot) => void
   onTimingWindow: (cue: TimingCue) => void
   onSwingMiss: (reason?: MissAttempt['reason']) => void
   onGuide: (guide: ReceiverGuide) => void
@@ -78,7 +78,7 @@ type Callbacks = {
 
 export type GameController = {
   ready: Promise<void>
-  start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) => void
+  start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number, soloSeed?: number) => void
   startPvp: (view: PvpCourtView) => void
   updatePvp: (view: PvpCourtView) => void
   previewPvpSwing: (shotId: number, side: Side) => void
@@ -99,19 +99,32 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  phoSound: (event: PhoSound) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
-  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number) => void
+  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number, fresh?: boolean) => void
   startLevel: (level: number) => void
   leaveHouse: () => void
   /** False while the other world is not ready yet. */
   enterHouse: (level: number) => boolean
+  /** A level of a room, or null for one's own house again. */
+  layRoom: (laid: import('./games/zombie-door/gameplay/houseProtocol').HouseLaid | null, seat: string, link: import('./games/zombie-door/app/houseMirror').HouseLink | null) => Promise<void>
+  /** Raises the map of a level ahead, wherever one stands. */
+  prepareRoom: (level: number) => void
+  /** On from a level that is over, once everybody is ready. */
+  nextInRoom: () => void
+  hearRoom: (state: import('./games/zombie-door/gameplay/houseProtocol').HouseState) => void
   guardDo: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
   houseSpots: () => import('./games/zombie-door/app/houseGuard').HouseSpots
   guardPick: (id: import('./friends').FighterId) => boolean
   guardPull: () => void
   guardDrop: () => void
   guardStart: () => void
+  guardWelcome: () => void
+  guardSkip: () => void
+  guardDemo: () => void
+  guardNext: () => void
+  guardReal: () => void
   setHousePaused: (paused: boolean) => void
   setBitten: (ids: readonly string[]) => void
   playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
@@ -130,7 +143,6 @@ export type GameController = {
   /** The walker does what it takes to befriend whatever stands there. */
   befriend?: (kind: import('./befriendFx.hot').Befriending, x: number, y: number, z: number) => void
   stingerSound: (kind: StingerSound) => void
-  selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
@@ -155,6 +167,7 @@ export type GameController = {
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
   stopLobbyWalk: () => void
+  setLobbySprint?: (sprint: boolean) => void
   /** Ends a safari trip: the visitor is put at the ticket desk. */
   leaveSafari?: () => void
   /** Ends a visit to the circus: the visitor is put before its door. */
@@ -164,7 +177,11 @@ export type GameController = {
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'pickRemotePlayer' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
     'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
+  enterPhoShift: () => boolean
+  leavePhoShift: () => void
+  showPhoShift: (shift: PhoShift | null, celebrationMs?: number) => void
   getCameraHeading: () => number
+  getRadarPose: () => { x: number; z: number; yaw: number; cameraYaw: number }
   getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
@@ -172,6 +189,7 @@ export type GameController = {
   setReducedMotion: (value: boolean) => void
   setMenuPaused: (value: boolean) => void
   setMuted: (value: boolean) => void
+  setConcertMuted: (value: boolean) => void
   dispose: () => void
 }
 
@@ -197,7 +215,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const query = new URLSearchParams(location.search)
   let inLobby = true
   let needsRender = true
-  let shipCourt = false
   let reducedMotion = false
   let quality = 0
   let appliedNight = -1
@@ -206,18 +223,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
-    const closeShipView = shipCourt && !inLobby && aspect < 1
-    // Keep the camera on the centerline and ahead of the aft mast.
-    const x = 0
-    const y = shipCourt ? 5.5 : 5
-    const z = shipCourt ? 10.35 : 12.8
-    if (courtCameraBase.x !== x || courtCameraBase.y !== y || courtCameraBase.z !== z) {
-      courtCameraBase.set(x, y, z)
-      camera.position.copyFrom(courtCameraBase)
-      camera.setTarget(courtLookAt)
-    }
-    const halfWidth = closeShipView ? 0.493 : shipCourt ? 0.54 : 0.435
-    camera.fov = Math.max(shipCourt && !closeShipView ? 1.04 : 0.79, 2 * Math.atan(halfWidth / aspect))
+    camera.fov = Math.max(0.79, 2 * Math.atan(0.435 / aspect))
   }
 
   const geometry = makeGeometry(scene)
@@ -230,29 +236,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const stadiumModules = courtModules.filter((module) => !sharedModules.includes(module))
   for (const { fallback } of stadiumModules) for (const mesh of fallback) mesh.parent = venue.stadium
 
-  const mooring = new TransformNode('court at sea', scene)
-  const ship = makeMooredShip(scene, geometry, () => { needsRender = true })
-  const pennants = scene.getMeshByName('wind pennants')!
   const net = scene.getMeshByName('net')!
   const tape = scene.getMeshByName('net tape')!
-  ship.parent = mooring
-  ship.position.y = -0.13
-  const sea = CreateGround('mooring water', { width: 340, height: 340 }, scene)
-  const seaMaterial = paint('mooring water', '#ffffff')
-  seaMaterial.diffuseTexture = makeOceanRippleTexture(scene, 34, 34).texture
-  const shipGlint = new OceanSunGlint(seaMaterial)
-  sea.material = seaMaterial
-  sea.position.y = ship.position.y + shipWaterline
-  sea.parent = mooring
-  sea.isPickable = false
-  mooring.setEnabled(false)
-
-  function selectShipCourt(selected: boolean) {
-    shipCourt = selected
-    frameCourt()
-    venue.setMooredCourt(selected)
-    mooring.setEnabled(selected)
-  }
 
   const shadow = paint('opponent shadow', '#102b29', 1)
   shadow.disableLighting = true
@@ -290,19 +275,21 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark, callbacks.onHouse && {
       ...callbacks.onHouse,
       happened(flags) {
-        if (flags & news.rung) audio.race('bell')
+        if (flags & (news.rung | news.rush)) audio.race('bell')
         if (flags & news.hit) audio.race('shuttle')
         if (flags & (news.bite | news.knocked)) audio.race('rock')
         if (flags & news.drop) audio.race('coin')
-        if (flags & news.lamp) audio.stinger('fail')
+        if (flags & news.lost) audio.stinger('fail')
         if (flags & news.taken) audio.stinger('dark')
         if (flags & news.relit) audio.stinger('lit')
-        if (flags & news.waveDone) audio.stinger('stamp')
+        if (flags & news.won) audio.stinger('stamp')
         if (flags & news.placed) audio.fishing('ratchet')
         callbacks.onHouse!.happened(flags)
       },
     }, callbacks.onCircus)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
+  let globalMuted = false
+  let concertMuted = false
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
       const point = lobby.getPlayerPosition()
@@ -315,7 +302,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const clamped = Math.max(0, Math.min(1, level))
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
-    shipGlint.strength = Math.max(0, 1 - clamped * 1.45) * 1.22
     cast.alpha = 0.29 - 0.21 * clamped
     lighting.setAtmosphere(clamped)
     venue.setAtmosphere(clamped)
@@ -350,36 +336,67 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
     quality = level
-    if (level >= 1) engine.setHardwareScalingLevel(1.45)
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
     lobby.setRaceQuality(level)
     venue.showCrowd(level < 2)
     venue.setFloodlightEffects(shaderFx(level).bloom)
     badminton.setQuality(level)
-    engine.resize()
+    sizeCanvas()
+  }
+  const forced = Number(query.get('quality'))
+  const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  let deviceRatio = window.devicePixelRatio
+  let sharpCeiling = forced >= 1 ? 1 : 2
+  let sharp: readonly number[] = [1]
+  let downgrades = 0
+  let lastDowngradeReason: string | null = null
+  const courtPacing: RenderPacing = { fps: 0, next: 0 }
+  function syncGovernorDiag() {
+    frameDiagnostics?.setGovernor({
+      quality,
+      sharp: quality >= 1 ? 1 / 1.45 : sharp[sharp.length - 1],
+      downgrades,
+      lastReason: lastDowngradeReason,
+    })
+  }
+  const governor = makeGovernor(setQuality, 0, step => {
+    sharpCeiling = sharp[step]
+    sizeCanvas()
+  }, (reason, value) => {
+    downgrades++
+    lastDowngradeReason = `${reason}:${value}`
+    syncGovernorDiag()
+  })
+
+  function sizeCanvas() {
+    deviceRatio = window.devicePixelRatio
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    if (width > 0 && height > 0) {
+      sharp = canvasSharpSteps(width, height, deviceRatio, coarsePointer, sharpCeiling)
+      governor.setSpare(quality >= 1 ? 0 : sharp.length - 1)
+      const scale = quality >= 1 ? 1.45 : 1 / sharp[sharp.length - 1]
+      if (engine.getHardwareScalingLevel() !== scale) engine.setHardwareScalingLevel(scale)
+      else engine.resize()
+    }
+    syncGovernorDiag()
     needsRender = true
   }
-  const forced = Number(query.get('quality')), sharp = sharpSteps(forced >= 1 ? 1 : window.devicePixelRatio)
-  function setSharp(step: number) {
-    engine.setHardwareScalingLevel(1 / sharp[step])
-    needsRender = true
-  }
-  setSharp(sharp.length - 1)
-  const governor = makeGovernor(setQuality, sharp.length - 1, setSharp)
+  sizeCanvas()
   lobby.setEffects(shaderFx(0))
   if (forced >= 1 && forced <= 3) {
     for (let level = 1; level <= forced; level++) setQuality(level)
   }
   const resize = new ResizeObserver(() => {
-    engine.resize()
+    sizeCanvas()
     frameCourt()
     if (lobbyReady && inLobby) lobby.frame()
-    needsRender = true
   })
   resize.observe(canvas)
   let menuPaused = false
+  let drewLobby = false
   function syncClock() {
+    drewLobby = false
     const hidden = document.hidden || menuPaused
     badminton.setClockHidden(hidden)
     if (!hidden) needsRender = true
@@ -455,7 +472,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onHarryState?.(state)
   }
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen || studioOpen) return
+    if (deviceRatio !== window.devicePixelRatio) sizeCanvas()
+    if (document.hidden || fishingOpen || studioOpen) {
+      drewLobby = false
+      return
+    }
     // The game menu freezes the clock and simulation, but keeps drawing the
     // last frame so a fullscreen resize never leaves a blank canvas behind it.
     if (menuPaused) {
@@ -465,13 +486,20 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
           if (lobbyReady) lobby.renderFrozen()
         } else {
           scene.render()
+          noteDrawnFrame()
+          frameDiagnostics?.draw('badminton')
         }
       }
       return
     }
     const delta = engine.getDeltaTime()
     if (inLobby) {
-      if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
+      // Sample the engine tick after a draw, never the interval between paced draws.
+      const measured = drewLobby
+      const force = needsRender
+      needsRender = false
+      drewLobby = lobbyReady && lobby.render(delta / 1000, performance.now(), coarsePointer, force)
+      if (measured && !force) governor.frame(delta)
       if (gokuActive) {
         notifyGokuForm()
         notifyGokuState()
@@ -479,15 +507,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       notifyHarryState()
       return
     }
+    drewLobby = false
     badminton.step(delta)
-    if (shipCourt && (needsRender || !reducedMotion)) {
-      const now = performance.now()
-      stepSea(shipGlint, now, reducedMotion || quality >= 2)
-      flagWind(pennants.rotation, now, reducedMotion || quality >= 2)
-      rockMooredShip(ship.rotation, now, reducedMotion)
-      needsRender = true
-    }
-    if (needsRender) {
+    if (needsRender && drawDue(courtPacing, performance.now(), 60, false)) {
       const nightFactor = badminton.nightFactor
       motes.setEnabled(!inLobby && !reducedMotion && quality === 0 && nightFactor < 0.7)
       if (motes.isEnabled()) {
@@ -500,7 +522,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         breezeSeconds = stepCourtBreeze(breezeSeconds, delta, reducedMotion || quality >= 2)
         venue.cloudsMesh.position.x = courtCloudOffset(breezeSeconds)
       }
+      const renderStarted = frameDiagnostics ? performance.now() : 0
       scene.render()
+      noteDrawnFrame()
+      if (frameDiagnostics) frameDiagnostics.recordRender(performance.now() - renderStarted)
+      frameDiagnostics?.draw('badminton')
       governor.frame(delta)
     }
     if (gokuActive) {
@@ -512,7 +538,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   return {
     ready,
-    selectShipCourt,
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,
     walkToStop: lobby.walkToStop,
@@ -520,20 +545,31 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
       fishingOpen = open
+      if (!open) needsRender = true
       lobby.stopWalking()
     },
+    phoSound: audio.pho,
     setFriends: lobby.setFriends,
     setDoorLit: lobby.setDoorLit,
     setHouse: lobby.setHouse,
     startLevel: lobby.startLevel,
     leaveHouse: lobby.leaveHouse,
     enterHouse: lobby.enterHouse,
+    layRoom: lobby.layRoom,
+    prepareRoom: lobby.prepareRoom,
+    hearRoom: lobby.hearRoom,
+    nextInRoom: lobby.nextInRoom,
     guardDo: lobby.guardDo,
     houseSpots: lobby.houseSpots,
     guardPick: lobby.guardPick,
     guardPull: lobby.guardPull,
     guardDrop: lobby.guardDrop,
     guardStart: lobby.guardStart,
+    guardWelcome: lobby.guardWelcome,
+    guardSkip: lobby.guardSkip,
+    guardDemo: lobby.guardDemo,
+    guardNext: lobby.guardNext,
+    guardReal: lobby.guardReal,
     setHousePaused: lobby.setHousePaused,
     setBitten: lobby.setBitten,
     playFlood: lobby.playFlood,
@@ -552,19 +588,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       concertAudio.setActive(true)
       badminton.resetForLobby()
       lobby.reset(spot === 'park' ? lobby.getLocalPlayerPose()
-        : spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
-      selectShipCourt(false)
+        : spot === 'outside' ? startOutside : startInside)
       // Draw the outside spawn before queued model loads can delay the next animation frame.
-      if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
+      if (lobbyReady && spot === 'outside') lobby.render(0, performance.now(), coarsePointer, true)
     },
-    start(opponent, enter, teachMovement, quickPlaySeed) {
+    start(opponent, enter, teachMovement, quickPlaySeed, soloSeed) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
       if (harryActive) { athlete.cancelHarryActions(); lobby.cancelHarryActions() }
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
       concertAudio.setActive(false)
-      badminton.start(opponent, enter, teachMovement, quickPlaySeed, frameCourt)
+      badminton.start(opponent, enter, teachMovement, quickPlaySeed, frameCourt, soloSeed)
     },
     startPvp(view) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
@@ -679,10 +714,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     clearLobbyKeys: lobby.clearKeys,
     stopLobbyWalk: lobby.stopWalking,
+    setLobbySprint: lobby.setSprint,
     leaveSafari: lobby.leaveSafari,
     leaveCircus: lobby.leaveCircus,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    enterPhoShift: lobby.enterPhoShift,
+    leavePhoShift: lobby.leavePhoShift,
+    showPhoShift: lobby.showPhoShift,
     nightSound: audio.night,
     nightAmbience: audio.nightAmbience,
     cemetery: lobby.cemetery,
@@ -690,6 +729,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     safariSound: audio.safari,
     befriend: lobby.befriend,
     getCameraHeading: lobby.getCameraHeading,
+    getRadarPose: lobby.getRadarPose,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,
     club: lobby,
@@ -714,9 +754,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       needsRender = true
     },
     setMuted(value) {
+      globalMuted = value
       audio.setMuted(value)
-      concertAudio.setMuted(value)
+      concertAudio.setMuted(globalMuted || concertMuted)
       if (!value && badminton.active) audio.unlock()
+    },
+    setConcertMuted(value) {
+      concertMuted = value
+      concertAudio.setMuted(globalMuted || concertMuted)
     },
     dispose() {
       document.removeEventListener('visibilitychange', syncVisibility)

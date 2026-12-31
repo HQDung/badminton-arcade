@@ -360,6 +360,11 @@ function chaikin(points: readonly TrackPoint[], iterations = 4): TrackPoint[] {
   })
 }
 
+const smoothedSources = new WeakSet<readonly TrackPoint[]>()
+export function registerSmoothedPath(points: readonly TrackPoint[]): void {
+  smoothedSources.add(points)
+}
+
 const smoothedCache = new WeakMap<readonly TrackPoint[], TrackPoint[]>()
 function smoothedPoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
   let pts = smoothedCache.get(points)
@@ -371,7 +376,7 @@ function smoothedPoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
 }
 
 function effectivePoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
-  return points === grandPrixPath ? smoothedPoints(points) : points
+  return points === grandPrixPath || smoothedSources.has(points) ? smoothedPoints(points) : points
 }
 
 // Loop length per source path. Recomputing the whole loop on every pointAt was
@@ -497,6 +502,24 @@ export function raceFov(walkFov: number, kick = 0): number {
   const capped = Math.min(walkFov, raceFovCap)
   const extra = Math.max(0, Math.min(raceFovKickMax, kick))
   return Math.min(raceFovMax, capped + extra)
+}
+
+// Allow extra room around the chair in narrow portrait and short landscape
+// views. The wide framing also leaves room for rivals close behind the player.
+export function raceChaseBack(aspect: number): number {
+  const portrait = Math.min(1.32, Math.max(1, 0.64 / aspect))
+  const wide = 1 + 0.40 * wideRaceFraming(aspect)
+  return raceCamBack * Math.max(portrait, wide)
+}
+
+function wideRaceFraming(aspect: number): number {
+  return Math.max(0, Math.min(1, (aspect - 1.6) / 0.56))
+}
+
+// Aim lower in short landscape frames so a close rival behind the chair
+// stays in view while the road ahead still occupies the top of the frame.
+export function raceChaseLookDrop(aspect: number): number {
+  return 2.2 * wideRaceFraming(aspect)
 }
 
 // Race-camera height at arc distance s: normally chairY + height, but never
@@ -649,8 +672,9 @@ export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): Ro
   const length = trackLength(points)
   const lats = [-1.2, 1.25, -1.25, 0, 1.2, -1.2, 1.25, 0, -1.25, 1.2, -1.25]
   const clearBeforeSplash = points === grandPrixPath
+  const clearGlideCorridor = points === grandPrixPath || smoothedSources.has(points)
   let peakS = -1
-  if (clearBeforeSplash) {
+  if (clearGlideCorridor) {
     let peakY = -Infinity
     for (let s = 0; s <= length; s += 1) {
       const y = pointAt(s, points).y
@@ -800,6 +824,38 @@ export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number):
   return span
 }
 
+/** Freeze only still-active offline contact deadlines while the race is paused. */
+export function shiftRaceContactDeadlines(
+  racers: { wobbleCooldownUntil: number; yieldUntil: number }[],
+  pairs: Map<number, number>,
+  pausedAt: number,
+  now: number,
+): void {
+  const span = Math.max(0, now - pausedAt)
+  for (const racer of racers) {
+    if (racer.wobbleCooldownUntil > pausedAt) racer.wobbleCooldownUntil += span
+    if (racer.yieldUntil > pausedAt) racer.yieldUntil += span
+  }
+  for (const [pair, until] of pairs) {
+    if (until > pausedAt) pairs.set(pair, until + span)
+  }
+}
+
+/** Freeze active offline item deadlines without reviving expired ones. */
+export function shiftRaceItemDeadlines(
+  racers: { itemSpinUntil: number; botItemWaitUntil: number }[],
+  peels: { active: boolean; safeUntil: number }[],
+  fromAt: number,
+  span: number,
+): void {
+  if (span <= 0) return
+  for (const racer of racers) {
+    if (racer.itemSpinUntil > fromAt) racer.itemSpinUntil += span
+    if (racer.botItemWaitUntil > fromAt) racer.botItemWaitUntil += span
+  }
+  for (const peel of peels) if (peel.active && peel.safeUntil > fromAt) peel.safeUntil += span
+}
+
 export const grandPrixBestKey = bestKey
 
 // Arc distance of the shipped-loop sample nearest to a plan-view point.
@@ -822,11 +878,15 @@ function nearestS(x: number, z: number): number {
 export const bankRoll = 0.75
 let stunt: { banks: number; flip: number; end: number } | undefined
 /** Where the deck is cut into slabs from the start line to the lap's end: finer where it turns or twists, so both skins read as one curve. */
-export function trackCuts(length = trackLength()): number[] {
+export function trackCuts(
+  length = trackLength(),
+  points: readonly TrackPoint[] = grandPrixPath,
+  rollFn: (s: number) => number = rollAt,
+): number[] {
   const cuts = [0]
   for (let s = 0; s < length;) {
-    const turning = Math.abs(turnDelta(pointAt(s).yaw, pointAt(Math.min(length, s + 2)).yaw))
-    s += Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollAt(s) || rollAt(s + 2) ? 1 : 2)
+    const turning = Math.abs(turnDelta(pointAt(s, points).yaw, pointAt(Math.min(length, s + 2), points).yaw))
+    s += Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollFn(s) || rollFn(s + 2) ? 1 : 2)
     cuts.push(s)
   }
   return cuts
@@ -851,4 +911,10 @@ export function rollAt(s: number): number {
     : t > 1 - ease ? 1 - rate * (1 - t) * (1 - t) / (2 * ease)
       : rate * (t - ease / 2)
   return Math.PI * 2 * turned
+}
+
+export function raceCameraEase(elapsedMs: number, durationMs: number, reduced: boolean) {
+  if (reduced || durationMs <= 0) return 1
+  const t = Math.max(0, Math.min(1, elapsedMs / durationMs))
+  return t * t * (3 - 2 * t)
 }

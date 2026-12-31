@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { LastActivity } from './lastActivity'
 import { Sheet } from './Sheet'
 import { LazyChunk } from './LazyChunk'
 import { roomHeading, type RoomKind } from './RoomSheet'
@@ -22,6 +23,7 @@ import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
 import type { Copy, Locale } from './i18n'
+import { bgmStations, findBgmTrack, tracksForStation, type BgmSelection, type BgmStationId } from './bgm'
 
 // The Play tab is the only screen that renders an arcade game page, so its module
 // (and CSS) loads when the tab first opens instead of with the entry. LazyChunk
@@ -48,16 +50,21 @@ export type MenuSheetProps = {
   onBack?: () => void
   onResume: () => void
   xu?: number
+  directPlay?: { lastActivity: LastActivity | null; enabled: boolean; onPlay: (activity: LastActivity) => void }
   court?: Omit<CourtPaneProps, 'text'>
   city?: {
     player: () => Point
     quest: QuestState
     onGo: (place: CityStop | 'gate') => void
+    onGoGame?: (place: CityStop | 'gate') => void
     onCourt: () => void
     onShip: () => void
     onFish: () => void
+    onFishGame?: () => void
     onBoard: () => void
     onCasilo: () => void
+    /** Guarding the house with others; missing where there is no server. */
+    onHouseRoom?: () => void
     stamps: StampBook
     onStamps: () => void
     /** The book of friends, once the door has been held. */
@@ -77,6 +84,8 @@ export type MenuSheetProps = {
     onMotion: () => void
     softFrights: boolean
     onFrights: () => void
+    showFps?: boolean
+    onShowFps?: () => void
     fullscreen: FullscreenState
     fullscreenBlocked: boolean
     fullscreenLabel: string
@@ -88,6 +97,9 @@ export type MenuSheetProps = {
     onStudio: () => void
     /** The club music sheet, only while walking in town. */
     onMusic?: () => void
+    bgm?: BgmSelection
+    onBgm?: (next: BgmSelection) => void
+    onBgmNext?: () => void
     onResetCamera: () => void
     keys: Keys
     onKeys: (value: Keys) => void
@@ -140,10 +152,10 @@ export function MenuSheet(p: MenuSheetProps) {
       badge={heading?.badge ?? (p.tabs && p.tab !== 'me' && !subPage && p.xu !== undefined ? (
         p.city?.over
           ? <span className="sheet-coins" aria-label={text.door.light(p.city.over.light)}><Light />{p.city.over.light.toLocaleString()}</span>
-          : <span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span>
+          : <span className="menu-balance">{p.settings && <button type="button" className="menu-mute" aria-label={text.settings.sound} aria-pressed={!p.settings.muted} onClick={p.settings.onAudio}><MenuIcon kind="sound" />{p.settings.muted && <span aria-hidden="true">×</span>}</button>}<span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span></span>
       ) : undefined)}
       backLabel={text.menu.back} closeLabel={p.tabs ? text.settings.close : text.menu.back}
-      placement="center" className={p.tabs && p.tab === 'city' ? 'menu-sheet gta-pause-sheet city-atlas-open' : 'menu-sheet gta-pause-sheet'}
+      placement="center" className={`menu-sheet gta-pause-sheet${p.tabs && p.tab === 'city' ? ' city-atlas-open' : ''}${p.tabs && p.tab === 'play' && !childLayer ? ' menu-play-open' : ''}`}
       footer={p.tabs && (
         <>
           {canResume && roomLive && (
@@ -169,7 +181,7 @@ export function MenuSheet(p: MenuSheetProps) {
               {(ArcadeGamePage) => <ArcadeGamePage arcade={arcade.view} text={text} />}
             </LazyChunk>
           ) : p.court && (inRoomForm || group === 'court') ? <CourtPane {...p.court} rows text={text} />
-          : <PlayPane group={group} onOpen={openGroup} court={p.court} city={p.city} arcade={arcade} text={text} />
+          : <PlayPane group={group} onOpen={openGroup} court={p.court} city={p.city} arcade={arcade} directPlay={p.directPlay} text={text} />
         )}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
@@ -198,7 +210,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
   // From over there the city begins at the gate.
   const playerPos = over ? gateArrival : real
   const [inCity, setInCity] = useState(!over)
-  const map = text.city.map
   const questTotal = questSteps.length
   if (over && spots && !inCity) return (
     <div className="city-map">
@@ -238,12 +249,13 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
 
 // Every game: the quick one first, then each place on the map that has one,
 // then the small games and the ones played with a friend.
-function PlayPane({ group, onOpen, court, city, arcade, text }: {
+function PlayPane({ group, onOpen, court, city, arcade, directPlay, text }: {
   group?: Group
   onOpen: (group: Group) => void
   court?: MenuSheetProps['court']
   city?: MenuSheetProps['city']
   arcade?: MenuSheetProps['arcade']
+  directPlay?: MenuSheetProps['directPlay']
   text: Copy
 }) {
   if (group === 'mini' && arcade) return (
@@ -260,29 +272,63 @@ function PlayPane({ group, onOpen, court, city, arcade, text }: {
       {court && (
         <button type="button" onClick={court.onPvp}><MenuIcon kind="friends" /><span>{text.menu.playPvp}<small>{text.arcade.friendHints.court}</small></span></button>
       )}
+      {city?.onHouseRoom && <button type="button" data-house-room onClick={city.onHouseRoom}><MenuIcon kind="towers" /><span>{text.houseRoom.title}<small>{text.houseRoom.hint}</small></span></button>}
       <button type="button" onClick={() => arcade.onOpen('duel')}><MenuIcon kind="towers" /><span>{text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small></span></button>
       <button type="button" onClick={() => arcade.onOpen('city')}><MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span></button>
     </div>
   )
-  const go = (id: GamePlaceId) => {
-    if (id === 'court') onOpen('court')
-    else if (id === 'casilo') city!.onCasilo()
-    else if (id === 'fish') city!.onFish()
-    else city!.onGo(id)
+  const walk = (id: GamePlaceId) => {
+    if (id === 'court') city!.onCourt()
+    else if (id === 'fish') (city!.onFishGame ?? city!.onFish)()
+    else (city!.onGoGame ?? city!.onGo)(id as Exclude<GamePlaceId, 'court' | 'fish' | 'casilo'>)
   }
+  const last = directPlay?.enabled ? directPlay.lastActivity : null
+  const heroId = last === 'quickPlay' ? 'court' : last === 'fishing' ? 'fish' : last
   return (
     <div className="menu-play">
       {arcade?.view.sessionCard}
-      {court && <button type="button" className="primary" data-action="quick" onClick={court.onQuickPlay}>{text.menu.playKiki}</button>}
+      {!arcade?.view.sessionCard && city && (last ? (
+        <button type="button" className="menu-hero" onClick={() => directPlay!.onPlay(last)}>
+          <img src={placeItem(heroId!)} alt="" /><span><small>{text.menu.playAgain}</small><strong>{text.menu.games[heroId!]}</strong></span><ChevronIcon />
+        </button>
+      ) : court && <button type="button" className="menu-hero" onClick={() => onOpen('court')}>
+        <img src={placeItem('court')} alt="" /><span><small>{text.menu.suggested}</small><strong>{text.menu.games.court}</strong></span><ChevronIcon />
+      </button>)}
       {city && (
         <>
-          <h3>{text.menu.onMap}</h3>
+          <h3>{text.menu.gamesTitle} ({gamePlaces.length})</h3>
           <div className="menu-games">
-            {gamePlaces.map((id) => (
-              <button key={id} type="button" data-game={id} onClick={() => go(id)}>
-                <img src={placeItem(id)} alt="" width="76" height="68" />{text.menu.games[id]}
-              </button>
-            ))}
+            {gamePlaces.map((id) => {
+              const dual = id === 'court' || id === 'race' || id === 'fish'
+              const activity = id === 'race' ? 'race' : 'fishing'
+              const disabled = id !== 'court' && dual && !directPlay?.enabled
+              const action = id === 'court' ? text.menu.modes : id === 'casilo' ? text.menu.open : dual ? (disabled ? text.menu.unavailable : text.menu.play) : text.menu.goToLocation
+              const name = text.menu.games[id]
+              const main = () => id === 'court' ? onOpen('court') : id === 'casilo' ? city.onCasilo() : dual ? directPlay?.onPlay(activity) : walk(id)
+              return <div className={`menu-game ${dual ? 'dual' : 'single'}`} data-game={id} key={id}>
+                <button type="button" className="menu-game-main" aria-label={`${name} · ${action}`} disabled={disabled} onClick={main}>
+                  <span className="menu-game-body">
+                    <img src={placeItem(id)} alt="" width="48" height="48" />
+                    <span className="menu-game-copy">
+                      <strong>{name}</strong>
+                      {dual && <small>{action}</small>}
+                    </span>
+                  </span>
+                  {!dual && (
+                    <span className="menu-game-footer">
+                      {id !== 'casilo' && <span aria-hidden="true">⌖</span>}
+                      <span>{action}</span>
+                    </span>
+                  )}
+                </button>
+                {dual && (
+                  <button type="button" className="menu-game-location" aria-label={`${name} · ${text.menu.goToLocation}`} onClick={() => walk(id)}>
+                    <span aria-hidden="true">⌖</span>
+                    <span>{text.menu.goToLocation}</span>
+                  </button>
+                )}
+              </div>
+            })}
           </div>
         </>
       )}
@@ -377,6 +423,7 @@ function MePane({ group, onOpen, s, arcade, text }: {
         onClick: s.onFullscreen, pressed: s.fullscreen === 'on', disabled: s.fullscreen === 'unsupported', aria: s.fullscreenLabel, note: s.fullscreenMessage || undefined,
       },
       { key: 'frights', icon: 'ghost', label: text.settings.frights, value: s.softFrights ? text.settings.frightsSoft : text.settings.frightsFull, onClick: s.onFrights },
+      ...(s.onShowFps ? [{ key: 'fps', icon: 'spark' as const, label: text.settings.fps, onClick: s.onShowFps, pressed: Boolean(s.showFps) }] : []),
     ],
     controls: [
       { key: 'movement', icon: 'swipe', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
@@ -390,8 +437,8 @@ function MePane({ group, onOpen, s, arcade, text }: {
         <div className="setting-list">
           <GroupRow id="character" icon="shirt" hint={[text.settings.characterStudio]} onOpen={onOpen} text={text} />
           <GroupRow id="gestures" icon="hand" hint={[text.arcade.hideRudeLabel]} onOpen={onOpen} text={text} />
-          <GroupRow id="audio" icon="sound" hint={[text.settings.sound, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
-          <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen]} onOpen={onOpen} text={text} />
+          <GroupRow id="audio" icon="sound" hint={[text.settings.sound, text.settings.bgm, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
+          <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen, text.settings.fps]} onOpen={onOpen} text={text} />
           <GroupRow id="controls" icon="keys" hint={[text.settings.movement, text.arcade.controls]} onOpen={onOpen} text={text} />
           <SettingRows rows={[{ key: 'language', icon: 'globe', label: text.settings.language, value: s.localeName, onClick: s.onLocale, aria: text.settings.languageAria(s.localeName) }]} />
         </div>
@@ -406,6 +453,9 @@ function MePane({ group, onOpen, s, arcade, text }: {
           )}
         </div>
       )}
+      {group === 'audio' && s.bgm && s.onBgm && (
+        <BgmPicker bgm={s.bgm} onBgm={s.onBgm} onNext={s.onBgmNext} text={text} />
+      )}
       {group === 'display' && s.fullscreenMessage && <p className="game-menu-notice" role="status">{s.fullscreenMessage}</p>}
       {group === 'controls' && keysOpen && <KeySettings keys={s.keys} update={s.onKeys} text={text} />}
       {group === 'gestures' && arcade && (
@@ -414,6 +464,87 @@ function MePane({ group, onOpen, s, arcade, text }: {
             <button key={a} type="button" onClick={() => arcade.perform(a)}>{text.arcade.gestures[a] ?? a}</button>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+function BgmPicker({ bgm, onBgm, onNext, text }: { bgm: BgmSelection; onBgm: (next: BgmSelection) => void; onNext?: () => void; text: Copy }) {
+  const tracks = tracksForStation(bgm.station)
+  const active = findBgmTrack(bgm.station, bgm.trackId)
+  const pickStation = (station: BgmStationId) => {
+    onBgm({ ...bgm, station, trackId: '' })
+  }
+  return (
+    <div className="bgm-picker">
+      <div className="bgm-title">
+        <MenuIcon kind="music" />
+        <strong>{text.settings.bgm}</strong>
+      </div>
+      <p className="bgm-hint">{text.settings.bgmHint}</p>
+      <div className="bgm-stations" role="radiogroup" aria-label={text.settings.bgm}>
+        {bgmStations.map((station) => (
+          <button
+            key={station}
+            type="button"
+            className="bgm-station"
+            data-active={bgm.station === station || undefined}
+            aria-pressed={bgm.station === station}
+            onClick={() => pickStation(station)}
+          >
+            {text.settings.bgmStations[station]}
+          </button>
+        ))}
+      </div>
+      {tracks.length > 0 && (
+        <>
+          <div className="bgm-stations">
+            <button
+              type="button"
+              className="bgm-station"
+              data-active={bgm.shuffle || undefined}
+              aria-pressed={bgm.shuffle}
+              onClick={() => onBgm({ ...bgm, shuffle: !bgm.shuffle })}
+            >
+              {text.settings.bgmShuffle}
+            </button>
+            {onNext && (
+              <button type="button" className="bgm-station" onClick={onNext}>
+                {text.settings.bgmNext}
+              </button>
+            )}
+          </div>
+          <div className="bgm-tracks">
+            {tracks.map((track) => {
+              const selected = active?.id === track.id
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  className="bgm-track"
+                  data-active={selected || undefined}
+                  aria-pressed={selected}
+                  onClick={() => onBgm({ ...bgm, trackId: track.id })}
+                >
+                  <span className="bgm-track-title">{track.title}</span>
+                  <small className="bgm-track-artist">{track.artist}</small>
+                </button>
+              )
+            })}
+          </div>
+          <label className="bgm-vol">
+            <span>{text.settings.bgmVolume}</span>
+            <output>{bgm.volume}%</output>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              aria-label={text.settings.bgmVolume}
+              value={bgm.volume}
+              onChange={(e) => onBgm({ ...bgm, volume: Number(e.target.value) })}
+            />
+          </label>
+        </>
       )}
     </div>
   )

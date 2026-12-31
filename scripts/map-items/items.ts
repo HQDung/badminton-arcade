@@ -217,6 +217,15 @@ export const items: Record<string, () => void> = {
     rod([[0, 1.3, 0], [0, 2, 0]], .04, gold); ball(.15, gold, [0, 2.05, 0])
     block([.72, .4, .07], red, [.4, 1.78, 0], undefined, .035, (p) => { const t = p.x / .72 + .5; p.y *= 1 - .75 * t; p.z += .07 * sin(t * 5) })
   },
+  // Flappy Bird: a green ring on its post, and the yellow bird coming through.
+  'flappy-bird'() {
+    const green = '#2f9a5a', yellow = '#ffc53d'
+    rod([[0, -2, 0], [0, -1.2, 0]], .15, '#1f7a45')
+    ring(2.5, .34, green, [0, 0, 0], [PI / 2, 0, 0])
+    ball([1.35, 1.35, 1.35], yellow, [0, 0, .25])
+    for (const s of [-1, 1]) { ball([.72, .14, .5], '#e9a527', [s * .85, .02, .2], [0, 0, s * .35]); ball(.38, white, [s * .27, .4, .72]); ball(.18, dark, [s * .28, .42, .9]) }
+    turned([[0, 0], [.2, 0], [.03, .42], [0, .44]], red, [0, .06, .86], [PI / 2, 0, 0])
+  },
   // A concert stage: a round-nosed deck, a bright wall between two towers, a singer and the first row.
   'tuan-tour'() {
     const deck = '#8b5cf6', iron = '#3a3350', cyan = '#4fd8f0', pink = '#ff5f9e', steel = '#9aa2b8'
@@ -243,17 +252,12 @@ export const items: Record<string, () => void> = {
     }
   },
   // --- The house on the other side of the gate, for the map over there. ---
-  // The lamp of a lane: a lantern among flowers.
+  // A place to hold: a piece of the key of the gate.
   'over-lamp'() {
-    const iron = '#33463f'
-    turned([[0, -1.4], [.42, -1.4], [.4, -1.28], [.16, -1.18], [.09, -1], [.08, .55], [.2, .66], [0, .68]], iron)
-    turned([[0, .66], [.28, .68], [.42, 1.3], [0, 1.32]], '#ffd77c')
-    turned([[.5, 1.28], [.52, 1.36], [.2, 1.62], [.06, 1.7], [0, 1.86]], iron); ring(.6, .06, iron, [0, .7, 0])
-    for (const s of [0, 1, 2, 3]) { const a = s * PI / 2 + .4; rod([[cos(a) * .3, .7, sin(a) * .3], [cos(a) * .44, 1.3, sin(a) * .44]], .035, iron) }
-    for (const [x, z, s, c] of [[-1, .1, 1, '#ff8fa3'], [.95, .2, 1.05, '#ffd24a'], [-.45, .85, .8, '#ffffff'], [.5, .9, .8, '#ff8fa3'], [-.7, -.65, .8, '#ffd24a'], [.75, -.6, .85, '#ffffff']] as const) {
-      ball([.8 * s, .62 * s, .7 * s], '#5a9a58', [x, -1.2, z])
-      for (const [dx, dy, dz] of [[-.2, .26, .1], [.18, .3, .06], [0, .14, .32]]) ball([.26, .22, .26], c, [x + dx * s, -1.2 + dy * s, z + dz * s])
-    }
+    const gold = '#f0b429', deep = '#c98a1b'
+    ring(1.7, .36, gold, [0, 1.15, 0], [PI / 2, 0, 0]); ball(.42, '#d8344f', [0, 2.15, 0])
+    turned([[0, -1.4], [.2, -1.38], [.25, -1.25], [.25, .1], [.4, .16], [.4, .42], [0, .46]], gold); turned([[.38, .16], [.44, .2], [.44, .38], [.38, .42]], deep)
+    block([.95, .36, .36], gold, [.5, -1.05, 0], undefined, .08); block([.78, .34, .36], gold, [.42, -.4, 0], undefined, .08)
   },
   // The mansion itself, for the way home to it.
   'over-hall'() {

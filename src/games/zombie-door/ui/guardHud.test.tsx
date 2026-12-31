@@ -7,14 +7,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyFor, loadCopy } from '../../../i18n'
 import { makeHouseStore } from '../app/houseStore'
 import { acts, type GuardView } from '../app/houseGuard'
-import { prices } from '../gameplay/levels'
+import { levels, prices } from '../gameplay/levels'
+import { houseButton } from './houseKey'
+import { sceneOf } from './Lesson'
 import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, dark: [], left: 0, struck: false, storm: false, rest: 0,
+  act: 'swing', beams: false, level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -27,7 +29,7 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const show = (more: Partial<GuardHudProps> = {}) => act(async () => root.render(
-  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
+  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud fresh={false} panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
 ))
 const set = (more: Partial<GuardView>) => act(async () => store.set({ ...calm, ...more }))
 const one = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!
@@ -48,6 +50,14 @@ it('one coral button, and it says what it does', async () => {
   expect(said).toContain(copyFor.vi.house.acts.swing)
 })
 
+it('the racket of whoever wears Goku is a beam, and only the racket', async () => {
+  await show()
+  await set({ act: 'swing', beams: true })
+  expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.beam)
+  await set({ act: 'lift', beams: true })
+  expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.acts.lift)
+})
+
 it('answers the finger as it lands, once, and the keyboard too', async () => {
   await show()
   await press(one('[data-main]'))
@@ -56,17 +66,26 @@ it('answers the finger as it lands, once, and the keyboard too', async () => {
   expect(on.onDo).toHaveBeenCalledTimes(2)
 })
 
-it('tells the lamps, the waves, the light and what strength is left', async () => {
+it('tells a place that fell, the waves, the light and what strength is left', async () => {
   await show()
-  await set({ lamps: 2, wave: 1, phase: 'wave', light: 75, power: 1 })
-  expect(host.querySelectorAll('.house-lamps [data-on]')).toHaveLength(2)
-  expect(host.querySelectorAll('.house-lamps svg')).toHaveLength(3)
-  expect(one('.house-lamps').getAttribute('aria-label')).toBe(copyFor.vi.door.lamps(2))
-  expect(host.querySelectorAll('.house-waves i')).toHaveLength(3)
-  expect(host.querySelectorAll('.house-waves [data-on="done"]')).toHaveLength(1)
-  expect(host.querySelectorAll('.house-waves [data-on="now"]')).toHaveLength(1)
+  await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1 })
+  // Nothing counts the places all the time: one that falls is told when it happens.
+  expect(host.querySelector('.house-fell')).toBeNull()
+  await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1, struck: true })
+  expect(one('.house-fell').textContent).toBe(copyFor.vi.house.fell(2))
+  expect(host.querySelectorAll('.house-alarm:not([data-quiet])')).toHaveLength(1)
+  await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1 })
+  // One bar and nothing beside it, so that it stands in the middle under the gates.
+  expect(one('.house-waves').children).toHaveLength(1)
+  expect(host.querySelectorAll('.house-waves b')).toHaveLength(1)
   expect(one('.house-purse').textContent).toBe('75')
   expect(host.querySelectorAll('.house-power [data-on]')).toHaveLength(1)
+  // Level 1 sends twelve: with three left the bar is three quarters full.
+  await set({ phase: 'wave', rush: 1, left: 3 })
+  expect(one('.house-waves s').style.width).toBe('75%')
+  // The head goes along at the end of it.
+  expect(one('.house-waves b').style.left).toBe('75%')
+  expect(one('.house-waves').textContent).toBe('')
 })
 
 it('shows the levels only when their button is pressed, and not in a wave', async () => {
@@ -99,23 +118,19 @@ it('the tray shows every friend one has, with its price', async () => {
   expect(on.onPanel).toHaveBeenLastCalledWith(null)
 })
 
-it('one press starts the level; between its waves nothing asks to be pressed', async () => {
+it('one press starts the level; from then on nothing asks to be pressed, and a rush is announced', async () => {
   await show()
   expect(one('[data-start]').textContent).toBe('Bắt đầu')
   await act(async () => one('[data-start]').click())
   expect(on.onStart).toHaveBeenCalledTimes(1)
-  await set({ rest: 2, wave: 1 })
+  await set({ phase: 'wave', rush: 0, left: 12 })
   expect(one('[data-start]')).toBeNull()
   expect(one('[data-open="levels"]')).toBeNull()
-  expect(one('.house-count').tagName).not.toBe('BUTTON')
-  expect(one('.house-count').textContent).toBe('2')
-  expect(host.querySelector('.house-alarm')).toBeNull()
-  // The count is over: word that they are coming in.
-  await set({ rest: 0, wave: 1, phase: 'wave' })
-  expect(host.querySelector('.house-count')).toBeNull()
   expect(one('.house-alarm').textContent).toBe(copyFor.vi.house.alarm)
+  await set({ phase: 'wave', rush: 1, left: 6 })
+  expect(one('.house-alarm').textContent).toBe(copyFor.vi.house.rush)
   // Whoever walked out in the middle starts again by hand.
-  await set({ rest: 0, wave: 1 })
+  await set({})
   expect(one('[data-start]')).toBeTruthy()
 })
 
@@ -145,8 +160,8 @@ it('the map shows every level with its stars, and a card before one is played', 
 
 it('clouds lie over every map that cannot be played yet', async () => {
   await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
-  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8'])
-  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(8)
+  expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10'])
+  expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(6)
 })
 
 it('tapping a friend shows whom its map brings', async () => {
@@ -197,7 +212,7 @@ it('has no frames, and nothing too small for a thumb', () => {
 
 it('shows only who can be put down, with the book behind a button of its own', async () => {
   const root = host.ownerDocument
-  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  await show({ panel: 'friends', mine: { ...openHearts(emptyFriends()), hearts: {} } })
   expect(root.querySelector('[data-pick]')).not.toBeNull()
   expect(root.querySelector('[data-friend]')).toBeNull()
   await act(async () => root.querySelector<HTMLButtonElement>('[data-book]')!.click())
@@ -228,10 +243,312 @@ it('offers to take away whoever one stands beside, and only then', async () => {
   expect(on.onPull).toHaveBeenCalledTimes(1)
 })
 
+it('says before the last level of a map that there are no paths, on the tour as well', async () => {
+  await show()
+  expect(one('[data-free]')).toBeNull()
+  const plain = levels.find(({ free, broken, holes, dam }) => free && !broken && !holes && !dam)!.id
+  // The garden in ruins says its own.
+  await set({ level: 3 })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.broken)
+  // The street full of holes says its own as well.
+  await set({ level: 6 })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.holes)
+  // The burst dam says its own as well.
+  await set({ level: levels.find(({ dam }) => dam)!.id })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.dam)
+  await set({ level: plain })
+  expect(one('[data-free]').textContent).toBe(copyFor.vi.house.free)
+  await set({ level: plain, look: 1, beat: 1 })
+  expect(one('.house-say').textContent).toContain(copyFor.vi.house.free)
+  expect(host.textContent).not.toContain(copyFor.vi.house.tour[0])
+  await set({ level: plain, look: 0, beat: 0, phase: 'wave' })
+  expect(one('[data-free]')).toBeNull()
+})
+
 it('says so while a sandstorm blows', async () => {
   await show()
   await set({ phase: 'wave', storm: true })
   expect(one('.house-storm').textContent).toBe(copyFor.vi.house.storm)
   await set({ phase: 'wave', storm: false })
   expect(one('.house-storm')).toBeNull()
+})
+
+const names = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)].map((card) => card.dataset.pick ?? card.dataset.missing)
+
+it('puts those who suit the map first, the missing ones as black shapes, and everybody else under a note', async () => {
+  await show({ panel: 'friends' })
+  // Map 1. The lotus, which keeps the level's own pace, is not one of them.
+  expect(names('[data-best] button')).toEqual(['duaHau', 'plant:chuoi', 'animal:cuu', 'ghost:phong'])
+  expect(names('[data-further] button')).toEqual(['ot'])
+  expect(names('[data-others] button')).toEqual(['sen'])
+  expect(one('[data-others] p').textContent).toBe(copyFor.vi.house.othersNote)
+  // Black shapes say no name, and cannot be put down.
+  const missing = one('[data-missing="ghost:phong"]')
+  expect(missing.textContent).toBe(`? ? ?${copyFor.vi.friends.homes.cemetery}`)
+  expect(missing.getAttribute('aria-label')).toContain(copyFor.vi.friends.unknown)
+  await act(async () => one('[data-further] [data-pick="ot"]').click())
+  expect(on.onPick).toHaveBeenCalledWith('ot')
+})
+
+it('follows the map of the level, and leaves the note out with nobody to speak of', async () => {
+  await show({ panel: 'friends' })
+  await set({ level: 4, mates: [{ id: 'ot', hearts: 1, lent: false }, { id: 'duaHau', hearts: 1, lent: false }] })
+  expect(names('[data-best] button')).toEqual(['ot', 'plant:chomChom', 'animal:trau', 'animal:cay', 'ghost:nhai'])
+  expect(names('[data-others] button')).toEqual(['duaHau'])
+  await set({ level: 4, mates: [{ id: 'ot', hearts: 1, lent: false }] })
+  expect(one('[data-others]')).toBeNull()
+  // In the desert the sandstorm is told too.
+  await set({ level: 25, mates: [{ id: 'ot', hearts: 1, lent: false }] })
+  expect(names('[data-best] button')).toEqual(['plant:xrong', 'plant:bui', 'animal:lacda', 'animal:dadieu', 'ghost:chui'])
+  expect(one('[data-others] p').textContent).toContain(copyFor.vi.house.othersStorm)
+})
+
+it('lists those from later maps between, each with how much faster it is, but nobody on loan', async () => {
+  await show({ panel: 'friends' })
+  await set({ level: 3, mates: [{ id: 'duaHau', hearts: 1, lent: false }, { id: 'plant:lau', hearts: 1, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: false }] })
+  expect(names('[data-further] button')).toEqual(['plant:lau', 'ot'])
+  expect(names('[data-others] button')).toEqual(['sen'])
+  expect([...host.querySelectorAll('[data-ahead]')].map((tag) => tag.textContent)).toEqual([copyFor.vi.house.stronger(10), copyFor.vi.house.stronger(5)])
+  expect(one('[data-further] p').textContent).toBe(copyFor.vi.house.furtherNote(5))
+  await set({ level: 1, mates: [{ id: 'ot', hearts: 1, lent: true }] })
+  expect(one('[data-further]')).toBeNull()
+  expect(names('[data-others] button')).toEqual(['ot'])
+})
+
+it('a black shape tells where to find the friend and runs there; Back returns to the tray', async () => {
+  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  for (const [id, place] of [['ghost:phong', 'nghia-trang'], ['animal:cuu', 'safari'], ['plant:chuoi', 'park']]) {
+    await act(async () => one(`[data-missing="${id}"]`).click())
+    await act(async () => one('[data-way]').click())
+    expect(on.onGo).toHaveBeenLastCalledWith(place, id)
+    await act(async () => one('.sheet-back').click())
+    expect(one('[data-best]')).toBeTruthy()
+  }
+  expect(on.onPick).not.toHaveBeenCalled()
+})
+
+it('asks for a friend before it offers Start', async () => {
+  await show()
+  await set({ needs: true, placed: [] })
+  expect(one('[data-start]')).toBeNull()
+  // The button that always opens the friends glows; nothing else has to be learned.
+  expect(names('[data-focus]')).toHaveLength(1)
+  await act(async () => one('[data-open="friends"][data-focus]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('friends')
+  await set({ needs: true, placed: [], carrying: 'ot', act: 'put' })
+  expect(one('[data-focus]')).toBeNull()
+  // Where to put them is up to the player: not a word, not a glow.
+  expect(host.querySelector('.house-say, .house-tip')).toBeNull()
+  await set({ needs: true, placed: [], carrying: 'ot', act: 'put', room: true })
+  expect(one('[data-focus]')).toBeNull()
+  await set({})
+  expect(one('[data-focus]')).toBeNull()
+  expect(one('[data-start]')).toBeTruthy()
+})
+
+it('reddens the edge as a place is bitten, more once one falls', async () => {
+  await show()
+  expect(one('.house-struck')).toBeNull()
+  await set({ phase: 'wave', hit: 1 })
+  expect(one('.house-struck').hasAttribute('data-through')).toBe(false)
+  await set({ phase: 'wave', struck: true })
+  expect(one('.house-struck').hasAttribute('data-through')).toBe(true)
+})
+
+it('tours a map in three short lines, with a way to skip it', async () => {
+  await show()
+  for (const beat of [1, 2, 3] as const) {
+    await set({ look: 1, beat, needs: true, placed: [] })
+    expect(one('.house-say').textContent).toBe(copyFor.vi.door.maps[0] + (beat === 2 ? copyFor.vi.house.hold(3) : copyFor.vi.house.tour[beat === 1 ? 0 : 1]))
+  }
+  expect(host.querySelectorAll('button')).toHaveLength(1)
+  await act(async () => one('[data-skip]').click())
+  expect(on.onSkip).toHaveBeenCalledTimes(1)
+  // So has the film of a loss, until it has been told.
+  await set({ look: 2, phase: 'wave' })
+  expect(host.querySelectorAll('button')).toHaveLength(1)
+  await act(async () => one('[data-skip]').click())
+  expect(on.onSkip).toHaveBeenCalledTimes(2)
+  await set({ look: 2, phase: 'lost' })
+  expect(host.querySelector('button')).toBeNull()
+})
+
+it('leads through the first level one thing at a time, and is quiet once a level has been held', async () => {
+  const fresh = { stars: [], posts: [] }
+  await show({ door: fresh })
+  expect(one('[data-start]').hasAttribute('data-focus')).toBe(true)
+  await set({ phase: 'wave' })
+  expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
+  expect(one('.house-say').textContent).toBe(copyFor.vi.house.fight)
+  await set({ phase: 'wave', rush: 1, hit: 0 })
+  expect(one('.house-say').textContent).toBe(copyFor.vi.house.rescue)
+  await set({ needs: true, placed: [], mates: [{ id: 'sen', hearts: 1, lent: true }, ...calm.mates] })
+  await show({ door: fresh, panel: 'friends' })
+  // Whom to take is up to the player.
+  expect(names('[data-pick][data-focus]')).toEqual([])
+  await show()
+  await set({ phase: 'wave', hit: 0 })
+  expect(one('[data-focus]')).toBeNull()
+  expect(one('.house-say')).toBeNull()
+})
+
+it('explains every sign and button on one page, and shows the map again when all is calm', async () => {
+  await show()
+  await act(async () => one('[data-help]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('help')
+  await show({ panel: 'help' })
+  const { steps, rings, does } = copyFor.vi.house.help
+  expect([...host.querySelectorAll('.house-help li')].map((line) => line.textContent)).toEqual([...steps, ...rings, ...does])
+  expect(host.querySelectorAll('.house-help svg')).toHaveLength(steps.length + rings.length + does.length)
+  await act(async () => one('[data-tour]').click())
+  expect(on.onTour).toHaveBeenCalledTimes(1)
+  await act(async () => one('[data-demo]').click())
+  expect(on.onDemo).toHaveBeenCalledTimes(1)
+  await set({ phase: 'wave' })
+  expect(host.querySelector('[data-tour], [data-demo]')).toBeNull()
+})
+
+it('leads to more light: the number can be pressed, no sign ever hangs under it, and the page tells every way', async () => {
+  const { more } = copyFor.vi.house
+  await show()
+  expect(one('.house-purse').hasAttribute('data-focus')).toBe(false)
+  await act(async () => one('.house-purse').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('light')
+  // Nor when nothing is left.
+  await set({ phase: 'wave', light: 0 })
+  expect(one('.house-purse').hasAttribute('data-focus')).toBe(false)
+  expect(one('.house-purse').nextElementSibling?.tagName).not.toBe('P')
+  await show({ panel: 'friends' })
+  await act(async () => one('[data-more]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('light')
+  await show({ panel: 'light', mine: openHearts(emptyFriends()) })
+  expect([...host.querySelectorAll('.house-help li')].map((line) => line.textContent)).toEqual([more.beaten(25), more.lotus, more.held(10), more.pull])
+  // Whoever has a lotus is not sent to look for one.
+  expect(one('[data-book]')).toBeNull()
+  await set({ mates: [{ id: 'duaHau', hearts: 1, lent: true }] })
+  await act(async () => one('[data-book]').click())
+  await act(async () => one('[data-way]').click())
+  expect(on.onGo).toHaveBeenLastCalledWith('park', 'plant:sen')
+})
+
+it('teaches step by step in the dark: one line, only the thing to do is lit, and a way out at any time', async () => {
+  const { steps } = copyFor.vi.house.demo
+  await show({ door: { stars: [], posts: [] } })
+  const scene = async (more: Partial<GuardView>, line: keyof typeof steps) => {
+    await set({ ...more })
+    expect(one('.house-say').textContent).toContain(steps[line])
+    expect(steps[line].split(' ').length).toBeLessThanOrEqual(9)
+    expect(host.querySelectorAll('.house-say')).toHaveLength(1)
+    expect(host.querySelector('[data-start], [data-open="levels"], .house-tip, .house-alarm, .house-waves')).toBeNull()
+    expect(one('[data-skip]')).toBeTruthy()
+    const { lit } = sceneOf({ ...calm, ...more }, 0)
+    if (lit && lit !== '.virtual-joystick') expect(host.querySelectorAll(lit), lit).toHaveLength(1)
+    // One light: nothing else glows beside it, and all the rest stays shut in every step.
+    expect(host.querySelector('[data-focus]')).toBeNull()
+    expect(host.querySelector('.house-dark')).toBeTruthy()
+    return lit
+  }
+  expect(await scene({ demo: 1, needs: true }, 'take')).toBe('[data-open="friends"]')
+  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true }, 'carry')).toBe('.virtual-joystick')
+  expect(await scene({ demo: 2, needs: true, carrying: 'ot', act: 'put', room: true, spot: true }, 'put')).toBe('#house-act')
+  expect(await scene({ demo: 3, phase: 'wave' }, 'watch')).toBeUndefined()
+  expect(await scene({ demo: 4, phase: 'wave' }, 'more')).toBe('[data-open="friends"]')
+  // One thing after another is read, and nothing of it is pressed.
+  expect(await scene({ demo: 5, phase: 'wave', pullable: true }, 'light')).toBe('.house-purse')
+  for (const line of ['back', 'place'] as const) {
+    expect(one('.house-dark').hasAttribute('data-read')).toBe(true)
+    await act(async () => one('[data-next]').click())
+    expect(one('.house-say').textContent).toContain(steps[line])
+  }
+  // Once for the camera to go to the place, once to go on.
+  expect(on.onNext).toHaveBeenCalledTimes(1)
+  await act(async () => one('[data-next]').click())
+  expect(on.onNext).toHaveBeenCalledTimes(2)
+  expect(await scene({ demo: 6, phase: 'wave' }, 'near')).toBe('.virtual-joystick')
+  expect(await scene({ demo: 6, phase: 'wave', spot: true }, 'swing')).toBe('#house-act')
+  for (const [hit, line] of [[-1, 'crowd'], [0, 'bites']] as const) {
+    expect(await scene({ demo: 7, phase: 'wave', look: 3, hit }, line)).toBeUndefined()
+    expect(one('.house-dark').hasAttribute('data-watch')).toBe(true)
+    expect(host.querySelector('#house-act')).toBeNull()
+  }
+  await act(async () => one('[data-skip]').click())
+  expect(on.onReal).toHaveBeenCalledTimes(1)
+})
+
+it('only the friend that glows can be taken in the lesson', async () => {
+  await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
+  await set({ demo: 1, needs: true })
+  const free = [...document.querySelectorAll<HTMLButtonElement>('.house-tray button:not(:disabled)')]
+  expect(free).toHaveLength(1)
+  expect(free[0].hasAttribute('data-focus')).toBe(true)
+  expect(document.querySelector('[data-book]')).toBeNull()
+})
+
+it('lets a newcomer walk in before anything asks for attention', async () => {
+  await show({ fresh: true, door: { stars: [], posts: [] } })
+  await set({ needs: true })
+  expect(host.querySelector('button')).toBeNull()
+  expect(host.textContent).toBe(copyFor.vi.house.demo.walk)
+  await set({ demo: 1, needs: true })
+  expect(one('[data-skip]')).toBeTruthy()
+})
+
+it('a key does all a finger can in the lesson, even after the dark closed over a pressed button', async () => {
+  await show({ desktop: true, door: { stars: [], posts: [] } })
+  const key = () => act(async () => houseButton()!.click()), frame = () => act(async () => { await new Promise((done) => setTimeout(done, 50)) })
+  await set({ demo: 1, needs: true })
+  await frame()
+  await key()
+  expect(on.onPanel).toHaveBeenLastCalledWith('friends')
+  // Put down with the mouse: the click never comes, for the button is covered by then.
+  await set({ demo: 4, phase: 'wave', carrying: 'ot', act: 'put', room: true, spot: true })
+  await act(async () => { one('#house-act').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })) })
+  expect(on.onDo).toHaveBeenCalledTimes(1)
+  await set({ demo: 5, phase: 'wave' })
+  await frame()
+  await key()
+  await key()
+  expect(on.onNext).toHaveBeenCalledTimes(2)
+  await set({ demo: 6, phase: 'wave', spot: true })
+  await frame()
+  await key()
+  expect(on.onDo).toHaveBeenCalledTimes(2)
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true })) })
+  expect(on.onDo).toHaveBeenCalledTimes(3)
+})
+
+it('says why the gate lets nobody out during the lesson', async () => {
+  await show({ door: { stars: [], posts: [] } })
+  await set({ demo: 3, phase: 'wave', shut: true })
+  expect(one('.house-say').textContent).toBe(copyFor.vi.house.demo.shut)
+})
+
+it('counts down to the hole that is about to open', async () => {
+  await show()
+  await set({ level: 6, phase: 'wave', holes: true, opening: 2, opensIn: 4 })
+  expect(one('[data-hole]').textContent).toBe(copyFor.vi.house.opening(4))
+})
+
+it('counts down to the water, and says whom it sent home', async () => {
+  await show()
+  const { id } = levels.find(({ dam }) => dam)!
+  await set({ level: id, phase: 'wave', risen: 0, risesIn: 7 })
+  expect(one('[data-flood]').textContent).toBe(copyFor.vi.house.rising(7))
+  await set({ level: id, phase: 'wave', risen: 1, washed: 2 })
+  expect(one('[data-flood]')).toBeNull()
+  expect(one('[data-washed]').textContent).toBe(copyFor.vi.house.washed(2))
+})
+
+it('in a room says for whom one waits, and offers the room where the levels were', async () => {
+  const seat = (id: string, start: boolean) => ({ id, name: id === 'me' ? undefined : 'Mai', ready: true, start, here: true }), onRoom = vi.fn()
+  const room = (mine: boolean, theirs: boolean) => ({ phase: 'play' as const, level: 1, me: 'me', seats: [seat('me', mine), seat('you', theirs)] })
+  await set({ together: true, toured: true })
+  await show({ room: room(false, true), onRoom })
+  expect(one('[data-start]').textContent).toContain('Mai')
+  expect(one('[data-open="levels"]')).toBeNull()
+  await press(one('[data-open="room"]'))
+  expect(onRoom).toHaveBeenCalled()
+  await show({ room: room(true, false), onRoom })
+  expect(one('[data-start]')).toBeNull()
+  expect(one('[data-wait]').textContent).toContain('Mai')
 })

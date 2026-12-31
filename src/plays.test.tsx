@@ -44,7 +44,7 @@ it('tells of a finished match, race, catch and kite, never of the door', () => {
   const app = readFileSync('src/App.tsx', 'utf8'), after = (mark: string, long: number) => app.slice(app.indexOf(mark)).slice(0, long)
   expect(after('onFinish: (result) => {', 400)).toContain('tellPlayed()')
   expect(after("if (msg.type === 'match_end')", 600)).toContain('tellPlayed()')
-  expect(after('if (result.aborted || result.seconds <= 0) {', 260)).toMatch(/return\s+\}\s+tellPlayed\(\)/)
+  expect(after('if (result.aborted || result.seconds <= 0) {', 400)).toMatch(/return\s+\}\s+const autoFinish[\s\S]*?if \(!shortTrial && !autoFinish\) tellPlayed\(\)/)
   expect(readFileSync('src/games/sunset-catch/ui/fishingRunEffects.ts', 'utf8')).toContain('tellPlayed()')
   expect(readFileSync('src/cityUi.tsx', 'utf8')).toMatch(/onStamp\?\.\('kite'\); tellPlayed\(\)/)
 })

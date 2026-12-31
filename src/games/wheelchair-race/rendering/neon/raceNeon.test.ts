@@ -158,7 +158,10 @@ describe('variant sky dome painter', () => {
     const { canvas, fills } = fakeCanvas()
     paintNeonSkyDome(canvas, 32, 512, 'seaBreeze')
     const horizon = Math.round(512 * NEON_SKY_HORIZON)
-    expect(fills[0]).toEqual({ y: 0, h: horizon, fill: NEON_ATMOSPHERES.seaBreeze.fog })
+    expect(fills[0]).toMatchObject({
+      y: 0, h: horizon,
+      fill: { colors: [NEON_ATMOSPHERES.seaBreeze.fog, NEON_ATMOSPHERES.seaBreeze.fog, NEON_ATMOSPHERES.seaBreeze.skyBottom] },
+    })
     const sky = fills[1]
     expect(sky.y).toBe(horizon)
     expect(sky.h).toBe(512 - horizon)

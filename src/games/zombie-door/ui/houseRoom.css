@@ -1,0 +1,37 @@
+/* The waiting room of a house guarded together: no boxes. Everybody stands on a ring of the colour their guardians will have. */
+.arcade .sheet .house-code { display: flex; align-items: center; justify-content: center; gap: 16px; width: 100%; min-height: 56px; margin: 0; padding: 0; border: 0; background: none; color: #fff; }
+.arcade .sheet .house-code b { font: 800 34px/1 var(--w-font); letter-spacing: .12em; }
+.arcade .sheet .house-code span { display: inline-flex; align-items: center; gap: 6px; color: var(--m-gold); font: 700 16px/1 var(--w-font); }
+.arcade .sheet .house-code svg { width: 18px; height: 18px; }
+.arcade .sheet .house-stage { position: relative; margin: -40px -12px 20px; }
+.arcade .sheet .house-stage canvas { position: absolute; top: 0; left: -2.7%; width: 105.4%; height: 208px; pointer-events: none; outline: none; }
+.arcade .sheet .house-stage[data-rows="2"] canvas { height: 416px; }
+.arcade .sheet .house-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.arcade .sheet .house-seats li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; box-sizing: border-box; min-width: 0; height: 256px; padding: 176px 1px 0; color: #fff; font: 700 14px/1.2 var(--w-font); text-align: center; }
+/* The second row stands with its heads right under the names of the first, so that both fit above the buttons. */
+.arcade .sheet .house-seats li:nth-child(n + 5) { margin-top: -48px; }
+.arcade .sheet .house-seats i { width: min(78px, 88%); height: 26px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--seat, transparent) 28%, transparent) 84%, var(--seat, rgba(255, 255, 255, .28)) 87%); }
+.arcade .sheet .house-seats [data-me] span { color: var(--m-gold); }
+.arcade .sheet .house-seats [data-away] { opacity: .5; }
+.arcade .sheet .house-seats span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcade .sheet .house-seats b { display: inline-flex; align-items: center; gap: 4px; min-height: 18px; color: var(--m-ink-2); font: 700 14px/1 var(--w-font); }
+.arcade .sheet .house-seats b[data-ready] { color: var(--w-mint); }
+.arcade .sheet .house-seats b svg { width: 16px; height: 16px; }
+.arcade .sheet .house-seats [data-free] { color: var(--m-ink-2); font-weight: 600; }
+.arcade .sheet .house-seats [data-invite] { display: grid; place-items: center; width: 64px; height: 64px; min-width: 0; min-height: 0; margin: -90px 0 52px; padding: 0; border: 0; border-radius: 50%; background: var(--m-fill); color: #fff; }
+.arcade .sheet .house-seats [data-invite] svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.arcade .sheet .house-seats [data-invite]:active { scale: .94; }
+.arcade .sheet .house-hint { margin: 8px 0; color: var(--m-ink-2); font: 600 15px/1.35 var(--w-font); text-align: center; }
+.arcade .sheet .house-invites { display: grid; gap: 8px; margin-top: 12px; }
+.arcade .sheet .house-room .room-live { display: grid; gap: 16px; }
+.arcade .sheet .house-room .room-code-input { letter-spacing: .14em; text-align: center; }
+.arcade .sheet .house-level { display: grid; gap: 10px; margin: 4px 0 8px; text-align: center; }
+.arcade .sheet .house-level p { display: grid; gap: 4px; margin: 0; }
+.arcade .sheet .house-level p b { color: #fff; font: 800 22px/1.1 var(--w-font); }
+.arcade .sheet .house-level p span, .arcade .sheet .house-level small { color: var(--m-ink-2); font: 600 15px/1.3 var(--w-font); }
+/* Swiped along with a finger; the level that is played stands in the middle. */
+.arcade .sheet .house-levels { position: relative; display: flex; gap: 8px; margin: 0 -16px; padding: 4px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.arcade .sheet .house-levels::-webkit-scrollbar { display: none; }
+.arcade .sheet .house-levels::before, .arcade .sheet .house-levels::after { content: ''; margin: auto; }
+.arcade .sheet .house-levels button { flex: none; width: 52px; height: 52px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--m-fill); color: #fff; font: 800 19px/1 var(--w-font); }
+.arcade .sheet .house-levels button[aria-pressed="true"] { background: var(--m-gold); color: #2a1838; }

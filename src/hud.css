@@ -59,6 +59,9 @@
   --w-lift: drop-shadow(0 1px 1px rgba(26, 31, 68, 0.7)) drop-shadow(0 2px 6px rgba(26, 31, 68, 0.5));
   --w-ink-shadow: 0 1px 1px rgba(26, 31, 68, 0.75), 0 2px 7px rgba(26, 31, 68, 0.6);
   --w-btn: 44px;
+  --w-lang: 62px;
+  /* Where the next thing goes, left of the menu and the language button. */
+  --hud-after: calc(var(--w-edge) - 5px + var(--w-btn) + 8px + var(--w-lang) + 8px);
   --w-map: 92px;
   --w-act: 84px;
   --w-edge: max(14px, var(--safe-right));
@@ -136,6 +139,19 @@
 }
 .arcade .gta-tr-btns { display: contents; }
 .arcade .gta-hud-tr .game-menu-button.gta-sq-btn > span { display: none; }
+.arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: var(--w-lang);
+  min-width: 0;
+  padding: 0;
+  border-radius: 999px;
+  font: 800 15px/1 var(--w-font);
+  letter-spacing: 0.02em;
+}
+.arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn .menu-icon { width: 22px; height: 22px; }
 .arcade .gta-wallet-stack { position: relative; }
 .arcade .wallet-pill.gta-cash {
   display: flex;
@@ -393,6 +409,42 @@
 .arcade .coach-pill .coach-tip::after { left: auto; right: 34px; border-top-color: #fff; }
 .arcade .lobby-hint { padding: 0; font: 700 14px/1.2 var(--w-font); }
 .arcade .lobby-hint[data-locked="true"] { color: var(--w-gold); }
+.arcade .lobby-sprint-btn {
+  position: absolute;
+  right: calc(var(--w-edge) + 4px);
+  bottom: calc(var(--safe-bottom) + var(--w-act) + 58px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(29, 43, 74, 0.72);
+  color: #fff;
+  font: 800 14px/1 var(--w-font);
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 3px rgba(26, 31, 68, 0.3), 0 5px 12px rgba(26, 31, 68, 0.32);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.1s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.arcade .lobby-sprint-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.arcade .lobby-sprint-btn small {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(26, 31, 68, 0.22);
+  font: 800 12px/1 var(--w-font);
+}
+.arcade .lobby-sprint-btn[data-active="true"] {
+  background: var(--w-gold);
+  color: var(--w-navy);
+}
+.arcade .lobby-sprint-btn:active { transform: scale(0.95); }
+.arcade .lobby-sprint-btn:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 3px; }
 
 /* ---------------------------------------------------------------------------
    4. Court: the score in the sky, two swing buttons under the thumbs
@@ -523,89 +575,135 @@
 /* ---------------------------------------------------------------------------
    5. Race: place and time in the sky, the boost around the stick
    ------------------------------------------------------------------------- */
-.arcade .gta-race-tl { top: var(--hud-top); left: var(--w-edge-l); flex-direction: row; gap: 6px; }
-.arcade .gta-race-tl .gta-radar { position: relative; top: auto; left: auto; background: #1c2452; }
-.arcade .gta-race-tl .race-quit.gta-sq-btn { width: var(--w-btn); min-width: 0; height: var(--w-btn); padding: 0; }
-.arcade .gta-race-telem { top: var(--hud-top); right: var(--w-edge); gap: 5px; filter: var(--w-lift); }
-.arcade :is(.gta-race-pos, .gta-race-clock, .gta-race-cash) { padding: 0; border: 0; background: none; color: #fff; font-family: var(--w-font); letter-spacing: 0; text-transform: none; }
-.arcade .gta-race-pos { gap: 0; margin-top: -8px; }
-.arcade .gta-race-pos strong { font: 800 70px/1 var(--w-font); letter-spacing: 0; }
-.arcade .gta-race-pos span { color: #fff; font: 800 27px/1 var(--w-font); }
-.arcade .gta-race-clock { gap: 10px; font: 800 23px/1 var(--w-font); }
-.arcade .gta-race-lap { color: var(--w-sky); font-size: 18px; }
-.arcade .gta-race-wallet { position: relative; }
-.arcade .gta-race-cash { align-items: center; gap: 6px; font: 800 21px/1 var(--w-font); }
-.arcade .gta-race-cash .ui-icon { width: 21px; height: 21px; }
-.arcade .gta-race-wallet .wallet-floater { top: calc(100% + 6px); }
-.arcade .gta-race-pills { top: calc(var(--hud-top) + 138px); gap: 6px 16px; }
-.arcade :is(.race-pill, .race-guide) { padding: 0; font: 800 22px/1.15 var(--w-font); }
-.arcade .race-guide { color: var(--w-gold); }
-.arcade .race-pill:is([data-kind="final"], [data-kind="podium"], [data-kind="trick"], [data-kind="callout"]) { background: none; color: var(--w-gold); }
-.arcade .race-pill:is([data-kind="rock"], [data-kind="edge"]) { color: #ffb3a6; }
-.arcade .race-pill[data-kind="underwater"] { color: #a9ecff; }
-.arcade .race-pill[data-kind="draft"] .ui-icon { width: 44px; height: 44px; color: #9fe6ff; filter: var(--w-lift); }
-.arcade .gta-race-br { inset: auto calc(var(--w-edge) + 4px) calc(var(--safe-bottom) + 40px) auto; display: block; }
-.arcade .gta-race-item-row { align-items: flex-end; gap: 12px; }
-.arcade .gta-race-item-row > button { inset: auto; }
-.arcade .race-rear-btn.gta-sq-btn,
-.arcade .safari-acts button {
-  position: relative;
-  width: 56px;
-  min-width: 0;
-  height: 56px;
-  min-height: 0;
-  margin-bottom: -6px;
-  border: 2.5px solid var(--w-rim);
-  border-radius: 50%;
-  background: var(--w-disc);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(26, 31, 68, 0.35);
+.arcade .race-hud.gta-race-hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  transform: none;
+  display: block;
+  pointer-events: none;
+  z-index: var(--z-hud);
 }
-.arcade .race-rear-btn.gta-sq-btn { filter: none; }
-.arcade .race-item-slot.gta-race-item,
-.arcade .race-item-slot.gta-race-item[data-ready="true"] {
+.arcade .gta-race-tl,
+.arcade .gta-race-telem { position: absolute; top: var(--hud-top); display: flex; gap: 6px; }
+.arcade .gta-race-tl { left: var(--w-edge-l); align-items: flex-start; }
+.arcade .race-track-ribbon { display: block; width: clamp(100px, 27vw, 118px); height: auto; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65)); }
+.arcade .gta-race-telem { right: var(--w-edge); align-items: flex-end; flex-direction: column; color: white; filter: var(--w-lift); }
+.arcade :is(.gta-race-pos, .gta-race-clock, .gta-race-cash) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 800 17px/1.1 var(--w-font);
+  font-variant-numeric: tabular-nums;
+}
+.arcade .gta-race-pos strong { font-size: clamp(34px, 12vw, 60px); }
+.arcade .gta-race-lap { color: var(--w-sky); }
+.arcade .race-trial-label { max-width: 150px; text-align: right; font: 700 11px/1.15 var(--w-font); }
+.arcade .gta-race-wallet { position: relative; }
+.arcade .gta-race-cash { align-items: center; color: var(--w-gold); }
+.arcade .gta-race-cash .ui-icon { width: 20px; height: 20px; }
+.arcade .gta-race-wallet .wallet-floater {
+  top: calc(100% + 6px);
+  transform: none;
+  animation-name: race-coin-float;
+}
+.arcade[data-reduced="true"] .gta-race-wallet .wallet-floater { animation-name: none; }
+@keyframes race-coin-float {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(8px); }
+}
+.arcade .gta-race-pills {
+  position: absolute;
+  top: calc(var(--hud-top) + 128px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 24px));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+}
+.arcade :is(.race-pill, .race-guide) { padding: 0; font: 800 18px/1.15 var(--w-font); }
+.arcade :is(.race-pill, .race-guide) { text-shadow: 0 2px 3px #00121f, 0 0 5px #00121f; }
+.arcade .race-pill[data-kind="drift"][data-tier="1"] { color: #a9ecff; }
+.arcade .race-pill[data-kind="drift"][data-tier="2"] { color: #ffe081; }
+.arcade .race-pill[data-kind="drift"][data-tier="3"] { color: #ffb9a8; }
+.arcade .race-guide,
+.arcade .race-pill:is([data-kind="final"], [data-kind="podium"], [data-kind="trick"], [data-kind="callout"]) { color: var(--w-gold); }
+.arcade .race-pill:is([data-kind="rock"], [data-kind="edge"]) { color: var(--w-coral); }
+.arcade .race-pill[data-kind="underwater"] { color: #a9ecff; }
+.arcade .race-pill[data-kind="draft"] .ui-icon { width: 28px; height: 28px; color: var(--w-sky); }
+.arcade .gta-race-br {
+  position: absolute;
+  right: var(--w-edge);
+  bottom: calc(var(--safe-bottom) + 24px);
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  pointer-events: none;
+  z-index: var(--z-hud);
+}
+.arcade .gta-race-item-row { display: flex; gap: 8px; }
+.arcade .gta-race-tl .race-quit.gta-sq-btn,
+.arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) {
   position: relative;
-  width: var(--w-act);
-  height: var(--w-act);
+  inset: auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--w-coral);
-  box-shadow: 0 2px 3px rgba(26, 31, 68, 0.35), 0 5px 14px rgba(26, 31, 68, 0.4);
+  background: var(--w-disc);
+  color: white;
 }
-.arcade .race-item-slot.gta-race-item:disabled { border: 2.5px solid var(--w-rim); background: var(--w-disc); opacity: 1; }
-.arcade .race-item-slot.gta-race-item:disabled .race-item-icon { opacity: 0.55; }
-.arcade .race-item-slot.gta-race-item:active { transform: scale(0.9); }
-.arcade .race-item-icon { display: grid; place-items: center; width: 100%; height: 100%; }
-.arcade .race-item-count { right: -6px; top: -4px; bottom: auto; padding: 6px 8px 5px; background: var(--w-navy); color: #fff; font: 800 18px/1 var(--w-font); }
-.arcade .gta-race-boost {
-  position: fixed;
-  left: calc(var(--safe-left) + 9px);
-  bottom: calc(var(--safe-bottom) + 13px);
-  width: 138px;
-  height: 138px;
+.arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) {
+  width: 56px;
+  height: 56px;
+}
+.arcade .gta-race-br .race-rear-btn .ui-icon { width: 36px; height: 36px; }
+.arcade .gta-race-br .race-item-icon .act-icon { width: 42px; height: 42px; }
+.arcade .gta-race-tl button,
+.arcade .gta-race-br button { pointer-events: auto; }
+.arcade .gta-race-br .race-item-slot[data-ready="true"] { background: var(--w-navy); color: var(--w-gold); }
+.arcade .gta-race-br .race-item-slot:disabled .race-item-icon { opacity: 0.55; }
+.arcade .race-item-icon { display: grid; place-items: center; }
+.arcade .race-item-count { right: -3px; top: -4px; bottom: auto; font-size: 14px; background: var(--w-navy); color: white; }
+.arcade .gta-race-xu { display: flex; gap: 6px; align-items: center; color: var(--w-gold); }
+.arcade .gta-race-xu-tip {
+  max-width: 96px;
+  font: 800 11px/1.12 var(--w-font);
+  text-align: right;
+  text-shadow: var(--w-ink-shadow);
+}
+.arcade .gta-race-xu-ring svg { display: block; width: 100%; height: 100%; }
+.arcade .gta-race-xu-ring strong { position: absolute; font: 900 14px var(--w-font); color: var(--w-gold); }
+.arcade .gta-race-xu-fill { stroke: #ffc53d; }
+.arcade .gta-race-boost-cue {
+  color: var(--w-mint);
+  font: 900 14px var(--w-font);
+  text-shadow: var(--w-ink-shadow);
+}
+.arcade .race-incoming-warn.gta-race-warn {
+  bottom: calc(var(--safe-bottom) + 176px);
   padding: 0;
   border: 0;
   background: none;
-}
-.arcade .gta-race-boost svg { display: block; width: 100%; height: 100%; }
-.arcade .gta-race-boost-fill { stroke: #ffc53d; transition: stroke-dasharray 200ms ease-out; }
-.arcade .gta-race-boost[data-on="true"] .gta-race-boost-fill { stroke: var(--w-mint); }
-.arcade .race-incoming-warn.gta-race-warn {
-  bottom: calc(var(--safe-bottom) + 176px);
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--w-coral-2);
-  color: #fff;
+  color: var(--w-coral);
+  text-shadow: var(--w-ink-shadow);
   font: 800 18px/1.1 var(--w-font);
   letter-spacing: 0;
   text-transform: none;
 }
 .arcade .race-stick-hint.gta-race-hint {
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 176px);
+  bottom: calc(var(--safe-bottom) + 14px);
   width: max-content;
-  max-width: calc(100% - 48px);
+  max-width: calc(100% - 164px);
   padding: 0;
   border: 0;
   background: none;
@@ -617,16 +715,32 @@
   text-shadow: var(--w-ink-shadow);
   transform: translateX(-50%);
 }
+@media (orientation: portrait) and (max-width: 480px) {
+  .arcade .gta-race-tl .race-quit.gta-sq-btn { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
+  .arcade .race-stick-hint.gta-race-hint {
+    bottom: calc(var(--safe-bottom) + 158px);
+    max-width: calc(100% - 48px);
+    text-wrap: balance;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .arcade .race-stick-hint.gta-race-hint {
+    right: calc(var(--w-edge) + 148px);
+    left: auto;
+    transform: none;
+  }
+}
 .arcade .race-countdown-value,
 .arcade .race-countdown-inner[data-push-open="true"] .race-countdown-value { color: #fff; font-family: var(--w-font); text-shadow: var(--w-ink-shadow); }
 .arcade .race-countdown-inner[data-push-open="true"] .race-countdown-value { color: var(--w-gold); }
 .arcade .race-countdown small,
 .arcade .race-countdown .race-countdown-kicker { color: #fff; font: 700 17px/1.2 var(--w-font); letter-spacing: 0; text-transform: none; text-shadow: var(--w-ink-shadow); }
 .arcade .race-countdown-dot { border-radius: 50%; background: #ffffff59; }
+.arcade[data-reduced="true"] .race-countdown-dot { transition: none; }
 .arcade .race-countdown-dot[data-on="true"] { background: var(--w-gold); box-shadow: none; }
 .arcade .race-flyover.gta-race-flyover { font-family: var(--w-font); letter-spacing: 0; text-transform: none; }
 .arcade .race-flyover strong { font: 800 26px/1.1 var(--w-font); text-shadow: var(--w-ink-shadow); }
-.arcade .race-flyover-skip { padding: 10px 24px; border: 2.5px solid var(--w-rim); background: var(--w-disc); color: #fff; font: 700 17px/1 var(--w-font); }
+.arcade .race-flyover-skip { min-height: 44px; padding: 10px 24px; border: 0; background: var(--w-disc); color: #fff; font: 700 17px/1 var(--w-font); }
 
 /* ---------------------------------------------------------------------------
    6. Cemetery and safari: the same marks
@@ -652,6 +766,12 @@
 .arcade .ghost-book-tab img { width: 44px; height: 48px; }
 
 .arcade .safari-notes { left: var(--w-edge-l); top: calc(var(--hud-top) + var(--w-map) + 10px); }
+/* Under the online/offline line, never over it; offline that line has up to three rows of words below it. Messages go under the car in their turn. */
+.arcade { --safari-top: calc(var(--hud-top) + var(--w-map)); --safari-under: 52px; }
+.arcade[data-radar-expanded="true"] { --safari-top: calc(var(--hud-top) + 124px); }
+.arcade:has(#park-privacy) { --safari-under: 98px; }
+.arcade .arena:has(.room-chip-wrap) .safari-notes { top: calc(var(--safari-top) + var(--safari-under)); }
+.arcade .arena:has(.room-chip-wrap):has(.safari-car) .gta-feed { top: calc(var(--safari-top) + var(--safari-under) + 44px); }
 .arcade .safari-car,
 .arcade .safari-found { height: auto; min-height: 36px; padding: 0; gap: 9px; border: 0; background: none; color: #fff; filter: var(--w-lift); }
 .arcade .safari-car img { width: 50px; height: 32px; }
@@ -935,7 +1055,8 @@
 .arcade .sheet :is(.mode-tile, .city-map-pin):not(:disabled):active { background: var(--m-fill); }
 
 /* The map. */
-.arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 110dvh - 110px)); }
+/* As wide as leaves room under the map for today's quest: the map is 1.28 times as wide as it is tall. */
+.arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 128dvh - 326px)); }
 .arcade .sheet.city-atlas-open .sheet-scroll { padding-inline: clamp(8px, 2vw, 24px); }
 .arcade .sheet .city-map { gap: 24px; }
 .arcade .sheet .city-atlas { flex-direction: column; background: none; }
@@ -944,12 +1065,16 @@
 .arcade .sheet .city-atlas .city-atlas-card { position: static; display: grid; grid-template-columns: 72px 1fr auto; gap: 16px; align-items: center; padding: 16px 0 0; border-radius: 0; background: none; color: #fff; }
 .arcade .sheet .city-atlas-card > img { display: block; width: 72px; height: 72px; object-fit: contain; }
 .arcade .sheet .city-atlas-card .city-atlas-info strong { font: 800 26px/1.05 var(--w-font); }
+/* The other world's map is taller than wide: on desktop it gives way to the go row under it, and to the buttons after that when there is room. */
+@media (orientation: landscape) and (min-height: 600.02px) {
+  .arcade .sheet .over-atlas { width: min(100%, max(100dvh - 440px, min(360px, 100dvh - 310px)) * .95); margin-inline: auto; }
+}
 /* A phone held sideways (short and wide) keeps its map beside the arrow, so that the go button stays on the screen. Taller screens, desktop included, put the arrow and its list under the map. */
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .sheet.city-atlas-open .sheet-frame { width: 100%; max-width: 960px; }
-  .arcade .sheet .city-atlas { flex-direction: row; align-items: flex-start; gap: 24px; }
-  .arcade .sheet .city-atlas .city-atlas-sheet { width: calc(100dvh - 150px); max-width: 62%; flex: none; }
-  .arcade .sheet .over-atlas .city-atlas-sheet { width: calc((100dvh - 150px) * .95); }
+  .arcade .sheet .city-atlas:has(.city-atlas-side) { flex-direction: row; align-items: flex-start; gap: 24px; }
+  .arcade .sheet .city-atlas:has(.city-atlas-side) .city-atlas-sheet { width: calc(100dvh - 150px); max-width: 62%; flex: none; }
+  .arcade .sheet .over-atlas:has(.city-atlas-side) .city-atlas-sheet { width: calc((100dvh - 150px) * .95); }
   .arcade .sheet .city-atlas-side { flex: 1; min-width: 0; position: sticky; top: 0; }
 }
 .arcade .city-atlas-info span { color: var(--m-ink-2); font: 600 17px/1.3 var(--w-font); opacity: 1; }
@@ -975,11 +1100,98 @@
 .arcade .sheet :is(.city-stamps-tally, .city-stamps-link b) { color: #fff; font: 700 18px/1 var(--w-font); }
 
 /* Play: the games on the map in three columns; the court page lies as rows. */
-.arcade .sheet .menu-play { display: grid; gap: 16px; }
-.arcade .sheet .menu-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
-.arcade .sheet .menu-games button { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 96px; padding: 0; border: 0; border-radius: 24px; background: none; color: #fff; font: 700 16px/1.1 var(--w-font); }
-.arcade .sheet .menu-games img { width: 76px; height: 68px; object-fit: contain; }
-.arcade .sheet .menu-games button:active { background: var(--m-fill); }
+ .arcade .sheet .menu-play { display: grid; gap: 8px; }
+.arcade .menu-play-open .sheet-frame { width: min(100%, 700px); padding-top: max(var(--safe-top), 12px); padding-bottom: max(var(--safe-bottom), 8px); }
+.arcade .menu-play-open .sheet-scroll { padding: 10px 16px 16px; }
+.arcade .menu-balance { display: flex; align-items: center; gap: 6px; }
+.arcade .menu-mute { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: white; }
+.arcade .menu-mute .ui-icon { width: 24px; height: 24px; }
+.arcade .menu-mute span { position: absolute; right: 2px; bottom: 2px; font-size: 20px; }
+.arcade .sheet .menu-hero { min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border: 0; border-radius: 12px; color: white; background: #287b60; text-align: left; }
+.arcade .menu-hero img { width: 44px; height: 44px; object-fit: contain; }
+.arcade .menu-hero span { flex: 1; } .arcade .menu-hero strong, .arcade .menu-hero small { display: block; }
+.arcade .sheet .menu-play h3 { margin: 2px 0; }
+.arcade .sheet .menu-games { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.arcade .menu-game {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 116px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--m-fill);
+}
+.arcade .sheet .menu-game button { color: white; background: transparent; border: 0; cursor: pointer; }
+.arcade .menu-game-main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 72px;
+  padding: 0;
+  text-align: left;
+}
+.arcade .menu-game.single .menu-game-main { min-height: 116px; }
+.arcade .menu-game-body {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 72px;
+  padding: 6px 10px;
+}
+.arcade .menu-game-body img { width: 48px; height: 48px; object-fit: contain; justify-self: center; }
+.arcade .menu-game-copy {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-self: stretch;
+  min-width: 0;
+  text-align: left;
+}
+.arcade .menu-game-copy strong {
+  grid-row: 2;
+  align-self: center;
+  display: block;
+  font: 800 14px/1.15 var(--w-font);
+  overflow-wrap: normal;
+  word-break: normal;
+  text-wrap: balance;
+}
+.arcade .sheet .menu-game-copy small {
+  grid-row: 3;
+  align-self: start;
+  display: block;
+  margin-top: 1px;
+  font: 600 11px/1.15 var(--w-font);
+  color: var(--m-ink-2);
+}
+.arcade .menu-game-main:disabled { opacity: .6; }
+.arcade .sheet .menu-game .menu-game-location,
+.arcade .sheet .menu-game .menu-game-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  font: 700 12px/1.15 var(--w-font);
+  text-align: center;
+}
+.arcade .menu-game button:focus-visible, .arcade .menu-mute:focus-visible, .arcade .menu-hero:focus-visible { outline: 3px solid #ffd45c; outline-offset: -3px; }
+@media (max-width: 680px) { .arcade .sheet .menu-games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 320px) {
+  .arcade .sheet .menu-games { grid-template-columns: 1fr; }
+  .arcade .menu-game { min-height: 112px; }
+  .arcade .menu-game-main { min-height: 68px; }
+  .arcade .menu-game.single .menu-game-main { min-height: 112px; }
+  .arcade .menu-game-body { min-height: 68px; padding: 6px 12px; }
+}
+
 .arcade .sheet .setting-list button > span > small { display: block; margin-top: 4px; color: var(--m-ink-2); font: 600 14px/1.2 var(--w-font); }
 .arcade .sheet .setting-list button > .ui-icon { flex: none; width: 24px; height: 24px; }
 .arcade .sheet .court-mode[data-rows] .mode-tiles { grid-template-columns: 1fr; gap: 0; margin-top: 16px; }
@@ -1025,16 +1237,38 @@
 .arcade .sheet :is(.pvp-status, .unlock-hint) { color: #fff; text-align: center; }
 
 /* The race. */
-.arcade .sheet .race-entry-body { display: grid; gap: min(32px, 3.6dvh); }
-.arcade .sheet .race-entry-art { display: block; justify-self: center; width: 240px; height: min(200px, 23dvh); object-fit: contain; }
+.arcade .sheet .race-entry-body { display: grid; gap: min(18px, 2.2dvh); }
+.arcade .sheet .race-entry-art { display: block; justify-self: center; width: 176px; height: min(124px, 15dvh); object-fit: contain; }
 .arcade .sheet .race-mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.arcade .sheet .race-choice-card { display: grid; justify-items: center; align-content: start; gap: 8px; min-height: 76px; padding: 0; border: 0; background: none; color: #fff; opacity: 0.62; }
+.arcade .sheet .race-choice-card { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 84px; padding: 4px 2px; border: 0; background: none; color: #fff; opacity: 0.62; text-align: center; }
 .arcade .sheet .race-choice-card[data-selected="true"] { background: none; opacity: 1; }
 .arcade .sheet .race-choice-card strong { font: 700 17px/1.1 var(--w-font); }
-.arcade .sheet .race-choice-icon svg { display: block; width: 44px; height: 44px; }
+.arcade .sheet .race-choice-hint { color: var(--m-ink-2); font: 600 13px/1.15 var(--w-font); }
+.arcade .sheet .race-choice-icon svg { display: block; width: 40px; height: 40px; }
 .arcade .sheet .race-entry-group { gap: 8px; }
-.arcade .sheet .race-entry-note { text-align: center; }
-.arcade .sheet .race-cup-box { justify-content: center; gap: 16px; padding: 0; border: 0; background: none; font-size: 17px; }
+.arcade .sheet .race-entry-note { display: block; text-align: center; color: var(--m-gold); font: 600 14px/1.25 var(--w-font); }
+.arcade .sheet .race-cup-box { justify-content: center; gap: 6px 14px; padding: 0; border: 0; background: none; font-size: 16px; text-align: center; }
+.arcade .sheet .race-online-sheet .room-code-input { letter-spacing: 0.14em; text-align: center; }
+.arcade .sheet .race-online-sheet .room-live { display: grid; gap: 16px; margin-top: 8px; }
+.arcade .sheet .race-online-sheet .room-field { margin-top: 8px; }
+.arcade .sheet .race-online-code-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.arcade .sheet .race-online-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--m-fill); color: #fff; font: 700 15px/1 var(--w-font); }
+.arcade .sheet .race-online-copy .ui-icon { width: 18px; height: 18px; }
+.arcade .sheet .race-online-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: race-row; }
+.arcade .sheet .race-online-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); counter-increment: race-row; font: 600 17px/1.2 var(--w-font); }
+.arcade .sheet .race-online-list li::before { content: counter(race-row); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); font: 800 14px/1 var(--w-font); flex: none; }
+.arcade .sheet .race-online-list li[data-me="true"] { background: var(--m-fill); }
+.arcade .sheet .race-online-list li[data-me="true"]::before { background: var(--m-gold); color: var(--m-plum); }
+.arcade .sheet .race-online-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcade .sheet .race-online-list li > small { color: var(--m-ink-2); font: 600 14px/1 var(--w-font); }
+.arcade .sheet .race-online-list li > b { color: var(--m-gold); font: 700 14px/1 var(--w-font); }
+.arcade .sheet .race-online-list li > b[data-ready="true"] { color: var(--w-mint); }
+.arcade .sheet .race-online-invites { display: grid; gap: 8px; }
+.arcade .sheet .race-online-emotes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.arcade .sheet .race-online-emotes button { min-height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: var(--m-fill); color: #fff; font: 700 14px/1 var(--w-font); }
+.arcade .sheet .race-online-emotes button:active { background: var(--m-press); }
+.arcade .sheet .race-online-emote-tag { padding: 3px 8px; border-radius: 999px; background: var(--m-gold); color: var(--m-plum); font: 800 13px/1 var(--w-font); font-style: normal; flex: none; }
+.arcade .race-hud.gta-race-hud.online-race-hud { width: 100%; max-width: none; }
 .arcade .sheet .race-entry-body .sheet-rows { margin: -8px 0 0; }
 .arcade .sheet .race-entry-body .sheet-row { min-height: 56px; font-size: 18px; }
 .arcade .sheet .race-entry-toggles { gap: 0; padding: 0 0 0 44px; border: 0; background: none; }
@@ -1053,12 +1287,13 @@
 
 /* How it went. */
 .arcade .sheet :is(.result-sheet, .race-result-sheet) .sheet-top,
-.arcade .sheet.result-sheet .sheet-top,
-.arcade .sheet.race-result-sheet .sheet-top { position: absolute; right: 0; z-index: 1; padding: 0 16px; }
+.arcade .sheet.result-sheet .sheet-top { position: absolute; right: 0; z-index: 1; padding: 0 16px; }
+.arcade .sheet.race-result-sheet .sheet-top { position: relative; right: auto; flex: none; justify-content: flex-end; min-height: 44px; padding: 8px 12px 0; }
 .arcade .sheet:is(.result-sheet, .race-result-sheet) .sheet-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.arcade .sheet.race-result-sheet--failed .sheet-top { position: relative; right: auto; padding: 14px 20px 0; }
+.arcade .sheet.race-result-sheet--failed .sheet-top { position: relative; right: auto; justify-content: space-between; padding: 14px 20px 0; }
 .arcade .sheet.race-result-sheet--failed .sheet-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; color: #fff; font: 800 22px/1.2 var(--w-font); }
 .arcade .sheet:is(.result-sheet, .race-result-sheet) .sheet-scroll { display: flex; padding-bottom: 24px; text-align: center; }
+.arcade .sheet.race-result-sheet .sheet-scroll { padding-top: 8px; }
 .arcade .sheet.result-sheet .result-body { flex: 1 0 auto; display: flex; width: 100%; margin: 0; padding: 0; flex-direction: column; gap: 32px; }
 .arcade .sheet .result-summary { display: grid; justify-items: center; align-content: center; gap: 8px; flex: 1; }
 .arcade .sheet .result-summary h2 { margin: 0; color: #fff; font: 700 22px/1.15 var(--w-font); letter-spacing: 0; text-transform: none; }
@@ -1082,9 +1317,9 @@
 .arcade .race-result-place svg { width: 104px; height: 104px; }
 .arcade .race-result-place b { font: 800 min(136px, 17dvh)/1 var(--w-font); }
 .arcade .sheet .race-result-rank { color: #fff; font: 700 22px/1.15 var(--w-font); letter-spacing: 0; }
-.arcade .sheet .race-result-stats { display: flex; justify-content: center; gap: 8px; margin: 8px 0 0; }
-.arcade .sheet .race-result-stats > div { flex: 1; display: grid; align-content: start; gap: 4px; padding: 0; border: 0; background: none; }
-.arcade .sheet .race-result-stats dd { order: -1; margin: 0; color: #fff; font: 800 24px/1 var(--w-font); }
+.arcade .sheet .race-result-stats { display: grid; gap: 8px; margin: 8px 0 0; }
+.arcade .sheet .race-result-stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0; border: 0; background: none; text-align: start; }
+.arcade .sheet .race-result-stats dd { margin: 0; color: #fff; font: 800 18px/1.15 var(--w-font); text-align: end; }
 .arcade .sheet .race-result-stats dt { color: var(--m-ink-2); font: 500 15px/1.15 var(--w-font); letter-spacing: 0; text-transform: none; }
 .arcade .sheet :is(.race-result-best, .race-result-desc) { margin: 0; color: var(--m-ink-2); font: 500 16px/1.35 var(--w-font); }
 .arcade .sheet .race-result-best strong { color: var(--m-gold); }
@@ -1307,6 +1542,7 @@
   .arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: 88%; }
   .arcade {
     --w-btn: 48px;
+    --w-lang: 72px;
     --w-map: 140px;
     --w-edge: max(24px, var(--safe-right));
     --w-edge-l: max(24px, var(--safe-left));
@@ -1319,6 +1555,7 @@
   .arcade .gta-feed,
   .arcade[data-lobby="true"] .gta-feed { width: 280px; }
   .arcade[data-radar-expanded="true"] .gta-feed { top: calc(var(--hud-top) + 204px); }
+  .arcade[data-radar-expanded="true"] { --safari-top: calc(var(--hud-top) + 194px); }
   .arcade[data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed { top: calc(var(--hud-top) + 244px); }
   .arcade .city-place-banner,
   .arcade .arena:has(.gta-feed) .city-place-banner,
@@ -1326,11 +1563,55 @@
   .arcade .gta-district { top: 18%; }
 
   .arcade .lobby-hint { bottom: calc(var(--safe-bottom) + 22px); font-size: 15px; }
+  .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn { font-size: 16px; }
+  .arcade .gta-hud-tr .lang-toggle-btn.gta-sq-btn .menu-icon { width: 24px; height: 24px; }
   .arcade .masthead { left: calc(var(--w-edge-l) - 6px); right: var(--w-edge); }
   .arcade .score .life-badge .ui-icon { width: 32px; height: 32px; }
   .arcade .tap-zone { padding-left: 15%; }
   .arcade .tap-zone + .tap-zone { padding-right: 15%; }
-  .arcade .gta-race-pills { top: calc(var(--hud-top) + 60px); }
+  .arcade .gta-race-tl { gap: 12px; }
+  .arcade .race-track-ribbon { width: clamp(168px, 14vw, 196px); }
+  .arcade .gta-race-tl .race-quit.gta-sq-btn { width: 58px; height: 58px; }
+  .arcade .gta-race-tl .race-quit.gta-sq-btn .ui-icon { width: 28px; height: 28px; }
+  .arcade .gta-race-telem { gap: 6px; }
+  .arcade :is(.gta-race-pos, .gta-race-clock, .gta-race-cash) { gap: 8px; font-size: 24px; }
+  .arcade .gta-race-pos strong { font-size: clamp(56px, 6vw, 80px); }
+  .arcade .gta-race-cash .ui-icon { width: 28px; height: 28px; }
+  .arcade .gta-race-br { bottom: calc(var(--safe-bottom) + 32px); gap: 12px; }
+  .arcade .gta-race-item-row { gap: 12px; }
+  .arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) { width: 76px; height: 76px; }
+  .arcade .gta-race-br .race-rear-btn .ui-icon { width: 46px; height: 46px; }
+  .arcade .gta-race-br .race-item-icon .act-icon { width: 54px; height: 54px; }
+  .arcade .race-item-count { font-size: 18px; }
+  .arcade .gta-race-xu { gap: 10px; }
+  .arcade .gta-race-xu-tip { max-width: 112px; font-size: 16px; }
+  .arcade .gta-race-xu-ring strong { font-size: 19px; }
+  .arcade .gta-race-boost-cue { font-size: 19px; }
+  .arcade .gta-race-pills {
+    top: calc(var(--hud-top) + 40px);
+    width: min(520px, calc(100% - 460px));
+    gap: 8px 20px;
+  }
+  .arcade :is(.race-pill, .race-guide) { font-size: 25px; }
+  .arcade .race-pill[data-kind="draft"] .ui-icon { width: 36px; height: 36px; }
+  .arcade .race-incoming-warn.gta-race-warn { bottom: calc(var(--safe-bottom) + 210px); font-size: 24px; }
+  .arcade .race-incoming-warn .ui-icon { width: 26px; height: 26px; }
+  .arcade .race-stick-hint.gta-race-hint {
+    bottom: calc(var(--safe-bottom) + 24px);
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(6, 10, 18, 0.58);
+    font-size: 19px;
+  }
+  .arcade .race-countdown-value { font-size: clamp(6rem, 12vw, 10rem); }
+  .arcade .race-countdown small,
+  .arcade .race-countdown .race-countdown-kicker { font-size: 22px; }
+  .arcade .race-carve-cue { width: 140px; bottom: calc(var(--safe-bottom) + 148px); }
+  .arcade .race-carve-cue svg { width: 96px; height: 42px; }
+  .arcade .race-carve-cue strong { font-size: 21px; }
+  .arcade .race-flyover strong { font-size: 34px; }
+  .arcade .race-flyover-skip { min-height: 52px; padding: 12px 28px; font-size: 21px; }
+  .arcade .race-finish-stinger { font-size: clamp(26px, 3vw, 40px); }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1347,6 +1628,7 @@
   .arcade .score.pvp-hud .pvp-streak b { font-size: 60px; }
   .arcade .score .life-badge .ui-icon { width: 21px; height: 21px; }
   .arcade .score .solo-streak-col { left: calc(50% + 42px); }
+  .arcade .race-track-ribbon { width: clamp(92px, 26vw, 104px); }
   .arcade .gta-race-pos strong { font-size: 56px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
@@ -1369,7 +1651,6 @@
   .arcade .gta-district { top: 18%; }
   .arcade .virtual-joystick,
   .arcade .virtual-joystick[data-race="true"] { bottom: calc(var(--safe-bottom) + 20px); }
-  .arcade .gta-race-boost { bottom: calc(var(--safe-bottom) + 7px); }
   .arcade .action-pill.gta-prompt,
   .arcade[data-lobby="true"] .action-pill.gta-prompt,
   .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .action-pill.gta-prompt,
@@ -1420,3 +1701,201 @@
 .city-atlas-find circle { fill: #fff; stroke: #ffd45c; stroke-width: 5; }
 .city-atlas-find rect { fill: #4a2a63; }
 .city-atlas-find text { fill: #fff; font: 800 18px var(--w-font); text-anchor: middle; }
+
+.arcade .race-incoming-warn .ui-icon { width: 20px; height: 20px; vertical-align: middle; }
+.arcade :is(.race-entry-sheet, .race-result-sheet) button { min-width: 44px; min-height: 44px; }
+.arcade .sheet .race-entry-stat { display: flex; justify-content: space-between; gap: 12px; }
+.arcade .sheet .race-entry-stat dd { margin: 0; text-align: end; }
+.arcade .sheet .race-cup-box { display: grid; gap: 6px; }
+
+@keyframes race-hud-punch {
+  from { transform: scale(1.15); }
+  to { transform: scale(1); }
+}
+@keyframes race-hud-settle {
+  from { opacity: 0.55; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.arcade:not([data-reduced="true"]) :is(.gta-race-pos strong, .gta-race-cash b) {
+  animation: race-hud-punch 180ms ease-out;
+}
+.arcade:not([data-reduced="true"]) :is(.race-pill[data-kind="callout"], .race-result-stats dd, .race-result-place b) {
+  animation: race-hud-settle 250ms ease-out;
+}
+.arcade:not([data-reduced="true"]) .gta-race-xu-fill {
+  transition: stroke-dasharray 180ms ease-out;
+}
+.arcade .gta-race-place-shift { color: var(--w-gold); }
+.arcade .gta-race-place-shift svg { width: 14px; height: 14px; transform: rotate(90deg); }
+.arcade .gta-race-place-shift[data-direction="up"] svg { transform: rotate(-90deg); }
+.arcade[data-reduced="true"] .gta-race-place-shift { display: none; }
+
+.arcade .race-countdown-mark { position: relative; display: grid; place-items: center; }
+.arcade .race-push-sweep {
+  position: absolute;
+  width: 1.3em;
+  height: 1.3em;
+  font-size: clamp(5rem, 24vw, 9rem);
+  overflow: visible;
+  transform: rotate(-90deg);
+  stroke: var(--w-gold);
+}
+.arcade .race-push-sweep circle { animation: race-push-sweep linear both; }
+@keyframes race-push-sweep { from { stroke-dasharray: 1 1; } to { stroke-dasharray: 0 1; } }
+.arcade[data-reduced="true"] .race-push-sweep circle { animation-name: none; }
+
+.arcade .race-carve-cue {
+  position: absolute;
+  left: calc(var(--safe-left) + 14px);
+  bottom: calc(var(--safe-bottom) + 120px);
+  width: 108px;
+  display: grid;
+  justify-items: center;
+  color: #70ceff;
+  text-shadow: var(--w-ink-shadow);
+  pointer-events: none;
+  z-index: var(--z-hud);
+}
+.arcade .race-carve-cue svg { width: 72px; height: 32px; }
+.arcade .race-carve-cue[data-side="right"] svg { transform: scaleX(-1); }
+.arcade .race-carve-cue[data-tier="2"] { color: #ffad66; }
+.arcade .race-carve-cue[data-tier="3"] { color: #ffaad8; }
+.arcade .race-carve-cue strong { font: 800 16px/1.15 var(--w-font); animation: race-cue-pulse 210ms ease-out both; }
+
+.arcade .race-draft-cue { display: inline-flex; align-items: center; gap: 6px; color: var(--w-sky); }
+.arcade .race-draft-cue svg:not(.ui-icon) { width: 52px; height: 8px; }
+.arcade .race-draft-cue[data-success="true"] { animation: race-cue-pulse 220ms ease-out both; }
+@keyframes race-cue-pulse { from { opacity: .65; transform: scale(.88); } 55% { transform: scale(1.08); } }
+
+.arcade .race-item-slot[data-spin="true"] .race-item-arrival { animation: race-item-arrive 300ms ease-out both; }
+@keyframes race-item-arrive {
+  from { opacity: 0; transform: translate(max(-32vw, -200px), -62px) scale(.55); }
+  to { opacity: 1; transform: none; }
+}
+.arcade .gta-race-br .race-item-slot[data-ready="true"] { filter: drop-shadow(0 0 6px #ffcf6a69); }
+.arcade .race-finish-stinger {
+  position: absolute;
+  z-index: var(--z-hud);
+  inset: auto 0 calc(var(--safe-bottom) + 32px);
+  margin: 0;
+  text-align: center;
+  color: var(--w-gold);
+  text-shadow: var(--w-ink-shadow);
+  font: 800 clamp(19px, 5vw, 30px)/1.1 var(--w-font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: race-cue-pulse 250ms ease-out both;
+}
+.arcade[data-reduced="true"] :is(.race-carve-cue strong, .race-draft-cue[data-success="true"], .race-item-slot[data-spin="true"] .race-item-arrival, .race-finish-stinger) {
+  animation-name: none;
+}
+
+.arcade .race-pill[data-kind="trick"] {
+  color: #fff;
+  background: #233818;
+  border-color: #e4ff9b;
+}
+
+.arcade .gta-wheel-actions { display: flex; justify-content: center; gap: 10px; }
+.arcade .gta-wheel-actions button, .arcade .gta-wheel-continue { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--m-go); color: #fff; font: 700 15px/1.15 var(--w-font); }
+.arcade .gta-wheel-actions button:disabled, .arcade .gta-wheel-continue:disabled { opacity: .5; }
+@media (orientation: landscape) and (max-height: 500px) { .arcade .gta-wheel-dim { gap: 4px; padding: 4px; } .arcade .gta-wheel-stage { width: min(45vh, 240px); height: min(45vh, 240px); } .arcade .gta-wheel-hint { min-height: 30px; } .arcade .gta-wheel-title { font-size: 15px; } .arcade .gta-wheel-meta { font-size: 10px; } }
+
+.arcade .race-push-preview circle { animation-name: race-push-preview; opacity: .7; }
+@keyframes race-push-preview { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 1; } }
+
+/* Badminton goals stay readable without covering the shot controls. */
+.arcade .arena-status { display: grid; justify-items: center; gap: 3px; }
+.arcade .arena-goals { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; max-width: min(92vw, 600px); margin: 0; padding: 2px 6px; list-style: none; border-radius: 6px; background: #10231ee8; color: #fff; font: 600 10px/1.25 var(--w-font); }
+.arcade .arena-goals li { white-space: nowrap; }
+.arcade .arena-goal-star .ui-icon { width: 10px; height: 10px; color: #ffc93f; opacity: .5; vertical-align: middle; }
+.arcade .arena-goal-star[data-done="true"] .ui-icon { opacity: 1; }
+.arcade .sheet .run-goals { align-items: start; }
+.arcade .sheet .run-goals li { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; color: #fff; opacity: 1; font: 600 11px/1.2 var(--w-font); }
+.arcade .sheet .run-goals li .ui-icon { color: #ffc93f; opacity: .5; }
+.arcade .sheet .run-goals li[data-done="true"] .ui-icon { opacity: 1; }
+.arcade .sheet .run-goals li:nth-child(2) { translate: none; }
+.arcade .receive-lesson { display: grid; justify-items: center; max-width: min(80vw, 330px); padding: 4px 8px; border-radius: 8px; color: white; background: #10231eee; font: 600 12px/1.25 var(--w-font); text-align: center; }
+.arcade[data-reduced="true"] .receive-gesture { opacity: 1; }
+/* Match scoreboard stays in flow beside pause, separate from Quick Play's .solo-score. */
+.arcade .match-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0 12px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - var(--w-btn) - 8px);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  filter: var(--w-lift);
+  pointer-events: none;
+}
+.arcade .match-side,
+.arcade .match-center {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  min-width: 0;
+}
+.arcade .match-name,
+.arcade .match-target {
+  color: #fff;
+  font: 800 11px/1.1 var(--w-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: var(--w-ink-shadow);
+  white-space: nowrap;
+}
+.arcade .match-target { color: var(--w-gold); }
+.arcade .match-points {
+  color: #fff;
+  font: 800 34px/1 var(--w-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #392839, 0 3px 10px #30203999;
+}
+.arcade .match-sep {
+  color: #fff;
+  font: 800 28px/1.1 var(--w-font);
+  text-shadow: 0 2px 0 #392839, 0 3px 10px #30203999;
+}
+@media (max-width: 380px) {
+  .arcade .match-score { gap: 0 8px; }
+  .arcade .match-name,
+  .arcade .match-target { font-size: 10px; }
+  .arcade .match-points { font-size: 30px; }
+  .arcade .match-sep { font-size: 24px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .arcade .arena-goals { font-size: 9px; }
+  .arcade .sheet .run-goals .ui-icon { width: 28px; height: 28px; }
+  .arcade .sheet.result-sheet .result-body { align-items: start; }
+  .arcade .match-score { gap: 0 10px; }
+  .arcade .match-name,
+  .arcade .match-target { font-size: 10px; line-height: 1.05; }
+  .arcade .match-points { font-size: 28px; }
+  .arcade .match-sep { font-size: 22px; }
+}
+
+.arcade .sheet .career-journey { display: grid; gap: 6px; min-width: 0; margin: 12px 0; text-align: left; color: var(--m-ink-2); font: 500 14px/1.35 var(--w-font); }
+.arcade .sheet .career-journey > strong { color: #fff; font-size: 17px; }
+.arcade .sheet .career-journey p { margin: 0; overflow-wrap: anywhere; }
+.arcade .sheet .career-steps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.arcade .sheet .career-steps li[data-done="true"] { color: var(--m-gold); }
+
+/* Cosmetic score colours, available in solo play only. */
+.arcade [data-mastery="kiki"] { --mastery-color: #84f4cb; }
+.arcade [data-mastery="bruno"] { --mastery-color: #ffd36a; }
+.arcade [data-mastery="daily"] { --mastery-color: #e1b4ff; }
+.arcade .solo-score[data-mastery] .solo-points,
+.arcade .match-score[data-mastery] .match-points { color: var(--mastery-color); }
+.arcade .sheet .mastery-panel { display: grid; gap: 6px; margin: 12px 0; text-align: left; font: 500 14px/1.35 var(--w-font); }
+.arcade .sheet .mastery-panel > strong { color: #fff; font-size: 17px; }
+.arcade .sheet .mastery-panel p { margin: 0; }
+.arcade .sheet .mastery-choice { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; text-align: left; }
+.arcade .sheet .mastery-choice small { font-size: 12px; }
+.arcade .sheet .mastery-choice[aria-pressed="true"] { outline: 2px solid var(--m-gold); outline-offset: -2px; }

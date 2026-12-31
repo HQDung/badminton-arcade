@@ -19,6 +19,6 @@ it('takes a friend away for all its light, even in the middle of a wave', () => 
 })
 
 it('starts every level with about a fifth less light than before', () => {
-  expect(levels.slice(0, 4).map((level) => level.light)).toEqual([475, 400, 350, 425])
+  expect(levels.slice(0, 4).map((level) => level.light)).toEqual([475, 225, 200, 275])
   expect(Math.max(...levels.map((level) => level.light))).toBeLessThanOrEqual(575)
 })

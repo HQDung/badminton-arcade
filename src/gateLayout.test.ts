@@ -74,6 +74,8 @@ describe('the walk to the far gate', () => {
     expect(approachesGate(farGate)).toBe(true)
     expect(approachesGate(gateArrival)).toBe(true)
     expect(approachesGate({ x: farGate.x, z: -20 })).toBe(true)
+    // Long before the bridge, so that it stands when one gets to the arch.
+    expect(approachesGate({ x: farGate.x + 20, z: 15 })).toBe(true)
     expect(approachesGate({ x: 0, z: 0 })).toBe(false)
     expect(approachesGate({ x: -60, z: -30 })).toBe(false)
   })

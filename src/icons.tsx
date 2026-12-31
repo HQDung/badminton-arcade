@@ -356,3 +356,11 @@ export function CasiloGameIcon({ game }: { game: string }) {
     </svg>
   )
 }
+
+export function WarningIcon() {
+  return (
+    <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 22 21H2L12 3Zm0 6v5m0 3v1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}

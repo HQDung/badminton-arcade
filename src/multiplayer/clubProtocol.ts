@@ -15,6 +15,8 @@ export const CLUB_SEQUENCE_MAX = 2_147_483_647
 export type ClubGoku = { form: 'base' | 'gold'; transformSeq: number; kamehamehaSeq: number }
 export type ClubPose = {
   x: number; z: number; yaw: number; moving: boolean; action: 'idle' | 'sipJuice'; sipSeq?: number; look?: string | null; goku?: ClubGoku
+  /** Beyond the old gate: which map they are on. Everybody has a world of their own there, so only those on the same one see each other. */
+  land?: number
 }
 export type MusicClip = {
   videoId: string; title: string; startSec: number; endSec: number; volume: number; playing: boolean
@@ -55,14 +57,15 @@ function gokuState(value: unknown): ClubGoku | undefined {
   return { form: m.form, transformSeq: m.transformSeq as number, kamehamehaSeq: m.kamehamehaSeq as number }
 }
 function pose(m: Record<string, unknown>): ClubPose | null {
-  const { x, z, yaw, moving, action = 'idle', sipSeq } = m
+  const { x, z, yaw, moving, action = 'idle', sipSeq, land } = m
+  if (land !== undefined && (typeof land !== 'number' || !Number.isInteger(land) || land < 0 || land > 99)) return null
   if (sipSeq !== undefined && (typeof sipSeq !== 'number' || !Number.isSafeInteger(sipSeq) || sipSeq < 0)) return null
   if (typeof x !== 'number' || typeof z !== 'number' || typeof yaw !== 'number' ||
       !(Math.abs(x) <= 1000 && Math.abs(z) <= 1000 && Math.abs(yaw) <= 1e6) ||
       typeof moving !== 'boolean' || (action !== 'idle' && action !== 'sipJuice')) return null
   const look = normalizePresenceLook(m.look)
   const goku = gokuState(m.goku)
-  return { x, z, yaw, moving, action, sipSeq, ...(look !== undefined && { look }), ...(goku && { goku }) }
+  return { x, z, yaw, moving, action, sipSeq, land, ...(look !== undefined && { look }), ...(goku && { goku }) }
 }
 function clip(m: Record<string, unknown>): MusicClip | null {
   const { videoId, title, startSec, endSec, volume, playing } = m

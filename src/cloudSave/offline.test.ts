@@ -37,6 +37,41 @@ const remote = { ...base, revision: 3, values: { xu: '220' } }
 const meta = { token: 'a'.repeat(64), profile: 'original', synced: { park: base } }
 const state: CloudState = { profile: 'original', writable: false, epoch: 2, saves: [remote] }
 
+it.each(['150', '151'])('pauses without changing data when a previously synced group is missing or regresses (local %s), then recovers', async local => {
+  const baseline = { ...base, revision: 3 }
+  const savedMeta = { ...meta, synced: { park: baseline } }
+  localStorage.setItem(metaKey, JSON.stringify(savedMeta))
+  localStorage.setItem(prefix + 'xu', local)
+  vi.stubGlobal('navigator', { onLine: true })
+  let saves: CloudState['saves'] = []
+  const fetchMock = vi.fn(async (path: string) => path.endsWith('/state')
+    ? Response.json({ ...state, writable: true, saves }) : Response.json({ revision: 4 }))
+  vi.stubGlobal('fetch', fetchMock)
+  for (const invalid of [[], [{ ...baseline, revision: 2, values: { xu: '100' } }]]) {
+    saves = invalid as CloudState['saves']
+    const view = await synchronize()
+    expect(view.status).toBe('paused')
+    expect(readyForPair(view)).toBe(false)
+    expect(localStorage.getItem(prefix + 'xu')).toBe(local)
+    expect(JSON.parse(localStorage.getItem(metaKey)!)).toEqual(savedMeta)
+  }
+  expect(fetchMock.mock.calls.every(([path]) => path.endsWith('/state'))).toBe(true)
+  saves = [baseline]
+  expect((await synchronize()).status).toBe('synced')
+  expect(JSON.parse(localStorage.getItem(metaKey)!).synced.park.revision).toBe(local === '150' ? 3 : 4)
+})
+
+it('uploads a completely new group when the cloud has no previous revision', async () => {
+  localStorage.setItem(metaKey, JSON.stringify({ ...meta, synced: {} }))
+  localStorage.setItem(prefix + 'xu', '21')
+  vi.stubGlobal('navigator', { onLine: true })
+  const fetchMock = vi.fn(async (path: string) => path.endsWith('/state')
+    ? Response.json({ ...state, writable: true, saves: [] }) : Response.json({ revision: 1 }))
+  vi.stubGlobal('fetch', fetchMock)
+  expect((await synchronize()).status).toBe('synced')
+  expect(JSON.parse(localStorage.getItem(metaKey)!).synced.park).toMatchObject({ revision: 1, values: { xu: '21' } })
+})
+
 it('queues clean downloads without modifying a running game, then applies before next launch', async () => {
   localStorage.setItem(metaKey, JSON.stringify(meta))
   localStorage.setItem(prefix + 'xu', '150')

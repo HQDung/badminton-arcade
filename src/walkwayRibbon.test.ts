@@ -1,3 +1,4 @@
+import { phoViewLayer } from './phoView.hot'
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
@@ -5,6 +6,8 @@ import { Scene } from '@babylonjs/core/scene'
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
@@ -38,6 +41,7 @@ type MeshSnapshot = {
   material: string
   enabled: boolean
   visible: boolean
+  layerMask: number
   pickable: boolean
   receiveShadows: boolean
   vertices: number
@@ -56,6 +60,7 @@ function snapshot(scene: Scene) {
       material: mesh.material?.name ?? '',
       enabled: mesh.isEnabled(),
       visible: mesh.isVisible,
+      layerMask: mesh.layerMask,
       pickable: mesh.isPickable,
       receiveShadows: mesh.receiveShadows,
       vertices: mesh.getTotalVertices(),
@@ -78,12 +83,13 @@ function snapshot(scene: Scene) {
 
 type SceneSnapshot = ReturnType<typeof snapshot>
 
-function arrayDifference(actual: number[] | null, expected: number[] | null) {
+function arrayDifference(actual: number[] | null, expected: number[] | null, near = 1e-4) {
   if (actual === null || expected === null) return actual === expected ? undefined : 'null mismatch'
   if (actual.length !== expected.length) return `length ${actual.length} !== ${expected.length}`
   for (let i = 0; i < actual.length; i++) {
     // The two ways round sums in a different order: a tenth of a millimetre is the same place.
-    if (!Object.is(actual[i], expected[i]) && !(Math.abs(actual[i] - expected[i]) < 1e-4)) return `index ${i}: ${actual[i]} !== ${expected[i]}`
+    // `near` is wider for the way a face looks, worked out from places already kept in four bytes: 0.0014 at most (0.08 of a degree) when measured.
+    if (!Object.is(actual[i], expected[i]) && !(Math.abs(actual[i] - expected[i]) < near)) return `index ${i}: ${actual[i]} !== ${expected[i]}`
   }
   return undefined
 }
@@ -102,11 +108,11 @@ function geometryDifferences(actual: SceneSnapshot, expected: SceneSnapshot) {
   for (let i = 0; i < actual.meshes.length && differences.length < 20; i++) {
     const a = actual.meshes[i]
     const b = expected.meshes[i]
-    for (const key of ['name', 'material', 'enabled', 'visible', 'pickable', 'receiveShadows', 'vertices', 'indexCount'] as const) {
+    for (const key of ['name', 'material', 'enabled', 'visible', 'layerMask', 'pickable', 'receiveShadows', 'vertices', 'indexCount'] as const) {
       if (!Object.is(a[key], b[key])) add(`mesh ${i} ${key}: ${a[key]} !== ${b[key]}`)
     }
     for (let k = 0; k < kinds.length; k++) {
-      const difference = arrayDifference(a.buffers[k], b.buffers[k])
+      const difference = arrayDifference(a.buffers[k], b.buffers[k], kinds[k] === VertexBuffer.NormalKind ? 2e-3 : undefined)
       if (difference) add(`mesh ${i} ${a.name} ${kinds[k]}: ${difference}`)
     }
     const difference = arrayDifference(a.indices, b.indices)
@@ -191,10 +197,20 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
-    expect(batched.meshes).toHaveLength(1314)
-    expect(batched.vertices).toBe(2756423)
-    expect(batched.indices).toBe(11518222)
-    expect(batched.materialCount).toBe(206)
+    // Pin the street budget after Neon Sync removed the eight race-only coastal groves,
+    // PR #174 added the front push rims (6 racers + ghost: +7 meshes, +2023 verts, +12138 indices),
+    // 2026-12-30 added 34 more people and animals to be bitten (+96 meshes, +151543 verts, +831162 indices as counted here; 82 share geometry, 9 more draw calls on the plaza),
+    // and the moored ship badminton court was removed (-1 mesh, -706 verts, -1870 indices).
+    // The fishing gate and text are separate meshes/materials; the new sign replaces the hanging fish and chains.
+    // Both render paths still compare every mesh, including the separate Phở service layer.
+    const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
+    expect(street.some(({ name }) => name === 'moored ship net')).toBe(false)
+    expect({
+      meshes: street.length,
+      vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
+      indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
+      materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
+    }).toEqual({ meshes: 1388, vertices: 2921518, indices: 12396378, materials: 198 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {
@@ -209,6 +225,44 @@ it('restores the caller material dirty setting after building', () => {
   try {
     build(true)
   } finally {
+    restoreCanvas()
+  }
+}, 30000)
+
+
+it('builds the fishing sign, updates its language, and disposes its texture', async () => {
+  const restoreCanvas = stubCanvas()
+  const originalLang = document.documentElement.lang
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  const draw = vi.spyOn(DynamicTexture.prototype, 'drawText')
+  try {
+    document.documentElement.lang = 'en'
+    scene.useRightHandedSystem = true
+    buildWalkway(scene, makeGeometry(scene), new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene), () => {})
+    const gate = scene.getMeshByName('fishing gate and sign')!
+    const sign = scene.getMeshByName('fishing gate text')!
+    expect(gate.getTotalVertices()).toBeGreaterThan(0)
+    expect(sign.getTotalVertices()).toBe(4)
+    expect(gate.isPickable).toBe(false)
+    expect(sign.isPickable).toBe(false)
+    const texture = (sign.material as StandardMaterial).emissiveTexture as DynamicTexture
+    expect(texture).toBeInstanceOf(DynamicTexture)
+    await vi.waitFor(() => expect(draw.mock.calls.some(args => args[0] === 'Fishing')).toBe(true))
+    document.documentElement.lang = 'vi'
+    await vi.waitFor(() => expect(draw.mock.calls.some(args => args[0] === 'Câu cá')).toBe(true))
+    const dispose = vi.spyOn(texture, 'dispose')
+    scene.dispose()
+    expect(dispose).toHaveBeenCalled()
+    const calls = draw.mock.calls.length
+    document.documentElement.lang = 'en'
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draw).toHaveBeenCalledTimes(calls)
+  } finally {
+    scene.dispose()
+    engine.dispose()
+    document.documentElement.lang = originalLang
+    draw.mockRestore()
     restoreCanvas()
   }
 }, 30000)

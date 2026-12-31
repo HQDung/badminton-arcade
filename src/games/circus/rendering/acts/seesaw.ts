@@ -21,7 +21,7 @@ export async function makeSeesaw(back: Backstage): Promise<ActView> {
   const fan = Array.from({ length: n }, (_, i) => { const j = (i + 1) % n; return [0, 1 + i, 1 + j, 1 + i, 1 + n + i, 1 + n + j, 1 + i, 1 + n + j, 1 + j] }).flat()
   const rays = Array.from({ length: 9 }, (_, i) => { const a = (i - 4) * 0.2; return [[Math.sin(a - 0.05) * 0.4, 0, 0.9], [Math.sin(a + 0.05) * 0.4, 0, 0.9], [Math.sin(a) * 2.2, Math.cos(a) * 2.4, 0]] as const }).flat()
   const s: SeesawScene = {
-    stage, who, partner, board, chair, arrow: stage.light('#ffd45c', points, fan, root), arrowGlow: stage.light('#ffb35c', points, fan, root), burst: stage.light('#ffd98a', rays, rays.map((_, i) => i), root),
+    stage, who, partner, board, chair, arrow: stage.light('#ffd45c', points, fan, root), arrowBlue: stage.light('#5fb4ff', points, fan, root), arrowGlow: stage.light('#ffb35c', points, fan, root), burst: stage.light('#ffd98a', rays, rays.map((_, i) => i), root),
     time: 0, lean: 0.29, x: 0, y: 1.2, fromX: 0, fromY: 1.2, was: 'partner', trick: -1, trickAt: -9, done: 0, launchedAt: -9, arrowSize: 0, shown: 0,
   }
   stage.keepLit([...root.getChildMeshes()])

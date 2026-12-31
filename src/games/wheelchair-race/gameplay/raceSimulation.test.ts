@@ -1,11 +1,54 @@
 import { expect, it } from 'vitest'
-import { lanternRows, onlineRaceLat, type RaceItemId } from './raceRules'
+import { computeTopSpeed, lanternRows, onlineRaceLat, trickZones, TRICK_BOOST_MS, type RaceItemId } from './raceRules'
 import { computeKiteSegment, isInKiteFlightGap, KITE_RESCUE_FALL_SEC } from './raceKite'
-import { streetHalfWidth } from '../track/grandPrix'
+import { pointAt, slopeFactor, streetHalfWidth } from '../track/grandPrix'
 import { stepRaceItems, useSimulationItem } from './raceSimulationItems'
-import { createRaceSimulation, raceTickMs, stepRaceSimulation } from './raceSimulation'
+import { createRaceSimulation, raceTickMs, stepRaceSimulation, triggerSimulationTrick } from './raceSimulation'
 
 const seats = [{ id: 'a' }, { id: 'b', pace: 'stroll' as const }]
+
+it.each(['city', 'skySerpent'] as const)('validates online tricks in each track zone on %s', track => {
+  const state = createRaceSimulation(seats, 42, 2, 2, track)
+  const [car, rival] = state.cars
+  state.tick = 20
+  expect(triggerSimulationTrick(state, car)).toBe(false)
+  car.total = trickZones(state.points)[0].s
+  expect(triggerSimulationTrick(state, car)).toBe(true)
+  expect(car.boostUntil).toBe(state.tick * raceTickMs + TRICK_BOOST_MS)
+  expect(car.trickUntil).toBe(state.tick * raceTickMs + 550)
+  expect(rival.boostUntil).toBe(0)
+  expect(triggerSimulationTrick(state, car)).toBe(false)
+  car.total = trickZones(state.points)[1].s
+  car.fallSec = 0
+  expect(triggerSimulationTrick(state, car)).toBe(false)
+  car.fallSec = undefined
+  car.finishTick = 20
+  expect(triggerSimulationTrick(state, car)).toBe(false)
+})
+
+it('applies the boosted seabed shortcut to online distance', () => {
+  const state = createRaceSimulation(seats, 42, 2)
+  const car = state.cars[0]
+  car.total = (state.shortcut.startS + state.shortcut.endS) / 2
+  car.lat = state.shortcut.minLat + 0.1
+  car.speed = 10
+  car.boostUntil = 1000
+  const before = car.total
+  stepRaceSimulation(state, new Map())
+  expect(car.total - before).toBeCloseTo(car.speed * raceTickMs / 1000 * 1.24, 8)
+})
+
+it('awards draft speed only after the slipstream charge, like local play', () => {
+  const state = createRaceSimulation(seats, 42, 2)
+  const [rear, lead] = state.cars
+  rear.total = 10; rear.lat = 0; rear.speed = 8
+  lead.total = 14; lead.lat = 0; lead.speed = 8
+  const slope = slopeFactor(pointAt(rear.total + 3, state.points).y - pointAt(rear.total, state.points).y)
+  const target = computeTopSpeed({ slope, xuCount: 0, paceClass: rear.pace })
+  stepRaceSimulation(state, new Map())
+  expect(rear.drafting).toBe(true)
+  expect(rear.speed).toBeCloseTo(8 + (target - 8) * 0.05 * 3.4, 8)
+})
 
 it('steers two human seats independently and fills the field with AI', () => {
   const first = createRaceSimulation(seats, 42)
@@ -113,4 +156,43 @@ it('lets even gentle input steer away from either rail while retaining the outwa
     expect(Math.abs(onlineRaceLat(edge, -side * 0.2, -side * 0.15, 0.05, 3))).toBeLessThan(streetHalfWidth)
     expect(onlineRaceLat(edge, -side * 0.2, side, 0.05, 3)).toBe(edge)
   }
+})
+
+it('supports Sky Serpent online, tracks coin pickups, and triggers drafting slipstream', () => {
+  const state = createRaceSimulation(seats, 42, 2, 2, 'skySerpent')
+  expect(state.trackId).toBe('skySerpent')
+  expect(state.coinS.length).toBeGreaterThan(8)
+  const [rear, lead] = state.cars
+  lead.total = 14
+  rear.total = 10
+  lead.lat = 0
+  rear.lat = 0
+  stepRaceSimulation(state, new Map())
+  expect(rear.drafting).toBe(true)
+  expect(rear.draftTimer).toBeGreaterThan(0)
+
+  // Place rear car right on the first track coin and verify xuCount increments.
+  rear.total = state.coinS[0]
+  rear.lat = 0
+  stepRaceSimulation(state, new Map())
+  expect(rear.xuCount).toBeGreaterThanOrEqual(1)
+})
+
+
+it.each(['city', 'skySerpent'] as const)('keeps 50 per-seat coins independent across laps on %s', track => {
+  const state = createRaceSimulation(seats, 42, 2, 2, track)
+  const [a, b] = state.cars
+  expect(state.coinS).toHaveLength(50)
+  a.total = state.coinS[40]; a.lat = 0; a.speed = 0
+  b.total = state.coinS[20]; b.lat = 0; b.speed = 0
+  stepRaceSimulation(state, new Map())
+  expect(a.coinMask).toBe(2 ** 40)
+  expect(b.coinMask).toBe(2 ** 20)
+  expect([a.xuCount, b.xuCount]).toEqual([1, 1])
+  stepRaceSimulation(state, new Map())
+  expect(a.coinsCollected).toBe(1)
+  a.total = state.length - 0.01; a.speed = 10; a.lat = 2
+  stepRaceSimulation(state, new Map())
+  expect(a.lap).toBe(1)
+  expect(a.coinMask).toBe(0)
 })

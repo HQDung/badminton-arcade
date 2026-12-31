@@ -72,6 +72,7 @@ function same(left: Snapshot, right: Snapshot) {
 
 export function compare(group: Group, local: Snapshot, baseline: CloudSave | undefined, remote: CloudSave | undefined) {
   if (!remote) return baseline ? 'unavailable' : Object.keys(local).length ? 'write' : 'equal'
+  if (baseline && remote.revision < baseline.revision) return 'unavailable'
   if (same(local, remote.values)) return 'equal'
   if (same(local, baseline?.values ?? {})) return 'download'
   if (same(remote.values, baseline?.values ?? {})) return 'write'
@@ -206,6 +207,12 @@ export function synchronize(): Promise<SyncView> {
       const meta = readMeta() ?? makeGuest()
       if (!navigator.onLine) return { status: 'offline', conflicts: [] }
       const state = await stateFor(meta)
+      // Never process a partial or older snapshot of a previously synced profile.
+      // Check every group before any upload, baseline update or incoming restore.
+      if (groupIds.some(group => {
+        const baseline = meta.synced[group]
+        return baseline && remoteFor(state, group).revision < baseline.revision
+      })) return { state, status: 'paused', conflicts: [] }
       const conflicts: Conflict[] = []
       const incoming: CloudSave[] = []
       for (const group of groupIds) {

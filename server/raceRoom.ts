@@ -1,12 +1,15 @@
 import {
-  createRaceSimulation, raceTickMs, stepRaceSimulation, type RaceSimulation,
+  createRaceSimulation, raceTickMs, stepRaceSimulation, triggerSimulationTrick, type RaceSimulation,
 } from '../src/games/wheelchair-race/gameplay/raceSimulation.ts'
 import {
-  parseRaceRoomCommand, raceRoomCapacity, type RaceRoomEvent, type RaceRoomError,
+  parseRaceRoomCommand, raceRoomCapacity, type RaceEmoteId, type RaceRoomEvent, type RaceRoomError,
 } from '../src/games/wheelchair-race/gameplay/raceRoomProtocol.ts'
 import { useSimulationItem } from '../src/games/wheelchair-race/gameplay/raceSimulationItems.ts'
 import { racePrize } from '../src/games/wheelchair-race/track/grandPrix.ts'
-import type { PaceClass } from '../src/games/wheelchair-race/gameplay/raceRules.ts'
+import {
+  evaluatePushOff, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, type PaceClass, type PushOffOutcome,
+} from '../src/games/wheelchair-race/gameplay/raceRules.ts'
+import type { RaceTrackId } from '../src/games/wheelchair-race/track/tracks.ts'
 import type { PvpSocket } from './roomCore.ts'
 import { blocked, type ParkStore } from './park/relationships.ts'
 
@@ -22,6 +25,9 @@ type Seat = {
   seq: number
   inputAt: number
   reconnectUntil: number
+  pushOff?: PushOffOutcome
+  emote?: RaceEmoteId
+  emoteUntil?: number
 }
 type StateEvent = Extract<RaceRoomEvent, { type: 'race_state' }>
 type Room = {
@@ -34,6 +40,9 @@ type Room = {
   roundId?: string
   result?: StateEvent['result']
   countdownMs: number
+  pace: PaceClass
+  trackId: RaceTrackId
+  laps: number
   timer?: ReturnType<typeof setInterval>
   simulation?: RaceSimulation
 }
@@ -56,6 +65,7 @@ export class RaceRoomEngine {
     do { code = crypto.randomUUID().slice(0, 6).toUpperCase() } while (this.rooms.has(code))
     const room: Room = {
       code, seats: [], reserved: new Map(), privateMatch: false, phase: 'lobby', round: 0, countdownMs: 0,
+      pace: 'brisk', trackId: 'city', laps: 1,
     }
     this.rooms.set(code, room)
     return room
@@ -106,17 +116,22 @@ export class RaceRoomEngine {
 
   private broadcast(room: Room) {
     const simulation = room.simulation
+    const wallNow = Date.now()
     const event: StateEvent = {
       type: 'race_state', phase: room.phase, round: room.round, countdownMs: room.countdownMs,
+      trackId: room.trackId, laps: room.laps, pace: room.pace,
       result: room.result, reservedSeats: room.reserved.size,
       tick: simulation?.tick ?? 0, order: simulation?.order ?? [],
-      seats: room.seats.map(({ id, name, look, pace, ready, socket }) => ({ id, name, look, pace, ready, connected: !!socket })),
+      seats: room.seats.map(({ id, name, look, pace, ready, socket, emote, emoteUntil }) => ({
+        id, name, look, pace, ready, connected: !!socket,
+        emote: emoteUntil && emoteUntil > wallNow ? emote : undefined,
+      })),
       items: simulation && { lanterns: simulation.items.lanterns, hazards: simulation.items.hazards },
       cars: simulation?.cars.map(car => {
-        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount } = car
+        const { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, drafting, trickUntil, driftReleaseTick, driftReleaseLevel } = car
         const now = simulation.tick * raceTickMs
-        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount,
-          boost: now < car.boostUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
+        return { id, total, lat, speed, lap, finishTick, bot, fallSec, item, charges, itemReadyAt, usedItem, itemUseCount, xuCount, coinMask, coinsCollected, drafting, trickUntil, driftReleaseTick, driftReleaseLevel, carveLevel: car.carve.level, carveSign: car.carve.sign,
+          boost: now < car.boostUntil || now < car.draftBoostUntil, kite: now < car.kiteUntil, wobble: now < car.wobbleUntil, carve: car.carve.active }
       }) ?? [],
     }
     const data = JSON.stringify(event)
@@ -151,8 +166,12 @@ export class RaceRoomEngine {
       if (room.phase === 'countdown') {
         room.countdownMs -= raceTickMs
         if (room.countdownMs === 0) {
-          room.simulation = createRaceSimulation(room.seats.map(seat => ({ id: seat.id, pace: seat.pace })),
-            crypto.getRandomValues(new Uint32Array(1))[0])
+          for (const seat of room.seats) {
+            const car = room.simulation!.cars.find(item => item.id === seat.id)
+            if (car && seat.pushOff === 'boost') car.boostUntil = PUSH_OFF_BOOST_MS
+            else if (car && seat.pushOff === 'wobble') car.wobbleUntil = PUSH_OFF_EARLY_WOBBLE_MS
+            seat.pushOff = undefined
+          }
           room.phase = 'running'
         }
         if (room.countdownMs % 250 === 0) this.broadcast(room)
@@ -183,7 +202,7 @@ export class RaceRoomEngine {
     if (!command) return this.fail(socket, 'invalid')
     const membership = this.sockets.get(socket)
     if (!membership) {
-      if (command.type !== 'race_create' && command.type !== 'race_join') return this.fail(socket, 'unauthorized')
+      if (command.type !== 'race_create' && command.type !== 'race_join' && command.type !== 'race_quick_match') return this.fail(socket, 'unauthorized')
       if (!this.store) return this.fail(socket, 'unavailable')
       if (this.pending.has(socket)) return
       this.pending.add(socket)
@@ -193,7 +212,24 @@ export class RaceRoomEngine {
         if (!profile) return this.fail(socket, 'unauthorized')
         const links = await this.store.links(profile)
         if (!socket.isOpen() || this.disposed) return
-        const room = command.type === 'race_create' ? this.newRoom() : this.rooms.get(command.code)
+        let room: Room | undefined
+        if (command.type === 'race_create') {
+          room = this.newRoom()
+        } else if (command.type === 'race_quick_match') {
+          for (const candidate of this.rooms.values()) {
+            this.expireReservations(candidate)
+            if (candidate.privateMatch || candidate.phase !== 'lobby') continue
+            if (candidate.seats.some(other => blocked(links, other.profile))) continue
+            if (candidate.seats.some(item => item.profile === profile) ||
+              candidate.seats.length + candidate.reserved.size < raceRoomCapacity) {
+              room = candidate
+              break
+            }
+          }
+          room ??= this.newRoom()
+        } else {
+          room = this.rooms.get(command.code)
+        }
         if (!room) return this.fail(socket, 'unavailable')
         let seat = room.seats.find(item => item.profile === profile)
         if (command.type === 'race_join' && command.resume &&
@@ -210,7 +246,7 @@ export class RaceRoomEngine {
           if (room.seats.length + room.reserved.size - Number(!!reservation) >= raceRoomCapacity) return this.fail(socket, 'full')
           room.reserved.delete(profile)
           if (!room.reserved.size) room.privateMatch = false
-          seat = { id: crypto.randomUUID(), profile, name: command.name, look: command.look, pace: 'brisk', ready: false, steer: 0, seq: -1, inputAt: 0, reconnectUntil: 0 }
+          seat = { id: crypto.randomUUID(), profile, name: command.name, look: command.look, pace: room.pace, ready: false, steer: 0, seq: -1, inputAt: 0, reconnectUntil: 0 }
           room.seats.push(seat)
         } else {
           if (seat.socket && seat.socket !== socket) {
@@ -237,8 +273,15 @@ export class RaceRoomEngine {
     if (command.type === 'race_leave') return this.detach(socket, true)
     if (command.type === 'race_item') {
       if (room.phase === 'running' && command.round === room.round && room.simulation) {
-        const car = room.simulation.cars.find(item => item.id === seat.id)
+        const car = room.simulation!.cars.find(item => item.id === seat.id)
         if (car) useSimulationItem(room.simulation, car, room.simulation.tick * raceTickMs)
+      }
+      return
+    }
+    if (command.type === 'race_trick') {
+      if (room.phase === 'running' && command.round === room.round && room.simulation) {
+        const car = room.simulation.cars.find(item => item.id === seat.id)
+        if (car) triggerSimulationTrick(room.simulation, car)
       }
       return
     }
@@ -255,14 +298,36 @@ export class RaceRoomEngine {
       room.simulation = undefined
       room.result = undefined
       room.seats = room.seats.filter(item => item.socket)
-      for (const item of room.seats) item.ready = false
+      for (const item of room.seats) { item.ready = false; item.pushOff = undefined }
       this.broadcast(room)
+      return
+    }
+    if (command.type === 'race_push_off') {
+      if (room.phase === 'countdown' && !seat.pushOff) seat.pushOff = evaluatePushOff(room.countdownMs)
+      return
+    }
+    if (command.type === 'race_emote') {
+      if (room.phase === 'lobby' || room.phase === 'finished') {
+        seat.emote = command.emote
+        seat.emoteUntil = Date.now() + 4000
+        this.broadcast(room)
+      }
       return
     }
     if (room.phase !== 'lobby') return
     if (command.type === 'race_car') {
-      seat.pace = command.pace
-      seat.ready = false
+      if (room.seats[0]?.id === seat.id) {
+        room.pace = command.pace
+        for (const item of room.seats) { item.pace = room.pace; item.ready = false }
+      } else {
+        seat.pace = room.pace
+      }
+    } else if (command.type === 'race_config') {
+      if (room.seats[0]?.id !== seat.id) return
+      if (command.pace !== undefined) room.pace = command.pace
+      if (command.trackId !== undefined) room.trackId = command.trackId
+      if (command.laps !== undefined) room.laps = command.laps
+      for (const item of room.seats) { item.pace = room.pace; item.ready = false }
     } else if (command.type === 'race_ready') {
       this.expireReservations(room)
       if (room.reserved.size) return
@@ -272,7 +337,9 @@ export class RaceRoomEngine {
         room.round++
         room.roundId = crypto.randomUUID()
         room.countdownMs = 3000
-        for (const item of room.seats) { item.seq = -1; item.inputAt = 0 }
+        room.simulation = createRaceSimulation(room.seats.map(item => ({ id: item.id, pace: room.pace })),
+          crypto.getRandomValues(new Uint32Array(1))[0], 6, room.laps, room.trackId)
+        for (const item of room.seats) { item.seq = -1; item.inputAt = 0; item.pushOff = undefined }
         this.schedule(room)
       }
     } else return
@@ -290,6 +357,7 @@ export class RaceRoomEngine {
     if (room.phase === 'countdown') {
       room.phase = 'lobby'
       room.countdownMs = 0
+      room.simulation = undefined
     }
     if (room.phase === 'running') {
       const car = room.simulation!.cars.find(item => item.id === seat.id)

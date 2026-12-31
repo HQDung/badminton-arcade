@@ -1,3 +1,4 @@
+import { Material } from '@babylonjs/core/Materials/material'
 import {
   festivalProgressEvent,
   festivalReturnEvent,
@@ -7,14 +8,16 @@ import {
 } from './games/sunset-catch'
 import { buildAquarium } from './aquarium'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
-import { baseline, singlesSideline } from './games/badminton/gameplay/rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { stepFlocks, stepSeaBreeze } from './seaBreeze.hot'
+import { floraPieces } from './safariShapes'
 import { dressCoast } from './coastalDetails'
 import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { loadCopy, type Locale } from './i18n'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
@@ -27,12 +30,12 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
-import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
+import { concertBridge, concertStageAnchor, concertStageLot } from './games/tuan-tour/layout'
+import { casiloSite } from './casiloLayout'
 import { makeCasiloCity } from './casiloCity'
 import { makeGate, makeGateDeck } from './farGate'
 import { farGate } from './gateLayout'
@@ -47,11 +50,17 @@ import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
-import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
+import { skyVisible } from './skyVisibility.hot'
+import { NEON_SKY_WIDTH, neonRaceViewLayer, paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { circusTent, tentThings } from './circusLayout'
+import { boxingRing, boxingThings } from './boxingLayout'
+import { buildCityBoxingRing } from './games/boxing/rendering/boxingRingMeshes'
 import { standingTent } from './circusShapes'
+import { flightRing } from './flightLayout'
+import { flightLandmark } from './flightShapes'
+import { makeFlightSign } from './flightSign'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
@@ -61,6 +70,7 @@ import { attachBlockMaterial } from './blockMaterial'
 import { attachFlatTone, flatTone } from './flatTone'
 import { clubLink } from './cityPlan'
 import { adoptThings, dimGlow, setGhostMaker } from './seeThrough'
+import { setMeshExcluded } from './activeCandidates'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { ShaderFx } from './perf'
 import { stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
@@ -68,7 +78,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
+import { aisleEndZ, cityEnterables, cityKitePark, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, mooredShipWidthScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
 } from './walkmap'
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
@@ -79,7 +89,7 @@ import { keepStillShadows } from './stillShadows'
 import { forTheWorld, placed, ringData, roundedRect } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
-import { dockOrigin, dockTurn, fromWharf, wharfBridge, wharfTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
+import { dockOrigin, dockTurn, fromWharf, originalWharfGate, wharfBridge, wharfTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
 export type ParkEvents = { spot(spot: ParkSpot | null): void; done(plant: ParkPlantId, act: ParkAct): void; sound(kind: 'shake' | 'water' | 'fill' | 'please' | 'heart'): void }
 const quietFolk: FolkEvents = { cured() {}, near() {}, sound() {} }
@@ -333,8 +343,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // The left railing opens for the bridge to the city.
   sideRail(-rightRailX, aisleEndZ, cityGate.z0)
   sideRail(-rightRailX, cityGate.z1, plaza.z1)
-  for (const [z0, z1] of [[aisleEndZ, wharfBridge.z0], [wharfBridge.z1, 27.4]]) sideRail(rightRailX, z0, z1)
-  sideRail(rightRailX, 34.6, plaza.z1)
+  for (const [z0, z1] of [[aisleEndZ, shipMooring.z - 3.6], [shipMooring.z + 3.6, wharfBridge.z0], [wharfBridge.z1, plaza.z1]]) sideRail(rightRailX, z0, z1)
   // Everything on the dock is placed in its own old frame, turned to its new edge
   // (see dockTurn in wharfLayout.ts).
   const dockDetails = new TransformNode('festival dock details', scene)
@@ -451,6 +460,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
+  const fishingGateParts: Mesh[] = []
   buildFishingWharf(
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
     (pieces, x, y, z, yaw = 0) => {
@@ -462,19 +472,50 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       put(pieces, at.x, y, at.z, yaw + wharfTurn)
     },
     seaY,
+    (pieces, x, y, z, yaw = 0) => {
+      const at = fromWharf({ x, z })
+      put(pieces, at.x, y, at.z, yaw + wharfTurn, fishingGateParts)
+    },
   )
+  const fishingGate = Mesh.MergeMeshes(fishingGateParts, true, true, undefined, false, true)!
+  fishingGate.name = 'fishing gate and sign'
+  fishingGate.isPickable = false
+  const fishingSignTexture = new DynamicTexture('fishing gate text', { width: 1024, height: 256 }, scene, false)
+  const fishingSignMaterial = paint('fishing gate text', '#ffffff')
+  fishingSignMaterial.disableLighting = true
+  fishingSignMaterial.emissiveTexture = fishingSignTexture
+  fishingSignMaterial.backFaceCulling = false
+  const fishingSign = CreatePlane('fishing gate text', { width: 1.42, height: 0.50 }, scene)
+  const fishingSignAt = fromWharf({ x: -70.76, z: originalWharfGate.z + 0.165 })
+  fishingSign.position.set(fishingSignAt.x, 3.12, fishingSignAt.z)
+  fishingSign.rotation.y = wharfTurn
+  fishingSign.material = fishingSignMaterial
+  fishingSign.isPickable = false
+  let signRevision = 0
+  const updateFishingSign = () => {
+    const locale: Locale = document.documentElement.lang === 'vi' ? 'vi' : 'en'
+    const revision = ++signRevision
+    void loadCopy(locale).then((copy) => {
+      if (scene.isDisposed || revision !== signRevision) return
+      fishingSignTexture.drawText(copy.city.map.places.fish, null, 207, 'bold 220px system-ui, sans-serif', '#fff0d2', '#2f6fa8')
+    })
+  }
+  updateFishingSign()
+  const fishingLocaleObserver = new MutationObserver(updateFishingSign)
+  fishingLocaleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+  scene.onDisposeObservable.addOnce(() => { fishingLocaleObserver.disconnect(); fishingSignTexture.dispose() })
 
   // Coastal lookout balcony extending out over the ocean on the right side.
-  block('#c49368', 19.3 + balconyOffset, -0.025, 31.0, 5.2, 0.14, 7.4)
+  block('#c49368', 19.3 + balconyOffset, -0.025, shipMooring.z, 5.2, 0.14, 7.4)
   for (let i = 0; i < 6; i++) {
-    block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + balconyOffset + i * 0.84, 0.05, 31.0, 0.78, 0.024, 7.2)
+    block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + balconyOffset + i * 0.84, 0.05, shipMooring.z, 0.78, 0.024, 7.2)
   }
-  for (const pz of [27.6, 31.0, 34.4]) {
+  for (const pz of [shipMooring.z - 3.4, shipMooring.z, shipMooring.z + 3.4]) {
     put(club.pile('#8c6b51', -foundationY, 0.2), 21.65 + balconyOffset, -0.05, pz)
   }
   // Leave a boarding gap in the outer dock rail.
-  sideRail(21.82 + balconyOffset, 27.3, 29.42)
-  sideRail(21.82 + balconyOffset, 32.58, 34.7)
+  sideRail(21.82 + balconyOffset, shipMooring.z - 3.7, shipMooring.z - 1.58)
+  sideRail(21.82 + balconyOffset, shipMooring.z + 1.58, shipMooring.z + 3.7)
   const gangwayX = (gangwayStartX + gangwayEndX) / 2
   const gangwayY = walkSurfaceY(gangwayX, shipMooring.z)
   const pitch = Math.atan(gangwaySlope)
@@ -492,13 +533,13 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const z of [shipMooring.z - 1.4, shipMooring.z + 1.4]) {
     put(club.ropeRail([23.6, 25.2, 26.85, 27.75].map((x) => [x, walkSurfaceY(x, shipMooring.z) - 0.04] as const)), 0, 0, z)
   }
-  for (const bz of [27.3, 34.7]) {
+  for (const bz of [shipMooring.z - 3.7, shipMooring.z + 3.7]) {
     put(lowWall(5.2, 0.64, 0.3), 19.3 + balconyOffset, 0, bz)
     profile(19.3 + balconyOffset, 1.16, bz, 5.2, 0.11, 0.11, 'x')
     for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) put(railPost, x, 0.6, bz)
   }
   // A lookout telescope mounted on the balcony edge facing the ocean & mountains.
-  put(club.telescope(), 21.25 + balconyOffset, 0, 33.5)
+  put(club.telescope(), 21.25 + balconyOffset, 0, shipMooring.z + 2.5)
 
   // Sunset Resort coastal peninsula seawall, animated pixel-ripple ocean with white foam,
   // a glowing voxel sun, and layered coastal mountains.
@@ -519,36 +560,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Animated pixel-art deep sunset ocean surface (1 draw call).
   const ship = makeMooredShip(scene, geometry, onShipLoaded)
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
-  ship.scaling.y = mooredShipHeightScale
+  ship.scaling.set(mooredShipWidthScale, mooredShipHeightScale, mooredShipWidthScale)
   ship.rotation.y = Math.PI
-  const { x: shipX, z: shipZ } = shipMooring
-  // Keep the fixed playing surface above the deck at maximum cosmetic sway.
-  block('#479378', shipX, shipDeckY + 0.015, shipZ, 6.5, 0.10, 13.8, fillers, 'plain')
-  for (const offset of [-3.03, -singlesSideline, singlesSideline, 3.03]) {
-    block('#fff6dc', shipX + offset, shipDeckY + 0.07, shipZ, 0.04, 0.008, 13.4, fillers, 'plain')
-  }
-  for (const offset of [-baseline, -5.94, -1.98, 1.98, 5.94, baseline]) {
-    block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 6.09, 0.008, 0.04, fillers, 'plain')
-  }
-  for (const offset of [-4.34, 4.34]) {
-    block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 0.04, 0.008, 4.7, fillers, 'plain')
-  }
-  for (const offset of [-3.07, 3.07]) put([items.spun('#334644', [[0, 0], [0.17, 0], [0.16, 0.04], [0.06, 0.08], [0.05, 0.14], [0.045, 1.52], [0.06, 1.55], [0, 1.58]])], shipX + offset, shipDeckY + 0.02, shipZ)
-  put([items.bar('#fff6dc', [[-3.07, 0, 0, 0.026, 0.032], [0, -0.012, 0, 0.026, 0.032], [3.07, 0, 0, 0.026, 0.032]], { sides: 8, square: 3, smooth: 4 })], shipX, shipDeckY + 1.55, shipZ)
-  const shipNetLines: Vector3[][] = []
-  for (let i = 0; i <= 28; i++) {
-    const x = shipX + (i / 28 - 0.5) * 6.12
-    shipNetLines.push([vector(x, shipDeckY + 0.79, shipZ), vector(x, shipDeckY + 1.55, shipZ)])
-  }
-  for (let i = 0; i <= 5; i++) {
-    const y = 0.79 + i * 0.15
-    shipNetLines.push([vector(shipX - 3.06, shipDeckY + y, shipZ), vector(shipX + 3.06, shipDeckY + y, shipZ)])
-  }
-  const deckNet = CreateLineSystem('moored ship net', { lines: shipNetLines }, scene)
-  deckNet.color = Color3.FromHexString('#244c46')
-  deckNet.alpha = 0.68
-
   const oceanMat = paint('sunset ocean surface', '#ffffff')
+  // Do not draw the old reflection shader after its mirror texture is removed.
+  oceanMat.allowShaderHotSwapping = false
   oceanMat.diffuseTexture = makeOceanRippleTexture(scene, 34, 30).texture
   oceanMat.specularColor = Color3.Black()
   // Wide enough that the sky track's west hairpin and north sea leg never
@@ -559,6 +575,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   oceanMesh.position.set(-80, seaY, 30)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
+  oceanMesh.layerMask |= neonRaceViewLayer
   oceanMesh.freezeWorldMatrix()
 
   // Glowing octagonal voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
@@ -791,8 +808,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     // Coastal hero tree hanging lanterns
     { x: -12.35, z: 29.77, y: 2.95, post: false },
     // Coastal lookout balcony rail corners
-    { x: 21.82 + balconyOffset, z: 27.6, y: 1.52, post: false },
-    { x: 21.82 + balconyOffset, z: 34.4, y: 1.52, post: false },
+    { x: 21.82 + balconyOffset, z: shipMooring.z - 3.4, y: 1.52, post: false },
+    { x: 21.82 + balconyOffset, z: shipMooring.z + 3.4, y: 1.52, post: false },
     ...terraceLanternSpots,
   ]
   for (const spot of lanternSpots) {
@@ -809,6 +826,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   put(circus.pieces, circusTent.x, 0, circusTent.z, 0, circusParts)
   put(circus.carpet, circusTent.x, 0, circusTent.z)
   for (const bulb of circus.bulbs) lanternCores.push(geometry.shaped('circus bulb', circusTent.x, 0, circusTent.z, bulb, lanternMaterial))
+  // Flappy Bird, behind the pho shop.
+  put(flightLandmark(), flightRing.x, 0, flightRing.z)
+  const flightSign = makeFlightSign(scene, geometry, solid)
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
   lanternMesh.name = 'walkway lantern cores'
   lanternMesh.material = lanternMaterial
@@ -820,48 +840,62 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Seamless spherical sunset sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
   const skyDome = makeStadiumSky(scene, geometry)
-  skyDome.mesh.layerMask = skyDome.stars.layerMask = cityOnly
+  skyDome.mesh.layerMask = cityOnly | neonRaceViewLayer
+  skyDome.stars.layerMask = cityOnly
 
   let enabled = false
   let currentNight = 0
+  let skyHidden = false
+  let raceSkyHidden = false
   // Neon Circuit (phase 3): the race swaps the sunset dome for the variant's
   // own painted sky; the dome stays opaque while it is shown.
   let neonSkyVariant: CupRaceVariant | null = null
   let neonSkyTexture: DynamicTexture | null = null
+  function syncOceanMirror() {
+    oceanMat.reflectionTexture = fxState.reflections && enabled && !neonSkyVariant ? oceanMirror : null
+  }
   function setNeonSky(variant: CupRaceVariant | null) {
-    if (!variant) {
-      if (!neonSkyVariant) return
-      neonSkyVariant = null
+    const wasNeon = neonSkyVariant !== null
+    neonSkyVariant = variant
+    if (wasNeon === (variant !== null)) return
+    if (variant) {
+      const texture = new DynamicTexture('neon city skyline', { width: NEON_SKY_WIDTH, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
+      texture.wrapU = Texture.WRAP_ADDRESSMODE
+      texture.wrapV = Texture.CLAMP_ADDRESSMODE
+      paintNeonSkyDome(texture.getContext() as unknown as SkyCanvas, NEON_SKY_WIDTH, 512, 'lanternNight')
+      texture.update()
+      neonSkyTexture = texture
+      skyDome.setSkyTexture(texture)
+      const seaHex = variant === 'seaBreeze' ? '#234F6B' : variant === 'dawn' ? '#3A3550' : '#0E2438'
+      oceanMat.diffuseColor.copyFrom(Color3.FromHexString(seaHex))
+      oceanMat.emissiveColor.copyFrom(Color3.FromHexString('#061826'))
+    } else {
+      skyDome.setSkyTexture(null)
       neonSkyTexture?.dispose()
       neonSkyTexture = null
-      skyDome.setSkyTexture(null)
-      skyDome.setNight(currentNight, enabled)
-      return
+      oceanMat.diffuseColor.copyFrom(Color3.White())
+      oceanMat.emissiveColor.setAll(0)
+      oceanMat.alpha = 1
     }
-    if (neonSkyVariant === variant) return
-    const tex = new DynamicTexture(`neon sky ${variant}`, { width: 32, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
-    tex.wrapU = Texture.WRAP_ADDRESSMODE
-    tex.wrapV = Texture.CLAMP_ADDRESSMODE
-    paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, 32, 512, variant)
-    tex.update()
-    neonSkyTexture?.dispose()
-    neonSkyTexture = tex
-    neonSkyVariant = variant
-    skyDome.setSkyTexture(tex)
-    skyDome.setNight(0, enabled)
+    haloWidth()
+    glowLayer.intensity = variant ? 0.95 : 0.38
+    apply()
   }
-  const [dayTint, nightHills, nightClouds] = ['#ffffff', '#4a5a8c', '#46548a'].map((hex) => Color3.FromHexString(hex))
+  const [dayTint, nightHills, nightClouds, neonNightClouds] = ['#ffffff', '#4a5a8c', '#46548a', '#141c2e'].map((hex) => Color3.FromHexString(hex))
   const cloudMaterial = courtyard.sunsetClouds[0].material as ReturnType<typeof paint>
   function setLanternGlow(nightFactor: number) {
     currentNight = nightFactor
+    const villagePaneGain = neonSkyVariant === 'lanternNight' ? 0.28 : 1
+    courtyard.winMat.emissiveColor.copyFromFloats(villagePaneGain, 0.82 * villagePaneGain, 0.40 * villagePaneGain)
     const glowAmount = lanternGlowLevel(nightFactor)
     Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
-    lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
+    lanternMaterial.emissiveColor.scaleInPlace(neonSkyVariant ? 0.22 : 0.95 + glowAmount * 0.55)
     skyDome.setNight(neonSkyVariant ? 0 : nightFactor, enabled)
     // Clouds and far hills lose the sunset with the sky behind them.
     Color3.LerpToRef(dayTint, nightHills, nightFactor, backdropMaterial.diffuseColor)
-    Color3.LerpToRef(dayTint, nightClouds, nightFactor, cloudMaterial.emissiveColor)
-    sunGlowMat.alpha = oceanSunGlint.strength = Math.max(0, 1 - nightFactor * 1.45)
+    if (neonSkyVariant) cloudMaterial.emissiveColor.copyFrom(neonNightClouds)
+    else Color3.LerpToRef(dayTint, nightClouds, nightFactor, cloudMaterial.emissiveColor)
+    sunGlowMat.alpha = oceanSunGlint.strength = neonSkyVariant ? 0 : Math.max(0, 1 - nightFactor * 1.45)
     if (glbLanternMeshes.length) boostLanternMaterials(glbLanternMeshes, nightFactor)
   }
   setLanternGlow(0)
@@ -936,6 +970,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (pieces, x, y, z) => put(pieces, x, y, z, 0, reef),
     seaY,
   )
+  oceanSunGlint.beaconX = beacon.x
+  oceanSunGlint.beaconZ = beacon.z
   // A warm daytime beacon between the red bands, below the elevated deck.
   put([items.spun('#ffdf82', [[0, 0], [0.86, 0], [0.96, 0.12], [0.96, 0.88], [0.86, 1], [0, 1]].map(([r, y]) => [r * beacon.width / 1.92, y * beacon.height] as const))], beacon.x, beacon.y - beacon.height / 2, beacon.z, 0, lamps)
   const lampsMerged = merge(lamps, glow)
@@ -950,10 +986,10 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
+    skyDome.mesh, plazaFloor, boardingFloor, oceanMesh, sunMesh, backdropMesh,
     raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
-    lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
+    lanternMesh, ...flightSign.lights, flightSign.beams, ...flightSign.coins, flightSign.sparks, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
   thinAfar(scene, city.extra.filter((mesh): mesh is Mesh => mesh instanceof Mesh && /^(resident|elder) part$/.test(mesh.name)))
@@ -969,9 +1005,15 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   cloudMeshes.push(...courtyard.summitCloud)
 
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
-  const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
-  // The halo keeps its width on the screen however sharply the scene is drawn.
-  const haloWidth = () => { glowLayer.blurKernelSize = 40 / Math.min(1, scene.getEngine().getHardwareScalingLevel()) }
+  const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.25, blurKernelSize: 28 })
+  // Keep Neon Sync's broader halo during neon races, while capping lobby blur on high-DPR/mobile views.
+  const coarseGlow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const haloWidth = () => {
+    const scale = Math.min(1, scene.getEngine().getHardwareScalingLevel())
+    glowLayer.blurKernelSize = neonSkyVariant
+      ? Math.min(84, 68 / scale)
+      : coarseGlow ? 16 : Math.min(32, Math.round(24 / scale))
+  }
   haloWidth()
   const halo = scene.getEngine().onResizeObservable.add(haloWidth)
   scene.onDisposeObservable.addOnce(() => { scene.getEngine().onResizeObservable.remove(halo) })
@@ -992,6 +1034,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     glowFactors.set(mesh, factor)
   }
   addGlow(raceTrim, 0.11)
+  for (const mesh of flightSign.lights) addGlow(mesh, 0.7)
   for (const light of city.raceLights) addGlow(light, 0.65)
   for (const coin of city.coinMeshes) addGlow(coin, neonTrack ? 0.42 : 0.55)
   // The lazily built Neon Circuit trial layer registers its emissive skin,
@@ -1009,10 +1052,12 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       return
     }
     if (mesh === lampsMerged) {
-      result.set(factor, factor * 0.64, factor * 0.24, 1)
+      const lampGain = neonSkyVariant ? 0.25 : 1
+      result.set(factor * lampGain, factor * 0.64 * lampGain, factor * 0.24 * lampGain, 1)
       return
     }
-    result.set(emissive.r * factor, emissive.g * factor, emissive.b * factor, 1)
+    const cityGain = neonSkyVariant && mesh === cityWindowsMerged ? 0.25 : 1
+    result.set(emissive.r * factor * cityGain, emissive.g * factor * cityGain, emissive.b * factor * cityGain, 1)
   }
   dimGlow(scene, glowLayer, [lanternMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged],
     (mesh, result) => glowLayer.customEmissiveColorSelector(mesh, mesh.subMeshes[0], mesh.material!, result))
@@ -1350,9 +1395,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       duck.walk(pose.stride, pose.moving, pose.bounceY, now * 0.001, moving && near)
     }
     if (moving) {
-      updateButterflies(now)
+      if (butterflyMesh.isEnabled()) updateButterflies(now)
       updateCoastalBoats(now)
-      stepFlocks(fxUniforms.time, birdMesh, birdMatrices)
+      if (birdMesh.isEnabled()) stepFlocks(fxUniforms.time, birdMesh, birdMatrices)
       stepSeaBreeze(fxUniforms.time, seaY, buoys, petals)
     }
     return true
@@ -1392,11 +1437,16 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   shadowGen.addShadowCaster(shapes.slender, false)
   shadowGen.addShadowCaster(gateSignMesh, false)
   for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) addMover(mesh)
+  for (const mesh of [...flightSign.bird.getChildMeshes(), ...flightSign.coins]) addMover(mesh)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
   circusMesh.receiveShadows = true
-  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
+  circusMesh.freezeWorldMatrix()
+  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...flightSign.lights, ...city.signs], things)
+  adoptThings(scene, [fishingGate, fishingSign])
   adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
+  const cityBoxingMesh = buildCityBoxingRing(scene, solid)
+  adoptThings(scene, [cityBoxingMesh], new Float32Array(boxingThings()))
   for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
   for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)
@@ -1517,32 +1567,39 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       // Materials keep the shadow sampler until their light defines are rebuilt (GL sampler mismatch otherwise).
       scene.markAllMaterialsAsDirty(Constants.MATERIAL_LightDirtyFlag)
     }
-    oceanMat.reflectionTexture = fxState.reflections && enabled ? oceanMirror : null
-    for (const mesh of rendered) mesh.setEnabled(enabled)
+    syncOceanMirror()
+    const showTown = enabled
+    const raceRiderMeshes = new Set(city.racers.flatMap((racer) => racer.getChildMeshes()))
+    for (const mesh of rendered) {
+      mesh.setEnabled(mesh === skyDome.mesh || raceRiderMeshes.has(mesh) ? enabled : showTown)
+    }
+    skyDome.mesh.setEnabled(skyVisible(enabled, skyHidden, raceSkyHidden))
     city.raceRoot.setEnabled(enabled)
     skyDome.setNight(neonSkyVariant ? 0 : currentNight, enabled)
-    gateSignMesh.setEnabled(enabled && hasGate)
+    gateSignMesh.setEnabled(showTown && hasGate)
     showFestival()
-    entryFallback.setEnabled(enabled)
-    shapes.round.setEnabled(enabled && !hasCoastalTrees)
-    for (const flower of flowerMeshes) flower.setEnabled(enabled && !hasVoxelFlowers)
-    sailboatMesh.setEnabled(enabled && !hasGlbBoats)
-    props.setEnabled(enabled)
-    courtyard.demo.setEnabled(enabled)
-    for (const { root } of visitorNodes) root.setEnabled(enabled)
-    folk.setEnabled(enabled)
-    park.setEnabled(enabled)
-    concert.setEnabled(enabled)
+    entryFallback.setEnabled(showTown)
+    shapes.round.setEnabled(showTown && !hasCoastalTrees)
+    for (const flower of flowerMeshes) flower.setEnabled(showTown && !hasVoxelFlowers)
+    sailboatMesh.setEnabled(showTown && !hasGlbBoats)
+    props.setEnabled(showTown)
+    courtyard.demo.setEnabled(showTown)
+    for (const { root } of visitorNodes) root.setEnabled(showTown)
+    flightSign.bird.setEnabled(showTown)
+    folk.setEnabled(showTown)
+    park.setEnabled(showTown)
+    concert.setEnabled(showTown)
     concert.setLite(reduced)
-    casilo.setEnabled(enabled)
+    casilo.setEnabled(showTown)
     casilo.setLite(reduced)
+    cityBoxingMesh.setEnabled(enabled)
     if (reduced) animateVisitors(0, false)
-    for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
-    grass.setEnabled(enabled && fxState.bloom)
-    blobShadowMesh.setEnabled(enabled)
+    for (const mesh of lite) mesh.setEnabled(showTown && !reduced)
+    grass.setEnabled(showTown && fxState.bloom)
+    blobShadowMesh.setEnabled(showTown)
     // Tight ambient contact remains under the longer sunset shadows.
     blobShadowMesh.visibility = shadowsOn ? 0.52 : 1
-    leafShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
+    leafShadowMesh.setEnabled(showTown && !reduced && !fxState.shadows)
     // Race particles (boost trails, dust, finish confetti) switch off with the
     // light tier, same as the other optional effects (bloom is false from
     // quality level 2 up, and reduced motion always drops them).
@@ -1563,7 +1620,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   let skyX = 0
   let skyZ = 0
   function followSky(x: number, z: number, share: number, hidden: boolean) {
-    skyDome.mesh.setEnabled(enabled && !hidden)
+    skyHidden = hidden
+    skyDome.mesh.setEnabled(skyVisible(enabled, skyHidden, raceSkyHidden))
     sunMesh.setEnabled(enabled && !hidden)
     if (!share && !skyAt) return
     if (share === skyAt && Math.hypot(x - skyX, z - skyZ) < 0.01) return
@@ -1578,14 +1636,54 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
 
+  // Distance-based zone culling (docs/LOOK.md section 6): switch far sub-scenes
+  // off while the walker is on the other side of the city so Babylon skips them.
+  let zoneX = Number.NaN
+  let zoneZ = Number.NaN
+  const parkMidX = (cityKitePark.x0 + cityKitePark.x1) * 0.5
+  const parkMidZ = (cityKitePark.z0 + cityKitePark.z1) * 0.5
+  const casiloMidX = (casiloSite.x0 + casiloSite.x1) * 0.5
+  const casiloMidZ = (casiloSite.z0 + casiloSite.z1) * 0.5
+  function updateCityZones(x: number, z: number) {
+    if (!enabled) return
+    if (Math.abs(x - zoneX) < 2 && Math.abs(z - zoneZ) < 2) return
+    zoneX = x
+    zoneZ = z
+    const nearBox = Math.hypot(x - boxingRing.x, z - boxingRing.z) < 88
+    const nearCasilo = Math.hypot(x - casiloMidX, z - casiloMidZ) < 88
+    const nearPark = Math.hypot(x - parkMidX, z - parkMidZ) < 92
+    const nearConcert = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) < 95
+    if (cityBoxingMesh.isEnabled(false) !== nearBox) {
+      cityBoxingMesh.setEnabled(nearBox)
+      setMeshExcluded(scene, cityBoxingMesh, !nearBox)
+    }
+    casilo.setEnabled(nearCasilo)
+    park.setEnabled(nearPark)
+    concert.setEnabled(nearConcert)
+  }
+
+  function setReflectionThrottle(rate: number) {
+    if (oceanMirror.refreshRate !== rate) oceanMirror.refreshRate = rate
+  }
+
   return {
     followSky,
+    setReflectionThrottle,
+    setRaceSkyHidden(hidden: boolean) {
+      if (raceSkyHidden === hidden) return
+      raceSkyHidden = hidden
+      skyDome.mesh.setEnabled(skyVisible(enabled, skyHidden, raceSkyHidden))
+    },
+    updateCityZones,
     oceanMat,
     get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
     animateVisitors,
     setLanternGlow,
+    phoCarry: city.phoCarry,
+    showPhoShift: city.showPhoShift,
+    setPhoRoomActive: city.setPhoRoomActive,
     setNeonSky,
     startRace: city.startRace,
     quitRace: city.quitRace,
@@ -1607,7 +1705,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     stepRaceFxIdle: city.stepRaceFxIdle,
     setCityNeon: city.setCityNeon,
     stepCityNeon: city.stepCityNeon,
-    setUnderwaterQuality: city.setUnderwaterQuality,
+    setUnderwaterQuality(level: number) {
+      city.setUnderwaterQuality(level)
+    },
     cemetery: city.cemetery,
     gate, gateThings,
     folk,
@@ -1656,6 +1756,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
         await loadEntryModules(scene, stallModules[stall], onLoaded, props)
         if (!scene.isDisposed) relight()
       }
+    },
+    animateFlight(now: number, x: number, z: number, still: boolean) {
+      return flightSign.step(now, x, z, still)
     },
     animateConcert(now: number, x: number, z: number, still: boolean) {
       return concert.update(now, x, z, still)

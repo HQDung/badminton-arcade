@@ -2,7 +2,7 @@
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Show } from '../../gameplay/show'
-import { angleOf, flightTime, ready, somersaultTime, type Trapeze } from '../../gameplay/trapeze'
+import { angleOf, grabNow, otherSwing, ready, somersaultTime, type Trapeze } from '../../gameplay/trapeze'
 import type { Performer } from '../performer'
 import { size, type Pose } from '../performer.hot'
 import { trapezeRope as rope } from '../propSizes'
@@ -89,7 +89,8 @@ function placeStar(s: TrapezeScene, act: Trapeze, phase: TrapezeScene['was'], si
   const { star } = s, side = phase === 'fall' ? act.lost ?? -1 : act.side, bar = s.bars[side < 0 ? 0 : 1], other = s.bars[side < 0 ? 1 : 0]
   if (phase === 'swing') {
     bar.angle = drawnAngle(angleOf(act))
-    other.angle += (0.1 * Math.sin(s.time * 1.3) - other.angle) * Math.min(1, seconds * 2.5)
+    // Level 2: it swings on its own, over to us and away again.
+    other.angle += ((act.way === 2 ? 0.16 + 0.36 * otherSwing(act) : 0.1 * Math.sin(s.time * 1.3)) - other.angle) * Math.min(1, seconds * (act.way === 2 ? 9 : 2.5))
     const round = Math.sin(tau * act.at / act.period)
     star.pose(ready(act) ? kicked : act.held ? round > 0 ? trailing : drawn : hang, seconds, 7)
     star.turn(-side * (bar.angle * 0.6 + lean), facing(side))
@@ -102,11 +103,11 @@ function placeStar(s: TrapezeScene, act: Trapeze, phase: TrapezeScene['was'], si
   const gone = s.time - s.leftAt
   bar.angle = s.leftSwing * Math.cos(tau * gone / 2.6) * Math.exp(-gone * 0.6)
   if (phase === 'flight') {
-    const k = clamp(since / flightTime)
+    const k = clamp(since / act.flies)
     other.angle += (lands - other.angle) * Math.min(1, seconds * 9 * k + (k > 0.92 ? 1 : 0))
     barAt(-side, lands, to)
     Vector3.LerpToRef(from, to, k, hold)
-    hold.y += Math.sin(k * Math.PI) * 0.42
+    hold.y += Math.sin(k * Math.PI) * (act.way === 3 ? 0.85 : 0.42)
     star.pose(flying, seconds, 16)
     // They turn round on the way, with their face to us.
     star.turn(-side * (s.leftSwing * 0.6 + lean) * (1 - k) + side * (lands * 0.6 + lean) * k, facing(side) + side * Math.PI * ease(k))
@@ -168,7 +169,7 @@ function placePartner(s: TrapezeScene, act: Trapeze, phase: TrapezeScene['was'],
   const side = s.partnerSide, bar = s.bars[side < 0 ? 0 : 1], up = ease(s.hung)
   if (breath) {
     const beat = phase === 'somersault' ? since / somersaultTime : phase === 'swing' ? act.at / act.period : 0
-    const swing = wait * (phase === 'fall' ? 0.5 + 0.3 * Math.cos(s.time * 2.4) : 0.55 + 0.45 * Math.cos(tau * beat))
+    const swing = wait * (phase === 'fall' ? 0.5 + 0.3 * Math.cos(s.time * 2.4) : 0.55 + 0.45 * (act.way === 2 && phase === 'swing' ? otherSwing(act) : Math.cos(tau * beat)))
     bar.angle += (swing - bar.angle) * Math.min(1, seconds * (phase === 'somersault' ? 30 : 10))
   }
   partner.pose(s.hung > 0.6 ? phase === 'somersault' && since > somersaultTime * 0.45 ? kneeReach : kneeHang : watching, seconds, 8)
@@ -228,10 +229,11 @@ export function drawTrapeze(s: TrapezeScene, show: Show<Trapeze>, seconds: numbe
   // --- the light that says when: it lies along the way they will fly, and flares when it is time to let go ---
   const now = phase === 'swing' && ready(act), seen = phase === 'swing' ? clamp((act.swing - 0.3) / 0.35) : 0
   s.lit += ((now ? 1 : 0) - s.lit) * (1 - Math.exp(-seconds * 26))
+  const grabbing = phase === 'flight' && grabNow(act)
   for (let i = 0; i < 2; i++) {
     const bar = s.bars[i], mine = bar.side === act.side && phase === 'swing'
     bar.pivot.rotation.z = -bar.side * bar.angle
-    bar.grip.glow(mine ? 0.18 * seen + 0.82 * s.lit : 0)
+    bar.grip.glow(!mine && grabbing ? 1 : mine ? 0.18 * seen + 0.82 * s.lit : 0)
     s.ways[i].mesh.scaling.x = s.meets[i].mesh.scaling.x = act.side
     s.ways[i].glow(breath ? 0 : i ? s.lit : 0.2 * seen * (1 - s.lit))
     s.meets[i].glow(breath ? i ? s.lit : 0.2 * seen * (1 - s.lit) : 0)
@@ -239,7 +241,11 @@ export function drawTrapeze(s: TrapezeScene, show: Show<Trapeze>, seconds: numbe
   // Both pairs of hands glow as they take hold.
   const close = phase === 'somersault' ? clamp(1 - (somersaultTime - since) / 0.5) : phase === 'won' ? Math.max(0, 1 - since / 0.8) : 0
   stage.sparks[0].place(meet.x, meet.y, 0.35, 0.35 + 0.5 * close + (phase === 'won' ? since * 1.5 : 0), close * 0.55)
-  stage.sparks[1].place(0, 0, 0, 1, 0)
+  // Level 3: the bar flares up while a hand can take hold of it.
+  const grab = grabNow(act) && show.phase === 'play'
+  if (phase === 'flight') barAt(-act.side, lands, spot)
+  else spot.copyFrom(meet)
+  stage.sparks[1].place(spot.x, spot.y, 0.4, 0.8, grab ? 0.95 : act.way === 3 && phase === 'flight' ? 0.25 : 0)
   for (let i = 0; i < 2; i++) stage.marks[i].place(0, 0, 0, 1, 0)
   stage.follow(at.x, at.y - 0.6)
   star.root.computeWorldMatrix(true); partner.root.computeWorldMatrix(true)

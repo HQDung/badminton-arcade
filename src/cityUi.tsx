@@ -1,3 +1,6 @@
+import { PhoLevelPicker } from './PhoLevelPicker'
+import type { PhoLevel } from './phoLevels'
+import { isPhoConfirmKey } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { tellPlayed } from './plays'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, KiteIcon, NoodleBowlIcon, PlayIcon, StampIcon } from './icons'
@@ -20,6 +23,10 @@ type CityUiProps = {
   quest: QuestState
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
+  onPhoShift?: (level: PhoLevel | null) => void
+  phoStars?: readonly number[]
+  phoScores?: readonly number[]
+  initialPhoLevels?: boolean
   onAdvance: (step: QuestStepId) => void
   onWish: () => void
   /** Hide the stop pill while the App shows a travel pill instead. */
@@ -45,13 +52,15 @@ type CityUiProps = {
 const goodsArt: Record<string, ActionKind> = { 'nuoc-cam': 'juice', 'banh-mi': 'bread', grip: 'grip', 'keo-ba': 'candy' }
 
 export function CityUi({
-  stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish,
+  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, phoStars = [], phoScores = [], initialPhoLevels = false, onAdvance, onWish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
   text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, desktop = false,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
+  const [choosingPhoLevel, setChoosingPhoLevel] = useState(initialPhoLevels)
+  const phoStartButton = useRef<HTMLButtonElement>(null)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
@@ -77,10 +86,16 @@ export function CityUi({
   }, [stop, chrome])
 
   useEffect(() => {
+    if (initialPhoLevels && stop === 'pho') return
     onOverlay(null)
+    setChoosingPhoLevel(false)
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
   }, [stop])
+
+  useEffect(() => {
+    if (initialPhoLevels && stop === 'pho') setChoosingPhoLevel(true)
+  }, [initialPhoLevels, stop])
 
   useEffect(() => {
     if (!localToast) return
@@ -115,13 +130,29 @@ export function CityUi({
   useEffect(() => {
     if (!chrome) return
     function key(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.defaultPrevented) return
+      const phoDialogue = talkTo === 'co-ba' && !document.querySelector('dialog[open]')
+      if ((stop === 'pho' && overlay === 'shop') || phoDialogue) {
+        if (event.key === 'Enter') event.preventDefault()
+        if (isPhoConfirmKey(event.code) && !event.isComposing
+          && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+          event.preventDefault()
+          if (!event.repeat) {
+            const focused = event.target instanceof HTMLElement ? event.target.closest('button') : null
+            if (focused) focused.click()
+            else if (phoDialogue) setTalkTurn(turn => turn + 1)
+            else phoStartButton.current?.click()
+          }
+          return
+        }
+      }
+      if (event.key !== 'Escape') return
       if (document.querySelector('dialog[open]')) return
       if (talkTo) { event.preventDefault(); setTalkTo(null) }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [chrome, talkTo])
+  }, [chrome, stop, overlay, talkTo])
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
@@ -171,7 +202,12 @@ export function CityUi({
   const isActivity = activityStops.includes(stop)
   const openSheet = overlay === 'shop'
   const boardOpen = overlay === 'board'
-  const close = () => onOverlay(null)
+  const close = () => { setChoosingPhoLevel(false); onOverlay(null) }
+  const pickPhoLevel = stop === 'pho' && choosingPhoLevel && !!onPhoShift
+  function backToPhoMenu() {
+    setChoosingPhoLevel(false)
+    requestAnimationFrame(() => phoStartButton.current?.focus({ preventScroll: true }))
+  }
   const npc = talkTo ? text.city.npc[talkTo] : undefined
   const pho = phoChosen ? text.city.pho[phoChosen] : undefined
 
@@ -222,12 +258,13 @@ export function CityUi({
       {chrome && kite && <div className="city-kite" aria-hidden="true"><KiteIcon /></div>}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" title={info.pill} onClick={openStop}>
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} data-pho-entry={stop === 'pho' || undefined} type="button" title={info.pill} onClick={openStop}
+          onKeyDown={(event) => { if (stop === 'pho' && event.key === 'Enter') event.preventDefault() }}>
           <span className="gta-prompt-main">
             <span className="city-action-verb">{info.pill}</span>
             <span className="city-action-place">{info.label}</span>
           </span>
-          <span className="gta-keycap" aria-hidden="true"><ActionIcon kind={stopAction[stop] ?? 'talk'} />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
+          <span className="gta-keycap" aria-hidden="true"><ActionIcon kind={stopAction[stop] ?? 'talk'} />{desktop && <kbd>{stop === 'pho' ? text.phoShift.keys.context : text.gta.interactKey}</kbd>}</span>
         </button>
       )}
 
@@ -242,8 +279,13 @@ export function CityUi({
         </button>
       )}
 
-      <Sheet open={isShop && openSheet} onClose={close} title={info.label} closeLabel={text.city.close}
+      <Sheet open={isShop && openSheet} onClose={close} onBack={pickPhoLevel ? backToPhoMenu : undefined}
+        title={pickPhoLevel ? text.phoShift.chooseLevel : info.label} closeLabel={text.city.close} backLabel={text.phoShift.levelBack}
+        initialFocus={stop === 'pho' && onPhoShift ? phoStartButton : undefined}
         badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon />{wallet.xu}</span>}>
+        {pickPhoLevel && onPhoShift
+          ? <PhoLevelPicker copy={text.phoShift} stars={phoStars} scores={phoScores} onStart={onPhoShift} />
+          : <>
         {stop === 'grocery' && (
           <>
             <div className="city-product-list">
@@ -291,10 +333,21 @@ export function CityUi({
           </div>
         ))}
 
+          {stop === 'pho' && onPhoShift && (
+            <div className="pho-entry">
+              <p>{text.phoShift.intro}</p>
+              <button ref={phoStartButton} className="primary" type="button" onClick={() => setChoosingPhoLevel(true)}>
+                <span>{text.phoShift.chooseLevel}</span>
+                <kbd aria-hidden="true">{text.phoShift.keys.confirm}</kbd>
+              </button>
+            </div>
+          )}
+
         {stop === 'pho' && (
           <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
         )}
 
+        </>}
       </Sheet>
 
       {chrome && npc && talkTo && (
@@ -309,7 +362,7 @@ export function CityUi({
                 setTalkTo(null)
               }}>{text.city.giveBread}</button>
             )}
-            <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}</button>
+            <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}{talkTo === 'co-ba' && <> <kbd>{text.phoShift.keys.confirm}</kbd></>}</button>
             {npc?.action && (
               <button className="city-talk" type="button" onClick={() => {
                 notify(npc.after ?? '')

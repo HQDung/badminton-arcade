@@ -279,6 +279,11 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - The race stands wear the colours of the track and its gate (owner, 2026-12-26): navy risers and rim, white seats, columns,
   canopy and lamps, dark steel masts. New things in the race area take from these and the gate's cyan, not the city's sandstone.
   The round floor is outlined in glowing cyan, as lines laid on it and never as a second plate.
+- The Neon Circuit road is opaque and keeps its hex and circuit pattern through bends and slopes. Cyan arrows mark boost
+  strips, and the opening in the road is reserved for the flight gap. Rocks and deployed gliders must read against the dark
+  track, including when their meshes arrive after the race camera switches layers.
+- The gold race HUD ring counts effective xu (up to 10). Each effective xu adds 1% to top speed automatically. A temporary
+  boost has its own cue. Show the xu ring only when the race supplies the effective count.
 - A floor's top is level with the feet (y about 0.02). A thicker floor swallows shoes, mats and table legs.
 - `src/stadiumShapes.ts` has the arena's parts: `runData` (a moulding, step or sill from its profile), `archBay`, `standStep`, `aisleStep`, `stonePier`, `pilaster`, `balconyFront`, `courtWall`, `lampBank`. An opening in a wall ends in a round arch with a ring and a keystone, never in stepped blocks.
 - Two walls that meet share one round pier at their corner. A rail that turns gets a post at each turn.
@@ -288,6 +293,11 @@ The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version 
 - Light is no wall: keep beams and glows out of `adoptThings`, or they are drawn solid.
 - A road that bends is cut finer in the bend (`trackCuts`), and every skin laid on it uses the same cuts.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.
+
+### The lamps of the lesson
+
+- What the lesson of the zombie game is about is lit in the world, never by a circle cut on the screen: the night closes in, one lamp from above falls on the one thing the step is about (`rendering/lessonLight.ts`, chosen by the owner on 2026-12-28).
+- People are drawn after the dark and look as they always do: no outline and no rim. The night is equally dark in every step, and buttons that are not meant fade with it (`ui/Lesson.tsx`).
 
 ### The circus
 
@@ -318,6 +328,7 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - **Nothing stands before a face.** A door, a bar or a rim never crosses the face of whoever performs: the cabinet has one wide door for that reason.
 - **Costumes are earned in the circus and worn in the city** (`src/cityCostume.ts`): the same clothes as in the ring, chosen in the character studio, over one's own face and hair. Choosing any other piece of clothing takes the costume off. The studio shows only costumes that were earned.
 - **The grand show reuses, it adds no rule** (`src/games/circus/gameplay/gala.ts`): ten held breaths from all the nights, never the same move twice running, one bulb each. The next act is made while the tent cheers, and the velvet hides the change.
+- **Each level is a way of its own** (owner, 2026-12-28): what moves, where it comes from or what the finger does changes from one level to the next, from the first second on. Faster or narrower alone is not a level, nor is another finale. All ninety are in [CIRCUS-LEVELS.md](CIRCUS-LEVELS.md); a new act gets its row there first.
 - **Levels run on into each other.** Each level opens with the 1 2 3 backdrop and nothing is tapped between them; a tap is asked for only when the whole act is done.
 - **Show where to go.** An act never hides the right place and asks the player to search for it: the target is a thing one can see, like the padlock of the chest, and what is moved into it too.
 - **Acts to remember say whose turn it is.** An eye while the act shows and a hand on the player's turn, the length of the pattern counted out in numbers, and on the first level the pointing hand does it once while it is shown.

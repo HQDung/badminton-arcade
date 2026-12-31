@@ -385,8 +385,28 @@ html:has(.fishing) { overflow: hidden; }
 }
 .catch-intro { display: grid; gap: 6px; padding: 12px; font-size: 15px; }
 .catch-chain:empty, .catch-haul:empty { display: none; }
-.catch-chain[data-active="true"] { background: var(--honey); color: var(--night); }
-.catch-hud[data-frenzy="true"] { box-shadow: inset 0 4px #ffdc6e; }
+.catch-chain[data-role="combo"] {
+  background: #0a2d3ce8;
+  color: #b7fff7;
+}
+.catch-chain[data-active="true"],
+.catch-chain[data-role="combo"][data-active="true"] {
+  background: #42e8d4;
+  color: #062129;
+}
+.catch-combo-pill {
+  bottom: auto;
+  top: 76px;
+  left: auto;
+  right: 10px;
+  transform: none;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.catch-gain.adventure-pop[data-kind="combo"] { color: #67f7e7; }
+.catch-gain.adventure-pop[data-kind="goal"] { color: #ffe285; }
+.catch-hud[data-frenzy="true"] { box-shadow: inset 0 4px #42e8d4; }
 .catch-gain { left: 50%; top: calc(68px + 15%); color: #fff19e; font-size: 24px; text-shadow: 0 2px 4px #111; }
 .fishing[data-reduced="false"] .catch-gain { animation: catch-gain .85s ease-out forwards; }
 @keyframes catch-gain {
@@ -822,6 +842,9 @@ html:has(.fishing) { overflow: hidden; }
 .catch-details[open] summary { margin-bottom: 6px; }
 .catch-details summary { cursor: pointer; color: var(--foam); line-height: 44px; font-size: 14px; }
 .catch-details > :is(strong, small, p) { display: block; margin-bottom: 8px; line-height: 1.4; }
+.catch-next-goal { margin: 2px 0; font-size: 14px; font-weight: 700; color: var(--foam); line-height: 1.35; }
+.catch-details-challenges { display: grid; gap: 2px; margin-bottom: 8px; text-align: center; }
+.catch-details-challenges strong { font-size: 13px; color: var(--honey); }
 @container (height < 510px) {
   .pond-result[data-boss-win=true] { padding: 8px; gap: 3px; }
 }
@@ -996,12 +1019,13 @@ html:has(.fishing) { overflow: hidden; }
 }
 .fishing[data-adventure-play="true"] .catch-hud {
   height: auto;
-  min-height: 68px;
+  min-height: 78px;
   box-sizing: border-box;
   padding: 6px 10px 8px;
   overflow: hidden;
   grid-template-rows: auto auto;
   align-content: start;
+  contain: layout;
 }
 .fishing[data-adventure-play="true"] .catch-boss-head {
   display: flex;
@@ -1053,6 +1077,7 @@ html:has(.fishing) { overflow: hidden; }
   gap: 8px;
   align-items: end;
   height: 64px;
+  contain: layout;
 }
 .fishing[data-adventure-play="true"] .catch-item-slot {
   width: 48px;
@@ -1074,6 +1099,20 @@ html:has(.fishing) { overflow: hidden; }
   border: 1px dashed #6ca5b888;
   background: #0b203899;
   color: #9ed7e588;
+}
+.fishing[data-adventure-play="true"] .catch-item-slot[data-empty="true"] {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  justify-self: center;
+  align-self: center;
+  border-radius: 10px;
+  border-color: #6ca5b855;
+  background: #08182977;
+  color: #9ed7e566;
+  font-size: 13px;
+  opacity: 0.72;
 }
 .fishing[data-adventure-play="true"] .catch-item-slot .gear-icon {
   width: 36px;
@@ -2089,6 +2128,24 @@ html:has(.fishing) { overflow: hidden; }
   }
   .catch-item-slot-wide:disabled .catch-item-copy strong { color: #a7c9d4; }
   .catch-item-slot-wide:disabled .catch-item-copy small { color: #7ea7b7; }
+  .catch-item-slot-wide[data-empty="true"] {
+    min-height: 38px !important;
+    padding: 5px 8px !important;
+    flex-direction: row !important;
+    gap: 5px;
+    border-style: dashed;
+    border-color: #6ca5b855;
+    background: #08182977;
+    opacity: 0.68;
+  }
+  .catch-item-slot-wide[data-empty="true"] .catch-empty-bag {
+    width: 16px;
+    height: 16px;
+  }
+  .catch-item-slot-wide[data-empty="true"] .catch-item-copy strong {
+    font-size: 11px;
+    font-weight: 700;
+  }
   .catch-key-strip {
     display: flex;
     flex-wrap: wrap;
@@ -2185,6 +2242,7 @@ html:has(.fishing) { overflow: hidden; }
   .catch-side-panel .catch-side-scroll { padding-bottom: 0; }
   .catch-side-panel .catch-side-scroll-inner { gap: 4px; }
   .catch-side-panel .catch-hud:not(.endless-hud) { padding: 5px 8px; gap: 3px 6px; }
+  .catch-side-panel .catch-hud .catch-clock { font-size: 24px; }
   .catch-side-panel .catch-hud .catch-score { gap: 3px; }
   .catch-side-panel .catch-hud .catch-mission { line-height: 1.2; }
   .fishing[data-adventure-play="true"][data-side-panel="true"] .catch-side-panel .catch-rod-slot {
@@ -2193,9 +2251,27 @@ html:has(.fishing) { overflow: hidden; }
   }
   .catch-side-panel .catch-rod-btn,
   .catch-side-panel .catch-rod-locked { gap: 2px 6px; }
+  .catch-side-panel .catch-rod-summary { font-size: 11px; line-height: 1.15; }
   .catch-side-panel .catch-items-group { gap: 2px; }
-  .catch-side-panel .catch-item-slot-wide { min-height: 44px !important; padding: 3px 6px !important; gap: 2px; }
-  .catch-side-panel .catch-item-slot-wide :is(.gear-icon, .catch-empty-bag) { width: 18px; height: 18px; }
+  .catch-side-panel .catch-item-slot-wide {
+    min-height: 44px !important;
+    padding: 4px 6px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 5px;
+    text-align: left;
+  }
+  .catch-side-panel .catch-item-key {
+    position: static;
+    flex-shrink: 0;
+    font-size: 10px;
+    line-height: 1;
+  }
+  .catch-side-panel .catch-item-copy { justify-items: start; }
+  .catch-side-panel .catch-item-copy strong { font-size: 12px; line-height: 1.1; }
+  .catch-side-panel .catch-item-copy small { font-size: 10px; line-height: 1.1; }
+  .catch-side-panel .catch-item-slot-wide :is(.gear-icon, .catch-empty-bag) { width: 20px; height: 20px; flex-shrink: 0; }
   .catch-side-panel .catch-key-strip kbd { padding-block: 0; }
   .catch-side-panel .catch-side-footer { padding-top: 0; }
   .fishing[data-adventure-play="true"][data-side-panel="true"] .catch-side-footer .catch-command {
@@ -2206,6 +2282,11 @@ html:has(.fishing) { overflow: hidden; }
 }
 @media (orientation: landscape) and (min-width: 620px) and (max-height: 480px) and (pointer: coarse) {
   .catch-side-panel .catch-items-group .catch-key-strip { display: none; }
+}
+@media (orientation: landscape) and (min-width: 620px) and (max-height: 384px) {
+  .catch-side-panel .catch-side-scroll-inner > .catch-hud-wrap { order: -2; }
+  .catch-side-panel .catch-side-scroll-inner > .catch-items-group { order: -1; }
+  .catch-side-panel .catch-side-scroll-inner > .catch-rod-slot { order: 1; }
 }
 
 /* Laptop / wide landscape (Option A compact HUD): full-height 640:520 scene, zero side rails, corgi clear */
@@ -2598,7 +2679,16 @@ html:has(.fishing) { overflow: hidden; }
     white-space: nowrap;
     overflow: hidden;
   }
-  .fishing[data-layout="wide"][data-screen="play"] .catch-right-rail .catch-item-key {
+  .fishing[data-layout="wide"][data-screen="play"] .catch-right-rail .catch-item-slot-wide[data-empty="true"] {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 4px 8px !important;
+    border-style: dashed;
+    border-color: #6ca5b855;
+    background: #08182988;
+    opacity: 0.65;
+  }
+  .fishing[data-layout="wide"][data-screen="play"] .catch-right-rail .catch-item-slot-wide .catch-item-key {
     position: static;
     flex: none;
     font-size: 11px;

@@ -1,3 +1,5 @@
+import { raceDiagnostics } from './raceDiagnostics'
+import { raceProgressAt, shortRaceStart, useShortRaceTrial } from '../gameplay/shortRace'
 import { raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRound'
 import { raceTickMs } from '../gameplay/raceSimulation'
 import { interpolateRaceCar } from './onlineRace.hot'
@@ -11,6 +13,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
@@ -20,16 +23,18 @@ import type { Scene } from '@babylonjs/core/scene'
 import { clearRaceFx, emitDriftRelease, emitFinishConfetti, emitKiteWingBurst, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
 import {
   ARENA, SEABED_TOP, approachYaw, countdownSeconds, createRaceClock,
-  driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, raceCamBack, rockBlocks, rockObstacles, rollAt, SEA_Y,
+  raceCameraEase, driftLat, shiftRaceClock, shiftRaceContactDeadlines, shiftRaceItemDeadlines, pitchAt as rawPitchAt, pointAt as rawPointAt, raceCamBack, rockBlocks, rockObstacles, rollAt as rawRollAt, SEA_Y,
   seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta,
 } from '../track/grandPrix'
-import type { TrackSample } from '../track/grandPrix'
+import type { TrackPoint, TrackSample } from '../track/grandPrix'
+import { trackPathFor, trackRollFor, type RaceTrackId } from '../track/tracks'
 import type { makeGeometry } from '../../../geometry'
 import type { RaceSound } from '../../../audio'
 import { loadGlb } from '../../../loadGlb'
 import binhMinhKiteUrl from '../../../assets/race/binh-minh-kite.glb?url'
 import { loftData } from '../../../roundShapes'
 import { cuts, solid } from '../../../blockShapes'
+import { shade } from '../../../peopleShapes'
 import { readAppearance, wearsClubShirt, type Appearance } from '../../../characterAppearance'
 import { createNameTag } from '../../../nameTag'
 import {
@@ -42,10 +47,10 @@ import {
   type RacerModelKey,
   type RacerModelTemplates,
 } from '../rendering/racers/raceModels'
-import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, racerArm, type RacerLook } from '../rendering/racers/raceRacerArt'
+import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, buildRacerTireMarks, ELDER_LOOKS, lookFromAppearance, racerArm, type RacerLook } from '../rendering/racers/raceRacerArt'
 import {
   advanceRaceCar, applySteadyHands, BELL_RANGE_M, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
-  closestDraftTarget, decideBotItemUse, DRAFT_BOOST_MS, DRAFT_REQUIRED_SEC, driftBranchCount, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
+  closestDraftTarget, decideBotItemUse, DRAFT_BOOST_MS, DRAFT_REQUIRED_SEC, PUSH_OFF_WINDOW, driftBranchCount, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
   inTrickZone, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
   PEEL_WOBBLE_MS, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, RACER_PROFILES, resetCarveState,
   resolveChairContact, stepChairContactMotion, ROCK_WOBBLE_MS, ROCK_XU_DROP, rollRaceItem, rubberBandFactor, seabedShortcutRange,
@@ -78,7 +83,7 @@ import {
   type KiteSample,
   type KiteSampleInput,
 } from '../gameplay/raceKite'
-import { DRIFT_TIERS, NEON, neonAccent, neonFx as neonFxForQuality, neonQualityForGovernor, rivalNeon, type NeonQuality } from '../rendering/neon/raceNeon'
+import { neonRaceViewLayer, DRIFT_TIERS, NEON, neonAccent, neonFx as neonFxForQuality, neonQualityForGovernor, rivalNeon, type NeonQuality } from '../rendering/neon/raceNeon'
 import { createNeonTrackLayer, type NeonTrackLayer } from '../rendering/neon/raceNeonTrackLayer'
 import { pushTrailSample } from '../rendering/fx/raceTrails.hot'
 
@@ -92,6 +97,8 @@ const alongDeck = new Vector3(0, 0, 1)
 
 export type RaceStartOptions = {
   online?: OnlineRaceRound
+  shortTrial?: boolean
+  trackId?: RaceTrackId
   mode?: RaceMode
   paceClass?: PaceClass
   laps?: number
@@ -130,6 +137,9 @@ export type RaceResult = {
   order?: number[]
   pinkCarves?: number
   tricksLanded?: number
+  drifts?: number
+  driftBoosts?: number
+  playerParticipated?: boolean
   xuCount?: number
   ghostSamples?: [number, number][]
   sectorSplits?: number[]
@@ -150,22 +160,29 @@ export type CityRaceHudState = {
   underwater: boolean
   countdown: number
   pushOffOpen: boolean
+  pushOffClosesAt?: number
   flyover: boolean
   finalStretch: boolean
+  cameraBlendAt?: number
   podium: boolean
   boost: boolean
   carveLevel: CarveLevel
+  driftGuide?: boolean
   carveSign: number
   drafting: boolean
+  draftFill?: number
+  draftSuccess?: boolean
+  finish?: { place: number; seconds: number; show: boolean }
   trickOpen: boolean
   wobble: boolean
-  xuCount: number
+  xuCount?: number
   item: RaceItemId | null
   itemCharges: number
   itemSpinning: boolean
   incomingThreat: boolean
   callout: string
   speed: number
+  trackId?: RaceTrackId
   elapsedSec: number
   glideCue: GlideSpeedCue
   glideSpeedPct: number
@@ -182,6 +199,7 @@ export type UnderwaterHandles = {
   uwTurtle?: TransformNode
   uwCausticTex?: DynamicTexture
   uwCausticMesh?: Mesh
+  uwNeonFloor?: Mesh
   uwSnellTex?: DynamicTexture
   uwSnellMesh?: Mesh
   uwGodrayMat?: StandardMaterial
@@ -204,10 +222,16 @@ export type CityRaceHost = {
 
 export function createCityRace(host: CityRaceHost) {
   const { scene, geometry, extra, coinMeshes, gpStats, neonTrack, startLightsMesh, startWait, startGo, onSeaSurfaceAlpha, underwater } = host
+  let activeTrackId: RaceTrackId = 'city'
+  let grandPrixPath: readonly TrackPoint[] = trackPathFor('city')
+  let activeRollFn: (s: number) => number = trackRollFor('city')
+  const pointAt = (s: number, _pts?: readonly TrackPoint[], out?: TrackSample) => rawPointAt(s, grandPrixPath, out)
+  const pitchAt = (s: number, _pts?: readonly TrackPoint[], span?: number) => rawPitchAt(s, grandPrixPath, span)
+  const rollAt = (s: number) => activeRollFn(s)
   const { paint, box } = geometry
   const {
     uwPlants, uwAnemones, uwFish, uwCrabs, uwJellies,
-    uwRay, uwTurtle, uwCausticTex, uwCausticMesh, uwSnellTex, uwSnellMesh, uwGodrayMat, uwGodrays,
+    uwRay, uwTurtle, uwCausticTex, uwCausticMesh, uwNeonFloor, uwSnellTex, uwSnellMesh, uwGodrayMat, uwGodrays,
   } = underwater
 
   // --- Dynamic racers: the player and two residents race the Grand Prix loop ---
@@ -246,7 +270,7 @@ export function createCityRace(host: CityRaceHost) {
   // Shared vertex-color material for baked racer character parts (torso, head, legs).
   const racerCharMat = new StandardMaterial('racer char mat', scene)
   racerCharMat.diffuseColor = Color3.White()
-  racerCharMat.emissiveColor = new Color3(0.22, 0.22, 0.22)
+  racerCharMat.emissiveColor = new Color3(0.13, 0.15, 0.19)
   racerCharMat.specularColor = Color3.Black()
 
   // Forma 3D racer models (sport wheelchair frame, spoked wheel, elder headgear/scarf) + fallbacks.
@@ -256,9 +280,6 @@ export function createCityRace(host: CityRaceHost) {
   // pick a custom outfit colour; each rival keeps its own jersey hue lifted into
   // a luminous neon so its wheels, tail light, number and trail identify it.
   const racerAccents: string[] = []
-  const racerNeonMats: StandardMaterial[] = []
-  const racerEnergyMats: StandardMaterial[] = []
-  const racerNumberMats: StandardMaterial[] = []
   // Selective bloom plumbing; declared before the racer builders because
   // makeCity mounts racer meshes before the trial layer installs the hook.
   let glowHook: ((mesh: Mesh, factor: number) => void) | undefined
@@ -270,43 +291,19 @@ export function createCityRace(host: CityRaceHost) {
   function racerAccentFor(index: number): string {
     return index === 0 ? NEON.cyan : rivalNeon(index)
   }
-  function makeRacerAccentMats(index: number, accent: string) {
-    const neonMat = new StandardMaterial(`racer ${index} neon`, scene)
-    neonMat.diffuseColor = Color3.Black()
-    neonMat.specularColor = Color3.Black()
-    neonMat.disableLighting = true
-    neonMat.emissiveColor = Color3.FromHexString(accent)
-    const energyMat = new StandardMaterial(`racer ${index} energy`, scene)
-    energyMat.diffuseColor = Color3.Black()
-    energyMat.specularColor = Color3.Black()
-    energyMat.disableLighting = true
-    energyMat.disableDepthWrite = true
-    energyMat.backFaceCulling = false
-    energyMat.alphaMode = Constants.ALPHA_ADD
-    energyMat.alpha = 0.55
-    energyMat.emissiveColor = Color3.FromHexString(accent)
-    const numberMat = new StandardMaterial(`racer ${index} number`, scene)
-    numberMat.diffuseColor = Color3.Black()
-    numberMat.specularColor = Color3.Black()
-    numberMat.disableLighting = true
-    numberMat.emissiveColor = Color3.FromHexString(accent)
-    racerNeonMats[index] = neonMat
-    racerEnergyMats[index] = energyMat
-    racerNumberMats[index] = numberMat
-  }
   function applyRacerAccent(index: number, hex: string) {
-    const c = Color3.FromHexString(hex)
     racerAccents[index] = hex
-    const neonMat = racerNeonMats[index]
-    if (neonMat) neonMat.emissiveColor.copyFrom(c.scale(1.12))
-    const energyMat = racerEnergyMats[index]
-    if (energyMat) energyMat.emissiveColor.copyFrom(c.scale(0.9))
-    const numberMat = racerNumberMats[index]
-    if (numberMat) numberMat.emissiveColor.copyFrom(c.scale(1.2))
   }
 
-  // Rolling wheels per racer, spun in stepDrive from the distance driven so the
+  const plateMat = racerMat('#181e27')
+  const digitMat = new StandardMaterial('racer number ink', scene)
+  digitMat.disableLighting = true
+  digitMat.emissiveColor = Color3.FromHexString('#e4ecee').scale(0.78)
+
+  // Rolling wheels per racer, spun from the distance driven so the
   // chair reads as a wheelchair in motion from the chase camera.
+  const racerBlur: Mesh[][] = []
+  const racerBoostRims: Mesh[][] = []
   const racerWheels: TransformNode[][] = []
   const rigs: { torso: TransformNode; shoulders: TransformNode[]; elbows: TransformNode[] }[] = []
   type RacerVisualSlots = {
@@ -314,7 +311,9 @@ export function createCityRace(host: CityRaceHost) {
     index: number
     torso: TransformNode
     chairSlot: TransformNode
+    frontWheel: TransformNode
     wheelSlots: TransformNode[]
+    headMesh?: Mesh
     charSlot: TransformNode
     legsSlot: TransformNode
     hatSlot: TransformNode
@@ -347,7 +346,7 @@ export function createCityRace(host: CityRaceHost) {
     parent: TransformNode,
     teamMat: StandardMaterial,
     teamMeshName?: string,
-    accentIndex = -1,
+    rimGlow = 1.65,
   ) {
     const tpl = racerTemplates[key]
     const base = tpl.base.clone(`${key}_base`)
@@ -361,67 +360,82 @@ export function createCityRace(host: CityRaceHost) {
       team.material = teamMat
       team.setEnabled(true)
       team.isPickable = false
+      if (neonTrack && rimGlow > 0 && (key === 'chairWheel' || key === 'chairFrame')) registerRacerGlow(team, rimGlow)
     }
-    if (accentIndex >= 0) {
-      if (tpl.neon) {
-        const neon = tpl.neon.clone(`${key}_neon`)
-        neon.parent = parent
-        neon.material = racerNeonMats[accentIndex]
-        neon.setEnabled(true)
-        neon.isPickable = false
-        registerRacerGlow(neon, 0.78)
-      }
-      if (tpl.energy) {
-        const energy = tpl.energy.clone(`${key}_energy`)
-        energy.parent = parent
-        energy.material = racerEnergyMats[accentIndex]
-        energy.setEnabled(true)
-        energy.isPickable = false
-        registerRacerGlow(energy, 0.55)
-      }
+  }
+
+  function mountFrontWheel(parent: TransformNode, material?: StandardMaterial, rimGlow = 1.65) {
+    const tpl = racerTemplates.chairWheel
+    const wheel = tpl.base.clone('racer front wheel')
+    wheel.parent = parent
+    wheel.scaling.setAll(0.714)
+    wheel.isPickable = false
+    wheel.setEnabled(true)
+    if (tpl.team) {
+      const team = tpl.team.clone('front push rim')
+      team.name = 'front push rim'
+      team.parent = parent
+      team.scaling.setAll(0.714)
+      if (material) team.material = material
+      team.isPickable = false
+      team.setEnabled(true)
+      if (neonTrack && rimGlow > 0) registerRacerGlow(team, rimGlow)
     }
   }
 
   function populateRacerVisuals(slot: RacerVisualSlots) {
     const { look } = slot
-    const teamMat = racerMat(look.jersey, 0.2)
+    const accent = racerAccents[slot.index] ?? NEON.cyan
+    const teamMat = neonTrack ? racerMat('#1A2236') : racerMat(look.jersey, 0.2)
+    const accentMat = racerMat(accent, 0.9)
     const skinMat = racerMat(look.skin)
 
-    // 1) Sport wheelchair frame with the racer's neon trim, guards, pod and tail light
+    // Opaque painted frame and separate, freely rolling front wheel.
     disposeSlotChildren(slot.chairSlot)
-    mountRacerFormaPart('chairFrame', slot.chairSlot, teamMat, undefined, slot.index)
+    mountRacerFormaPart('chairFrame', slot.chairSlot, neonTrack ? accentMat : racerMat('#626b75'), undefined, slot.isPlayer ? 0.85 : 0)
+    disposeSlotChildren(slot.frontWheel)
+    mountFrontWheel(slot.frontWheel, neonTrack ? accentMat : racerMat('#8a949d'), slot.isPlayer ? 2.15 : 1.15)
 
     // 2) Twin spoked racing wheels (keep team mesh named 'push rim' for tests)
     for (let w = 0; w < slot.wheelSlots.length; w++) {
       disposeSlotChildren(slot.wheelSlots[w])
-      mountRacerFormaPart('chairWheel', slot.wheelSlots[w], teamMat, 'push rim', slot.index)
+      mountRacerFormaPart('chairWheel', slot.wheelSlots[w], neonTrack ? accentMat : racerMat('#8a949d'), 'push rim', slot.isPlayer ? 2.15 : 1.15)
+      if (neonTrack) buildRacerTireMarks(scene, look, racerCharMat).parent = slot.wheelSlots[w]
     }
 
     // 3) Baked character torso, head, and seated legs
     disposeSlotChildren(slot.charSlot)
     disposeSlotChildren(slot.legsSlot)
-    const charMeshes = buildRacerCharacterMeshes(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}_${slot.index}`, look, racerCharMat)
+    const kit = neonTrack ? { ...look, jersey: shade(look.jersey, 0.39), trim: '#526685' } : look
+    const charMeshes = buildRacerCharacterMeshes(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}_${slot.index}`, kit, racerCharMat, neonTrack, accent)
     charMeshes.torsoMesh.parent = slot.charSlot
     charMeshes.headMesh.parent = slot.charSlot
+    slot.headMesh = charMeshes.headMesh
     charMeshes.legsMesh.parent = slot.legsSlot
-    // Luminous racer number covering the painted back digits in the accent colour.
-    const numberMesh = buildRacerNumberMesh(scene, `${look.number}_${slot.isPlayer ? 'p' : 'e'}_${slot.index}`, look.number, racerNumberMats[slot.index])
-    numberMesh.parent = slot.charSlot
-    registerRacerGlow(numberMesh, 0.9)
+    if (neonTrack) {
+      // Keep the plate upright independently of shoulder lean.
+      const plate = buildRacerNumberMesh(scene, `${look.number}_${slot.index}`, look.number, plateMat, digitMat)
+      plate.parent = slot.chairSlot
+      plate.position.set(0, 0.32, -0.15)
+    }
 
-    // 4) Forma headgear & scarf
     disposeSlotChildren(slot.hatSlot)
-    if (look.headgear !== 'none') {
+    if (!neonTrack && look.headgear !== 'none') {
       mountRacerFormaPart(look.headgear, slot.hatSlot, teamMat)
     }
     disposeSlotChildren(slot.scarfSlot)
-    if (look.scarf) {
+    if (!neonTrack && look.scarf) {
       mountRacerFormaPart('elderScarf', slot.scarfSlot, teamMat)
     }
 
     // 5) Articulated arm sleeves & forearms
     for (const m of slot.sleeveMeshes) m.material = teamMat
     for (const m of slot.skinMeshes) m.material = skinMat
+    if (neonTrack) {
+      for (const part of [slot.charSlot, slot.legsSlot, slot.chairSlot, slot.frontWheel, ...slot.wheelSlots]) {
+        for (const mesh of part.getChildMeshes()) mesh.layerMask |= neonRaceViewLayer
+      }
+    }
   }
 
   function makeRacer(profile: (typeof RACER_PROFILES)[number]) {
@@ -430,8 +444,8 @@ export function createCityRace(host: CityRaceHost) {
       ? lookFromAppearance(undefined, profile.jersey, profile.ink)
       : (ELDER_LOOKS[profile.id] ?? lookFromAppearance(undefined, profile.jersey, profile.ink))
     const root = new TransformNode(`wheelchair racer ${profile.number}`, scene)
-    const shadow = CreateGround('racer shadow', { width: 1.32, height: 1.62 }, scene)
-    shadow.position.y = 0.026
+    const shadow = CreateGround('racer shadow', { width: 1.42, height: 1.97 }, scene)
+    shadow.position.set(0, neonTrack ? 0.055 : 0.026, 0.23)
     shadow.material = racerShadowMat
     shadow.isPickable = false
     shadow.parent = root
@@ -445,8 +459,8 @@ export function createCityRace(host: CityRaceHost) {
     for (const side of [-1, 1]) {
       const camber = new TransformNode(`racer ${profile.number} camber`, scene)
       camber.parent = root
-      camber.position.set(side * 0.34, 0.33, -0.02)
-      camber.rotation.z = -side * 0.14
+      camber.position.set(side * 0.38, 0.335, -0.02)
+      camber.rotation.z = side * Math.PI / 15
       const spin = new TransformNode(`racer ${profile.number} wheel`, scene)
       spin.parent = camber
       const holder = new TransformNode(`racer ${profile.number} wheel holder`, scene)
@@ -455,6 +469,10 @@ export function createCityRace(host: CityRaceHost) {
       wheels.push(spin)
       wheelSlots.push(holder)
     }
+    const frontWheel = new TransformNode(`racer ${profile.number} front axle`, scene)
+    frontWheel.parent = root
+    frontWheel.position.set(0, 0.244, 1.08)
+    wheels.push(frontWheel)
     racerWheels.push(wheels)
 
     const legsSlot = new TransformNode(`racer ${profile.number} legs`, scene)
@@ -462,7 +480,7 @@ export function createCityRace(host: CityRaceHost) {
 
     const torso = new TransformNode('racer torso', scene)
     torso.parent = root
-    torso.position.set(0, 0.58, 0.03)
+    torso.position.set(0, 0.49, -0.03)
     const shoulders: TransformNode[] = []
     const elbows: TransformNode[] = []
     rigs.push({ torso, shoulders, elbows })
@@ -480,11 +498,11 @@ export function createCityRace(host: CityRaceHost) {
 
     const sleeveMeshes: Mesh[] = []
     const skinMeshes: Mesh[] = []
-    const gloveMat = racerMat('#ffffff')
+    const gloveMat = neonTrack ? racerMat(racerAccentFor(profile.index), isPlayer ? 1.05 : 0.7) : racerMat('#ffffff')
     for (const side of [-1, 1]) {
       const shoulder = new TransformNode('shoulder', scene)
       shoulder.parent = torso
-      shoulder.position.set(side * 0.285, 0.32, 0)
+      shoulder.position.set(side * 0.345, 0.32, 0)
       shoulders.push(shoulder)
       // Trims are a shade in the corners, so the jersey and the skin keep following their materials.
       const sleeve = geometry.figure('racer upper arm', racerArm.sleeve(side, '#ffffff'), racerMat(look.jersey, 0.2))
@@ -497,28 +515,29 @@ export function createCityRace(host: CityRaceHost) {
       const fore = geometry.figure('racer forearm', racerArm.forearm('#ffffff'), racerMat(look.skin))
       fore.parent = elbow
       skinMeshes.push(fore)
-      const glove = geometry.figure('racer glove', racerArm.glove(side), gloveMat)
+      const glove = geometry.figure('racer glove', racerArm.glove(side, neonTrack && isPlayer ? '#91c4d0' : undefined), gloveMat)
       glove.parent = elbow
+      if (neonTrack && isPlayer) registerRacerGlow(glove, 1.65)
     }
 
-    if (isPlayer) {
+    if (isPlayer && !neonTrack) {
       // Sleek circular ground ring under the player's chair (replaces old ski bars).
       const ring = CreateTorus('racer player ring', { diameter: 1.22, thickness: 0.032, tessellation: 20 }, scene)
       ring.parent = root
-      ring.position.y = 0.035
+      ring.position.y = neonTrack ? 0.062 : 0.035
       ring.scaling.y = 0.2
       ring.material = racerRingMat
       ring.isPickable = false
     }
 
     const accent = racerAccentFor(profile.index)
-    makeRacerAccentMats(profile.index, accent)
     applyRacerAccent(profile.index, accent)
     const slot: RacerVisualSlots = {
       root,
       index: profile.index,
       torso,
       chairSlot,
+      frontWheel,
       wheelSlots,
       charSlot,
       legsSlot,
@@ -610,13 +629,17 @@ export function createCityRace(host: CityRaceHost) {
     for (const side of [-1, 1]) {
       const wBase = racerTemplates.chairWheel.base.clone('ghost_wheel')
       wBase.parent = ghostRoot
-      wBase.position.set(side * 0.34, 0.33, -0.02)
-      wBase.rotation.z = -side * 0.14
+      wBase.position.set(side * 0.38, 0.335, -0.02)
+      wBase.rotation.z = side * Math.PI / 15
       if (side < 0) wBase.rotation.y = Math.PI
       wBase.material = ghostMat
       wBase.setEnabled(true)
       mountGhostLayer(racerTemplates.chairWheel, wBase)
     }
+    const frontAxle = new TransformNode('ghost front axle', scene)
+    frontAxle.parent = ghostRoot
+    frontAxle.position.set(0, 0.244, 1.08)
+    mountFrontWheel(frontAxle, ghostMat)
     const gBody = geometry.shaped('ghost body', 0, 0.78, 0.04, solid('#ffffff', cuts.block, [[-0.21, 0.36, 0.22], [0.13, 0.4, 0.232], [0.21, 0.24, 0.18]], 0.026).shape, ghostMat)
     gBody.parent = ghostRoot
     gBody.isPickable = false
@@ -674,12 +697,13 @@ export function createCityRace(host: CityRaceHost) {
   }
   const stripMeshes: Mesh[] = []
   const obstacleMeshes: Mesh[] = []
+  const obstacleRingMeshes: Mesh[] = []
 
   // P0.3-B Diều Én Bình Minh (two swept low-arch swallow wings mounted under the shoulders,
   // central V-notch, no strings/tail, cream #F4E6C4 fabric, outer half-sun #F79C18 edges,
   // charcoal #151B24 ribs) + 2 cyan #2BE8E0 wind-gate arrows with dark outline and flag.
   // Built lazily on the first kite-enabled race so initial walkway mesh count stays exact.
-  const kiteSegment = computeKiteSegment(grandPrixPath)
+  let kiteSegment = computeKiteSegment(grandPrixPath)
   let festivalKiteRoot: TransformNode | null = null
   let festivalKiteFrame: TransformNode | null = null
   let kiteWingPivotL: TransformNode | null = null
@@ -753,10 +777,10 @@ export function createCityRace(host: CityRaceHost) {
     kiteFallbackFrame = festivalKiteFrame
 
     const kiteRibMat = paint('festival kite rib', KITE_COLORS.rib, 0.2)
-    const kiteFabricMat = paint('festival kite fabric', KITE_COLORS.fabric, 0.35)
+    const kiteFabricMat = paint('festival kite fabric', KITE_COLORS.fabric, neonTrack ? 0.68 : 0.35)
     kiteFabricMat.alpha = 0.96
     kiteFabricMat.backFaceCulling = false
-    const kiteSunMat = paint('festival kite sun', KITE_COLORS.sun, 0.5)
+    const kiteSunMat = paint('festival kite sun', KITE_COLORS.sun, neonTrack ? 0.72 : 0.5)
     kiteSunMat.alpha = 0.96
     kiteSunMat.backFaceCulling = false
 
@@ -859,6 +883,11 @@ export function createCityRace(host: CityRaceHost) {
     kiteWindRing.parent = kiteCueRoot
     kiteWindRing.material = kiteRingMat
     kiteWindRing.isPickable = false
+    if (neonTrack) {
+      for (const root of [festivalKiteRoot, kiteCueRoot]) {
+        for (const mesh of root.getChildMeshes()) mesh.layerMask |= neonRaceViewLayer
+      }
+    }
   }
 
   function ensureGlideWindFx() {
@@ -882,6 +911,7 @@ export function createCityRace(host: CityRaceHost) {
       const side = i % 2 === 0 ? 1 : -1
       const x = side * (1.2 + ((i * 0.73) % 2.8))
       const y = 0.4 + ((i * 0.57) % 2.4)
+      if (neonTrack) m.layerMask |= neonRaceViewLayer
       glideWindStreaks.push({ mesh: m, x, y, phase: i / streakCount, speed: 1.15 + (i % 4) * 0.2 })
     }
   }
@@ -899,6 +929,8 @@ export function createCityRace(host: CityRaceHost) {
       const color = RIVAL_GLIDER_COLORS[i % RIVAL_GLIDER_COLORS.length]
       const canopyMat = paint(`rival glider canopy ${i}`, color, 0.72)
       canopyMat.backFaceCulling = false
+      // The cloth can pass between the chase camera and a car during a close fly-by.
+      canopyMat.alpha = neonTrack ? 0.8 : 0.42
       const ribMat = paint(`rival glider rib ${i}`, '#151B24', 0.15)
       for (const side of [-1, 1] as const) {
         const wing = CreatePlane(`rival glider wing ${i} ${side < 0 ? 'L' : 'R'}`, { width: 1.9, height: 1.15 }, scene)
@@ -915,6 +947,9 @@ export function createCityRace(host: CityRaceHost) {
         riser.isPickable = false
       }
       root.setEnabled(false)
+      if (neonTrack) {
+        for (const mesh of root.getChildMeshes()) mesh.layerMask |= neonRaceViewLayer
+      }
       rivalGliders.push(root)
     }
   }
@@ -931,9 +966,14 @@ export function createCityRace(host: CityRaceHost) {
       for (const root of container.rootNodes) root.parent = festivalKiteRoot
       for (const mesh of container.meshes) {
         mesh.isPickable = false
-        const mat = mesh.material
-        if (mat && (mat.name === 'fabric' || mat.name === 'sun')) {
-          mat.backFaceCulling = false
+        if (neonTrack) mesh.layerMask |= neonRaceViewLayer
+      }
+      for (const mat of container.materials) {
+        if (mat.name !== 'fabric' && mat.name !== 'sun') continue
+        mat.backFaceCulling = false
+        if (neonTrack && mat instanceof PBRMaterial) {
+          mat.emissiveColor.copyFrom(mat.albedoColor)
+          mat.emissiveIntensity = 0.72
         }
       }
       const frame = container.transformNodes.find((n) => n.name === 'festival_kite_frame')
@@ -1001,19 +1041,48 @@ export function createCityRace(host: CityRaceHost) {
   }
 
   // Track features & item pools.
-  const gpLength = trackLength()
-  const gpRocks = rockObstacles()
-  const gpStrips = tailwindStrips()
-  const gpTricks = trickZones()
-  const baseLanternRows = lanternRows()
-  const gpShortcut = seabedShortcutRange()
+  let gpLength = trackLength(grandPrixPath)
+  let gpRocks = rockObstacles(grandPrixPath)
+  let gpStrips = tailwindStrips(grandPrixPath)
+  let gpTricks = trickZones(grandPrixPath)
+  let baseLanternRows = lanternRows(grandPrixPath)
+  let gpShortcut = seabedShortcutRange(grandPrixPath)
   const allLanternSlots: { s: number; lat: number; extraNight: boolean; respawnAt: number; mesh: Mesh | null }[] = []
-  for (const row of baseLanternRows) {
-    for (const lat of row.lats) allLanternSlots.push({ s: row.s, lat, extraNight: false, respawnAt: 0, mesh: null })
+  function populateLanternSlots() {
+    for (const slot of allLanternSlots) {
+      if (slot.mesh) {
+        unregisterRacerGlow(slot.mesh)
+        slot.mesh.dispose()
+        slot.mesh = null
+      }
+    }
+    allLanternSlots.length = 0
+    for (const row of baseLanternRows) {
+      for (const lat of row.lats) allLanternSlots.push({ s: row.s, lat, extraNight: false, respawnAt: 0, mesh: null })
+    }
+    // Extra night lantern rows for Cup Race 2 ("Lantern night").
+    for (const extraS of [gpLength * (145 / 749.27), gpLength * (455 / 749.27)]) {
+      for (const lat of [-1.55, 0, 1.55]) allLanternSlots.push({ s: extraS, lat, extraNight: true, respawnAt: 0, mesh: null })
+    }
   }
-  // Extra night lantern rows for Cup Race 2 ("Lantern night").
-  for (const extraS of [gpLength * (145 / 749.27), gpLength * (455 / 749.27)]) {
-    for (const lat of [-1.55, 0, 1.55]) allLanternSlots.push({ s: extraS, lat, extraNight: true, respawnAt: 0, mesh: null })
+  populateLanternSlots()
+  function applyActiveTrack(nextId: RaceTrackId) {
+    if (nextId === activeTrackId) return false
+    activeTrackId = nextId
+    grandPrixPath = trackPathFor(nextId)
+    activeRollFn = trackRollFor(nextId)
+    gpLength = trackLength(grandPrixPath)
+    gpRocks = rockObstacles(grandPrixPath)
+    gpStrips = tailwindStrips(grandPrixPath)
+    gpTricks = trickZones(grandPrixPath)
+    baseLanternRows = lanternRows(grandPrixPath)
+    gpShortcut = seabedShortcutRange(grandPrixPath)
+    kiteSegment = computeKiteSegment(grandPrixPath)
+    kiteSampleInput.segment = kiteSegment
+    kiteCueLapPlaced = -1
+    populateLanternSlots()
+    rebuildRaceModelProps()
+    return true
   }
 
   const shuttlePool: { active: boolean; owner: number; s: number; lat: number; life: number; mesh: Mesh | null }[] =
@@ -1036,13 +1105,45 @@ export function createCityRace(host: CityRaceHost) {
   lanternNeonMat.specularColor = Color3.Black()
   lanternNeonMat.alpha = 0.72
 
+  const neonRockMat = neonTrack ? (() => {
+    const m = new StandardMaterial('race obstacle neon rock', scene)
+    m.diffuseColor = Color3.White()
+    m.linkEmissiveWithDiffuse = true
+    m.emissiveColor = new Color3(0.26, 0.27, 0.31)
+    m.specularColor = Color3.Black()
+    return m
+  })() : undefined
+  const neonRockRingMat = neonTrack ? (() => {
+    const m = new StandardMaterial('race obstacle danger ring', scene)
+    m.diffuseColor = Color3.Black()
+    m.emissiveColor = Color3.FromHexString(NEON.red).scale(1.25)
+    m.specularColor = Color3.Black()
+    m.disableLighting = true
+    m.alpha = 0.94
+    return m
+  })() : undefined
+  const neonRockFillMat = neonTrack ? (() => {
+    const m = new StandardMaterial('race obstacle danger fill', scene)
+    m.diffuseColor = Color3.Black()
+    m.emissiveColor = Color3.FromHexString(NEON.red).scale(0.85)
+    m.specularColor = Color3.Black()
+    m.disableLighting = true
+    m.alpha = 0.28
+    return m
+  })() : undefined
   function rebuildRaceModelProps() {
     const clonePart = (key: KartModelKey, name: string): Mesh => {
       const m = raceTemplates[key].clone(name)
       m.isPickable = false
+      if (neonTrack) m.layerMask |= neonRaceViewLayer
       return m
     }
     // Rebuild Forma 3D road obstacles flush on the deck.
+    for (const m of obstacleRingMeshes) {
+      unregisterRacerGlow(m)
+      m.dispose()
+    }
+    obstacleRingMeshes.length = 0
     for (const m of obstacleMeshes) m.dispose()
     obstacleMeshes.length = 0
     for (let i = 0; i < gpRocks.length; i++) {
@@ -1056,8 +1157,32 @@ export function createCityRace(host: CityRaceHost) {
       mesh.parent = raceRoot
       mesh.position.set(p.x + off.x, p.y + off.y, p.z + off.z)
       mesh.rotationQuaternion = quat
+      if (neonRockMat) {
+        mesh.material = neonRockMat
+      }
       mesh.setEnabled(true)
       obstacleMeshes.push(mesh)
+      if (neonRockRingMat) {
+        mesh.refreshBoundingInfo()
+        const center = mesh.getBoundingInfo().boundingBox.center
+        const ring = CreateTorus(`race obstacle ring ${i}`, { diameter: 1.96, thickness: 0.125, tessellation: 28 }, scene)
+        ring.parent = mesh
+        ring.position.set(center.x, 0.048, center.z)
+        ring.scaling.set(1, 0.25, 1)
+        ring.material = neonRockRingMat
+        ring.isPickable = false
+        ring.layerMask |= neonRaceViewLayer
+        if (neonRockFillMat) {
+          const fill = CreateCylinder(`race obstacle fill ${i}`, { diameter: 1.84, height: 0.02, tessellation: 28 }, scene)
+          fill.parent = ring
+          fill.position.set(0, -0.02, 0)
+          fill.material = neonRockFillMat
+          fill.isPickable = false
+          fill.layerMask |= neonRaceViewLayer
+        }
+        registerRacerGlow(ring, 0.95)
+        obstacleRingMeshes.push(ring)
+      }
     }
 
     // Rebuild static tailwind strip visuals (hidden in Neon Circuit where
@@ -1186,6 +1311,8 @@ export function createCityRace(host: CityRaceHost) {
   let paceClass: PaceClass = 'brisk'
   let laps = 1
   let raceDistance = laps * gpLength
+  let raceStartOffset = 0
+  let shortTrialActive = false
   let extraLanternRace = false
   let trialAuto = false
   let trialBoostArmed = true
@@ -1252,14 +1379,16 @@ export function createCityRace(host: CityRaceHost) {
     yieldUntil: 0,
   }))
   const contactCooldowns = new Map<number, number>()
-  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0, flightLift: 0 }
-  let onlineItemUseCount = 0
+  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0, carveLean: 0, flightLift: 0, wingOpen: 0 }
+  let onlineItemUseCount: number | undefined
   let onlineRound: OnlineRaceRound | undefined
+  let onlineCoinTotal = 0
   let renderOrder: number[] = []
   const onlineNameTags: (() => void)[] = []
   const previousRaceLooks: RacerLook[] = []
   let steerInput = 0
   let racing = false
+  const finishSpeeds = new Float32Array(racers.length)
   let finishingStage: 'none' | 'slowmo' | 'podium' = 'none'
   let stageUntil = 0
   const clock = createRaceClock()
@@ -1274,6 +1403,10 @@ export function createCityRace(host: CityRaceHost) {
   let finalStretchTriggered = false
   let pinkCarvesCount = 0
   let tricksLandedCount = 0
+  let driftCount = 0
+  let driftBoostCount = 0
+  let playerParticipated = false
+  let firstCurve = Infinity
   let coinCombo = 0
   let lastPlace = 1
   let calloutText = ''
@@ -1299,7 +1432,7 @@ export function createCityRace(host: CityRaceHost) {
     orangeFlagMat.backFaceCulling = false
     const cyanFlagMat = paint('grid flag cyan', '#2BE8E0', 0.55)
     cyanFlagMat.backFaceCulling = false
-    const gate = pointAt(0)
+    const gate = pointAt(0, grandPrixPath)
     const perpX = Math.cos(gate.yaw)
     const perpZ = -Math.sin(gate.yaw)
     const offset = streetHalfWidth + 0.95
@@ -1335,7 +1468,8 @@ export function createCityRace(host: CityRaceHost) {
       return
     }
     const t = now * 0.0042
-    const amp = goSurge ? 0.28 : 0.18
+    const surge = goSurge ? Math.max(0, Math.min(1, (now - raceStartAt) / 180, (1800 - now + raceStartAt) / 300)) : 0
+    const amp = 0.18 + 0.1 * surge
     for (let i = 0; i < gridFlagPivots.length; i++) {
       const f = gridFlagPivots[i]
       f.node.rotation.y = f.baseYaw + Math.sin(t + f.phase) * amp
@@ -1343,6 +1477,7 @@ export function createCityRace(host: CityRaceHost) {
     }
   }
   // P1.1 Neon Highway (Chợ trên mây s90..150m + draft slipstream streaks) & Helix Core (dragon kite s300..330m + turn cues < s360m).
+  let cloudScenery: TransformNode | undefined
   let zonePropsRoot: TransformNode | null = null
   const draftStreaks: Mesh[] = []
   let draftStreakMat: StandardMaterial | null = null
@@ -1370,9 +1505,10 @@ export function createCityRace(host: CityRaceHost) {
     const orangeMat = paint('zone orange', '#F79C18', 0.48)
     orangeMat.backFaceCulling = false
     const deckMat = paint('zone bridge deck', '#1E293B', 0.15)
-    const cueMat = paint('helix turn cue', '#FF9F2E', 0.85)
-    cueMat.backFaceCulling = false
 
+    cloudScenery = new TransformNode('cloud bridge scenery', scene)
+    cloudScenery.parent = zonePropsRoot
+    cloudScenery.setEnabled(!raceNeonOn)
     // 1) Neon Highway double-deck bridge outside the -Z curve (12.5m from centerline, s90..150m)
     // so both the bridge structure and market link sit inside portrait 375×844 view before the curve.
     for (let s = 92; s <= 148; s += 14) {
@@ -1383,14 +1519,14 @@ export function createCityRace(host: CityRaceHost) {
       const bz = p.z - perpZ * 12.5
       for (const lift of [-0.25, 3.6]) {
         const deck = CreatePlane(`cloud bridge deck ${s} ${lift}`, { width: 15.5, height: 3.4 }, scene)
-        deck.parent = zonePropsRoot
+        deck.parent = cloudScenery
         deck.position.set(bx, p.y + lift, bz)
         deck.rotation.set(Math.PI / 2, p.yaw + Math.PI / 2, 0)
         deck.material = deckMat
         deck.isPickable = false
       }
       const pillar = CreateCylinder(`cloud bridge pillar ${s}`, { diameter: 0.78, height: 9.0, tessellation: 6 }, scene)
-      pillar.parent = zonePropsRoot
+      pillar.parent = cloudScenery
       pillar.position.set(bx, p.y - 0.9, bz)
       pillar.material = creamMat
       pillar.isPickable = false
@@ -1408,12 +1544,12 @@ export function createCityRace(host: CityRaceHost) {
       const cz = p.z - perpZ * 6.4
 
       const floor = box(`cloud market floor ${s}`, cx, p.y - 0.22, cz, 2.8, 0.48, 5.2, deckMat)
-      floor.parent = zonePropsRoot
+      floor.parent = cloudScenery
       floor.rotation.y = p.yaw
       floor.isPickable = false
 
       const link = box(`cloud market link ${s}`, p.x - perpX * 9.45, p.y - 0.24, p.z - perpZ * 9.45, 6.4, 0.42, 2.0, deckMat)
-      link.parent = zonePropsRoot
+      link.parent = cloudScenery
       link.rotation.y = p.yaw
       link.isPickable = false
 
@@ -1421,25 +1557,25 @@ export function createCityRace(host: CityRaceHost) {
         const px = cx + fwdX * side * 1.9
         const pz = cz + fwdZ * side * 1.9
         const post = CreateCylinder(`cloud canopy post ${s} ${side}`, { diameter: 0.24, height: 2.55, tessellation: 6 }, scene)
-        post.parent = zonePropsRoot
+        post.parent = cloudScenery
         post.position.set(px, p.y + 1.25, pz)
         post.material = creamMat
         post.isPickable = false
         const pier = CreateCylinder(`cloud market pier ${s} ${side}`, { diameter: 0.48, height: 4.8, tessellation: 6 }, scene)
-        pier.parent = zonePropsRoot
+        pier.parent = cloudScenery
         pier.position.set(px, p.y - 2.6, pz)
         pier.material = deckMat
         pier.isPickable = false
       }
 
       const canopy = CreateCylinder(`cloud canopy ${s}`, { diameter: 4.8, height: 4.4, arc: 0.5, tessellation: 10 }, scene)
-      canopy.parent = zonePropsRoot
+      canopy.parent = cloudScenery
       canopy.position.set(cx, p.y + 2.4, cz)
       canopy.rotation.set(Math.PI / 2, p.yaw, 0)
       canopy.material = s === 105 ? orangeMat : creamMat
       canopy.isPickable = false
       const trim = CreateCylinder(`cloud canopy trim ${s}`, { diameter: 4.92, height: 0.45, arc: 0.5, tessellation: 10 }, scene)
-      trim.parent = zonePropsRoot
+      trim.parent = cloudScenery
       trim.position.set(cx, p.y + 2.45, cz)
       trim.rotation.set(Math.PI / 2, p.yaw, 0)
       trim.material = s === 105 ? creamMat : orangeMat
@@ -1449,7 +1585,7 @@ export function createCityRace(host: CityRaceHost) {
         const sx = sp.x - Math.cos(sp.yaw) * 6.0
         const sz = sp.z + Math.sin(sp.yaw) * 6.0
         const spec = CreateCylinder(`cloud spectator ${s} ${i}`, { diameterTop: 0.34, diameterBottom: 0.46, height: 1.05, tessellation: 6 }, scene)
-        spec.parent = zonePropsRoot
+        spec.parent = cloudScenery
         spec.position.set(sx, p.y + 0.54, sz)
         spec.material = i === 0 ? orangeMat : creamMat
         spec.isPickable = false
@@ -1457,39 +1593,25 @@ export function createCityRace(host: CityRaceHost) {
       }
     }
 
-    // 3) Helix Core S-shaped dragon kite placed along the real right-handed chase-cam sightline
-    // so the full S silhouette stays visible in open sky across portrait (375×844) & landscape (829×390).
-    const segCount = 10
-    for (let i = 0; i < segCount; i++) {
-      const t = i / (segCount - 1)
-      const scale = i === 0 ? 1.35 : 1 - t * 0.6
-      const seg = CreateSphere(`helix dragon seg ${i}`, { diameter: 1.65 * scale, segments: 6 }, scene)
-      seg.parent = zonePropsRoot
-      seg.scaling.set(1.0, 0.72, 1.35)
-      seg.material = i % 2 === 0 ? orangeMat : creamMat
-      seg.isPickable = false
-      dragonSegments.push({ mesh: seg, baseY: 0, phase: i * 0.65 })
-    }
-    placeDragonAlong(292, 0)
-
-    // 4) Helix turn cues 12..16m ahead via turnDelta on outer edge, strictly ending before s360 (never in loop).
-    for (let s = 232; s <= 344; s += 16) {
-      const p = pointAt(s)
-      const dYaw = turnDelta(p.yaw, pointAt(s + 14).yaw)
-      if (Math.abs(dYaw) < 0.45) continue
-      const side = dYaw > 0 ? 1 : -1
-      const perpX = Math.cos(p.yaw)
-      const perpZ = -Math.sin(p.yaw)
-      const chev = CreateCylinder(`helix turn cue ${s}`, { diameterTop: 0, diameterBottom: 0.92, height: 1.2, tessellation: 3 }, scene)
-      chev.parent = zonePropsRoot
-      chev.position.set(p.x + perpX * (side * (streetHalfWidth + 0.65)), p.y + 0.95, p.z + perpZ * (side * (streetHalfWidth + 0.65)))
-      chev.rotation.set(Math.PI / 2 - pitchAt(s), p.yaw, 0)
-      chev.scaling.set(1, 1, 0.16)
-      chev.material = cueMat
-      chev.isPickable = false
+    // The legacy dragon is made of detached spheres. The Neon helix keeps
+    // the track and sky clear; its turn chevrons are built below.
+    if (!neonTrack) {
+      const segCount = 10
+      for (let i = 0; i < segCount; i++) {
+        const t = i / (segCount - 1)
+        const scale = i === 0 ? 1.35 : 1 - t * 0.6
+        const seg = CreateSphere(`helix dragon seg ${i}`, { diameter: 1.65 * scale, segments: 6 }, scene)
+        seg.parent = zonePropsRoot
+        seg.scaling.set(1.0, 0.72, 1.35)
+        seg.material = i % 2 === 0 ? orangeMat : creamMat
+        seg.isPickable = false
+        dragonSegments.push({ mesh: seg, baseY: 0, phase: i * 0.65 })
+      }
+      placeDragonAlong(292, 0)
     }
 
-    // 4b) Abyss shortcut lead-in cues at 16m and 6m before gpShortcut.startS (double chevron + hollow/solid boost badge).
+    // 4) Abyss shortcut boost badge rings at 16m and 6m before gpShortcut.startS.
+    // Boost pads are the only road arrows; the orange shortcut cones are gone.
     const scHollowMat = paint('shortcut boost hollow', '#7cf2ff', 0.55)
     scHollowMat.alpha = 0.35
     scHollowMat.wireframe = true
@@ -1501,15 +1623,6 @@ export function createCityRace(host: CityRaceHost) {
       const perpX = Math.cos(p.yaw)
       const perpZ = -Math.sin(p.yaw)
       const latCue = gpShortcut.minLat + 0.35
-      for (const off of [-0.38, 0.38]) {
-        const chev = CreateCylinder(`shortcut chev ${lead} ${off}`, { diameterTop: 0, diameterBottom: 0.72, height: 0.9, tessellation: 3 }, scene)
-        chev.parent = zonePropsRoot
-        chev.position.set(p.x + perpX * (latCue + off), p.y + 0.75, p.z + perpZ * (latCue + off))
-        chev.rotation.set(Math.PI / 2 - pitchAt(sCue), p.yaw, 0)
-        chev.scaling.set(1, 1, 0.16)
-        chev.material = cueMat
-        chev.isPickable = false
-      }
       const badge = CreateTorus(`shortcut boost badge ${lead}`, { diameter: 0.7, thickness: 0.12, tessellation: 14 }, scene)
       badge.parent = zonePropsRoot
       badge.position.set(p.x + perpX * latCue, p.y + 1.55, p.z + perpZ * latCue)
@@ -1664,7 +1777,7 @@ export function createCityRace(host: CityRaceHost) {
     // Draft slipstream lines strictly between closest valid rival and player wheels.
     if (!draftStreakMat) return
     const p0 = racers[0].position
-    const showDraft = racing && playerDraftTarget >= 0 && now >= drive[0].kiteUntil
+    const showDraft = racing && finishingStage === 'none' && playerDraftTarget >= 0 && now >= drive[0].kiteUntil
     if (!showDraft) {
       for (let i = 0; i < draftStreaks.length; i++) draftStreaks[i].setEnabled(false)
       return
@@ -1774,6 +1887,7 @@ export function createCityRace(host: CityRaceHost) {
     for (let i = 0; i < 26; i++) {
       const mesh = geometry.ball('uw splash drop', 0, -50, 0, 0.14, 0.14, 0.14, splashMat, 6)
       mesh.isPickable = false
+      if (neonTrack) mesh.layerMask |= neonRaceViewLayer
       mesh.setEnabled(false)
       splashes.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1 })
     }
@@ -1783,6 +1897,7 @@ export function createCityRace(host: CityRaceHost) {
     for (let i = 0; i < 40; i++) {
       const mesh = geometry.ball('uw bubble', 0, -50, 0, 0.16, 0.16, 0.16, bubbleMat, 8)
       mesh.isPickable = false
+      if (neonTrack) mesh.layerMask |= neonRaceViewLayer
       mesh.setEnabled(false)
       bubbles.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1, seed: i * 1.7 })
     }
@@ -1796,6 +1911,7 @@ export function createCityRace(host: CityRaceHost) {
     clear.alpha = 0.32
     for (let i = 0; i < 28; i++) {
       const mesh = geometry.ball('uw foam', 0, -50, 0, 0.17, 0.17, 0.17, i % 3 ? froth : clear, 6)
+      if (neonTrack) mesh.layerMask |= neonRaceViewLayer
       mesh.setEnabled(false)
       foam.push({ mesh, rise: 0, size: 1, life: 0, maxLife: 1 })
     }
@@ -1964,6 +2080,7 @@ export function createCityRace(host: CityRaceHost) {
       d.finishPlace,
       racing && (flyoverUntil > 0 || countdownUntil > 0),
       hudState.pushOffOpen,
+      now * 0.001 + index * 0.48,
     )
 
     const yaw = d.yawTrack + (index === 0 ? d.visYaw : 0) + racerRigPose.yawOffset
@@ -1977,26 +2094,36 @@ export function createCityRace(host: CityRaceHost) {
       rotation.multiplyInPlace(poseRollQuat)
     }
 
-    racers[index].scaling.set(1.12, 1.12 * racerRigPose.squashY, 1.12)
+    const landing = !reducedMotion && landBlend < 1 ? Math.sin(landBlend * Math.PI) * 0.075 : 0
+    const slot = racerSlots[index]
+    const glance = reducedMotion ? 0 : Math.max(-0.17, Math.min(0.17, -roll * 0.65 - racerRigPose.leanZ * 0.4))
+    if (slot.headMesh) slot.headMesh.rotation.y = glance
+    slot.hatSlot.rotation.y = glance
+    for (let side = 0; side < 2; side++) {
+      racerBlur[index]?.[side].setEnabled(neonTrack && !reducedMotion && d.speed > 11 && !falling)
+      racerBoostRims[index]?.[side].setEnabled(neonTrack && !reducedMotion && boosting && !falling)
+    }
+    racers[index].scaling.set(1.12, 1.12 * (racerRigPose.squashY - landing), 1.12)
     rig.torso.rotation.set(racerRigPose.leanX, 0, racerRigPose.leanZ)
     rig.shoulders[0].rotation.x = racerRigPose.leftShoulder
     rig.elbows[0].rotation.x = racerRigPose.leftElbow
     rig.shoulders[1].rotation.x = racerRigPose.rightShoulder
     rig.elbows[1].rotation.x = racerRigPose.rightElbow
 
-    // Wheel-trail contacts for the neon layer: one sample per rear wheel,
-    // taken from the posed chair so the two ribbons follow the racing line.
+    const wheels = racerWheels[index]
+    const wheelDistance = d.total / 1.12
+    const rearAngle = wheelDistance / 0.342
+    wheels[0].rotation.x = rearAngle
+    wheels[1].rotation.x = rearAngle
+    wheels[2].rotation.x = wheelDistance / 0.244
+
     if (neonLayer && neonLayerVisible && racing && !falling) {
-      const rx = Math.cos(yaw)
-      const rz = -Math.sin(yaw)
       if (flightLift < 0.25) {
-        const off = 0.38
-        const contactY = racers[index].position.y + 0.045
-        const tilt = off * Math.sin(roll)
-        pushTrailSample(index * 2, x + rx * off, contactY + tilt, z + rz * off, rx, rz, now)
-        pushTrailSample(index * 2 + 1, x - rx * off, contactY - tilt, z - rz * off, rx, rz, now)
+        neonLayer.sampleWheelTrails(index, d.total, lat, now)
       } else {
-        // Wingtip wind ribbons reusing the existing zero-alloc trail pipeline (0 extra meshes).
+        // Wingtip wind ribbons share the wheel trails' fixed buffers.
+        const rx = Math.cos(yaw)
+        const rz = -Math.sin(yaw)
         const tipOff = index === 0 ? 1.55 : 1.72
         const tipY = racers[index].position.y + (index === 0 ? 1.02 : 1.46)
         pushTrailSample(index * 2, x + rx * tipOff, tipY, z + rz * tipOff, rx, rz, now)
@@ -2049,6 +2176,7 @@ export function createCityRace(host: CityRaceHost) {
 
       const started = d.total >= 0
       const kiteWrappedS = started ? wrappedPlayer : 0
+      kiteSampleInput.segment = kiteSegment
       kiteSampleInput.enabled = racing && kiteEnabled && started && glideLaunchOk && !falling
       kiteSampleInput.wrappedS = kiteWrappedS
       kiteSampleInput.totalM = d.total
@@ -2063,24 +2191,32 @@ export function createCityRace(host: CityRaceHost) {
       kiteSampleInput.reducedMotion = reducedMotion
       kiteSampleInput.timeSec = now / 1000
       const kiteState = sampleKiteStateInto(kiteSampleOut, kiteSampleInput)
+      // Keep visible fabric on the final approach through water entry. Award
+      // timing and the flight trajectory still use the original kite sample.
+      const landingHold = raceNeonOn && neonTrack && inGap && kiteSampleInput.enabled &&
+        !kiteTowActive && !kiteSampleInput.reopenBlocked && wrappedPlayer >= kiteSegment.foldStartS
+        ? 0.7
+        : 0
+      const wingOpen = Math.max(kiteState.openFactor, landingHold)
+      playerPose.wingOpen = wingOpen
       kitePrevWrappedS = kiteWrappedS
-      if (kiteState.openFactor > 0.01) {
+      if (wingOpen > 0.01) {
         ensureKiteVisuals()
         loadKiteGlbOnce()
         if (festivalKiteRoot && festivalKiteFrame && kiteWingPivotL && kiteWingPivotR && kiteFabricGroupL && kiteFabricGroupR) {
           festivalKiteRoot.setEnabled(true)
           // Right-handed glTF/Babylon: left +sweep, right -sweep folds both wings DOWN hugging the back.
-          const sweep = (1 - kiteState.openFactor) * KITE_OPEN_RAD
+          const sweep = (1 - wingOpen) * KITE_OPEN_RAD
           const bank = reducedMotion ? 0 : d.visYaw * 0.35
           const aspect = scene.getEngine().getRenderWidth() / Math.max(1, scene.getEngine().getRenderHeight())
           const maxSpanScale = aspect < 0.85 ? Math.min(1, KITE_MAX_SCREEN_WIDTH_RATIO / 0.56) : 1
           festivalKiteFrame.rotation.z = bank
           // Negative X rotation in RHS tilts the leading edge (+Z) up and the wing surface
           // normal (+Y) back toward the rear chase camera (-Z) so cream fabric & orange suns read clearly.
-          festivalKiteFrame.rotation.x = maxSpanScale < 1 ? -0.34 : -0.26
+          festivalKiteFrame.rotation.x = neonTrack ? -0.43 : maxSpanScale < 1 ? -0.34 : -0.26
           kiteWingPivotL.rotation.z = sweep + bank * 0.3 + kiteState.fabricFlutter * 0.4
           kiteWingPivotR.rotation.z = -sweep + bank * 0.3 - kiteState.fabricFlutter * 0.4
-          const fabScale = Math.max(0.01, kiteState.fabricFactor)
+          const fabScale = Math.max(0.01, kiteState.fabricFactor, landingHold)
           kiteFabricGroupL.scaling.set(fabScale, 1, 0.35 + 0.65 * fabScale)
           kiteFabricGroupR.scaling.set(fabScale, 1, 0.35 + 0.65 * fabScale)
           kiteFabricGroupL.rotation.x = kiteState.fabricFlutter * 0.6
@@ -2164,6 +2300,7 @@ export function createCityRace(host: CityRaceHost) {
     if (!d.item || now < d.itemSpinUntil) return
     const item = d.item
     const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
+    if (racerIdx === 0) showCallout('itemUsed', now, 1100)
 
     if (item === 'thermos' || item === 'thermos3') {
       d.boostUntil = extendBoostUntil(d.boostUntil, now, THERMOS_BOOST_MS)
@@ -2223,6 +2360,7 @@ export function createCityRace(host: CityRaceHost) {
     if (onlineRound?.active) { onlineRound.useItem(); return }
     if (onlineRound) return
     if (!racing || pausedAt || countdownUntil > 0 || flyoverUntil > 0 || finishingStage !== 'none') return
+    playerParticipated = true
     activateItem(0, performance.now())
   }
 
@@ -2232,6 +2370,7 @@ export function createCityRace(host: CityRaceHost) {
     flyoverUntil = 0
     countdownUntil = now + 3000
     lastFrameAt = now
+    hudState.cameraBlendAt = now
     hudState.flyover = false
     hudState.pushOffOpen = false
     hudState.countdown = countdownSeconds(3000)
@@ -2241,7 +2380,7 @@ export function createCityRace(host: CityRaceHost) {
   }
 
   function triggerRaceAction() {
-    if (onlineRound) return
+    if (onlineRound) { if (onlineRound.active && onlineRound.snapshot.phase === 'running') onlineRound.trick(); return }
     if (!racing || pausedAt) return
     const now = performance.now()
     if (flyoverUntil > 0) {
@@ -2252,6 +2391,8 @@ export function createCityRace(host: CityRaceHost) {
       stageUntil = now
       return
     }
+    if (finishingStage !== 'none') return
+    playerParticipated = true
     if (countdownUntil > 0) {
       if (pushOffAttempted) return
       pushOffAttempted = true
@@ -2277,6 +2418,7 @@ export function createCityRace(host: CityRaceHost) {
     triggerRaceAction()
   }
   function setSteer(value: number) {
+    if (value !== 0 && racing && !onlineRound && !pausedAt && flyoverUntil <= 0 && finishingStage === 'none') playerParticipated = true
     steerInput = -Math.max(-1, Math.min(1, value))
     if (onlineRound?.active) onlineRound.steer(steerInput, performance.now())
   }
@@ -2289,8 +2431,7 @@ export function createCityRace(host: CityRaceHost) {
     return playerPose
   }
 
-  function stepDrive(dt: number) {
-    const now = performance.now()
+  function stepDrive(dt: number, now = performance.now()) {
     const activeCount = raceMode === 'timeTrial' ? 1 : racers.length
     let playerRockHit = false
 
@@ -2305,7 +2446,7 @@ export function createCityRace(host: CityRaceHost) {
       if (slot.mesh) {
         const alive = slot.respawnAt === 0
         slot.mesh.setEnabled(alive)
-        if (alive) slot.mesh.rotation.y += dt * 1.8
+        if (alive && !reducedMotion) slot.mesh.rotation.y += dt * 1.8
       }
     }
 
@@ -2328,8 +2469,8 @@ export function createCityRace(host: CityRaceHost) {
         if (Math.abs(drive[i].total - sh.s) < 1.15 && Math.abs(drive[i].lat - sh.lat) < 0.85) {
           drive[i].wobbleUntil = Math.max(drive[i].wobbleUntil, now + SHUTTLE_WOBBLE_MS)
           drive[i].speed *= 0.7
-          if (i === 0) raceAudioListener?.('rock')
-          if (sh.owner === 0) showCallout(RACER_PROFILES[i].id, now, 1200)
+          if (i === 0) { raceAudioListener?.('rock'); showCallout('itemStruck', now, 1200) }
+          if (sh.owner === 0) showCallout('itemHit', now, 1200)
           sh.active = false
           sh.mesh?.setEnabled(false)
           hit = true
@@ -2362,7 +2503,8 @@ export function createCityRace(host: CityRaceHost) {
         const ws = ((drive[i].total % gpLength) + gpLength) % gpLength
         if (Math.abs(wrappedDist(ws, peel.s, gpLength)) < 0.9 && Math.abs(drive[i].lat - peel.lat) < 0.8) {
           drive[i].wobbleUntil = Math.max(drive[i].wobbleUntil, now + PEEL_WOBBLE_MS)
-          if (i === 0) raceAudioListener?.('peel')
+          if (i === 0) { raceAudioListener?.('peel'); showCallout('itemStruck', now, 1200) }
+          else if (peel.owner === 0) showCallout('itemHit', now, 1200)
           peel.active = false
           peel.mesh?.setEnabled(false)
           tripped = true
@@ -2448,7 +2590,7 @@ export function createCityRace(host: CityRaceHost) {
             slot.mesh?.setEnabled(false)
             let placeNow = 1
             for (let k = 0; k < activeCount; k++) if (k !== index && drive[k].total > d.total) placeNow++
-            const rolled = rollRaceItem(raceSeed, placeNow, activeCount, Math.min(1, d.total / raceDistance))
+            const rolled = rollRaceItem(raceSeed, placeNow, activeCount, raceProgressAt(d.total, raceDistance, raceStartOffset))
             raceSeed = rolled.nextSeed
             d.item = rolled.item
             d.itemCharges = rolled.item === 'thermos3' ? 3 : 1
@@ -2502,13 +2644,16 @@ export function createCityRace(host: CityRaceHost) {
             steadyHands,
           })
           if (d.carve.level > prevLevel && d.carve.level > 0) {
+            if (prevLevel === 0) driftCount++
             raceAudioListener?.('carve', d.carve.level)
           }
           if (carveRes.boostMs > 0) {
+            driftBoostCount++
             d.boostUntil = extendBoostUntil(d.boostUntil, now, carveRes.boostMs)
             if (carveRes.releasedLevel === 3) pinkCarvesCount++
             if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(carveRes.releasedLevel)
             raceAudioListener?.('boost', carveRes.releasedLevel)
+            showCallout(carveRes.releasedLevel === 3 ? 'driftBoost3' : carveRes.releasedLevel === 2 ? 'driftBoost2' : 'driftBoost1', now, 1100)
           }
         } else {
           resetCarveState(d.carve)
@@ -2598,7 +2743,8 @@ export function createCityRace(host: CityRaceHost) {
           d.lat += (0 - d.lat) * Math.min(1, dt * 4)
         } else {
           const kickScale = d.carve.active ? 0.55 : 1.0
-          let nextLat = driftLat(d.lat, turnDelta(beforeYaw, afterYaw), steerNow, dt, d.speed, 0.18 * kickScale)
+          const steerRate = d.carve.active ? 2.85 : 3.6
+          let nextLat = driftLat(d.lat, turnDelta(beforeYaw, afterYaw), steerNow, dt, d.speed, 0.18 * kickScale, steerRate)
           if (steadyHands) nextLat = applySteadyHands(nextLat, wrappedNow, gpRocks, gpLength, dt)
           d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
         }
@@ -2671,9 +2817,9 @@ export function createCityRace(host: CityRaceHost) {
             coinCombo = Math.min(10, coinCombo + 1)
             const coin = coinMeshes[c]
             coin.setEnabled(false)
-            if (!raceFxSuppressed) emitPickup(coin.position.x, coin.position.y, coin.position.z)
+            if (!raceFxSuppressed && !raceNeonOn) emitPickup(coin.position.x, coin.position.y, coin.position.z)
             raceAudioListener?.('coin', coinCombo)
-            coinListener?.(1)
+            if (!shortTrialActive) coinListener?.(1)
           }
         }
       }
@@ -2699,24 +2845,7 @@ export function createCityRace(host: CityRaceHost) {
       if (drive[index].total >= raceDistance && !crossedOrder.includes(index)) crossedOrder.push(index)
     }
 
-    // Neon layer per-racer state: boost pulse, drift rays, trails, last lap.
-    if (neonLayer && neonLayerVisible) {
-      for (let i = 0; i < racers.length; i++) {
-        const d = drive[i]
-        const active = i < activeCount
-        const boosting = active && (now < d.boostUntil || now < d.kiteUntil || now < d.draftBoostUntil)
-        const drifting = active && d.carve.active && d.carve.level > 0
-        const level = d.carve.level
-        const underwater = active && pointAt(d.total, grandPrixPath, driveSampleB).y < SEA_Y
-        neonLayer.setRacerState(i, active ? d.speed : 0, boosting, drifting, level, underwater, active)
-        if (prevDriftActive[i] === 1 && (!d.carve.active || level === 0)) {
-          neonLayer.releaseDrift(i, prevDriftLevel[i] || 1)
-        }
-        prevDriftActive[i] = drifting ? 1 : 0
-        prevDriftLevel[i] = level
-      }
-      neonLayer.setLastLap(laps > 1 && Math.floor(Math.max(0, drive[0].total) / gpLength) + 1 >= laps)
-    }
+    updateDriftNeon(now)
 
     // Time Trial ghost chair update + recording.
     if (raceMode === 'timeTrial') {
@@ -2740,31 +2869,7 @@ export function createCityRace(host: CityRaceHost) {
       ghostRoot.setEnabled(false)
     }
 
-    // Carve ring + 1/2/3 rim spark branches matching DRIFT_TIERS (blue / orange / pink).
-    const branches = driftBranchCount(drive[0].carve.level)
-    if (branches > 0) {
-      if (branches === 1) {
-        carveRingMat.emissiveColor.set(0.259, 0.722, 1.0)
-        carveBranchMat?.emissiveColor.set(0.259, 0.722, 1.0)
-      } else if (branches === 2) {
-        carveRingMat.emissiveColor.set(1.0, 0.447, 0.0)
-        carveBranchMat?.emissiveColor.set(1.0, 0.447, 0.0)
-      } else {
-        carveRingMat.emissiveColor.set(1.0, 0.361, 0.812)
-        carveBranchMat?.emissiveColor.set(1.0, 0.361, 0.812)
-      }
-      carveRingMesh.setEnabled(true)
-      const pulse = reducedMotion ? 1 : 0.85 + Math.sin(now * 0.025) * 0.22
-      for (let i = 0; i < carveSparkBranches.length; i++) {
-        const b = carveSparkBranches[i]
-        const on = b.tier < branches
-        b.mesh.setEnabled(on)
-        if (on) b.mesh.scaling.set(1, pulse * (0.9 + b.tier * 0.18), 1)
-      }
-    } else {
-      carveRingMesh.setEnabled(false)
-      for (let i = 0; i < carveSparkBranches.length; i++) carveSparkBranches[i].mesh.setEnabled(false)
-    }
+    updateDriftRing(now)
 
     // HUD & audio updates.
     hudState.lap = Math.min(laps, Math.floor(Math.max(0, drive[0].total) / gpLength) + 1)
@@ -2778,16 +2883,16 @@ export function createCityRace(host: CityRaceHost) {
     lastPlace = placeNow
     hudState.place = placeNow
     hudState.total = activeCount
-    if (sectorSplitsSec.length < 3 && raceDistance > 0 && drive[0].total >= raceDistance * ((sectorSplitsSec.length + 1) / 3)) {
+    if (sectorSplitsSec.length < 3 && raceDistance > 0 && drive[0].total >= raceStartOffset + (raceDistance - raceStartOffset) * ((sectorSplitsSec.length + 1) / 3)) {
       sectorSplitsSec.push(Math.round(((now - raceStartAt) / 1000) * 10) / 10)
     }
     hudState.sector = sectorAt(drive[0].total)
     for (let i = 0; i < racers.length; i++) {
-      hudState.progress[i] = i < activeCount ? Math.max(0, Math.min(1, drive[i].total / raceDistance)) : 0
+      hudState.progress[i] = i < activeCount ? raceProgressAt(drive[i].total, raceDistance, raceStartOffset) : 0
     }
 
     let leaderProg = 0
-    for (let i = 0; i < activeCount; i++) leaderProg = Math.max(leaderProg, drive[i].total / raceDistance)
+    for (let i = 0; i < activeCount; i++) leaderProg = Math.max(leaderProg, raceProgressAt(drive[i].total, raceDistance, raceStartOffset))
     if (!finalStretchTriggered && leaderProg >= 0.85) {
       finalStretchTriggered = true
       raceAudioListener?.('finalStretch')
@@ -2800,8 +2905,11 @@ export function createCityRace(host: CityRaceHost) {
     hudState.underwater = pointAt(drive[0].total, grandPrixPath, driveSampleB).y < SEA_Y
     hudState.boost = (now < drive[0].boostUntil || now < drive[0].kiteUntil) && drive[0].speed > 4.5
     hudState.carveLevel = drive[0].carve.level
+    hudState.driftGuide = !steadyHands && drive[0].total >= firstCurve - 15 && drive[0].total < firstCurve + 22
     hudState.carveSign = drive[0].carve.active ? drive[0].carve.sign : 0
-    hudState.drafting = drive[0].drafting
+    hudState.drafting = playerDraftTarget >= 0 && now >= drive[0].kiteUntil
+    hudState.draftFill = Math.min(12, Math.floor(12 * drive[0].draftTimer / DRAFT_REQUIRED_SEC))
+    hudState.draftSuccess = now < playerDraftFlashUntil
     hudState.wobble = now < drive[0].wobbleUntil
     hudState.xuCount = Math.min(10, drive[0].xuCount)
     hudState.trickOpen = inTrickZone(((drive[0].total % gpLength) + gpLength) % gpLength, gpTricks, gpLength) >= 0 && drive[0].trickLeftSec <= 0
@@ -2823,12 +2931,6 @@ export function createCityRace(host: CityRaceHost) {
     hudState.gliding = racing && kiteEnabled && neonTrack && !glideFallActive && glideLaunchOk && isInKiteFlightGap(pWrapHud, kiteSegment)
 
     raceRollListener?.(drive[0].speed, true, finalStretchTriggered)
-
-    for (let i = 0; i < activeCount; i++) {
-      const wheels = racerWheels[i]
-      const angle = drive[i].total / 0.34
-      for (let w = 0; w < wheels.length; w++) wheels[w].rotation.x = angle
-    }
   }
 
   function wrappedNow(total: number) {
@@ -2840,14 +2942,14 @@ export function createCityRace(host: CityRaceHost) {
   // sources; the walkway's selective bloom layer decides when they bloom.
   function ensureNeonTrackLayer() {
     const accents = racerSlots.map((slot) => racerAccents[slot.index] ?? NEON.cyan)
-    const signature = accents.join(',')
+    const signature = `${activeTrackId}|${accents.join(',')}`
     if (neonLayer && neonLayerAccent === signature) return neonLayer
     neonLayer?.dispose()
     neonLayer = createNeonTrackLayer(scene, racers, accents, (mesh, factor) => {
       glowHook?.(mesh, factor)
     }, (mesh) => {
       unglowHook?.(mesh)
-    }, neonQualityForGovernor(uwQuality))
+    }, neonQualityForGovernor(uwQuality), coinMeshes, grandPrixPath, activeRollFn)
     neonLayerAccent = signature
     neonLayer.setReduced(reducedMotion)
     syncNeonFx()
@@ -2891,7 +2993,7 @@ export function createCityRace(host: CityRaceHost) {
       return
     }
     const layer = ensureNeonTrackLayer()
-    layer.setVariant(raceNeonVariant)
+    layer.setVariant('lanternNight')
     layer.setBounce(false)
     layer.setLastLap(false)
     layer.setCountdown(0, false)
@@ -2923,12 +3025,39 @@ export function createCityRace(host: CityRaceHost) {
   })
 
   function resetGrid(opts: RaceStartOptions = {}, buildNeon = true) {
+    const changedTrack = applyActiveTrack(opts.online ? (opts.online.snapshot.trackId ?? 'city') : (opts.trackId ?? 'city'))
+    if (changedTrack && gridFlagsRoot) {
+      gridFlagsRoot.dispose()
+      gridFlagsRoot = null
+      gridFlagPivots.length = 0
+    }
+    hudState.trackId = activeTrackId
+    for (let c = 0; c < coinMeshes.length; c++) {
+      const distance = gpLength * c / coinMeshes.length
+      gpStats.coins[c] = distance
+      const p = pointAt(distance, grandPrixPath, driveSampleA)
+      const inGap = neonTrack && isInKiteFlightGap(distance, kiteSegment)
+      const orient = Quaternion.RotationAxis(Vector3.Up(), p.yaw)
+        .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(distance)))
+        .multiply(Quaternion.RotationAxis(alongDeck, inGap ? 0 : rollAt(distance)))
+      const lift = new Vector3(0, neonTrack ? 0.62 : 0.48, 0).applyRotationQuaternion(orient)
+      coinMeshes[c].position.set(p.x + lift.x, p.y + lift.y + (inGap ? kiteFlightLift(distance, kiteSegment) + 0.15 : 0), p.z + lift.z)
+      coinMeshes[c].rotationQuaternion = neonTrack ? orient : orient.multiply(Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2))
+    }
     raceMode = opts.mode ?? 'quick'
     paceClass = opts.paceClass ?? 'brisk'
     laps = Math.max(1, opts.laps ?? 1)
     raceDistance = laps * gpLength
+    shortTrialActive = useShortRaceTrial(opts.shortTrial === true, raceMode, activeTrackId, paceClass, Boolean(opts.online), laps)
+    raceStartOffset = shortTrialActive ? shortRaceStart(gpLength) : 0
+    firstCurve = Infinity
+    for (let distance = raceStartOffset + 12; distance < gpLength * (shortTrialActive ? 0.95 : 0.75); distance += 3) {
+      const yaw = pointAt(distance, grandPrixPath, driveSampleA).yaw
+      if (Math.abs(turnDelta(yaw, pointAt(distance + 9, grandPrixPath, driveSampleB).yaw)) >= 0.12) { firstCurve = distance; break }
+    }
     extraLanternRace = opts.extraLanterns === true
     raceNeonOn = opts.neon !== false
+    cloudScenery?.setEnabled(!raceNeonOn)
     raceNeonVariant = opts.neonVariant ?? 'lanternNight'
     trialAuto = opts.trialNeon === true
     trialBoostArmed = true
@@ -2975,6 +3104,10 @@ export function createCityRace(host: CityRaceHost) {
       layer.setCountdown(0, false)
       layer.setVisible(true)
       layer.resetTrails()
+      for (const root of [raceRoot, ...racers]) {
+        for (const mesh of root.getChildMeshes()) mesh.layerMask |= neonRaceViewLayer
+      }
+      for (const mesh of [...coinMeshes, raceFxPool, ...startLightsMesh]) mesh.layerMask |= neonRaceViewLayer
       neonLayerVisible = true
     } else {
       restoreCityNeon()
@@ -3007,12 +3140,12 @@ export function createCityRace(host: CityRaceHost) {
     const gridLats = [-1.05, 1.05, -1.05, 1.05, -1.05, 1.05]
     drive.forEach((d, i) => {
       racers[i].setEnabled(i < activeCount)
-      d.total = stagger[i] ?? -6
+      d.total = raceStartOffset + (stagger[i] ?? -6)
       d.lat = raceMode === 'timeTrial' ? 0 : (gridLats[i] ?? 0)
       d.speed = 0
       d.stuck = false
       d.visYaw = 0
-      d.yawTrack = pointAt(d.total).yaw
+      d.yawTrack = pointAt(d.total, grandPrixPath).yaw
       d.xuCount = 0
       d.boostUntil = 0
       d.wobbleUntil = 0
@@ -3064,6 +3197,7 @@ export function createCityRace(host: CityRaceHost) {
     hudState.rock = false
     hudState.underwater = false
     hudState.pushOffOpen = false
+    hudState.cameraBlendAt = undefined
     hudState.flyover = false
     hudState.finalStretch = false
     hudState.podium = false
@@ -3071,6 +3205,9 @@ export function createCityRace(host: CityRaceHost) {
     hudState.carveLevel = 0
     hudState.carveSign = 0
     hudState.drafting = false
+    hudState.draftFill = 0
+    hudState.draftSuccess = false
+    hudState.finish = undefined
     hudState.trickOpen = false
     hudState.wobble = false
     hudState.xuCount = 0
@@ -3091,6 +3228,10 @@ export function createCityRace(host: CityRaceHost) {
     finalStretchTriggered = false
     pinkCarvesCount = 0
     tricksLandedCount = 0
+    driftCount = 0
+    driftBoostCount = 0
+    playerParticipated = false
+    hudState.driftGuide = false
     coinCombo = 0
     lastPlace = 1
     calloutText = ''
@@ -3143,7 +3284,13 @@ export function createCityRace(host: CityRaceHost) {
     if (result) done?.(result)
   }
 
-  function arrangePodium(order: readonly number[]) {
+  const podiumOrigins = [new Vector3(), new Vector3(), new Vector3()]
+  const podiumRotations = [Quaternion.Identity(), Quaternion.Identity(), Quaternion.Identity()]
+  const podiumX = [ARENA.x, ARENA.x + 1.48, ARENA.x - 1.48]
+  const podiumY = [ARENA.floorTop + 1.48, ARENA.floorTop + 1.02, ARENA.floorTop + 0.72]
+
+  function arrangePodium(order: readonly number[], now: number, starting = false) {
+    const amount = raceCameraEase(now - (hudState.cameraBlendAt ?? now), 500, reducedMotion)
     podiumMesh?.setEnabled(true)
     ensurePodiumMedals().setEnabled(true)
     setVictoryPodiumClear(true)
@@ -3151,20 +3298,31 @@ export function createCityRace(host: CityRaceHost) {
     neonLayer?.setVisible(false)
     // Right-handed scene viewed from -Z looking +Z: +X is screen LEFT, -X is screen RIGHT.
     // Keep data order [1st, 2nd, 3rd] while placing chairs & rotated podium 2–1–3 left to right.
-    const spots = [
-      { x: ARENA.x, y: ARENA.floorTop + 1.48, z: ARENA.z },
-      { x: ARENA.x + 1.48, y: ARENA.floorTop + 1.02, z: ARENA.z },
-      { x: ARENA.x - 1.48, y: ARENA.floorTop + 0.72, z: ARENA.z },
-    ]
     for (let pos = 0; pos < 3 && pos < order.length; pos++) {
       const idx = order[pos]
-      const spot = spots[pos]
+      const racer = racers[idx]
+      const rotation = racer.rotationQuaternion ?? (racer.rotationQuaternion = Quaternion.Identity())
+      const origin = podiumOrigins[pos]
+      if (starting) {
+        origin.copyFrom(racer.position)
+        podiumRotations[pos].copyFrom(rotation)
+      }
       drive[idx].finishPlace = pos + 1
-      racers[idx].position.set(spot.x, spot.y, spot.z)
+      racer.position.set(
+        origin.x + (podiumX[pos] - origin.x) * amount,
+        origin.y + (podiumY[pos] - origin.y) * amount,
+        origin.z + (ARENA.z - origin.z) * amount,
+      )
       Quaternion.RotationAxisToRef(Vector3.Up(), Math.PI, poseYawQuat)
-      const rotation = racers[idx].rotationQuaternion ?? (racers[idx].rotationQuaternion = Quaternion.Identity())
-      rotation.copyFrom(poseYawQuat)
+      Quaternion.SlerpToRef(podiumRotations[pos], poseYawQuat, amount, rotation)
       sampleRacerRig(0, 0, false, reducedMotion, 0, false, 0, (performance.now() / 1000) + pos, 0, 0, pos + 1)
+      for (let side = 0; side < 2; side++) {
+        racerBlur[idx]?.[side].setEnabled(false)
+        racerBoostRims[idx]?.[side].setEnabled(false)
+      }
+      const slot = racerSlots[idx]
+      if (slot.headMesh) slot.headMesh.rotation.y = 0
+      slot.hatSlot.rotation.y = 0
       rigs[idx].torso.rotation.set(racerRigPose.leanX, 0, 0)
       rigs[idx].shoulders[0].rotation.x = racerRigPose.leftShoulder
       rigs[idx].elbows[0].rotation.x = racerRigPose.leftElbow
@@ -3207,15 +3365,23 @@ export function createCityRace(host: CityRaceHost) {
       order,
       pinkCarves: pinkCarvesCount,
       tricksLanded: tricksLandedCount,
+      drifts: driftCount,
+      driftBoosts: driftBoostCount,
+      playerParticipated,
       xuCount: drive[0].xuCount,
       ghostSamples: raceMode === 'timeTrial' && !failReason ? recordedGhost : undefined,
       sectorSplits: !failReason ? finalSplits : undefined,
       ...(failReason ? { failed: true, failReason } : {}),
     }
-    if (!failReason) raceAudioListener?.('finish', place)
+    if (!failReason) {
+      hudState.finish = { place, seconds: totalSec, show: true }
+      raceAudioListener?.('finish', place)
+    }
+    for (const streak of draftStreaks) streak.setEnabled(false)
     pendingResult = result
 
     if (podiumEnabled && !failReason) {
+      for (let i = 0; i < racers.length; i++) finishSpeeds[i] = drive[i].speed
       finishingStage = 'slowmo'
       stageUntil = now + 600
       return
@@ -3237,8 +3403,10 @@ export function createCityRace(host: CityRaceHost) {
 
   function quitRace() {
     if (!racing) return
+    const wasOnline = !!onlineRound
     racing = false
     if (onlineRound) {
+      resetOnlinePoseCache()
       resetLapCoinMeshes()
       for (const remove of onlineNameTags) remove()
       onlineNameTags.length = 0
@@ -3259,6 +3427,7 @@ export function createCityRace(host: CityRaceHost) {
     countdownUntil = 0
     hudState.countdown = 0
     hudState.boost = false
+    hudState.cameraBlendAt = undefined
     hudState.flyover = false
     hudState.podium = false
     setStartLights(0)
@@ -3286,6 +3455,7 @@ export function createCityRace(host: CityRaceHost) {
       place: order.indexOf(0) + 1,
       total: activeCount,
       coins: coinsCollected,
+      ...(wasOnline ? {} : { playerParticipated }),
       aborted: true,
     }
     pendingResult = null
@@ -3311,8 +3481,12 @@ export function createCityRace(host: CityRaceHost) {
   const baseClearColor = scene.clearColor.clone()
   const shallowFog = Color3.FromHexString('#2e8fa3')
   const deepFog = Color3.FromHexString('#0a3a5c')
+  const neonShallowFog = Color3.FromHexString('#0D2D3E')
+  const neonDeepFog = Color3.FromHexString('#061A29')
   const shallowClear = new Color4(0.25, 0.66, 0.72, 1)
   const deepClear = new Color4(0.04, 0.21, 0.32, 1)
+  const neonShallowClear = new Color4(0.04, 0.16, 0.23, 1)
+  const neonDeepClear = new Color4(0.02, 0.08, 0.14, 1)
   const tmpFog = new Color3()
   const tmpClearDeep = new Color4()
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
@@ -3341,10 +3515,10 @@ export function createCityRace(host: CityRaceHost) {
     if (Math.abs(target - uwBlend) < 0.002) uwBlend = target
     if (uwBlend > 0) {
       const depthT = clamp01((SEA_Y - camY) / 4.5)
-      Color3.LerpToRef(shallowFog, deepFog, depthT, tmpFog)
+      Color3.LerpToRef(raceNeonOn ? neonShallowFog : shallowFog, raceNeonOn ? neonDeepFog : deepFog, depthT, tmpFog)
       Color3.LerpToRef(baseFogColor, tmpFog, uwBlend, scene.fogColor)
-      scene.fogDensity = baseFogDensity + (0.041 + 0.026 * depthT - baseFogDensity) * uwBlend
-      Color4.LerpToRef(shallowClear, deepClear, depthT, tmpClearDeep)
+      scene.fogDensity = baseFogDensity + ((raceNeonOn ? 0.052 : 0.041) + 0.028 * depthT - baseFogDensity) * uwBlend
+      Color4.LerpToRef(raceNeonOn ? neonShallowClear : shallowClear, raceNeonOn ? neonDeepClear : deepClear, depthT, tmpClearDeep)
       Color4.LerpToRef(baseClearColor, tmpClearDeep, uwBlend, scene.clearColor)
       uwFogApplied = true
     } else if (uwFogApplied) {
@@ -3354,10 +3528,19 @@ export function createCityRace(host: CityRaceHost) {
       uwFogApplied = false
     }
     for (const ray of uwGodrays) ray.setEnabled(uwBlend > 0.05 && uwQuality < 2)
-    if (uwGodrayMat) uwGodrayMat.alpha = 0.055 + 0.03 * (0.5 + 0.5 * Math.sin(now / 900))
+    if (uwGodrayMat) uwGodrayMat.alpha = (raceNeonOn ? 0.072 : 0.055) + 0.03 * (0.5 + 0.5 * Math.sin(now / 900))
     const nearWater = camY < SEA_Y + 3.5
-    uwCausticMesh?.setEnabled(nearWater && uwQuality < 3)
-    uwSnellMesh?.setEnabled(nearWater && uwBlend > 0.05)
+    if (uwCausticMesh) {
+      const cm = uwCausticMesh.material as StandardMaterial | null
+      if (cm) cm.alpha = raceNeonOn ? 0.24 : 0.26
+      uwCausticMesh.setEnabled(nearWater && uwQuality < 3)
+    }
+    if (uwSnellMesh) {
+      const sm = uwSnellMesh.material as StandardMaterial | null
+      if (sm) sm.alpha = raceNeonOn ? 0.32 : 0.36
+      uwSnellMesh.setEnabled(nearWater && uwBlend > 0.05)
+    }
+    if (uwNeonFloor) uwNeonFloor.setEnabled(raceNeonOn && nearWater && uwQuality < 3)
     let anySplash = false
     for (const drop of splashes) {
       if (drop.life <= 0) continue
@@ -3502,24 +3685,116 @@ export function createCityRace(host: CityRaceHost) {
   const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
 
+  function updateDriftNeon(now: number) {
+    const activeCount = onlineRound ? renderOrder.length : raceMode === 'timeTrial' ? 1 : racers.length
+    // Neon layer per-racer state: boost pulse, drift rays, trails, last lap.
+    if (neonLayer && neonLayerVisible) {
+      for (let i = 0; i < racers.length; i++) {
+        const d = drive[i]
+        const active = i < activeCount
+        const boosting = active && (now < d.boostUntil || now < d.kiteUntil || now < d.draftBoostUntil)
+        const drifting = active && d.carve.active && d.carve.level > 0
+        const level = d.carve.level
+        const underwater = active && pointAt(d.total, grandPrixPath, driveSampleB).y < SEA_Y
+        neonLayer.setRacerState(i, active ? d.speed : 0, boosting, drifting, level, underwater, active)
+        if (prevDriftActive[i] === 1 && (!d.carve.active || level === 0)) {
+          neonLayer.releaseDrift(i, prevDriftLevel[i] || 1)
+        }
+        prevDriftActive[i] = drifting ? 1 : 0
+        prevDriftLevel[i] = level
+      }
+      neonLayer.setLastLap(laps > 1 && Math.floor(Math.max(0, drive[0].total) / gpLength) + 1 >= laps)
+    }
+
+  }
+
+  function updateDriftRing(now: number) {
+    // Carve ring + 1/2/3 rim spark branches matching DRIFT_TIERS (blue / orange / pink).
+    const branches = driftBranchCount(drive[0].carve.level)
+    if (branches > 0 && !(neonTrack && raceNeonOn)) {
+      if (branches === 1) {
+        carveRingMat.emissiveColor.set(0.259, 0.722, 1.0)
+        carveBranchMat?.emissiveColor.set(0.259, 0.722, 1.0)
+      } else if (branches === 2) {
+        carveRingMat.emissiveColor.set(1.0, 0.447, 0.0)
+        carveBranchMat?.emissiveColor.set(1.0, 0.447, 0.0)
+      } else {
+        carveRingMat.emissiveColor.set(1.0, 0.361, 0.812)
+        carveBranchMat?.emissiveColor.set(1.0, 0.361, 0.812)
+      }
+      carveRingMesh.setEnabled(true)
+      const pulse = reducedMotion ? 1 : 0.85 + Math.sin(now * 0.025) * 0.22
+      for (let i = 0; i < carveSparkBranches.length; i++) {
+        const b = carveSparkBranches[i]
+        const on = b.tier < branches
+        b.mesh.setEnabled(on)
+        if (on) b.mesh.scaling.set(1, pulse * (0.9 + b.tier * 0.18), 1)
+      }
+    } else {
+      carveRingMesh.setEnabled(false)
+      for (let i = 0; i < carveSparkBranches.length; i++) carveSparkBranches[i].mesh.setEnabled(false)
+    }
+
+  }
+
+  let onlineDriftReleaseTick = 0
+  let onlineCountdownSec = -1
+  let onlineCountdownGo = false
+  const onlineShuttleEnabled: boolean[] = []
+  const onlinePeelEnabled: boolean[] = []
+  const onlineLanternEnabled: boolean[] = []
+  let onlineCoinMask = -1
+
+  function resetOnlinePoseCache() {
+    onlineCountdownSec = -1
+    onlineCountdownGo = false
+    onlineShuttleEnabled.length = 0
+    onlinePeelEnabled.length = 0
+    onlineLanternEnabled.length = 0
+    onlineCoinMask = -1
+  }
+
+  function setPoolMeshEnabled(mesh: { setEnabled(value: boolean): void } | null | undefined, cache: boolean[], index: number, enabled: boolean) {
+    if (!mesh || cache[index] === enabled) return
+    cache[index] = enabled
+    mesh.setEnabled(enabled)
+  }
+
   function poseOnlineRound(round: OnlineRaceRound, now: number, alpha: number, dt = 0) {
     const serverTime = round.snapshot.tick * raceTickMs
+    const seconds = round.snapshot.phase === 'countdown' ? countdownSeconds(round.snapshot.countdownMs) : 0
+    const countdownGo = round.snapshot.phase === 'running' && serverTime < 500
+    hudState.countdown = seconds
+    if (seconds !== onlineCountdownSec || countdownGo !== onlineCountdownGo) {
+      onlineCountdownSec = seconds
+      onlineCountdownGo = countdownGo
+      neonLayer?.setCountdown(seconds, countdownGo)
+    }
     let shuttleIndex = 0
     let peelIndex = 0
     for (const hazard of round.snapshot.items?.hazards ?? []) {
       const shuttle = hazard.kind === 'shuttlecock'
-      const mesh = shuttle ? shuttlePool[shuttleIndex++]?.mesh : peelPool[peelIndex++]?.mesh
+      const index = shuttle ? shuttleIndex++ : peelIndex++
+      const mesh = shuttle ? shuttlePool[index]?.mesh : peelPool[index]?.mesh
       if (!mesh) continue
       const p = pointAt(hazard.s, grandPrixPath, driveSampleA)
       mesh.position.set(p.x + Math.cos(p.yaw) * hazard.lat, p.y + (shuttle ? 0.55 : 0.14), p.z - Math.sin(p.yaw) * hazard.lat)
       mesh.rotation.set(shuttle ? Math.PI / 2 : 0, p.yaw, 0)
-      mesh.setEnabled(true)
+      setPoolMeshEnabled(mesh, shuttle ? onlineShuttleEnabled : onlinePeelEnabled, index, true)
     }
-    for (; shuttleIndex < shuttlePool.length; shuttleIndex++) shuttlePool[shuttleIndex].mesh?.setEnabled(false)
-    for (; peelIndex < peelPool.length; peelIndex++) peelPool[peelIndex].mesh?.setEnabled(false)
+    for (; shuttleIndex < shuttlePool.length; shuttleIndex++) {
+      setPoolMeshEnabled(shuttlePool[shuttleIndex].mesh, onlineShuttleEnabled, shuttleIndex, false)
+    }
+    for (; peelIndex < peelPool.length; peelIndex++) {
+      setPoolMeshEnabled(peelPool[peelIndex].mesh, onlinePeelEnabled, peelIndex, false)
+    }
     for (let i = 0; i < allLanternSlots.length; i++) {
       const slot = allLanternSlots[i]
-      slot.mesh?.setEnabled(!slot.extraNight && (round.snapshot.items?.lanterns[i] ?? 0) <= serverTime)
+      const enabled = !slot.extraNight && (round.snapshot.items?.lanterns[i] ?? 0) <= serverTime
+      if (slot.mesh && onlineLanternEnabled[i] !== enabled) {
+        onlineLanternEnabled[i] = enabled
+        slot.mesh.setEnabled(enabled)
+      }
     }
     for (let i = 0; i < renderOrder.length; i++) {
       const target = round.snapshot.cars[renderOrder[i]]
@@ -3531,11 +3806,42 @@ export function createCityRace(host: CityRaceHost) {
       car.boostUntil = target.boost ? now + 100 : 0
       car.kiteUntil = target.kite ? now + 100 : 0
       car.wobbleUntil = target.wobble ? now + 100 : 0
+      if (i === 0 && (target.carveLevel ?? 0) > car.carve.level) raceAudioListener?.('carve', target.carveLevel)
       car.carve.active = !!target.carve
+      car.carve.level = target.carveLevel ?? 0
+      car.carve.sign = target.carveSign ?? 0
+      car.trickLeftSec = Math.max(0, ((target.trickUntil ?? 0) - serverTime) / 1000)
+      car.xuCount = target.xuCount ?? 0
+      car.drafting = !!target.drafting
       if (i === 0) {
-        car.carve.sign = Math.sign(steerInput)
-        const count = target.itemUseCount ?? 0
-        if (count > onlineItemUseCount) {
+        hudState.xuCount = Math.min(10, car.xuCount)
+        const total = target.coinsCollected ?? onlineCoinTotal
+        const collected = Math.max(0, total - onlineCoinTotal)
+        if (collected) {
+          coinsCollected += collected
+          coinListener?.(collected)
+          raceAudioListener?.('coin', 1)
+        }
+        onlineCoinTotal = total
+        const mask = target.coinMask ?? 0
+        if (mask !== onlineCoinMask) {
+          for (let c = 0; c < coinMeshes.length; c++) {
+            const bit = 2 ** c
+            const enabled = Math.floor(mask / bit) % 2 === 0
+            if (onlineCoinMask < 0 || enabled !== (Math.floor(onlineCoinMask / bit) % 2 === 0)) {
+              coinMeshes[c].setEnabled(enabled)
+            }
+          }
+          onlineCoinMask = mask
+        }
+        const released = target.driftReleaseTick ?? 0
+        if (released > onlineDriftReleaseTick && target.driftReleaseLevel) {
+          if (!raceFxSuppressed && !reducedMotion) emitDriftRelease(target.driftReleaseLevel)
+          raceAudioListener?.('boost', target.driftReleaseLevel)
+        }
+        onlineDriftReleaseTick = released
+        const count = target.itemUseCount
+        if (!round.itemEventsBaseline && count !== undefined && onlineItemUseCount !== undefined && count > onlineItemUseCount) {
           if (target.usedItem === 'thermos' || target.usedItem === 'thermos3') raceAudioListener?.('thermos')
           if (target.usedItem === 'kiteTow') raceAudioListener?.('kite')
           if (target.usedItem === 'bicycleBell') raceAudioListener?.('bell')
@@ -3543,10 +3849,17 @@ export function createCityRace(host: CityRaceHost) {
           if (target.usedItem === 'shuttlecock') raceAudioListener?.('shuttle')
         }
         onlineItemUseCount = count
+        round.itemEventsBaseline = false
       }
       car.yawTrack = pointAt(car.total, grandPrixPath, driveSampleA).yaw
       poseDrive(i, now, target.fallSec)
     }
+    hudState.speed = drive[0].speed
+    hudState.boost = now < drive[0].boostUntil
+    hudState.drafting = drive[0].drafting
+    updateDriftNeon(now)
+    updateDriftRing(now)
+    stepRaceParticles(dt, now)
   }
 
   function stepRaceFrame() {
@@ -3560,6 +3873,7 @@ export function createCityRace(host: CityRaceHost) {
       return
     }
     const now = performance.now()
+    if (raceDiagnostics) raceDiagnostics.record('tick', now, { paused: !!pausedAt, hidden: document.hidden, online: !!onlineRound, phase: finishingStage, countdown: countdownUntil > 0, flyover: flyoverUntil > 0, hudSec: hudState.elapsedSec })
     if (onlineRound) {
       if (onlineRound.active) {
         const elapsed = Math.max(0, now - lastFrameAt)
@@ -3576,23 +3890,32 @@ export function createCityRace(host: CityRaceHost) {
     if (finishingStage === 'slowmo') {
       const dt = Math.min(0.02, Math.max(0.001, (now - lastFrameAt) / 1000)) * 0.35
       lastFrameAt = now
-      stepDrive(dt)
+      const remaining = Math.max(0, stageUntil - now) / 600
+      for (let i = 0; i < racers.length; i++) {
+        const d = drive[i]
+        d.speed = finishSpeeds[i] * remaining
+        d.total += d.speed * dt
+        d.yawTrack = pointAt(d.total, grandPrixPath, driveSampleA).yaw
+        poseDrive(i, now)
+      }
       neonLayer?.update(now)
       neonLayer?.writeTrails(now)
       stepRaceParticles(dt, now)
       if (now >= stageUntil) {
         finishingStage = 'podium'
         stageUntil = now + 3000
+        hudState.cameraBlendAt = now
         hudState.podium = true
-        arrangePodium(pendingResult?.order ?? [0, 1, 2])
+        arrangePodium(pendingResult?.order ?? [0, 1, 2], now, true)
       }
       return
     }
 
     if (finishingStage === 'podium') {
+      if (hudState.finish && stageUntil - now <= 2400) hudState.finish.show = false
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
       lastFrameAt = now
-      arrangePodium(pendingResult?.order ?? [0, 1, 2])
+      arrangePodium(pendingResult?.order ?? [0, 1, 2], now)
       neonLayer?.update(now)
       neonLayer?.writeTrails(now)
       stepRaceParticles(dt, now)
@@ -3617,7 +3940,10 @@ export function createCityRace(host: CityRaceHost) {
         const rem = countdownUntil - now
         const sec = countdownSeconds(rem)
         hudState.countdown = sec
-        hudState.pushOffOpen = isPushOffWindowOpen(rem)
+        const open = isPushOffWindowOpen(rem)
+        if (open && !hudState.pushOffOpen) raceAudioListener?.('pushOffTick')
+        hudState.pushOffOpen = open
+        hudState.pushOffClosesAt = countdownUntil - PUSH_OFF_WINDOW.minMs
         setStartLights(startLightStateForCountdown(rem, true))
         animateGridFlags(now, false)
         for (let i = 0; i < racers.length; i++) if (racers[i].isEnabled()) poseDrive(i, now)
@@ -3645,6 +3971,9 @@ export function createCityRace(host: CityRaceHost) {
       } else if (queuedPushOff === 'wobble') {
         drive[0].wobbleUntil = now + PUSH_OFF_EARLY_WOBBLE_MS
         raceAudioListener?.('rock')
+        showCallout('pushOffEarly', now, 1100)
+      } else if (pushOffAttempted) {
+        showCallout('pushOffLate', now, 1100)
       }
       raceStartAt = now
       lapStartAt = now
@@ -3654,18 +3983,62 @@ export function createCityRace(host: CityRaceHost) {
     setStartLights(2)
     animateGridFlags(now, now - raceStartAt < 1800)
     updateZoneEffects(now)
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
+    const rawElapsedMs = Math.max(0, now - lastFrameAt)
+    const simSpanMs = Math.min(rawElapsedMs, 250)
+    if (rawElapsedMs > simSpanMs) {
+      shiftOfflineDeadlines(lastFrameAt, rawElapsedMs - simSpanMs)
+    }
+    let simNow = lastFrameAt
+    let remainingMs = simSpanMs
+    if (remainingMs <= 0) {
+      stepDrive(0.001, now)
+      if (racing && finishingStage === 'none' && drive[0].total >= raceDistance) {
+        finishRace(now)
+        stepRaceParticles(0, now)
+      }
+    } else {
+      while (remainingMs > 0) {
+        const stepMs = Math.min(25, remainingMs)
+        simNow += stepMs
+        remainingMs -= stepMs
+        stepDrive(stepMs / 1000, simNow)
+        if (!racing || finishingStage !== 'none') break
+        if (drive[0].total >= raceDistance) {
+          finishRace(simNow)
+          stepRaceParticles(0, simNow)
+          break
+        }
+      }
+    }
+    if (raceDiagnostics) raceDiagnostics.record('step', now, { rawElapsedMs, simSpanMs, cutMs: rawElapsedMs - simSpanMs, processedMs: simSpanMs - remainingMs, hudSec: hudState.elapsedSec, hidden: document.hidden })
     lastFrameAt = now
-    stepDrive(dt)
-    neonLayer?.update(now)
-    neonLayer?.writeTrails(now)
-    stepRaceParticles(dt, now)
-    if (drive[0].total < raceDistance) return
-    finishRace(now)
-    stepRaceParticles(0, now)
+    if (racing && finishingStage === 'none') {
+      neonLayer?.update(now)
+      neonLayer?.writeTrails(now)
+      stepRaceParticles(Math.min(0.05, simSpanMs / 1000), now)
+    }
+  }
+
+  function shiftOfflineDeadlines(fromAt: number, span: number) {
+    if (span <= 0) return
+    lastFrameAt += span
+    raceStartAt += span
+    lapStartAt += span
+    if (playerDraftFlashUntil > fromAt) playerDraftFlashUntil += span
+    if (calloutUntil > fromAt) calloutUntil += span
+    shiftRaceContactDeadlines(drive, contactCooldowns, fromAt, fromAt + span)
+    for (const d of drive) {
+      if (d.boostUntil > fromAt) d.boostUntil += span
+      if (d.wobbleUntil > fromAt) d.wobbleUntil += span
+      if (d.kiteUntil > fromAt) d.kiteUntil += span
+      if (d.draftBoostUntil > fromAt) d.draftBoostUntil += span
+    }
+    for (const slot of allLanternSlots) if (slot.respawnAt > fromAt) slot.respawnAt += span
+    shiftRaceItemDeadlines(drive, peelPool, fromAt, span)
   }
 
   function setRacePaused(paused: boolean) {
+    if (raceDiagnostics) raceDiagnostics.record('pause', performance.now(), { requested: paused, racing, hidden: document.hidden })
     if (!racing) return
     if (paused) {
       if (!pausedAt) {
@@ -3687,6 +4060,10 @@ export function createCityRace(host: CityRaceHost) {
     clock.kiteUntil = drive[0].kiteUntil
     clock.draftBoostUntil = drive[0].draftBoostUntil
     shiftRaceClock(clock, pausedAt, now)
+    if (!onlineRound) {
+      shiftRaceContactDeadlines(drive, contactCooldowns, pausedAt, now)
+      shiftRaceItemDeadlines(drive, peelPool, pausedAt, span)
+    }
     pausedAt = 0
     lastFrameAt = clock.lastFrameAt
     raceStartAt = clock.raceStartAt
@@ -3707,17 +4084,54 @@ export function createCityRace(host: CityRaceHost) {
     for (const slot of allLanternSlots) if (slot.respawnAt > 0) slot.respawnAt += span
   }
 
+  function ensureWheelEffects() {
+    if (!neonTrack || reducedMotion || racerBlur.length) return
+    const blurMaterial = paint('race wheel blur', '#aabbca')
+    blurMaterial.alpha = 0.14
+    const rimMaterial = paint('race boost rim', '#7ff4ff', 0.25)
+    for (const wheels of racerWheels) {
+      const blurDiscs: Mesh[] = []
+      const boostRims: Mesh[] = []
+      for (let wheel = 0; wheel < 2; wheel++) {
+        const axle = wheels[wheel].parent
+        const side = 2 * wheel - 1
+        const disc = CreateCylinder('wheel blur disc', { diameter: 0.54, height: 0.004, tessellation: 20 }, scene)
+        disc.parent = axle
+        disc.position.x = side * 0.045
+        disc.rotation.z = Math.PI / 2
+        disc.material = blurMaterial
+        disc.isPickable = false
+        disc.setEnabled(false)
+        blurDiscs.push(disc)
+        const rim = CreateTorus('wheel boost glow', { diameter: 0.61, thickness: 0.012, tessellation: 24 }, scene)
+        rim.parent = axle
+        rim.position.x = side * 0.054
+        rim.rotation.z = Math.PI / 2
+        rim.material = rimMaterial
+        rim.isPickable = false
+        rim.setEnabled(false)
+        boostRims.push(rim)
+      }
+      racerBlur.push(blurDiscs)
+      racerBoostRims.push(boostRims)
+    }
+  }
+
   function startRace(opts?: RaceStartOptions): Promise<RaceResult> {
     if (racePromise) return racePromise
     resetGrid(opts)
+    ensureWheelEffects()
     pausedAt = 0
     const now = performance.now()
     raceStartAt = now
     lastFrameAt = now
     onlineRound = opts?.online
     if (onlineRound) {
-      onlineItemUseCount = 0
+      hudState.xuCount = 0
+      onlineItemUseCount = undefined
       const snapshot = onlineRound.snapshot
+      onlineDriftReleaseTick = snapshot.cars.find(car => car.id === onlineRound!.seat)?.driftReleaseTick ?? 0
+      onlineCoinTotal = snapshot.cars.find(car => car.id === onlineRound!.seat)?.coinsCollected ?? 0
       renderOrder = raceRenderOrder(snapshot, onlineRound.seat)
       for (const slot of racerSlots) {
         previousRaceLooks.push(slot.look)
@@ -3736,7 +4150,10 @@ export function createCityRace(host: CityRaceHost) {
       flyoverUntil = 0
       countdownUntil = 0
       hudState.countdown = 0
-      for (const coin of coinMeshes) coin.setEnabled(false)
+      for (const coin of coinMeshes) coin.setEnabled(true)
+      resetOnlinePoseCache()
+      ensureGridFlags()
+      gridFlagsRoot?.setEnabled(true)
       setStartLights(2)
       racing = true
       poseOnlineRound(onlineRound, now, 1)

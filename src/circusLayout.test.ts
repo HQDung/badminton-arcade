@@ -11,7 +11,7 @@ const points = (pieces: readonly { shape: { positions: ArrayLike<number> } }[]) 
 const cuts = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
 
 it('stands beside the race track, behind the lake, on the lot the concert left, and no other number moved', () => {
-  expect(freeLots.map(({ free }) => free)).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 12, 13])
+  expect(freeLots.map(({ free }) => free)).toEqual([1, 2, 4, 5, 7, 8, 9, 12, 13])
   expect(circusLot).toEqual({ x0: -102.6, x1: -74.6, z0: 55.2, z1: 71.4 })
   expect(circusLot.z0).toBeGreaterThan(lakeLot.z1); expect(circusTent.x).toBeCloseTo(-88.6)
   expect(lakeLot.x1).toBeCloseTo(-74.6); expect(lakeLot.x0).toBeCloseTo(-88.1)

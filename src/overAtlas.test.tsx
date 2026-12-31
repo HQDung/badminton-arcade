@@ -10,7 +10,7 @@ import { MenuSheet } from './MenuSheet'
 import { OverAtlas, type HouseSpots } from './OverAtlas'
 import { overPlaces } from './overMap'
 import { overScenery } from './overScenery'
-import { otherX } from './otherSide'
+import { areas, otherX } from './otherSide'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root
@@ -27,7 +27,17 @@ it('shows each zombie by its head, on a plain ground', async () => {
   await act(async () => root.render(<OverAtlas player={{ x: otherX, z: -20 }} spots={fight} onGo={vi.fn()} text={copyFor.vi} />))
   expect(host.querySelectorAll('.over-atlas-foe .over-atlas-head')).toHaveLength(2)
   // Walls, ways and water; the benches, beds, lamps and furniture would only hide who is about.
-  expect(overScenery[1].match(/<(rect|circle|path|polyline|ellipse)\b/g)!.length).toBeLessThan(120)
+  expect(overScenery(1).match(/<(rect|circle|path|polyline|ellipse)\b/g)!.length).toBeLessThan(120)
+})
+
+it('draws on the ground only the ways a level comes by, and marks only the places it holds', async () => {
+  for (const map of [1, 2, 3, 9] as const) {
+    expect(overScenery(map, []).length, `${map}`).toBeLessThan(overScenery(map, [0]).length)
+    expect(overScenery(map, [0]).length, `${map}`).toBeLessThan(overScenery(map, [0, 1, 2]).length)
+    expect(overScenery(map)).toBe(overScenery(map, [0, 1, 2]))
+  }
+  await show({ ...quiet, ways: [0], places: [0] })
+  expect([...host.querySelectorAll('.city-atlas-place')].map((place) => place.getAttribute('data-place'))).toEqual(['gate', areas[0].id])
 })
 
 it('shows every place and where one is, names only the one picked, and walks there', async () => {

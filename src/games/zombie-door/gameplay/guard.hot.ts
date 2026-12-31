@@ -1,22 +1,22 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
-import { areas, bedSide, inWater, layouts, restful, otherSolids, ways } from '../../../otherSide'
-import { armorOf, brothSlows, downFor, foeKinds, fullPower, heldLight, lampHold, news, passes, reachNow, spawnGap, wayNow, restBetween, restOf, ring, swingHits, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Post, type Shot } from './guard'
-import { act, linger } from './skills.hot'
+import { areas, bedSide, nestSpots, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
+import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
+import { culmSlows } from './culms.ts'
+import { overCulm, stepCulms } from './culms.hot.ts'
+import { climb } from './holes.ts'
+import { climbsDown, perchLeg } from './jungle.ts'
+import { act, linger } from './skills.hot.ts'
 
 const sight = 1.25
 const biteFrom = 0.95
-// A lamp is seen from farther off, and lit again by standing close.
+// A place to hold is seen from farther off.
 const lampSight = 3.6
-const lampReach = 1.7
-const lampClear = 3
-const relightFor = 1.2
 const biteLands = 0.5
 const biteEvery = 1.5
 const elbow = 0.7
 const foeWide = 0.28
 const racketFar = 1.6
-const dropLight = 25
 // It lies a moment to be seen, then comes to the player by itself, faster and faster.
 const dropLies = 0.5
 const dropGains = 30
@@ -78,7 +78,7 @@ export function dropAt(g: Guard, x: number, z: number) {
     drop.t = 0
     return
   }
-  g.light += dropLight
+  g.light += dropOf(g.level)
 }
 
 function ache(g: Guard, foe: Foe, amount: number) {
@@ -94,6 +94,7 @@ function ache(g: Guard, foe: Foe, amount: number) {
 
 // Hurting one of a stuck bunch hurts the whole bunch, once.
 export function hurt(g: Guard, foe: Foe, amount: number, by?: FighterId) {
+  if (foe.safe) return
   if (foe.armor > 0 && (foe.kind === 'xo' || by === 'duaHau')) {
     // Fire burns a bucket off; anything else only dents it.
     foe.armor = by === 'ot' ? 0 : Math.max(0, foe.armor - amount)
@@ -109,6 +110,7 @@ export function hurt(g: Guard, foe: Foe, amount: number, by?: FighterId) {
 }
 
 export function shove(foe: Foe, fromX: number, fromZ: number, far: number) {
+  if (foe.safe) return
   const x = foe.x - fromX, z = foe.z - fromZ, d = Math.sqrt(x * x + z * z) || 1
   foe.pushX += x / d * far * metre
   foe.pushZ += z / d * far * metre
@@ -120,48 +122,61 @@ function standingNest(g: Guard) {
 }
 
 function send(g: Guard, dt: number) {
-  const wave = g.level.waves[g.wave]
-  // With every nest broken nobody else is to come.
-  if (g.nests.length && g.sent < wave.size && !standingNest(g)) g.sent = wave.size
-  if (g.sent >= wave.size) return
+  const nth = g.sent
+  if (nth >= g.kinds.length) return
+  // With every nest broken nobody else comes until they rise again.
+  if (g.nests.length && nth < g.ends[g.turn] && !standingNest(g)) {
+    g.sent = g.ends[g.turn]
+    if (g.sent < g.gaps.length) g.wait = g.gaps[g.sent]
+    return
+  }
   g.wait -= dt
   if (g.wait > 0) return
-  let nth = g.sent
-  for (let i = 0; i < g.wave; i++) nth += g.level.waves[i].size
+  if (nth >= g.ends[g.turn]) breathe(g)
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i]
     if (foe.on) continue
     foe.on = true
-    // From the end of the wave backwards: the chief, the big, the strong, the buckets, the hats, the runners.
-    const chief = wave.size - (wave.boss ?? 0), bigs = chief - (wave.big ?? 0), last = bigs - wave.tough, buckets = last - (wave.bucket ?? 0), hats = buckets - (wave.hat ?? 0)
-    let way = g.order[nth]
-    if (g.nests.length && !(g.nests[way] > 0)) {
+    let way = wayNow(g, g.order[nth])
+    if (g.nests.length && !(g.nests[nestNow(g, way)] > 0)) {
       // A broken nest sends nobody: they rise from one that still stands, or not at all.
       let other = -1
-      for (let k = 0; k < g.level.ways.length; k++) if (g.nests[g.level.ways[(k + nth) % g.level.ways.length]] > 0) { other = g.level.ways[(k + nth) % g.level.ways.length]; break }
+      if (g.level.free) {
+        for (let k = 1; k < g.nests.length; k++) if (g.nests[nestNow(g, (way + k) % ways.length)] > 0) { other = (way + k) % ways.length; break }
+      } else for (let k = 0; k < g.level.ways.length; k++) if (g.nests[g.level.ways[(k + nth) % g.level.ways.length]] > 0) { other = g.level.ways[(k + nth) % g.level.ways.length]; break }
       if (other < 0) {
-        g.sent = wave.size
+        foe.on = false
         return
       }
       way = other
     }
-    foe.kind = g.sent >= chief ? 'trum' : g.sent >= bigs ? 'to' : g.sent >= last ? 'toc' : g.sent >= buckets ? 'xo' : g.sent >= hats ? 'non' : g.sent >= hats - (wave.fast ?? 0) ? 'nhanh' : 'thuong'
+    foe.kind = g.kinds[nth]
     foe.armor = armorOf[foe.kind]
-    foe.hp = foeKinds[foe.kind].hp
+    foe.hp = foeKinds[foe.kind].hp * thickOf(g.level)
     foe.way = way
     foe.side = g.sides[nth]
     foe.leg = 1
-    const from = g.nests.length ? layouts[5].nests[way] : ways[way][0]
-    foe.x = from.x + foe.side + (g.nests.length ? g.wave % 2 ? 4 : -4 : 0)
+    const from = g.nests.length ? nestSpots[nestNow(g, way)] : ways[way][0]
+    foe.x = from.x + foe.side + (g.nests.length ? g.turn % 2 ? 4 : -4 : 0)
     foe.z = from.z
     foe.yaw = Math.PI
     foe.bite = foe.still = foe.linked = foe.pushX = foe.pushZ = foe.stuck = 0
     foe.hurt = 9
     Object.assign(foe, calmed)
+    if (g.level.holes) foe.rise = climb
+    if (climbsDown(g, nth)) {
+      // Down the great tree, half way along already.
+      foe.leg = perchLeg(way) + 1
+      foe.x = ways[way][foe.leg - 1].x
+      foe.z = ways[way][foe.leg - 1].z
+      foe.rise = climb
+      foe.down = true
+    }
     foe.far = togo[foe.way][foe.leg - 1]
     foe.best = Infinity
+    if (nth === g.rushAt[g.turn]) g.news |= news.rush
     g.sent++
-    g.wait += spawnGap(g)
+    if (g.sent < g.gaps.length) g.wait += g.gaps[g.sent]
     return
   }
   g.wait = 0
@@ -172,7 +187,7 @@ function aim(g: Guard, post: Post, within: number) {
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(post.x, post.z, foe.x, foe.z)
-    if (!foe.on || foe.hp <= 0 || d > within || !seenAt(g, foe.x, foe.z)) continue
+    if (!foe.on || foe.safe || foe.hp <= 0 || d > within || !seenAt(g, foe.x, foe.z)) continue
     // A spot of firefly light draws every throw.
     const worth = foe.glow > 0 ? d - 100 : d
     if (worth > best) continue
@@ -233,7 +248,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id === 'sen') {
       post.wait -= dt
       if (post.wait > 0) continue
-      post.wait += restOf(post.id, g.level)
+      post.wait += restNow(g, post.id, post.by)
       post.act = 0
       for (let n = 0; n < post.hearts; n++) dropAt(g, post.x + (n - (post.hearts - 1) / 2) * 0.7, post.z + 0.6)
       continue
@@ -243,7 +258,7 @@ function stepPosts(g: Guard, dt: number) {
     if (post.id.includes(':')) {
       if (post.wait > 0) continue
       if (act(g, post)) {
-        if (post.wait <= 0) post.wait = restOf(post.id, g.level)
+        if (post.wait <= 0) post.wait = restNow(g, post.id, post.by)
         post.act = 0
         post.yaw = Math.atan2(post.x - post.aimX, post.z - post.aimZ)
       }
@@ -254,7 +269,7 @@ function stepPosts(g: Guard, dt: number) {
     const foe = g.foes[found]
     post.yaw += turnTo(post.yaw, Math.atan2(post.x - foe.x, post.z - foe.z)) * (1 - Math.exp(-dt * 7))
     if (post.wait > 0) continue
-    post.wait = restOf(post.id, g.level)
+    post.wait = restNow(g, post.id, post.by)
     post.act = 0
     post.aimX = foe.x
     post.aimZ = foe.z
@@ -270,7 +285,7 @@ function nearest(g: Guard, shot: Shot, within: number) {
   let found = -1, best = within
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], d = away(shot.x, shot.z, foe.x, foe.z)
-    if (!foe.on || foe.hp <= 0 || shot.met & 1 << i || d > best || away(shot.x0, shot.z0, foe.x, foe.z) > reach) continue
+    if (!foe.on || foe.safe || foe.hp <= 0 || shot.met & 1 << i || d > best || away(shot.x0, shot.z0, foe.x, foe.z) > reach) continue
     best = d
     found = i
   }
@@ -335,7 +350,7 @@ function burn(g: Guard, dt: number) {
     if (fire.left <= 0) fire.on = false
     for (let k = 0; k < g.foes.length; k++) {
       const foe = g.foes[k]
-      if (!foe.on || away(fire.x, fire.z, foe.x, foe.z) > fire.wide) continue
+      if (!foe.on || foe.safe || away(fire.x, fire.z, foe.x, foe.z) > fire.wide) continue
       // Fire takes a bucket off.
       if (foe.kind === 'xo') foe.armor = 0
       if (foe.linked > 0) bunch = Math.max(bunch, heat)
@@ -346,54 +361,107 @@ function burn(g: Guard, dt: number) {
   if (bunch) for (let k = 0; k < g.foes.length; k++) if (g.foes[k].on && g.foes[k].linked > 0) g.foes[k].hp -= bunch
 }
 
-function swat(g: Guard) {
-  const { me } = g
+function swat(g: Guard, me: Me) {
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z
-    if (!foe.on || foe.hp <= 0 || x * x + z * z >= racketFar * racketFar || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0 || walled(me.x, me.z, foe.x, foe.z, 0)) continue
+    if (!foe.on || foe.safe || foe.hp <= 0 || x * x + z * z >= racketFar * racketFar || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0 || walled(me.x, me.z, foe.x, foe.z, 0)) continue
     hurt(g, foe, 1)
     shove(foe, me.x, me.z, 1.1)
   }
 }
 
-/** The racket on a nest: enough blows and it is gone for the rest of the wave. */
-function breakNests(g: Guard) {
-  const { me } = g
+/** One blow of the beam: everybody along it, as far as it goes and no wall is in between. */
+function blast(g: Guard, me: Me) {
+  const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw)
+  for (let i = 0; i < g.foes.length; i++) {
+    const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z, along = x * ax + z * az
+    if (!foe.on || foe.safe || foe.hp <= 0 || along <= 0 || along > beam.far || Math.abs(x * az - z * ax) > beam.wide || walled(me.x, me.z, foe.x, foe.z, 0)) continue
+    hurt(g, foe, beam.blow)
+    shove(foe, me.x, me.z, 0.5)
+  }
+  for (let i = 0; i < g.nests.length; i++) {
+    const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z, along = x * ax + z * az
+    if (g.nests[i] <= 0 || along <= 0 || along > beam.far || Math.abs(x * az - z * ax) > beam.wide + 0.8) continue
+    g.nests[i] = Math.max(0, g.nests[i] - beam.blow)
+    g.news |= news.hit
+  }
+}
+
+/** The racket on a nest: enough blows and it is gone until the next rush is over. */
+function breakNests(g: Guard, me: Me) {
   for (let i = 0; i < g.nests.length; i++) {
     if (g.nests[i] <= 0) continue
-    const x = layouts[5].nests[i].x + (g.wave % 2 ? 4 : -4) - me.x, z = layouts[5].nests[i].z - me.z
+    const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z
     if (x * x + z * z >= racketFar * racketFar * 2 || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0) continue
     g.nests[i]--
     g.news |= news.hit
   }
 }
 
+/** Whom a zombie is after counts guardians from 0 and places from here, far beyond as many guardians as light can ever pay for. */
+const placePrey = 1 << 20
+
 function biteLamp(g: Guard, area: number) {
   const place = g.areas[area]
   place.hurt = 0
-  place.warm = 0
-  g.news |= --place.hold > 0 ? news.bite : news.taken
+  if (--place.hold > 0) g.news |= news.bite
+  else fall(g, area)
 }
 
-/** Lamps that went out are lit again by whoever stands by them for a moment, with nobody about. */
-function stepAreas(g: Guard, dt: number) {
-  const { me } = g
-  for (let i = 0; i < g.areas.length; i++) {
-    const place = g.areas[i], { lamp } = areas[i]
-    place.hurt += dt
-    if (place.hold > 0) continue
-    let clear = !me.down && away(me.x, me.z, lamp.x, lamp.z) < lampReach
-    for (let k = 0; clear && k < g.foes.length; k++) if (g.foes[k].on && away(g.foes[k].x, g.foes[k].z, lamp.x, lamp.z) < lampClear) clear = false
-    place.warm = clear ? place.warm + dt : 0
-    if (place.warm < relightFor) continue
-    place.warm = 0
-    place.hold = lampHold
-    g.news |= news.relit
+/** A place is gone for good. The friends of its lane come home with all their light, and the zombies nearest to it stay there. */
+function fall(g: Guard, area: number) {
+  const { lamp } = areas[area]
+  g.areas[area].hold = 0
+  g.struck = 0
+  g.news |= news.taken
+  for (let i = 0; i < g.posts.length; i++) {
+    const post = g.posts[i]
+    if (!post.on || areaAt(post.hx, post.hz) !== area) continue
+    post.on = false
+    g.light += post.paid
+  }
+  for (let n = 0; n < mostCamped; n++) {
+    let near = -1, best = 6
+    for (let i = 0; i < g.foes.length; i++) {
+      const foe = g.foes[i], d = away(foe.x, foe.z, lamp.x, lamp.z)
+      if (!foe.on || foe.hp <= 0 || foe.camp >= 0 || foe.kind === 'trum' || d >= best) continue
+      best = d
+      near = i
+    }
+    if (near < 0) return
+    const foe = g.foes[near], a = n * 2.1 + 0.6
+    Object.assign(foe, calmed)
+    foe.still = foe.linked = foe.bite = foe.pushX = foe.pushZ = 0
+    foe.camp = area
+    foe.safe = true
+    foe.campX = lamp.x + Math.sin(a) * 1.25
+    foe.campZ = lamp.z + Math.cos(a) * 1.25
   }
 }
 
-function biteMe(g: Guard, foe: Foe) {
-  const { me } = g
+function stepAreas(g: Guard, dt: number) {
+  for (let i = 0; i < g.areas.length; i++) g.areas[i].hurt += dt
+}
+
+/** What happens to one person: where several play, the others do not hear of it. */
+function toldTo(g: Guard, me: Me, what: number) {
+  if (g.people.length > 1) me.news |= what
+  else g.news |= what
+}
+
+/** The nearest whose phone answers, or whoever is here now if nobody's does. */
+function nearestPerson(g: Guard, x: number, z: number): Me {
+  let found = g.me, best = Infinity
+  for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i], d = away(x, z, me.x, me.z)
+    if (!me.here || me.gone || d >= best) continue
+    best = d
+    found = me
+  }
+  return found
+}
+
+function biteMe(g: Guard, me: Me, foe: Foe) {
   if (me.safe > 0) return
   if (me.shield > 0) {
     me.shield--
@@ -406,15 +474,16 @@ function biteMe(g: Guard, foe: Foe) {
   me.power--
   me.mend = 0
   me.safe = 1
-  g.news |= news.bite
+  toldTo(g, me, news.bite)
   if (me.power > 0) return
   me.down = downFor
-  g.carrying = null
-  g.news |= news.knocked
+  me.bearing = -1
+  me.carrying = null
+  toldTo(g, me, news.knocked)
 }
 
-function stepMe(g: Guard, dt: number) {
-  const { me } = g, before = me.swing
+function stepMe(g: Guard, me: Me, dt: number) {
+  const before = me.swing
   me.swing += dt
   me.safe = Math.max(0, me.safe - dt)
   me.pushX *= Math.exp(-dt * metre)
@@ -427,12 +496,17 @@ function stepMe(g: Guard, dt: number) {
     me.z = bedSide.z
     me.yaw = me.pushX = me.pushZ = 0
     me.safe = 1
-    g.news |= news.woke
+    toldTo(g, me, news.woke)
     return
   }
-  if (before < swingHits && me.swing >= swingHits) {
-    swat(g)
-    breakNests(g)
+  if (me.beams) {
+    // As long as it lasts it strikes again and again, and whoever walks into it is struck as well.
+    for (let at = beam.from; at < beam.until; at += beam.every) if (before < at && me.swing >= at) {
+      blast(g, me)
+    }
+  } else if (before < swingHits && me.swing >= swingHits) {
+    swat(g, me)
+    breakNests(g, me)
   }
   if (me.power < fullPower && restful(me.x, me.z)) {
     me.mend += dt
@@ -444,6 +518,11 @@ function stepMe(g: Guard, dt: number) {
 
 /** Back on its way after a push or a chase: the last turn of its way in plain sight. */
 function findWay(foe: Foe) {
+  if (foe.goal >= 0) {
+    // Whoever has left its way looks for another one from where it stands.
+    foe.trail = null
+    return
+  }
   const way = ways[foe.way]
   let near = -1, best = Infinity
   for (let i = 0; i < way.length; i++) {
@@ -459,8 +538,24 @@ function findWay(foe: Foe) {
   foe.stuck = 0
 }
 
+/** Whether a place still stands farther on along its way. */
+function placeAhead(g: Guard, foe: Foe) {
+  const past = passes[foe.way]
+  for (let k = 0; k < past.length; k++) if (past[k].leg >= foe.leg && g.areas[past[k].area].hold > 0) return true
+  // Without ways it wanders to the end of its route first.
+  return g.level.free && foe.leg < ways[foe.way].length - 2
+}
+/** One zombie a frame looks for its way to another place. */
+let asked = false
+
 function stepFoe(g: Guard, foe: Foe, dt: number) {
-  const { me } = g, way = ways[foe.way]
+  foe.safe = foe.camp >= 0 || !g.past && lostLand(g, foe.x, foe.z)
+  if (!g.past && foe.camp < 0 && (foe.goal < 0 ? !placeAhead(g, foe) : !foe.trail || g.areas[foe.goal].hold <= 0)) {
+    if (asked) return
+    asked = true
+    setOff(g, foe)
+  }
+  const way = foe.trail ?? ways[foe.way]
   if (foe.held > 0 || foe.lure > 0 || foe.back > 0) {
     foe.lure = Math.max(0, foe.lure - dt)
     foe.back = Math.max(0, foe.back - dt)
@@ -477,15 +572,15 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     }
   }
   // Whom it goes for: the nearest it can see, awake and on their feet.
-  let prey = -2, near = sight, x = 0, z = 0
-  if (!me.down && g.hidden <= 0) {
-    const d = away(foe.x, foe.z, me.x, me.z)
-    if (d < near && !walled(foe.x, foe.z, me.x, me.z, 0.05)) {
-      near = d
-      prey = -1
-      x = me.x
-      z = me.z
-    }
+  let prey = -2, near = sight, x = 0, z = 0, whom = g.me
+  if (g.hidden <= 0) for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i], d = away(foe.x, foe.z, me.x, me.z)
+    if (me.down || !me.here || me.gone || d >= near || walled(foe.x, foe.z, me.x, me.z, 0.05)) continue
+    near = d
+    prey = -1
+    x = me.x
+    z = me.z
+    whom = me
   }
   for (let i = 0; i < g.posts.length; i++) {
     const post = g.posts[i]
@@ -497,36 +592,50 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     x = post.x
     z = post.z
   }
-  if (prey === -2) {
+  if (prey === -2 && !g.past) {
     near = lampSight
-    const past = passes[foe.way]
-    for (let k = 0; k < past.length; k++) {
-      const { area } = past[k], { lamp } = areas[area]
-      if (g.areas[area].hold <= 0) continue
+    for (let area = 0; foe.camp < 0 && area < areas.length; area++) {
+      const { lamp } = areas[area]
+      if (g.areas[area].hold <= 0 || !placeOpen(g, area)) continue
       const d = away(foe.x, foe.z, lamp.x, lamp.z)
       // Up to its foot: the lamp itself is in nobody's way.
       if (d >= near || d > 0.5 && walled(foe.x, foe.z, lamp.x + (foe.x - lamp.x) / d * 0.5, lamp.z + (foe.z - lamp.z) / d * 0.5, 0.05)) continue
       near = d
-      prey = 100 + area
+      prey = placePrey + area
       x = lamp.x
       z = lamp.z
     }
   }
-  if (prey === -2) {
+  if (foe.camp >= 0) {
+    // It stays where the place was, looking out for whoever comes near.
+    if (prey === -2) {
+      x = foe.campX
+      z = foe.campZ
+      near = away(foe.x, foe.z, x, z)
+      if (near < 0.4) {
+        const { lamp } = areas[foe.camp]
+        foe.bite = foe.stuck = 0
+        foe.yaw += turnTo(foe.yaw, Math.atan2(lamp.x - foe.x, lamp.z - foe.z)) * (1 - Math.exp(-dt * 3))
+        return
+      }
+    }
+  } else if (prey === -2) {
     // Its place beside the way, but in the middle of doors and of the arch.
-    const last = foe.leg >= way.length - 1, turn = way[foe.leg]
+    // The last place may fall while it looks for another way, longer than its own.
+    const last = foe.leg >= way.length - 1, turn = way[last ? way.length - 1 : foe.leg]
     x = turn.x + (foe.leg < 3 ? foe.side : 0)
     z = turn.z
     near = away(foe.x, foe.z, x, z)
-    if (near < 0.6 && !last) {
+    // Round a corner it goes all the way to the turn, or it would rub along the wall for good.
+    if (near < 0.6 && !last && (near < 0.12 || !walled(foe.x, foe.z, way[foe.leg + 1].x, way[foe.leg + 1].z, foeWide - 0.02))) {
       foe.leg++
+      foe.best = Infinity
       return
     }
     if (last && near < 0.6) {
-      foe.on = false
-      g.lamps--
-      g.struck = 0
-      g.news |= news.lamp
+      // In the lesson it only walks off; in the game there is always a place left to go for.
+      if (g.past) foe.on = false
+      else foe.trail = null
       return
     }
   }
@@ -538,8 +647,8 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     foe.stuck = 0
     if (was < biteLands && foe.bite >= biteLands) {
       if (foe.miss > 0) foe.miss--
-      else if (prey === -1) biteMe(g, foe)
-      else if (prey >= 100) biteLamp(g, prey - 100)
+      else if (prey === -1) biteMe(g, whom, foe)
+      else if (prey >= placePrey) biteLamp(g, prey - placePrey)
       else {
         const post = g.posts[prey]
         if (post.safe <= 0) {
@@ -553,15 +662,15 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     return
   }
   foe.bite = 0
-  const step = Math.min(near, foeKinds[foe.kind].speed * (foe.slow > 0 ? 0.5 : 1) * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : 1) * dt) / (near || 1)
+  const step = Math.min(near, foeKinds[foe.kind].speed * (foe.slow > 0 ? 0.5 : 1) * (wades(g, foe.x, foe.z) ? brothSlows : inWater(foe.x, foe.z) ? 0.6 : overCulm(g, foe.x, foe.z) ? culmSlows : 1) * dt) / (near || 1)
   foe.x += dx * step
   foe.z += dz * step
   foe.stuck += dt
-  if (prey > -2) {
-    if (foe.stuck > 4) findWay(foe)
+  if (prey > -2 || foe.camp >= 0) {
+    if (foe.camp < 0 && foe.stuck > 4) findWay(foe)
     return
   }
-  foe.far = near + togo[foe.way][foe.leg]
+  foe.far = near + (foe.trail ? (foe.trail.length - 1 - foe.leg) * 10 : togo[foe.way][Math.min(foe.leg, togo[foe.way].length - 1)])
   if (foe.far < foe.best - 0.15) {
     foe.best = foe.far
     foe.stuck = 0
@@ -569,8 +678,9 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
 }
 
 function stepFoes(g: Guard, dt: number) {
-  const wear = Math.exp(-dt * metre), slide = (1 - wear) / metre
+  const wear = Math.exp(-dt * metre), slide = (1 - wear) / metre / thickOf(g.level)
   g.broth.left = Math.max(0, g.broth.left - dt)
+  asked = false
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i]
     if (!foe.on) continue
@@ -582,6 +692,11 @@ function stepFoes(g: Guard, dt: number) {
     }
     foe.hurt += dt
     if (foe.linked > 0) foe.linked = Math.max(0, foe.linked - dt)
+    // Halfway out of the ground it neither walks nor bites.
+    if (foe.rise > 0) {
+      foe.rise = Math.max(0, foe.rise - dt)
+      continue
+    }
     if (foe.still > 0) {
       foe.still = Math.max(0, foe.still - dt)
       foe.bite = 0
@@ -607,7 +722,7 @@ function stepFoes(g: Guard, dt: number) {
   }
 }
 
-/** Light comes to the player from wherever it fell; whatever is still on its way when a wave ends counts at once. */
+/** Light comes to the player from wherever it fell; whatever is still on its way when the round ends counts at once. */
 function gather(g: Guard, dt: number, all: boolean) {
   for (let i = 0; i < g.drops.length; i++) {
     const drop = g.drops[i]
@@ -615,7 +730,7 @@ function gather(g: Guard, dt: number, all: boolean) {
     drop.t += dt
     if (!all) {
       if (drop.t < dropLies) continue
-      const x = g.me.x - drop.x, z = g.me.z - drop.z, d = Math.sqrt(x * x + z * z), step = (2 + (drop.t - dropLies) * dropGains) * dt
+      const to = nearestPerson(g, drop.x, drop.z), x = to.x - drop.x, z = to.z - drop.z, d = Math.sqrt(x * x + z * z), step = (2 + (drop.t - dropLies) * dropGains) * dt
       if (d - step > takeDrop) {
         drop.x += x / d * step
         drop.z += z / d * step
@@ -623,7 +738,7 @@ function gather(g: Guard, dt: number, all: boolean) {
       }
     }
     drop.on = false
-    g.light += dropLight
+    g.light += dropOf(g.level)
     g.news |= news.drop
   }
 }
@@ -634,15 +749,18 @@ export const dozes = (g: Guard, post: Post) => post.asleep || post.area >= 0 && 
 export function stepGuard(g: Guard, dt: number): void {
   // A page that was away comes back where it was, not a minute later.
   if (dt > 0.1) dt = 0.1
-  stepMe(g, dt)
+  for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i]
+    if (me.gone) continue
+    stepMe(g, me, dt)
+    if (me.bearing < 0) continue
+    g.lanterns[me.bearing].x = me.x
+    g.lanterns[me.bearing].z = me.z
+  }
   if (g.level.map === 9 && g.phase === 'wave') g.blown += Math.min(dt, 0.1)
   g.struck += dt
+  g.sinceWashed += dt
   if (g.phase !== 'wave') {
-    // Whoever is lying down is waited for.
-    if (g.phase === 'calm' && g.rest > 0) {
-      g.rest = Math.max(0.001, g.rest - dt)
-      if (g.rest <= 0.001) ring(g)
-    }
     for (let i = 0; i < g.posts.length; i++) if (g.posts[i].on) g.posts[i].act += dt
     return
   }
@@ -651,22 +769,37 @@ export function stepGuard(g: Guard, dt: number): void {
   linger(g, dt)
   stepShots(g, dt)
   burn(g, dt)
+  stepCulms(g, dt, hurt)
   stepFoes(g, dt)
   stepAreas(g, dt)
   gather(g, dt, false)
-  if (g.lamps <= 0) {
-    g.lamps = 0
+  if (!placesLeft(g)) {
+    // Nothing holds them back any more: whoever is nearest to the gate goes first.
     g.phase = 'lost'
-    g.carrying = null
+    g.news |= news.lost
+    for (let i = 0; i < g.people.length; i++) g.people[i].carrying = null
+    g.through = -1
+    let best = Infinity
+    for (let i = 0; i < g.foes.length; i++) {
+      const foe = g.foes[i], d = away(foe.x, foe.z, otherGate.x, otherGate.z)
+      if (!foe.on || foe.hp <= 0 || d >= best) continue
+      best = d
+      g.through = i
+    }
     return
   }
-  if (g.sent < g.level.waves[g.wave].size) return
-  for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on) return
+  if (g.sent < g.kinds.length) return
+  // Those who hold a fallen place leave with the round.
+  for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].camp < 0) return
   gather(g, 0, true)
-  for (let i = 0; i < g.areas.length; i++) if (g.areas[i].hold > 0) g.light += heldLight
+  payHeld(g)
+  let held = 0, whole = 0
+  for (let i = 0; i < g.areas.length; i++) if (placeOpen(g, i)) {
+    held += g.areas[i].hold
+    whole += g.tough
+  }
+  g.score = held > whole * 2 / 3 ? 3 : held > whole / 3 ? 2 : 1
   tidy(g)
-  g.wave++
-  g.phase = g.wave < g.level.waves.length ? 'calm' : 'won'
-  g.rest = g.phase === 'calm' ? restBetween : 0
-  g.news |= news.waveDone
+  g.phase = 'won'
+  g.news |= news.won
 }

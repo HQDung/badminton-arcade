@@ -20,6 +20,21 @@ function localHands(goku: ReturnType<typeof createGokuPlayer>) {
   return { left, right }
 }
 
+function localMinZ(goku: ReturnType<typeof createGokuPlayer>, mesh: ReturnType<typeof createGokuPlayer>["effect"]["orb"]) {
+  goku.root.computeWorldMatrix(true)
+  mesh.computeWorldMatrix(true)
+  const inverse = new Matrix()
+  goku.root.getWorldMatrix().invertToRef(inverse)
+  const toLocal = mesh.getWorldMatrix().multiply(inverse)
+  const box = mesh.getBoundingInfo().boundingBox
+  let minZ = Infinity
+  for (const corner of box.vectors) {
+    const z = Vector3.TransformCoordinates(corner, toLocal).z
+    if (z < minZ) minZ = z
+  }
+  return minZ
+}
+
 function makeScene() {
   const engine = new NullEngine()
   const scene = new Scene(engine)
@@ -101,37 +116,54 @@ it('runs the Kamehameha clip on the fallback rig with its beam only while chargi
     step(1900) // 0.9 s: charging the orb, no beam yet
     expect(goku.effect.root.isEnabled()).toBe(true)
     expect(goku.effect.orb.isEnabled()).toBe(true)
-    expect(goku.effect.beam.isEnabled()).toBe(false)
-    expect(goku.effect.orbMaterial.alpha).toBeGreaterThan(0)
+    expect(goku.effect.beam.shaftCore.isEnabled()).toBe(false)
+    expect(goku.effect.orbMaterial.opacityFresnelParameters?.rightColor.r).toBeGreaterThan(0)
     const chargeHands = localHands(goku)
     expect(chargeHands.right.y - chargeHands.left.y).toBeGreaterThan(0.08)
     expect(goku.effect.root.position.x).toBeCloseTo((chargeHands.left.x + chargeHands.right.x) / 2, 4)
     expect(goku.effect.root.position.y).toBeCloseTo((chargeHands.left.y + chargeHands.right.y) / 2, 4)
     expect(goku.effect.root.position.z).toBeCloseTo((chargeHands.left.z + chargeHands.right.z) / 2, 4)
-    step(2500) // 1.5 s: thrust and beam
-    expect(goku.effect.beamHalo.isEnabled()).toBe(true)
-    expect(goku.effect.beamGlow.isEnabled()).toBe(true)
-    expect(goku.effect.beam.isEnabled()).toBe(true)
-    expect(goku.effect.beamCore.isEnabled()).toBe(true)
-    expect(goku.effect.beamMid.isEnabled()).toBe(true)
-    expect(goku.effect.streakA.isEnabled()).toBe(true)
-    expect(goku.effect.streakB.isEnabled()).toBe(true)
-    expect(goku.effect.streakC.isEnabled()).toBe(true)
-    expect(goku.effect.flareOuter.isEnabled()).toBe(true)
-    expect(goku.effect.flareMid.isEnabled()).toBe(true)
-    expect(goku.effect.flareCore.isEnabled()).toBe(true)
-    expect(goku.effect.beamHaloMaterial.alpha).toBeGreaterThan(0)
-    expect(goku.effect.beamGlowMaterial.alpha).toBeGreaterThan(0)
-    expect(goku.effect.beamMaterial.alpha).toBeGreaterThan(0)
-    expect(goku.effect.beamCoreMaterial.alpha).toBeGreaterThan(0.9)
-    expect(goku.effect.flareMaterial.alpha).toBeGreaterThan(0)
+    step(2500) // 1.5 s: thrust and beam ignition
+    expect(goku.effect.beam.headCore.isEnabled()).toBe(true)
+    expect(goku.effect.beam.shaftCore.isEnabled()).toBe(true)
+    expect(goku.effect.beam.shaftSheathInner.isEnabled()).toBe(true)
+    expect(goku.effect.beam.shaftAuraOuter.isEnabled()).toBe(true)
+    expect(goku.effect.beam.ribbonsCyan.isEnabled()).toBe(true)
+    expect(goku.effect.beam.flareOuter.isEnabled()).toBe(true)
+    expect(goku.effect.beam.shaftCoreMat.opacityFresnelParameters?.rightColor.r).toBeGreaterThan(0.8)
+    expect(goku.effect.beam.shaftAuraOuterMat.opacityFresnelParameters?.rightColor.r).toBeGreaterThan(0)
+    expect(goku.effect.beam.flareOuterMat.opacityFresnelParameters?.rightColor.r).toBeGreaterThan(0)
     expect(goku.joints.pelvis.position.y).toBeGreaterThan(0.5)
-    step(2800) // 1.8 s: hold the wave with the right hand still above the left
+    const expectBeamClearsHands = (minClearance: number) => {
+      const hands = localHands(goku)
+      const handMidZ = (hands.left.z + hands.right.z) / 2
+      expect(goku.effect.beam.root.position.z).toBeCloseTo(0.42, 4)
+      expect(goku.effect.beam.root.scaling.z).toBeCloseTo(0.56, 4)
+      const minFlare = localMinZ(goku, goku.effect.beam.flareOuter)
+      const minHeadCore = localMinZ(goku, goku.effect.beam.headCore)
+      const minHeadRim = localMinZ(goku, goku.effect.beam.headRim)
+      const minHeadAuraOuter = localMinZ(goku, goku.effect.beam.headAuraOuter)
+      expect(minFlare - handMidZ).toBeGreaterThan(minClearance)
+      expect(minHeadCore - handMidZ).toBeGreaterThan(minClearance)
+      expect(minHeadRim - handMidZ).toBeGreaterThan(minClearance)
+      expect(minHeadAuraOuter - handMidZ).toBeGreaterThan(minClearance)
+    }
+
+    step(2865) // 1.865 s: hold surge peak with right hand still above the left
     const fireHands = localHands(goku)
+    const holdWidth = goku.effect.beam.shaftSheathInner.scaling.x
     expect(fireHands.right.y - fireHands.left.y).toBeGreaterThan(0.08)
     expect(fireHands.left.z).toBeGreaterThan(chargeHands.left.z + 0.05)
     expect(goku.effect.root.position.z).toBeCloseTo((fireHands.left.z + fireHands.right.z) / 2, 4)
-    expect(goku.effect.beam.scaling.z).toBeGreaterThan(1.5)
+    expect(goku.effect.beam.shaftCore.scaling.z * goku.effect.beam.root.scaling.z).toBeCloseTo(10, 2)
+    expectBeamClearsHands(0.09)
+    step(3143) // 2.143 s: peak swept-back flare crown during ease-out
+    expectBeamClearsHands(0.09)
+    step(3331) // 2.331 s: ease-out pinch is visibly narrower than hold surge
+    expect(goku.effect.beam.shaftSheathInner.scaling.x).toBeLessThan(holdWidth * 0.6)
+    expectBeamClearsHands(0.09)
+    step(3472) // 2.472 s: tail dissipation still clears hands
+    expectBeamClearsHands(0.09)
     for (const side of ['L', 'R'] as const) {
       const arm = scene.getTransformNodeByName(`fallback_Arm${side}`)!
       expect(arm.scaling.x).toBe(1)
@@ -141,17 +173,82 @@ it('runs the Kamehameha clip on the fallback rig with its beam only while chargi
     step(4000) // past 2.6 s: hidden again and idle
     expect(goku.kamehamehaStartedAt).toBe(-1)
     expect(goku.effect.root.isEnabled()).toBe(false)
-    expect(goku.effect.beam.isEnabled()).toBe(false)
+    expect(goku.effect.beam.shaftCore.isEnabled()).toBe(false)
 
     setGokuPlayerForm(goku, 'gold')
     expect(startGokuPlayerKamehameha(goku, 5000)).toBe(true)
     step(7000) // full beam while Super Saiyan
     expect(goku.gold).toBe(true)
     expect(goku.shownGold).toBe(true)
-    expect(goku.effect.beam.isEnabled()).toBe(true)
+    expect(goku.effect.beam.shaftCore.isEnabled()).toBe(true)
     cancelGokuPlayerKamehameha(goku)
     expect(gokuPlayerCasting(goku)).toBe(false)
     expect(goku.effect.root.isEnabled()).toBe(false)
+
+    const localMaxZ = (mesh: ReturnType<typeof createGokuPlayer>["effect"]["orb"]) => {
+      goku.root.computeWorldMatrix(true)
+      mesh.computeWorldMatrix(true)
+      const inverse = new Matrix()
+      goku.root.getWorldMatrix().invertToRef(inverse)
+      const toLocal = mesh.getWorldMatrix().multiply(inverse)
+      let maxZ = -Infinity
+      for (const corner of mesh.getBoundingInfo().boundingBox.vectors) {
+        const z = Vector3.TransformCoordinates(corner, toLocal).z
+        if (z > maxZ) maxZ = z
+      }
+      return maxZ
+    }
+
+    // Obstacle-clipped shorter reach stops cleanly at wallFromTorso and lights up the impact flare.
+    const obstacleStopMeters = 4.0
+    const wallFromTorso = obstacleStopMeters + 0.87
+    expect(startGokuPlayerKamehameha(goku, 8000, obstacleStopMeters, true)).toBe(true)
+    step(9865) // 1.865 s: hold surge peak
+    const clippedHands = localHands(goku)
+    const clippedHandMidZ = (clippedHands.left.z + clippedHands.right.z) / 2
+    expect(clippedHandMidZ + 0.42 + goku.effect.beam.shaftCore.scaling.z * goku.effect.beam.root.scaling.z).toBeCloseTo(wallFromTorso, 2)
+    expect(goku.effect.beam.impactCore.isEnabled()).toBe(true)
+    expect(goku.effect.beam.impactAura.isEnabled()).toBe(true)
+    expect(goku.effect.beam.root.position.z).toBeCloseTo(0.42, 4)
+    expect(localMaxZ(goku.effect.beam.impactCore)).toBeLessThanOrEqual(wallFromTorso + 0.01)
+    expect(localMaxZ(goku.effect.beam.impactAura)).toBeLessThanOrEqual(wallFromTorso + 0.01)
+    cancelGokuPlayerKamehameha(goku)
+    expect(goku.kamehamehaStopMeters).toBe(10)
+    expect(goku.kamehamehaHitObstacle).toBe(false)
+    expect(goku.effect.beam.impactCore.isEnabled()).toBe(false)
+
+    // Thin wall 0.30 m ahead of torso (0.22 m clip -> stopMeters = 0.22 - 0.87 = -0.65):
+    // no enabled beam, muzzle, impact, or spark mesh may exceed the 0.30 m wall face.
+    expect(startGokuPlayerKamehameha(goku, 10000, 0.22 - 0.87, true)).toBe(true)
+    for (const at of [11200, 11250, 11300, 11350, 11865]) {
+      step(at)
+      for (const mesh of [
+        goku.effect.orb, goku.effect.orbCore,
+        goku.effect.beam.headCore, goku.effect.beam.headRim, goku.effect.beam.headAuraInner, goku.effect.beam.headAuraOuter,
+        goku.effect.beam.shaftCore, goku.effect.beam.shaftSheathInner, goku.effect.beam.shaftSheathOuter,
+        goku.effect.beam.shaftAuraInner, goku.effect.beam.shaftAuraOuter,
+        goku.effect.beam.flareInner, goku.effect.beam.flareMid, goku.effect.beam.flareOuter,
+        goku.effect.beam.impactCore, goku.effect.beam.impactAura,
+        ...goku.effect.beam.sparks,
+      ]) {
+        if (mesh.isEnabled()) expect(localMaxZ(mesh)).toBeLessThanOrEqual(0.30 + 0.01)
+      }
+    }
+    cancelGokuPlayerKamehameha(goku)
+    expect(goku.effect.beam.root.position.z).toBeCloseTo(0.42, 4)
+
+    // Verify world forward direction of beam matches (-sin(yaw), -cos(yaw)).
+    for (const yaw of [0, Math.PI / 2, Math.PI, -0.7]) {
+      sceneRoot.rotation.y = yaw
+      sceneRoot.computeWorldMatrix(true)
+      goku.root.computeWorldMatrix(true)
+      goku.effect.beam.root.computeWorldMatrix(true)
+      const dir = Vector3.TransformNormal(new Vector3(0, 0, 1), goku.effect.beam.root.getWorldMatrix()).normalize()
+      expect(dir.x).toBeCloseTo(-Math.sin(yaw), 4)
+      expect(dir.z).toBeCloseTo(-Math.cos(yaw), 4)
+    }
+    sceneRoot.rotation.y = 0
+
     await goku.model.ready
     expect(warn).toHaveBeenCalled()
   } finally {

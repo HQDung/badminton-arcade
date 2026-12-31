@@ -17,6 +17,8 @@ import {
   GP_GHOST_KEY,
   GP_GHOSTS_KEY,
   isRaceExtraKey,
+  medalForTime,
+  medalTargets,
   parseBestTimeMap,
   parseChairParts,
   parseDailyState,
@@ -115,6 +117,17 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
         { place: 1, xuCount: 0, pinkCarves: 3, tricksLanded: 0, paceClass: 'brisk' },
       ),
     ).toBe(true)
+  })
+
+  it('computes calibrated gold/silver/bronze time trial medals for both tracks', () => {
+    const cityTargets = medalTargets('brisk', 'city')
+    expect(cityTargets.gold).toBeLessThan(cityTargets.silver)
+    expect(cityTargets.silver).toBeLessThan(cityTargets.bronze)
+    expect(medalForTime(cityTargets.gold - 1, 'brisk', 'city')).toBe('gold')
+    expect(medalForTime((cityTargets.gold + cityTargets.silver) / 2, 'brisk', 'city')).toBe('silver')
+    expect(medalForTime((cityTargets.silver + cityTargets.bronze) / 2, 'brisk', 'city')).toBe('bronze')
+    expect(medalForTime(cityTargets.bronze + 20, 'brisk', 'city')).toBeNull()
+    expect(medalTargets('brisk', 'skySerpent').gold).not.toBe(cityTargets.gold)
   })
 
   it('buys, equips, and validates chair parts shop saves safely', () => {
@@ -314,4 +327,12 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
     expect(serializeBestTimeMap(reloaded)).toContain(keyA)
     expect(store.get(GP_BESTS_KEY)).toBeTruthy()
   })
+})
+
+
+it('withholds all settlement for an unattended quick race only', () => {
+  const params = { result: { seconds: 42, place: 1, coins: 5, playerParticipated: false }, activeMode: 'quick' as const, activeCup: null, paceClass: 'brisk' as const, progress: defaultRaceProgress(), ghost: null, today: '2026-12-26', currentDailyState: { day: '2026-12-26', completed: false }, currentBest: null }
+  expect(settleRaceOutcome(params)).toMatchObject({ recorded: false, prize: 0, dailyReward: 0, nextDaily: null, nextBest: null, record: null })
+  expect(settleRaceOutcome({ ...params, result: { ...params.result, playerParticipated: true } }).recorded).toBe(true)
+  expect(settleRaceOutcome({ ...params, activeMode: 'timeTrial' }).recorded).toBe(true)
 })

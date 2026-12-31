@@ -140,3 +140,14 @@ it('ramps the shared water filter to 700Hz and 12kHz in 70ms and resets on clean
   audio.fishing('waterReset')
   expect(ramps.at(-1)).toEqual([20000,2.07])
 })
+
+it('plays the Quick Play fire strike once and respects mute', () => {
+  const { audio, oscStarts } = setup('Desktop')
+  audio.unlock()
+  oscStarts.mockClear()
+  audio.quickFireStrike()
+  expect(oscStarts).toHaveBeenCalledTimes(1)
+  audio.setMuted(true)
+  audio.quickFireStrike()
+  expect(oscStarts).toHaveBeenCalledTimes(1)
+})

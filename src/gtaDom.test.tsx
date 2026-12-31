@@ -36,7 +36,7 @@ afterEach(async () => {
 })
 
 describe('GtaWheel keyboard handling', () => {
-  it('ignores repeated Tab and Escape keydowns and closes only on a fresh press', async () => {
+  it('leaves Tab for navigation and closes on Escape', async () => {
     const onClose = vi.fn()
     const onSelect = vi.fn()
     root = createRoot(container)
@@ -59,15 +59,129 @@ describe('GtaWheel keyboard handling', () => {
     })
     expect(onClose).not.toHaveBeenCalled()
 
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', repeat: false, bubbles: true }))
-    })
-    expect(onClose).toHaveBeenCalledTimes(1)
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', cancelable: true, bubbles: true })
+    await act(async () => { window.dispatchEvent(tab) })
+    expect(tab.defaultPrevented).toBe(false)
+    expect(onClose).not.toHaveBeenCalled()
 
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', repeat: false, bubbles: true }))
     })
-    expect(onClose).toHaveBeenCalledTimes(2)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('activity wheel focus', () => {
+  it('wraps Tab in both directions, activates a slice once, and restores focus on Escape', async () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const onSelect = vi.fn(), onPlayNow = vi.fn()
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return open ? <GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+        onSelect={onSelect} onPlayNow={onPlayNow} lastActivity="fishing" onClose={() => setOpen(false)} text={text} /> : null
+    }
+    root = createRoot(container)
+    await act(async () => root!.render(<Harness />))
+    const controls = () => [...container.querySelectorAll<HTMLElement | SVGElement>('button:not(:disabled), [role=button][tabindex="0"]')]
+    const first = controls()[0], last = controls().at(-1)!
+    first.focus()
+    await act(async () => first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })))
+    expect(document.activeElement).toBe(last)
+    await act(async () => last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })))
+    expect(document.activeElement).toBe(first)
+    const race = container.querySelector<SVGElement>('[aria-label^="Race ·"]')!
+    race.focus()
+    await act(async () => race.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(container.querySelector('.gta-wheel-title')?.textContent).toBe('Race')
+    const play = [...container.querySelectorAll('button')].find(button => button.textContent === 'Play now')!
+    await act(async () => play.click())
+    expect(onPlayNow).toHaveBeenCalledExactlyOnceWith('race')
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+})
+
+describe('activity wheel sequential focus', () => {
+  it('keeps Fishing selected while tabbing through the real focus order and returns to it', async () => {
+    const onSelect = vi.fn(), onPlayNow = vi.fn()
+    root = createRoot(container)
+    await act(async () => root!.render(<GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+      onSelect={onSelect} onPlayNow={onPlayNow} lastActivity="fishing" onClose={() => {}} text={text} />))
+    const slices = () => [...container.querySelectorAll<SVGElement>('.gta-wheel-slice')]
+    const key = async (key: string, shiftKey = false) => {
+      const target = document.activeElement!
+      const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })
+      await act(async () => { target.dispatchEvent(event) })
+      if (key === 'Tab' && !event.defaultPrevented) {
+        const controls = [...container.querySelectorAll<HTMLElement | SVGElement>('button:not(:disabled), [role=button][tabindex="0"]')]
+        const index = controls.indexOf(target as HTMLElement)
+        await act(async () => { controls[index + (shiftKey ? -1 : 1)]?.focus() })
+      }
+    }
+    await key('Tab')
+    expect(document.activeElement).toBe(slices()[0])
+    await key('ArrowRight')
+    await key('ArrowRight')
+    expect(document.activeElement).toBe(slices()[2])
+    expect(container.querySelector('.gta-wheel-title')?.textContent).toBe('Fishing')
+    expect(slices().filter(el => el.tabIndex === 0)).toHaveLength(1)
+    await key(' ')
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(container.querySelector('.gta-wheel-title')?.textContent).toBe('Fishing')
+    await key('Tab')
+    expect(document.activeElement).toBe(container.querySelector('.gta-wheel-hub'))
+    await key('Tab')
+    const play = [...container.querySelectorAll('button')].find(el => el.textContent === 'Play now')!
+    expect(document.activeElement).toBe(play)
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    await act(async () => { play.dispatchEvent(enter); if (!enter.defaultPrevented) play.click() })
+    expect(onPlayNow).toHaveBeenCalledExactlyOnceWith('fishing')
+    await key('Tab')
+    const walk = [...container.querySelectorAll('button')].find(el => el.textContent === 'Walk there')!
+    expect(document.activeElement).toBe(walk)
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    await act(async () => { walk.dispatchEvent(space); if (!space.defaultPrevented) walk.click() })
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('fishing')
+    await key('Tab')
+    expect(document.activeElement?.textContent).toContain('Continue playing')
+    await key('Tab', true)
+    expect(document.activeElement).toBe(walk)
+    await key('Tab', true)
+    await key('Tab', true)
+    await key('Tab', true)
+    expect(document.activeElement).toBe(slices()[2])
+  })
+})
+
+describe('activity wheel direct actions', () => {
+  it('selects a game then plays immediately, or walks, and continues the saved game', async () => {
+    const onSelect = vi.fn(), onPlayNow = vi.fn()
+    root = createRoot(container)
+    await act(async () => { root!.render(<GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+      onSelect={onSelect} onPlayNow={onPlayNow} lastActivity="fishing" onClose={() => {}} text={text} />) })
+    await act(async () => { container.querySelector<SVGGElement>('[aria-label^="Race ·"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(onSelect).not.toHaveBeenCalled()
+    const button = (name: string) => Array.from(container.querySelectorAll('button')).find(el => el.textContent?.includes(name))!
+    await act(async () => { button('Play now').click() })
+    expect(onPlayNow).toHaveBeenCalledWith('race')
+    await act(async () => { button('Walk there').click() })
+    expect(onSelect).toHaveBeenCalledWith('race')
+    await act(async () => { button('Continue playing').click() })
+    expect(onPlayNow).toHaveBeenLastCalledWith('fishing')
+  })
+
+  it('disables direct actions in restricted locations and preserves walking', async () => {
+    root = createRoot(container)
+    await act(async () => { root!.render(<GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+      onSelect={() => {}} onPlayNow={() => {}} lastActivity="race" directEnabled={false} onClose={() => {}} text={text} />) })
+    const buttons = Array.from(container.querySelectorAll('button'))
+    expect(buttons.find(el => el.textContent === 'Play now')?.disabled).toBe(true)
+    expect(buttons.find(el => el.textContent?.includes('Continue playing'))?.disabled).toBe(true)
+    expect(buttons.find(el => el.textContent === 'Walk there')?.disabled).toBe(false)
   })
 })
 
@@ -326,13 +440,11 @@ describe('GtaRaceRadar multi-lap mapping', () => {
           laps={2}
           total={2}
           playerColor="#cbe86b"
-          boost={false}
-          xuCount={0}
           text={text}
         />,
       )
     })
-    const twoLapPlayer = container.querySelector('polygon[fill="#cbe86b"]')?.parentElement?.getAttribute('transform')
+    const twoLapPlayer = container.querySelector('circle[fill="#cbe86b"]')?.outerHTML
     const twoLapOpp = container.querySelector('circle')
     const twoLapOppPos = { cx: twoLapOpp?.getAttribute('cx'), cy: twoLapOpp?.getAttribute('cy') }
 
@@ -343,13 +455,11 @@ describe('GtaRaceRadar multi-lap mapping', () => {
           laps={1}
           total={2}
           playerColor="#cbe86b"
-          boost={false}
-          xuCount={0}
           text={text}
         />,
       )
     })
-    const oneLapPlayer = container.querySelector('polygon[fill="#cbe86b"]')?.parentElement?.getAttribute('transform')
+    const oneLapPlayer = container.querySelector('circle[fill="#cbe86b"]')?.outerHTML
     const oneLapOpp = container.querySelector('circle')
     const oneLapOppPos = { cx: oneLapOpp?.getAttribute('cx'), cy: oneLapOpp?.getAttribute('cy') }
 
@@ -361,6 +471,20 @@ describe('GtaRaceRadar multi-lap mapping', () => {
 })
 
 describe('GtaCityRadar in the other world', () => {
+  it('draws only the ways a level comes by, and only the places it holds', async () => {
+    const store = makeHouseStore(), view = (ways?: number[], places?: number[]) => ({ dark: [], ways, places } as unknown as GuardView)
+    store.set(view())
+    root = createRoot(container)
+    await act(async () => root!.render(<GtaCityRadar getPose={() => ({ x: otherX, z: -5, yaw: 0, cameraYaw: 0 })} house={store} quest={newQuest('2026-12-20')} stamps={newStampBook()} onOpenMap={() => {}} text={text} />))
+    const lines = () => container.querySelectorAll('.gta-radar-world polyline').length
+    expect(lines()).toBe(3)
+    await act(async () => store.set(view([0], [0])))
+    expect([lines(), container.querySelectorAll('[data-place]').length]).toEqual([1, 1])
+    await act(async () => store.set(view([])))
+    expect(lines()).toBe(0)
+    expect(container.querySelectorAll('.gta-radar-world rect').length).toBeGreaterThan(10)
+  })
+
   it('shows the three lanes to hold, and turns those that were taken dark at once', async () => {
     const store = makeHouseStore(), view = (dark: number[]) => ({ dark } as unknown as GuardView)
     store.set(view([]))

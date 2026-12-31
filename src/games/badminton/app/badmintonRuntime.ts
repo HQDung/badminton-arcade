@@ -1,4 +1,5 @@
-import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import { shuttleCorkColor, shuttleFeatherColor } from '../rendering/shuttle/shuttleColors'
+import { makeFireGroundGlow } from '../rendering/court/fireGroundGlow'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -31,12 +32,13 @@ import { makeShuttleFire } from '../rendering/shuttle/shuttleFire'
 import type { RacketPose } from '../rendering/racket/racketOpponent'
 import { anchors as shuttleAnchors, corkAxis as shuttleCorkAxis, sceneScale as shuttleScale } from '../../../assets/court/shuttle.json'
 import { makeCourtClock } from './courtClock'
-import { returnAccent, cameraNudgeAt, cameraNudgeMs, freezeRemaining, hitStopMs, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, rallyMusicLevel, shouldTriggerRecordFireworks } from '../gameplay/feel'
+import { returnAccent, cameraNudgeAt, cameraNudgeMs, freezeRemaining, hitStopMs, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, quickCornerReach, rallyMusicLevel, shouldTriggerRecordFireworks } from '../gameplay/feel'
 import { timingWindowFor } from '../gameplay/game'
 import type { Shot, Side } from '../gameplay/game'
 import { recoverBy } from '../gameplay/stroke'
 import { autoDepthTarget, clampReceiver, cornerX, guidedReceive, hasFireSmashCue, incomingContact, inRacketReach, isAtReceiver, isGiantShuttle, makeRallyMatch, openCornerLesson, openingServe, opponentRecovery, predictionFloorPoint, rallyCue, rallyLiftAt, rallyShuttle, releaseAt, receiverPosition, receiveSpacing, receiveX, returnLaunchAt, returnProgress, serveWalkProgress, splitStepTarget, swingRecoveryMs } from '../gameplay/rally'
 import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing } from '../gameplay/rally'
+import { makeSoloMatch, soloRivalX, type SoloMatchSnapshot } from '../gameplay/soloMatch'
 import { PVP_CONTACT_Y, PVP_NEAR_Z, pvpShuttlePoint, pvpTimingCue, viewCornerX } from '../multiplayer/pvpScene'
 
 export type TimingCue = 'closed' | 'open' | 'precise'
@@ -61,6 +63,8 @@ export type PvpCourtView = {
 export type BadmintonRuntimeCallbacks = {
   onRally: (state: RallyState) => void
   onFinish: (review: MatchReview) => void
+  onSoloMatch: (state: SoloMatchSnapshot) => void
+  onSoloFinish: (state: SoloMatchSnapshot) => void
   onTimingWindow: (cue: TimingCue) => void
   onSwingMiss: (reason?: MissAttempt['reason']) => void
   onGuide: (guide: ReceiverGuide) => void
@@ -151,8 +155,8 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
   shuttle.scaling.setAll(shuttleScale)
   const shuttleSpin = new TransformNode('shuttle spin', scene)
   shuttleSpin.parent = shuttle
-  const feathers = paint('feathers', '#eeff38', 0.72)
-  const shuttleCork = paint('shuttle cork', '#ff5a36', 0.55)
+  const feathers = paint('feathers', shuttleFeatherColor, 0.72)
+  const shuttleCork = paint('shuttle cork', shuttleCorkColor, 0.15)
   const cork = ball('cork', 0, 0, 0, 0.15, 0.15, 0.15, shuttleCork)
   cork.position.copyFromFloats(shuttleAnchors.contactCenter[0], shuttleAnchors.contactCenter[1], shuttleAnchors.contactCenter[2])
   cork.parent = shuttleSpin
@@ -269,11 +273,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
   const fire = makeShuttleFire(scene, camera.position)
   const voxelParticles = makeVoxelParticles(scene, geometry)
   prediction.setEnabled(false)
-  const flare = new PointLight('smash reflection', vector(0, 0, 0), scene)
-  flare.diffuse = color('#ff6825')
-  flare.range = 4.8
-  flare.renderPriority = 1
-  flare.setEnabled(false)
+  const flare = makeFireGroundGlow(scene)
   const sweep = CreateLineSystem('racket wake', { lines: [Array.from({ length: 14 }, (_, i) => {
     const a = i / 13
     return vector(a * 0.87, -a * a * 0.61, -a * 0.37)
@@ -289,7 +289,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     brushedAt = -Infinity
     lastZ = Infinity
     tape.position.z = net.position.z = shuttleSpin.rotation.x = 0
-    flare.setEnabled(false)
+    flare.hide()
     sweep.setEnabled(false)
     arrow.setEnabled(false)
   }
@@ -359,6 +359,12 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
   }
 
   let rallyMatch: ReturnType<typeof makeRallyMatch> | undefined
+  let soloMatch: ReturnType<typeof makeSoloMatch> | undefined
+  let soloOffset = 0
+  let shownSoloPhase: SoloMatchSnapshot['phase'] | undefined
+  const currentRally = () => soloMatch?.state.rally ?? rallyMatch?.state
+  const currentSwing = () => soloMatch?.lastSwing ?? rallyMatch?.lastSwing
+  let quickPlayFeedback = false
   let shownRally: RallyState | undefined
   let shownCornerLesson = false
   const flightDirection = Vector3.Zero()
@@ -376,8 +382,8 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
   let entrance: { started: number; lastStep: number; applause: boolean } | undefined
   let receiverTarget = 0
   function depthTarget(now: number) {
-    if (origin !== undefined && rallyMatch) {
-      return autoDepthTarget(rallyMatch.state, now - origin)
+    if (origin !== undefined && currentRally()) {
+      return autoDepthTarget(currentRally()!, now - origin)
     }
     return 0
   }
@@ -400,7 +406,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
   const corkAxis = Vector3.FromArray(shuttleCorkAxis)
 
   function updateAtmosphere(now: number) {
-    const target = nightTargetForStreak(rallyMatch?.state.streak ?? 0)
+    const target = nightTargetForStreak(soloMatch ? 0 : rallyMatch?.state.streak ?? 0)
     const dt = atmosphereUpdatedAt > 0 ? Math.max(0, now - atmosphereUpdatedAt) : 0
     atmosphereUpdatedAt = now
     nightFactor = stepNightFactor(nightFactor, target, dt, reducedMotion)
@@ -460,6 +466,9 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
       if (progress > 0 && progress < 1 && Math.hypot(state.to.x - state.launch.x, state.to.z - state.launch.z) > 0.1) stride = progress
       swingSeconds = 0.18 + 0.37 * Math.max(0, 1 - (state.until - at) / 320)
       contactLift = smooth(Math.max(0, 1 - (state.until - at) / 245))
+      if (quickPlayFeedback && state.openCorner) {
+        telegraphLean = Math.sign(state.to.x - state.launch.x) * quickCornerReach(returnProgress(state, at), reducedMotion)
+      }
     } else if (state.phase === 'winner') {
       x = state.from.x
       y = state.from.y
@@ -470,6 +479,16 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     } else if (state.phase === 'point' || state.phase === 'finished') {
       x = state.opponentFrom.x
       z = state.opponentFrom.z
+    }
+    if (soloMatch) {
+      const solo = soloMatch.state
+      x = soloMatch.rivalPosition(at + soloOffset)
+      z = pvpRivalZ
+      if (state.phase === 'return' && (solo.phase === 'landing' || solo.phase === 'point' || solo.phase === 'finished' ||
+        solo.rivalMove && Math.abs(soloRivalX(solo.rivalMove, solo.rallyOrigin + state.until) - solo.rivalMove.targetX) > solo.rivalMove.reach)) {
+        contactLift = 0
+        swingSeconds = 0.18
+      }
     }
     const tellAge = state.phase === 'incoming' ? at - state.feed.start : Infinity
     const look = tellAge >= -670 && tellAge <= 220 ? Math.sin(Math.PI * (tellAge + 670) / 890) : 0
@@ -501,7 +520,8 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     const perfect = accent === 'perfect' || accent === 'fire'
     if (state.fireSmash) {
       fireCheerAt = state.shot.at
-      audio.finishingStrike()
+      if (quickPlayFeedback) audio.quickFireStrike()
+      else audio.finishingStrike()
       if (!reducedMotion) cameraNudge = { startedAt: courtNow(), power: 1 }
     } else {
       audio.swing(state.openCorner ? 1 : state.clutchSave ? 0.78 : 0.56, perfect)
@@ -528,7 +548,12 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
 
   function drawRally(at: number) {
     if (!rallyMatch) return
-    const state = rallyMatch.advance(at, player.position.x)
+    const solo = soloMatch?.advance(at + soloOffset, player.position.x)
+    const state = solo?.rally ?? rallyMatch.advance(at, player.position.x)
+    if (solo && solo.phase !== shownSoloPhase) {
+      shownSoloPhase = solo.phase
+      callbacks.onSoloMatch(solo)
+    }
     const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
     if (state !== shownRally) {
       const enteredDrop = state.phase === 'drop' && shownRally?.phase !== 'drop'
@@ -566,8 +591,47 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
       if (at - state.struckAt < 220) audio.swing(0.8, true)
     }
 
-    drawRallyFrame(state, at, rallyCue(state, at, player.position.x, player.position.z), rallyMatch.lastSwing)
-    if (state.phase === 'finished' && at - state.result.at >= 380) {
+    drawRallyFrame(state, at, solo && solo.phase !== 'rally' ? 'closed' : rallyCue(state, at, player.position.x, player.position.z), currentSwing())
+    if (solo?.landing) {
+      const t = Math.max(0, Math.min(1, (at + soloOffset - solo.landing.startsAt) / (solo.landing.at - solo.landing.startsAt)))
+      shuttle.setEnabled(true)
+      giantShuttle.root.setEnabled(false)
+      shuttle.position.set(solo.landing.position.x, solo.landing.from.y + (solo.landing.position.y - solo.landing.from.y) * t * t, solo.landing.position.z)
+    } else if (solo?.result) {
+      shuttle.setEnabled(true)
+      giantShuttle.root.setEnabled(false)
+      shuttle.position.set(solo.result.position.x, 0.16, solo.result.position.z)
+    }
+    if (solo?.phase === 'finished' && solo.result) {
+      const won = solo.winner === 'player'
+      const age = at + soloOffset - solo.result.at
+      player.position.y = won && !reducedMotion ? Math.sin(Math.PI * Math.min(1, age / 700)) * 0.16 : 0
+      athlete.pose(-1000, undefined, 0, undefined, undefined, undefined, 0, false, 0, !won)
+      athlete.setExpression(won ? 'fire' : 'miss', 0, 0, at, reducedMotion)
+    }
+    if (solo?.phase === 'point' && solo.result && at + soloOffset >= solo.result.at + 1200) {
+      const nextAt = at + soloOffset
+      soloMatch!.nextRally(nextAt)
+      origin! += at
+      soloOffset = nextAt
+      shownRally = undefined
+      shownSoloPhase = undefined
+      heardServe = heardAttack = undefined
+      resetMotion()
+      receiverTarget = 0
+      resetReceiverClock(courtNow())
+      drawRally(0)
+      return
+    }
+    if (solo?.phase === 'finished' && solo.result && at + soloOffset >= solo.result.at + 900) {
+      origin = undefined
+      hitStop = undefined
+      audio.stopRallyMusic()
+      onWarmLobby()
+      callbacks.onSoloFinish(solo)
+      return
+    }
+    if (!solo && state.phase === 'finished' && at - state.result.at >= 380) {
       origin = undefined
       hitStop = undefined
       audio.stopRallyMusic()
@@ -683,9 +747,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     if (moving && Number.isFinite(lastZ) && lastZ * point.z <= 0 && lastZ !== point.z && point.y < 1.73) brushedAt = at
     lastZ = moving ? point.z : Infinity
     tape.position.z = net.position.z = detailed ? netWave(at - brushedAt) : 0
-    flare.setEnabled(detailed && fireImpact)
-    flare.position.copyFrom(shuttle.position)
-    flare.intensity = 2.2 * Math.max(0, 1 - age / 800)
+    flare.draw(detailed && fireImpact, shuttle.position, age)
     shuttleSpin.rotation.x = detailed && returned ? recoil(age) : 0
     sweep.setEnabled(detailed && impactAge >= 0 && impactAge < 190)
     if (returned && detailed && impactAge >= 0 && age < 190) {
@@ -699,7 +761,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     flash.setEnabled(impact)
     sparks.setEnabled(impact && !reducedMotion && (fireImpact || state.phase === 'return' && state.perfectCharge > 0))
     if (impact) {
-      const boost = fireImpact ? 1.8 : cornerImpact ? 1.5 : 1
+      const boost = fireImpact ? (quickPlayFeedback ? 2.05 : 1.8) : cornerImpact ? 1.5 : 1
       const fade = 1 - impactAge / impactDuration
       flash.scaling.setAll(reducedMotion ? 1.35 : (0.8 + impactAge / impactDuration) * boost)
       flashMaterial.alpha = (reducedMotion ? 0.32 : 0.88) * fade
@@ -834,7 +896,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     const moving = Boolean(entrance) && progress < 1
     if (moving) athlete.walk(distance, true)
     else athlete.pose(-1000)
-    const state = rallyMatch?.state
+    const state = currentRally()
     if (!state) return
     const crossingAge = age - entryDuration * (entryZ - 6.68) / (entryZ - athlete.baseZ)
     entryLight.position.z = player.position.z + athlete.baseZ
@@ -863,6 +925,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
 
   function resetMatch(opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) {
     resetMotion()
+    quickPlayFeedback = opponent === 'kiki' && quickPlaySeed !== undefined
     rallyMatch = makeRallyMatch(opponent, { teachMovement, instant: !enter, quickPlaySeed })
     shownRally = undefined
     shownCornerLesson = false
@@ -892,22 +955,23 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
 
   function moveReceiver(target: number) {
     if (!courtClock.accepts(performance.now())) return
-    const state = rallyMatch?.state
-    if (origin === undefined || !state || guidedReceive(state)) return
+    const state = currentRally()
+    if (origin === undefined || !state || guidedReceive(state) || (soloMatch && soloMatch.state.phase !== 'rally')) return
     updateReceiver(courtNow())
     const nextTarget = clampReceiver(target)
     if (Math.abs(nextTarget - receiverTarget) >= 0.45 && !reducedMotion) {
       voxelParticles.emitFootDust(player.position.x, player.position.z + athlete.baseZ, Math.sign(nextTarget - receiverTarget))
     }
     receiverTarget = nextTarget
-    rallyMatch?.clearNotice()
+    if (soloMatch) soloMatch.clearNotice()
+    else rallyMatch?.clearNotice()
   }
 
   function updateReceiver(now: number) {
     const start = origin
     if (start === undefined || now <= receiverUpdatedAt) return
-    const swing = rallyMatch?.lastSwing
-    const state = rallyMatch?.state
+    const swing = currentSwing()
+    const state = currentRally()
     const swingStart = state?.phase === 'return' && state.shot === swing?.shot ? returnLaunchAt(state) : swing?.shot.at
     const lockedUntil = swingStart === undefined ? 0 : start + swingStart + (swing?.miss ? 112 : 165)
     const delta = Math.max(0, now - Math.max(receiverUpdatedAt, lockedUntil))
@@ -1172,6 +1236,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     },
     setQuality(level: number) {
       quality = level
+      if (level >= 2) flare.hide()
       onAtmosphere(nightFactor, true)
     },
     setReducedMotion(value: boolean) {
@@ -1200,6 +1265,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
     resetForLobby() {
       resetMotion()
       origin = undefined
+      soloMatch = undefined
       pvpView = undefined
       hitStop = undefined
       cameraNudge = undefined
@@ -1209,12 +1275,15 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
       voxelParticles.clear()
       entrance = undefined
     },
-    start(opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed: number | undefined, onFrameCourt: () => void) {
+    start(opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed: number | undefined, onFrameCourt: () => void, soloSeed?: number) {
       pvpView = undefined
       void requestCourtProps()
       entrance = undefined
       origin = undefined
       resetMatch(opponent, enter, teachMovement, quickPlaySeed)
+      soloMatch = soloSeed === undefined ? undefined : makeSoloMatch(soloSeed, opponent)
+      soloOffset = 0
+      shownSoloPhase = undefined
       onFrameCourt()
       const now = courtNow()
       if (enter) {
@@ -1228,6 +1297,7 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
       onNeedsRender()
     },
     startPvp(view: PvpCourtView, onFrameCourt: () => void) {
+      soloMatch = undefined
       resetMotion()
       entrance = undefined
       origin = undefined
@@ -1303,11 +1373,12 @@ export function createBadmintonRuntime(deps: BadmintonRuntimeDeps) {
       timestamp = courtClock.at(timestamp)
       if (origin === undefined || !rallyMatch) return
       updateReceiver(timestamp)
-      const previous = rallyMatch.state
-      const previousSwing = rallyMatch.lastSwing
+      if (soloMatch && soloMatch.state.phase !== 'rally') return
+      const previous = currentRally()!
+      const previousSwing = currentSwing()
       const receiver = receiverAt(timestamp)
-      const state = rallyMatch.swing(timestamp - origin, side, receiver.x, receiver.z)
-      swingFeedback(rallyMatch.lastSwing, previousSwing)
+      const state = soloMatch ? soloMatch.swing(timestamp - origin + soloOffset, side, receiver.x, receiver.z).rally : rallyMatch.swing(timestamp - origin, side, receiver.x, receiver.z)
+      swingFeedback(currentSwing(), previousSwing)
       if (state !== previous && state.phase === 'return' && previous.phase !== 'return') {
         alignToStroke(state, timestamp)
         recoverReceiver()

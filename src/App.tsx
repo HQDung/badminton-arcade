@@ -1,10 +1,22 @@
-import { parkSocketUrl } from './multiplayer/park/protocol'
-import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, type Bite } from './bitten'
+import { masteryProgress, masterySelectionKey, readMasteryStyle, type MasteryStyle } from './games/badminton/app/mastery'
+import { badmintonDailyKey, createDailyTracker, dailySeed } from './games/badminton/app/daily'
+import { fishingVisit } from './fishingVisit'
+import { useShortRaceTrial } from './games/wheelchair-race/gameplay/shortRace'
+import { canPlayActivityNow, lastActivityKey, readLastActivity, type LastActivity } from './lastActivity'
+import { safariGateX } from './safariLand'
+import { raceHapticCue, snapshotRaceHud } from './games/wheelchair-race/ui/raceHudSnapshot'
+import { phoDiscardCost, type PhoShift } from './phoShift'
+import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
+import { phoProgressKey, readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
+import { isPhoConfirmKey } from './phoInput'
+import { parkSocketUrl, type ParkActivity } from './multiplayer/park/protocol'
+import { biteAfterWin, biteStorageKey, cureOne, flood, floodTogether, readBites, rollBite, seeded, writeBites, type Bite } from './bitten'
 import { cityFolk } from './cityFolk'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon } from './icons'
+import { MenuIcon as SheetMenuIcon } from './menuIcons'
 import { placeItem } from './cityPlaceArt'
-import { ActionIcon, RaceModeIcon, questAction, type ActionKind } from './actionIcons'
+import { ActionIcon, questAction, type ActionKind } from './actionIcons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
@@ -17,6 +29,8 @@ import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlocking
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
 import type { CasiloGameId } from './casiloLayout'
+import { readCasiloRoundRecovery, type CasiloCardGame } from './casiloResume'
+import { useCasiloBeforeUnload } from './useCasiloRound'
 import { Sheet } from './Sheet'
 import { SplashScreen } from './SplashScreen'
 import type { SplashStage } from './bootSplash'
@@ -26,11 +40,18 @@ import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireS
 import { BadmintonArenaHeader, BadmintonPlayOverlay, BadmintonPvpCountdown, BadmintonScoreBar } from './games/badminton/ui/BadmintonHud'
 import { BadmintonResultSheet } from './games/badminton/ui/BadmintonResult'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
+import type { SoloMatchSnapshot } from './games/badminton/gameplay/soloMatch'
+import { careerStorageKey, createCareerTracker } from './games/badminton/app/career'
 import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './games/badminton/app/grip'
 import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
 import type { Side } from './games/badminton/gameplay/game'
 import { actIds, circusStorageKey, loadCircus, readCircus, useQuietCity, writeCircus, type CircusSave } from './games/circus'
+import { flightStorageKey, loadFlight, readBest } from './games/flappy-bird'
+import { loadBoxing } from './games/boxing'
+import { bgmStorageKey, readBgmSelection, type BgmSelection } from './bgm'
+import { createBgmPlayer, type BgmPlayerHandle } from './bgmPlayer'
+import { FpsCounter } from './FpsCounter'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -40,26 +61,32 @@ import { returnAccent, scoreMultiplier, streakSignTier, streakTierLabel } from '
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { SafariOverlay } from './SafariOverlay'
+import { PhoService } from './PhoService'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
-import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
-import { type ParkPlantId, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant } from './friends'
+import { currentLevel, doorStorageKey, finishLevel, houseButton, levels as doorLevels, loadGuardHud, loadHouseRoom, loadRaidScreen, makeHouseStore, readDoor, renumber, roomLeftOpen, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HouseInvite, type HouseOpening, type HousePanel, type HouseRoomNow, type HouseWon } from './games/zombie-door'
+import { type FriendId, type ParkPlantId, broughtBy, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant , parkPlantIds, plantFriend, plantStep } from './friends'
+import { friendSpot } from './friendPlaces'
+import ParkGuide from './ParkGuide'
+import { friendCopyEn } from './friendCopy.en'
+import { friendCopyVi } from './friendCopy.vi'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, legacyGokuCharacterKey, migrateLegacyGoku, wearsClubShirt, type Appearance } from './characterAppearance'
 import { gokuHudActions } from './gokuHud'
 import { harryHudActions, type HarryLiveState } from './harryHud'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
-import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
+import { copyFor, loadCopy, localeLoaded, localeNames, localeShort, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, newQuest,
+  advanceQuest, buyItem, claimStampReward, collectStamp, earn, itemName, localDay, newQuest,
   newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, restoreQuest, serializeQuest, serializeStampBook, spend,
   stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
+import type { CasiloMoney } from './casiloWallet'
 import {
   FESTIVAL_CUP_RACES,
   RACE_HINT_KEY,
@@ -78,6 +105,7 @@ import {
   loadRacePrefs,
   loadRaceProgress,
   raceConfigKey,
+  racePaceForStart,
   loadRaceEntrySheet,
   loadRaceHud,
   kiteEnabledFromQuery,
@@ -93,6 +121,7 @@ import {
   saveRacePrefs,
   saveRaceProgress,
   settleRaceOutcome,
+  raceRewardsEligible,
   toggleChairPart,
   trialCupIndexFromQuery,
   type ChairPartId,
@@ -102,11 +131,12 @@ import {
   type RacePrefs,
   type RaceRecordSummary,
 } from './games/wheelchair-race'
-import { RaceMultiplayerPanel, type RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
+import type { RaceInvite } from './games/wheelchair-race/ui/RaceMultiplayerPanel'
+import { PUSH_OFF_WINDOW } from './games/wheelchair-race/gameplay/raceRules'
 import { claimRaceResult } from './games/wheelchair-race/gameplay/onlineRaceReward'
 import type { OnlineRaceRound } from './games/wheelchair-race/gameplay/onlineRaceRound'
 import type { RaceResult } from './city'
-import { parkPlan, cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { gateArrival, type GateSpot } from './gateLayout'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
@@ -162,7 +192,10 @@ const bestStreakKey = 'badminton-arcade.best-streak'
 const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
+// Whether the gate to hold has been shown to a first visitor.
+/** Set once the lesson before the first level has been played or skipped. */
 const desktopHintKey = 'badminton-arcade.desktopHint'
+const raceCoinTipKey = 'badminton-arcade.raceCoinTipSeen'
 // (RACE_HINT_KEY is imported from ./games/wheelchair-race)
 type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
 
@@ -283,8 +316,28 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 // straight into the Festival Cup's Lantern Night race (index 1) so the lap can
 // be captured hands-free.
 const neonQuery = new URLSearchParams(location.search)
+const shortRaceRequested = neonQuery.get('shortRace') === '1'
 const neonMode = neonModeFromQuery(neonQuery.get('neon'))
 const kiteMode = kiteEnabledFromQuery(neonQuery.get('kite'))
+const pushOffWindowMs = PUSH_OFF_WINDOW.maxMs - PUSH_OFF_WINDOW.minMs
+
+function RacePushOffSweep({ closesAt }: { closesAt: number }) {
+  const [delay] = useState(() => Math.min(0, closesAt - performance.now() - pushOffWindowMs))
+  return (
+    <svg className="race-push-sweep" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46" fill="none" strokeWidth="3" pathLength="1"
+        style={{ animationDuration: `${pushOffWindowMs}ms`, animationDelay: `${delay}ms` }} />
+    </svg>
+  )
+}
+
+function RacePushOffPreview({ opensAt }: { opensAt: number }) {
+  const [duration] = useState(() => Math.max(0, opensAt - performance.now()))
+  return <svg className="race-push-sweep race-push-preview" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="46" fill="none" strokeWidth="3" pathLength="1" style={{ animationDuration: `${duration}ms` }} />
+  </svg>
+}
+
 const neonTrial = neonMode === 'trial'
 // `&cup=0|1|2` picks the Festival Cup race the trial autopilot boots into.
 const neonTrialCup = trialCupIndexFromQuery(neonQuery.get('cup'))
@@ -319,6 +372,11 @@ const loadBowlingTable = () => import('./BowlingTable').then((module) => ({ defa
 const loadXiangqiTable = () => import('./XiangqiTable').then((module) => ({ default: module.XiangqiTable }))
 const loadChessTable = () => import('./ChessTable').then((module) => ({ default: module.ChessTable }))
 const loadGtaWheel = () => import('./GtaWheelOverlay').then((module) => ({ default: module.GtaWheel }))
+/** Xu for helping others hold a level that is not open to one yet. */
+const helped = 5
+const online = import.meta.env.MODE !== 'youtube'
+const loadRaceMultiplayerPanel = () => import('./games/wheelchair-race/ui/RaceMultiplayerPanel').then((module) => ({ default: module.RaceMultiplayerPanel }))
+const loadRaceResultSheet = () => import('./games/wheelchair-race/ui/RaceResultSheet').then((module) => ({ default: module.RaceResultSheet }))
 
 let screensWarmed = false
 // Called once the player can move: warm the tapped panels during the first idle
@@ -344,6 +402,10 @@ function warmDeferredScreens() {
 
 const onboardArt = { play: 'court', city: 'garden', arcade: 'square' } as const
 
+export function casiloRecoveredGame(): CasiloCardGame | null {
+  for (const game of ['xi-dach', 'holdem', 'tien-len'] as const) if (readCasiloRoundRecovery(game)) return game
+  return null
+}
 export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One stored choice drives every dictionary lookup below, so a screen never
   // mixes locales. English is the default (AGENTS.md); Vietnamese loads as its
@@ -377,11 +439,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const studioOpen = studio !== null
   const studioOpenRef = useRef(studioOpen)
   studioOpenRef.current = studioOpen
-  const [casiloOpen, setCasiloOpen] = useState(false)
+  const [casiloOpen, setCasiloOpen] = useState(() => casiloRecoveredGame() !== null)
   const casiloOpenRef = useRef(casiloOpen)
   casiloOpenRef.current = casiloOpen
   // Which playable Casilô table is open above the floor directory, if any.
-  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi' | 'chess' | null>(null)
+  const [casiloGame, setCasiloGame] = useState<'xi-dach' | 'holdem' | 'tien-len' | 'bowling' | 'xiangqi' | 'chess' | null>(() => casiloRecoveredGame())
+  const [casiloCardLocked, setCasiloCardLocked] = useState(() => casiloRecoveredGame() !== null)
+  const casiloCardLockedRef = useRef(casiloCardLocked)
+  casiloCardLockedRef.current = casiloCardLocked
+  // Recovery owns this warning immediately; the lazy table needn't finish loading.
+  useCasiloBeforeUnload(casiloCardLocked)
   const [appearance, setAppearance] = useState(readStoredAppearance)
   const gokuSelected = appearance.character === 'goku'
   const [gokuForm, setGokuForm] = useState<'base' | 'gold' | 'transforming'>('base')
@@ -401,12 +468,29 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [feed, setFeed] = useState<GtaFeedItem[]>([])
   const feedSeq = useRef(0)
   const [radarExpanded, setRadarExpanded] = useState(false)
+  const [lobbySprint, setLobbySprint] = useState(false)
+  function toggleLobbySprint() {
+    setLobbySprint((prev) => {
+      const next = !prev
+      controller.current?.setLobbySprint?.(next)
+      return next
+    })
+  }
   const [onboard, setOnboard] = useState<OnboardStep>(() => readOnboardStep(readSetting(onboardedStorageKey)))
   const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
   const stampRef = useRef(stampBook)
   const [stampsOpen, setStampsOpen] = useState(false)
   const [friendsOpen, setFriendsOpen] = useState(false)
   const [wheelOpen, setWheelOpen] = useState(false)
+  const [lastActivity, setLastActivity] = useState<LastActivity | null>(() => readLastActivity(readSetting(lastActivityKey)))
+  const travelGeneration = useRef(0)
+  const quickReturnHere = useRef(false)
+  const [fishingDirect, setFishingDirect] = useState(false)
+  const fishingSession = useRef(fishingVisit())
+  function rememberActivity(activity: LastActivity) {
+    setLastActivity(activity)
+    saveSetting(lastActivityKey, activity)
+  }
   const [stingerQueue, setStingerQueue] = useState<GtaStinger[]>([])
   const stingerSeq = useRef(0)
   const [district, setDistrict] = useState<DistrictId>('plaza')
@@ -430,10 +514,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     reduce: readSetting('badminton-arcade.reduce-motion') === 'true' || matchMedia(motionQuery).matches,
   })
   const [muted, setMuted] = useState(settings.current.mute)
+  const [bgm, setBgm] = useState<BgmSelection>(() => readBgmSelection(readSetting(bgmStorageKey)))
+  const bgmPlayerRef = useRef<BgmPlayerHandle | null>(null)
   const [circusOpen, setCircusOpen] = useState(false)
+  const [flightOpen, setFlightOpen] = useState(false)
+  const [flightBest, setFlightBest] = useState(() => readBest(readSetting(flightStorageKey)))
+  const [boxingOpen, setBoxingOpen] = useState(false)
   const [circus, setCircus] = useState(() => readCircus(readSetting(circusStorageKey)))
   const [reduced, setReduced] = useState(settings.current.reduce)
   const [softFrights, setSoftFrights] = useState(() => readSetting('badminton-arcade.soft-frights') === 'true')
+  const [showFps, setShowFps] = useState(() => readSetting('badminton-arcade.show-fps') === 'true')
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
   const inputMode = useInputMode()
   const desktop = inputMode === 'desktop'
@@ -450,33 +540,51 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
   // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
   const [houseStore] = useState(makeHouseStore)
+  const [demoSeen, setDemoSeen] = useState(false)
   const [overThere, setOverThere] = useState(false)
   const [housePanel, setHousePanel] = useState<HousePanel>(null)
   const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
-  const raidRef = useRef<'film' | 'guide' | null>(null)
+  const raidRef = useRef<'film' | 'guide' | 'trial film' | 'trial' | null>(null)
+  // Levels were numbered otherwise before every map had three: what an older visit left is counted anew, once.
+  useState(() => {
+    const anew = renumber(readSetting(doorStorageKey), readSetting(biteStorageKey))
+    if (!anew) return
+    saveSetting(doorStorageKey, anew.door)
+    saveSetting(biteStorageKey, anew.bites)
+  })
   const [bites, setBites] = useState(() => readBites(readSetting(biteStorageKey), cityFolk))
   const bitesRef = useRef(bites)
-  const [raid, setRaid] = useState<'film' | 'guide' | null>(null)
+  const [raid, setRaid] = useState<'film' | 'guide' | 'trial film' | 'trial' | null>(null)
   raidRef.current = raid
   const [nearBitten, setNearBitten] = useState(false)
   const [parkSpot, setParkSpot] = useState<ParkSpot | null>(null)
+  // The plant the first friendship is being led to, or 'off' once it has been waved away.
+  const [parkGuide, setParkGuide] = useState<ParkPlantId | 'off' | null>(null)
   const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
   const doorRef = useRef(doorSave)
+  // Until level 1 is held, the lesson begins a few steps in from the gate on every visit, unless this one has had it already.
+  const fresh = !demoSeen && !doorSave.stars[0], freshRef = useRef(fresh)
+  /** A level lost together whose film at the gate is still on: what the city shows comes after it. */
+  const lostTogether = useRef<{ level: number; seed: number } | null>(null)
+  /** The film of a loss was skipped while it was still at the gate. */
+  const lossSkipped = useRef(false)
   const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0), chapterOf(doorSave.stars)))
   const friendsRef = useRef(friends)
   // The chặng that has just opened, until its news is closed.
   const [chapterNews, setChapterNews] = useState<Chapter | null>(null)
+  // Over there news waits for the calm, once the level one stands in has been toured.
+  const [houseQuiet, setHouseQuiet] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
   fishingOpenRef.current = fishingOpen
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
+  const [phoRun, setPhoRun] = useState<{ level: PhoLevel; tutorial: boolean } | null>(null)
+  const [returnToPhoLevels, setReturnToPhoLevels] = useState(false)
+  const phoActive = phoRun !== null
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
-  const [wallet, setWallet] = useState<Wallet>(() => {
-    const saved = readSetting(xuStorageKey)
-    return createWallet(saved === null ? undefined : Number(saved))
-  })
+  const [wallet, setWallet] = useState(() => readPhoWallet(readSetting(xuStorageKey), readSetting(phoProgressKey)))
   const [owned, setOwned] = useState<Owned>(() => {
     try {
       const raw = readSetting('badminton-arcade.owned')
@@ -499,22 +607,40 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // overwriting each other. prevXu mirrors the committed balance, hudXu feeds
   // the coin floater.
   const walletRef = useRef(wallet)
+  // Table actions use this live bridge, never a copy of the opening balance.
+  const casiloMoney = useMemo<CasiloMoney>(() => ({
+    get xu() { return walletRef.current.xu },
+    spend: handleSpend,
+    earn: earnXu,
+  }), [])
   const prevXu = useRef(wallet.xu)
   const hudXu = useRef(wallet.xu)
   const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
   const [walletOpen, setWalletOpen] = useState(false)
   const [clubOpen, setClubOpen] = useState(false)
   const [cityOverlay, setCityOverlay] = useState<'shop' | 'board' | null>(null)
+  useEffect(() => {
+    if (returnToPhoLevels && cityOverlay !== 'shop') setReturnToPhoLevels(false)
+  }, [returnToPhoLevels, cityOverlay])
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
   const [raceEntryOpen, setRaceEntryOpen] = useState(false)
   const [raceParkLobby, setRaceParkLobby] = useState<import('./ParkSession').RaceParkLobby>()
   const [raceRoom, setRaceRoom] = useState<{ invite?: RaceInvite } | null>(null)
+  // Guarding the house with others: the room one is in, who is in it, and whether its sheet is asked for in the middle of a level.
+  const [houseRoom, setHouseRoom] = useState<HouseOpening | null>(null)
+  const [houseRoomNow, setHouseRoomNow] = useState<HouseRoomNow | null>(null)
+  // A level of the room is on, but the walker still stands in the city while its map is raised.
+  const [houseRoomComing, setHouseRoomComing] = useState(false)
+  const houseLaying = useRef(0)
+  const [houseRoomShown, setHouseRoomShown] = useState(false)
   const onlineRace = useRef<OnlineRaceRound | null>(null)
   const recentRaceResults = useRef(new Set<string>())
   const [raceMode, setRaceMode] = useState<RaceMode>('quick')
   const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => loadRacePrefs(readSetting))
+  const [racePlayedPrefs, setRacePlayedPrefs] = useState<RacePrefs>(racePrefs)
+  const raceRespectUnlock = useRef(false)
   const [raceProgress, setRaceProgress] = useState(() => loadRaceProgress(readSetting))
   const [raceGhosts, setRaceGhosts] = useState(() => loadRaceGhosts(readSetting))
   const [raceBests, setRaceBests] = useState(() => loadRaceBestTimes(readSetting))
@@ -523,12 +649,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<RaceResult | null>(null)
+  const [raceShortTrial, setRaceShortTrial] = useState(false)
   const [raceHud, setRaceHud] = useState<RaceHudState | null>(null)
   const [raceRecord, setRaceRecord] = useState<RaceRecordSummary | null>(null)
   // Touch driving hint: shown for the first races, hidden for good once the
   // second race is done or the player has touched the thumbstick.
   const [raceHintSeen, setRaceHintSeen] = useState(() => parseRaceHintSeen(readSetting(RACE_HINT_KEY)))
   const [raceHintTouched, setRaceHintTouched] = useState(false)
+  const [raceCoinTipSeen, setRaceCoinTipSeen] = useState(() => readSetting(raceCoinTipKey) === '1')
+  const markRaceCoinTipSeen = useCallback(() => {
+    saveSetting(raceCoinTipKey, '1')
+    setRaceCoinTipSeen(true)
+  }, [])
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -538,6 +670,27 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [timingCue, setTimingCue] = useState<TimingCue>('closed')
   const [guide, setGuide] = useState<ReceiverGuide>({ inPosition: false })
   const [rally, setRally] = useState<RallyState>()
+  const [soloMatch, setSoloMatch] = useState<SoloMatchSnapshot>()
+  const soloMatchActive = useRef(false)
+  const [badmintonDaily] = useState(() => createDailyTracker(readSetting(badmintonDailyKey), raw => saveSetting(badmintonDailyKey, raw)))
+  const [, setDailyRevision] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setDailyRevision(n => n + 1), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const dailyRun = useRef<string | undefined>(undefined)
+  const [careerTracker] = useState(() => createCareerTracker(readSetting(careerStorageKey), raw => saveSetting(careerStorageKey, raw)))
+  const [careerProgress, setCareerProgress] = useState(() => careerTracker.progress)
+  const mastery = masteryProgress(careerProgress, badmintonDaily.anyCompleted)
+  const [masteryChoice, setMasteryChoice] = useState(() => readSetting(masterySelectionKey))
+  const activeMasteryStyle = readMasteryStyle(masteryChoice, mastery)
+  function selectMastery(style: MasteryStyle) {
+    if (!mastery[style]) return
+    const next = activeMasteryStyle === style ? null : style
+    setMasteryChoice(next)
+    if (next) saveSetting(masterySelectionKey, next)
+    else removeSetting(masterySelectionKey)
+  }
   const [review, setReview] = useState<MatchReview>()
   const [bestScore, setBestScore] = useState(() => readBestNumber(bestScoreKey))
   const bestScoreRef = useRef(bestScore)
@@ -547,7 +700,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [newStreakRecord, setNewStreakRecord] = useState(false)
   const [newBruno, setNewBruno] = useState(false)
   const rivalRef = useRef<Opponent>('kiki')
-  const soloShipCourt = useRef(false)
+  const walkingToQuickCourt = useRef(false)
   const soloChallenge = useRef(false)
   const quickPlayBest = useRef<number | null>(null)
   const quickPlayTarget = useRef<number | null>(null)
@@ -555,7 +708,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [grip, setGrip] = useState(() => readGrip(readSetting(gripSettingKey), readSetting(legacyGripQuestKey)))
   const gripRef = useRef(grip)
   const shownPoints = rally?.points ?? 0
-  const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
+  const shownStreak = soloMatch ? 0 : pvp.active ? pvp.streak : rally?.streak ?? 0
   const shownLives = rally?.lives ?? livesMax
   const shownTier = streakSignTier(shownStreak)
   const shownTierLabel = streakTierLabel(shownStreak, text)
@@ -571,7 +724,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       : highlightWinner ? text.rally.cornerHighlight(highlightWinner.shot.side, highlightPoints)
         : review?.clutchCount ? text.rally.clutchHighlight : undefined
   const brunoOpen = rivalUnlocked('bruno', bestStreak, bestScore)
-  const canSwing = phase === 'playing'
+  const canSwing = phase === 'playing' && (!soloMatch || soloMatch.phase === 'rally')
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const courtOpen = walking && courtMenu.step !== 'closed'
@@ -588,6 +741,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     racePaused: gameMenuOpen && inRace,
     raceResult: raceCard && raceResult !== null,
     raceEntry: raceEntryOpen || (!!raceRoom && !raceRunning),
+    houseRoom: !!houseRoom && (houseRoomNow?.phase !== 'play' || houseRoomShown || houseRoomComing),
     // First-run welcome: only while simply standing in town — never over a
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
@@ -611,6 +765,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
+  const showLobbyChrome = chrome.lobby && !phoActive
   const [pairCode, setPairCode] = useState<string>()
   const canOpenPair = walking && !inRace && !studioOpen && !casiloOpen
     && (chrome.overlay === null || chrome.overlay === 'onboard')
@@ -654,7 +809,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
   const cornerHint = openCorner ? text.cue.aimCorner(openCorner) : ''
   const movementCue = needsMove ? moveHint : ''
-  const rallyNotice = !pvp.active && rally ? rallyMessage(rally, text) : ''
+  const rallyNotice = soloMatch?.result ? text.menu.matchPoint(soloMatch.result.scorer === 'player') : !pvp.active && rally && !soloMatch ? rallyMessage(rally, text) : ''
   const showGesture = guide.positionLesson === 'move'
   const showArenaStreak = pvp.active && shownStreak >= 2
   const perfectCharge = !pvp.active && phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
@@ -665,22 +820,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     ? pvpResult.quality === 'perfect' ? text.result.feedback.perfect : text.result.feedback.good
     : ''
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
-  const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
   const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const gokuHud = gokuHudActions({ selected: gokuSelected, form: gokuForm, casting: gokuCasting, available: gokuAvailable })
-  const gokuHudVisible = !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
+  const gokuHudVisible = !phoActive && !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
   const harryHud = harryHudActions({ selected: harrySelected, available: harryLive.available, aiming: harryLive.aiming, busy: harryLive.busy })
-  const harryHudVisible = !raceRunning && !studioOpen && chrome.overlay === null && walking && chrome.lobby && !overThere
+  const harryHudVisible = !phoActive && !raceRunning && !studioOpen && chrome.overlay === null && walking && chrome.lobby && !overThere
   const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
-  const playCue = pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
+  const playCue = soloMatch?.result ? text.menu.matchPoint(soloMatch.result.scorer === 'player') : pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
     : swingMiss ? reasonLabel(swingMiss, text)
     : timingWindow ? (incoming && openingServe(incoming) ? text.cue.tapToHit : text.cue.tap)
       : guide.positionLesson === 'confirm' ? text.cue.inPosition
         : cornerHint || movementCue || rallyNotice ||
           (incoming && openingServe(incoming) ? text.cue.ring : '')
-  const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
+  const cueDir = !soloMatch?.result && !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
 
 
   // A game finished anywhere in the city: the watered plants have waited long enough.
@@ -698,6 +852,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!mounted) return
       const game = mountCourt(surface, {
         onRally: setRally,
+        onSoloMatch: (state) => {
+          const progress = careerTracker.finish(state)
+          if (progress) setCareerProgress(progress)
+          setSoloMatch(state)
+        },
+        onSoloFinish: (state) => {
+          const progress = careerTracker.finish(state)
+          if (progress) setCareerProgress(progress)
+          setSoloMatch(state)
+          finishedAtRef.current = performance.now()
+          setGameMenuOpen(false)
+          setHubOpen(false)
+          setPhase('finished')
+        },
         onTimingWindow: setTimingCue,
         onGuide: setGuide,
         onSwingMiss: setSwingMiss,
@@ -730,7 +898,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           sound: (kind) => { if (kind === 'cure') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'throw' ? 'cast' : 'splash') },
         },
         onGateApproach: (near) => {
-          if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
+          if (!near || walkingToQuickCourt.current || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
           joystickPointer.current = null
           orbitPointer.current = null
           setJoystickKnob({ x: 0, y: 0, active: false })
@@ -753,6 +921,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
+          if (dailyRun.current) {
+            if (!badmintonDaily.finish(result.bestStreak)) return
+            tellPlayed()
+            setDailyRevision(n => n + 1)
+            setReview(result)
+            finishedAtRef.current = performance.now()
+            setGameMenuOpen(false)
+            setHubOpen(false)
+            setPhase('finished')
+            return
+          }
           tellPlayed()
           if (quickPlayTarget.current !== null) {
             quickPlayBest.current = keepBestNumber(quickPlayBestKey, quickPlayBest.current ?? 0, result.bestStreak).best
@@ -796,11 +975,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         // The player can move now: fetch the tapped panels in an idle slot.
         warmDeferredScreens()
         if (catchPreview) {
+          const generation = ++travelGeneration.current
           setTrip({ id: 'goto', label: text.lobby.fishingSpot, target: fishingSpot })
           game.walkToFishing(arrived => {
-            if (!mounted) return
+            if (!mounted || generation !== travelGeneration.current) return
             setTrip(null)
             if (!arrived) return
+            fishingSession.current.start(false)
             game.setFishingOpen(true)
             setFishingOpen(true)
           })
@@ -901,6 +1082,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [])
 
   useEffect(() => {
+    if (!walking && phoActive) {
+      controller.current?.leavePhoShift()
+      setPhoRun(null)
+    }
+  }, [walking, phoActive])
+
+  useEffect(() => {
     if (!chrome.lobby) releaseLobbyLook()
   }, [chrome.lobby])
 
@@ -919,12 +1107,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
   }, [phase, finishStingerActive])
 
+  const phoShopNear = useRef(false)
+  phoShopNear.current = cityStop === 'pho' && trip === null
+
   useEffect(() => {
     if (!chrome.worldInput || studioOpen || casiloOpen) return
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (phoActive || event.altKey || event.ctrlKey || event.metaKey) return
       if (event.shiftKey && !(raceRunning && (event.code === 'ShiftLeft' || event.code === 'ShiftRight'))) return
       if (event.defaultPrevented || document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement) return
       if (raceRunning) {
@@ -944,8 +1135,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
-      if (code === 'KeyE') {
-        if (!event.repeat) (document.getElementById('house-act') ?? document.getElementById('city-action-pill'))?.click()
+      const phoPill = phoShopNear.current && isPhoConfirmKey(event.code)
+        ? document.querySelector<HTMLButtonElement>('#city-action-pill[data-pho-entry]') : null
+      const focusedControl = event.target instanceof HTMLElement ? event.target.closest('button, input, a[href]') : null
+      const openPho = phoPill && (!focusedControl || focusedControl === phoPill)
+      if (openPho || (code === 'KeyE' && !phoShopNear.current)) {
+        if (openPho) event.preventDefault()
+        if (!event.repeat) (phoPill ?? houseButton() ?? document.getElementById('city-action-pill'))?.click()
       } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openWheel()
@@ -961,6 +1157,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
     }
     function keyUp(event: KeyboardEvent) {
+      if (phoActive) return
       const code = mapped(keys, raceRunning ? 'Race' : 'City', event.code)
       if (walkKeys.has(code)) {
         controller.current?.setLobbyKey(code, false)
@@ -971,6 +1168,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     function clear() {
       controller.current?.clearLobbyKeys()
       controller.current?.setLobbyMove(0, 0)
+      if (raceRunning) {
+        controller.current?.setRaceSteer(0)
+        controller.current?.setRaceBoost(false)
+      }
       joystickPointer.current = null
       orbitPointer.current = null
       setJoystickKnob({ x: 0, y: 0, active: false })
@@ -994,7 +1195,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen, casiloOpen])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen, casiloOpen, phoActive])
 
   useEffect(() => {
     courtGesture.current = null
@@ -1030,6 +1231,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setHubOpen(false)
     setCourtMenu((prev) => prev.step === 'closed' ? prev : { ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' })
     if (fishingOpenRef.current) {
+      fishingSession.current.cancel()
       controller.current?.setFishingOpen(false)
       setFishingOpen(false)
     }
@@ -1042,42 +1244,50 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.setStudioOpen(false)
       setStudio(null)
     }
-    if (casiloOpenRef.current) {
+    if (casiloOpenRef.current || casiloCardLocked) {
       controller.current?.setStudioOpen(false)
-      setCasiloOpen(false)
+      if (!casiloCardLockedRef.current) {
+        setCasiloGame(null)
+        setCasiloOpen(false)
+      }
     }
   }
 
   function start(
     rival: Opponent,
-    { enter = false, teachMovement = enter, ship = soloShipCourt.current, challenge = false, quickPlay = false }:
-      { enter?: boolean; teachMovement?: boolean; ship?: boolean; challenge?: boolean; quickPlay?: boolean } = {},
+    { enter = false, teachMovement = enter, challenge = false, quickPlay = false, returnHere = false, match = false, daily = false }:
+      { enter?: boolean; teachMovement?: boolean; challenge?: boolean; quickPlay?: boolean; returnHere?: boolean; match?: boolean; daily?: boolean } = {},
   ) {
     const game = controller.current
-    if (!game) return
+    if (casiloCardLockedRef.current || !game) return
     game.unlockAudio()
     setStingerQueue(clearResultStingers)
     clearCityOverlaysForCourt()
     setReview(undefined)
+    dailyRun.current = daily ? localDay() : undefined
+    if (dailyRun.current) badmintonDaily.start(dailyRun.current)
+    else badmintonDaily.cancel()
+    soloMatchActive.current = match
+    careerTracker.start(match ? rival : undefined)
+    setSoloMatch(undefined)
     setNewScoreRecord(false)
     setNewStreakRecord(false)
     setNewBruno(false)
     rivalRef.current = rival
-    soloShipCourt.current = ship
-    soloChallenge.current = challenge
+    quickReturnHere.current = returnHere
+    soloChallenge.current = challenge || daily
     if (quickPlay) quickPlayBest.current ??= readBestNumber(quickPlayBestKey)
     quickPlayTarget.current = quickPlay ? quickPlayGoal(quickPlayBest.current ?? 0) : null
     brunoBeforeRun.current = rivalUnlocked('bruno', bestStreakRef.current, bestScoreRef.current)
     setSwingMiss(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
-    game.selectShipCourt(ship)
-    const seed = quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
-    game.start(rival, enter, teachMovement, seed)
+    const seed = dailyRun.current ? dailySeed(dailyRun.current) : quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
+    game.start(rival, enter, daily ? false : teachMovement, seed, match ? Math.floor(Math.random() * 0x100000000) : undefined)
   }
 
   function retrySolo() {
-    start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null })
+    start(rivalRef.current, { daily: !!dailyRun.current, challenge: soloChallenge.current && !dailyRun.current, quickPlay: quickPlayTarget.current !== null, returnHere: quickReturnHere.current, match: soloMatchActive.current })
   }
 
   function switchGrip() {
@@ -1098,9 +1308,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.fishingSound('clean')
       tapHaptic(12, settings.current.reduce)
     }
+  }, [wallet])
+
+  useEffect(() => {
+    if (!coinDelta) return
     const id = window.setTimeout(() => setCoinDelta(null), 900)
     return () => window.clearTimeout(id)
-  }, [wallet])
+  }, [coinDelta])
 
   // Collapse the expanded radar automatically after 4.5 s or whenever leaving lobby free-roam.
   useEffect(() => {
@@ -1159,7 +1373,29 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setStingerQueue((prev) => removeStinger(prev, id))
   }, [])
 
+  useEffect(() => {
+    if (phase === 'playing' && quickPlayTarget.current !== null && !pvp.active) rememberActivity('quickPlay')
+  }, [phase, pvp.active])
+
+  useEffect(() => {
+    if (raceRunning && !raceRoom && !raceShortTrial && raceHud && !raceHud.flyover && !raceHud.countdown && raceHud.elapsedSec > 0) rememberActivity('race')
+  }, [raceRunning, raceRoom, raceShortTrial, raceHud?.countdown, raceHud?.flyover, (raceHud?.elapsedSec ?? 0) > 0])
+
+  function playWheelNow(activity: LastActivity) {
+    const game = controller.current
+    if (!game || !walking || !canPlayActivityNow(chromeRef.current.overlay, overThere || phoActive, game.getPlayerPosition().x, safariGateX)) return
+    travelGeneration.current++
+    game.stopLobbyWalk()
+    setTrip(null)
+    setWheelOpen(false)
+    if (chromeRef.current.overlay === 'menu') closeMenuSheet()
+    if (activity === 'quickPlay') start('kiki', { quickPlay: true, teachMovement: true, returnHere: true })
+    else if (activity === 'race') { setRaceMode('quick'); startGrandPrix('quick', undefined, { skipIntro: true, respectUnlock: true }) }
+    else { openFishingNow(true); setFishingDirect(true) }
+  }
+
   function openWheel() {
+    travelGeneration.current++
     dismissCoach()
     controller.current?.unlockAudio()
     joystickPointer.current = null
@@ -1178,16 +1414,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       closeWheel: () => setWheelOpen(false),
       getChrome: () => chromeRef.current,
       isStudioOpen: () => studioOpenRef.current || casiloOpenRef.current,
-      atQuickPlay: onDeck || inHall,
+      atQuickPlay: inHall,
       startQuickPlayNow: () => {
         setTrip(null)
-        if (inHall && !onDeck) {
-          start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
-        } else {
-          start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
-        }
+        start('kiki', { enter: true, teachMovement: true, quickPlay: true })
       },
-      walkToQuickPlay: walkToShipForQuickPlay,
+      walkToQuickPlay: walkToCourtForQuickPlay,
       atRace: atWheelchairRace,
       openRaceEntry,
       walkToRace: walkToRaceSpot,
@@ -1273,13 +1505,28 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const textNow = useRef(text)
   textNow.current = text
 
-  function updateWallet(change: (current: Wallet) => Wallet) {
-    const next = change(walletRef.current)
-    if (next.xu === walletRef.current.xu) return
+  function commitWallet(next: CityWallet) {
+    if (next === walletRef.current) return
+    const current = walletRef.current
+    if (current.phoStars !== next.phoStars || current.phoScores !== next.phoScores || readSetting(phoProgressKey) === null) {
+      saveSetting(phoProgressKey, JSON.stringify({ version: 2, phoStars: next.phoStars, phoScores: next.phoScores }))
+    }
+    saveSetting(xuStorageKey, String(next.xu))
     walletRef.current = next
     prevXu.current = next.xu
     setWallet(next)
-    saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function updateWallet(change: (current: Wallet) => Wallet) {
+    const current = walletRef.current
+    const { xu } = change(current)
+    if (xu !== current.xu) commitWallet({ ...current, xu })
+  }
+
+  function finishPhoLevel(shift: PhoShift) {
+    const result = settlePhoLevel(walletRef.current, shift)
+    commitWallet(result.profile)
+    return result.receipt
   }
 
   function handleBuyItem(item: ShopItem) {
@@ -1298,10 +1545,48 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (paid.ok) updateWallet(() => paid.wallet)
   }
 
+  function chargePhoDiscard() {
+    const cost = Math.min(phoDiscardCost, walletRef.current.xu)
+    handleSpend(cost)
+    return cost
+  }
+
   // Earns through the ledger so rapid race-coin pickups never go stale.
   function earnXu(amount: number) {
     if (amount <= 0) return
     updateWallet((current) => earn(current, amount))
+  }
+
+  function stopPhoInput() {
+    joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.stopLobbyWalk()
+    releaseLobbyLook()
+  }
+
+  function startPhoService(level: PhoLevel | null) {
+    if (phoActive || (level && !phoLevelUnlocked(level.id, walletRef.current.phoStars)) || !controller.current?.enterPhoShift()) return
+    stopPhoInput()
+    controller.current.phoSound('interact')
+    finishOnboard()
+    setCityOverlay(null)
+    setReturnToPhoLevels(false)
+    setPhoRun({ level: level ?? phoLevels[0], tutorial: !level })
+  }
+
+  function openPhoLevels() {
+    setReturnToPhoLevels(true)
+    setCityOverlay('shop')
+  }
+
+  function leavePhoService(back = false) {
+    stopPhoInput()
+    controller.current?.leavePhoShift()
+    if (back) openPhoLevels()
+    else setReturnToPhoLevels(false)
+    setPhoRun(null)
   }
 
   function updateRacePrefs(next: RacePrefs) {
@@ -1336,19 +1621,26 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceEntryOpen(true)
   }
 
-  function startGrandPrix(overrideMode?: RaceMode, overrideCup?: CupStandings, opts?: { skipIntro?: boolean }) {
+  function startGrandPrix(overrideMode?: RaceMode, overrideCup?: CupStandings, opts?: { skipIntro?: boolean; respectUnlock?: boolean }) {
     if (raceRunning || raceRoom) return
+    const paceClass = racePaceForStart(racePrefs.paceClass, raceProgress.unlocked, opts?.respectUnlock ?? false)
     const activeMode = overrideMode ?? raceMode
     const activeCup = activeMode === 'cup'
       ? (overrideCup ?? (cupStandings && cupStandings.raceIndex < 3 ? cupStandings : createCupStandings(6)))
       : null
     if (activeMode === 'cup' && activeCup) setCupStandings(activeCup)
     const cupConfig = activeCup ? FESTIVAL_CUP_RACES[activeCup.raceIndex] : null
+    const activeTrackId = cupConfig?.trackId ?? racePrefs.trackId ?? 'city'
+    const shortTrial = useShortRaceTrial(shortRaceRequested, activeMode, activeTrackId, paceClass)
+    raceRespectUnlock.current = opts?.respectUnlock ?? false
+    setRacePlayedPrefs({ ...racePrefs, paceClass, trackId: activeTrackId })
+    setRaceShortTrial(shortTrial)
     const startConfigKey = raceConfigKey({
       mode: activeMode,
       variant: cupConfig?.variant ?? 'lanternNight',
+      trackId: activeTrackId,
       laps: cupConfig ? cupConfig.laps : 1,
-      paceClass: racePrefs.paceClass,
+      paceClass,
       classicEdge: racePrefs.classicEdge,
       steadyHands: racePrefs.steadyHands,
     })
@@ -1358,7 +1650,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setStingerQueue(clearResultStingers)
     setRadarExpanded(false)
     setFeed([])
-    controller.current?.setRaceCoinListener(earnXu)
+    let quickCoins = 0
+    controller.current?.setRaceCoinListener(shortTrial ? undefined : activeMode === 'quick' ? (amount) => { quickCoins += amount } : earnXu)
     setRaceEntryOpen(false)
     setRaceCard(true)
     setRaceResult(null)
@@ -1373,13 +1666,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
     controller.current?.startWheelchairRace({
       mode: activeMode,
-      paceClass: racePrefs.paceClass,
+      trackId: activeTrackId,
+      paceClass,
+      shortTrial,
       laps: cupConfig ? cupConfig.laps : 1,
       nightLighting: cupConfig?.nightLighting,
       extraLanterns: cupConfig?.extraLanterns,
       classicEdge: racePrefs.classicEdge,
       steadyHands: racePrefs.steadyHands,
-      flyover: !reduced && !opts?.skipIntro,
+      flyover: !shortTrial && !reduced && !opts?.skipIntro,
       podium: !reduced && activeMode !== 'timeTrial',
       ghostSamples: activeMode === 'timeTrial' && racePrefs.showGhost ? (matchingGhost?.samples ?? null) : null,
       equippedParts: raceParts.equipped,
@@ -1397,17 +1692,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setGameMenuOpen(false)
       setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
-      const seen = nextRaceHintSeen(raceHintSeen)
-      setRaceHintSeen(seen)
-      saveSetting(RACE_HINT_KEY, String(seen))
+      if (!shortTrial) {
+        const seen = nextRaceHintSeen(raceHintSeen)
+        setRaceHintSeen(seen)
+        saveSetting(RACE_HINT_KEY, String(seen))
+      }
+      if (!shortTrial && activeMode === 'quick' && result.playerParticipated === true) earnXu(quickCoins)
       if (result.aborted || result.seconds <= 0) {
         setRaceCard(false)
         setRaceResult(null)
         setRaceHud(null)
         return
       }
-      tellPlayed()
+      const autoFinish = !raceRewardsEligible(activeMode, result.playerParticipated)
+      if (!shortTrial && !autoFinish) tellPlayed()
       setRaceResult(result)
+      if (shortTrial || autoFinish) return
       const today = localDay()
       const isTimeTrial = activeMode === 'timeTrial'
       const currentBestMap = loadRaceBestTimes(readSetting)
@@ -1418,7 +1718,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         result,
         activeMode,
         activeCup,
-        paceClass: racePrefs.paceClass,
+        paceClass,
         progress: raceProgress,
         ghost: matchingGhost,
         today,
@@ -1522,10 +1822,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   useEffect(() => {
     if (!raceRunning || raceRoom) return
+    let previousHud: RaceHudState | null = null
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ ...h, progress: [...h.progress] })
+        const next = snapshotRaceHud(previousHud, h)
+        if (raceHapticCue(previousHud, next, menuOpenRef.current || document.hidden)) tapHaptic(12, settings.current.reduce)
+        if (next !== previousHud) setRaceHud(next)
+        previousHud = next
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
@@ -1620,7 +1924,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       getServerNow: () => client.getServerNow(),
     }
     if (startNew) {
-      controller.current?.selectShipCourt(next.venue === 'ship')
       controller.current?.startPvp(view)
     } else controller.current?.updatePvp(view)
   }
@@ -1775,8 +2078,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function returnToHall() {
     setStingerQueue(clearResultStingers)
-    const ship = pvpRef.current.active ? onDeck : soloShipCourt.current
     soloChallenge.current = false
+    dailyRun.current = undefined
+    badmintonDaily.cancel()
+    soloMatchActive.current = false
+    careerTracker.cancel()
+    setSoloMatch(undefined)
     quickPlayTarget.current = null
     if (pvpRef.current.active) {
       pvpClientRef.current?.leaveRoom()
@@ -1786,14 +2093,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.stopPvp()
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
-    controller.current?.selectShipCourt(ship)
-    controller.current?.returnToHall(parkMatch.current ? 'park' : 'inside')
+    controller.current?.returnToHall(parkMatch.current || quickReturnHere.current ? 'park' : 'inside')
     parkMatch.current = false
+    quickReturnHere.current = false
     setPhase('walking')
   }
 
   function openCourtMenu() {
-    controller.current?.selectShipCourt(onDeck)
     joystickPointer.current = null
     orbitPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
@@ -1863,6 +2169,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     onlineRace.current = round
     game.unlockAudio()
     game.clearLobbyKeys()
+    game.setRaceCoinListener(earnXu)
     resetRaceStick()
     setRaceRunning(true)
     void game.startWheelchairRace({ online: round })
@@ -1874,8 +2181,50 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }).catch(() => {})
   }
 
-  async function joinParkMatch(code: string, ticket: string, activity?: "badminton" | "race") {
-    if (phase !== 'walking' || inRace || raceRoom || pvpRef.current.active) return false
+  /** The waiting room, or the room one is in already; with a level, a new room for it. */
+  function openHouseRoom(invite?: HouseInvite, level?: number) {
+    if (houseRoom) {
+      setHouseRoomShown(true)
+      return true
+    }
+    if (phase !== 'walking' || inRace || raceRoom || pvpRef.current.active || raid && raid !== 'guide') return false
+    if (trip) cancelTravel()
+    releaseLobbyLook()
+    controller.current?.clearLobbyKeys()
+    controller.current?.setLobbyMove(0, 0)
+    setRaid(null)
+    setHousePanel(null)
+    setRadarExpanded(false)
+    setHouseRoomNow(null)
+    setHouseRoomShown(false)
+    setHouseRoom({ invite, level })
+    return true
+  }
+  /** Out of the room and back to where one stood before it; `gone` when that was not one's own doing. */
+  function leaveHouseRoom(gone = false) {
+    if (!houseRoom) return
+    setHouseRoom(null)
+    houseLaying.current++
+    setHouseRoomComing(false)
+    setHouseRoomNow(null)
+    setHouseRoomShown(false)
+    setHousePanel(null)
+    setHouseWon(null)
+    void controller.current?.layRoom(null, '', null)
+    if (gone) notify(text.houseRoom.gone)
+  }
+
+  // The map is raised while everybody still waits in the room, so that nobody has to be near the gate; not for each level that is only passed by.
+  const roomLevel = houseRoom && houseRoomNow?.phase === 'lobby' ? houseRoomNow.level : null
+  useEffect(() => {
+    if (roomLevel === null) return
+    const timer = window.setTimeout(() => controller.current?.prepareRoom(roomLevel), 600)
+    return () => window.clearTimeout(timer)
+  }, [roomLevel])
+
+  async function joinParkMatch(code: string, ticket: string, activity?: ParkActivity) {
+    if (phase !== 'walking' || inRace || raceRoom || houseRoom || pvpRef.current.active) return false
+    if (activity === 'house') return openHouseRoom({ code, ticket })
     if (activity === 'race') {
       openRaceRoom({ code, ticket })
       return true
@@ -1910,7 +2259,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     try {
       const client = ensurePvpClient()
       await client.connect()
-      client.createRoom(undefined, onDeck ? 'ship' : 'stadium')
+      client.createRoom(undefined, 'stadium')
     } catch {
       setCourtMenu((prev) => ({
         ...prev,
@@ -2044,7 +2393,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (!shouldRequestLook(inputMode, !chrome.lobby, lobbyLook,
+    if (!shouldRequestLook(inputMode, !chrome.lobby || phoActive, lobbyLook,
       typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
     lookDenied.current = false
     try {
@@ -2221,6 +2570,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function openMenu(tab?: MenuTab) {
+    if (casiloCardLockedRef.current) return
     dismissCoach()
     controller.current?.unlockAudio()
     joystickPointer.current = null
@@ -2279,6 +2629,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // Play pane, so the gate closes on its own; the Menu closes itself and any
   // court step or room sheet it carries with it.
   function closeMenuSheet() {
+    if (casiloCardLocked) return
     if (courtOpen && !(gameMenuOpen && !inRace)) {
       closeCourtMenu(true)
       return
@@ -2328,27 +2679,40 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   // --- Court actions shared by the gate sheet and the Menu's Play tab ------
-  function playAtCourt(rival: 'kiki' | 'bruno', opts: { challenge?: boolean } = {}) {
-    const ship = onDeck
+  function playAtCourt(rival: 'kiki' | 'bruno', opts: { challenge?: boolean; match?: boolean } = {}) {
+    if (opts.match && pvpRef.current.active && pvpRef.current.roomState === 'playing') return
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
-    start(rival, { enter: !ship && !inHall, ship, challenge: opts.challenge })
+    start(rival, { enter: !inHall, challenge: opts.challenge, match: opts.match })
+  }
+
+  function dailyAtCourt() {
+    closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    start('kiki', { enter: !inHall, daily: true })
   }
 
   function challengeAtGate() {
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
-    start('kiki', { ship: true, challenge: true })
+    start('kiki', { enter: !inHall, challenge: true })
   }
 
   function goToCourtGate() {
     if (courtMenu.step !== 'closed') closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
+    if (trip) cancelTravel()
     const game = controller.current
     if (!game) return
+    if (inHall) {
+      setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
+      return
+    }
     const travel: Travel = { id: 'quick', label: text.lobby.courtPlace, target: singlesGate }
+    const generation = ++travelGeneration.current
     setTrip(travel)
     game.walkToStop(singlesGate.x, singlesGate.z, (arrived) => {
+      if (generation !== travelGeneration.current) return
       setTrip((current) => current === travel ? null : current)
       // Arriving at the gate opens its sheet from onGateApproach; if the walk
       // stopped just short of that radius, open it here as well.
@@ -2364,8 +2728,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const game = controller.current
     if (!game) return
     const travel: Travel = { id: 'quick', label: text.lobby.shipCourt, target: shipEntry }
+    const generation = ++travelGeneration.current
     setTrip(travel)
     game.walkToShip((arrived) => {
+      if (generation !== travelGeneration.current) return
       setTrip((current) => current === travel ? null : current)
       if (arrived) setOnDeck(true)
     })
@@ -2411,7 +2777,39 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setMovement(next)
   }
 
-  useQuietCity(circusOpen && fishingOpen, muted, (value) => controller.current?.setMuted(value))
+  useQuietCity((circusOpen || boxingOpen) && fishingOpen, muted, (value) => controller.current?.setMuted(value))
+
+  useEffect(() => {
+    const player = createBgmPlayer({
+      muted: settings.current.mute,
+      onTrackChange: (track) => {
+        if (!track) return
+        setBgm((prev) => (prev.station === track.station && prev.trackId !== track.id ? { ...prev, trackId: track.id } : prev))
+      },
+    })
+    bgmPlayerRef.current = player
+    return () => {
+      player.dispose()
+      bgmPlayerRef.current = null
+    }
+  }, [])
+
+  const inSpecificGame = phase === 'playing' || phase === 'finished' || raceRunning || fishingOpen
+    || circusOpen || flightOpen || boxingOpen || casiloGame !== null || phoActive || overThere || raid !== null
+
+  useEffect(() => {
+    bgmPlayerRef.current?.apply(inSpecificGame ? { ...bgm, station: 'stage' } : bgm)
+    controller.current?.setConcertMuted(inSpecificGame || bgm.station !== 'stage')
+  }, [bgm, phase, inSpecificGame])
+
+  useEffect(() => {
+    bgmPlayerRef.current?.setMuted(muted)
+  }, [muted])
+
+  function updateBgm(next: BgmSelection) {
+    setBgm(next)
+    saveSetting(bgmStorageKey, JSON.stringify(next))
+  }
   function toggleAudio() {
     const value = !muted
     settings.current.mute = value
@@ -2441,6 +2839,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function cancelTravel() {
+    travelGeneration.current++
+    walkingToQuickCourt.current = false
     if (!trip) return
     setTrip(null)
     controller.current?.stopLobbyWalk()
@@ -2452,37 +2852,32 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     goQuickPlay()
   }
 
-  function walkToShipForQuickPlay(onArrive: (arrived: boolean) => void) {
+  function walkToCourtForQuickPlay(onArrive: (arrived: boolean) => void) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
-    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace, target: shipEntry }
+    const travel: Travel = { id: 'quick', label: text.lobby.courtPlace, target: singlesGate }
+    const generation = ++travelGeneration.current
     setTrip(travel)
-    game.walkToShip((arrived) => {
+    walkingToQuickCourt.current = true
+    game.walkToStop(singlesGate.x, singlesGate.z, (arrived) => {
+      if (generation !== travelGeneration.current) return
+      walkingToQuickCourt.current = false
       setTrip((current) => current === travel ? null : current)
       onArrive(arrived)
     })
   }
 
-  // Quick Play: one tap from anywhere. On the ship deck it plays straight
-  // away, under the stadium roof it enters the court, otherwise it walks to
-  // the ship court first and starts when it arrives.
   function goQuickPlay() {
-    const game = controller.current
-    if (!game) return
-    if (onDeck) {
-      setTrip(null)
-      start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
-      return
-    }
+    if (!controller.current) return
     if (inHall) {
       setTrip(null)
-      start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+      start('kiki', { enter: true, teachMovement: true, quickPlay: true })
       return
     }
-    walkToShipForQuickPlay((arrived) => {
+    walkToCourtForQuickPlay((arrived) => {
       if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) {
-        start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+        start('kiki', { enter: true, teachMovement: true, quickPlay: true })
       }
     })
   }
@@ -2493,28 +2888,92 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (trip) cancelTravel()
     const target = cityStops.race
     const travel: Travel = { id: 'goto', label: text.city.stops.race.label, target }
+    const generation = ++travelGeneration.current
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
+      if (generation !== travelGeneration.current) return
       setTrip((current) => current === travel ? null : current)
       onArrive(arrived)
     })
   }
 
-  function goToPlace(place: CityStop | 'gate', plant?: ParkPlantId) {
+  function openPlayGameAt(place: CityStop | 'gate', closingMenu = false) {
+    const busy = studioOpenRef.current || casiloOpenRef.current ||
+      (closingMenu ? chromeRef.current.overlay !== null && chromeRef.current.overlay !== 'menu'
+        : !canCompleteLobbyWalk(chromeRef.current, false))
+    if (busy) return
+    if (place === 'race') openRaceEntry()
+    else if (place === 'pho') openPhoLevels()
+    else if (place === 'boxing') openBoxing()
+    else if (place === 'rap-xiec') openCircus()
+    else if (place === 'flappy-bird') { openFishingNow(); setFlightOpen(true) }
+    else if (place === 'gate') controller.current?.enterHouse(currentLevel(doorRef.current))
+    else if (place === 'safari' && closingMenu) setSafariDeskRequest((n) => n + 1)
+  }
+
+  function goToPlace(place: CityStop | 'gate', friend?: FriendId, openOnArrive = false) {
+    if (casiloCardLockedRef.current) return
     const game = controller.current
     if (!game) return
+    // Gone for a walk in the city: the others play on without one.
+    leaveHouseRoom()
     if (trip) cancelTravel()
-    if (place === 'nghia-trang' && cityStop === place) return
-    // A plant is run to right up to the front of its bed.
-    const bed = plant && parkPlan.beds[plant]
-    const target = bed ? { x: bed.x, z: bed.z - bed.rz - 0.9 } : place === 'gate' ? gateArrival : cityArrival(place)
+    if (place === 'nghia-trang' && cityStop === place && !friend) return
+    if (place === 'tuan-tour' && cityStop === place && !friend) return
+    if (openOnArrive && !friend) {
+      const alreadyThere =
+        (place === 'race' && atWheelchairRace) ||
+        (place === 'pho' && cityStop === 'pho') ||
+        (place === 'boxing' && cityStop === 'boxing') ||
+        (place === 'rap-xiec' && cityStop === 'rap-xiec') ||
+        (place === 'flappy-bird' && cityStop === 'flappy-bird') ||
+        (place === 'gate' && doorSpot === 'gate') ||
+        (place === 'safari' && cityStop === 'safari')
+      if (alreadyThere) {
+        openPlayGameAt(place, true)
+        return
+      }
+    }
+    // A friend is run to right up to where it is.
+    const target = friend ? friendSpot(friend) : place === 'gate' ? gateArrival : cityArrival(place)
     const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
+    const generation = ++travelGeneration.current
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
+      if (generation !== travelGeneration.current) return
       setTrip((current) => current === travel ? null : current)
-      if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
-      if (place === 'race') openRaceEntry()
+      if (!arrived || !openOnArrive || friend) return
+      if (!canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
+      openPlayGameAt(place, false)
     })
+  }
+
+  function goToFishingAndOpen() {
+    if (trip) cancelTravel()
+    if (atFishingSpot) {
+      const busy = studioOpenRef.current || casiloOpenRef.current ||
+        (chromeRef.current.overlay !== null && chromeRef.current.overlay !== 'menu')
+      if (!busy) openFishingNow()
+      return
+    }
+    walkToFishingSpot((arrived) => {
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) {
+        openFishing()
+      }
+    })
+  }
+
+  // Somebody who has only the melon is shown how a friend is made, sent there by the won level or come by themselves.
+  const newcomer = friends.open && Object.keys(friends.hearts).length === 1
+  const firstPlant = newcomer && parkSpot && 'plant' in parkSpot && parkSpot.act === 'shake' ? parkSpot.plant : null
+  // Kept, so that the last step is still told once the friend is made.
+  useEffect(() => { if (firstPlant) setParkGuide((now) => now ?? firstPlant) }, [firstPlant])
+  const guided = parkGuide === 'off' ? null : parkGuide
+  function leadToPark() {
+    showHousePanel(null)
+    const plant = parkPlantIds.find((id) => plantStep(friendsRef.current, id) === 'shake')
+    setParkGuide(plant ?? null)
+    goToPlace('park', plant && plantFriend(plant))
   }
 
   function openWallet() {
@@ -2543,8 +3002,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const game = controller.current
     if (!game) return
     const travel: Travel = { id: 'fish', label: text.lobby.fishingSpot, target: fishingSpot }
+    const generation = ++travelGeneration.current
     setTrip(travel)
     game.walkToFishing((arrived) => {
+      if (generation !== travelGeneration.current) return
       setTrip((current) => current === travel ? null : current)
       onArrive(arrived)
     })
@@ -2557,13 +3018,81 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     saveSetting(biteStorageKey, writeBites(next))
   }
 
+  /** The city's part of the film; whoever has skipped the gate's part has skipped it all. */
+  function showFlood(who: readonly string[], done: () => void, still: readonly string[]) {
+    controller.current?.playFlood(who, done, still)
+    if (!lossSkipped.current) return
+    lossSkipped.current = false
+    controller.current?.skipFlood()
+  }
+
+  /** The tour, or the film of a loss from the gate on. */
+  function skipOver() {
+    lossSkipped.current = houseStore.get()?.look === 2
+    controller.current?.guardSkip()
+  }
+
   // A lost level: the zombies come through, and the player only watches.
   function loseDoor(level: number) {
     const next = flood(bitesRef.current, level, cityFolk, Math.random)
     controller.current?.leaveHouse()
     keepBites(next)
     setRaid('film')
-    controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
+    showFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
+  }
+
+  /** A level lost together: the same film for everybody, and each city keeps the victims as it can. */
+  function loseTogether(level: number, seed: number) {
+    // Whoever is there sees the film at the gate to its end first.
+    const now = houseStore.get()
+    if (now?.together && now.phase !== 'lost') {
+      lostTogether.current = { level, seed }
+      return
+    }
+    lostTogether.current = null
+    const own = unlocked(doorRef.current, level) ? level : currentLevel(doorRef.current)
+    const { who } = rollBite(level, cityFolk, seeded(seed)), next = floodTogether(bitesRef.current, who, own, cityFolk)
+    setHouseRoomShown(false)
+    setHousePanel(null)
+    controller.current?.stingerSound('fail')
+    controller.current?.leaveHouse()
+    keepBites(next)
+    setRaid('film')
+    const ill = next.flatMap((bite) => bite.who)
+    showFlood(who, () => {
+      controller.current?.setBitten(ill)
+      setRaid((now) => now && 'guide')
+    }, ill.filter((id) => !who.includes(id)))
+  }
+
+  /** The city's part of a level lost together, once the gate has been seen to open. */
+  function floodNow() {
+    if (lostTogether.current) loseTogether(lostTogether.current.level, lostTogether.current.seed)
+  }
+
+  /** Ready to try the lost level again. It is laid out once everybody has seen enough of the film. */
+  function againTogether() {
+    controller.current?.nextInRoom()
+    const missing = houseRoomNow?.seats.flatMap(({ id, name, start, here }, i) => id === houseRoomNow.me || start || !here ? [] : [name ?? text.houseRoom.guest(i + 1)]) ?? []
+    if (missing.length) notify(text.houseRoom.waitingOn(missing.join(', ')))
+  }
+
+  /** The lesson is lost, as it is meant to be: the very same film, but nobody stays bitten. */
+  function loseLesson() {
+    const next = flood(bitesRef.current, 1, cityFolk, Math.random).at(-1)!.who, ill = bitesRef.current.flatMap((bite) => bite.who)
+    knowDemo()
+    controller.current?.stingerSound('fail')
+    controller.current?.leaveHouse()
+    setRaid('trial film')
+    showFlood(next, () => {
+      controller.current?.setBitten(ill)
+      setRaid((now) => now && 'trial')
+    }, ill)
+  }
+
+  function knowDemo() {
+    freshRef.current = false
+    setDemoSeen(true)
   }
 
   /** The rules spoke: the HUD hears of it at once, the app only when the player comes, goes, wins or loses. */
@@ -2571,21 +3100,62 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const before = houseStore.get()
     houseStore.set(view)
     setOverThere(view !== null)
-    if (!view) return setHousePanel(null)
+    setHouseQuiet(false)
+    if (view?.phase === 'calm') lossSkipped.current = false
+    if (lostTogether.current && !view?.together) window.setTimeout(floodNow, 0)
+    if (!view) {
+      // Walked out of a real level: the next visit is taught anew, as long as level 1 is not held. Not after the lesson's own
+      // film, which leaves from inside the lesson and offers to play it again itself.
+      if (before && !before.demo && !doorRef.current.stars[0]) {
+        freshRef.current = true
+        setDemoSeen(false)
+      }
+      return setHousePanel(null)
+    }
+    // The lesson: it earns, costs and bites nothing. Lost, as it is meant to be, it ends on a card.
+    if (view.demo) {
+      if (view.phase === 'lost' && before?.phase !== 'lost') {
+        window.setTimeout(loseLesson, 0)
+      }
+      return
+    }
+    if (freshRef.current && !view.together) {
+      if (view.yard && view.phase === 'calm') controller.current?.guardDemo()
+      return
+    }
+    // Every level is a map of its own, so each time one is laid out its tour is shown. One that was left waiting is not.
+    if (!view.toured && view.phase === 'calm' && !view.look) controller.current?.guardWelcome()
+    setHouseQuiet(view.phase === 'calm' && !view.look && !view.down && !view.carrying && view.toured)
     if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
-    // A breath first, to see the last of it.
+    // A room says itself when all is lost, with whom that costs.
+    if (view.together && !view.stars) return void window.setTimeout(floodNow, 0)
+    // A breath first, to see the last of it. After a loss that has been seen already: whoever got through was followed to the arch.
     window.setTimeout(() => {
       controller.current?.stingerSound(view.stars ? 'pass' : 'fail')
       if (!view.stars) return loseDoor(view.level)
-      const first = !doorRef.current.stars.length, walk = walkOn(doorRef.current.stars, view.level, doorLevels.length), { save, xu } = finishLevel(doorRef.current, view.level, view.stars)
+      if (view.together && !unlocked(doorRef.current, view.level)) {
+        // Helped with a level that is not open to one yet: a little for the help, and one's own way stays as it was.
+        earnXu(helped)
+        setHouseWon({ stars: view.stars, xu: helped, first: false, walk: null })
+        if (houseStore.get()?.phase === 'won') setHousePanel('won')
+        return
+      }
+      const first = !doorRef.current.stars.length && !view.together, walk = walkOn(doorRef.current.stars, view.level, doorLevels.length), { save, xu } = finishLevel(doorRef.current, view.level, view.stars)
       keepDoor(save)
       earnXu(xu)
       keepBites(biteAfterWin(bitesRef.current, view.level))
       if (view.level === 1) updateFriends(openHearts)
       setHouseWon({ stars: view.stars, xu, first, walk })
       // Whoever has walked out by now keeps the stars and is shown no card.
-      if (houseStore.get()) setHousePanel('won')
-    }, 900)
+      if (houseStore.get()?.phase === 'won') setHousePanel('won')
+    }, view.stars ? 900 : 0)
+  }
+
+  /** Out of the lesson and into the game. */
+  function leaveDemo() {
+    knowDemo()
+    setHousePanel(null)
+    controller.current?.guardReal()
   }
 
   function doInHouse() {
@@ -2596,6 +3166,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function showHousePanel(panel: HousePanel) {
+    if (houseStore.get()?.together) {
+      if (housePanel === 'won' && panel !== 'won') {
+        controller.current?.nextInRoom()
+        setHouseWon(null)
+        return setHousePanel(null)
+      }
+      return setHousePanel(panel)
+    }
     // Past the stars the next open level waits, and everybody stands where they stood.
     if (housePanel === 'won' && panel !== 'won') controller.current?.startLevel(currentLevel(doorRef.current))
     // The way on is drawn once, straight after the stars.
@@ -2622,8 +3200,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
   }
 
-  function openFishingNow() {
+  function openFishingNow(direct = false) {
+    fishingSession.current.start(direct)
+    setFishingDirect(false)
     setCircusOpen(false)
+    setFlightOpen(false)
+    setBoxingOpen(false)
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -2639,8 +3221,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function closeFishing() {
     controller.current?.setFishingOpen(false)
     setFishingOpen(false)
-    // Reaching the fishing spot and giving it a try earns the fish stamp.
-    awardStamp('fish')
+    if (fishingSession.current.close()) awardStamp('fish')
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
@@ -2662,6 +3243,40 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
+  // Flappy Bird takes the screen in the same way.
+  function openFlight() {
+    if (!canOpenFishing(chromeRef.current)) return
+    openFishingNow()
+    setFlightOpen(true)
+  }
+  useEffect(() => { if (cityStop === 'flappy-bird') void loadFlight().catch(() => {}) }, [cityStop])
+
+  function closeFlight() {
+    controller.current?.setFishingOpen(false)
+    setFlightOpen(false)
+    setFishingOpen(false)
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  function openBoxing() {
+    openFishingNow()
+    setBoxingOpen(true)
+  }
+
+  useEffect(() => { if (cityStop === 'boxing') void loadBoxing().catch(() => {}) }, [cityStop])
+
+  function closeBoxing() {
+    controller.current?.setFishingOpen(false)
+    setBoxingOpen(false)
+    setFishingOpen(false)
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  function keepFlightBest(score: number) {
+    setFlightBest(score)
+    saveSetting(flightStorageKey, String(score))
+  }
+
   function passCircusAct(next: CircusSave, xu: number) {
     setCircus(next)
     saveSetting(circusStorageKey, writeCircus(next))
@@ -2671,6 +3286,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function openStudio() { openCharacterStudio() }
 
   function openCharacterStudio(onParkReady?: (name: string) => void) {
+    if (casiloCardLockedRef.current) return
     releaseLobbyLook()
     if (trip) cancelTravel()
     setGameMenuOpen(false)
@@ -2691,6 +3307,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setCasiloOpen(true)
   }
   function closeCasilo() {
+    if (casiloCardLocked) return
+    if (activeCardTable() && casiloGame !== null) { closeCasiloGame(); return }
     setCasiloGame(null)
     controller.current?.setStudioOpen(false)
     setCasiloOpen(false)
@@ -2700,15 +3318,32 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // above Casilô's floor directory; the directory stays open behind it, so
   // the world controls keep belonging to the overlay stack.
   function openCasiloGame(game: CasiloGameId) {
+    if (casiloCardLocked) return
     if (game === 'xi-dach' || game === 'holdem' || game === 'tien-len' || game === 'bowling' || game === 'xiangqi' || game === 'chess') setCasiloGame(game)
   }
+  function activeCardTable(): 'xi-dach' | 'holdem' | 'tien-len' | null {
+    return casiloGame === 'xi-dach' || casiloGame === 'holdem' || casiloGame === 'tien-len' ? casiloGame : null
+  }
   function closeCasiloGame() {
+    if (casiloCardLocked) return
+    const active = activeCardTable()
+    if (active && readCasiloRoundRecovery(active)) return
     setCasiloGame(null)
     requestAnimationFrame(() => {
       const back = document.querySelector<HTMLElement>('dialog.casilo-viewer .casilo-close')
       if (back) back.focus({ preventScroll: true })
     })
   }
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (!casiloCardLocked || event.code !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => window.removeEventListener('keydown', escape, true)
+  }, [casiloCardLocked])
+
   function saveAppearance(next: Appearance, name: string | null) {
     saveSetting(appearanceKey, JSON.stringify(next))
     controller.current?.setAppearance(next)
@@ -2737,6 +3372,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   arcadeCallbacks.current = {
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
+      if (phoActive) return
       lastMenuTab.current = 'play'
       setMenuTab('play')
       setGameMenuOpen(true)
@@ -2744,11 +3380,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
   const arcadeOnAction = useCallback(() => arcadeCallbacks.current.onAction(), [])
   const arcadeOnOpen = useCallback(() => arcadeCallbacks.current.onOpenArcade(), [])
-  const getRadarPose = useCallback(() => {
-    const pose = controller.current?.club.getLocalPlayerPose()
-    const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
-    return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
-  }, [])
+  const getRadarPose = useCallback(() =>
+    controller.current?.getRadarPose() ?? { x: 0, z: 32, yaw: 0, cameraYaw: 0 }, [])
+  const getCrew = useCallback(() => controller.current?.houseSpots().people, [])
   // Inside the cemetery the whole HUD stays; the radar also marks the ghost.
   const haunted = walking && !raceRunning && cityStop === 'nghia-trang'
   const getBlip = useCallback(() => {
@@ -2756,6 +3390,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
   const [safariPill, setSafariPill] = useState(false)
+  const [safariDeskRequest, setSafariDeskRequest] = useState(0)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // Keep park presence mounted during matches after the first walk.
@@ -2777,7 +3412,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
   const arcadeRoom = arcade?.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
-  const roomChip = chrome.roomChip ? (
+  const roomChip = chrome.roomChip && !phoActive ? (
     courtRoom ? (
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind="court"
@@ -2823,7 +3458,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
-  if (chrome.pill && !stopHasOwnPill && !overThere) {
+  if (chrome.pill && !phoActive && !stopHasOwnPill && !overThere) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
     } else if (shelfPill) {
@@ -2841,6 +3476,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       })
     } else if (cityStop === 'rap-xiec') {
       pill = pillButton('tent', text.city.stops['rap-xiec'].pill, text.city.stops['rap-xiec'].label, openCircus, undefined, 'circus')
+    } else if (cityStop === 'flappy-bird') {
+      pill = pillButton('flight', text.city.stops['flappy-bird'].pill, text.city.stops['flappy-bird'].label, openFlight, undefined, 'flight')
+    } else if (cityStop === 'boxing') {
+      pill = pillButton('glove', text.city.stops.boxing.pill, text.city.stops.boxing.label, openBoxing, undefined, 'boxing')
     } else if (atNursingHome) {
       pill = pillButton('heart', text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
         setNursingOpen(true)
@@ -2853,8 +3492,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       pill = pillButton('throw', text.door.throwAt, undefined, () => controller.current?.throwFruit(), text.door.help, 'cure')
     } else if (cityStop === 'casilo') {
       pill = pillButton('dice', text.city.stops.casilo.pill, text.city.stops.casilo.label, openCasilo, undefined, 'casilo')
-    } else if (inHall || onDeck) {
-      pill = pillButton('shuttle', onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
+    } else if (inHall) {
+      pill = pillButton('shuttle', text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
       const distance = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
       pill = pillButton(questAction[questStepId], text.city.shortQuests[questStepId], text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle, 'quest')
@@ -2863,22 +3502,32 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
   }
 
-  // Distances in the pill follow the player while walking; the map tab
-  // measures once when opened.
+  // Distances in the pill follow the player while walking; only re-render App
+  // when the rounded integer metre distance actually changes (avoids 2 Hz full-tree churn while idle).
+  const lastQuestDist = useRef(-1)
   useEffect(() => {
-    if (!chrome.pill || !questStop || stopHasOwnPill || trip) return
-    const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
+    if (!chrome.pill || phoActive || !questStop || stopHasOwnPill || trip) {
+      lastQuestDist.current = -1
+      return
+    }
+    const id = window.setInterval(() => {
+      const next = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
+      if (next !== lastQuestDist.current) {
+        lastQuestDist.current = next
+        setPositionTick((n) => n + 1)
+      }
+    }, 500)
     return () => window.clearInterval(id)
-  }, [chrome.pill, questStop, stopHasOwnPill, trip])
+  }, [chrome.pill, phoActive, questStop, stopHasOwnPill, trip])
 
   // The city keeps the door as the saves have it: who stands in the pots, and
   // whether the lamps over it call.
   useEffect(() => {
     if (phase === 'loading' || phase === 'failed') return
     controller.current?.setFriends(friends)
-    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length)
+    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length, fresh)
     controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
-  }, [phase, friends, doorSave])
+  }, [phase, friends, doorSave, fresh])
   useEffect(() => {
     if (phase !== 'loading' && phase !== 'failed') controller.current?.setBitten(bites.flatMap((bite) => bite.who))
   }, [phase, bites])
@@ -2890,6 +3539,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.setHousePaused(houseCovered)
   }, [houseCovered])
 
+  // Whatever takes one off the streets takes one out of the room too.
+  const roomElsewhere = houseRoom !== null && (phase !== 'walking' && phase !== 'loading' || inRace || raceRoom !== null || pvp.active)
+  useEffect(() => { if (roomElsewhere) leaveHouseRoom() }, [roomElsewhere])
+  // The page was loaded anew in the middle of a level: the seat is still kept for a moment.
+  const cameBack = useRef(false)
+  useEffect(() => {
+    if (phase !== 'walking' || cameBack.current) return
+    cameBack.current = true
+    const left = roomLeftOpen()
+    if (left) openHouseRoom(left)
+  }, [phase])
+
   // The desktop hint shows until the first time the Menu opens.
   useEffect(() => {
     if (!desktop || !desktopHint || !chrome.lobby) return
@@ -2900,18 +3561,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return () => window.clearTimeout(id)
   }, [desktop, desktopHint, chrome.lobby])
 
+  const fishingSessionId = fishingSession.current.id
+
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
     <main inert={chrome.overlay === 'fishing' || studioOpen || casiloOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
       <h1 className="visually-hidden">{text.brand.name}</h1>
-      <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
+      <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally && !soloMatch
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
         {parkMounted && (
           <LazyChunk load={loadParkSession} text={text}>
-            {(ParkSession) => <ParkSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={handleClubSheet} parkAvailable={walking && !inRace && !raceRoom && !pvp.active && !studioOpen && !casiloOpen}
-              onParkMatch={joinParkMatch} onRaceLobby={raceRoom ? setRaceParkLobby : undefined} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere} muted={muted} musicRequest={musicRequest} />}
+            {(ParkSession) => <ParkSession controller={controller} visible={showLobbyChrome} sheet={chrome.overlay === 'club'} text={text}
+              onSheet={handleClubSheet} parkAvailable={walking && !inRace && !raceRoom && !houseRoom && !pvp.active && !studioOpen && !casiloOpen}
+              onParkMatch={joinParkMatch} onRaceLobby={raceRoom || houseRoom ? setRaceParkLobby : undefined} onCreateCharacter={openCharacterStudio} chip={!roomChipPeer && !overThere && !guided} muted={muted} musicRequest={musicRequest} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
@@ -2929,6 +3592,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             <BadmintonScoreBar
               text={text}
               pvp={pvp}
+              soloMatch={soloMatch}
+              masteryStyle={pvp.active ? undefined : activeMasteryStyle}
               shownPoints={shownPoints}
               shownMultiplier={shownMultiplier}
               shownTier={shownTier}
@@ -2938,7 +3603,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             />
           )}
         </header>}
-        {walking && chrome.lobby && !raceRunning && (
+        {walking && showLobbyChrome && !raceRunning && (
           <GtaCityRadar
             getPose={getRadarPose}
             quest={cityQuest}
@@ -2950,13 +3615,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             haunted={haunted}
             getBlip={getBlip}
             house={houseStore}
+            getCrew={houseRoom && overThere ? getCrew : undefined}
             onOpenMap={() => openMenu('city')}
             text={text}
           />
         )}
         <div className="hud-tools gta-hud-tr">
           {gokuHudVisible && gokuHud.kamehamehaVisible && (
-            <div className="goku-actions">
+            <div className="goku-actions" data-over={overThere || undefined}>
               {gokuHud.transformVisible && (
                 <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
                   onClick={() => controller.current?.transformGoku()}>
@@ -2983,7 +3649,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               ))}
             </div>
           )}
-          {walking && chrome.wallet && !raceRunning && !overThere && (
+          {walking && chrome.wallet && !raceRunning && !overThere && !phoActive && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <CoinIcon />
@@ -2998,8 +3664,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               )}
             </div>
           )}
-          {chrome.menuButton && (
+          {chrome.menuButton && !phoActive && (
             <div className="gta-tr-btns">
+              <button
+                className="lang-toggle-btn gta-sq-btn"
+                type="button"
+                aria-label={text.settings.languageAria(localeNames[locale])}
+                title={text.settings.languageAria(localeNames[locale])}
+                onClick={toggleLocale}
+              >
+                <SheetMenuIcon kind="globe" />
+                <span>{localeShort[locale]}</span>
+              </button>
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
                 <MenuIcon />
@@ -3014,12 +3690,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {phase === 'playing' && (
           <BadmintonArenaHeader
             text={text}
-            pvpActive={pvp.active}
+            pvpActive={pvp.active || !!soloMatch}
             shownTier={shownTier}
             shownTierLabel={shownTierLabel}
             quickTarget={quickTarget}
             quickProgress={quickProgress}
             challenge={challenge}
+            rally={rally}
             showCharge={showCharge}
             fireReady={fireReady}
             perfectCharge={perfectCharge}
@@ -3031,7 +3708,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <div className="lobby" onClickCapture={(event) => {
             if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
           }}>
-            {chrome.joystick && (!desktop || (chrome.racing && raceRoom)) && <div
+            {chrome.joystick && !raceHud?.finish && (!desktop || (chrome.racing && raceRoom)) && <div
               className="virtual-joystick"
               data-compact-only={desktop || undefined}
               data-active={joystickKnob.active}
@@ -3048,10 +3725,28 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {walking && chrome.lobby && !raceRunning && !overThere && !phoActive && !trip && (
+              <button
+                type="button"
+                className="lobby-sprint-btn"
+                data-active={lobbySprint ? 'true' : undefined}
+                aria-pressed={lobbySprint}
+                aria-label={text.lobby.sprintAria(lobbySprint)}
+                title={text.lobby.sprintAria(lobbySprint)}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={toggleLobbySprint}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M13 2L4.5 13H11l-1 9 9.5-11H13l0-9Z" fill="currentColor" />
+                </svg>
+                <span>{text.lobby.sprint}</span>
+                {lobbySprint && <small>{'2×'}</small>}
+              </button>
+            )}
+            {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
-            {walking && (
+            {walking && !phoActive && (
               <LazyChunk load={loadCityUi} text={text}>
                 {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
@@ -3060,6 +3755,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
+                  onPhoShift={startPhoService} phoStars={wallet.phoStars}
+                  phoScores={wallet.phoScores} initialPhoLevels={returnToPhoLevels}
                   onPho={(choice: PhoChoice, price: number) => {
                     handleSpend(price)
                     notify(textNow.current.gta.boughtFeed(textNow.current.city.pho[choice].name, price), { tone: 'info' })
@@ -3074,21 +3771,28 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   desktop={desktop} />}
               </LazyChunk>
             )}
-            {pill}
+            {phoRun && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu} onDiscard={chargePhoDiscard}
+              level={phoRun.level} practice={phoRun.tutorial} onFinish={finishPhoLevel}
+              onExit={leavePhoService} onBlockInput={stopPhoInput} />}
+            {/* While a friendship is being led, no other button offers anything else. */}
+            {!guided || trip || parkSpot ? pill : null}
+            {guided && !overThere && <ParkGuide text={text.park.guide} name={(locale === 'vi' ? friendCopyVi : friendCopyEn)[plantFriend(guided)].name} plant={guided} save={friends}
+              near={parkSpot !== null && 'plant' in parkSpot && parkSpot.plant === guided} running={trip !== null}
+              onRun={() => { setParkGuide(guided); goToPlace('park', plantFriend(guided)) }} onGate={() => { setParkGuide('off'); goToPlace('gate') }} onClose={() => setParkGuide('off')} />}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
                 <span className="coach-ring" aria-hidden="true" />
                 <span className="coach-tip">{text.onboard.coachJoystick}</span>
               </div>
             )}
-            {coachPill && (inHall || onDeck) && (
+            {coachPill && inHall && (
               <div className="coach coach-pill" role="status">
                 <span className="coach-tip">{text.onboard.coachPill}</span>
               </div>
             )}
           </div>
         )}
-        {walking && chrome.toast && feed.length > 0 && activeStinger === null && (
+        {walking && chrome.toast && !phoActive && feed.length > 0 && activeStinger === null && (
           <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
@@ -3098,13 +3802,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
-            {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, plant) => { showHousePanel(null); goToPlace(place, plant) }}
-              onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
+            {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh && !houseRoom} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
+              onDo={doInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
+              onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} />}
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} openDeskRequest={safariDeskRequest} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -3119,6 +3823,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               quest={cityQuest}
               stamps={stampBook}
               onSelect={pickWheelSlice}
+              onPlayNow={playWheelNow}
+              lastActivity={lastActivity}
+              directEnabled={canPlayActivityNow(chrome.overlay, overThere || phoActive, controller.current?.getPlayerPosition().x ?? NaN, safariGateX)}
               onClose={() => setWheelOpen(false)}
               text={text}
             />}
@@ -3130,7 +3837,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               <div className="race-countdown" role="status" aria-live="assertive">
                 <div className="race-countdown-inner" data-push-open={raceHud.pushOffOpen}>
                   <small className="race-countdown-kicker">{text.race.kicker}</small>
-                  <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                  <span className="race-countdown-mark">
+                    <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                    {raceHud.pushOffClosesAt !== undefined && raceHud.countdown === 2 && (raceHud.pushOffOpen
+                      ? <RacePushOffSweep closesAt={raceHud.pushOffClosesAt} />
+                      : performance.now() < raceHud.pushOffClosesAt - pushOffWindowMs && <RacePushOffPreview opensAt={raceHud.pushOffClosesAt - pushOffWindowMs} />)}
+                  </span>
                   <span className="race-countdown-dots" aria-hidden="true">
                     {[3, 2, 1].map((n) => (
                       <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
@@ -3144,8 +3856,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               {(Hud) => <Hud
                 text={text}
                 hud={raceHud}
+                shortTrial={raceShortTrial && !raceRoom}
                 hint={(!raceHintTouched && raceHintSeen < 2) || Boolean(raceHud?.item && !raceHud.itemSpinning) || Boolean(raceHud?.glideCue && raceHud.glideCue !== 'none')}
                 desktop={desktop}
+                coinTipFirstTime={!raceCoinTipSeen}
+                coinTipPaused={gameMenuOpen}
+                onCoinTipSeen={raceShortTrial && !raceRoom ? undefined : markRaceCoinTipSeen}
+                boostKey={keys.Race.Boost}
+                leftKey={keys.Race.Left}
+                rightKey={keys.Race.Right}
                 xu={wallet.xu}
                 delta={coinDelta}
                 playerColor={playerRaceColor}
@@ -3157,8 +3876,26 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </LazyChunk>
           </>
         )}
-        {raceRoom && <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
-          onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
+        {raceRoom && <LazyChunk load={loadRaceMultiplayerPanel} text={text} onDismiss={() => { syncOnlineRace(null); setRaceRoom(null) }}>
+          {(RaceMultiplayerPanel) => <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
+            onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward} />}
+        </LazyChunk>}
+        {houseRoom && <LazyChunk load={loadHouseRoom} text={text} onDismiss={() => leaveHouseRoom()}>
+          {(HouseRoom) => <HouseRoom text={text} invite={houseRoom.invite} level={houseRoom.level} appearance={appearance} mates={broughtBy(friends)} open={currentLevel(doorSave)} parkLobby={raceParkLobby}
+            shown={chrome.overlay === 'houseRoom'} arriving={houseRoomComing} onHide={() => setHouseRoomShown(false)} onRoom={setHouseRoomNow}
+            onLaid={(laid, seat, link) => {
+              if (laid) {
+                setHousePanel(null)
+                setHouseWon(null)
+                setRaid(null)
+                setHouseRoomShown(false)
+              }
+              const nth = ++houseLaying.current
+              setHouseRoomComing(!!laid && !overThere)
+              void controller.current?.layRoom(laid, seat, link).finally(() => { if (nth === houseLaying.current) setHouseRoomComing(false) })
+            }}
+            onState={(state) => controller.current?.hearRoom(state)} onLost={loseTogether} onClose={leaveHouseRoom} />}
+        </LazyChunk>}
         {chrome.overlay === 'raceEntry' && raceEntryOpen && (
           <LazyChunk load={loadRaceEntrySheet} text={text} onDismiss={() => setRaceEntryOpen(false)}>
             {(RaceEntry) => {
@@ -3203,98 +3940,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
           </Sheet>
         )}
-        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && raceResult.failed && (
-          <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.glideFailTitle} closeLabel={text.race.thanks} placement="center" className="race-result-sheet race-result-sheet--failed"
-            footer={<>
-              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true }) }}>
-                {text.race.quickRetry}
-              </button>
-              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
-                {text.race.thanks}
-              </button>
-            </>}>
-            <p className="race-result-desc" role="alert">{text.race.glideFailDesc}</p>
-            <dl className="race-result-stats">
-              <div>
-                <dt>{text.race.time}</dt>
-                <dd>{formatRaceClock(raceResult.seconds)}</dd>
-              </div>
-            </dl>
-          </Sheet>
-        )}
-        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && !raceResult.failed && (
-          <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet"
-            footer={<>
-              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true }) }}>
-                {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
-              </button>
-              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
-                {text.race.thanks}
-              </button>
-            </>}>
-            <div className="race-result-place">
-              {racePlace <= 3 && <RaceModeIcon mode="cup" />}
-              <b aria-hidden="true">{racePlace}</b>
-              <span className="race-result-rank">{text.race.rank(racePlace)}</span>
-            </div>
-            {raceRecord?.cupChampion && (
-              <p className="race-result-best" role="status">
-                <strong><TrophyIcon /> {text.race.cupChampion(raceRecord.cupChampion)}</strong>
-                {raceRecord.unlockedPace ? ` · ${text.race.unlockedBanner(raceRecord.unlockedPace)}` : ''}
-              </p>
-            )}
-            {raceRecord && (
-              <dl className="race-result-stats">
-                <div>
-                  <dt>{text.race.time}</dt>
-                  <dd>{formatRaceClock(raceResult.seconds)}</dd>
-                </div>
-                <div>
-                  <dt>{text.race.rewardLabel}</dt>
-                  <dd>{text.race.coins(raceRecord.prize)}</dd>
-                </div>
-                {raceRecord.coins > 0 && (
-                  <div>
-                    <dt>{text.race.pickedUpLabel}</dt>
-                    <dd>{text.race.coins(raceRecord.coins)}</dd>
-                  </div>
-                )}
-                {(raceRecord.dailyReward ?? 0) > 0 && (
-                  <div>
-                    <dt>{text.race.dailyTitle}</dt>
-                    <dd>+{raceRecord.dailyReward} Xu</dd>
-                  </div>
-                )}
-              </dl>
-            )}
-            {raceMode === 'cup' && cupStandings && (
-              <p className="race-result-best" role="status">
-                {text.race.cupStandingsTitle}: {text.race.cupProgress(Math.min(3, cupStandings.raceIndex), cupStandings.scores[0])}
-              </p>
-            )}
-            {raceRecord?.splitComparisons && raceRecord.splitComparisons.length > 0 && (
-              <dl className="race-result-stats" aria-label={text.race.time}>
-                {raceRecord.splitComparisons.map((split) => (
-                  <div key={split.sector}>
-                    <dt>{text.race.splitLabel(split.sector)}</dt>
-                    <dd>
-                      {formatRaceClock(split.seconds)}
-                      {split.deltaSec !== null
-                        ? ` (${split.deltaSec > 0 ? '+' : ''}${split.deltaSec.toFixed(1)}s)`
-                        : ''}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {raceRecord?.best && (
-              <p className="race-result-best" role="status">
-                {raceRecord.newBest ? <strong>{text.race.newBest}</strong> : text.race.personalBest(formatRaceClock(raceRecord.best.total))}
-              </p>
-            )}
-            <p className="race-result-desc">{text.race.desc(racePlace)}</p>
-          </Sheet>
-        )}
+        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && <LazyChunk load={loadRaceResultSheet} text={text} onDismiss={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
+          {(RaceResultSheet) => <RaceResultSheet text={text} raceResult={raceResult} raceRecord={raceRecord} raceMode={raceMode} racePrefs={racePlayedPrefs} cupStandings={cupStandings} raceShortTrial={raceShortTrial} onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} onRetry={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true, respectUnlock: raceRespectUnlock.current }) }} />}
+        </LazyChunk>}
         <BadmintonPlayOverlay
           text={text}
           playing={phase === 'playing'}
@@ -3311,6 +3959,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           soloAccent={soloAccent}
           shownStreak={shownStreak}
           showGesture={showGesture}
+          movement={movement}
           guide={guide}
           leftButton={leftButton}
           onPointerDown={beginCourtGesture}
@@ -3330,6 +3979,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             pvp={pvp}
             rally={rally}
             review={review}
+            soloMatch={soloMatch}
+            career={careerProgress}
+            brunoOpen={brunoOpen}
             bestScore={bestScore}
             newScoreRecord={newScoreRecord}
             runHighlight={runHighlight}
@@ -3338,11 +3990,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             quickProgress={quickProgress}
             quickPlayBest={quickPlayBest.current}
             challenge={challenge}
+            daily={dailyRun.current ? { day: dailyRun.current, ...badmintonDaily.get(dailyRun.current) } : undefined}
             newBruno={newBruno}
             breakReason={breakReason}
             missed={missed}
-            soloShipCourt={soloShipCourt.current}
-            finishedAt={finishedAtRef.current}
             resultButton={resultButton}
             onReturnToHall={returnToHall}
             onRematch={requestPvpRematch}
@@ -3351,7 +4002,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {chrome.overlay === 'racePause' && (
           <Sheet open onClose={closeGameMenu} title={text.race.pauseTitle} closeLabel={text.race.close} placement="center">
-            <p>{text.race.paused}</p>
             <div className="mode-actions">
               <button className="primary" type="button" onClick={closeGameMenu}>{text.race.resume}</button>
               <button className="mode-back" type="button" onClick={leaveRace}>{text.race.leave}</button>
@@ -3394,6 +4044,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               onBack={closeTopSheet}
               onResume={resumeMenu}
               xu={wallet.xu}
+              directPlay={{ lastActivity, enabled: walking && canPlayActivityNow(chrome.overlay, overThere || phoActive, controller.current?.getPlayerPosition().x ?? NaN, safariGateX), onPlay: playWheelNow }}
               text={text}
               court={{
                 step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
@@ -3401,9 +4052,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 pvpStatus: courtMenu.pvpStatus,
                 pvpMessage: courtMenu.pvpMessage ? pvpMessageText(courtMenu.pvpMessage, text) : '',
                 onRoomCode: (roomCode) => setCourtMenu((prev) => ({ ...prev, roomCode, pvpStatus: 'idle' })),
-                place: onDeck ? 'deck' : inHall ? 'gate' : 'far',
+                place: inHall ? 'gate' : 'far',
                 onQuickPlay: quickPlayFromSheet,
+                onMatchKiki: () => playAtCourt('kiki', { match: true }),
+                onMatchBruno: () => playAtCourt('bruno', { match: true }),
                 onChallenge: challengeAtGate,
+                onDaily: dailyAtCourt,
+                daily: { day: localDay(), ...badmintonDaily.get(localDay()) },
                 onBruno: () => playAtCourt('bruno'),
                 onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
                 onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
@@ -3421,6 +4076,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   copied: pvp.copied,
                 },
                 brunoOpen,
+                career: careerProgress,
+                mastery, masteryStyle: activeMasteryStyle, onMastery: selectMastery,
                 bestStreak,
                 bestScore,
               }}
@@ -3428,6 +4085,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 player: () => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 },
                 quest: cityQuest,
                 onGo: (place) => { closeMenuSheet(); goToPlace(place) },
+                onGoGame: (place) => { closeMenuSheet(); goToPlace(place, undefined, true) },
                 onCourt: goToCourtGate,
                 onShip: goToShipCourt,
                 onFish: () => {
@@ -3435,8 +4093,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   if (trip) cancelTravel()
                   walkToFishingSpot(() => {})
                 },
+                onFishGame: () => {
+                  closeMenuSheet()
+                  goToFishingAndOpen()
+                },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 onCasilo: openCasilo,
+                onHouseRoom: online ? () => { closeMenuSheet(); openHouseRoom() } : undefined,
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
                 friends: { have: Object.keys(friends.hearts).length, onOpen: () => { closeMenuSheet(); setFriendsOpen(true) } },
@@ -3464,6 +4127,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   saveSetting('badminton-arcade.soft-frights', String(!soft))
                   return !soft
                 }),
+                showFps,
+                onShowFps: () => setShowFps((on) => {
+                  saveSetting('badminton-arcade.show-fps', String(!on))
+                  return !on
+                }),
                 fullscreen,
                 fullscreenBlocked,
                 fullscreenLabel: fullscreenLabel(fullscreen, text),
@@ -3474,6 +4142,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onLocale: toggleLocale,
                 onStudio: openStudio,
                 onMusic: parkMounted && walking ? openMusicFromMenu : undefined,
+                bgm,
+                onBgm: updateBgm,
+                onBgmNext: () => bgmPlayerRef.current?.next(),
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,
                 onKeys: (value) => { setKeys(value); save('controls.v1', value) },
@@ -3494,26 +4165,28 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
-          {(Raid) => <Raid text={text} film={raid === 'film'} onSkip={() => controller.current?.skipFlood()} onGo={() => setRaid(null)}
-            onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
+          {(Raid) => <Raid text={text} film={raid === 'film' || raid === 'trial film'} trial={raid === 'trial film' || raid === 'trial'} onFriends={online && !houseRoom && raid === 'guide' && bites.length ? () => openHouseRoom(undefined, bites.at(-1)!.level) : undefined}
+            onSkip={() => controller.current?.skipFlood()}
+            onGo={() => { setRaid(null); if (houseRoom) return leaveHouseRoom(); if (raid === 'trial' && !controller.current?.enterHouse(currentLevel(doorRef.current))) goToPlace('gate') }}
+            onAgain={() => { setRaid(null); if (houseRoom) return againTogether(); if (raid === 'trial') { if (controller.current?.enterHouse(1)) controller.current.guardDemo(); else goToPlace('gate'); return } if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}
-      {chapterNews && housePanel === null && (
+      {chapterNews && housePanel === null && (!overThere || houseQuiet) && (
         <LazyChunk load={loadChapterSheet} text={text} onDismiss={() => setChapterNews(null)}>
-          {(News) => <News chapter={chapterNews} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
+          {(News) => <News chapter={chapterNews} stay={overThere} save={friends} player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }} quest={cityQuest} text={text}
             onClose={() => setChapterNews(null)} onGo={(place) => { setChapterNews(null); goToPlace(place) }} />}
         </LazyChunk>
       )}
       {chrome.overlay === 'friends' && (
         <LazyChunk load={loadFriendBook} text={text} onDismiss={() => setFriendsOpen(false)}>
           {(Book) => <Book save={friends} locale={locale} text={text} onClose={() => setFriendsOpen(false)}
-            onGo={(place, plant) => { setFriendsOpen(false); goToPlace(place, plant) }} />}
+            onGo={(place, friend) => { setFriendsOpen(false); goToPlace(place, friend) }} />}
         </LazyChunk>
       )}
     </main>
     {walking && (
       <LazyChunk load={loadArcadeRuntime} text={text}>
-        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen && !casiloOpen}
+        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen && !casiloOpen && !casiloCardLocked}
           text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
       </LazyChunk>
     )}
@@ -3529,37 +4202,37 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {casiloOpen && (
       <LazyChunk load={loadCasiloOverlay} text={text} onDismiss={closeCasilo}>
-        {(Casilo) => <Casilo text={text} reduced={reduced} onPlay={openCasiloGame} onClose={closeCasilo} />}
+        {(Casilo) => <Casilo text={text} reduced={reduced} onPlay={openCasiloGame} onClose={closeCasilo} closeDisabled={casiloCardLocked} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'xi-dach' && (
       <LazyChunk load={loadXiDachTable} text={text} onDismiss={closeCasiloGame}>
-        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} />}
+        {(XiDach) => <XiDach text={text} onClose={closeCasiloGame} onRoundLockChange={setCasiloCardLocked} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'holdem' && (
       <LazyChunk load={loadHoldemTable} text={text} onDismiss={closeCasiloGame}>
-        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} />}
+        {(Holdem) => <Holdem text={text} onClose={closeCasiloGame} onRoundLockChange={setCasiloCardLocked} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'tien-len' && (
       <LazyChunk load={loadTienLenTable} text={text} onDismiss={closeCasiloGame}>
-        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} />}
+        {(TienLen) => <TienLen text={text} onClose={closeCasiloGame} onRoundLockChange={setCasiloCardLocked} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'bowling' && (
       <LazyChunk load={loadBowlingTable} text={text} onDismiss={closeCasiloGame}>
-        {(Bowling) => <Bowling text={text} onClose={closeCasiloGame} />}
+        {(Bowling) => <Bowling text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'xiangqi' && (
       <LazyChunk load={loadXiangqiTable} text={text} onDismiss={closeCasiloGame}>
-        {(Xiangqi) => <Xiangqi text={text} onClose={closeCasiloGame} />}
+        {(Xiangqi) => <Xiangqi text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {casiloOpen && casiloGame === 'chess' && (
       <LazyChunk load={loadChessTable} text={text} onDismiss={closeCasiloGame}>
-        {(Chess) => <Chess text={text} onClose={closeCasiloGame} />}
+        {(Chess) => <Chess text={text} onClose={closeCasiloGame} wallet={casiloMoney} />}
       </LazyChunk>
     )}
     {arcade && (
@@ -3572,11 +4245,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {(Circus) => <Circus text={text} look={appearance} reduced={reduced} muted={muted} save={circus} onToggleAudio={toggleAudio} onPassed={passCircusAct} onClose={closeCircus} />}
       </LazyChunk>
     )}
-    {chrome.overlay === 'fishing' && !circusOpen && controller.current && fishingSaved && (
-      <LazyChunk load={loadFishing} text={text}>
-        {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
-          onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} />}
+    {chrome.overlay === 'fishing' && flightOpen && (
+      <LazyChunk load={loadFlight} text={text} onDismiss={closeFlight}>
+        {(Flight) => <Flight text={text} reduced={reduced} muted={muted} best={flightBest} onBest={keepFlightBest} onEarnXu={earnXu} onClose={closeFlight} />}
       </LazyChunk>
     )}
+    {chrome.overlay === 'fishing' && boxingOpen && (
+      <LazyChunk load={loadBoxing} text={text} onDismiss={closeBoxing}>
+        {(Boxing) => <Boxing text={text} playerName={readSetting(playerNameKey) ?? ''} muted={muted} onEarnXu={(amount) => updateWallet((current) => earn(current, amount))} onClose={closeBoxing} />}
+      </LazyChunk>
+    )}
+    {chrome.overlay === 'fishing' && !circusOpen && !flightOpen && !boxingOpen && controller.current && fishingSaved && (
+      <LazyChunk load={loadFishing} text={text}>
+        {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
+          onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} startOnPlay={fishingDirect} onPlayed={() => rememberActivity('fishing')} onCast={() => {
+            fishingSession.current.markCast(fishingSessionId)
+          }} />}
+      </LazyChunk>
+    )}
+    {showFps && <FpsCounter label={text.settings.fps} />}
     </div>)
 }

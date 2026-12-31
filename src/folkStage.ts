@@ -1,5 +1,5 @@
 // The people and animals out in the city, and what happens to them when a level beyond
-// the door is lost: zombies flood in while the player only watches, a few are bitten,
+// the door is lost: zombies flood in while the player only watches, most of whoever is about is bitten,
 // and a thrown fruit turns each back. The rules are in bitten.ts, the motion in
 // folkStage.hot.ts.
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
@@ -19,9 +19,9 @@ import { forTheWorld } from './roundShapes'
 import { farGate } from './gateLayout'
 
 export const throwReach = 8
-const runnerCount = 10, doorShot = 4.4, lookShot = 1.9
+const runnerCount = 18, doorShot = 4.4, lookShot = 2.2
 /** Open ground in each part, where the camera stands back to. */
-const open: Record<FolkArea, readonly (readonly [number, number])[]> = { street: [[-46, 29.4]], square: [[-80, 29.4], [-60.5, 29.4]], park: [[-155, 9]], lane: [[-119.5, 35]], plaza: [[-3, 31]] }
+const open: Record<FolkArea, readonly (readonly [number, number])[]> = { street: [[-46, 29.4]], square: [[-80, 29.4], [-60.5, 29.4]], park: [[-155, 9]], lane: [[-119.5, 35]], plaza: [[-3, 31], [12, 34]] }
 
 export type FolkEvents = { cured(id: string): void; near(on: boolean): void; sound(kind: 'bite' | 'throw' | 'cure'): void }
 export type FolkStage = {
@@ -50,6 +50,28 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
     mesh.parent = parent
     mesh.isPickable = false
     return mesh
+  }
+  /** Another one of a body: its own place and legs, the same geometry, drawn together with it. */
+  const twin = (of: Body, name: string, parent: TransformNode): Body => {
+    const body: Body = { root: node(name, parent), one: null, two: null }
+    for (const mesh of of.root.getChildMeshes(true) as Mesh[]) {
+      const copy = mesh.createInstance(name)
+      copy.parent = body.root
+      copy.position.copyFrom(mesh.position)
+      copy.isPickable = false
+      if (mesh === of.one) body.one = copy
+      if (mesh === of.two) body.two = copy
+    }
+    return body
+  }
+  // Whoever looks the same is built once and then drawn as copies of the first.
+  const built = new Map<string, Body>()
+  const share = (key: string, name: string, parts: () => Parts, hip: number, parent: TransformNode): Body => {
+    const first = built.get(key)
+    if (first) return twin(first, name, parent)
+    const body = build(name, forTheWorld(parts), hip, parent)
+    built.set(key, body)
+    return body
   }
   const build = (name: string, parts: Parts, hip: number, parent: TransformNode): Body => {
     const root = node(name, parent)
@@ -90,18 +112,18 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       sicken = (ill) => { for (const c of coats) c.mesh.setVerticesData(VertexBuffer.ColorKind, ill ? c.sick : c.own) }
     } else if (one.kept) {
       const own = (root.getChildMeshes() as Mesh[]).filter((mesh) => mesh.name === 'resident part')
-      ail = () => build(`bitten ${id}`, forTheWorld(() => zombieFolk(look!.shirt, look!.pants)), hips.person, root)
+      ail = () => share(`sick ${look!.shirt} ${look!.pants}`, `bitten ${id}`, () => zombieFolk(look!.shirt, look!.pants), hips.person, root)
       sicken = (ill) => { for (const mesh of own) mesh.isVisible = !ill }
     } else {
       root.position.set(x, 0, z)
       root.rotation.y = one.yaw ?? 0
       const hip = hips[kind ?? 'person']
-      live = build(`folk ${id}`, forTheWorld(() => beast ? beastParts(kind!, coat) : personParts(look!)), hip, root)
-      ail = () => build(`bitten ${id}`, forTheWorld(() => {
+      live = share(beast ? `${kind} ${coat}` : JSON.stringify(look), `folk ${id}`, () => beast ? beastParts(kind!, coat) : personParts(look!), hip, root)
+      ail = () => share(beast ? `sick ${kind} ${coat}` : `sick ${look!.shirt} ${look!.pants}`, `bitten ${id}`, () => {
         if (!beast) return zombieFolk(look!.shirt, look!.pants)
         const parts = beastParts(kind!, green(coat))
         return { ...parts, body: [...parts.body, ...biteMark(kind!)] }
-      }), hip, root)
+      }, hip, root)
       const well = live
       sicken = (ill) => well.root.setEnabled(!ill)
     }
@@ -118,15 +140,7 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
     const first = looks.map(([shirt, pants]) => build('flood zombie', forTheWorld(() => zombieFolk(shirt, pants)), hips.person, all))
     runners = Array.from({ length: runnerCount }, (_, i) => {
       const from = first[i % first.length]
-      const body: Body = i < first.length ? from : { root: node('flood zombie', all), one: null, two: null }
-      if (i >= first.length) for (const mesh of from.root.getChildMeshes(true) as Mesh[]) {
-        const copy = mesh.createInstance('flood zombie')
-        copy.parent = body.root
-        copy.position.copyFrom(mesh.position)
-        copy.isPickable = false
-        if (mesh === from.one) body.one = copy
-        if (mesh === from.two) body.two = copy
-      }
+      const body = i < first.length ? from : twin(from, 'flood zombie', all)
       return { ...body, on: false, fromX: 0, fromZ: 0, toX: 0, toZ: 0, prey: null, wait: 0, take: 1, time: 0 }
     })
     rest()
@@ -175,7 +189,10 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
   const plan = (ids: readonly string[]) => (Object.keys(open) as FolkArea[]).flatMap((area): View[] => {
     const here = folk.filter((one) => one.area === area && ids.includes(one.id)).sort((a, b) => a.root.position.x - b.root.position.x)
     if (here.length < 2) return here.map((one) => ({ one, others: [] }))
-    const half = Math.ceil(here.length / 2)
+    // Parted where they stand farthest from one another, somewhere in the middle third.
+    const gap = (i: number) => here[i].root.position.x - here[i - 1].root.position.x
+    let half = Math.ceil(here.length / 2)
+    for (let i = Math.max(1, Math.ceil(here.length / 3)); i <= here.length * 2 / 3; i++) if (gap(i) > gap(half)) half = i
     return [here.slice(0, half), here.slice(half)].map(([one, ...others]) => ({ one, others }))
   })
   function startShot() {
@@ -188,14 +205,16 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       from.look = [x, 1.3, z]
       to.eye = [x + 1, 2.4, z + 12.6]
       to.look = [x, 1.1, z + 4]
-      runners.forEach((r, i) => send(r, x + (i % 3 - 1) * 0.3, z + 0.1, x - (i % 2 ? 0.15 : 0.95), z + 16, 0.25 + i * 0.36, 3.4 - (i % 3) * 0.3, null))
+      runners.forEach((r, i) => send(r, x + (i % 3 - 1) * 0.3, z + 0.1, x - (i % 2 ? 0.15 : 0.95), z + 16, 0.25 + i * 0.2, 3.4 - (i % 3) * 0.3, null))
       return
     }
-    // One of them close up, with the open ground behind the camera, as a zombie comes in from the side.
-    const { one, others } = view, { x, z } = one.root.position, gap = (at: readonly [number, number]) => Math.hypot(at[0] - x, at[1] - z), [ox, oz] = open[one.area].reduce((a, b) => gap(b) < gap(a) ? b : a), far = Math.hypot(ox - x, oz - z)
-    const dx = far > 1.5 ? (ox - x) / far : 0.5, dz = far > 1.5 ? (oz - z) / far : 0.86, back = one.beast ? 3.7 : 4.7
-    from.eye = [x + dx * back, one.beast ? 1.25 : 1.9, z + dz * back]
-    from.look = to.look = [x, one.beast ? 0.5 : 0.95, z]
+    // The whole group, with the open ground behind the camera, as zombies come in from the sides; the wider it is, the farther back.
+    const { one, others } = view, group = [one, ...others].map((prey) => prey.root.position)
+    const x = (Math.min(...group.map((at) => at.x)) + Math.max(...group.map((at) => at.x))) / 2, z = (Math.min(...group.map((at) => at.z)) + Math.max(...group.map((at) => at.z))) / 2
+    const wide = Math.max(...group.map((at) => Math.hypot(at.x - x, at.z - z))), low = one.beast && !others.length, gap = (at: readonly [number, number]) => Math.hypot(at[0] - x, at[1] - z), [ox, oz] = open[one.area].reduce((a, b) => gap(b) < gap(a) ? b : a), far = Math.hypot(ox - x, oz - z)
+    const dx = far > 1.5 ? (ox - x) / far : 0.5, dz = far > 1.5 ? (oz - z) / far : 0.86, back = (low ? 3.7 : 4.7) + Math.min(5, wide * 0.9)
+    from.eye = [x + dx * back, (low ? 1.25 : 1.9) + wide * 0.35, z + dz * back]
+    from.look = to.look = [x, low ? 0.5 : 0.95, z]
     to.eye = [x + dx * back * 0.84, from.eye[1] * 0.92, z + dz * back * 0.84]
     ;[one, ...others].forEach((prey, i) => {
       const at = prey.root.position, side = i % 2 ? -1 : 1

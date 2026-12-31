@@ -13,6 +13,7 @@ import { copyFor, loadCopy } from './i18n'
 import { MenuSheet } from './MenuSheet'
 import { newQuest } from './cityGame'
 import { shellChrome } from './shellUi'
+import { setSafariOpen } from './safariLand'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root
@@ -53,11 +54,11 @@ it('shows the three strengths of a friend, the reached ones lit, and what comes 
 
 it('gathers the friends by map, with a lock over those still shut', async () => {
   await show(openHearts(emptyFriends()))
-  expect(host.textContent).toContain('0/77')
+  expect(host.textContent).toContain('1/77')
   expect(host.querySelectorAll('[data-friend]')).toHaveLength(5)
   expect([...host.querySelectorAll<HTMLElement>('[data-locked]')].map((row) => Number(row.dataset.locked))).toEqual(Array.from({ length: 15 }, (_, i) => i + 2))
   // A map past the last level there is says so, instead of naming a level nobody can play.
-  expect(host.querySelector('[data-locked="11"]')!.textContent).toContain(copyFor.vi.friends.later)
+  expect(host.querySelector('[data-locked="13"]')!.textContent).toContain(copyFor.vi.friends.later)
   expect(host.querySelector('[data-locked="2"]')!.textContent).toContain(copyFor.vi.friends.locked(3))
   // One made before the lock stays in the book.
   await show(one)
@@ -67,21 +68,55 @@ it('gathers the friends by map, with a lock over those still shut', async () => 
   expect(host.querySelectorAll('[data-friend]')).toHaveLength(10)
 })
 
-it('leads the way only to the park for now', async () => {
+it('leads the way to a plant, an animal and a ghost alike', async () => {
   await show({ ...one, chapter: 16 })
   await click('[data-friend="plant:sen"]')
   await click('[data-way]')
-  expect(onGo).toHaveBeenCalledWith('park', 'sen')
-  await click('.sheet-back')
-  await click('[data-friend="plant:acacia"]')
-  expect(host.querySelector('[data-way]')).toBeNull()
-  await click('.sheet-back')
-  await click('[data-friend="animal:voi"]')
-  expect(host.querySelector('[data-way]')).toBeNull()
+  expect(onGo).toHaveBeenCalledWith('park', 'plant:sen')
+  for (const [id, place] of [['ghost:phong', 'nghia-trang'], ['ghost:gieng', 'nghia-trang'], ['plant:acacia', 'safari'], ['animal:sutu', 'safari'], ['animal:voi', 'safari']]) {
+    await click('.sheet-back')
+    await click(`[data-friend="${id}"]`)
+    expect(host.querySelector('[data-way]')!.textContent).toBe(copyFor.vi.friends.run)
+    await click('[data-way]')
+    expect(onGo).toHaveBeenLastCalledWith(place, id)
+  }
   // Everyone else says what is to be done.
   expect(host.textContent).toContain(copyFor.vi.friends.meet.gentle)
 })
 
+it('says that the safari needs a ticket, only while there is none', async () => {
+  setSafariOpen(false)
+  await show({ ...one, chapter: 16 })
+  await click('[data-friend="animal:voi"]')
+  expect(host.querySelector('[data-ticket]')!.textContent).toBe(copyFor.vi.friends.ticket)
+  setSafariOpen(true)
+  await show({ ...one, chapter: 16 })
+  expect(host.querySelector('[data-ticket]')).toBeNull()
+  setSafariOpen(false)
+  await click('.sheet-back')
+  await click('[data-friend="ghost:phong"]')
+  expect(host.querySelector('[data-ticket]')).toBeNull()
+})
+
+it('sends nobody off before level 1 is won, when no heart can be earned', async () => {
+  await show(emptyFriends())
+  for (const id of ['plant:sen', 'animal:cuu', 'ghost:phong']) {
+    await click(`[data-friend="${id}"]`)
+    expect(host.querySelector('[data-way]')).toBeNull()
+    expect(host.textContent).toContain(copyFor.vi.friends.locked(1))
+    await click('.sheet-back')
+  }
+})
+
+
+it('on the zombie side the news leads back to the fight, never to the map of the city', async () => {
+  const onGo = vi.fn(), onClose = vi.fn()
+  await act(async () => root.render(<ChapterSheet stay chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
+  expect(document.querySelector('[data-see]')).toBeNull()
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-stay]')!.click())
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(onGo).not.toHaveBeenCalled()
+})
 
 it('shows who has just opened as shadows, then where to find them on the map', async () => {
   await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))

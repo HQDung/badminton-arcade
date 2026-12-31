@@ -539,6 +539,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   let gokuReducedWanted = false
   let gokuTransformAt: number | undefined
   let gokuKamePending = false
+  let gokuKameStopMeters: number | undefined
+  let gokuKameHitObstacle = false
   const gokuReadyCallbacks: Array<() => void> = []
   let harryPlayer: HarryPlayer | undefined
   let harryKit: typeof import('./harryPlayer') | undefined
@@ -575,8 +577,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
         module.startGokuPlayerTransform(gokuPlayer, gokuTransformAt)
         gokuTransformAt = undefined
       } else if (gokuKamePending) {
-        module.startGokuPlayerKamehameha(gokuPlayer, performance.now())
+        module.startGokuPlayerKamehameha(gokuPlayer, performance.now(), gokuKameStopMeters, gokuKameHitObstacle)
         gokuKamePending = false
+        gokuKameStopMeters = undefined
+        gokuKameHitObstacle = false
       }
       dress(appearance)
       refreshAppearance()
@@ -691,8 +695,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
           gokuKit.startGokuPlayerTransform(gokuPlayer, gokuTransformAt)
           gokuTransformAt = undefined
         } else if (wantsGoku && gokuKamePending) {
-          gokuKit.startGokuPlayerKamehameha(gokuPlayer, performance.now())
+          gokuKit.startGokuPlayerKamehameha(gokuPlayer, performance.now(), gokuKameStopMeters, gokuKameHitObstacle)
           gokuKamePending = false
+          gokuKameStopMeters = undefined
+          gokuKameHitObstacle = false
         }
       }
     } else if (wantsGoku) ensureGoku()
@@ -771,12 +777,14 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     return true
   }
 
-  function startGokuKamehameha(now: number) {
+  function startGokuKamehameha(now: number, stopMeters?: number, hitObstacle = false) {
     if (!gokuActive) return false
-    if (gokuPlayer && gokuKit) return gokuKit.startGokuPlayerKamehameha(gokuPlayer, now)
+    if (gokuPlayer && gokuKit) return gokuKit.startGokuPlayerKamehameha(gokuPlayer, now, stopMeters, hitObstacle)
     if (gokuTransformAt !== undefined || gokuKamePending) return false
     ensureGoku()
     gokuKamePending = true
+    gokuKameStopMeters = stopMeters
+    gokuKameHitObstacle = hitObstacle
     return true
   }
 
@@ -792,6 +800,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
   function cancelGokuKamehameha() {
     gokuKamePending = false
+    gokuKameStopMeters = undefined
+    gokuKameHitObstacle = false
     if (gokuPlayer && gokuKit) gokuKit.cancelGokuPlayerKamehameha(gokuPlayer)
   }
 

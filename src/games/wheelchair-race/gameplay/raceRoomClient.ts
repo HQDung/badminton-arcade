@@ -1,10 +1,12 @@
 import {
   raceRoomPath,
+  type RaceEmoteId,
   type RaceRoomCommand,
   type RaceRoomError,
   type RaceRoomEvent,
 } from './raceRoomProtocol.ts'
 import type { PaceClass } from './raceRules.ts'
+import type { RaceTrackId } from '../track/tracks.ts'
 
 export type RaceRoomState = Extract<RaceRoomEvent, { type: 'race_state' }>
 
@@ -30,13 +32,13 @@ export class RaceRoomClient {
 
   constructor(private readonly handlers: RaceRoomClientHandlers) {}
 
-  connect(initial: Extract<RaceRoomCommand, { type: 'race_create' | 'race_join' }>) {
+  connect(initial: Extract<RaceRoomCommand, { type: 'race_create' | 'race_join' | 'race_quick_match' }>) {
     this.close()
     this.resumeUntil = 0
     this.open(initial)
   }
 
-  private open(initial: Extract<RaceRoomCommand, { type: 'race_create' | 'race_join' }>) {
+  private open(initial: Extract<RaceRoomCommand, { type: 'race_create' | 'race_join' | 'race_quick_match' }>) {
     this.seat = undefined
     this.inputRound = -1
     const proto = typeof location !== 'undefined' && location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -90,7 +92,10 @@ export class RaceRoomClient {
   }
 
   selectCar(pace: PaceClass) { this.send({ type: 'race_car', pace }) }
+  setConfig(config: { pace?: PaceClass; trackId?: RaceTrackId; laps?: number }) { this.send({ type: 'race_config', ...config }) }
   setReady(ready: boolean) { this.send({ type: 'race_ready', ready }) }
+  pushOff() { this.send({ type: 'race_push_off' }) }
+  sendEmote(emote: RaceEmoteId) { this.send({ type: 'race_emote', emote }) }
   steer(round: number, value: number, now: number) {
     if (this.inputRound !== round) {
       this.inputRound = round
@@ -105,6 +110,7 @@ export class RaceRoomClient {
     this.send({ type: 'race_input', round, seq: ++this.inputSequence, steer: value })
   }
   useItem(round: number) { this.send({ type: 'race_item', round }) }
+  trick(round: number) { this.send({ type: 'race_trick', round }) }
   rematch() { this.send({ type: 'race_rematch' }) }
 
   leave() {

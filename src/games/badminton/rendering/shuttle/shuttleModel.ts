@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from '../../../../loadGlb'
 import url from '../../../../assets/court/soft/shuttle.glb?url&no-inline'
 import { materials } from '../../../../assets/court/shuttle.json'
+import { shuttleCorkColor, shuttleFeatherColor } from './shuttleColors'
 
 export async function loadShuttleModel(scene: Scene, spin: TransformNode, fallback: AbstractMesh[], onLoaded: () => void) {
   const asset = await loadGlb(scene, url)
@@ -26,13 +27,13 @@ export async function loadShuttleModel(scene: Scene, spin: TransformNode, fallba
       const settings = materials.find(({ name }) => name === material?.name)
       if (!(material instanceof PBRMaterial) || !settings) throw new Error('Missing Forma shuttle material')
       if (material.name === 'ivory feathers') {
-        material.albedoColor = Color3.FromHexString('#eeff38')
+        material.albedoColor = Color3.FromHexString(shuttleFeatherColor)
         material.emissiveColor = Color3.FromHexString('#d9f520')
         material.roughness = 0.68
         material.emissiveIntensity = 0.54
       } else if (material.name === 'lime cork') {
-        material.albedoColor = Color3.FromHexString('#ff5a36')
-        material.emissiveColor = Color3.FromHexString('#ff421c')
+        material.albedoColor = Color3.FromHexString(shuttleCorkColor)
+        material.emissiveColor = Color3.FromHexString('#0b1d25')
         material.emissiveIntensity = 0.55
       } else {
         material.albedoColor.scaleToRef(settings.gameGlow, material.emissiveColor)

@@ -12,6 +12,7 @@ import type { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
 import { cutScenery, sameCells } from './meshCells'
+import { setMeshExcluded } from './activeCandidates'
 import { blockBounds, boxStride, clusterThings, groupBlocks } from './sceneObjects'
 import { hidesAny, pickFading, placeThings, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
 
@@ -161,20 +162,25 @@ export function layAround(scene: Scene, near?: { x: number; z: number }) {
   system.stale = true
   for (const { layout, ghost } of system.adopted) if (layout && ghost) copyLayout(layout, ghost)
 }
-// The twins of scenery laid out anew, and one for each paint of the standing scenery
+// The twins of scenery laid out anew, and one for each unique shader look of the standing scenery
 // whose name starts so, made ahead of the first time one is needed.
 export function layoutGhosts(scene: Scene, start: string) {
   const system = systems.get(scene)
   if (!system) return []
-  const paints = new Set<unknown>()
+  const looks = new Set<string>()
   return system.adopted.flatMap((item) => {
     if (!item.layout) {
-      if (!item.mesh.name.startsWith(start) || paints.has(item.mesh.material)) return []
-      paints.add(item.mesh.material)
+      if (!item.mesh.name.startsWith(start) || !(item.mesh instanceof Mesh)) return []
+      const kind = lookOf(item.mesh)
+      if (looks.has(kind)) return []
+      looks.add(kind)
     }
     if (!item.ghost) {
       item.ghost = makeGhost(system, item.mesh, item.layout)
-      item.ghost?.setEnabled(false)
+      if (item.ghost) {
+        item.ghost.setEnabled(false)
+        setMeshExcluded(scene, item.ghost, true)
+      }
     }
     return item.ghost ?? []
   })
@@ -426,7 +432,10 @@ export function makeSeeThrough(scene: Scene) {
         if (show && !item.ghost) item.ghost = makeGhost(system, mesh, item.layout)
         const ghost = item.ghost
         if (!ghost) continue
-        if (ghost.isEnabled() !== show) ghost.setEnabled(show)
+        if (ghost.isEnabled() !== show) {
+          ghost.setEnabled(show)
+          setMeshExcluded(scene, ghost, !show)
+        }
         if (show && item.layout) copyLayout(item.layout, ghost)
         if (show) ghost.getBoundingInfo().boundingSphere.centerWorld.set(eye.x, eye.y, eye.z)
       }

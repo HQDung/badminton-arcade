@@ -80,6 +80,12 @@ export const windowGlass = (w: Wall, { at, wide, y0, y1 }: Opening, hex = '#ffff
 export const windowBars = (w: Wall, { at, wide, y0, y1 }: Opening): P[] => [inWall(w, beam, at, (y0 + y1) / 2, 0.07, y1 - y0, 0.11), ...[0.36, 0.7].map((k) => inWall(w, beam, at, y0 + (y1 - y0) * k, wide, 0.07, 0.11))]
 /** Boards nailed over a window by somebody in a hurry. */
 export const boards = ({ at, wide, y0, y1 }: Opening, z: number, seed: number): P[] => range(4).map((i) => plate(['#8a6a4a', '#7a5d42', '#96764f'][i % 3], at, y0 + 0.3 + i * (y1 - y0 - 0.5) / 3, z, wide + 0.44, 0.24, 0.06, [0, 0, (rand(seed + i) - 0.5) * 0.26]))
+/** Bamboo canes side by side, tied to two rails: what shuts an alley. */
+export const bambooFence = (long: number): P[] => {
+  const n = Math.round(long / 0.3)
+  return [...range(n).map((i) => bar(['#c2a45c', '#b39550', '#cdb26c'][i % 3], [[(i + 0.5) * long / n - long / 2, 0, 0, 0.075], [(i + 0.5) * long / n - long / 2, 1.55 + rand(i) * 0.25, 0, 0.065]], { sides: 8 })),
+    ...[0.45, 1.25].map((y) => bar('#8a6a3c', [[-long / 2, y, 0.1, 0.055], [long / 2, y, 0.1, 0.055]], { sides: 8 }))]
+}
 export const gardenWall = (long: number, seed = 0): P[] => {
   const n = Math.round(long / 0.62)
   return [...range(3).flatMap((r) => range(n).map((i) => plate(stone(seed + i * 5 + r * 31), (i + 0.5 + (r % 2 ? 0.25 : 0)) * long / n - long / 2 - (r % 2 ? 0.12 : 0), 0.16 + r * 0.31, 0, long / n - 0.02, 0.3, 0.36 + rand(i + r) * 0.05))), plate('#827b72', 0, 0.98, 0, long + 0.06, 0.1, 0.48)]

@@ -1,3 +1,4 @@
+import { fishingPersonalGoals } from './personalGoals'
 import { ChallengeCard } from './ChallengeCard'
 import { replayCopy } from '../i18n/replayCopy'
 import { readPin, writePin, type PinnedCatch } from '../modes/challenge/catchCard'
@@ -11,7 +12,7 @@ import { sunsetText, sunsetPower } from '../i18n/sunsetLocale'
 import { fishingLayoutTop } from './fishingLayout'
 import { catchPopupActive, finalCatchPopupFor, type FinalCatchPopup } from '../rendering/fx/catchPopup'
 import { bonusStages, nextAdventure, route, stageNumber, visibleStars } from '../modes/pond/adventure'
-import { sweepTrialCopy, endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, rodGuideCopy, type Locale } from '../i18n/fishingI18n'
+import { sweepTrialCopy, endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type Locale } from '../i18n/fishingI18n'
 import { isoWeekInfo, isEndlessUnlocked } from '../modes/endless/endlessSchedule'
 import {
   ENDLESS_PAUSE_RESUME_MS,
@@ -68,7 +69,7 @@ import {
 import { SweepTrial } from './SweepTrial'
 import './fishing.css'
 
-export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge }: {
+export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge, startOnPlay = false, onPlayed, onCast }: {
   lifecycle?: FishingLifecycle
   muted: boolean
   onToggleAudio: () => void
@@ -86,6 +87,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   sweepPreview?: boolean
   replayEnabled?: boolean
   initialChallenge?: Challenge
+  startOnPlay?: boolean
+  onPlayed?: () => void
+  onCast?: () => void
 }) {
   const [sweepOpen, setSweepOpen] = useState(sweepPreview)
   const [challenge, setChallenge] = useState(initialChallenge)
@@ -433,8 +437,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       const castNow = releaseAimHold(run)
       release()
       if (castNow) {
+        if (!preview) { onPlayed?.(); onCast?.() }
         setView(hud(run))
-        playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
+        playSound('cast')
         if (!useSwitch) vibrate(8)
       }
       return
@@ -474,7 +479,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
   const [view, setView] = useState(() => hud(run))
   const [best, setBest] = useState(readBest)
-  const [screen, setScreen] = useState<'home' | 'map' | 'play'>(() => initialStage !== undefined ? 'play' : 'home')
+  const [screen, setScreen] = useState<'home' | 'map' | 'play'>(() => initialStage !== undefined || startOnPlay ? 'play' : 'home')
   const [journalPage, setJournalPage] = useState<JournalPage | null>(null)
   const collection = journalPage !== null
   const choosing = screen === 'map'
@@ -588,10 +593,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (readyRunRef.current !== run || frozen.current || !inGame || lifecycle.hidden || awaitFingerLiftRef.current) return
     const es = endlessRef.current
     if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) return
-    if (!recall(run) && !castFishing(run)) return
+    const recalled = recall(run)
+    if (!recalled && !castFishing(run)) return
+    if (run.started && !preview) { onPlayed?.(); if (!recalled) onCast?.() }
     setView(hud(run))
     syncHudDom()
-    playSound(run.gear?.rodId === 8 ? 'carpet' : 'cast')
+    playSound('cast')
     if (!useSwitch) vibrate(8)
   }
 
@@ -967,37 +974,19 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const showPreCastAssist = Boolean(adventurePlay && beforeCast && !isEndless && (assistEligibleHere || run.assistActive))
   const coach = done && stage && !isEndless && !stars ? nearMissCoach(run, equipped.count, equipped.rodId, uiLang) : null
   const rodShortName = adventureRodLabel(activeGear.rodId, uiLang)
-  const rodGuide = rodGuideCopy(activeLocale)
-  const [rodTip, setRodTip] = useState('')
-  const rodTipTimer = useRef<number | undefined>(undefined)
-  useEffect(() => {
-    if (!inGame || resting || !stage) return
-    const id = activeGear.rodId
-    if (id !== 8) return
-    let seen = false
-    try {
-      seen = localStorage.getItem('badminton-arcade.rodGuide.' + id) === '1'
-      if (!seen) localStorage.setItem('badminton-arcade.rodGuide.' + id, '1')
-    } catch { /* ignore */ }
-    if (seen) return
-    setRodTip(rodGuide.carpet)
-    window.clearTimeout(rodTipTimer.current)
-    rodTipTimer.current = window.setTimeout(() => setRodTip(''), 1500)
-  }, [inGame, resting, stage, activeGear.rodId, activeLocale])
-  useEffect(() => () => window.clearTimeout(rodTipTimer.current), [])
   const hasRodEffects = Boolean(adv?.assistActive || view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
     (stage?.tool && (view.remaining > 0 || run.stage === 30)))
   const pinToolBadge = run.stage === 30 && stage?.tool && run.voyage
     ? formatStagePinBadge(run.voyage.pins, view.remaining, copy.hud.pinsLeft)
     : null
-  const adventureMission = stage && adv && (run.stage !== 1 || view.feedback === 'practice')
+  const adventureMission = stage && adv
     ? resolveAdventureMissionDisplay({
         practice: Boolean(view.practice),
         practiceText: copy.practice.prompt,
         practiceDone: view.feedback === 'practice',
         practiceDoneText: copy.practice.done,
         beforeCast,
-        tip: run.stage === 30 ? copy.hud.hookPinToStop : sunsetText(stage.tip, activeLocale),
+        tip: run.stage === 30 ? copy.hud.hookPinToStop : run.stage === 2 && !isEndless ? sunsetText(stage.goal, activeLocale) : sunsetText(stage.tip, activeLocale),
         isBoss: Boolean(stage.boss),
         wrongTargetMsg,
         message,
@@ -1033,14 +1022,16 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     {pinError && <small role="status">{replay.saveError}</small>}
     <ChallengeCard locale={activeLocale} headline={cardHeadline} challenge={todayChallenge()} />
   </div>
+  const personalGoals = done && !isEndless && stage ? fishingPersonalGoals(run, stars) : null
   const dailyHint = done && !isEndless && <small>{copy.result.dailyLine(daily.find(task => !task.done)?.text ?? copy.result.dailyComplete)}</small>
   const disabled = preparing || (done && !isEndless) || resting || !inGame || endlessBusy
+  const waterHidden = (done && !isEndless) || endlessEnded || collection
   useEffect(() => {
     if (trialOpen || suspended) return
     if (!inGame || resting) menu.current?.querySelector<HTMLButtonElement>('.catch-home .primary, .pond-regions button:enabled, .journal-nav [aria-pressed=true], .fishing-controls .primary')?.focus({ preventScroll: true })
-    else if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
+    else if (view.phase === 'done' || endlessEnded) retryButton.current?.focus({ preventScroll: true })
     else if (!disabled) castButton.current?.focus({ preventScroll: true })
-  }, [view.phase, view.practice, view.koiPractice, resting, screen, collection, disabled, trialOpen, suspended])
+  }, [view.phase, view.practice, view.koiPractice, resting, screen, collection, disabled, trialOpen, suspended, endlessEnded])
   const te = endlessCopy(uiLang)
   const currentWeek = isoWeekInfo(Date.now()).weekCode
   const currentWeeklyScore = weeklyBestForCode(endlessBest, currentWeek)?.score ?? null
@@ -1204,6 +1195,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       </div>}
       <button ref={castButton} type="button" className="fishing-water" aria-label={castLabel}
         disabled={disabled}
+        inert={waterHidden || undefined}
         aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !canRecall(run) && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
         {...waterInput}
         onClick={event => {
@@ -1247,19 +1239,23 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>
           <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>{copy.arcade.dailyTasks(daily.filter(task => task.done).length)}</button>
         </div>}
-        {!stage && view.started && !view.cue && !rescue && <div className="catch-chain" data-active={view.frenzy > 0}>
+        {!stage && view.started && !view.cue && !rescue && <div className="catch-chain" data-role="combo" data-active={view.frenzy > 0}>
           {view.frenzy ? copy.arcade.frenzy(view.frenzy)
             : view.combo >= 5 ? copy.arcade.comboRow(view.combo) : view.combo > 0 ? copy.arcade.comboToFrenzy(view.combo) : ''}
           {view.combo > 1 && copy.arcade.multiplier(fishingMultiplier(view.combo))}
         </div>}
+        {stage && view.combo >= 2 && stage.metric !== 'combo' && !view.cue && !rescue && (
+          <div className="catch-chain catch-combo-pill" data-role="combo" data-active={view.frenzy > 0}>
+            {`Combo ${view.combo}×`}
+          </div>
+        )}
         {!popupActive && view.feedback && run.awarded > 0 && run.lastCatch && (view.feedback === run.lastCatch || view.feedback === 'pearl') &&
           <b className="catch-gain" data-perfect={run.perfect} key={view.score} aria-hidden="true">{run.perfect && '✦ '}+{run.awarded}</b>}
         {stage && view.feedback && view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold') &&
-          <b className="catch-gain adventure-pop" data-perfect={run.perfect} key={run.feedbackAt} aria-hidden="true">
+          <b className="catch-gain adventure-pop" data-perfect={run.perfect} data-kind={run.perfect ? 'perfect' : stage.metric === 'combo' ? 'combo' : 'goal'} key={run.feedbackAt} aria-hidden="true">
             {run.perfect ? copy.hud.perfectBadge(1) : stage.metric === 'combo' ? `${run.combo}×` : `${pondCount(run)}/${stage.target}`}
           </b>}
       </>}
-      {rodTip && <div className="catch-rod-tip" role="status">{rodTip}</div>}
       {!stage && !resting && (view.cue || rescue) && (
         <FishingCoachOverlay
           view={view} result={result} rescue={rescue} action={action}
@@ -1360,12 +1356,20 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             </button>}
           </div>}
           {!stars && lossTip && <p className="loss-tip"><strong>{copy.result.tipLabel}:</strong> {lossTip}</p>}
+          {personalGoals?.goal && <p className="catch-next-goal" role="note">
+            {personalGoals.goal.kind === 'misses' ? copy.result.goalMisses(personalGoals.goal.target) : copy.result.goalPerfects(personalGoals.goal.target)}
+          </p>}
           {stars > 0 && discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{copy.rods.unlockedBanner(rods[i])}</strong>)}
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
+            {personalGoals && <div className="catch-details-challenges" role="note">
+              <strong>{copy.result.challengeLabel}</strong>
+              <small>{copy.result.challengeNoMiss}{personalGoals.noMiss ? ` · ${copy.result.challengeDone}` : ''}</small>
+              <small>{copy.result.challengePerfect}{personalGoals.perfectRun ? ` · ${copy.result.challengeDone}` : ''}</small>
+            </div>}
             <small>{nextRod(badges, equipped.count, activeLocale)}</small>
             {!!stars && <strong>{stageProgress}</strong>}
             {!stars && run.stage !== 30 && <p>{stageTipText}</p>}

@@ -18,7 +18,7 @@ const action = { v: 1, type: 'casilo_action', matchId: 'm1', seq: 1, action: { t
 
 const view = () => {
   const result = applyXiDach(newXiDachState(), 'player', {
-    type: 'bet', stake: 10,
+    type: 'bet', stake: 8,
     deck: [...Array(52)].map((_, i) => ({
       rank: (i % 13) + 1, suit: Math.floor(i / 13),
     })),
@@ -193,7 +193,7 @@ describe('Casilô session protocol — Hold’em game and views', () => {
     expect(roundTrip(shown)).toEqual({ ok: true, value: shown })
     // A Hold'em view under the Xì dách game (or the reverse) is rejected.
     expect(roundTrip({ ...shown, game: 'xi-dach' }).ok).toBe(false)
-    const xdBet = applyXiDach(newXiDachState(), 'player', { type: 'bet', stake: 10, deck: freshHoldemDeck() })
+    const xdBet = applyXiDach(newXiDachState(), 'player', { type: 'bet', stake: 8, deck: freshHoldemDeck() })
     if (!xdBet.ok) throw new Error(xdBet.code)
     expect(roundTrip({ ...shown, view: xiDachView(xdBet.state, 'player') }).ok).toBe(false)
     expect(roundTrip({ ...shown, game: 'xi-dach', view: xiDachView(xdBet.state, 'player') }).ok).toBe(true)
@@ -291,6 +291,16 @@ describe('Casilô session protocol — Tiến lên game and views', () => {
       const afterPlay = tienLenView(played.state, 'dealer')
       expect(afterPlay.trick).not.toBeNull()
       expect(roundTrip({ ...shown, view: afterPlay }).ok).toBe(true)
+    }
+  })
+
+  it('accepts three and four consecutive pairs in a recoverable online view', () => {
+    const view = tienLenViewFixture()
+    const shown = { v: 1, type: 'casilo_view', game: 'tien-len', matchId: 'm1', serverSeq: 3, view, players: seats }
+    for (const [kind, count] of [['threePairs', 3], ['fourPairs', 4]] as const) {
+      const cards = Array.from({ length: count * 2 }, (_, index) => tlCard(3 + Math.floor(index / 2), index % 2))
+      const withTrick = { ...shown, view: { ...view, trick: { cards, kind, length: count, high: 1, by: 'player' } } }
+      expect(roundTrip(withTrick).ok).toBe(true)
     }
   })
 

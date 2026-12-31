@@ -6,11 +6,91 @@ import type { FishRecords } from '../gameplay/fishing'
 import { objectives, spots, waters, type Journal } from '../gameplay/fishingJournal'
 import type { FishingCopy, Locale } from '../i18n/fishingI18n'
 import { sunsetText } from '../i18n/sunsetLocale'
-import { activeCoasts, coastRarity, route, stageNumber, totalBosses } from '../modes/pond/adventure'
+import { activeCoasts, canPlay, coastRarity, route, stageNumber, totalBosses } from '../modes/pond/adventure'
 import { pondStages } from '../modes/pond/pond.hot'
 import type { JournalPage } from './FishingMenu'
 import { CoastPortrait } from './FishingViews'
 import { curios, haulKinds } from './fishingHudState'
+
+type SpeciesKind = typeof haulKinds[number]
+
+function afterGiantAlbum(vi: boolean) {
+  return vi ? 'Arcade sau khi đủ album cá lớn' : 'Arcade after completing giant album'
+}
+
+function afterMoreGiants(need: number, vi: boolean) {
+  if (need === 1) return vi ? 'Arcade sau 1 cá khổng lồ nữa' : 'Arcade after 1 more giant'
+  return vi ? `Arcade sau ${need} cá khổng lồ nữa` : `Arcade after ${need} more giants`
+}
+
+function missingFishPlace(kind: SpeciesKind, badges: readonly number[], album: number, locale: Locale): { place: string; open: boolean } {
+  const vi = locale === 'vi'
+  const allFourAlbum = (album & 15) === 15
+  const nextGiant = !(album & 1) ? 'grouper' : !(album & 2) ? 'balloon'
+    : !(album & 4) ? 'tuna' : !(album & 8) ? 'whale' : null
+  switch (kind) {
+    case 'minnow':
+      return { place: vi ? 'Hồ Sen (Màn 1)' : 'Lotus Pond (Stage 1)', open: true }
+    case 'puffer':
+      return canPlay(badges, 2)
+        ? { place: vi ? 'Hồ Sen (Màn 2)' : 'Lotus Pond (Stage 2)', open: true }
+        : { place: 'Arcade', open: true }
+    case 'gold':
+      return canPlay(badges, 3)
+        ? { place: vi ? 'Hồ Sen (Màn 3)' : 'Lotus Pond (Stage 3)', open: true }
+        : { place: 'Arcade', open: true }
+    case 'grouper':
+      if (canPlay(badges, 4)) return { place: vi ? 'Hồ Sen (Màn 4)' : 'Lotus Pond (Stage 4)', open: true }
+      if (allFourAlbum || nextGiant === 'grouper') return { place: 'Arcade', open: true }
+      return { place: afterGiantAlbum(vi), open: false }
+    case 'balloon':
+      if (allFourAlbum || nextGiant === 'balloon') return { place: 'Arcade', open: true }
+      if (!(album & 2)) return { place: afterMoreGiants(1, vi), open: false }
+      return { place: afterGiantAlbum(vi), open: false }
+    case 'tuna':
+      if (canPlay(badges, 12)) return { place: vi ? 'Sông Xiết (Màn 12)' : 'Wild River (Stage 12)', open: true }
+      if (allFourAlbum || nextGiant === 'tuna') return { place: 'Arcade', open: true }
+      if (!(album & 4)) {
+        const need = (!(album & 1) ? 1 : 0) + (!(album & 2) ? 1 : 0)
+        return { place: afterMoreGiants(need, vi), open: false }
+      }
+      return { place: afterGiantAlbum(vi), open: false }
+    case 'shark':
+      if (canPlay(badges, 16)) return { place: vi ? 'Vịnh Đêm (Màn 16)' : 'Night Bay (Stage 16)', open: true }
+      if (album > 0) return { place: 'Arcade', open: true }
+      return { place: afterMoreGiants(1, vi), open: false }
+    case 'whale':
+      if (allFourAlbum || nextGiant === 'whale') return { place: 'Arcade', open: true }
+      if (!(album & 8)) {
+        const need = (!(album & 1) ? 1 : 0) + (!(album & 2) ? 1 : 0) + (!(album & 4) ? 1 : 0)
+        return { place: afterMoreGiants(need, vi), open: false }
+      }
+      return { place: afterGiantAlbum(vi), open: false }
+  }
+}
+
+export function nextMissingFishHint(
+  records: FishRecords,
+  book: Journal,
+  badges: readonly number[],
+  album: number,
+  locale: Locale,
+): string | null {
+  const missing = haulKinds.filter(kind => !(records[kind] || book.counts[kind]))
+  if (missing.length === 0) return null
+  const ranked = missing.map(kind => ({ kind, ...missingFishPlace(kind, badges, album, locale) }))
+  const target = ranked.find(entry => entry.open) ?? ranked[0]
+  const onlyGiants = missing.every(isGiant)
+  const count = missing.length
+  if (locale === 'vi') {
+    const what = onlyGiants ? `${count} cá khổng lồ` : `${count} loài`
+    return `Tiếp: còn ${what} chưa bắt · Thử ${target.place}`
+  }
+  const what = onlyGiants
+    ? `${count} undiscovered ${count === 1 ? 'giant' : 'giants'}`
+    : `${count} missing species`
+  return `Next: ${what} · Try ${target.place}`
+}
 
 export function FishingJournal({
   journalPage,
@@ -109,6 +189,10 @@ export function FishingJournal({
             <small>{replay.previous} · {pinnedCatch.previous ? pinnedCatch.previous + ' cm' : '—'}</small>
           </section>}
           <h3>{copy.journal.fieldGuide(haulKinds.filter(kind => records[kind] || book.counts[kind]).length, haulKinds.length)}</h3>
+          {(() => {
+            const hint = nextMissingFishHint(records, book, badges, progress.album, activeLocale)
+            return hint ? <p className="catch-next-goal" role="note">{hint}</p> : null
+          })()}
           {hasClose && <p>{copy.journal.visitAquarium}</p>}
           <ul className="catch-records">
             {haulKinds.map(kind => {

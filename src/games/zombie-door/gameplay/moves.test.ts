@@ -4,7 +4,7 @@ import { ways } from '../../../otherSide'
 import { createGuard, keep, pick, putDown, ring, type Level } from './guard'
 import { stepGuard } from './guard.hot'
 
-const level: Level = { id: 1, map: 1, ways: [0], light: 1000, gap: 0.4, lotus: 6, waves: [{ size: 10, tough: 2, bucket: 2, big: 1 }] }
+const level: Level = { id: 1, map: 1, ways: [0], light: 1000, gap: 0.4, lotus: 6, rushes: 1, crowd: { size: 10, tough: 2, bucket: 2, big: 1 } }
 const creatures = friends.filter(({ kind }) => kind !== 'plant').map(({ id }) => fighterOf(id))
 
 /** One creature beside the way: how far from its spot it went, whether anyone stood still, and where it is kept. */
@@ -17,7 +17,7 @@ function watch(id: FighterId) {
   ring(g)
   let roamed = 0, stood = false
   for (let t = 0; t < 600 && g.phase === 'wave'; t++) {
-    g.lamps = 3
+    for (const place of g.areas) place.hold = g.tough
     stepGuard(g, 0.05)
     roamed = Math.max(roamed, Math.hypot(post.x - home.x, post.z - home.z))
     stood ||= g.foes.some((foe) => foe.on && foe.still > 0)

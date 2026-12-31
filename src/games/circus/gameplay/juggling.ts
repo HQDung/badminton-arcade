@@ -1,7 +1,9 @@
 // The juggling clown: things come down on the beat, left and right by turns, and the
 // hand on that side must be touched as they reach it. Each one caught goes up again
 // behind the last, so any number of them keeps the same steady beat.
-import type { Act, Input, Part, Told } from './show'
+// Level 2: they shoot in flat from the wings, on either side. Level 3: they are thrown at
+// the floor, and only the bounce shows which hand they go to.
+import type { Act, Input, Level, Part, Told } from './show'
 
 export type Hand = -1 | 1
 export type Thing = {
@@ -17,6 +19,7 @@ export type Thing = {
 export type Juggling = Act & {
   clock: number
   part: Part
+  way: Level
   balls: Thing[]
   /** When each hand last reached out, and whether it caught something. */
   hands: Record<Hand, { at: number; caught: boolean }>
@@ -26,6 +29,8 @@ export const early = 0.27, late = 0.18
 /** A hand that reached for nothing is empty for this long, and longer while it keeps reaching. */
 const emptyFor = 0.35
 const nearEdge = 0.07
+/** On levels 2 and 3 no hand can count on being next. */
+const anyHand: readonly Hand[] = [1, -1, -1, 1, 1, 1, -1, 1, -1, -1, 1, -1, 1, 1, -1, -1, -1, 1]
 const roundsForBulb = 2
 const breathHands: readonly (readonly Hand[])[] = [[-1, 1, 1, -1, 1], [1, 1, -1, 1, -1], [1, -1, -1, 1, 1]]
 const breathGaps = [1.1, 0.9, 0.75, 0.62]
@@ -34,12 +39,14 @@ const countFor = (part: Part, bulbs: number) => part === 'learn' ? 2 : part === 
 const beatFor = (part: Part, bulbs: number) => part === 'learn' ? 0.9 : 0.62 - 0.024 * (bulbs - 3)
 
 export function createJuggling(): Juggling {
-  let ease = 1, bulbs = 0, caught = 0, last = 0, lastHand: Hand = 1, tries = 0
+  let ease = 1, bulbs = 0, caught = 0, last = 0, lastHand: Hand = 1, tries = 0, sent = 0
   const taps: Hand[] = []
   const act: Juggling = {
-    clock: 0, part: 'learn', balls: [], hands: { [-1]: { at: -9, caught: false }, 1: { at: -9, caught: false } },
-    begin(part, easier, lit) {
+    clock: 0, part: 'learn', way: 1, balls: [], hands: { [-1]: { at: -9, caught: false }, 1: { at: -9, caught: false } },
+    begin(part, easier, lit, level = 1) {
       act.clock = 0
+      act.way = level
+      sent = tries * 5 + lit * 2
       act.part = part
       ease = easier
       bulbs = lit
@@ -79,7 +86,7 @@ export function createJuggling(): Juggling {
     last += beatFor(act.part, bulbs)
     thing.from = thing.down ? thing.hand : 0
     thing.up = thing.down ? act.clock : Math.max(act.clock, last - 1.2)
-    lastHand = -lastHand as Hand
+    lastHand = act.way === 1 ? -lastHand as Hand : anyHand[sent++ % anyHand.length]
     thing.down = last
     thing.hand = lastHand
     act.balls.push(thing)

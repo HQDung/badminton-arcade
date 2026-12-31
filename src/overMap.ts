@@ -1,7 +1,7 @@
 // The places shown on the map of the other world, and the sheet it is drawn on: the
 // house and its garden from above, 12.8 to the metre, lying the same way round as the
 // city map, so the gate is on top and the street below. No DOM or Babylon.
-import { areas, mapNow, onOtherSide, otherGate, otherRoute, otherX, settleOver, type Area, type MapId } from './otherSide'
+import { areas, brokenNow, mapNow, onOtherSide, otherGate, otherRoute, otherX, settleOver, type Area, type MapId } from './otherSide'
 import { sheetWindow } from './sheetWindow'
 import type { Point } from './walkmap'
 
@@ -22,7 +22,7 @@ export type OverPlace = {
   area: number
 }
 
-/** A step from a lamp, where standing lights it again. */
+/** A step from a lamp. */
 function beside({ x, z }: Point, area: number): Point {
   for (let i = 0; i < 16; i++) {
     const a = i / 16 * Math.PI * 2, at = { x: x + Math.cos(a) * 1.1, z: z + Math.sin(a) * 1.1 }, stood = settleOver({ ...at }), { x0, x1, z0, z1 } = areas[area].land[0]
@@ -36,17 +36,20 @@ const makePlaces = (): readonly OverPlace[] => [
   ...areas.map(({ id, lamp }, area): OverPlace => ({ id, picture: 'over-lamp', mark: onOverSheet(lamp), to: beside(lamp, area), area })),
 ]
 
-const made: Partial<Record<MapId, readonly OverPlace[]>> = {}
+const made: Partial<Record<string, readonly OverPlace[]>> = {}
 /** The places of the map that is laid out now. */
-export const overPlaces = () => made[mapNow()] ??= makePlaces()
+export const overPlaces = () => made[`${brokenNow() ? 'broken' : mapNow()} ${areas.length}`] ??= makePlaces()
 
 /** The way there, as it is walked and as it is drawn. */
 export const overWay = (from: Point, { to }: OverPlace): Point[] => [{ x: from.x, z: from.z }, ...otherRoute(from, to)]
 export const wayLong = (way: readonly Point[]) => way.reduce((sum, p, i) => i ? sum + Math.hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) : 0, 0)
 
+/** The gate, and the places a level holds; all of them when none are named. */
+export const placesShown = (places?: readonly number[]) => places ? overPlaces().filter(({ area }) => area < 0 || places.includes(area)) : overPlaces()
+
 /** What the map opens on: the nearest place that was taken, else where one is. */
-export function firstOver(from: Point, dark: readonly number[]): OverPlaceId {
-  const lost = overPlaces().filter(({ area }) => dark.includes(area))
+export function firstOver(from: Point, dark: readonly number[], places?: readonly number[]): OverPlaceId {
+  const here = placesShown(places), lost = here.filter(({ area }) => dark.includes(area))
   const near = ({ to }: OverPlace) => onOtherSide(from.x) ? Math.hypot(from.x - to.x, from.z - to.z) : 0
-  return (lost.length ? lost : overPlaces()).reduce((a, b) => near(b) < near(a) ? b : a).id
+  return (lost.length ? lost : here).reduce((a, b) => near(b) < near(a) ? b : a).id
 }

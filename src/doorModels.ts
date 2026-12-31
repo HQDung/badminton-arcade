@@ -22,6 +22,7 @@ export const doorModelUrls: Record<DoorModelName, string> = {
   zombie: new URL('./assets/door/soft/zombie.glb', import.meta.url).href,
   'zombie-toc': new URL('./assets/door/soft/zombie-toc.glb', import.meta.url).href,
   gate: new URL('./assets/door/soft/gate.glb', import.meta.url).href,
+  key: new URL('./assets/door/soft/key.glb', import.meta.url).href,
 }
 
 const patienceMs = 12_000

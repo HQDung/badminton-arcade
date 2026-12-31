@@ -1,3 +1,4 @@
+import { frameDiagnostics } from '../../../frameDiagnostics'
 import type { PinnedCatch } from '../modes/challenge/catchCard'
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
 import shoreUrl from '../../../assets/fishing/flat/shore.svg?no-inline'
@@ -31,7 +32,7 @@ import {
 import { fishLanded, type readJournal } from '../gameplay/fishingJournal'
 import { preparationComplete } from '../gameplay/fishingPreparation'
 import { secondsLeft } from '../gameplay/fishingPowers.hot'
-import { adventureHudSnapshot, clampFrameDelta, currentFishingLang, type AdventureHudSnapshot } from '../gameplay/fishingPrompt'
+import { clampFrameDelta, currentFishingLang, type AdventureHudSnapshot } from '../gameplay/fishingPrompt'
 import { bindCanvasRecovery, createRecoveryController, ensureSurfaceTransform, type CanvasRecoveryHandle } from '../gameplay/fishingRecovery'
 import type { readRetentionState } from '../gameplay/fishingRetention'
 import { fishAudio, type AudioTimbre } from '../gameplay/fishPersonality'
@@ -46,10 +47,11 @@ import type { FinalCatchPopup } from '../rendering/fx/catchPopup'
 import { createCatchPopupPool } from '../rendering/fx/catchPopup'
 import { drawCatchPopups, type CatchPopupPool } from '../rendering/fx/catchPopup.hot'
 import { createSplash } from '../rendering/fx/splash'
+import { catchFeedbackKind, drawCatchFeedback } from '../rendering/fx/catchFeedback.hot'
 import type { Lagoon } from '../rendering/lagoon/lagoon'
 import { createPondLight, reflectShore } from '../rendering/lagoon/pondLight'
 import { fishingLayoutTop } from './fishingLayout'
-import { advChanged, hitWater, hud, rehookSeconds, toolRemaining, type DiscoveredFish, type HudState } from './fishingHudState'
+import { advChanged, fishingFrameHud, hitWater, hud, rehookSeconds, toolRemaining, type DiscoveredFish, type HudState } from './fishingHudState'
 import { handleRunFeedbackEffects, settleFinishedRun } from './fishingRunEffects'
 
 export function useFishingCanvas(params: {
@@ -136,6 +138,7 @@ export function useFishingCanvas(params: {
     const inkLayer = stage?.hazard === 'boot' ? document.createElement('canvas').getContext('2d') : null
     const splash = createSplash()
     let splashEvent = 0
+    let resultKind = 0, resultAt = 0, resultX = 0, resultMilestone = false
     let waterPulling = false
     const popups: CatchPopupPool = createCatchPopupPool()
     let slowFrames = 0
@@ -314,9 +317,7 @@ export function useFishingCanvas(params: {
     function draw() {
       if (disposed || lifecycle.hidden || surfaceRec.isLost()) return
       if (lastScale > 0) ensureSurfaceTransform(ctx, lastScale)
-      const lang = currentFishingLang()
       const aimTarget = run.phase === 'aim' ? fishingAimTarget(run) : -1
-      if (run.stage) syncHudDom(adventureHudSnapshot(run, lang, aimTarget))
       const curArt = activeArt()
       const shore = curArt.shore
       if (light && !light.lost && lightReflected !== shore && ('naturalWidth' in shore ? shore.naturalWidth : shore.width)) {
@@ -330,6 +331,7 @@ export function useFishingCanvas(params: {
         inkLayer && !inkRec?.isLost() ? inkLayer : null, cleared.current,
         selected.current || run.voyage ? lagoon.current : null, safeCoast, lagoon.current?.atlas,
         activeLocale === 'vi', phase5a, bossLabelsRef.current, lowWaterQuality, splash, aimTarget)
+      drawCatchFeedback(ctx, resultKind, run.motion - resultAt, resultX, shoreLift + waterline * skyScale, spriteUnit, reduced, resultMilestone)
       if (splash.event && splash.event !== splashEvent) {
         splashEvent = splash.event
         const voice = fishAudio(run)
@@ -341,6 +343,7 @@ export function useFishingCanvas(params: {
         waterPulling = underwaterPull
       }
       drawCatchPopups(ctx, popups, run.motion, reduced)
+      frameDiagnostics?.draw('fishing')
     }
     function resize() {
       splash.previousY = undefined
@@ -466,6 +469,13 @@ export function useFishingCanvas(params: {
       if (slowFrames >= 30) lowWaterQuality = true
       stepFishingFrame(run, clampFrameDelta(last === undefined ? 0 : at - last), reduced)
       last = at
+      if (previousFeedback !== run.feedbackAt) {
+        const landedNow = fishLanded(run) > landed
+        resultKind = catchFeedbackKind(landedNow, run.perfect, run.feedback)
+        resultAt = run.motion
+        resultX = Math.max(30, Math.min(610, run.hookX))
+        resultMilestone = landedNow && run.combo >= 3 && run.combo % 3 === 0
+      }
       draw()
       const time = Math.ceil((run.limit - run.elapsed) / 1000)
       const feedback = run.motion - run.feedbackAt < (run.feedback === 'escaped' ? 2600 : 1800) ? run.feedback : null
@@ -541,7 +551,7 @@ export function useFishingCanvas(params: {
         playSound('ink')
         vibrate(50)
       }
-      const nextHud = hud(run)
+      const nextHud = fishingFrameHud(run, syncHudDom)
       if (previous.slowPractice !== nextHud.slowPractice || previous.koiPractice !== nextHud.koiPractice || previous.practice !== run.practice || previous.credited !== run.lastCatchCredited || previous.missReason !== run.missReason ||
         previous.warning !== bossWarning(run) || previous.redLeft !== releasePercent(run) || previous.grade !== run.releaseGrade || previous.strained !== run.strained ||
         previous.left !== run.slots[0] || previous.right !== run.slots[1] || previous.magnet !== run.magnetCasts ||
@@ -597,6 +607,7 @@ export function useFishingCanvas(params: {
     for (const image of images) { image.addEventListener('load', draw); image.addEventListener('error', imageError) }
     observer.observe(surface)
     resize()
+    if (run.stage) syncHudDom()
     recovery.onVisibilityChange()
     lifecycle.addEventListener('visibilitychange', recovery.onVisibilityChange)
     window.addEventListener('pageshow', recovery.onPageShow)

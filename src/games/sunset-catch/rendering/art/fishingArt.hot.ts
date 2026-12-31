@@ -1,7 +1,7 @@
 import { glint, mark } from './softPen.hot'
 import { startSplash, type Splash } from '../fx/splash'
 import { splashCrossed, updateSplash, drawSplash } from '../fx/splash.hot'
-import { cannonCanvasAngle, cannonShiftX, cannonShiftY, carpetDiveTransitionMs, carpetHoverScale, carpetKnotLocalX, carpetKnotLocalY, carpetMissGagMs, carpetRollShake, craneShiftX, craneShiftY, catchLift, clipCarpetFish, drawCarpetAimThread, drawCarpetSleeve, drawCarpetWrapEffects, drawGullActor, drawGullFlightTrail, drawGullSplash, gullOrbitScale, gullOrbitVx, gullOrbitVy, gullOrbitX, gullOrbitY, gullTransitionDurationMs, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
+import { cannonCanvasAngle, cannonShiftX, cannonShiftY, craneShiftX, craneShiftY, catchLift, drawGullActor, drawGullFlightTrail, drawGullSplash, gullOrbitScale, gullOrbitVx, gullOrbitVy, gullOrbitX, gullOrbitY, gullTransitionDurationMs, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
 import { active, current, hasLuredFish, isBellStage, isFlagStage, isFloatLit, isFloatStage, isKeyOrbStage, isKnotStage, isLensStage, isPearlLit, isPearlStage, isPinActive, isPinPeak, isPinStage, isSinkerStage, pinFishLayerY, pinWarnMs } from '../../modes/voyage/voyage.hot'
 import { drawBellRootsForeground, drawCoast, drawFloat } from './voyageArt.hot'
 import type { Lagoon } from '../lagoon/lagoon'
@@ -169,11 +169,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     hookX = rodX + sin * 28
     hookY = projectY(rodY + cos * 28, skyScale, waterScale)
   }
-  if ((beam || hand || skin === 8) && !reduced && run.caught && run.phase === 'reel') {
+  if ((beam || hand) && !reduced && run.caught && run.phase === 'reel') {
     const fish = run.caught
     const start = Math.hypot(fish.x - rodX, fish.y - rodY)
     const progress = 1 - run.distance / Math.max(1, start)
-    const lift = catchLift(progress, beam ? .34 : skin === 8 ? .26 : .16)
+    const lift = catchLift(progress, beam ? .34 : .16)
     hookX = fish.x + (rodX - fish.x) * lift
     const y = projectY(fish.y, skyScale, waterScale)
     hookY = y + (tipY - y) * lift
@@ -337,14 +337,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
 
-  if (!reduced && run.stage === 1 && run.phase === 'aim' && run.feedback === 'miss' &&
-    run.missGap < 95 && run.missHookX !== undefined && run.missHookY !== undefined) {
+  if (run.phase === 'aim' && run.feedback === 'miss' &&
+    (run.missReason === 'early' || run.missReason === 'late') && run.missGap < 95 && run.missHookX !== undefined && run.missHookY !== undefined) {
     const age = run.motion - run.feedbackAt
-    if (age >= 0 && age < 400) {
+    if (age >= 0 && age < 250) {
       const x = run.missHookX
       const y = projectY(run.missHookY, skyScale, waterScale)
       ctx.save()
-      ctx.globalAlpha *= 1 - age / 400
+      ctx.globalAlpha *= reduced ? 1 : 1 - age / 250
       ctx.fillStyle = '#fff2da'
       ctx.beginPath()
       ctx.arc(x, y, 3 * unit, 0, Math.PI * 2)
@@ -455,9 +455,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.stroke()
   }
   if (blastAge < 700) paintBlast(ctx, run.blastX, projectY(run.blastY, skyScale, waterScale), blastAge, reduced)
-  if (!reduced && jokeAge < 540 && run.awarded > 0 && run.lastCatch &&
+  if (jokeAge >= 0 && jokeAge < (reduced ? 250 : 540) && run.awarded > 0 && run.lastCatch &&
     (run.feedback === run.lastCatch || run.feedback === 'pearl') && !isGiant(run.lastCatch)) {
-    const progress = jokeAge / 540
+    const progress = reduced ? 0.5 : jokeAge / 540
     ctx.save()
     ctx.globalAlpha = 1 - progress
     ctx.strokeStyle = run.perfect ? '#ffeb89' : '#a6fff5'
@@ -465,14 +465,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.beginPath()
     ctx.ellipse(rodX, surface, (8 + progress * 42) * unit, (2 + progress * 9) * unit, 0, 0, Math.PI * 2)
     ctx.stroke()
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < (reduced ? 0 : run.perfect ? 10 : 5); i++) {
       const dx = (i % 2 ? -1 : 1) * (8 + i * 5) * progress
       const dy = progress * (progress * 104 - 89 - i % 3 * 15)
       ctx.fillStyle = i % 3 || !run.perfect ? '#b4fff1' : '#ffdc6e'
       mark(ctx, rodX + dx * unit, surface + dy * unit, 3 * unit, 3 * unit)
     }
     ctx.restore()
-    if (run.perfect) paintCatchSparkles(ctx, rodX, surface, unit, progress)
+    if (run.perfect && !reduced) paintCatchSparkles(ctx, rodX, surface, unit, progress)
   }
   if (run.phase === 'rescue') {
     if (run.feedback === 'crab') {
@@ -491,22 +491,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     rodLine(ctx, atlas, skin, unit, time, tipX, tipY, hookX, hookY, radius, cue === 'release', tipX, tipY, 0, load)
   }
   const caughtRot = !reduced && run.caught ? run.caught.direction * (-0.35 + sweep * (cue ? .12 + load * .32 : .13) + (cue === 'bite' ? -0.18 * caughtProfile.windup : 0)) : 0
-  const carpetRig = skin === 8 ? rodLayout[8] : undefined
-  const carpetShoreX = carpetRig ? rodX - carpetRig.tipX * (carpetRig.size / 4) : rodX
-  const carpetShoreY = carpetRig ? (carpetRig.originY + carpetRig.tipZ * (carpetRig.size / 4)) * skyScale : mountY
-  const carpetAnchorX = carpetRig ? shoreProjectedX(carpetShoreX, skyScale) : tipX
-  const carpetAnchorY = carpetRig ? shoreProjectedY(carpetShoreY, skyScale) : tipY
-  const carpetStartDist = run.caught ? Math.hypot(run.caught.x - rodX, run.caught.y - rodY) : 1
-  const carpetWrapProgress = skin === 8 && run.caught
-    ? run.phase === 'celebrate' || run.phase === 'done' ? 1
-    : run.phase === 'land' ? Math.max(0.85, Math.min(1, 0.85 + 0.15 * ((run.motion - run.landAt) / landingMs)))
-    : Math.max(0, Math.min(0.85, Math.min(age / 320, 1) * 0.36 + (1 - run.distance / Math.max(1, carpetStartDist)) * 0.56))
-    : -1
   if (run.caught) {
-    const carpet = skin === 8 ? atlas : null
-    if (carpet) {
-      rodEnd(ctx, carpet, skin, hookX, hookY, unit, time, 0, true, run.perfect, grip, reduced, carpetWrapProgress)
-    }
     ctx.save()
     ctx.translate(hookX, hookY)
     if (beam) {
@@ -569,26 +554,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (!reduced) ctx.rotate(caughtRot)
     if (run.puffed) ctx.scale(1.55, 1.55)
     const fish = run.caught
-    const slot = carpet && actors ? actorCell(run, fish) : -1
-    const actor = slot >= 0 && (actors?.loaded || slot <= 2)
-    const wrapWidth = unit * (actor ? actorDrawWidth(slot) : isGiant(fish.kind) ? 56 : fishArt ? 40 : 32)
-    const wrapDirection = actor && slot >= 7 ? 1 : fish.direction
-    const round = fish.kind === 'puffer' || fish.kind === 'balloon'
-    if (carpet) {
-      ctx.rotate(carpetRollShake(Math.min(1, carpetWrapProgress / 0.32), reduced) * 0.5)
-      drawCarpetSleeve(ctx, carpet, wrapWidth, wrapDirection, carpetWrapProgress, false, round)
-      ctx.save()
-      clipCarpetFish(ctx, wrapWidth, wrapDirection, carpetWrapProgress, round)
-    }
     drawFightingFish(ctx, run, fish, unit, time, frame, actors, coastAtlas, fishArt, sprites, reduced, phase5a, lowQuality)
-    if (carpet) {
-      ctx.restore()
-      drawCarpetSleeve(ctx, carpet, wrapWidth, wrapDirection, carpetWrapProgress, true, round)
-    }
     ctx.restore()
-    if (carpet) {
-      drawCarpetWrapEffects(ctx, hookX, hookY, wrapWidth / 67, time, carpetWrapProgress, run.perfect, reduced)
-    }
     if (run.phase === 'land' && !reduced) {
       // Trailing water ribbon and heavy droplets during breach.
       const lp = Math.max(0, Math.min(1, (run.motion - run.landAt) / landingMs))
@@ -657,22 +624,6 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
         : Math.max(-0.12, Math.min(0.66, (Math.atan2(hookY - binocEyeY, hookX - binocEyeX) - 0.55) * 0.65 + 0.25))
     : undefined
   if (!craneUnlocked(run)) {
-    // Hover Carpet (#8): draw the golden aim thread BEFORE rodBody so it tucks cleanly behind the pinned tassel knot.
-    if (run.gear && atlas && skin === 8 && run.phase === 'aim' && carpetRig) {
-      const rodHoldMs = run.holdAt !== undefined ? run.motion - run.holdAt : 0
-      const missAgeMs = run.motion - run.feedbackAt
-      const rodRoll = run.feedback === 'miss' && missAgeMs >= 0 && missAgeMs < carpetMissGagMs && run.castAt < run.feedbackAt
-      if (!rodRoll) {
-        const hoverDrawSize = carpetRig.size * carpetHoverScale
-        const artSx = Math.max(1, shoreArtScale(skyScale))
-        const artSy = shoreArtScale(skyScale)
-        const knotX = carpetAnchorX + carpetKnotLocalX(hoverDrawSize, time, animatedAngle, rodHoldMs, reduced) * artSx
-        const knotY = carpetAnchorY + carpetKnotLocalY(hoverDrawSize, time, animatedAngle, rodHoldMs, reduced) * artSy
-        const surfDist = Math.max(0, (waterline - rodY) / Math.max(0.2, cos))
-        const entryX = rodX + sin * surfDist
-        drawCarpetAimThread(ctx, knotX, knotY, entryX, surface, sin, cos, pixelUnit, rodHoldMs, reduced)
-      }
-    }
     zoomShore(ctx, skyScale)
     const whip = run.phase === 'cast' && !reduced && run.motion - run.castAt < 140 ? -11 * (1 - (run.motion - run.castAt) / 140) : 0
     const weightBend = run.caught ? (run.puffed ? 16 : isGiant(run.caught.kind) ? 14 : 7) : 0
@@ -682,15 +633,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.save()
       ctx.translate(rodX, mountY)
       ctx.scale(1, skyScale)
-      const newRod = skin === 8
-      const newRodOut = run.phase === 'cast' || run.phase === 'reel' || run.phase === 'fight' || run.phase === 'land' || run.phase === 'celebrate'
       const bodyFlex = skin === 6 ? cannonRecoil : run.caught ? tensionBend(caughtProfile.weight, load, reduced) : 0
-      const bodyPulling = skin === 6 ? (cue === 'bite' || (!!run.caught && run.phase === 'fight' && !run.held)) : newRod ? newRodOut : !!run.caught
-      const rodHoldMs = skin === 8 && run.holdAt !== undefined ? run.motion - run.holdAt : 0
-      const missAgeMs = run.motion - run.feedbackAt
-      const rodRoll = skin === 8 && run.phase === 'aim' && run.feedback === 'miss' && missAgeMs >= 0 && missAgeMs < carpetMissGagMs && run.castAt < run.feedbackAt
-      rodBody(ctx, atlas, skin, rodLayout[skin].size, time, animatedAngle, bodyPulling, extension, drop, brace, boom, bodyFlex, art.angler, gullAngle,
-        reduced, rodHoldMs, rodRoll, missAgeMs)
+      const bodyPulling = skin === 6 ? (cue === 'bite' || (!!run.caught && run.phase === 'fight' && !run.held)) : !!run.caught
+      rodBody(ctx, atlas, skin, rodLayout[skin].size, time, animatedAngle, bodyPulling, extension, drop, brace, boom, bodyFlex, art.angler, gullAngle, reduced)
       ctx.restore()
     } else {
       ctx.beginPath()
@@ -845,8 +790,6 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
           const ovy = reduced ? 0 : gullOrbitVy(time, gullRy)
           const oScale = gullOrbitScale(time, reduced)
           drawGullActor(ctx, atlas, ox, oy, unit, time, ovx, ovy, false, false, false, oScale, reduced)
-        } else if (skin === 8) {
-          // Aim thread is already drawn behind the pinned tassel knot before rodBody.
         } else if (skin < 7) {
           rodLine(ctx, atlas, skin, unit, time, tipX, tipY, endX, endY, 0, false)
           rodEnd(ctx, atlas, skin, endX, endY, unit, time, Math.atan2(endX - tipX, endY - tipY), false, false, grip)
@@ -861,7 +804,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       strokeLine(ctx, lineColor, pixelUnit)
     }
     if (skin !== 7) {
-      const startDist = skin === 8 ? Math.max(0, (waterline - rodY) / Math.max(0.2, cos)) + 5 : beam || skin === 3 ? 24 : 60
+      const startDist = beam || skin === 3 ? 24 : 60
       for (let distance = startDist; distance <= guideLength; distance += 12) {
         const x = rodX + distance * sin
         const y = projectY(rodY + distance * cos, skyScale, waterScale)
@@ -963,50 +906,6 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
         }
         const endBoss = !!run.caught && isGiant(run.caught.kind)
         drawGullActor(ctx, atlas, drawX, drawY, unit, time, gvx, gvy, diving, !!run.caught, endBoss, 1, reduced)
-      } else if (skin === 8) {
-        if (!run.caught) {
-          let drawX = pinX
-          let drawY = pinY
-          let diveAngle = tangent
-          const castAge = run.motion - run.castAt
-          if (run.phase === 'cast' && !reduced && castAge >= 0 && castAge < carpetDiveTransitionMs) {
-            const k = castAge / carpetDiveTransitionMs
-            if (k < 0.18) {
-              // Anticipation: brief upward/back coil tilting nose down toward target
-              const ak = k / 0.18
-              const wind = Math.sin(ak * Math.PI * 0.5)
-              drawX = carpetAnchorX + wind * 5 * unit
-              drawY = carpetAnchorY - wind * 11 * unit
-              diveAngle = Math.atan2(pinX - carpetAnchorX, pinY - carpetAnchorY) * (0.4 + 0.6 * wind)
-            } else {
-              // Smooth pitch-down dive along the flight tangent
-              const dk = (k - 0.18) / 0.82
-              const ease = dk * dk * (3 - 2 * dk)
-              const startX = carpetAnchorX + 5 * unit
-              const startY = carpetAnchorY - 11 * unit
-              drawX = startX + (pinX - startX) * ease
-              drawY = startY + (pinY - startY) * ease
-              diveAngle = Math.atan2(pinX - startX, pinY - startY)
-              ctx.save()
-              ctx.fillStyle = '#fff3b8'
-              for (let i = 1; i <= 4; i++) {
-                const tk = Math.max(0, ease - i * 0.07)
-                const sx = startX + (pinX - startX) * tk + Math.sin(time * 9 + i) * 2.5 * unit
-                const sy = startY + (pinY - startY) * tk
-                ctx.globalAlpha = (1 - i * 0.22) * 0.72
-                glint(ctx, '#ffe48b', sx, sy, 2.0 * unit, 2.0 * unit)
-              }
-              ctx.restore()
-            }
-          } else if (run.phase === 'reel' && !reduced) {
-            const returnK = Math.max(0, Math.min(1, 1 - run.distance / 110))
-            const ease = returnK * returnK * (3 - 2 * returnK)
-            drawX = pinX + (carpetAnchorX - pinX) * ease
-            drawY = pinY + (carpetAnchorY - pinY) * ease
-            diveAngle = Math.atan2(carpetAnchorX - pinX, carpetAnchorY - pinY)
-          }
-          rodEnd(ctx, atlas, skin, drawX, drawY, unit, time, diveAngle, false, false, grip, reduced, -1)
-        }
       } else if (skin !== 3 || extension === 1) {
         const endGrip = skin === 5 && cue && !reduced ? grip * (.66 + .34 * load) : grip
         rodEnd(ctx, atlas, skin, pinX, pinY, unit, time, tangent, !!run.caught, !!run.caught && run.perfect, endGrip, reduced)

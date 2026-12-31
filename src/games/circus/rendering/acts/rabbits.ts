@@ -25,7 +25,7 @@ export async function makeRabbits(back: Backstage): Promise<ActView> {
       const under = light('#d9b8ff', flatten(patch(0.55, 0.3), 0.22))
       under.mesh.position.set(x, y - hatHeight * 1.25 - 0.08, -0.05)
       under.glow(0.5)
-      return { rabbit: layShape(stage, 'rabbit', props.rabbit.rabbit, root, white), raven: bird, left: wing('left'), right: wing('right'), glow: light('#ffd45c', patch(0.66, 0.35)), red: light('#ff4a3c', patch(0.66, 0.35)), ring: light('#fff1d0', flatten(arcBand(0.6, 0, Math.PI * 2, 0.09, 40), 0.35)) }
+      return { rabbit: layShape(stage, 'rabbit', props.rabbit.rabbit, root, white), raven: bird, left: wing('left'), right: wing('right'), glow: light('#ffd45c', patch(0.66, 0.35)), red: light('#ff4a3c', patch(0.66, 0.35)), smoke: light('#efe6ff', patch(0.7, 0.45)), ring: light('#fff1d0', flatten(arcBand(0.6, 0, Math.PI * 2, 0.09, 40), 0.35)) }
     }),
   }
   stage.keepLit([...root.getChildMeshes()])

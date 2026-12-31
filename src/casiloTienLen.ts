@@ -9,13 +9,15 @@
 //   shoe and never come back.
 // - Card order: 3 < 4 < ... < 10 < J < Q < K < A < 2 (the 2, "heo", is the
 //   highest). Same rank compares by suit: ♠ spades < ♣ clubs < ♦ diamonds < ♥ hearts.
-// - Combos: single, pair (two of a rank), triple, four of a kind ("tứ quý") and
-//   sequences of three or more consecutive ranks from 3 to A. The 2 cannot be
-//   part of a sequence; sequences never wrap; the ace is high (Q-K-A).
-// - Beating: a play beats the current trick only with the same combo type and
-//   the same length and a higher key; a four of a kind may also beat a single
-//   2 or a pair of 2s (and a higher four of a kind beats a lower one). Nothing
-//   else beats a four of a kind.
+// - Combos: single, pair, triple, four of a kind ("tứ quý"),
+//   sequences of three or more consecutive ranks from 3 to A, and
+//   three/four consecutive pairs ("ba/bốn đôi thông").
+//   The 2 cannot be part of a sequence or consecutive pairs; sequences never
+//   wrap; the ace is high (10-J-Q... Q-K-A but A-2-3 is not a sequence).
+// - Beating: same-type combos compare length and highest card. Three pairs
+//   chop one 2; four pairs chop one 2, a pair of 2s, three pairs or a quad;
+//   a quad chops one 2 or a pair of 2s. Chops never compare suit, and a bomb
+//   can be chopped immediately without allowing the earlier 2 to be killed.
 // - Passing: facing a trick you may pass; a pass ends the trick for this
 //   two-seat table and the seat that played last leads a new trick. When you
 //   lead a new trick you may not pass.
@@ -23,14 +25,14 @@
 //   must include 3♠. After that the winner of each hand leads the next hand
 //   and no opening card is required.
 // - A hand ends when one seat plays its last card. The winner takes the hand
-//   stake (25 play chips) from the loser. Both start with 100 play chips; a
-//   seat that can no longer cover the stake loses the match. Play chips exist
-//   only inside a match: no entry fee, no saved balance, no Xu change.
+//   stake (25 table credits) from the loser. Both start with 100 table credits;
+//   a seat that can no longer cover the stake loses the match. Credits remain
+//   protocol state; the local player's table stake is escrowed in shared Xu.
 
 export type TienLenCard = { readonly rank: number; readonly suit: number }
 export type TienLenRole = 'player' | 'dealer'
 export type TienLenPhase = 'playing' | 'handOver' | 'matchOver'
-export type TienLenKind = 'single' | 'pair' | 'triple' | 'quad' | 'sequence'
+export type TienLenKind = 'single' | 'pair' | 'triple' | 'quad' | 'sequence' | 'threePairs' | 'fourPairs'
 export type TienLenActionKind = 'play' | 'pass' | 'nextHand'
 export type TienLenMatchEndReason = 'chips' | 'forfeit'
 
@@ -131,7 +133,16 @@ export function tienLenShuffle(deck: readonly TienLenCard[], seed: number): Tien
   return out
 }
 
-export const shuffledTienLenDeck = (seed: number): TienLenCard[] => tienLenShuffle(freshTienLenDeck(), seed)
+export function shuffledTienLenDeck(seed: number): TienLenCard[] {
+  // Rejection-sample the *whole* shuffle. The opening card has equal odds of
+  // belonging to either seat; it is never moved or swapped into either hand.
+  let draw = seed
+  for (;;) {
+    const deck = tienLenShuffle(freshTienLenDeck(), draw)
+    if (deck.slice(0, TIEN_LEN_HAND_SIZE * 2).some((card) => card.rank === TIEN_LEN_OPENING_CARD.rank && card.suit === TIEN_LEN_OPENING_CARD.suit)) return deck
+    draw = (Math.imul(draw, 1664525) + 1013904223) >>> 0
+  }
+}
 
 export function randomTienLenSeed(): number {
   const range = new Uint32Array(1)
@@ -189,6 +200,21 @@ export function classifyTienLen(input: readonly TienLenCard[]): TienLenCombo | n
     const high = tienLenCardStrength(cards[n - 1]!)
     return { kind, length: n, high, cards }
   }
+  // Ba/bốn đôi thông: exactly three or four pairs at consecutive ranks. A 2
+  // cannot take part, even as the highest pair. An ordinary sequence has one
+  // card per rank, so a double run of 8/10/12 cards is deliberately not one.
+  if (n === 6 || n === 8) {
+    const levels = cards.map((card) => tienLenRankLevel(card.rank))
+    const ranks = cards.map((card) => card.rank)
+    let consecutivePairs = true
+    for (let i = 0; i < n; i += 1) {
+      if (levels[i] === 12 || ranks[i] !== ranks[i + (i % 2 === 0 ? 1 : -1)]) consecutivePairs = false
+      if (i >= 2 && i % 2 === 0 && levels[i] !== levels[i - 2]! + 1) consecutivePairs = false
+    }
+    if (consecutivePairs) {
+      return { kind: n === 6 ? 'threePairs' : 'fourPairs', length: n, high: tienLenCardStrength(cards[n - 1]!), cards }
+    }
+  }
   // Sequence: 3 or more cards, consecutive rank levels from 3 to A (never the 2, never wrapping).
   if (n >= TIEN_LEN_MIN_SEQUENCE) {
     const levels = cards.map((card) => tienLenRankLevel(card.rank))
@@ -208,11 +234,16 @@ const isTwo = (high: number): boolean => Math.floor(high / 4) === 12
 /** True when `play` may be played on top of `trick` (null trick = free lead). */
 export function tienLenBeats(play: TienLenCombo, trick: TienLenTiming | null): boolean {
   if (!trick) return true
-  // Tứ quý chặt heo: four of a kind beats a single 2 or a pair of 2s.
-  if (play.kind === 'quad' && trick.kind !== 'quad') {
-    if (trick.kind === 'single' && isTwo(trick.high)) return true
-    if (trick.kind === 'pair' && isTwo(trick.high)) return true
-    return false
+  // Popular Southern chopping hierarchy: ba đôi thông > one 2; bốn đôi thông
+  // > tứ quý / ba đôi thông / one or two 2s; tứ quý > one or two 2s.
+  if (play.kind === 'threePairs') return trick.kind === 'threePairs' ? play.high > trick.high
+    : trick.kind === 'single' && isTwo(trick.high)
+  if (play.kind === 'fourPairs') return trick.kind === 'fourPairs' ? play.high > trick.high
+    : (trick.kind === 'quad' || trick.kind === 'threePairs'
+      || ((trick.kind === 'single' || trick.kind === 'pair') && isTwo(trick.high)))
+  if (play.kind === 'quad') {
+    if (trick.kind === 'quad') return play.high > trick.high
+    return (trick.kind === 'single' || trick.kind === 'pair') && isTwo(trick.high)
   }
   if (play.kind !== trick.kind || play.length !== trick.length) return false
   return play.high > trick.high
@@ -255,6 +286,24 @@ export function tienLenLegalPlays(
     if (g.length >= 2) push(classifyTienLen([g[0]!, g[1]!]))
     if (g.length >= 3) push(classifyTienLen([g[0]!, g[1]!, g[2]!]))
     if (g.length >= 4) push(classifyTienLen([g[0]!, g[1]!, g[2]!, g[3]!]))
+  }
+  // Find complete consecutive-pair runs without enumerating triples/quads as
+  // ordinary pair responses. No run crosses the 2, which stays chop-only.
+  const pairByLevel: (TienLenCard[] | undefined)[] = new Array(13).fill(undefined)
+  for (const group of byRank.values()) {
+    if (group.length < 2) continue
+    const level = tienLenRankLevel(group[0]!.rank)
+    if (level < 12) pairByLevel[level] = sortTienLen(group).slice(0, 2)
+  }
+  for (let start = 0; start < 12; start += 1) {
+    if (!pairByLevel[start]) continue
+    const run: TienLenCard[] = []
+    for (let level = start; level <= 12; level += 1) {
+      const pair = pairByLevel[level]
+      if (!pair) break
+      run.push(...pair)
+      if (run.length === 6 || run.length === 8) push(classifyTienLen(run))
+    }
   }
   // Sequences: one card per rank, consecutive ranks from 3 to A (levels 0..11).
   // For the bot's purposes the lowest card of each rank suffices: playing the
@@ -344,12 +393,7 @@ function dealHand(
   const player = sortTienLen(deck.slice(0, TIEN_LEN_HAND_SIZE))
   const dealer = sortTienLen(deck.slice(TIEN_LEN_HAND_SIZE, TIEN_LEN_HAND_SIZE * 2))
   if (opening && !tienLenHasOpeningCard(player) && !tienLenHasOpeningCard(dealer)) {
-    // The 3♠ fell in the undealt half of the shoe: swap it in for the dealer's
-    // highest card so the match's opening rule always has an owner.
-    const highest = dealer[dealer.length - 1]!
-    const swapped = dealer.filter((card) => !(card.rank === highest.rank && card.suit === highest.suit))
-    swapped.push({ ...TIEN_LEN_OPENING_CARD })
-    dealer.splice(0, dealer.length, ...sortTienLen(swapped))
+    throw new Error('Opening deal must contain 3♠ in its dealt 26 cards')
   }
   const hands = { player, dealer }
   const first: TienLenRole = opening ? holderOfOpeningCard(hands) : 'player'

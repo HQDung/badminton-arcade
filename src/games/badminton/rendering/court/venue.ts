@@ -335,13 +335,17 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   const scale = Vector3.One()
   const place = Vector3.Zero()
   for (const [index, { x, y, z, yaw, variant }] of galleryAudience.entries()) {
+    const lean = ((variant >>> 11) % 7 - 3) * 0.014
+    const tall = 0.89 + ((variant >>> 4) % 7) * 0.018
+    const wide = 0.91 + ((variant >>> 7) % 5) * 0.018
     place.set(x, y, z)
-    scale.setAll(0.89 + variant % 5 * 0.035)
-    Quaternion.FromEulerAnglesToRef(0, yaw, 0, rotation)
+    scale.set(wide, tall, wide)
+    Quaternion.FromEulerAnglesToRef(0, yaw + lean, 0, rotation)
     Matrix.ComposeToRef(scale, rotation, place, pose)
     pose.copyToArray(poses, index * 16)
     const tint = palette[variant % palette.length]
-    tints.set([tint.r, tint.g, tint.b, 1], index * 4)
+    const tone = 0.9 + (variant % 7) * 0.026
+    tints.set([Math.min(1, tint.r * tone), Math.min(1, tint.g * tone), Math.min(1, tint.b * tone), 1], index * 4)
   }
   galleryCrowd.thinInstanceSetBuffer('matrix', poses, 16)
   galleryCrowd.thinInstanceSetBuffer('color', tints, 4)
@@ -423,13 +427,5 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   for (const node of [...scene.rootNodes]) {
     if (node !== stadium && !originalRoots.has(node) && !shared.has(node as Mesh)) node.parent = stadium
   }
-  function setMooredCourt(active: boolean) {
-    stadium.setEnabled(!active)
-    if (courtSunMesh) {
-      courtSunMesh.unfreezeWorldMatrix()
-      courtSunMesh.position.set(active ? -22 : 0, active ? 12 : 0, 0)
-      courtSunMesh.freezeWorldMatrix()
-    }
-  }
-  return { stadium, cloudsMesh, setMooredCourt, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
+  return { stadium, cloudsMesh, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
 }

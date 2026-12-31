@@ -4,9 +4,9 @@
 //
 // Track facts come from the existing Grand Prix geometry (grandPrix.ts):
 // nothing here moves a rock, coin, strip or the track itself.
-import { pointAt, SEA_Y, trackLength, turnDelta } from './grandPrix'
+import { grandPrixPath, pointAt, SEA_Y, trackLength, turnDelta, type TrackPoint } from './grandPrix.ts'
 import type { CupRaceVariant } from '../modes/raceModes'
-import { DRIFT_TIERS, NEON_ATMOSPHERES, type NeonAtmosphere } from '../rendering/neon/raceNeon'
+import { DRIFT_TIERS, NEON_ATMOSPHERES, type NeonAtmosphere } from '../rendering/neon/raceNeon.ts'
 
 // --- Query mode -----------------------------------------------------------
 // The neon skin is on for every race; `?neon=off` is the escape hatch and
@@ -73,12 +73,14 @@ export type TrackLandmarks = {
 const HELIX_MIN_Y = 22
 const SCAN_STEP = 2
 
-const landmarkCache = new Map<number, TrackLandmarks>()
+const landmarkCache = new WeakMap<readonly TrackPoint[], Map<number, TrackLandmarks>>()
 
 // Derive the seven review landmarks from the track geometry itself, so a
-// later edit to grandPrix.ts moves them with the track.
-export function trackLandmarks(lap = trackLength()): TrackLandmarks {
-  const cached = landmarkCache.get(lap)
+// later edit to grandPrix.ts or another track moves them with the track.
+export function trackLandmarks(lap = trackLength(), points: readonly TrackPoint[] = grandPrixPath): TrackLandmarks {
+  let byLap = landmarkCache.get(points)
+  if (!byLap) { byLap = new Map(); landmarkCache.set(points, byLap) }
+  const cached = byLap.get(lap)
   if (cached) return cached
   let helixStart = -1
   let helixEnd = -1
@@ -91,9 +93,9 @@ export function trackLandmarks(lap = trackLength()): TrackLandmarks {
   let abyssStart = -1
   let abyssEnd = -1
   let seabedMinY = Infinity
-  let prevY = pointAt(0).y
+  let prevY = pointAt(0, points).y
   for (let s = 0; s <= lap; s += SCAN_STEP) {
-    const p = pointAt(s)
+    const p = pointAt(s, points)
     if (p.y > HELIX_MIN_Y) {
       if (helixStart < 0) helixStart = s
       helixEnd = s
@@ -142,18 +144,20 @@ export function trackLandmarks(lap = trackLength()): TrackLandmarks {
     abyssEnd,
     seabedMinY,
   }
-  landmarkCache.set(lap, landmarks)
+  byLap.set(lap, landmarks)
   return landmarks
 }
 
-const zoneCache = new Map<number, TrackZone[]>()
+const zoneCache = new WeakMap<readonly TrackPoint[], Map<number, TrackZone[]>>()
 
 // The seven zones from the brief, ascending along the lap. `dive` is the
 // portal around the water crossing; `abyss` is everything under the sea.
-export function trackZones(lap = trackLength()): TrackZone[] {
-  const cached = zoneCache.get(lap)
+export function trackZones(lap = trackLength(), points: readonly TrackPoint[] = grandPrixPath): TrackZone[] {
+  let byLap = zoneCache.get(points)
+  if (!byLap) { byLap = new Map(); zoneCache.set(points, byLap) }
+  const cached = byLap.get(lap)
   if (cached) return cached
-  const lm = trackLandmarks(lap)
+  const lm = trackLandmarks(lap, points)
   const helixStart = Math.round(lm.helixStart)
   const helixEnd = Math.round(lm.helixEnd)
   const diveStart = Math.max(22, Math.round(lm.diveS) - 14)
@@ -168,7 +172,7 @@ export function trackZones(lap = trackLength()): TrackZone[] {
     { id: 'abyss', label: 'ABYSS CIRCUIT', start: abyssStart, end: abyssEnd },
     { id: 'victory', label: 'VICTORY GATE', start: abyssEnd, end: lap },
   ]
-  zoneCache.set(lap, zones)
+  byLap.set(lap, zones)
   return zones
 }
 
@@ -177,9 +181,9 @@ function wrapTrackS(s: number, lap = trackLength()): number {
   return ((s % lap) + lap) % lap
 }
 
-export function zoneAt(s: number, lap = trackLength()): TrackZoneId {
+export function zoneAt(s: number, lap = trackLength(), points: readonly TrackPoint[] = grandPrixPath): TrackZoneId {
   const w = wrapTrackS(s, lap)
-  const zones = trackZones(lap)
+  const zones = trackZones(lap, points)
   for (let i = zones.length - 1; i >= 0; i--) {
     if (w >= zones[i].start) return zones[i].id
   }
@@ -188,9 +192,9 @@ export function zoneAt(s: number, lap = trackLength()): TrackZoneId {
 
 // Hologram signs stand just before the zone they name (the start sign is on
 // the gate itself, and Victory shares the start/finish gate).
-export function trackSigns(lap = trackLength()): { id: TrackZoneId; label: string; s: number }[] {
+export function trackSigns(lap = trackLength(), points: readonly TrackPoint[] = grandPrixPath): { id: TrackZoneId; label: string; s: number }[] {
   const out: { id: TrackZoneId; label: string; s: number }[] = []
-  for (const zone of trackZones(lap)) {
+  for (const zone of trackZones(lap, points)) {
     if (zone.id === 'grid' || zone.id === 'victory') continue
     if (zone.end - zone.start < 8) continue
     out.push({ id: zone.id, label: zone.label, s: zone.start + 1.5 })
@@ -214,7 +218,7 @@ const CORNER_STEP = 2
 const CORNER_THRESHOLD = 0.14
 export const SHARP_CORNER_BEND = 0.28
 
-const cornerCache = new Map<number, TrackCorner[]>()
+const cornerCache = new WeakMap<readonly TrackPoint[], Map<number, TrackCorner[]>>()
 
 // Corners across the whole lap: consecutive slabs whose heading changes by
 // more than `threshold` radians merge into one corner.
@@ -223,18 +227,21 @@ export function trackCorners(
   step = CORNER_STEP,
   threshold = CORNER_THRESHOLD,
   sharpThreshold = SHARP_CORNER_BEND,
+  points: readonly TrackPoint[] = grandPrixPath,
 ): TrackCorner[] {
   const cacheKey = lap * 1000 + step
+  let byLap = cornerCache.get(points)
+  if (!byLap) { byLap = new Map(); cornerCache.set(points, byLap) }
   if (step === CORNER_STEP && threshold === CORNER_THRESHOLD && sharpThreshold === SHARP_CORNER_BEND) {
-    const cached = cornerCache.get(cacheKey)
+    const cached = byLap.get(cacheKey)
     if (cached) return cached
   }
   const corners: TrackCorner[] = []
   let open: TrackCorner | null = null
   let lastS = -Infinity
   for (let s = 0; s <= lap - step; s += step) {
-    const a = pointAt(s)
-    const b = pointAt(s + step)
+    const a = pointAt(s, points)
+    const b = pointAt(s + step, points)
     const delta = turnDelta(a.yaw, b.yaw)
     const bend = Math.abs(delta)
     if (bend >= threshold) {
@@ -252,7 +259,7 @@ export function trackCorners(
   }
   for (const corner of corners) corner.sharp = corner.bend >= sharpThreshold
   if (step === CORNER_STEP && threshold === CORNER_THRESHOLD && sharpThreshold === SHARP_CORNER_BEND) {
-    cornerCache.set(cacheKey, corners)
+    byLap.set(cacheKey, corners)
   }
   return corners
 }

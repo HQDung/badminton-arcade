@@ -6,6 +6,7 @@ export type ShellOverlay =
   | 'racePause'
   | 'raceResult'
   | 'raceEntry'
+  | 'houseRoom'
   | 'onboard'
   | 'menu'
   | 'wheel'
@@ -29,6 +30,8 @@ export type ShellState = {
   racePaused?: boolean
   raceResult?: boolean
   raceEntry?: boolean
+  /** The waiting room of a house guarded together. */
+  houseRoom?: boolean
   onboard?: boolean
   courtMenu?: boolean
   pvp?: boolean
@@ -92,6 +95,7 @@ const priority: readonly ShellOverlay[] = [
   'nursing',
   'friends',
   'raid',
+  'houseRoom',
   'house',
   'fishing',
   'shop',
@@ -117,6 +121,7 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   if (state.walking && state.friends) open.push('friends')
   // The flood after a lost level, and how to undo it.
   if (state.walking && state.raid) open.push('raid')
+  if (state.walking && state.houseRoom) open.push('houseRoom')
   // Its cards are drawn only in the other world, so outside they must not hold the screen.
   if (state.walking && state.house && state.overThere) open.push('house')
   if (state.walking && state.fishing) open.push('fishing')

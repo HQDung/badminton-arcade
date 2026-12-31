@@ -23,7 +23,7 @@ describe('the open gate', () => {
     expect(openness(0.8, 5)).toBe(0)
   })
 
-  it('keeps this world round the arch until the eye has gone through it too', () => {
+  it('melts the old world round the arch into the new one at once, without waiting for the eye to walk through', () => {
     const s = makePortalState()
     const eye = { x: farGate.x, y: 3, z: farGate.z + 5.5 }, me = { x: farGate.x, y: 0.06, z: farGate.z + 0.2 }
     stepPortal(s, eye, me, 1 / 60)
@@ -33,10 +33,15 @@ describe('the open gate', () => {
     const over = (z: number) => ({ x: otherGate.x, z })
     stepPortal(s, { ...over(4.9), y: 3 }, { ...over(-0.4), y: 0.06 }, 1 / 60)
     expect([s.shown, s.open, s.wash]).toEqual([0, 1, 0])
-    stepPortal(s, { ...over(0.3), y: 2.6 }, { ...over(-5), y: 0.06 }, 1 / 60)
-    expect(s.shown).toBe(0)
-    stepPortal(s, { ...over(-0.1), y: 2.6 }, { ...over(-5.4), y: 0.06 }, 1 / 60)
-    expect([s.shown, s.wash]).toEqual([1, 0])
+    let before = s.melt, frames = 0
+    while (s.shown === 0 && frames++ < 60) {
+      stepPortal(s, { ...over(4.5), y: 3 }, { ...over(-0.8), y: 0.06 }, 1 / 60)
+      if (s.shown === 0) expect(s.melt).toBeGreaterThan(before)
+      before = s.melt
+    }
+    // A third of a second, with the eye still metres behind the arch, and nothing washes over it afterwards.
+    expect(frames).toBeLessThan(22)
+    expect([s.shown, s.wash, s.melt, s.lag]).toEqual([1, 0, 0, false])
     // And it stays that way, looking back at the gate or not.
     stepPortal(s, { ...over(3), y: 2.6 }, { ...over(-2), y: 0.06 }, 1 / 60)
     expect(s.shown).toBe(1)
@@ -126,6 +131,48 @@ describe('the open gate', () => {
     portal.state.open = 1
     drawPortal(portal)
     expect(drawn).toBe(3)
+    end()
+  })
+
+  it('lays the new world over the whole screen while the old one melts', () => {
+    const { camera, walker, portal, end } = setUp()
+    camera.position.set(otherGate.x, 4, 5)
+    walker.position.set(otherGate.x, 0, -0.8)
+    Object.assign(portal.state, { open: 1, lag: true, melt: 0.4 })
+    drawPortal(portal)
+    expect([portal.arch.isEnabled(false), portal.arch.material!.alpha]).toEqual([true, 1])
+    expect([portal.screen.isEnabled(false), portal.screen.material!.alpha]).toEqual([true, 0.4])
+    Object.assign(portal.state, { shown: 1, open: 0, lag: false, melt: 0 })
+    drawPortal(portal)
+    expect([portal.arch.isEnabled(false), portal.screen.isEnabled(false), portal.taking]).toEqual([false, false, false])
+    end()
+  })
+
+  it('takes the picture once in a frame, however many sheets show it', () => {
+    const { camera, walker, portal, end } = setUp()
+    let drawn = 0
+    portal.picture.onBeforeRenderObservable.add(() => { drawn++ })
+    camera.position.set(otherGate.x, 4, 5)
+    walker.position.set(otherGate.x, 0, -0.8)
+    portal.arch.alwaysSelectAsActiveMesh = true
+    Object.assign(portal.state, { open: 1, lag: true, melt: 0.4 })
+    for (let i = 0; i < 3; i++) drawPortal(portal)
+    expect(drawn).toBe(3)
+    end()
+  })
+
+  it('takes two unseen pictures ahead, so that the first step through does not wait for it', () => {
+    const { camera, portal, end } = setUp()
+    let drawn = 0
+    portal.picture.onBeforeRenderObservable.add(() => { drawn++ })
+    camera.position.set(farGate.x, 4, farGate.z + 40)
+    portal.ahead = 2
+    const { y } = portal.arch.position
+    for (let i = 0; i < 4; i++) drawPortal(portal)
+    expect(drawn).toBe(2)
+    expect(portal.arch.position.y).toBeCloseTo(y, 6)
+    expect([portal.ahead, portal.taking, portal.arch.isEnabled(false), portal.screen.isEnabled(false)]).toEqual([0, false, false, false])
+    expect(camera.position.z).toBe(farGate.z + 40)
     end()
   })
 

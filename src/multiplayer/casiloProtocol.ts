@@ -43,7 +43,7 @@ export type CasiloErrorCode =
   | 'invalid_message' | 'wrong_version' | 'unsupported_game' | 'invalid_code' | 'wrong_game'
   | 'room_not_found' | 'room_full' | 'not_in_room' | 'match_mismatch' | 'stale_sequence'
   | 'wrong_turn' | 'wrong_phase' | 'illegal_action' | 'bad_stake' | 'bad_amount' | 'bad_deck'
-  | 'rate_limited' | 'server_busy' | 'room_expired'
+  | 'rate_limited' | 'server_busy' | 'room_expired' | 'round_active' | 'opponent_away' | 'settlement_pending'
 
 export const casiloErrorText: Record<CasiloErrorCode, string> = {
   invalid_message: 'That message is not a valid Casilô command.',
@@ -65,6 +65,9 @@ export const casiloErrorText: Record<CasiloErrorCode, string> = {
   rate_limited: 'Too many requests. Try again in a moment.',
   server_busy: 'Casilô has no free tables right now. Try again shortly.',
   room_expired: 'This Casilô room has closed.',
+  round_active: 'Finish this round before leaving the table.',
+  opponent_away: 'Wait for your opponent to reconnect before the next hand.',
+  settlement_pending: 'Wait for both players to receive the hand settlement.',
 }
 
 export type CasiloSeatInfo = {
@@ -82,6 +85,7 @@ export type CasiloClientMessage =
   | { v: 1; type: 'casilo_join'; game: CasiloGame; code: string; reconnectToken?: string }
   | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand | HoldemCommand | TienLenCommand | BowlingCommand | XiangqiCommand | ChessCommand }
   | { v: 1; type: 'casilo_rematch'; matchId: string; seq: number }
+  | { v: 1; type: 'casilo_result_ack'; matchId: string; handNumber: number }
   | { v: 1; type: 'casilo_leave' }
 
 export type CasiloServerMessage =
@@ -97,6 +101,8 @@ export type CasiloServerMessage =
     serverSeq: number
     players: CasiloSeatInfo[]
     view: CasiloView | null
+    /** This replacement seat did not own the wager of the replayed hand. */
+    inheritedHand?: true
   }
   | {
     v: 1
@@ -106,8 +112,10 @@ export type CasiloServerMessage =
     serverSeq: number
     view: CasiloView
     players: CasiloSeatInfo[]
+    inheritedHand?: true
   }
   | { v: 1; type: 'casilo_error'; code: CasiloErrorCode; message: string; reason?: 'retry' | 'closed' }
+  | { v: 1; type: 'casilo_left' }
 
 export type CasiloParseResult<T> = { ok: true; value: T } | { ok: false; code: CasiloErrorCode; message: string }
 
@@ -132,7 +140,7 @@ const isKind = (value: unknown): value is XiDachHandKind =>
   value === 'xiBang' || value === 'xiDach' || value === 'nguLinh' || value === 'normal' || value === 'bust'
 const isOutcome = (value: unknown): value is XiDachOutcome => value === 'player' || value === 'dealer' || value === 'push'
 const isReason = (value: unknown): value is NonNullable<XiDachView['result']>['reason'] =>
-  value === 'playerBust' || value === 'dealerBust' || value === 'hand' || value === 'total' || value === 'tie'
+  value === 'playerBust' || value === 'dealerBust' || value === 'hand' || value === 'total' || value === 'lowerTotal' || value === 'tie'
 const isActionKind = (value: unknown): value is XiDachActionKind =>
   value === 'bet' || value === 'hit' || value === 'stand' || value === 'nextHand'
 const isGame = (value: unknown): value is CasiloGame => value === 'xi-dach' || value === 'holdem' || value === 'tien-len' || value === 'bowling' || value === 'xiangqi' || value === 'chess'
@@ -287,6 +295,8 @@ export function isHoldemView(value: unknown): value is HoldemView {
   if (!isRecord(value)) return false
   if (!isHoldemRole(value.you) || !isHoldemPhase(value.phase) || !(value.turn === null || isHoldemRole(value.turn))) return false
   if (!isIntIn(value.handNumber, 1, 1_000_000)) return false
+  if (value.startingChips !== undefined && !isIntIn(value.startingChips, 0, 1_000_000)) return false
+  if (value.opponentStartingChips !== undefined && !isIntIn(value.opponentStartingChips, 0, 1_000_000)) return false
   if (!isRecord(value.chips) || !isIntIn(value.chips.player, 0, 1_000_000) || !isIntIn(value.chips.dealer, 0, 1_000_000)) return false
   if (!isIntIn(value.pot, 0, 1_000_000)) return false
   if (!isRecord(value.committed) || !isIntIn(value.committed.player, 0, 1_000_000) || !isIntIn(value.committed.dealer, 0, 1_000_000)) return false
@@ -322,6 +332,7 @@ const isTienLenPhase = (value: unknown): value is TienLenPhase =>
   value === 'playing' || value === 'handOver' || value === 'matchOver'
 const isTienLenKind = (value: unknown): value is TienLenKind =>
   value === 'single' || value === 'pair' || value === 'triple' || value === 'quad' || value === 'sequence'
+  || value === 'threePairs' || value === 'fourPairs'
 const isTienLenAction = (value: unknown): value is TienLenActionKind =>
   value === 'play' || value === 'pass' || value === 'nextHand'
 const isTienLenHand = (value: unknown, max: number): value is TienLenCard[] =>
@@ -329,7 +340,7 @@ const isTienLenHand = (value: unknown, max: number): value is TienLenCard[] =>
 
 export function isTienLenView(value: unknown): value is TienLenView {
   if (!isRecord(value)) return false
-  if (!isTienLenRole(value.you) || !isTienLenPhase(value.phase) || !isTienLenRole(value.turn)) return false
+  if (!isTienLenRole(value.you) || !isTienLenPhase(value.phase) || !(value.turn === null || isTienLenRole(value.turn))) return false
   if (!isIntIn(value.handNumber, 1, 1_000_000)) return false
   if (!isRecord(value.chips) || !isIntIn(value.chips.player, 0, 1_000_000) || !isIntIn(value.chips.dealer, 0, 1_000_000)) return false
   if (!isIntIn(value.stake, 0, 1_000_000)) return false
@@ -566,6 +577,9 @@ export function parseCasiloClientMessage(raw: string): CasiloParseResult<CasiloC
     case 'casilo_rematch':
       if (!isMatchId(data.matchId) || !isSeq(data.seq)) return fail('invalid_message')
       return { ok: true, value: { v: 1, type: 'casilo_rematch', matchId: data.matchId, seq: data.seq } }
+    case 'casilo_result_ack':
+      if (!isMatchId(data.matchId) || !isIntIn(data.handNumber, 1, 1_000_000)) return fail('invalid_message')
+      return { ok: true, value: { v: 1, type: 'casilo_result_ack', matchId: data.matchId, handNumber: data.handNumber } }
     case 'casilo_leave':
       return { ok: true, value: { v: 1, type: 'casilo_leave' } }
     default:
@@ -596,6 +610,7 @@ export function parseCasiloServerMessage(raw: unknown): CasiloParseResult<Casilo
       if (!isRole(data.role) || !isToken(data.reconnectToken) || !isCounter(data.serverSeq)) return fail('invalid_message')
       if (!(data.matchId === null || isMatchId(data.matchId))) return fail('invalid_message')
       if (!(data.view === null || isCasiloViewForGame(data.game, data.view))) return fail('invalid_message')
+      if (data.inheritedHand !== undefined && data.inheritedHand !== true) return fail('invalid_message')
       if (!players) return fail('invalid_message')
       return {
         ok: true,
@@ -603,15 +618,19 @@ export function parseCasiloServerMessage(raw: unknown): CasiloParseResult<Casilo
           v: 1, type: 'casilo_joined', game: data.game, code: data.code, seat: data.seat, role: data.role,
           reconnectToken: data.reconnectToken, matchId: data.matchId as string | null,
           serverSeq: data.serverSeq, players, view: data.view as CasiloView | null,
+          ...(data.inheritedHand === true ? { inheritedHand: true as const } : {}),
         },
       }
     }
     case 'casilo_view': {
       const players = parseSeats(data.players)
       if (!isGame(data.game)) return fail('unsupported_game')
+      if (!(data.inheritedHand === undefined || data.inheritedHand === true)) return fail('invalid_message')
       if (!isMatchId(data.matchId) || !isCounter(data.serverSeq) || !isCasiloViewForGame(data.game, data.view) || !players) return fail('invalid_message')
-      return { ok: true, value: { v: 1, type: 'casilo_view', game: data.game, matchId: data.matchId, serverSeq: data.serverSeq, view: data.view as CasiloView, players } }
+      return { ok: true, value: { v: 1, type: 'casilo_view', game: data.game, matchId: data.matchId, serverSeq: data.serverSeq, view: data.view as CasiloView, players, ...(data.inheritedHand === true ? { inheritedHand: true as const } : {}) } }
     }
+    case 'casilo_left':
+      return { ok: true, value: { v: 1, type: 'casilo_left' } }
     case 'casilo_error': {
       if (typeof data.code !== 'string' || !(data.code in casiloErrorText)) return fail('invalid_message')
       if (typeof data.message !== 'string') return fail('invalid_message')
