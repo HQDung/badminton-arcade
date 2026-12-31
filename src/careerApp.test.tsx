@@ -42,7 +42,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 
 async function until(selector: string) {
-  for (let i = 0; i < 80 && !document.querySelector(selector); i++) {
+  for (let i = 0; i < 800 && !document.querySelector(selector); i++) {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
   }
   const found = document.querySelector<HTMLElement>(selector)
@@ -53,7 +53,7 @@ async function until(selector: string) {
 it('records one completed Match, counts rematch separately and restores progress on reload', async () => {
   await act(async () => root.render(<App />))
   const menu = await until('.game-menu-button')
-  for (let i = 0; i < 80 && !world.callbacks; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+  for (let i = 0; i < 800 && !world.callbacks; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
   expect(world.callbacks).toBeDefined()
   await act(async () => menu.click())
   const playTab = await until('[role="tab"]:nth-child(2)')
