@@ -20,6 +20,7 @@ export {
   grandPrixPath,
   parseBestTime,
   pointAt,
+  raceDriveControls,
   racePlacementPayout,
   raceRecorded,
   raceStickControls,

@@ -584,8 +584,42 @@
   pointer-events: none;
   z-index: var(--z-hud);
 }
+/* Four-corner arcade speed lines: strictly behind HUD chrome, zero interaction, respects reduced motion. */
+.arcade .race-speed-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  color: rgba(255, 255, 255, 0.85);
+  transition: opacity 90ms linear;
+}
+.arcade .race-speed-lines[data-boost="true"] {
+  color: #fff2b2;
+}
+.arcade .race-speed-corner {
+  position: absolute;
+  width: clamp(68px, 22vw, 132px);
+  height: clamp(68px, 22vw, 132px);
+  pointer-events: none;
+}
+.arcade .race-speed-corner[data-corner="tl"] { top: 0; left: 0; }
+.arcade .race-speed-corner[data-corner="tr"] { top: 0; right: 0; transform: scaleX(-1); }
+.arcade .race-speed-corner[data-corner="bl"] { bottom: 0; left: 0; transform: scaleY(-1); }
+.arcade .race-speed-corner[data-corner="br"] { bottom: 0; right: 0; transform: scale(-1, -1); }
+.arcade .race-speed-lines[data-boost="true"] .race-speed-corner {
+  animation: race-speed-pulse 180ms steps(2, end) infinite;
+}
+@keyframes race-speed-pulse {
+  from { opacity: 0.85; }
+  to { opacity: 1; }
+}
+.arcade[data-reduced="true"] .race-speed-lines { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .arcade .race-speed-lines { display: none; }
+}
 .arcade .gta-race-tl,
-.arcade .gta-race-telem { position: absolute; top: var(--hud-top); display: flex; gap: 6px; }
+.arcade .gta-race-telem { position: absolute; top: var(--hud-top); display: flex; gap: 6px; z-index: 1; }
 .arcade .gta-race-tl { left: var(--w-edge-l); align-items: flex-start; }
 .arcade .race-track-ribbon { display: block; width: clamp(100px, 27vw, 118px); height: auto; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65)); }
 .arcade .gta-race-telem { right: var(--w-edge); align-items: flex-end; flex-direction: column; color: white; filter: var(--w-lift); }
@@ -622,6 +656,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px 16px;
+  z-index: 1;
 }
 .arcade :is(.race-pill, .race-guide) { padding: 0; font: 800 18px/1.15 var(--w-font); }
 .arcade :is(.race-pill, .race-guide) { text-shadow: 0 2px 3px #00121f, 0 0 5px #00121f; }
@@ -664,6 +699,27 @@
 .arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) {
   width: 56px;
   height: 56px;
+}
+.arcade .gta-race-br :is(.race-rear-btn.gta-sq-btn, .race-drift-btn.gta-sq-btn, .race-item-slot.gta-race-item, .gta-race-xu-ring) {
+  pointer-events: auto;
+  touch-action: none;
+}
+.arcade .gta-race-br .race-drift-btn.gta-sq-btn {
+  min-width: 58px;
+  padding: 0 10px;
+  font: 900 13px/1 var(--w-font);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--w-disc);
+  color: white;
+}
+.arcade .gta-race-br .race-drift-btn.gta-sq-btn[data-tier="1"] {
+  background: var(--w-navy);
+  color: var(--w-sky);
+}
+.arcade .gta-race-br .race-drift-btn.gta-sq-btn[data-tier="2"] {
+  background: var(--w-gold);
+  color: var(--w-navy);
 }
 .arcade .gta-race-br .race-rear-btn .ui-icon { width: 36px; height: 36px; }
 .arcade .gta-race-br .race-item-icon .act-icon { width: 42px; height: 42px; }

@@ -164,6 +164,8 @@ export function stepRaceFx(
   carveSign = 0,
   drafting = false,
   wobble = false,
+  driftActive = false,
+  edgeSide = 0,
 ) {
   const dt = Math.max(0, Math.min(0.05, dtIn))
   const o = raceFxOrigin
@@ -192,34 +194,81 @@ export function stepRaceFx(
         trailYaw[slot] = o.yaw
         trailPitch[slot] = o.pitch
       }
+      // Exhaust smoke and fire puffs behind the chair during turbo/boost.
+      if (!underwater) {
+        const sideEx = (rnd() > 0.5 ? 1 : -1) * (0.14 + rnd() * 0.16)
+        spawnRace(
+          o.x + rx * sideEx - fxw * 0.45,
+          o.y + 0.22 + rnd() * 0.08,
+          o.z + rz * sideEx - fzw * 0.45,
+          -fxw * (2.2 + rnd() * 1.4),
+          0.35 + rnd() * 0.5,
+          -fzw * (2.2 + rnd() * 1.4),
+          -0.6,
+          0.085 + rnd() * 0.04,
+          0.16 + rnd() * 0.08,
+          1.0, 0.52 + rnd() * 0.28, 0.12,
+        )
+        spawnRace(
+          o.x + rx * (sideEx * -0.8) - fxw * 0.55,
+          o.y + 0.28 + rnd() * 0.1,
+          o.z + rz * (sideEx * -0.8) - fzw * 0.55,
+          -fxw * (1.2 + rnd()),
+          0.6 + rnd() * 0.6,
+          -fzw * (1.2 + rnd()),
+          -0.4,
+          0.11 + rnd() * 0.04,
+          0.22 + rnd() * 0.1,
+          0.78, 0.8, 0.84,
+        )
+      }
     }
   }
   fx.boostWas = driving
   if (rock && !fx.rockWas && !underwater) dustBurst(7, false, fxw, fzw, rx, rz)
   fx.rockWas = rock
 
-  // Carve sparks on the inside wheel: blue -> orange -> pink.
-  if (!underwater && carveLevel > 0 && carveSign !== 0 && speed > 5) {
+  // Drift FX on BOTH rear wheels:
+  // level 0 (<0.4s) = smoke, level 1 (>=0.4s) = blue sparks, level 2 (>=1.2s) = orange sparks.
+  if (!underwater && (driftActive || carveLevel > 0) && carveSign !== 0 && speed > 2.5) {
     fx.carveClock -= dt
     if (fx.carveClock <= 0) {
       fx.carveClock = 0.05
-      const sr = carveLevel === 1 ? 0.26 : 1.0
-      const sg = carveLevel === 1 ? 0.72 : carveLevel === 2 ? 0.56 : 0.24
-      const sb = carveLevel === 1 ? 1.0 : carveLevel === 2 ? 0.14 : 0.72
-      const side = carveSign > 0 ? 0.44 : -0.44
-      for (let k = 0; k < 2; k++) {
-        spawnRace(
-          o.x + rx * side - fxw * 0.15,
-          o.y + 0.18 + rnd() * 0.12,
-          o.z + rz * side - fzw * 0.15,
-          -fxw * (1.2 + rnd()) + rx * (carveSign > 0 ? 1 : -1) * (0.8 + rnd()),
-          0.9 + rnd() * 1.1,
-          -fzw * (1.2 + rnd()) + rz * (carveSign > 0 ? 1 : -1) * (0.8 + rnd()),
-          4.5,
-          0.05 + carveLevel * 0.012,
-          0.12 + rnd() * 0.06,
-          sr * 0.72, sg * 0.72, sb * 0.72,
-        )
+      if (carveLevel <= 0) {
+        for (let sideIdx = -1; sideIdx <= 1; sideIdx += 2) {
+          const side = sideIdx * 0.44
+          spawnRace(
+            o.x + rx * side - fxw * 0.22,
+            o.y + 0.14 + rnd() * 0.08,
+            o.z + rz * side - fzw * 0.22,
+            -fxw * (0.9 + rnd() * 0.7) + rx * sideIdx * 0.35,
+            0.65 + rnd() * 0.55,
+            -fzw * (0.9 + rnd() * 0.7) + rz * sideIdx * 0.35,
+            -0.3,
+            0.09 + rnd() * 0.04,
+            0.22 + rnd() * 0.08,
+            0.78, 0.8, 0.84,
+          )
+        }
+      } else {
+        const sr = carveLevel === 1 ? 0.26 : 1.0
+        const sg = carveLevel === 1 ? 0.72 : carveLevel === 2 ? 0.56 : 0.24
+        const sb = carveLevel === 1 ? 1.0 : carveLevel === 2 ? 0.14 : 0.72
+        for (let sideIdx = -1; sideIdx <= 1; sideIdx += 2) {
+          const side = sideIdx * 0.44
+          spawnRace(
+            o.x + rx * side - fxw * 0.18,
+            o.y + 0.18 + rnd() * 0.12,
+            o.z + rz * side - fzw * 0.18,
+            -fxw * (1.2 + rnd()) + rx * sideIdx * (0.65 + rnd() * 0.7),
+            0.9 + rnd() * 1.1,
+            -fzw * (1.2 + rnd()) + rz * sideIdx * (0.65 + rnd() * 0.7),
+            4.5,
+            0.055 + carveLevel * 0.012,
+            0.13 + rnd() * 0.06,
+            sr * 0.82, sg * 0.82, sb * 0.82,
+          )
+        }
       }
     }
   } else {
@@ -265,12 +314,19 @@ export function stepRaceFx(
     fx.wobbleClock = 0
   }
 
-  // Kerb scrape: 7 sand puffs every 0.12 s while riding the edge line.
-  if (!underwater && edge && speed > 2) {
+  // Sparks originate at the contacted side; frequency and velocity follow speed.
+  if (edge && edgeSide !== 0 && Math.abs(speed) > 2) {
     fx.edgeClock -= dt
     if (fx.edgeClock <= 0) {
-      fx.edgeClock += 0.12
-      dustBurst(7, true, fxw, fzw, rx, rz)
+      fx.edgeClock += Math.max(0.045, 0.15 - Math.abs(speed) * 0.006)
+      for (let k = 0; k < 3; k++) {
+        const lateral = edgeSide * (0.55 + rnd() * 0.12)
+        const strength = Math.min(12, Math.abs(speed))
+        spawnRace(o.x + rx * lateral, o.y + 0.15, o.z + rz * lateral,
+          -fxw * strength * (0.18 + rnd() * 0.12) + rx * edgeSide * 0.7,
+          0.5 + rnd() * 1.2, -fzw * strength * (0.18 + rnd() * 0.12) + rz * edgeSide * 0.7,
+          5, 0.055 + rnd() * 0.03, 0.16 + rnd() * 0.12, 1, 0.7, 0.15)
+      }
     }
   } else {
     fx.edgeClock = 0

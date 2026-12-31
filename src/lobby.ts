@@ -62,7 +62,16 @@ import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { ARENA, SEA_Y, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
+import { ARENA, SEA_Y, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov } from './games/wheelchair-race/track/grandPrix'
+import {
+  RACE_CAMERA_TUNING,
+  computeArcadeCameraLag,
+  computeArcadeFovExtra,
+  computeArcadeTurnRoll,
+  dampExp,
+  dampTau,
+  sampleMicroShakeInto,
+} from './games/wheelchair-race/gameplay/raceTuning'
 import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
@@ -343,14 +352,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // late architecture modules and quality steps call setAtmosphere() too.
   let neonRaceAtmosphere: NonNullable<RaceStartOptions['neonVariant']> | null = null
   let padSteer = 0
+  let padThrottle = 0
+  let padBrake = 0
+  let padDrift = false
   let padBoost = false
   let raceCamDist = raceCamBack
   let raceCamY = 0
   let raceCamYaw = 0
   let raceCamInit = false
-  // Eased boost FOV kick (0 on slopes, off with reduced motion/lite).
+  // Eased arcade FOV widening (speed + boost, faded on slopes, off in reduced motion/rear view).
   let raceFovKick = 0
+  let raceCamLag = 0
   let raceCamLean = 0
+  let raceShakeRemaining = 0
+  let raceShakeAmp = 0
+  let raceLastBoostSeq = 0
+  let raceLastPadSeq = 0
+  const raceShakeOut = { x: 0, y: 0, roll: 0 }
   let padRearView = false
   let raceStartClock = 0
   let raceBlendAt: number | undefined
@@ -860,27 +878,59 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const lz = ARENA.z - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (pose) {
-        // Boost FOV kick: a small eased widening while boosting on the flat;
-        // eases in cleanly and releases softer; off on slopes or reduced motion.
-        const boosting = hud?.boost === true
-        const kick = !lite && boosting && Math.abs(pitchAt(pose.dist)) < 0.08 ? raceFovKickMax : 0
-        const fovTau = kick > raceFovKick ? 0.14 : 0.28
-        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / fovTau))
-        if (Math.abs(kick - raceFovKick) < 0.0005) raceFovKick = kick
-        camera.fov = raceFov(walkFov, raceFovKick)
-        // Ease the chase heading through corners instead of snapping to the
-        // track yaw, so the view sweeps instead of jerking.
-        aimRaceView(pose.dist, pose.yaw, lite)
-        if (!raceCamInit) { raceCamYaw = raceView.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
-        else raceCamYaw = approachYaw(raceCamYaw, raceView.yaw, frameDt)
         const rear = padRearView || keys.has('KeyB') || keys.has('KeyR')
+        const boosting = hud?.boost === true || pose.boost === true
+        const absSpeed = Math.abs(pose.speed ?? hud?.speed ?? 0)
+        // Smooth speed-proportional & boost FOV widening (stationary stays near standard FOV).
+        const fovTarget = computeArcadeFovExtra(absSpeed, boosting, pitchAt(pose.dist), rear, lite)
+        const fovTau = fovTarget > raceFovKick ? RACE_CAMERA_TUNING.fovOpenTau : RACE_CAMERA_TUNING.fovCloseTau
+        raceFovKick = dampTau(raceFovKick, fovTarget, frameDt, fovTau)
+        const baseRaceFov = raceFov(walkFov)
+        camera.fov = Math.min(baseRaceFov + RACE_CAMERA_TUNING.fovExtraCap, baseRaceFov + raceFovKick)
+        // Follow the car's actual heading (including 360° turns across ±π); track look-ahead fades on sharp turns.
+        aimRaceView(pose.dist, pose.yaw, lite)
+        if (!raceCamInit) {
+          raceCamYaw = raceView.yaw
+          raceCamY = pose.y + raceCamHeight
+          raceCamLag = 0
+          raceCamLean = 0
+          raceShakeRemaining = 0
+          raceShakeAmp = 0
+          raceLastBoostSeq = pose.boostStartSeq ?? 0
+          raceLastPadSeq = pose.padBoostSeq ?? 0
+          raceCamInit = true
+        } else {
+          const fastYaw = Math.abs(pose.yawRate ?? 0) > 0.6 || (pose.speed ?? 0) < -0.1
+          const yawRate = fastYaw ? RACE_CAMERA_TUNING.yawFollowRateFast : RACE_CAMERA_TUNING.yawFollowRate
+          raceCamYaw = approachYaw(raceCamYaw, raceView.yaw, frameDt, yawRate)
+          const boostSeq = pose.boostStartSeq ?? 0
+          const padSeq = pose.padBoostSeq ?? 0
+          if (padSeq !== raceLastPadSeq) {
+            raceLastPadSeq = padSeq
+            if (!lite) {
+              raceShakeRemaining = RACE_CAMERA_TUNING.shakeDurationSec
+              raceShakeAmp = RACE_CAMERA_TUNING.shakePosPad
+            }
+          } else if (boostSeq !== raceLastBoostSeq) {
+            raceLastBoostSeq = boostSeq
+            if (!lite) {
+              raceShakeRemaining = RACE_CAMERA_TUNING.shakeDurationSec
+              raceShakeAmp = Math.max(raceShakeAmp, RACE_CAMERA_TUNING.shakePosBoost)
+            }
+          }
+          if (boostSeq !== raceLastBoostSeq) raceLastBoostSeq = boostSeq
+        }
         const viewYaw = rear ? raceCamYaw + Math.PI : raceCamYaw
         const fx = Math.sin(viewYaw)
         const fz = Math.cos(viewYaw)
         const airLiftPeek = (pose as { flightLift?: number }).flightLift ?? 0
         const neonChase = neonRaceAtmosphere !== null && !rear
         const wingFraming = neonChase ? pose.wingOpen : 0
-        const back = (rear ? raceCamBack : raceChaseBack(aspect) * (neonChase ? 0.85 : 1)) + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0) + wingFraming * 1.35
+        // FPS-independent acceleration/boost lag & catch-up.
+        const lagTarget = computeArcadeCameraLag(pose.speed ?? hud?.speed ?? 0, pose.accel ?? 0, boosting, rear, lite)
+        const lagTau = lagTarget > raceCamLag ? RACE_CAMERA_TUNING.lagOutTau : RACE_CAMERA_TUNING.lagReturnTau
+        raceCamLag = dampTau(raceCamLag, lagTarget, frameDt, lagTau)
+        const back = (rear ? raceCamBack : raceChaseBack(aspect) * (neonChase ? 0.85 : 1)) + raceCamLag + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0) + wingFraming * 1.35
         const clip = pose.y > 6 || neonChase ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
         raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
@@ -894,14 +944,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const airBoostH = airLift > 0 ? Math.min(2.4, airLift * 0.28) : 0
         const airLookDip = airLift > 0 ? Math.min(1.8, airLift * 0.22) : 0
         const height = raceCamY - pose.y + airBoostH
-        raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
-        camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
+        const targetLean = computeArcadeTurnRoll(pose.yawRate ?? 0, absSpeed, pose.carveLean, rear, lite)
+        raceCamLean = dampExp(raceCamLean, targetLean, frameDt, RACE_CAMERA_TUNING.rollRate)
+        if (raceShakeRemaining > 0) {
+          raceShakeRemaining = Math.max(0, raceShakeRemaining - frameDt)
+          if (raceShakeRemaining === 0) raceShakeAmp = 0
+        }
+        sampleMicroShakeInto(raceShakeOut, raceShakeRemaining, raceShakeAmp, lite)
+        const shakeX = -fz * raceShakeOut.x
+        const shakeZ = fx * raceShakeOut.x
+        camera.position.set(pose.x - fx * dist - fz * sinRoll * height + shakeX, pose.y + cosRoll * height + raceShakeOut.y, pose.z - fz * dist + fx * sinRoll * height + shakeZ)
         const lookDrop = rear ? 0 : raceChaseLookDrop(aspect) + (neonChase ? (aspect < 0.75 ? 2.0 : 1.3) : 0)
         const localAim = 1.1 - lookDrop
         const lookX = pose.x + fx * 10 - fz * sinRoll * localAim - camera.position.x
         const lookY = pose.y + cosRoll * localAim + raceView.lift - airLookDip + wingFraming * 1.15 - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * localAim - camera.position.z
-        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean + raceShakeOut.roll)
       } else camera.fov = raceFov(walkFov)
       if (raceFrameReady && raceBlendAt !== undefined) {
         const k = raceCameraEase(now - raceBlendAt, hud?.podium ? 500 : 700, lite)
@@ -1217,6 +1275,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function syncRaceKeys() {
     if (!raceActive) {
       walkway?.setSteer(0)
+      walkway?.setThrottle(0)
+      walkway?.setBrake(0)
       walkway?.setBoost(false)
       return
     }
@@ -1225,11 +1285,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // dropped keyup/keydown can never leave the chair steering itself.
     const keySteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    const keyThrottle = Number(keys.has('KeyW') || keys.has('ArrowUp'))
+    const keyBrake = Number(keys.has('KeyS') || keys.has('ArrowDown'))
+    const keyDrift = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space')
     walkway?.setSteer(keySteer || padSteer)
+    walkway?.setThrottle(keyThrottle || padThrottle)
+    walkway?.setBrake(keyBrake || padBrake)
+    walkway?.setDrift?.(Boolean(keyDrift || padDrift))
     // The touch pad must survive the per-frame sync, or a held boost button
     // would be switched off again by the next frame's keyboard-only check.
     walkway?.setBoost(boostHeld(
-      keys.has('KeyW') || keys.has('ArrowUp') || keys.has('Space'),
+      false,
       padBoost,
     ))
   }
@@ -1243,8 +1309,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       keys.add(code)
       if (fresh) wakeDraw = true
       if (raceActive && fresh) {
-        if (code === 'KeyE' || code === 'ShiftLeft' || code === 'ShiftRight') walkway?.useRaceItem()
-        if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') walkway?.triggerRaceAction()
+        if (code === 'KeyE') walkway?.useRaceItem()
+        if (code === 'Space') {
+          const hud = walkway?.raceHud()
+          if (hud?.flyover || hud?.countdown || hud?.podium) {
+            walkway?.triggerRaceAction()
+          }
+        }
       }
     }
     syncRaceKeys()
@@ -2110,7 +2181,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function clearKeys() {
-    if (keys.size === 0 && moveX === 0 && moveY === 0) return
+    if (raceActive) {
+      padDrift = false
+      keys.delete('Space')
+      keys.delete('ShiftLeft')
+      keys.delete('ShiftRight')
+      walkway?.resetDrift?.()
+    }
+    if (keys.size === 0 && moveX === 0 && moveY === 0) {
+      if (raceActive) syncRaceKeys()
+      return
+    }
     keys.clear()
     moveX = 0
     moveY = 0
@@ -2542,11 +2623,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       } finally {
         raceActive = false
         padSteer = 0
+        padThrottle = 0
+        padBrake = 0
+        padDrift = false
         padBoost = false
         padRearView = false
+        walkway?.resetDrift?.()
         raceCamInit = false
         raceFovKick = 0
+        raceCamLag = 0
         raceCamLean = 0
+        raceShakeRemaining = 0
+        raceShakeAmp = 0
+        raceLastBoostSeq = 0
+        raceLastPadSeq = 0
         neonRaceAtmosphere = null
         walkway.setRaceSkyHidden(false)
         if (neonOn) camera.layerMask = previousCameraLayers
@@ -2595,6 +2685,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setRaceSteer(value: number) {
       padSteer = Math.max(-1, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceThrottle(value: number) {
+      padThrottle = Math.max(0, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceBrake(value: number) {
+      padBrake = Math.max(0, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceDrift(down: boolean) {
+      padDrift = down
+      syncRaceKeys()
+    },
+    resetRaceDrift() {
+      padDrift = false
+      keys.delete('Space')
+      keys.delete('ShiftLeft')
+      keys.delete('ShiftRight')
+      walkway?.resetDrift?.()
       syncRaceKeys()
     },
     setRaceBoost(down: boolean) {

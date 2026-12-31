@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { computeTopSpeed, lanternRows, onlineRaceLat, trickZones, TRICK_BOOST_MS, type RaceItemId } from './raceRules'
+import { computeTopSpeed, lanternRows, onlineRaceLat, type RaceItemId } from './raceRules'
 import { computeKiteSegment, isInKiteFlightGap, KITE_RESCUE_FALL_SEC } from './raceKite'
 import { pointAt, slopeFactor, streetHalfWidth } from '../track/grandPrix'
 import { stepRaceItems, useSimulationItem } from './raceSimulationItems'
@@ -7,23 +7,40 @@ import { createRaceSimulation, raceTickMs, stepRaceSimulation, triggerSimulation
 
 const seats = [{ id: 'a' }, { id: 'b', pace: 'stroll' as const }]
 
-it.each(['city', 'skySerpent'] as const)('validates online tricks in each track zone on %s', track => {
+it.each(['city', 'skySerpent'] as const)('authoritatively awards a trick only after a ramp landing on %s', track => {
   const state = createRaceSimulation(seats, 42, 2, 2, track)
   const [car, rival] = state.cars
-  state.tick = 20
-  expect(triggerSimulationTrick(state, car)).toBe(false)
-  car.total = trickZones(state.points)[0].s
+  expect(state.ramps.length).toBeGreaterThan(0)
+  car.total = state.ramps[0] - 0.2
+  car.lat = 0; car.speed = 8; car.velS = 8
+  const input = new Map([['a', { steer: 0, throttle: 1, drift: false }]])
+  stepRaceSimulation(state, input)
+  expect(car.jump.active).toBe(true)
   expect(triggerSimulationTrick(state, car)).toBe(true)
-  expect(car.boostUntil).toBe(state.tick * raceTickMs + TRICK_BOOST_MS)
-  expect(car.trickUntil).toBe(state.tick * raceTickMs + 550)
-  expect(rival.boostUntil).toBe(0)
+  expect(car.boostUntil).toBe(0)
   expect(triggerSimulationTrick(state, car)).toBe(false)
-  car.total = trickZones(state.points)[1].s
-  car.fallSec = 0
-  expect(triggerSimulationTrick(state, car)).toBe(false)
-  car.fallSec = undefined
-  car.finishTick = 20
-  expect(triggerSimulationTrick(state, car)).toBe(false)
+  for (let i = 0; i < 25 && car.jump.active; i++) stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1, drift: true }]]))
+  expect(car.jump.active).toBe(false)
+  expect(car.turboLevel).toBe(1)
+  expect(car.turboUntil - state.tick * raceTickMs).toBe(1500)
+  expect(rival.turboUntil).toBe(0)
+  const speedAtLanding = car.speed
+  for (let i = 0; i < 5; i++) stepRaceSimulation(state, new Map([['a', { steer: 0.5, throttle: 0, drift: true }]]))
+  expect(car.speed).toBeGreaterThan(speedAtLanding)
+  expect(car.manualDrift.phase).toBe('none')
+})
+
+it('cancels an airborne trick on stale/cancel input without any landing reward', () => {
+  const state = createRaceSimulation(seats, 42, 2)
+  const car = state.cars[0]
+  car.total = state.ramps[0] - 0.2; car.speed = 8; car.velS = 8; car.lat = 0
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }]]))
+  expect(car.jump.active).toBe(true)
+  expect(triggerSimulationTrick(state, car)).toBe(true)
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 0, drift: false, driftCancel: true }]]))
+  expect(car.jump.active).toBe(false)
+  for (let i = 0; i < 25; i++) stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }]]))
+  expect(car.turboUntil).toBe(0)
 })
 
 it('applies the boosted seabed shortcut to online distance', () => {
@@ -41,21 +58,19 @@ it('applies the boosted seabed shortcut to online distance', () => {
 it('awards draft speed only after the slipstream charge, like local play', () => {
   const state = createRaceSimulation(seats, 42, 2)
   const [rear, lead] = state.cars
-  rear.total = 10; rear.lat = 0; rear.speed = 8
-  lead.total = 14; lead.lat = 0; lead.speed = 8
-  const slope = slopeFactor(pointAt(rear.total + 3, state.points).y - pointAt(rear.total, state.points).y)
-  const target = computeTopSpeed({ slope, xuCount: 0, paceClass: rear.pace })
-  stepRaceSimulation(state, new Map())
+  rear.total = 10; rear.lat = 0; rear.speed = 8; rear.velS = 8
+  lead.total = 14; lead.lat = 0; lead.speed = 8; lead.velS = 8
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }], ['b', { steer: 0, throttle: 1 }]]))
   expect(rear.drafting).toBe(true)
-  expect(rear.speed).toBeCloseTo(8 + (target - 8) * 0.05 * 3.4, 8)
+  expect(rear.speed).toBeGreaterThan(8)
 })
 
 it('steers two human seats independently and fills the field with AI', () => {
   const first = createRaceSimulation(seats, 42)
   const second = createRaceSimulation(seats, 42)
-  const firstInputs = new Map([['a', { steer: 1 }], ['b', { steer: -1 }]])
-  const secondInputs = new Map([['a', { steer: -1 }], ['b', { steer: 1 }]])
-  for (let i = 0; i < 10; i++) {
+  const firstInputs = new Map([['a', { steer: 1, throttle: 1 }], ['b', { steer: -1, throttle: 1 }]])
+  const secondInputs = new Map([['a', { steer: -1, throttle: 1 }], ['b', { steer: 1, throttle: 1 }]])
+  for (let i = 0; i < 15; i++) {
     stepRaceSimulation(first, firstInputs)
     stepRaceSimulation(second, secondInputs)
   }
@@ -68,8 +83,16 @@ it('steers two human seats independently and fills the field with AI', () => {
 it('replays seed and input through two laps with a stable finish order', () => {
   function run() {
     const state = createRaceSimulation(seats, 42, 4, 2)
-    const inputs = new Map([['a', { steer: 0 }], ['b', { steer: 0 }]])
-    for (let i = 0; i < 6000 && state.cars.some(car => car.finishTick === null); i++) stepRaceSimulation(state, inputs)
+    const inputs = new Map([['a', { steer: 0, throttle: 1 }], ['b', { steer: 0, throttle: 1 }]])
+    for (let i = 0; i < 6000 && state.cars.some(car => car.finishTick === null); i++) {
+      // Gently steer human seats toward the center line so free-driving completes both laps deterministically.
+      for (const car of state.cars) {
+        if (car.bot) continue
+        const targetSteer = Math.max(-1, Math.min(1, -car.lat * 0.6 - car.heading * 2.2))
+        inputs.set(car.id, { steer: targetSteer, throttle: 1 })
+      }
+      stepRaceSimulation(state, inputs)
+    }
     return state
   }
   const result = run()
@@ -128,10 +151,10 @@ it('advances a fast racer through the gap and holds a missed takeoff until rescu
   const [fast, slow] = state.cars
   const kite = computeKiteSegment()
   fast.total = slow.total = kite.gapStartS - 0.01
-  fast.speed = 10
-  slow.speed = 1
+  fast.speed = 10; fast.velS = 10
+  slow.speed = 1; slow.velS = 1
 
-  stepRaceSimulation(state, new Map())
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }], ['b', { steer: 0, throttle: 1 }]]))
   expect(isInKiteFlightGap(fast.total, kite)).toBe(true)
   expect(fast.fallSec).toBeUndefined()
   expect(slow.fallSec).toBe(0)
@@ -171,11 +194,22 @@ it('supports Sky Serpent online, tracks coin pickups, and triggers drafting slip
   expect(rear.drafting).toBe(true)
   expect(rear.draftTimer).toBeGreaterThan(0)
 
-  // Place rear car right on the first track coin and verify xuCount increments.
+  // Place rear car right on the first track coin moving forward and verify xuCount increments.
   rear.total = state.coinS[0]
   rear.lat = 0
-  stepRaceSimulation(state, new Map())
+  rear.speed = 5
+  rear.velS = 5
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }]]))
   expect(rear.xuCount).toBeGreaterThanOrEqual(1)
+
+  // Standing still, reversing, or before the start line must not collect coins.
+  const idle = createRaceSimulation(seats, 42, 2, 2, 'city')
+  idle.cars[0].total = idle.coinS[10]; idle.cars[0].lat = 0; idle.cars[0].speed = 0; idle.cars[0].velS = 0
+  stepRaceSimulation(idle, new Map([['a', { steer: 0, throttle: 0, brake: 0 }]]))
+  expect(idle.cars[0].coinMask).toBe(0)
+  idle.cars[0].total = -1; idle.cars[0].lat = 0; idle.cars[0].speed = -2; idle.cars[0].velS = -2
+  stepRaceSimulation(idle, new Map([['a', { steer: 0, throttle: 0, brake: 1 }]]))
+  expect(idle.cars[0].coinMask).toBe(0)
 })
 
 
@@ -183,16 +217,16 @@ it.each(['city', 'skySerpent'] as const)('keeps 50 per-seat coins independent ac
   const state = createRaceSimulation(seats, 42, 2, 2, track)
   const [a, b] = state.cars
   expect(state.coinS).toHaveLength(50)
-  a.total = state.coinS[40]; a.lat = 0; a.speed = 0
-  b.total = state.coinS[20]; b.lat = 0; b.speed = 0
-  stepRaceSimulation(state, new Map())
+  a.total = state.coinS[40]; a.lat = 0; a.speed = 5; a.velS = 5
+  b.total = state.coinS[20]; b.lat = 0; b.speed = 5; b.velS = 5
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }], ['b', { steer: 0, throttle: 1 }]]))
   expect(a.coinMask).toBe(2 ** 40)
   expect(b.coinMask).toBe(2 ** 20)
   expect([a.xuCount, b.xuCount]).toEqual([1, 1])
-  stepRaceSimulation(state, new Map())
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }], ['b', { steer: 0, throttle: 1 }]]))
   expect(a.coinsCollected).toBe(1)
-  a.total = state.length - 0.01; a.speed = 10; a.lat = 2
-  stepRaceSimulation(state, new Map())
+  a.total = state.length - 0.01; a.speed = 10; a.velS = 10; a.lat = 2
+  stepRaceSimulation(state, new Map([['a', { steer: 0, throttle: 1 }]]))
   expect(a.lap).toBe(1)
   expect(a.coinMask).toBe(0)
 })

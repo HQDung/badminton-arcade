@@ -55,6 +55,7 @@ describe('opt-in short Quick Race', () => {
         city.stepRaceFrame()
         expect(city.racerPose().dist).toBe(start)
         city.setRacePaused(false)
+        city.setThrottle(1)
         vi.advanceTimersByTime(3000)
         city.stepRaceFrame()
         for (let i = 0; i < 6000 && city.raceHud().progress[0] < 1; i++) {

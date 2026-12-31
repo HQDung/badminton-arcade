@@ -6,6 +6,7 @@ import type { Copy } from '../../../i18n'
 import type { CityRaceHudState } from '../../../city'
 import { XU_SPEED_CAP } from '../gameplay/raceRules'
 import { formatRaceClock } from '../track/grandPrix'
+import { RaceSpeedLines } from './RaceSpeedLines'
 
 export type RaceHudState = CityRaceHudState
 
@@ -46,6 +47,8 @@ type RaceHudProps = {
   onUseItem: () => void
   onSkipFlyover: () => void
   onRearView: (down: boolean) => void
+  onDrift?: (down: boolean) => void
+  onDriftCancel?: () => void
 }
 
 // Three quarters of a circle, filled as effective xu increases.
@@ -70,7 +73,10 @@ export function RaceHud({
   onUseItem,
   onSkipFlyover,
   onRearView,
+  onDrift,
+  onDriftCancel,
 }: RaceHudProps) {
+  const driftPointerRef = useRef<number | null>(null)
   const [hasUsedItem, setHasUsedItem] = useState(false)
   const [touchInput, setTouchInput] = useState(false)
   useEffect(() => {
@@ -174,6 +180,9 @@ export function RaceHud({
   return (
     <>
       <div className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
+        {showLiveChrome && !hud?.countdown && (
+          <RaceSpeedLines speed={hud?.speed ?? 0} boost={boost} />
+        )}
         {showLiveChrome && (
           <div className="gta-race-tl">
             <GtaRaceRadar
@@ -242,7 +251,7 @@ export function RaceHud({
               </span>
             )}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
-            {hud?.trickOpen && <span className="race-pill" data-kind="trick">{keyboardHint ? text.race.trickPromptKeyboard(({ ArrowUp: text.race.arrowUp, ArrowDown: text.race.arrowDown, ArrowLeft: text.race.arrowLeft, ArrowRight: text.race.arrowRight } as Record<string, string>)[boostKey] ?? boostKey.replace(/^Key|^Digit/, '')) : text.race.trickPrompt}</span>}
+            {hud?.trickOpen && <span className="race-pill" data-kind="trick">{keyboardHint ? text.race.trickPromptDesk : text.race.trickPrompt}</span>}
             {(hud?.drafting || hud?.draftSuccess) && (
               <span className="race-pill race-draft-cue" data-kind="draft" data-success={hud.draftSuccess === true}>
                 <WindIcon />
@@ -275,6 +284,39 @@ export function RaceHud({
         <div className="gta-race-br">
           {boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
           <div className="gta-race-item-row">
+            {onDrift && !hud?.countdown && (
+              <button
+                type="button"
+                className="race-drift-btn gta-sq-btn"
+                data-tier={hud?.carveLevel ?? 0}
+                onPointerDown={(event) => {
+                  driftPointerRef.current = event.pointerId
+                  event.currentTarget.setPointerCapture?.(event.pointerId)
+                  onDrift(true)
+                }}
+                onPointerUp={(event) => {
+                  if (driftPointerRef.current !== null && driftPointerRef.current !== event.pointerId) return
+                  driftPointerRef.current = null
+                  onDrift(false)
+                }}
+                onPointerCancel={() => {
+                  if (driftPointerRef.current === null) return
+                  driftPointerRef.current = null
+                  if (onDriftCancel) onDriftCancel()
+                  else onDrift(false)
+                }}
+                onLostPointerCapture={() => {
+                  if (driftPointerRef.current === null) return
+                  driftPointerRef.current = null
+                  if (onDriftCancel) onDriftCancel()
+                  else onDrift(false)
+                }}
+                aria-label={text.race.driftButton}
+                title={text.race.driftButton}
+              >
+                {text.race.driftShort}
+              </button>
+            )}
             <button
               type="button"
               className="race-rear-btn gta-sq-btn"
@@ -326,11 +368,10 @@ export function RaceHud({
 
       {hud && hud.carveLevel > 0 && hud.carveSign !== 0 && showLiveChrome && (
         <div className="race-carve-cue" data-tier={hud.carveLevel} data-side={hud.carveSign < 0 ? 'right' : 'left'}>
-          {hud.carveLevel === 3 && <strong>{text.race.carveRelease}</strong>}
+          {hud.carveLevel >= 2 && <strong>{text.race.carveRelease}</strong>}
           <svg viewBox="0 0 72 32" aria-hidden="true">
-            <circle cx="14" cy="22" r="4.5" fill="currentColor" />
-            <circle cx="36" cy="12" r="4.5" fill={hud.carveLevel >= 2 ? 'currentColor' : '#fff5'} />
-            <circle cx="58" cy="16" r="4.5" fill={hud.carveLevel >= 3 ? 'currentColor' : '#fff5'} />
+            <circle cx="18" cy="18" r="5" fill="currentColor" />
+            <circle cx="54" cy="18" r="5" fill={hud.carveLevel >= 2 ? 'currentColor' : '#fff5'} />
           </svg>
         </div>
       )}

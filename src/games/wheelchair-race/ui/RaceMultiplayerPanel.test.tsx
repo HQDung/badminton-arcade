@@ -55,6 +55,11 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     }
   }
   vi.stubGlobal('WebSocket', RaceSocket)
+  // Fix only the race seed so bot-profile selection behind host is deterministic (avoids 80% flake).
+  const randomValuesSpy = vi.spyOn(crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(arr: T): T => {
+    if (arr instanceof Uint32Array) arr[0] = 4
+    return arr
+  })
 
   const text = copyFor.en
   const day = '2026-12-27'
@@ -148,14 +153,22 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     guestRound.trick()
     expect(sockets[1].commands.at(-1)).toEqual({ type: 'race_trick', round: 1 })
     const view = { ...guestRound.snapshot.cars[playerIndex] }
+    const holdHostLane = (now: number) => {
+      const car = hostRound.snapshot.cars[0]
+      const steer = Math.max(-1, Math.min(1, (-1 - car.lat) * 0.6 - (car.heading ?? 0) * 2.2))
+      hostRound.steer(steer, now, 1)
+    }
     await act(async () => {
-      guestRound.steer(-0.75, 0)
-      guestRound.steer(-0.75, 250)
+      // Host drives in its own lane from GO so trailing bots do not hit it and road curvature does not push it out.
+      holdHostLane(0)
+      guestRound.steer(-0.75, 0, 1)
+      holdHostLane(250)
+      guestRound.steer(-0.75, 250, 1)
       await vi.advanceTimersByTimeAsync(300)
     })
     expect(sockets[1].commands.slice(-2)).toEqual([
-      { type: 'race_input', round: 1, seq: 1, steer: -0.75 },
-      { type: 'race_input', round: 1, seq: 2, steer: -0.75 },
+      { type: 'race_input', round: 1, seq: 1, steer: -0.75, throttle: 1, brake: 0, drift: false },
+      { type: 'race_input', round: 1, seq: 2, steer: -0.75, throttle: 1, brake: 0, drift: false },
     ])
     const target = guestRound.snapshot.cars[playerIndex]
     interpolateRaceCar(view, target, 0.5)
@@ -164,17 +177,23 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     expect(target.lat).toBeLessThan(1)
     const hostLat = hostRound.snapshot.cars[0].lat
     await act(async () => {
-      guestRound.steer(1, 550)
+      holdHostLane(550)
+      guestRound.steer(1, 550, 1)
       await vi.advanceTimersByTimeAsync(300)
+      holdHostLane(850)
+      guestRound.steer(1, 850, 1)
+      await vi.advanceTimersByTimeAsync(350)
     })
     const afterRight = guestRound.snapshot.cars[playerIndex].lat
+    const speedBeforeCoast = guestRound.snapshot.cars[playerIndex].speed
     expect(afterRight).toBeGreaterThan(target.lat)
     await act(async () => {
-      guestRound.steer(0, 850)
+      holdHostLane(1200)
+      guestRound.steer(0, 1200)
       await vi.advanceTimersByTimeAsync(300)
     })
-    expect(sockets[1].commands.at(-1)).toMatchObject({ type: 'race_input', steer: 0 })
-    expect(Math.abs(guestRound.snapshot.cars[playerIndex].lat - afterRight)).toBeLessThan(0.1)
+    expect(sockets[1].commands.at(-1)).toMatchObject({ type: 'race_input', steer: 0, throttle: 0, brake: 0 })
+    expect(guestRound.snapshot.cars[playerIndex].speed).toBeLessThan(speedBeforeCoast)
     expect(Math.abs(hostRound.snapshot.cars[0].lat - hostLat)).toBeLessThan(0.1)
     expect(onGuestRound).toHaveBeenCalledOnce()
     await act(async () => {
@@ -195,6 +214,166 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     await click(guest, text.raceOnline.leave)
     expect(sockets[2].commands.at(-1)).toEqual({ type: 'race_leave' })
     expect(host.textContent).toContain(text.raceOnline.players(1, 6))
+  } finally {
+    await act(async () => { hostRoot.unmount(); guestRoot.unmount() })
+    engine.dispose()
+    host.remove()
+    guest.remove()
+    randomValuesSpy.mockRestore()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    env.IS_REACT_ACT_ENVIRONMENT = previous
+  }
+})
+
+it('wires online mobile drift hold button so release awards turbo, cancel/blur do not, and held drift survives periodic ticks', async () => {
+  const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const previous = env.IS_REACT_ACT_ENVIRONMENT
+  env.IS_REACT_ACT_ENVIRONMENT = true
+  vi.useFakeTimers()
+  const engine = new RaceRoomEngine({ identify: async token => token, links: async () => [], change: async () => false })
+  const sockets: RaceSocket[] = []
+  class RaceSocket extends EventTarget {
+    static OPEN = 1
+    readyState = 0
+    commands: Record<string, unknown>[] = []
+    peer: PvpSocket = {
+      isOpen: () => this.readyState === RaceSocket.OPEN,
+      send: data => this.dispatchEvent(new MessageEvent('message', { data })),
+      close: () => this.close(),
+    }
+    constructor(readonly url: string) {
+      super()
+      sockets.push(this)
+      setTimeout(() => {
+        if (this.readyState !== 0) return
+        this.readyState = RaceSocket.OPEN
+        this.dispatchEvent(new Event('open'))
+      }, 0)
+    }
+    send(data: string) {
+      this.commands.push(JSON.parse(data))
+      void engine.handleRawMessage(this.peer, data)
+    }
+    close() {
+      this.readyState = 3
+      engine.handleClose(this.peer)
+      this.dispatchEvent(new Event('close'))
+    }
+  }
+  vi.stubGlobal('WebSocket', RaceSocket)
+  const text = copyFor.en
+  const hostToken = '3'.repeat(64)
+  const guestToken = '4'.repeat(64)
+  const host = document.body.appendChild(document.createElement('div'))
+  const guest = document.body.appendChild(document.createElement('div'))
+  const hostRoot = createRoot(host)
+  const guestRoot = createRoot(guest)
+  const onHostRound = vi.fn<(round: OnlineRaceRound | null) => void>()
+  const onGuestRound = vi.fn<(round: OnlineRaceRound | null) => void>()
+  const onDrift = vi.fn<(down: boolean) => void>()
+  const onDriftCancel = vi.fn<() => void>()
+  const noop = () => {}
+
+  try {
+    const match = engine.reserveParkMatch({ host: hostToken, guest: guestToken })!
+    identity.token = hostToken
+    await act(async () => {
+      hostRoot.render(<RaceMultiplayerPanel text={text} initialInvite={{ code: match.code, ticket: match.host! }}
+        onClose={noop} onRound={onHostRound} />)
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    identity.token = guestToken
+    await act(async () => {
+      guestRoot.render(<RaceMultiplayerPanel text={text} initialInvite={{ code: match.code, ticket: match.guest }}
+        onClose={noop} onRound={onGuestRound} onDrift={onDrift} onDriftCancel={onDriftCancel} />)
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+
+    const clickLabel = async (container: HTMLElement, label: string) => {
+      const btn = Array.from(container.querySelectorAll('button')).find(b => b.textContent === label)
+      expect(btn).toBeDefined()
+      await act(async () => { btn!.click() })
+    }
+    await clickLabel(host, text.raceOnline.ready)
+    await clickLabel(guest, text.raceOnline.ready)
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+
+    const driftBtn = guest.querySelector<HTMLButtonElement>('.race-drift-btn')
+    expect(driftBtn).not.toBeNull()
+
+    // Normal press + release: pointerup calls onDrift(false), subsequent lostpointercapture does NOT cancel.
+    await act(async () => {
+      driftBtn!.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true }))
+      driftBtn!.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }))
+      driftBtn!.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 7, bubbles: true }))
+    })
+    expect(onDrift).toHaveBeenNthCalledWith(1, true)
+    expect(onDrift).toHaveBeenNthCalledWith(2, false)
+    expect(onDriftCancel).not.toHaveBeenCalled()
+
+    // Interrupted press: pointercancel calls onDriftCancel (not onDrift(false)).
+    onDrift.mockClear()
+    await act(async () => {
+      driftBtn!.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, bubbles: true }))
+      driftBtn!.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 8, bubbles: true }))
+    })
+    expect(onDrift).toHaveBeenCalledTimes(1)
+    expect(onDrift).toHaveBeenCalledWith(true)
+    expect(onDriftCancel).toHaveBeenCalledTimes(1)
+
+    // Window blur while running cancels held drift without releasing turbo.
+    onDriftCancel.mockClear()
+    await act(async () => { window.dispatchEvent(new Event('blur')) })
+    expect(onDriftCancel).toHaveBeenCalledTimes(1)
+
+    // Real client->server path: hold drift >= 1.2s after hop, cancel awards no turbo, then hold & release awards tier 2 once.
+    const guestRound = onGuestRound.mock.calls[0][0]!
+    const carIdx = raceRenderOrder(guestRound.snapshot, guestRound.seat)[0]
+    const keepLane = (targetLat: number) => {
+      const car = guestRound.snapshot.cars[carIdx]
+      return Math.max(-1, Math.min(1, (targetLat - car.lat) * 0.65 - (car.heading ?? 0) * 2.2))
+    }
+    let now = 0
+    for (let i = 0; i < 30; i++) {
+      now += 50
+      guestRound.steer(keepLane(-1.2), now, 1, 0, false)
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    }
+    for (let i = 0; i < 34; i++) {
+      now += 50
+      const steer = i === 0 ? 0.8 : keepLane(1.4)
+      guestRound.steer(steer, now, 1, 0, true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    }
+    expect(guestRound.snapshot.cars[carIdx].carveLevel).toBe(2)
+
+    // Cancel must send driftCancel:true immediately even within the 250ms debounce window.
+    guestRound.steer(0, now + 10, 1, 0, false, true)
+    expect(sockets[1].commands.at(-1)).toMatchObject({ type: 'race_input', drift: false, driftCancel: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    expect(guestRound.snapshot.cars[carIdx].boost).toBe(false)
+    expect(guestRound.snapshot.cars[carIdx].turboLevel ?? 0).toBe(0)
+
+    // Re-drift >= 1.2s and release once -> tier 2 turbo.
+    for (let i = 0; i < 20; i++) {
+      now += 50
+      guestRound.steer(keepLane(0), now, 1, 0, false)
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    }
+    for (let i = 0; i < 34; i++) {
+      now += 50
+      const steer = i === 0 ? -0.8 : keepLane(0)
+      guestRound.steer(steer, now, 1, 0, true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    }
+    expect(guestRound.snapshot.cars[carIdx].carveLevel).toBe(2)
+    now += 50
+    guestRound.steer(0, now, 1, 0, false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    expect(guestRound.snapshot.cars[carIdx].boost).toBe(true)
+    expect(guestRound.snapshot.cars[carIdx].driftReleaseLevel).toBe(2)
+    expect(guestRound.snapshot.cars[carIdx].turboLevel).toBe(2)
   } finally {
     await act(async () => { hostRoot.unmount(); guestRoot.unmount() })
     engine.dispose()

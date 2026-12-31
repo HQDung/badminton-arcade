@@ -4,7 +4,7 @@ import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from '../../../geometry'
 import { makeCity } from '../../../city'
 import type { Piece } from '../../../peopleShapes'
-import { ARENA, pointAt, rollAt, streetHalfWidth, trackLength } from '../track/grandPrix'
+import { ARENA, pointAt, rollAt, streetHalfWidth, trackLength, turnDelta } from '../track/grandPrix'
 import { trackSigns } from '../track/raceNeonTrack'
 import { skySerpentPath } from '../track/tracks'
 import { computeKiteSegment, kiteFlightLift } from '../gameplay/raceKite'
@@ -53,7 +53,8 @@ it('pushes and recovers with fixed arm lengths, resting when stopped or reduced'
 it('anchors two trails to the inverted deck and emits only one burst per impact', () => {
   clearRaceFx()
   raceFxOrigin.roll = Math.PI
-  expect(stepRaceFx(0, 0, true, false, false, 10)).toBe(2)
+  // 2 inverted wheel trails + 2 exhaust fire/smoke puffs while boosting above water.
+  expect(stepRaceFx(0, 0, true, false, false, 10)).toBe(4)
   expect(raceFxMatrices[13]).toBeCloseTo(-0.36)
   expect(raceFxMatrices[12]).toBeCloseTo(-raceFxMatrices[28])
   raceFxOrigin.roll = 0
@@ -126,6 +127,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     }
     vi.useFakeTimers()
     const run = city.startRace()
+    city.setThrottle(1)
     expect(scene.meshes.filter((mesh) => mesh.name.startsWith('helix dragon seg '))).toHaveLength(10)
     city.setBoost(true)
     vi.advanceTimersByTime(3000)
@@ -140,7 +142,8 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
       const roll = rollAt(pose.dist)
       const lat = offset * Math.cos(roll) + (pose.y - p.y) * Math.sin(roll)
       const target = hud.guide === '→' ? -0.7 : hud.guide === '←' ? 0.7 : hud.guide ? 1.16 : 0
-      city.setSteer((lat - target) * 4)
+      const headingErr = turnDelta(p.yaw, pose.yaw)
+      city.setSteer(Math.max(-1, Math.min(1, (lat - target) * 0.6 + headingErr * 2.2)))
       vi.advanceTimersByTime(50)
       city.stepRaceFrame()
       submerged ||= hud.underwater
@@ -402,3 +405,48 @@ it('renders online Sky Serpent coins, the player count and a lap reset from snap
     vi.unstubAllGlobals()
   }
 }, 15000)
+
+it('leans the child torso into both turns and drift after Babylon composes the rig', async () => {
+  const { TransformNode } = await import('@babylonjs/core/Meshes/transformNode')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  const { createRacerAnimState, stepRacerAnim, racerTorsoLean, resetRacerAnimState } = await import('../gameplay/raceTuning')
+  const engine = new NullEngine(), scene = new Scene(engine)
+  try {
+    const root = new TransformNode('chassis', scene), torso = new TransformNode('torso', scene)
+    torso.parent = root
+    torso.position.y = 0.49
+    for (const sign of [-1, 1]) for (const drift of [false, true]) {
+      const anim = createRacerAnimState()
+      for (let i = 0; i < 90; i++) stepRacerAnim(anim, { speed: 8, yawRate: sign, driftActive: drift, driftSign: sign, hopActive: false, airborne: false, boosting: false, racing: true, dt: 1 / 60, reducedMotion: false })
+      root.rotation.z = -anim.chassisRoll
+      torso.rotation.z = racerTorsoLean(0, anim.riderTurnLean)
+      root.computeWorldMatrix(true); torso.computeWorldMatrix(true)
+      const chassisUp = Vector3.TransformNormal(Vector3.Up(), root.getWorldMatrix())
+      const torsoUp = Vector3.TransformNormal(Vector3.Up(), torso.getWorldMatrix())
+      expect(chassisUp.x * sign).toBeGreaterThan(0)
+      expect(torsoUp.x * sign).toBeGreaterThan(0)
+      if (!drift) expect(torsoUp.x * sign).toBeGreaterThan(chassisUp.x * sign)
+      resetRacerAnimState(anim)
+      expect(anim.chassisRoll).toBe(0)
+      expect(anim.riderTurnLean).toBe(0)
+      stepRacerAnim(anim, { speed: 8, yawRate: sign, driftActive: drift, driftSign: sign, hopActive: false, airborne: false, boosting: false, racing: true, dt: 1 / 60, reducedMotion: true })
+      expect(anim.chassisRoll).toBe(0)
+      expect(anim.riderTurnLean).toBe(0)
+    }
+  } finally { scene.dispose(); engine.dispose() }
+})
+
+it('derives bot steering from world yaw on a real curve and across the angle seam', async () => {
+  const { racerWorldYawRate, createRacerAnimState, stepRacerAnim } = await import('../gameplay/raceTuning')
+  let curve = 0
+  for (let s = 0; s < trackLength(); s += 0.5) {
+    curve = racerWorldYawRate(pointAt(s).yaw, pointAt(s + 0.5).yaw, 0.05)
+    if (Math.abs(curve) > 0.2) break
+  }
+  expect(Math.abs(curve)).toBeGreaterThan(0.2)
+  expect(racerWorldYawRate(Math.PI - 0.01, -Math.PI + 0.01, 0.1)).toBeCloseTo(0.2)
+  const anim = createRacerAnimState()
+  for (let i = 0; i < 60; i++) stepRacerAnim(anim, { speed: 8, yawRate: curve, driftActive: false, driftSign: 0, hopActive: false, airborne: false, boosting: false, racing: true, dt: 1 / 60, reducedMotion: false })
+  expect(Math.abs(anim.chassisRoll)).toBeGreaterThan(0.01)
+  expect(Math.abs(anim.frontSteer)).toBeGreaterThan(0.01)
+})
