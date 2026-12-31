@@ -8,7 +8,7 @@ export const originalWharfDeck: Rect = { x0: x - 12, x1: x + 12, z0: -27.5, z1: 
 export const originalWharfJetty: Rect = { x0: x - 1.7, x1: x + 1.7, z0: -36.5, z1: -27.4 }
 // Quarter-turn the existing wharf so its jetty points out to sea.
 export const wharfShoreX = 19
-const wharfCenterZ = -3
+const wharfCenterZ = 31
 const wharfLocalZ = wharfCenterZ - x
 export const wharfTurn = -Math.PI / 2
 export const fromWharf = ({ x, z }: Point): Point => ({ x: 8.8 - z, z: wharfLocalZ + x })

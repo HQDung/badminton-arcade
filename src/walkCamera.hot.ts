@@ -1,4 +1,4 @@
-import { cityEnterables, shipMooring } from './walkmap'
+import { cityEnterables, shipMooring, mooredShipWidthScale } from './walkmap'
 
 const vertical = Math.PI / 2
 
@@ -59,7 +59,7 @@ function archCameraHeight(x: number, z: number, dx: number, dz: number, height: 
 // plane and the rig's small cosmetic sway. The half-turn puts the starboard aft
 // rig from courtShipRig.ts (aftMast x=4.4, gaff sail inboard to x~1.2, bunting
 // and spars between) at local -x, so the aft box is offset to starboard. Its
-// inboard face sits half a metre past the deck's inclusive z=40 limit so the
+// inboard face sits half a metre past the deck's inclusive edge so the
 // horizontal follow stops in front of the rig on the very edge.
 export const shipRigBounds = [
   { x0: -5.3, x1: -0.6, z0: 9.5, z1: 13, y0: 0, y1: 11.1 },
@@ -71,9 +71,11 @@ export const shipRigBounds = [
 export const minShipRigClip = 0.001
 
 export function clipShipRig(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
-  const localX = x - shipMooring.x
-  const localZ = z - shipMooring.z
+  const localX = (x - shipMooring.x) / mooredShipWidthScale
+  const localZ = (z - shipMooring.z) / mooredShipWidthScale
   let clip = 1
+  dx /= mooredShipWidthScale
+  dz /= mooredShipWidthScale
   for (let i = 0; i < shipRigBounds.length; i++) {
     const rig = shipRigBounds[i]
     if (dx === 0 && (localX < rig.x0 || localX > rig.x1)) continue

@@ -150,10 +150,10 @@ export function MenuSheet(p: MenuSheetProps) {
       badge={heading?.badge ?? (p.tabs && p.tab !== 'me' && !subPage && p.xu !== undefined ? (
         p.city?.over
           ? <span className="sheet-coins" aria-label={text.door.light(p.city.over.light)}><Light />{p.city.over.light.toLocaleString()}</span>
-          : <span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span>
+          : <span className="menu-balance">{p.settings && <button type="button" className="menu-mute" aria-label={text.settings.sound} aria-pressed={!p.settings.muted} onClick={p.settings.onAudio}><MenuIcon kind="sound" />{p.settings.muted && <span aria-hidden="true">×</span>}</button>}<span className="sheet-coins" aria-label={text.city.xuBalance(p.xu)}><CoinIcon />{p.xu.toLocaleString()}</span></span>
       ) : undefined)}
       backLabel={text.menu.back} closeLabel={p.tabs ? text.settings.close : text.menu.back}
-      placement="center" className={p.tabs && p.tab === 'city' ? 'menu-sheet gta-pause-sheet city-atlas-open' : 'menu-sheet gta-pause-sheet'}
+      placement="center" className={`menu-sheet gta-pause-sheet${p.tabs && p.tab === 'city' ? ' city-atlas-open' : ''}${p.tabs && p.tab === 'play' && !childLayer ? ' menu-play-open' : ''}`}
       footer={p.tabs && (
         <>
           {canResume && roomLive && (
@@ -275,29 +275,58 @@ function PlayPane({ group, onOpen, court, city, arcade, directPlay, text }: {
       <button type="button" onClick={() => arcade.onOpen('city')}><MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span></button>
     </div>
   )
-  const go = (id: GamePlaceId) => {
-    if (id === 'court') onOpen('court')
-    else if (id === 'casilo') city!.onCasilo()
+  const walk = (id: GamePlaceId) => {
+    if (id === 'court') city!.onCourt()
     else if (id === 'fish') city!.onFish()
-    else city!.onGo(id)
+    else city!.onGo(id as Exclude<GamePlaceId, 'court' | 'fish' | 'casilo'>)
   }
+  const last = directPlay?.enabled ? directPlay.lastActivity : null
+  const heroId = last === 'quickPlay' ? 'court' : last === 'fishing' ? 'fish' : last
   return (
     <div className="menu-play">
       {arcade?.view.sessionCard}
-      {directPlay && <div className="setting-list">
-        {directPlay.lastActivity && <button type="button" disabled={!directPlay.enabled} onClick={() => directPlay.onPlay(directPlay.lastActivity!)}>{text.gta.continuePlaying(text.gta.slices[directPlay.lastActivity].label)}</button>}
-        {(['quickPlay', 'race', 'fishing'] as const).map(id => <button key={id} type="button" disabled={!directPlay.enabled} onClick={() => directPlay.onPlay(id)}>{text.gta.playNow} · {text.gta.slices[id].label}</button>)}
-      </div>}
-      {court && <button type="button" className="primary" data-action="quick" onClick={court.onQuickPlay}>{text.menu.playKiki}</button>}
+      {!arcade?.view.sessionCard && city && (last ? (
+        <button type="button" className="menu-hero" onClick={() => directPlay!.onPlay(last)}>
+          <img src={placeItem(heroId!)} alt="" /><span><small>{text.menu.playAgain}</small><strong>{text.menu.games[heroId!]}</strong></span><ChevronIcon />
+        </button>
+      ) : court && <button type="button" className="menu-hero" onClick={() => onOpen('court')}>
+        <img src={placeItem('court')} alt="" /><span><small>{text.menu.suggested}</small><strong>{text.menu.games.court}</strong></span><ChevronIcon />
+      </button>)}
       {city && (
         <>
-          <h3>{text.menu.onMap}</h3>
+          <h3>{text.menu.gamesTitle} ({gamePlaces.length})</h3>
           <div className="menu-games">
-            {gamePlaces.map((id) => (
-              <button key={id} type="button" data-game={id} onClick={() => go(id)}>
-                <img src={placeItem(id)} alt="" width="76" height="68" />{text.menu.games[id]}
-              </button>
-            ))}
+            {gamePlaces.map((id) => {
+              const dual = id === 'court' || id === 'race' || id === 'fish'
+              const activity = id === 'race' ? 'race' : 'fishing'
+              const disabled = id !== 'court' && dual && !directPlay?.enabled
+              const action = id === 'court' ? text.menu.modes : id === 'casilo' ? text.menu.open : dual ? (disabled ? text.menu.unavailable : text.menu.play) : text.menu.goToLocation
+              const name = text.menu.games[id]
+              const main = () => id === 'court' ? onOpen('court') : id === 'casilo' ? city.onCasilo() : dual ? directPlay?.onPlay(activity) : walk(id)
+              return <div className={`menu-game ${dual ? 'dual' : 'single'}`} data-game={id} key={id}>
+                <button type="button" className="menu-game-main" aria-label={`${name} · ${action}`} disabled={disabled} onClick={main}>
+                  <span className="menu-game-body">
+                    <img src={placeItem(id)} alt="" width="48" height="48" />
+                    <span className="menu-game-copy">
+                      <strong>{name}</strong>
+                      {dual && <small>{action}</small>}
+                    </span>
+                  </span>
+                  {!dual && (
+                    <span className="menu-game-footer">
+                      {id !== 'casilo' && <span aria-hidden="true">⌖</span>}
+                      <span>{action}</span>
+                    </span>
+                  )}
+                </button>
+                {dual && (
+                  <button type="button" className="menu-game-location" aria-label={`${name} · ${text.menu.goToLocation}`} onClick={() => walk(id)}>
+                    <span aria-hidden="true">⌖</span>
+                    <span>{text.menu.goToLocation}</span>
+                  </button>
+                )}
+              </div>
+            })}
           </div>
         </>
       )}

@@ -47,6 +47,8 @@ describe('background music catalog & selector', () => {
       expect(picked!.id).not.toBe(first.id)
     }
 
+    expect(defaultBgmSelection().volume).toBe(46)
+    expect(readBgmSelection(JSON.stringify({ station: 'all' })).volume).toBe(46)
     expect(readBgmSelection(null)).toEqual(defaultBgmSelection())
     expect(readBgmSelection('{bad json')).toEqual(defaultBgmSelection())
     expect(readBgmSelection(JSON.stringify({ station: 'mtp', trackId: 'lac-troi', volume: 80, shuffle: false }))).toEqual({

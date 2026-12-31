@@ -422,6 +422,7 @@ const en = {
     tabs: { city: 'Map', play: 'Play', book: 'Book', me: 'Me' },
     groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls' },
     games: { court: 'Badminton', race: 'Racing', boxing: 'Jawbreaker Ring', 'rap-xiec': 'Circus', 'flappy-bird': 'Flappy Bird', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour', pho: 'Phở' },
+    gamesTitle: 'Games', suggested: 'Suggested', playAgain: 'Play again', goToLocation: 'Go to location', modes: 'Modes', open: 'Open', play: 'Play', unavailable: 'Unavailable',
     onMap: 'On the map', more: 'More',
     tabsAria: 'Menu sections',
   },
