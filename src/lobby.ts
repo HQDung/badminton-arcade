@@ -54,7 +54,7 @@ import { beam } from './games/zombie-door/gameplay/guard'
 import { GOKU_KAME_CHARGE_END, GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
 import { advanceWalkRoute, cemeteryBridgeFoot, cemeteryGateIn, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipMooring, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  cameraCeiling, gangwaySlope, inRoofedRoom, outdoorWalkPace, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
+  cameraCeiling, gangwaySlope, inRoofedRoom, resolveLobbyWalkPace, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
 import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
@@ -1050,6 +1050,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // Somewhere picked on the map of the other world is run to; a zombie picked there is run after.
   const mapDash = 3.5
   let dash = 1, hunted = -1, huntedAt = 0
+  let sprint = false
   function chase(now: number) {
     const foe = house.foe(hunted)
     if (!foe || Math.hypot(foe.x - player.position.x, foe.z - player.position.z) < 1.5) { stopWalking(); return }
@@ -1831,7 +1832,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const safariPace = island && onFoot(island.safari, player.position.x)
     if (safariPace) return safariPace / walkSpeed
     if (phoReturn || raceActive || introActive) return 1
-    return outdoorWalkPace(player.position, open)
+    return resolveLobbyWalkPace(player.position, open, sprint, !finishTrip && !rideAlong() && hunted < 0 && dash <= 1)
   }
 
   const coarseInput = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
@@ -2477,7 +2478,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     island?.setStill(value)
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, leaveCircus, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setSprint(value: boolean) { sprint = value; wakeDraw = true; dirty = true }, leaveSafari, leaveCircus, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
     setGokuForm(form: 'base' | 'gold') { athlete.setGokuForm(form) },
     setGokuReduced(reduced: boolean) { athlete.setGokuReduced(reduced) },
     startGokuTransform(now: number) {

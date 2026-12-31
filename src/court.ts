@@ -163,6 +163,7 @@ export type GameController = {
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
   stopLobbyWalk: () => void
+  setLobbySprint?: (sprint: boolean) => void
   /** Ends a safari trip: the visitor is put at the ticket desk. */
   leaveSafari?: () => void
   /** Ends a visit to the circus: the visitor is put before its door. */
@@ -675,6 +676,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     clearLobbyKeys: lobby.clearKeys,
     stopLobbyWalk: lobby.stopWalking,
+    setLobbySprint: lobby.setSprint,
     leaveSafari: lobby.leaveSafari,
     leaveCircus: lobby.leaveCircus,
     skipLobbyIntro: lobby.skipIntro,

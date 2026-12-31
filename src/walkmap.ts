@@ -1438,10 +1438,17 @@ export function inRoofedRoom(x: number, z: number) {
   return false
 }
 
-export function outdoorWalkPace(point: Point, open: boolean) {
-  return open && point.z > wallZ && !insideFoyer(point.x, point.z) &&
-    !inRoofedRoom(point.x, point.z) && !insideCircus(point) && !onShipDeck(point) &&
-    !onSafari(point.x, point.z) && !onOtherSide(point.x) ? 1.4 : 1
+export const lobbyWalkPace = 1.4
+export const lobbySprintPace = 2
+
+export function outdoorWalkPace(point: Point, _open?: boolean) {
+  return !inRoofedRoom(point.x, point.z) && !insideCircus(point) && !onShipDeck(point) &&
+    !onSafari(point.x, point.z) && !onOtherSide(point.x) ? lobbyWalkPace : 1
+}
+
+export function resolveLobbyWalkPace(point: Point, open: boolean, sprint: boolean, freeWalk = true) {
+  const base = outdoorWalkPace(point, open)
+  return freeWalk && sprint && base > 1 ? lobbySprintPace : base
 }
 
 // The doorway of the enterable city building whose interior holds the point:

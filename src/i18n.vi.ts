@@ -1203,6 +1203,8 @@ export const vi: Copy = {
     cancelTravel: 'Dừng tự đi',
     courtPlace: 'sân cầu lông',
     shipPlace: 'boong tàu',
+    sprint: 'Chạy nhanh',
+    sprintAria: (on: boolean) => on ? 'Tắt chạy nhanh (2×)' : 'Bật chạy nhanh (2×)',
   },
 
   nursing: {
