@@ -55,7 +55,6 @@ html:has(.door-overlay) { overflow: hidden; }
   .door-overlay * { animation: none !important; transition: none !important; }
 }
 /* After the lesson: only this once it is not for good. */
-.door-trial { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 128px); translate: -50% 0; width: max-content; max-width: calc(100% - 40px); margin: 0; color: #fff; font: 800 26px/1.25 var(--w-font); text-align: center; text-wrap: balance; text-shadow: 0 2px 10px #0b1226, 0 0 3px #0b1226; pointer-events: none; }
-@media (max-width: 600px) { .door-trial { bottom: calc(var(--safe-bottom) + 56px); } }
+.door-trial { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 56px); translate: -50% 0; width: max-content; max-width: calc(100% - 40px); margin: 0; color: #fff; font: 800 26px/1.25 var(--w-font); text-align: center; text-wrap: balance; text-shadow: 0 2px 10px #0b1226, 0 0 3px #0b1226; pointer-events: none; }
 .door-trial small { display: block; margin-bottom: 6px; color: #ffe3a0; font: 800 17px/1.2 var(--w-font); }
 .door-trial strong { color: #ff3b2a; font-size: 1.5em; font-weight: 900; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; text-shadow: none; }

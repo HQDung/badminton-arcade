@@ -75,7 +75,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
       {hud && !panel && (!fresh || view.demo > 0) && <>
         {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
         {view.look === 1 && <button type="button" className="house-skip" data-skip data-tour onClick={onSkip}>{copy.skip}<Skip /></button>}
-        {view.look === 2 && view.phase !== 'lost' && <button type="button" className="house-skip" data-skip data-lost onClick={onSkip}>{copy.skip}<Skip /></button>}
+        {view.look === 2 && view.phase !== 'lost' && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<Skip /></button>}
         {view.demo > 0 && (!view.look || view.look >= 3) && <Lesson view={view} text={text} desktop={desktop} onNext={onNext} onSkip={onReal} />}
         {view.struck && !view.demo && view.standing > 0 && <div key={`fell ${view.standing}`} className="house-alarm house-fell" role="alert"><ZombieMark />{copy.fell(view.standing)}</div>}
         {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}

@@ -25,7 +25,7 @@ export default function RaidScreen({ text, film, trial, onSkip, onGo, onAgain, o
   const { real } = text.house.demo.film
   if (film) return (
     <div className="door-overlay door-film" role="dialog" aria-label={copy.flood}>
-      <button type="button" className="house-skip" data-skip data-lost onClick={onSkip}>{text.house.skip}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l9-7zM13 5v14l9-7z" /></svg></button>
+      <button type="button" className="house-skip" data-skip onClick={onSkip}>{text.house.skip}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l9-7zM13 5v14l9-7z" /></svg></button>
       {trial && <p className="door-trial" role="status"><small>{text.house.demo.film.now}</small>{real[0]}<strong>{real[1]}</strong></p>}
     </div>
   )
