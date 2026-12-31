@@ -12,14 +12,14 @@
   ],
   "bounds": {
     "min": [
-      -0.13439376652240753,
-      -0.3009999990463257,
-      -1.0159780979156494
+      -0.5249999761581421,
+      -0.3050000071525574,
+      -1.0169999599456787
     ],
     "max": [
-      12.267999649047852,
-      0.7239999771118164,
-      1.8846181631088257
+      9.260000228881836,
+      0.7210000157356262,
+      1.8880000114440918
     ]
   },
   "sceneOrigin": [
@@ -27,24 +27,24 @@
     0,
     0
   ],
-  "triangles": 10062,
+  "triangles": 9442,
   "materials": [
     {
-      "name": "piece #f2b632",
+      "name": "piece #ffc52b",
       "color": [
-        0.949,
-        0.714,
-        0.196
+        1,
+        0.773,
+        0.169
       ],
       "metallic": 0,
       "roughness": 0.9
     },
     {
-      "name": "piece #ffdc73",
+      "name": "piece #ffe98f",
       "color": [
         1,
-        0.863,
-        0.451
+        0.914,
+        0.561
       ],
       "metallic": 0,
       "roughness": 0.9
@@ -60,41 +60,31 @@
       "roughness": 0.9
     },
     {
-      "name": "piece #ff9aa6",
+      "name": "piece #d98e1c",
+      "color": [
+        0.851,
+        0.557,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "great #ffc52b",
       "color": [
         1,
-        0.604,
-        0.651
+        0.773,
+        0.169
       ],
       "metallic": 0,
       "roughness": 0.9
     },
     {
-      "name": "piece #c78922",
-      "color": [
-        0.78,
-        0.537,
-        0.133
-      ],
-      "metallic": 0,
-      "roughness": 0.9
-    },
-    {
-      "name": "great #f2b632",
-      "color": [
-        0.949,
-        0.714,
-        0.196
-      ],
-      "metallic": 0,
-      "roughness": 0.9
-    },
-    {
-      "name": "great #ffdc73",
+      "name": "great #ffe98f",
       "color": [
         1,
-        0.863,
-        0.451
+        0.914,
+        0.561
       ],
       "metallic": 0,
       "roughness": 0.9
@@ -110,11 +100,11 @@
       "roughness": 0.9
     },
     {
-      "name": "great #c78922",
+      "name": "great #d98e1c",
       "color": [
-        0.78,
-        0.537,
-        0.133
+        0.851,
+        0.557,
+        0.11
       ],
       "metallic": 0,
       "roughness": 0.9

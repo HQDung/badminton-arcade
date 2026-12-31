@@ -75,6 +75,8 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
       {hud && !panel && (!fresh || view.demo > 0) && <>
         {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
         {view.look === 1 && <button type="button" className="house-skip" data-skip data-tour onClick={onSkip}>{copy.skip}<Skip /></button>}
+        {/* Up in the row of buttons, clear of the key and the gate. */}
+        {view.look === 2 && view.phase !== 'lost' && <button type="button" className="house-skip" data-skip data-lost onClick={onSkip}>{copy.skip}<Skip /></button>}
         {view.demo > 0 && (!view.look || view.look >= 3) && <Lesson view={view} text={text} desktop={desktop} onNext={onNext} onSkip={onReal} />}
         {view.struck && !view.demo && view.standing > 0 && <div key={`fell ${view.standing}`} className="house-alarm house-fell" role="alert"><ZombieMark />{copy.fell(view.standing)}</div>}
         {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}
@@ -151,8 +153,6 @@ function More({ view, text, locale, mine, onClose, onGo }: { view: GuardView; te
 }
 
 function Standing({ view, text, onHelp, onMore }: { view: GuardView; text: Copy; onHelp: () => void; onMore: () => void }) {
-  // Too little left for anybody who fights: word of where more comes from.
-  const short = !view.down && !view.carrying && !view.mates.some(({ id }) => fights(id) && prices[id] <= view.light)
   return (
     <>
     {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
@@ -165,10 +165,9 @@ function Standing({ view, text, onHelp, onMore }: { view: GuardView; text: Copy;
     {!view.demo && !view.down && <button type="button" className="house-ask" data-help aria-haspopup="dialog" aria-label={text.house.help.title} onClick={onHelp}>?</button>}
     {view.down
       ? <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
-      : <button type="button" className="house-light house-purse" data-more data-focus={short || undefined} aria-haspopup="dialog" aria-label={text.door.light(view.light)} title={text.house.more.title} onClick={onMore}>
+      : <button type="button" className="house-light house-purse" data-more aria-haspopup="dialog" aria-label={text.door.light(view.light)} title={text.house.more.title} onClick={onMore}>
         <Light />{view.light}<svg className="house-plus" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M12 6.5v11M6.5 12h11" /></svg>
       </button>}
-    {short && <p className="house-short" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7" /></svg>{text.house.more.short}</p>}
     </>
   )
 }

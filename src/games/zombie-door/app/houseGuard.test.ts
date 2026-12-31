@@ -358,6 +358,19 @@ it('leaves the camera alone when a place falls, and follows them all into the ar
   expect([house.look.on, g.foes.some(({ on }) => on)]).toEqual([0, false])
 })
 
+it('tells a loss at once when its film is skipped, and only once', () => {
+  const { house, stand, views } = setUp()
+  place({ house, stand })
+  house.begin()
+  for (const place of house.guard!.areas) place.hold = 0
+  stand(otherX, -5, 0, 0.1)
+  expect([views.at(-1)!.phase, views.at(-1)!.look]).toEqual(['wave', 2])
+  house.skip()
+  expect(views.at(-1)!.phase).toBe('lost')
+  stand(otherX, -5, 0, 1)
+  expect(views.filter((view, i) => view?.phase === 'lost' && views[i - 1]?.phase !== 'lost')).toHaveLength(1)
+})
+
 it('tells a loss even to whoever walks off while the camera is away', () => {
   const { house, stand, views } = setUp()
   place({ house, stand })

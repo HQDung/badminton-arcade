@@ -46,6 +46,8 @@ export type GuardArt = {
   time: number; reduced: boolean; swung: number; touring: boolean
   /** The moment of the film of a loss that was drawn last. */
   filmed: number
+  /** Where the one who looks is: the pieces of the key turn to it. */
+  eyeX: number; eyeZ: number
   // Leaves, juice and sparks still in the air.
   alive: number
 }

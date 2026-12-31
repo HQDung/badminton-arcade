@@ -1,23 +1,20 @@
 // The key of the old gate: one piece of it lies at every place that is held. Zombies who have them
 // all put them together into the great key, which opens the lock of the gate. A key lies along z,
 // its bow about 0 and its tip ahead, and is flat across x.
-import { bar, move, pebble, plate, spun } from './itemShapes'
+import { bar, move, pebble, plate } from './itemShapes'
 import type { Piece } from './peopleShapes'
 import { placed, ringData } from './roundShapes'
 
-const gold = '#f2b632', pale = '#ffdc73', deep = '#c78922', ruby = '#e0405a', shine = '#ff9aa6', sea = '#3fa7c4'
+const gold = '#ffc52b', pale = '#ffe98f', deep = '#d98e1c', ruby = '#e0405a', shine = '#ff9aa6', sea = '#3fa7c4'
 const ring = (hex: string, x: number, z: number, wide: number, thick: number) => move([{ hex, shape: ringData(wide, thick, thick > 0.05 ? 24 : 18, thick > 0.05 ? 7 : 5) }], x, 0, z)
 /** A thickening round the shank, from z on. */
 const collar = (hex: string, z: number, wide: number, long: number, x = 0) => bar(hex, [[x, 0, z, wide * 0.7], [x, 0, z + long * 0.3, wide], [x, 0, z + long * 0.7, wide], [x, 0, z + long, wide * 0.7]], { sides: 12, smooth: 1 })
 
-/** One piece: a small key with its bow and its teeth to one side, so that several of them close round one shank. */
+/** One piece: the plainest key there is, thick and with an open bow, so that its outline alone says key from across the map. */
 export const keyPiece = (): Piece[] => [
-  ...ring(gold, 0.22, 0, 0.29, 0.075), ...ring(pale, 0.22, 0, 0.17, 0.028),
-  pebble(ruby, 0.22, 0, 0, 0.2, 0.16, 0.2, undefined, 9), pebble(shine, 0.18, 0.06, -0.04, 0.06, 0.04, 0.06, undefined, 6),
-  pebble(pale, 0.55, 0, 0, 0.13, 0.13, 0.13, undefined, 9),
-  collar(deep, 0.22, 0.115, 0.12, 0.05), bar(gold, [[0.05, 0, 0.2, 0.07], [0.04, 0, 0.5, 0.062], [0.04, 0, 1.24, 0.058]], { sides: 12, smooth: 0 }), collar(deep, 0.44, 0.09, 0.07, 0.04),
-  plate(gold, 0.2, 0, 1.12, 0.3, 0.085, 0.13), plate(gold, 0.16, 0, 0.9, 0.22, 0.085, 0.11), plate(pale, 0.33, 0, 1.12, 0.07, 0.1, 0.17),
-  pebble(pale, 0.04, 0, 1.27, 0.15, 0.15, 0.13, undefined, 9),
+  move([{ hex: gold, shape: ringData(0.4, 0.125, 26, 8) }], 0, 0, 0)[0], ...ring(pale, 0, 0, 0.27, 0.03), pebble(ruby, 0, 0, -0.5, 0.24, 0.26, 0.24, undefined, 10),
+  collar(deep, 0.48, 0.2, 0.17), collar(pale, 0.7, 0.16, 0.08), bar(gold, [[0, 0, 0.42, 0.115], [0, 0, 1.78, 0.115]], { sides: 14, smooth: 0 }), pebble(gold, 0, 0, 1.78, 0.24, 0.24, 0.2, undefined, 10),
+  plate(gold, 0.28, 0, 1.62, 0.5, 0.17, 0.2), plate(gold, 0.24, 0, 1.24, 0.42, 0.17, 0.2),
 ]
 
 /** All of them in one: a bow of three rings round a great ruby, a twisted shank and a bit on both sides. */
@@ -46,11 +43,3 @@ export const gateLock = (): Piece[] => [
 ]
 /** Its shackle, which springs up out of it. */
 export const lockShackle = (): Piece[] => [bar('#aeb3bd', [[-0.21, 0.2, 0, 0.05], [-0.21, 0.42, 0, 0.05], ...Array.from({ length: 9 }, (_, i) => [-Math.cos(i / 8 * Math.PI) * 0.21, 0.46 + Math.sin(i / 8 * Math.PI) * 0.21, 0, 0.05] as const), [0.21, 0.42, 0, 0.05], [0.21, 0.2, 0, 0.05]], { sides: 12, smooth: 1 })]
-
-/** The stone a piece floats over. */
-export const keyStand = (): Piece[] => [
-  spun('#6f6a72', [[0, 0], [0.62, 0], [0.62, 0.1], [0.5, 0.17], [0, 0.17]], 0, 0, 0, 28), spun('#8b858c', [[0, 0.17], [0.4, 0.17], [0.31, 0.3], [0.3, 0.46], [0.42, 0.58], [0.46, 0.68], [0, 0.68]], 0, 0, 0, 28),
-  move([{ hex: deep, shape: ringData(0.45, 0.035, 30) }], 0, 0.66, 0)[0],
-]
-/** The light in its bowl, out once the place is lost. */
-export const standLight = (): Piece[] => [spun('#ffe08a', [[0, 0.7], [0.38, 0.69], [0, 0.74]], 0, 0, 0, 26), ...Array.from({ length: 5 }, (_, i) => bar('#ffc23c', [[Math.cos(i * 1.257) * 0.25, 0.7, Math.sin(i * 1.257) * 0.25, 0.05], [Math.cos(i * 1.257) * 0.27, 0.8, Math.sin(i * 1.257) * 0.27, 0.045], [Math.cos(i * 1.257) * 0.24, 0.92, Math.sin(i * 1.257) * 0.24, 0.008]], { sides: 8, smooth: 3 }))]

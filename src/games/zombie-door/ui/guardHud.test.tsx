@@ -351,8 +351,12 @@ it('tours a map in three short lines, with a way to skip it', async () => {
   expect(host.querySelectorAll('button')).toHaveLength(1)
   await act(async () => one('[data-skip]').click())
   expect(on.onSkip).toHaveBeenCalledTimes(1)
-  // A loss is watched to its end.
+  // So has the film of a loss, until it has been told.
   await set({ look: 2, phase: 'wave' })
+  expect(host.querySelectorAll('button')).toHaveLength(1)
+  await act(async () => one('[data-skip]').click())
+  expect(on.onSkip).toHaveBeenCalledTimes(2)
+  await set({ look: 2, phase: 'lost' })
   expect(host.querySelector('button')).toBeNull()
 })
 
@@ -391,16 +395,16 @@ it('explains every sign and button on one page, and shows the map again when all
   expect(host.querySelector('[data-tour], [data-demo]')).toBeNull()
 })
 
-it('leads to more light: the number can be pressed, glows when nobody can be paid for, and the page tells every way', async () => {
+it('leads to more light: the number can be pressed, no sign ever hangs under it, and the page tells every way', async () => {
   const { more } = copyFor.vi.house
   await show()
   expect(one('.house-purse').hasAttribute('data-focus')).toBe(false)
   await act(async () => one('.house-purse').click())
   expect(on.onPanel).toHaveBeenLastCalledWith('light')
-  // The lotus alone could still be paid for, but it does not fight.
-  await set({ phase: 'wave', light: 20 })
-  expect(one('.house-purse').hasAttribute('data-focus')).toBe(true)
-  expect(one('.house-short').textContent).toBe(more.short)
+  // Nor when nothing is left.
+  await set({ phase: 'wave', light: 0 })
+  expect(one('.house-purse').hasAttribute('data-focus')).toBe(false)
+  expect(one('.house-purse').nextElementSibling?.tagName).not.toBe('P')
   await show({ panel: 'friends' })
   await act(async () => one('[data-more]').click())
   expect(on.onPanel).toHaveBeenLastCalledWith('light')

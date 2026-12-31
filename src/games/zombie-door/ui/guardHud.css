@@ -48,7 +48,7 @@
 .arcade .house-lesson .house-start { position: relative; top: auto; left: auto; translate: none; justify-content: center; margin: 16px auto 0; height: 48px; font-size: 18px; pointer-events: auto; }
 .arcade .house-why { margin: 0 0 32px; color: #fff; font: 700 19px/1.4 var(--w-font); text-align: left; }
 /* What to press next glows where it stands. */
-.arcade .house-start[data-focus]::before, .arcade .house-acts [data-focus]::before, .arcade .house-purse[data-focus]::before, .arcade .house-acts [data-lit]::before, .arcade .house-purse[data-lit]::before { content: ""; position: absolute; inset: -5px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
+.arcade .house-start[data-focus]::before, .arcade .house-acts [data-focus]::before, .arcade .house-acts [data-lit]::before, .arcade .house-purse[data-lit]::before { content: ""; position: absolute; inset: -5px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 .arcade .house-sheet .house-tray button[data-focus] { position: relative; }
 .arcade .house-sheet .house-tray button[data-focus]::before { content: ""; position: absolute; inset: -8px; border-radius: 28px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 6px #ffd45e99; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 @keyframes house-glow { from { opacity: .55; } to { opacity: 1; transform: scale(1.06); } }
@@ -103,8 +103,6 @@
 .arcade button.house-purse { top: calc(var(--hud-top) + (var(--w-btn) - 44px) / 2); min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #fff; font: 800 27px/1 var(--w-font); pointer-events: auto; touch-action: manipulation; }
 .arcade .house-purse .house-plus { width: 20px; height: 20px; margin-left: 2px; fill: var(--w-disc); stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
 .house-plus circle { stroke: none; }
-.arcade .house-short { position: absolute; z-index: 6; top: calc(var(--hud-top) + 52px); right: calc(var(--w-edge) + 50px); display: flex; align-items: center; gap: 6px; white-space: nowrap; margin: 0; color: #fff; font: 800 15px/1.2 var(--w-font); text-align: right; filter: var(--w-lift); pointer-events: none; }
-.house-short svg { order: 2; flex: none; width: 22px; height: 22px; fill: none; stroke: #ffd45e; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 
 .house-acts {
   position: absolute;

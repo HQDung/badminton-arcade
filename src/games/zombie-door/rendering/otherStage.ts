@@ -78,7 +78,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         // Every way is open until a level shuts one.
         for (const { mesh } of value.blocks) mesh.setEnabled(false)
         for (const mesh of value.last ?? []) mesh.setEnabled(false)
-        for (const mesh of value.ruin ? [...value.ruin.broken, value.ruin.arcs, ...value.ruin.guarded.flatMap((one) => Object.values(one))] : []) mesh.setEnabled(false)
+        for (const mesh of value.ruin ? [...value.ruin.broken, value.ruin.arcs, ...value.ruin.guarded] : []) mesh.setEnabled(false)
         for (const mesh of value.dam?.stands ?? []) mesh.setEnabled(false)
         await warmShaders(scene, value.meshes)
         maps[map] = value
@@ -184,7 +184,7 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
           for (const mesh of ruin.whole) mesh.setEnabled(!fallen)
           for (const mesh of ruin.broken) mesh.setEnabled(fallen)
           // What is held stands elsewhere now.
-          for (const { stays, lives, glow } of fallen ? now!.guarded : ruin.guarded) { stays.setEnabled(false); lives.setEnabled(false); glow.setEnabled(false) }
+          for (const mesh of fallen ? now!.guarded : ruin.guarded) mesh.setEnabled(false)
           moved = true
         }
         // The arcs are for setting friends up: there in the calm and while one is in hand.
@@ -204,12 +204,9 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
       if (moved !== paved) refreshThings(scene)
       if (dam && stepTides(dam.tides, risen, guard !== null && risesIn(guard) > 0, art.reduced, seconds, dt)) moved = true
       for (let i = 0; i < burns.length; i++) {
-        const { stays, lives, glow } = (fallen && ruin ? ruin.guarded : now!.guarded)[i], there = i < (guard ? guard.areas : areas).length, held = there && (!guard || placeHeld(i)), whole = held && (!guard || placeBurns(guard, i, art.reduced))
-        if (stays.isEnabled(false) !== held || lives.isEnabled(false) !== whole) {
-          stays.setEnabled(held)
-          lives.setEnabled(whole)
+        const glow = (fallen && ruin ? ruin.guarded : now!.guarded)[i], there = i < (guard ? guard.areas : areas).length, whole = there && (!guard || placeHeld(i)) && (!guard || placeBurns(guard, i, art.reduced))
+        if (glow.isEnabled(false) !== whole) {
           glow.setEnabled(whole)
-          refreshThings(scene)
           moved = true
         }
         // The lights of the wings went out with them.
@@ -227,6 +224,8 @@ export async function raiseOtherStage(scene: Scene, geometry: Geometry, pause: P
         holdCrowd(art, guard.posts.length)
         for (const { mates } of guard.people) for (let i = 0; i < mates.length; i++) art.need(mates[i].id)
       }
+      art.eyeX = eye.x
+      art.eyeZ = eye.z
       writeGuard(art, guard, dt, tour)
       return moved || art.alive > 0 || guard !== null && (guard.phase === 'wave' || guard.phase === 'lost' || guard.carrying !== null || guard.me.down > 0 || !art.reduced && guard.posts.some(({ on }) => on))
     },

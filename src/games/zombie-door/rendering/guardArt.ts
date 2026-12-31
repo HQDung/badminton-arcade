@@ -189,7 +189,7 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     sparks: bits('sparks', [pebble('#ffffff', 0, 0, 0, 0.08, 0.08, 0.08, undefined, 7)], 24, 5, '#fff4d0'),
     dreams: bits('dreams', [pebble('#ffffff', 0, 0, 0, 0.14, 0.14, 0.14, undefined, 9)], 24, -0.1, '#bcd4e6'),
     was: new Uint8Array(mostFoes), seenX: new Float32Array(mostFoes), seenZ: new Float32Array(mostFoes), walked: new Float32Array(mostFoes), flying: new Uint8Array(startPosts * 2), holds: startPosts, crowd,
-    time: 0, reduced: false, swung: 9, touring: false, filmed: -1, alive: 0,
+    time: 0, reduced: false, swung: 9, touring: false, filmed: -1, eyeX: 0, eyeZ: 0, alive: 0,
   }
   holds = () => made.holds
   return made

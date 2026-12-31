@@ -116,7 +116,7 @@ export const vi: Copy = {
       real: 'Bắt đầu chơi thật', again: 'Chơi thử lại', play: 'Chơi thử từng bước',
     },
     more: {
-      title: 'Kiếm thêm giọt nắng', short: 'Kiếm thêm ở đây',
+      title: 'Kiếm thêm giọt nắng',
       beaten: (n: number) => `Hạ một zombie: rơi ra ${n} giọt, tự bay về phía bạn`,
       lotus: 'Đặt hoa sen: cứ vài giây lại nhả giọt nắng khi có zombie',
       held: (n: number) => `Sau mỗi lần dồn dập, mỗi chỗ vòng vàng còn giữ được cho ${n} giọt`,

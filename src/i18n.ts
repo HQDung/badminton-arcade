@@ -163,7 +163,7 @@ const en = {
       real: 'Play for real', again: 'Practice again', play: 'Practice step by step',
     },
     more: {
-      title: 'Get more sun drops', short: 'Get more here',
+      title: 'Get more sun drops',
       beaten: (n: number) => `Beat a zombie: it drops ${n}, and they fly to you`,
       lotus: 'Place a lotus: it gives more every few seconds during a fight',
       held: (n: number) => `After each rush, every yellow ring still held gives ${n}`,

@@ -1,4 +1,4 @@
-// Draws the key of the gate: a piece over the stone of every place, over the head of a zombie once
+// Draws the key of the gate: a piece over every place, over the head of a zombie once
 // they have it, and the film that ends a lost level. Runs every frame, so nothing here may allocate.
 import { areas, otherGate, otherGround } from '../../../otherSide'
 import { placeOpen, type Guard } from '../gameplay/guard'
@@ -6,8 +6,14 @@ import { armUp, film, handX, handY, handZ, keySize, leaderSize, lock, meet, part
 import { put, scatter, type GuardArt } from './guardArt.hot'
 
 const upright = Math.PI / 2
-/** How high the bow of a piece floats over its place, and how big it is. */
-const floats = 2.35, pieceSize = 1.12
+/** How big a piece is over its place, over a zombie and in the film; how high its bow floats, its tip just clear of the ground or of a head. */
+const held = 1.25, taken = 0.95, flown = 0.85, long = 1.88, clear = 0.4, head = 2.25
+
+/** From far off it is drawn bigger, up to nearly twice, so that it is still seen to be a key; close by it has its own size. */
+const grown = (art: GuardArt, x: number, z: number) => Math.max(1, Math.min(1.9, Math.hypot(x - art.eyeX, z - art.eyeZ) / 15))
+
+/** The turn that shows a piece from its flat side to whoever looks, swaying a little: never edge on, or it is but a stick. */
+const facing = (art: GuardArt, x: number, z: number, sway: number) => Math.atan2(x - art.eyeX, art.eyeZ - z) + sway
 
 /** The first of those who stay at a lost place, once it is there, or -1. */
 function keeper(g: Guard, area: number) {
@@ -27,11 +33,12 @@ export function drawPieces(art: GuardArt, g: Guard) {
     if (hold > 0) {
       // It shakes while they bite.
       const shake = hurt < 0.6 && !art.reduced ? Math.sin(art.time * 46) * 0.16 * (1 - hurt / 0.6) : 0
-      put(art.piece, x, otherGround(x, z) + floats + Math.sin(t * 1.7 + i * 2) * 0.07, z, 0, upright + shake, t * 0.8 + i * 1.3, pieceSize)
+      const size = held * grown(art, x, z)
+      put(art.piece, x, otherGround(x, z) + clear + long * size + Math.sin(t * 1.7 + i * 2) * 0.07, z, 0, upright + shake, facing(art, x, z, Math.sin(t * 1.3 + i * 1.3) * 0.45), size)
     } else {
       // Theirs now: one of them holds it up.
-      const k = keeper(g, i), px = k < 0 ? x : g.foes[k].x, pz = k < 0 ? z : g.foes[k].z
-      put(art.piece, px, otherGround(px, pz) + (k < 0 ? floats : 3.1) + Math.sin(t * 5 + i) * 0.08, pz, 0, upright, t * 2.4 + i, pieceSize * 0.8)
+      const k = keeper(g, i), px = k < 0 ? x : g.foes[k].x, pz = k < 0 ? z : g.foes[k].z, size = (k < 0 ? held : taken) * grown(art, px, pz)
+      put(art.piece, px, otherGround(px, pz) + (k < 0 ? clear : head) + long * size + Math.sin(t * 5 + i) * 0.08, pz, 0, upright, facing(art, px, pz, Math.sin(t * 2.4 + i) * 0.4), size)
     }
   }
 }
@@ -49,7 +56,7 @@ export function drawFilm(art: GuardArt, g: Guard, t: number, was: number) {
       const { lamp } = areas[i], dx = lamp.x - x, dz = lamp.z - mz, far = Math.max(1, Math.sqrt(dx * dx + dz * dz)), from = Math.min(far, 9) / far
       const turn = n++ / count * Math.PI * 2, round = turn + come * 5 + t, out = 1.25 * (1 - close)
       const px = x + dx * from * (1 - come) + Math.cos(round) * out * come, pz = mz + dz * from * (1 - come) + Math.sin(round) * out * come, py = my + Math.sin(come * Math.PI) * 1.1
-      put(art.piece, px, py, pz, 0, upright, -round, pieceSize)
+      put(art.piece, px, py, pz, 0, upright, facing(art, px, pz, Math.sin(round) * 0.5), flown)
       if (!art.reduced && t > film.gather && Math.floor(t * 14) !== Math.floor(was * 14)) scatter(art.gold, px, py - 0.5, pz, 1, 0.5, 0.4, 0.8)
     }
     put(art.flash, x, my - 0.7, mz + 0.5, 0, upright, 0, 0.6 + close * 1.4)
