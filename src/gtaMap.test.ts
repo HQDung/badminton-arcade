@@ -1,3 +1,4 @@
+import { fishingSpot, wharfBridge, wharfEntry, wharfMouth } from './wharfLayout'
 import { otherX } from './otherSide'
 import { describe, expect, it } from 'vitest'
 import {
@@ -197,6 +198,14 @@ describe('grand prix track radar projection', () => {
 })
 
 describe('districtForState', () => {
+  it('switches from the plaza to the fishing pier at the bridge and keeps the label through the fishing spot', () => {
+    const districtAt = (pos: Point) => districtForState({ stop: null, inHall: false, onDeck: false, pos })
+    expect(districtAt(wharfMouth)).toBe('plaza')
+    expect(districtAt({ x: wharfBridge.x0, z: wharfMouth.z })).toBe('pier')
+    expect(districtAt(wharfEntry)).toBe('pier')
+    expect(districtAt(fishingSpot)).toBe('pier')
+  })
+
   it('names nothing on the other side of the old gate', () => {
     expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: otherX, z: -5 } })).toBeNull()
   })

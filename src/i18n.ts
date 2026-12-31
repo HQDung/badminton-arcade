@@ -2011,6 +2011,7 @@ const en = {
     newRecord: 'New Record',
     tapToSkip: 'Tap anywhere to skip',
     districts: {
+      pier: { name: 'Harbor Pier', sub: 'Sunset Catch' },
       ship: { name: 'Ship deck', sub: 'Harbor Deck' },
       club: { name: 'Badminton Club', sub: 'Indoor Arena' },
       plaza: { name: 'Club Plaza', sub: 'Waterfront' },

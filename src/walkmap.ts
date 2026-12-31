@@ -40,7 +40,7 @@ export const startOutside: Point = { x: 0, z: 32 }
 export const roofHeight = 3.65
 export const plaza = { x0: -19, x1: 19, z0: 19.5, z1: 39.5 }
 export const roof: Rect = { x0: -2.15, x1: 2.15, z0: wallZ, z1: 22.8 }
-export const shelter: Rect = { x0: 8.35, x1: 11.7, z0: 22.65, z1: 24.45 }
+export const shelter: Rect = { x0: 7.45, x1: 11.7, z0: 22.65, z1: 24.45 }
 
 // The front corners reach the chamfered walls; the long aisles stay outside the straight sides.
 const foyer: Rect = { x0: -8.2, x1: 8.2, z0: gateZ + 0.45, z1: 18.7 }
@@ -711,7 +711,7 @@ export type ClubStop = keyof typeof clubStops
 export type CourtyardStop = Stall | ClubStop
 export const courtyardStops = { ...stalls, ...clubStops }
 export const courtyardStopIds = Object.keys(courtyardStops) as CourtyardStop[]
-const lampSpots = [{ x: -5.65, z: 28.5 }, { x: 5.65, z: 29.1 }, { x: -14.8, z: 34 }, { x: 14.8, z: 34 }]
+const lampSpots = [{ x: -5.65, z: 28.5 }, { x: 7.05, z: 29.1 }, { x: -14.8, z: 34 }, { x: 14.8, z: 34 }]
 
 export const scenery = {
   columns: [around(-3.2, 13.6, 0.26, 0.26), around(3.2, 13.6, 0.26, 0.26)],
