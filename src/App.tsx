@@ -2759,10 +2759,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
   }, [])
 
+  const inSpecificGame = phase === 'playing' || phase === 'finished' || raceRunning || fishingOpen
+    || circusOpen || flightOpen || boxingOpen || casiloGame !== null || phoActive || overThere || raid !== null
+
   useEffect(() => {
-    bgmPlayerRef.current?.apply(bgm)
-    controller.current?.setConcertMuted(bgm.station !== 'stage')
-  }, [bgm, phase])
+    bgmPlayerRef.current?.apply(inSpecificGame ? { ...bgm, station: 'stage' } : bgm)
+    controller.current?.setConcertMuted(inSpecificGame || bgm.station !== 'stage')
+  }, [bgm, phase, inSpecificGame])
 
   useEffect(() => {
     bgmPlayerRef.current?.setMuted(muted)

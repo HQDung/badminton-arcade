@@ -51,7 +51,7 @@ import { circusDoor, insideCircus } from './circusLayout'
 import { beam } from './games/zombie-door/gameplay/guard'
 import { GOKU_KAME_CHARGE_END, GOKU_KAME_MAX_METERS, GOKU_KAME_START_OFFSET } from './gokuPose'
 import { advanceWalkRoute, cityStops, clipCamera, clipKamehameha, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
-  nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
+  nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipMooring, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
@@ -738,7 +738,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const outside = !insideFoyer(x, z)
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
-    const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
+    const framingZ = onShipDeck(player.position) ? z - shipMooring.z + 31 : z
+    const plazaFraming = clamp((framingZ - wallZ) / 10, 0, 1)
     const dockFraming = fishingRoute && !lite ? clamp((-z - 20) / 8, 0, 1) : 0
     // A little further back from a car, eased in and out.
     reachWide += ((island?.safari.visitor.car ? 1.42 : 1) - reachWide) * (1 - Math.exp(-frameDt * 4))
@@ -776,7 +777,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const followZ = z + offsetZ * shipClip
     // At close zoom frame the walker instead of looking over their head at the sign.
     const wide = clamp((cameraZoom - 4.2) / (defaultZoom - 4.2), 0, 1)
-    const signLift = outside && !closeView ? signFraming * wide * clamp((z - 19.5) / 4, 0, 1) : 0
+    const signLift = outside && !closeView ? signFraming * wide * clamp((framingZ - 19.5) / 4, 0, 1) : 0
     const targetY = player.position.y + 0.85 + signLift
     // The ship rig clips only the horizontal follow: keep the camera at its
     // full follow height and look down the court instead of sliding it into

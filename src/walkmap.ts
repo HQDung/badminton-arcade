@@ -656,8 +656,8 @@ const corners: Rect[] = [
 const cornerLimit = (x: number) => Math.max(stadiumShoulderZ,
   stadiumFoyerLimit(x, -(stadiumWallHalfDepth + playerRadius + 0.05)))
 export const balconyOffset = plaza.x1 - 17
-export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35 + balconyOffset, z0: 27.6, z1: 34.4 }
-export const coastalLookout: Point = { x: 19.6 + balconyOffset, z: 31.0 }
+export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35 + balconyOffset, z0: -6.4, z1: 0.4 }
+export const coastalLookout: Point = { x: 19.6 + balconyOffset, z: -3 }
 export function setFestivalCrane(unlocked: boolean) {
   const index = solids.open.indexOf(craneFootprint)
   if (unlocked && index < 0) solids.open.push(craneFootprint)
@@ -665,14 +665,15 @@ export function setFestivalCrane(unlocked: boolean) {
   // The pathfinder caches its portal nodes against the solids list.
   portalNodeCache = undefined
 }
-export const shipMooring = { x: 32.6, z: 31 }
-export const shipGangway: Rect = { x0: 22.9, x1: 27.9, z0: 29.8, z1: 32.2 }
+export const shipMooring = { x: 32.6, z: -3 }
+export const shipGangway: Rect = { x0: 22.9, x1: 27.9, z0: -4.2, z1: -1.8 }
 export const shipEntry: Point = { x: shipMooring.x, z: shipMooring.z + 3.4 }
 export const shipNet = around(shipMooring.x, shipMooring.z, 3.11, 0.1)
-export const shipDeck: Rect = { x0: 27.7, x1: 37.5, z0: 22, z1: 40 }
+export const shipDeck: Rect = { x0: 27.7, x1: 37.5, z0: -11.05, z1: 5.05 }
 export const onShipDeck = ({ x, z }: Point) => x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1
 export const shipDeckY = 1.36
 export const mooredShipHeightScale = 1.22
+export const mooredShipWidthScale = 0.9
 export const gangwayStartX = coastalBalcony.x1
 export const gangwayEndX = shipMooring.x - 5.4
 export const dockSurfaceY = 0.062

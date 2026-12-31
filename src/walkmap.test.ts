@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { concertBridge, concertStageLot } from './games/tuan-tour/layout'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { festivalZ, dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clipKamehameha, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { festivalZ, dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, mooredShipWidthScale, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clipKamehameha, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, shipMooring, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 import { cityLanes, cityLots } from './cityPlan'
 import { lionRock, safariBoomX, safariLand, safariMiddleZ, setSafariOpen } from './safariLand'
 import { ARENA, arenaSurfaceAt } from './games/wheelchair-race'
@@ -514,9 +514,16 @@ describe('seaside terrace court', () => {
   })
 })
 
+it('places the ship and fishing wharf at their swapped shores', () => {
+  expect(shipMooring.z).toBe(-3)
+  expect((wharfBridge.z0 + wharfBridge.z1) / 2).toBe(31)
+  expect(mooredShipWidthScale).toBe(0.9)
+  expect(shipDeck.z1 - shipDeck.z0).toBeGreaterThan(13.36)
+})
+
 it('keeps water between the wharf railing and the vessel, with a reachable shore seam', () => {
-  // Hull reaches 16.8 m toward the wharf after rotation; allow extra trim and railing.
-  expect(shipMooring.z - 17 - (wharfDeck.z1 + 0.4)).toBeGreaterThan(4)
+  // The scaled hull and wharf railing still have open water between them.
+  expect(wharfDeck.z0 - 0.4 - (shipMooring.z + 17 * mooredShipWidthScale)).toBeGreaterThan(4)
   expect(wharfShoreX).toBe(plaza.x1)
   expect(segmentOnWalkableGround({ x: wharfShoreX - 1, z: fishingSpot.z },
     { x: wharfShoreX + 1, z: fishingSpot.z })).toBe(true)
@@ -609,7 +616,7 @@ describe('fishing wharf', () => {
   })
 })
 
-it.each([[shipEntry, 4], [fishingSpot, 13]] as const)('reaches the selected activity in good time at shortcut speed (%o, %i s)', (target, seconds) => {
+it.each([[shipEntry, 13], [fishingSpot, 13]] as const)('reaches the selected activity in good time at shortcut speed (%o, %i s)', (target, seconds) => {
   const at = { ...startOutside }
   const walk = { waypoints: route(at, target, true), blockedFor: 0 }
   for (let frame = 0; frame < seconds * 30; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)

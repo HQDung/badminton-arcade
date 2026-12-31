@@ -75,7 +75,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, cityEnterables, cityKitePark, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
+import { aisleEndZ, cityEnterables, cityKitePark, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, mooredShipWidthScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall, parkPlan,
 } from './walkmap'
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
@@ -340,8 +340,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // The left railing opens for the bridge to the city.
   sideRail(-rightRailX, aisleEndZ, cityGate.z0)
   sideRail(-rightRailX, cityGate.z1, plaza.z1)
-  for (const [z0, z1] of [[aisleEndZ, wharfBridge.z0], [wharfBridge.z1, 27.4]]) sideRail(rightRailX, z0, z1)
-  sideRail(rightRailX, 34.6, plaza.z1)
+  for (const [z0, z1] of [[aisleEndZ, shipMooring.z - 3.6], [shipMooring.z + 3.6, wharfBridge.z0], [wharfBridge.z1, plaza.z1]]) sideRail(rightRailX, z0, z1)
   // Everything on the dock is placed in its own old frame, turned to its new edge
   // (see dockTurn in wharfLayout.ts).
   const dockDetails = new TransformNode('festival dock details', scene)
@@ -472,16 +471,16 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   )
 
   // Coastal lookout balcony extending out over the ocean on the right side.
-  block('#c49368', 19.3 + balconyOffset, -0.025, 31.0, 5.2, 0.14, 7.4)
+  block('#c49368', 19.3 + balconyOffset, -0.025, shipMooring.z, 5.2, 0.14, 7.4)
   for (let i = 0; i < 6; i++) {
-    block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + balconyOffset + i * 0.84, 0.05, 31.0, 0.78, 0.024, 7.2)
+    block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + balconyOffset + i * 0.84, 0.05, shipMooring.z, 0.78, 0.024, 7.2)
   }
-  for (const pz of [27.6, 31.0, 34.4]) {
+  for (const pz of [shipMooring.z - 3.4, shipMooring.z, shipMooring.z + 3.4]) {
     put(club.pile('#8c6b51', -foundationY, 0.2), 21.65 + balconyOffset, -0.05, pz)
   }
   // Leave a boarding gap in the outer dock rail.
-  sideRail(21.82 + balconyOffset, 27.3, 29.42)
-  sideRail(21.82 + balconyOffset, 32.58, 34.7)
+  sideRail(21.82 + balconyOffset, shipMooring.z - 3.7, shipMooring.z - 1.58)
+  sideRail(21.82 + balconyOffset, shipMooring.z + 1.58, shipMooring.z + 3.7)
   const gangwayX = (gangwayStartX + gangwayEndX) / 2
   const gangwayY = walkSurfaceY(gangwayX, shipMooring.z)
   const pitch = Math.atan(gangwaySlope)
@@ -499,13 +498,13 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const z of [shipMooring.z - 1.4, shipMooring.z + 1.4]) {
     put(club.ropeRail([23.6, 25.2, 26.85, 27.75].map((x) => [x, walkSurfaceY(x, shipMooring.z) - 0.04] as const)), 0, 0, z)
   }
-  for (const bz of [27.3, 34.7]) {
+  for (const bz of [shipMooring.z - 3.7, shipMooring.z + 3.7]) {
     put(lowWall(5.2, 0.64, 0.3), 19.3 + balconyOffset, 0, bz)
     profile(19.3 + balconyOffset, 1.16, bz, 5.2, 0.11, 0.11, 'x')
     for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) put(railPost, x, 0.6, bz)
   }
   // A lookout telescope mounted on the balcony edge facing the ocean & mountains.
-  put(club.telescope(), 21.25 + balconyOffset, 0, 33.5)
+  put(club.telescope(), 21.25 + balconyOffset, 0, shipMooring.z + 2.5)
 
   // Sunset Resort coastal peninsula seawall, animated pixel-ripple ocean with white foam,
   // a glowing voxel sun, and layered coastal mountains.
@@ -526,7 +525,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Animated pixel-art deep sunset ocean surface (1 draw call).
   const ship = makeMooredShip(scene, geometry, onShipLoaded)
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
-  ship.scaling.y = mooredShipHeightScale
+  ship.scaling.set(mooredShipWidthScale, mooredShipHeightScale, mooredShipWidthScale)
   ship.rotation.y = Math.PI
   const oceanMat = paint('sunset ocean surface', '#ffffff')
   // Do not draw the old reflection shader after its mirror texture is removed.
@@ -774,8 +773,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     // Coastal hero tree hanging lanterns
     { x: -12.35, z: 29.77, y: 2.95, post: false },
     // Coastal lookout balcony rail corners
-    { x: 21.82 + balconyOffset, z: 27.6, y: 1.52, post: false },
-    { x: 21.82 + balconyOffset, z: 34.4, y: 1.52, post: false },
+    { x: 21.82 + balconyOffset, z: shipMooring.z - 3.4, y: 1.52, post: false },
+    { x: 21.82 + balconyOffset, z: shipMooring.z + 3.4, y: 1.52, post: false },
     ...terraceLanternSpots,
   ]
   for (const spot of lanternSpots) {

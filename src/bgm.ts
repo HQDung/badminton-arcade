@@ -336,7 +336,7 @@ export function pickNextBgmTrack(
 export const defaultBgmSelection = (): BgmSelection => ({
   station: 'all',
   trackId: '',
-  volume: 65,
+  volume: 46,
   shuffle: true,
 })
 
@@ -350,7 +350,7 @@ export function readBgmSelection(raw: string | null): BgmSelection {
     const track = parsed.trackId ? tracksForStation(station).find((t) => t.id === parsed.trackId) : undefined
     const volume = typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
       ? Math.max(0, Math.min(100, Math.round(parsed.volume)))
-      : 65
+      : 46
     const shuffle = typeof parsed.shuffle === 'boolean' ? parsed.shuffle : true
     return { station, trackId: track?.id ?? '', volume, shuffle }
   } catch {
