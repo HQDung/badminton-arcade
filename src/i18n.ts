@@ -1284,7 +1284,8 @@ const en = {
   },
 
   houseRoom: {
-    title: 'Stop the zombies together', hint: '2 to 4 players, let none through the gate', ask: 'Try again with friends',
+    arriving: 'On the way to the gate…',
+    title: 'Stop the zombies together', hint: '2 to 8 players, let none through the gate', ask: 'Try again with friends',
     create: 'Create room', join: 'Join room', leave: 'Leave room', code: 'Room code', copy: 'Copy', copied: 'Copied',
     you: 'You', guest: (n: number) => `Player ${n}`, free: 'Empty', call: 'Invite', coming: 'On the way',
     ready: 'Ready', unready: 'Not yet', waiting: 'Waiting', away: 'Away',

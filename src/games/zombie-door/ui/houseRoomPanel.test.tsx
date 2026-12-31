@@ -104,3 +104,24 @@ it('opens a room at once for the level one is stuck at, and asks for it only onc
   expect(host.querySelectorAll('[data-level]')).toHaveLength(12)
   expect(host.textContent).toContain(copyFor.vi.door.maps[3])
 })
+
+it('keeps everybody in sight with a word until the map stands, and offers the way out', async () => {
+  await show({ invite: { code: 'ABC234' } })
+  await hear({ type: 'house_joined', code: 'ABC234', seat: 'me' })
+  await hear(room({ phase: 'play', level: 5 }))
+  expect(calls.onRoom).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'play', level: 5 }))
+  await show({ invite: { code: 'ABC234' }, arriving: true })
+  expect(host.textContent).toContain(copyFor.vi.houseRoom.arriving)
+  expect(host.querySelectorAll('.house-seats li')).toHaveLength(4)
+  await click('[data-leave]')
+  expect(calls.onClose).toHaveBeenCalledWith(false)
+})
+
+it('has a second row of seats once the first is full', async () => {
+  await show({ invite: { code: 'ABC234' } })
+  await hear({ type: 'house_joined', code: 'ABC234', seat: 'me' })
+  await hear(room({ seats: ['me', 'a', 'b'].map((id) => seat(id)) }))
+  expect(host.querySelectorAll('.house-seats li')).toHaveLength(4)
+  await hear(room({ seats: ['me', 'a', 'b', 'c'].map((id) => seat(id)) }))
+  expect([host.querySelectorAll('.house-seats li').length, host.querySelector<HTMLElement>('.house-stage')!.dataset.rows]).toEqual([8, '2'])
+})

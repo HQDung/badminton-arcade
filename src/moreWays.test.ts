@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { moreWays } from './moreWays'
 import { allWays, areaAt, areas, brokenNow, extraNow, inWater, mapNow, nestSpots, otherSolids, settleOver, useMap, ways, type MapId } from './otherSide'
 import { forMany } from './games/zombie-door/gameplay/forMany'
-import { createGuard, passes, placeOpen, ring } from './games/zombie-door/gameplay/guard'
+import { createGuard, mostPlaces, passes, placeOpen, ring } from './games/zombie-door/gameplay/guard'
 import { stepGuard } from './games/zombie-door/gameplay/guard.hot'
 import { startLook, stepLook, type Look } from './games/zombie-door/app/houseLook.hot'
 import { levels } from './games/zombie-door/gameplay/levels'
@@ -13,6 +13,11 @@ it('opens three ways for two and three people, and a way and a place more for th
   for (const { id, map } of levels) for (const people of [2, 3, 4]) {
     const g = lay(id, people), held = g.areas.filter((_, i) => placeOpen(g, i))
     expect([mapNow(), held.length, extraNow()], `level ${id} for ${people}`).toEqual([map, people === 4 ? 4 : 3, people === 4 ? 1 : 0])
+  }
+  // From the fifth person on several share a place.
+  for (const { id } of levels) for (const people of [5, 8]) {
+    const g = lay(id, people)
+    expect(g.areas.filter((_, i) => placeOpen(g, i)), `level ${id} for ${people}`).toHaveLength(mostPlaces)
   }
   useMap(1)
 })
@@ -68,7 +73,7 @@ it('is held in the last level of a map too, on dry ground, with a nest of its ow
 })
 
 it('is flown past in the tour like any other place, and the eye never loses its way', () => {
-  for (const { id } of levels) for (const people of [1, 2, 3, 4]) {
+  for (const { id } of levels) for (const people of [1, 2, 3, 4, 8]) {
     const g = createGuard(forMany(levels[id - 1], people), [], 5), seen = new Set<number>()
     const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0, drawn: 0, place: -1 }
     startLook(look, g, 1)

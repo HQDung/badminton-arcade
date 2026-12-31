@@ -14,7 +14,7 @@ import { bar, pebble, spun , move } from '../../../itemShapes'
 import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
 import { pad as cemeteryPad } from '../../cemetery/rendering/cemeteryShapes'
-import { mostPeople, mostFoes, mostPads } from '../gameplay/guard'
+import { mostFoes, mostPads, mostPlaces } from '../gameplay/guard'
 import { seatColors } from '../gameplay/houseProtocol'
 import { loadFighter } from './fighterShapes'
 import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
@@ -122,7 +122,6 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
   const foot: readonly Piece[] = [ringAt(2.2, 0.05, 0), ringAt(1.82, 0.025, 0), ...Array.from({ length: 12 }, (_, i) => bead(2.01 * Math.cos(i / 6 * Math.PI), 0.08, 2.01 * Math.sin(i / 6 * Math.PI), 0.08)),
     ringAt(1.32, 0.012, 3.05), pebble('#ffffff', 0, 3.84, 0, 0.22, 0.22, 0.22, undefined, 8)]
   const cover: readonly Piece[] = [spun('#ffffff', [[2.2, 0], [2.12, 0.95], [1.83, 2.1], [1.32, 3.05], [0.7, 3.6], [0, 3.8]], 0, 0, 0, 40)]
-  const mostPlaces = Math.max(3, mostPeople)
   const held = (name: string, hex: string, pieces: readonly Piece[], seen: number) => {
     const made = glowing(name, pieces, mostPlaces, hex), paint = made.mesh.material as ReturnType<Geometry['paint']>
     made.mesh.visibility = seen

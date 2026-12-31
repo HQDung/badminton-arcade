@@ -272,7 +272,11 @@ export type Me = {
   news: number
 }
 /** How many can play one level together. */
-export const mostPeople = 4
+export const mostPeople = 8
+/** The most places a level has to hold: the three of its map and the one of moreWays.ts. From the fifth person on several share one. */
+export const mostPlaces = 4
+/** Where each of them stands at first: two rows inside the gate, metres from its middle. */
+const firstAt = [[0, -7], [1.2, -7], [-1.2, -7], [2.4, -7], [-2.4, -7], [0, -8.4], [1.2, -8.4], [-1.2, -8.4]] as const
 export type Guard = {
 
   // Seconds since a place last fell.
@@ -323,7 +327,7 @@ const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, 
 /** One more who plays along, with friends of their own, beside whoever is there. */
 export function join(g: Guard, mates: readonly Mate[]): Me | null {
   if (g.people.length >= mostPeople) return null
-  const me = newMe(mates), at = settleOver({ x: otherGate.x + [0, 1.2, -1.2, 2.4][g.people.length], z: -7 })
+  const [dx, z] = firstAt[g.people.length], me = newMe(mates), at = settleOver({ x: otherGate.x + dx, z })
   me.x = at.x
   me.z = at.z
   g.people.push(me)

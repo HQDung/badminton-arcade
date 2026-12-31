@@ -398,6 +398,9 @@ function breakNests(g: Guard, me: Me) {
   }
 }
 
+/** Whom a zombie is after counts guardians from 0 and places from here, far beyond as many guardians as light can ever pay for. */
+const placePrey = 1 << 20
+
 function biteLamp(g: Guard, area: number) {
   const place = g.areas[area]
   place.hurt = 0
@@ -598,7 +601,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
       // Up to its foot: the lamp itself is in nobody's way.
       if (d >= near || d > 0.5 && walled(foe.x, foe.z, lamp.x + (foe.x - lamp.x) / d * 0.5, lamp.z + (foe.z - lamp.z) / d * 0.5, 0.05)) continue
       near = d
-      prey = 100 + area
+      prey = placePrey + area
       x = lamp.x
       z = lamp.z
     }
@@ -645,7 +648,7 @@ function stepFoe(g: Guard, foe: Foe, dt: number) {
     if (was < biteLands && foe.bite >= biteLands) {
       if (foe.miss > 0) foe.miss--
       else if (prey === -1) biteMe(g, whom, foe)
-      else if (prey >= 100) biteLamp(g, prey - 100)
+      else if (prey >= placePrey) biteLamp(g, prey - placePrey)
       else {
         const post = g.posts[prey]
         if (post.safe <= 0) {

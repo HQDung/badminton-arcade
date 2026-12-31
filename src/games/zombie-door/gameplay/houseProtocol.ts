@@ -9,7 +9,7 @@ import { levels } from './levels.ts'
 export const throwsBeam = (look: string | null | undefined) => readAppearance(look ?? null).character === 'goku'
 export const houseRoomPath = '/ws/house'
 /** The ring under everybody's guardians, by seat: none of them is a colour that means something in the fight. */
-export const seatColors = ['#5cc8ff', '#ff8fd6', '#b79bff', '#f4f1ea'] as const
+export const seatColors = ['#5cc8ff', '#ff8fd6', '#b79bff', '#f4f1ea', '#ffa95c', '#6fe0a8', '#ff7a7a', '#7d8bff'] as const
 
 /** A friend somebody brings along. */
 export type Brought = { id: FighterId; hearts: 1 | 2 | 3 }

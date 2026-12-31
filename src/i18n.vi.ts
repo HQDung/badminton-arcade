@@ -1221,7 +1221,8 @@ export const vi: Copy = {
   },
 
   houseRoom: {
-    title: 'Cùng chặn zombie', hint: '2 đến 4 người, đừng để zombie qua cổng', ask: 'Đánh lại cùng bạn bè',
+    arriving: 'Đang vào trận…',
+    title: 'Cùng chặn zombie', hint: '2 đến 8 người, đừng để zombie qua cổng', ask: 'Đánh lại cùng bạn bè',
     create: 'Tạo phòng', join: 'Vào phòng', leave: 'Rời phòng', code: 'Mã phòng', copy: 'Chép', copied: 'Đã chép',
     you: 'Bạn', guest: (n: number) => `Người chơi ${n}`, free: 'Trống', call: 'Mời', coming: 'Đang vào',
     ready: 'Sẵn sàng', unready: 'Khoan đã', waiting: 'Đang chờ', away: 'Vắng mặt',

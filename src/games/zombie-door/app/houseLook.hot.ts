@@ -2,7 +2,7 @@
 // the first visit to it, and after the one that got through when the level is lost.
 // The fight waits meanwhile, but for the crowd at the end of the lesson, which is watched as it runs. Runs every frame, so nothing here may allocate.
 import { areas, otherGate } from '../../../otherSide'
-import { mostPeople, placeOpen, type Guard } from '../gameplay/guard'
+import { mostPlaces, placeOpen, type Guard } from '../gameplay/guard'
 import { castFilm, film, lostFor, meet, part } from './keyFilm.hot'
 
 export { lostFor }
@@ -15,12 +15,10 @@ export type Look = { on: 0 | 1 | 2 | 3 | 4; beat: 0 | 1 | 2 | 3; t: number; shar
 /** The tour is one shot, like a film: up from behind the walker, across the whole map, down past each place to
  *  hold, the farthest from the gate first and left to right in a row, round to the gate and home behind the walker. The eye never stops on the way. */
 const rise = 2.2, home = 2
-/** One place more than the three of every map for each further person (moreWays.ts). */
-const most = Math.max(3, mostPeople)
 /** How many of them this level holds: only those are flown past. */
-let places = most
+let places = mostPlaces
 /** What the flight goes through: twice the view over the map (it glides between them), each place, and twice the gate. */
-const mostStops = most + 4
+const mostStops = mostPlaces + 4
 let stops = mostStops
 /** The second each of them is reached, when no two places lie wide apart; `timeAt` is for the tour that is on. */
 const soonest = new Float64Array(mostStops)
@@ -42,7 +40,7 @@ let front = firstAt
 // The flight, laid out as a tour starts: six numbers for each stop, where the eye is and what it looks at.
 const track = new Float64Array(mostStops * 6), flown = new Float64Array(6)
 /** The places as they are flown past: row by row down the map towards the gate, each row from left to right. */
-const order = new Uint8Array(most)
+const order = new Uint8Array(mostPlaces)
 /** Places no farther apart than this, in metres towards the gate, are in one row. */
 const rowDeep = 3
 

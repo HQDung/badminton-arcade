@@ -1482,6 +1482,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
   /** A level the room has laid out: straight there, wherever one stands. Null brings one back to where one was. */
+  /** The other world and one of its maps, from wherever one stands. False when `late`, or when the lobby is gone. */
+  async function raiseLand(map: MapId, late = () => disposed || scene.isDisposed) {
+    askOver()
+    while (!over && !late()) {
+      await new Promise((resolve) => { window.setTimeout(resolve, 60) })
+      askOver()
+    }
+    return !late() && await over!.raise(map, async () => scene.isDisposed ? null : 40) && !late()
+  }
   async function layRoom(laid: HouseLaid | null, seat: string, link: HouseLink | null) {
     const nth = ++laying
     if (!laid) {
@@ -1502,12 +1511,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return
     }
     const { map } = levels[laid.level - 1], late = () => nth !== laying || disposed || scene.isDisposed
-    askOver()
-    while (!over && !late()) {
-      await new Promise((resolve) => { window.setTimeout(resolve, 60) })
-      askOver()
-    }
-    if (late() || !await over!.raise(map, async () => scene.isDisposed ? null : 40) || late()) return
+    if (!await raiseLand(map, late)) return
     const again = house.together() && overThere
     if (!house.together() && !overThere) cameFrom = { x: player.position.x, z: player.position.z }
     stopWalking()
@@ -1748,6 +1752,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     overThere = there
     sightClub()
     if (there) {
+      // Whoever sat in a car of the safari is seen again; it waits where it stood.
+      haunted.setEnabled(true)
+      haunted.position.y = haunted.rotation.x = 0
+      playerShadow.setEnabled(true)
       if (!house.together() && !house.resume(houseLevel, houseMates(houseLevel))) layLevel(houseLevel, true)
       house.enter(player.position)
     } else {
@@ -2718,6 +2726,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
     },
     layRoom,
+    /** Raised ahead, while one waits in a room for the others. */
+    prepareRoom(level: number) { void raiseLand(mapOf(level)) },
     hearRoom: house.hear,
     nextInRoom: house.onward,
     houseSpots: () => house.spots(),

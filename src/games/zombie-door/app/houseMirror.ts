@@ -1,5 +1,5 @@
 // What the room says, written into the fight this phone draws; houseMirror.hot.ts moves it on in between.
-import { mostFoes, news, type Guard } from '../gameplay/guard'
+import { mostFoes, mostPeople, news, type Guard } from '../gameplay/guard'
 import type { HouseCommand, HouseState } from '../gameplay/houseProtocol'
 import { readState, type Moves } from '../gameplay/houseState'
 import { towards, type Mirror, type Track } from './houseMirror.hot'
@@ -13,7 +13,7 @@ const track = (most: number): Track => ({ x0: new Float64Array(most), z0: new Fl
 /** A little more than the room takes from one word to the next, so that nothing stands still in between. */
 const fightLong = 0.12, calmLong = 0.22
 export const makeMirror = (): Mirror => ({
-  foes: track(mostFoes), posts: track(mostThings), people: track(8), shots: track(mostThings), drops: track(mostThings), hit: new Uint8Array(mostFoes), t: 0, long: calmLong,
+  foes: track(mostFoes), posts: track(mostThings), people: track(mostPeople), shots: track(mostThings), drops: track(mostThings), hit: new Uint8Array(mostFoes), t: 0, long: calmLong,
 })
 
 /** Metres a second a bite shoves, as in guard.hot.ts; the word of it comes a little late, when it has worn off in part. */

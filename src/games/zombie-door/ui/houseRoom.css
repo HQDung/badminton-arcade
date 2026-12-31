@@ -3,10 +3,13 @@
 .arcade .sheet .house-code b { font: 800 34px/1 var(--w-font); letter-spacing: .12em; }
 .arcade .sheet .house-code span { display: inline-flex; align-items: center; gap: 6px; color: var(--m-gold); font: 700 16px/1 var(--w-font); }
 .arcade .sheet .house-code svg { width: 18px; height: 18px; }
-.arcade .sheet .house-stage { position: relative; margin: 8px -12px 20px; }
+.arcade .sheet .house-stage { position: relative; margin: -40px -12px 20px; }
 .arcade .sheet .house-stage canvas { position: absolute; top: 0; left: -2.7%; width: 105.4%; height: 208px; pointer-events: none; outline: none; }
-.arcade .sheet .house-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 176px 0 0; list-style: none; }
-.arcade .sheet .house-seats li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 0 1px; color: #fff; font: 700 14px/1.2 var(--w-font); text-align: center; }
+.arcade .sheet .house-stage[data-rows="2"] canvas { height: 416px; }
+.arcade .sheet .house-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.arcade .sheet .house-seats li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; box-sizing: border-box; min-width: 0; height: 256px; padding: 176px 1px 0; color: #fff; font: 700 14px/1.2 var(--w-font); text-align: center; }
+/* The second row stands with its heads right under the names of the first, so that both fit above the buttons. */
+.arcade .sheet .house-seats li:nth-child(n + 5) { margin-top: -48px; }
 .arcade .sheet .house-seats i { width: min(78px, 88%); height: 26px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--seat, transparent) 28%, transparent) 84%, var(--seat, rgba(255, 255, 255, .28)) 87%); }
 .arcade .sheet .house-seats [data-me] span { color: var(--m-gold); }
 .arcade .sheet .house-seats [data-away] { opacity: .5; }

@@ -3,6 +3,8 @@ import { canStand, createGuard, dropLight, downFor, fullPower, goodSpot, join, l
 import { stepGuard } from './guard.hot'
 import { setLantern, takeLantern } from './jungle'
 import { levels } from './levels'
+import { seatColors } from './houseProtocol'
+import { CLUB_MAX_PLAYERS } from '../../../multiplayer/clubProtocol'
 import type { FighterId } from '../../../friends'
 
 const own = (id: FighterId, hearts: 1 | 2 | 3 = 1): Mate[] => [{ id, hearts, lent: false }]
@@ -24,11 +26,13 @@ function zombie(g: Guard, x: number, z: number, hp = 50) {
 const run = (g: Guard, seconds: number) => { for (let i = 0; i < seconds * 20; i++) stepGuard(g, 0.05) }
 const open = { x: 400, z: -45 }
 
-it('holds up to four people, each clear of the others', () => {
-  const { g, people } = room(own('duaHau'), own('ot'), own('chuoi'), own('duaHau'))
+it('holds as many people as a city online, each clear of the others', () => {
+  expect(mostPeople).toBe(CLUB_MAX_PLAYERS)
+  const { g, people } = room(...Array.from({ length: mostPeople }, () => own('duaHau')))
   expect(people).toHaveLength(mostPeople)
   expect(join(g, own('ot'))).toBeNull()
-  expect(new Set(people.map(({ x, z }) => `${x} ${z}`)).size).toBe(4)
+  for (const a of people) for (const b of people) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1)
+  expect(new Set(seatColors).size).toBe(mostPeople)
 })
 
 it('a zombie goes for the nearer one and never for whoever is away', () => {
@@ -130,4 +134,20 @@ it('either one’s guardian lets the round begin', () => {
   stand(g, b, 'duaHau', at.x, at.z)
   expect(needsFriend(g)).toBe(false)
   expect(ring(g)).toBe(true)
+})
+
+it('a zombie bites the hundredth guardian and those after it, never a place in their stead', () => {
+  const { g, people: [a, b] } = room(own('duaHau'), own('duaHau'))
+  stand(g, a, 'duaHau', open.x, open.z)
+  const first = g.posts.findIndex(({ on }) => on)
+  while (g.posts.length <= 103) g.posts.push({ ...g.posts[first], on: false })
+  Object.assign(g.posts[103], { on: true })
+  g.posts[first].on = false
+  fight(g)
+  for (const me of [a, b]) Object.assign(me, { x: open.x + 30, z: -5 })
+  const held = g.areas.map((place) => place.hold)
+  Object.assign(zombie(g, open.x + 0.5, open.z, 5000), { slow: 0 })
+  run(g, 3)
+  expect(g.posts[103].hits).toBeGreaterThan(0)
+  expect(g.areas.map((place) => place.hold)).toEqual(held)
 })
