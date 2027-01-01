@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CityUi } from './cityUi'
-import { newQuest } from './cityGame'
 import { copyFor } from './i18n'
 import { cityStops, type CityStop } from './walkmap'
 
@@ -12,8 +11,8 @@ describe('CityUi render', () => {
     it(`renders every stop without throwing (${locale})`, () => {
       for (const stop of [null, ...(Object.keys(cityStops) as CityStop[])]) {
         const html = renderToString(
-          <CityUi stop={stop} wallet={{ xu: 20 }} owned={{}} quest={newQuest('2026-12-17')}
-            onBuy={() => {}} onPho={() => {}} onAdvance={() => {}} onWish={() => {}}
+          <CityUi stop={stop} wallet={{ xu: 20 }} owned={{}}
+            onBuy={() => {}} onPho={() => {}} onWish={() => {}}
             text={copyFor[locale]} />,
         )
         expect(typeof html, String(stop)).toBe('string')

@@ -242,7 +242,7 @@
 .arcade[data-lobby="true"] .gta-radar-city[data-expanded="true"] { width: 190px; height: 124px; border-radius: 26px; }
 .arcade .gta-radar-city[data-expanded="true"] .gta-radar-map,
 .arcade[data-lobby="true"] .gta-radar-city[data-expanded="true"] .gta-radar-map { height: 100%; border-radius: 22px; }
-.arcade :is(.gta-radar-zoom, .gta-radar-tag, .gta-radar-bars) { display: none; }
+.arcade :is(.gta-radar-zoom, .gta-radar-tag) { display: none; }
 
 .arcade .room-chip-wrap,
 .arcade[data-lobby="true"] .room-chip-wrap {
@@ -370,23 +370,6 @@
 .arcade .action-pill.gta-prompt:active .gta-keycap { transform: scale(0.9); }
 .arcade .act-icon { width: 70%; height: 70%; display: block; }
 .arcade .action-pill.gta-prompt[data-pill="trip"] .act-icon { width: 54%; height: 54%; }
-/* How far the errand is. */
-.arcade .action-pill.gta-prompt[data-pill="quest"] .city-action-place {
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip-path: none;
-  color: #fff;
-  font: 800 19px/1 var(--w-font);
-  letter-spacing: 0;
-  text-align: center;
-  text-transform: none;
-  text-shadow: var(--w-ink-shadow);
-}
 .arcade :is(.gta-keycap, .safari-acts button, .haunt-touch) kbd {
   position: absolute;
   left: auto;
@@ -856,8 +839,7 @@
 /* Big news, across the middle. */
 .arcade .gta-stinger-band,
 .arcade .gta-stinger-band[data-kind] { border: 0; background: linear-gradient(90deg, #262f5e00, #262f5ee6 22%, #262f5ee6 78%, #262f5e00); }
-.arcade .gta-stinger-title,
-.arcade .gta-stinger-band[data-kind="stamp"] .gta-stinger-title { color: #fff; letter-spacing: 0; text-transform: none; text-shadow: var(--w-ink-shadow); }
+.arcade .gta-stinger-title { color: #fff; letter-spacing: 0; text-transform: none; text-shadow: var(--w-ink-shadow); }
 .arcade .gta-stinger-band[data-kind="matchOut"] .gta-stinger-title { color: #ffb3a6; }
 .arcade .gta-stinger-sub { font: 600 17px/1.25 var(--w-font); letter-spacing: 0; text-transform: none; color: #dfe5ff; }
 .arcade .gta-stinger-reward { border: 0; background: none; color: var(--w-gold); font: 800 26px/1 var(--w-font); letter-spacing: 0; }
@@ -1019,7 +1001,7 @@
 
 /* Rows: a drawing, its name, and a switch or a value. */
 .arcade .sheet :is(.setting-list, .sheet-rows, .city-product-list, .city-map-rows, .key-bindings) { display: grid; gap: 0; margin: -8px 0 0; padding: 0; background: none; }
-.arcade .sheet :is(.setting-list button, .sheet-row, .city-product, .city-map-row, .city-stamps-entry, .city-stamps-link, .key-bindings .binding, .arcade-list button) {
+.arcade .sheet :is(.setting-list button, .sheet-row, .city-product, .city-map-row, .city-book-entry, .key-bindings .binding, .arcade-list button) {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -1038,13 +1020,13 @@
   text-align: left;
   text-transform: none;
 }
-.arcade .sheet :is(.setting-list button, .sheet-row, .city-stamps-link) > span,
-.arcade .sheet .city-stamps-entry > .city-stamps-label { flex: 1; min-width: 0; }
+.arcade .sheet :is(.setting-list button, .sheet-row) > span,
+.arcade .sheet .city-book-entry > .city-book-label { flex: 1; min-width: 0; }
 .arcade .sheet :is(.setting-list button, .sheet-row) > b { display: flex; align-items: center; gap: 6px; color: var(--m-ink-2); font: 600 17px/1 var(--w-font); }
 .arcade .sheet .sheet-row > b .ui-icon { width: 22px; height: 22px; }
 .arcade .sheet .sheet-row > b[data-done="true"] { color: var(--w-mint); }
 .arcade .sheet button[aria-expanded="true"] > .menu-icon:last-child { rotate: 180deg; }
-.arcade .sheet :is(.setting-list button, button.sheet-row, .city-product, .city-map-row, .city-stamps-entry, .key-bindings .binding, .arcade-list button):not(:disabled):active { background: var(--m-fill); }
+.arcade .sheet :is(.setting-list button, button.sheet-row, .city-product, .city-map-row, .city-book-entry, .key-bindings .binding, .arcade-list button):not(:disabled):active { background: var(--m-fill); }
 .arcade .switch { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; background: rgba(255, 255, 255, 0.28); transition: background-color 160ms ease; }
 .arcade .switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 160ms var(--w-ease); }
 .arcade .switch[data-on="true"] { background: #ff7a55; }
@@ -1112,7 +1094,7 @@
 .arcade .sheet :is(.mode-tile, .city-map-pin):not(:disabled):active { background: var(--m-fill); }
 
 /* The map. */
-/* As wide as leaves room under the map for today's quest: the map is 1.28 times as wide as it is tall. */
+/* As wide as leaves room under the map for its go row: the map is 1.28 times as wide as it is tall. */
 .arcade .sheet.city-atlas-open .sheet-frame { width: min(100%, 960px, max(480px, 128dvh - 326px)); }
 .arcade .sheet.city-atlas-open .sheet-scroll { padding-inline: clamp(8px, 2vw, 24px); }
 .arcade .sheet .city-map { gap: 24px; }
@@ -1142,19 +1124,11 @@
 .arcade .sheet .city-map-row { min-height: 56px; font-size: 18px; }
 .arcade .sheet .city-map-row[data-current="true"] { box-shadow: none; color: var(--m-gold); }
 .arcade .sheet .city-map-sub { color: var(--m-ink-2); font: 600 16px/1 var(--w-font); }
-.arcade .sheet .city-day-card { display: flex; align-items: center; gap: 16px; padding: 0; border: 0; background: none; }
-.arcade .sheet .city-day-card .act-icon { flex: none; width: 48px; height: 48px; }
-.arcade .city-day-words { flex: 1; display: grid; gap: 10px; }
-.arcade .city-day-words strong { font: 600 20px/1.15 var(--w-font); }
-.arcade .sheet .city-day-dots { gap: 8px; }
-.arcade .sheet .city-day-dots span { flex: none; width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); }
-.arcade .sheet .city-day-dots span[data-state="done"] { background: var(--m-gold); }
-.arcade .sheet .city-day-dots span[data-state="active"] { background: #fff; }
-.arcade .sheet :is(.city-stamps-icon, .city-stamps-link > .ui-icon) { width: 48px; height: 48px; padding: 6px; border-radius: 0; background: none; color: var(--m-gold); }
-.arcade .sheet .city-stamps-icon { flex: none; }
-.arcade .sheet .city-stamps-icon .ui-icon { width: 36px; height: 36px; }
-.arcade .sheet .city-stamps-label strong { font: 600 20px/1.15 var(--w-font); }
-.arcade .sheet :is(.city-stamps-tally, .city-stamps-link b) { color: #fff; font: 700 18px/1 var(--w-font); }
+.arcade .sheet .city-book-icon { width: 48px; height: 48px; padding: 6px; border-radius: 0; background: none; color: var(--m-gold); }
+.arcade .sheet .city-book-icon { flex: none; }
+.arcade .sheet .city-book-icon .ui-icon { width: 36px; height: 36px; }
+.arcade .sheet .city-book-label strong { font: 600 20px/1.15 var(--w-font); }
+.arcade .sheet .city-book-tally { color: #fff; font: 700 18px/1 var(--w-font); }
 
 /* Play: the games on the map in three columns; the court page lies as rows. */
  .arcade .sheet .menu-play { display: grid; gap: 8px; }
@@ -1290,7 +1264,7 @@
 .arcade .sheet .room-field { gap: 8px; font: 600 15px/1 var(--w-font); }
 .arcade .sheet .room-badge { min-height: 0; padding: 0; border: 0; background: none; color: #fff; font: 800 20px/1 var(--w-font); }
 .arcade .sheet .room-badge-dot { width: 10px; height: 10px; background: var(--w-mint); box-shadow: none; }
-.arcade .sheet :is(.room-alert, .game-menu-note, .game-menu-notice, .unlock-hint, .hub-notice, .stamps-reward, .city-quest-done, .bruno-unlock, .pvp-status) { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--m-gold); font: 600 16px/1.35 var(--w-font); letter-spacing: 0; text-transform: none; }
+.arcade .sheet :is(.room-alert, .game-menu-note, .game-menu-notice, .unlock-hint, .hub-notice, .bruno-unlock, .pvp-status) { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--m-gold); font: 600 16px/1.35 var(--w-font); letter-spacing: 0; text-transform: none; }
 .arcade .sheet :is(.pvp-status, .unlock-hint) { color: #fff; text-align: center; }
 
 /* The race. */
@@ -1394,28 +1368,6 @@
 .arcade .sheet .city-bowl { flex: 1; align-content: center; gap: 24px; padding: 0; }
 .arcade .sheet .city-bowl-art .ui-icon { width: 176px; height: 176px; }
 .arcade .sheet .city-bowl strong { font: 800 28px/1.1 var(--w-font); }
-.arcade .sheet .city-quest-list { gap: 0; margin: 0; padding: 0; list-style: none; font: 600 19px/1.2 var(--w-font); }
-.arcade .sheet .city-quest-list li { gap: 16px; min-height: 56px; }
-.arcade .sheet .city-quest-list li[data-state] { color: #fff; }
-.arcade .sheet .city-quest-list li[data-state="todo"] { opacity: 0.68; }
-.arcade .sheet .city-quest-mark,
-.arcade .sheet .city-quest-list li[data-state] .city-quest-mark { width: 28px; height: 28px; border: 0; background: none; color: inherit; }
-.arcade .sheet .city-quest-list li[data-state="done"] .city-quest-mark { color: var(--w-mint); }
-.arcade .sheet .city-quest-list li[data-state="active"] .city-quest-mark { color: var(--m-gold); }
-.arcade .sheet .city-quest-mark .ui-icon { width: 24px; height: 24px; }
-.arcade .sheet .city-board-actions { gap: 8px; }
-
-/* Stamps: the places themselves, faint until visited. */
-.arcade .sheet .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 16px; margin-top: 8px; }
-.arcade .sheet .stamp-slot,
-.arcade .sheet .stamp-slot[data-got] { min-height: 0; gap: 8px; padding: 0; border: 0; background: none; color: #fff; }
-.arcade .sheet .stamp-mark,
-.arcade .sheet .stamp-slot[data-got] .stamp-mark { width: 88px; height: 88px; border: 0; background: none; box-shadow: none; transform: none; }
-.arcade .sheet .stamp-mark img { width: 88px; height: 88px; object-fit: contain; }
-.arcade .sheet .stamp-slot:not([data-got]) img { filter: brightness(0) invert(1); opacity: 0.3; }
-.arcade .sheet .stamp-name { font: 700 17px/1.1 var(--w-font); }
-.arcade .sheet .stamps-reward { margin-top: 8px; text-align: center; }
-
 /* Purse, welcome, nursing home, music. */
 .arcade .sheet .wallet-balance { display: grid; justify-items: center; align-content: center; gap: 16px; margin: auto 0 0; }
 .arcade .sheet .wallet-balance .ui-icon { width: 128px; height: 128px; }
@@ -1590,7 +1542,7 @@
   .arcade :is(.gta-sq-btn, .room-chip, .music-hud button, .wallet-pill.gta-cash):hover { transform: scale(1.08); }
   .arcade .action-pill.gta-prompt:hover .gta-keycap { transform: scale(1.05); }
   .arcade .sheet :is(.primary, .safari-enter):not(:disabled):hover { background: #ff6b4f; }
-  .arcade .sheet :is(.mode-secondary, .mode-back, .city-talk, .sheet-x, .sheet-back, .setting-list button, button.sheet-row, .city-product, .city-map-row, .city-map-pin, .city-stamps-entry, .arcade-list button, .binding):not(:disabled):hover { background: rgba(255, 255, 255, 0.1); }
+  .arcade .sheet :is(.mode-secondary, .mode-back, .city-talk, .sheet-x, .sheet-back, .setting-list button, button.sheet-row, .city-product, .city-map-row, .city-map-pin, .city-book-entry, .arcade-list button, .binding):not(:disabled):hover { background: rgba(255, 255, 255, 0.1); }
   .arcade .sheet-foot .menu-tabs button:hover { opacity: 1; }
   .character-studio.character-studio button:not([aria-pressed="true"]):not(.studio-save):hover { background: rgba(255, 255, 255, 0.12); }
 }

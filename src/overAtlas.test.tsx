@@ -2,7 +2,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { newQuest } from './cityGame'
 import { onSheet } from './cityPlaces'
 import { gateArrival } from './gateLayout'
 import { copyFor, loadCopy } from './i18n'
@@ -47,7 +46,6 @@ it('shows every place and where one is, names only the one picked, and walks the
   for (const place of host.querySelectorAll('.city-atlas-place')) expect(place.getAttribute('aria-label')).toBeTruthy()
   // Quiet: nothing calls, one is shown the nearest place, the gate one stands by.
   expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Cổng')
-  expect(host.querySelector('.city-atlas-quest')).toBeNull()
   await click('[data-place="hall"]')
   expect(host.querySelectorAll('.city-atlas-name')).toHaveLength(1)
   expect(host.querySelector('.city-atlas-info strong')!.textContent).toBe('Làn giữa')
@@ -63,7 +61,6 @@ it('shows who stands guard, who is coming and which places were taken', async ()
   expect(host.querySelector('[data-place="left"]')!.getAttribute('aria-label')).toBe('Làn trái, đã bị chiếm')
   // It opens on the place to win back, and no star calls elsewhere.
   expect(host.querySelector('.city-atlas-name')!.textContent).toBe('Làn trái')
-  expect(host.querySelector('.city-atlas-quest')).toBeNull()
 })
 
 it('lets a zombie be picked, to run after it', async () => {
@@ -79,12 +76,11 @@ it('lets a zombie be picked, to run after it', async () => {
 })
 
 it('is the page of the menu over there, with the city map one tap away', async () => {
-  const city = { player: () => me, quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn() }
+  const city = { player: () => me, onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn() }
   const over = { light: 450, spots: () => quiet, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
   const menu = (there?: typeof over) => act(async () => root.render(<MenuSheet open tabs xu={20} tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, over: there }} />))
   await menu(over)
   expect(host.querySelector('[data-place="hall"]')).not.toBeNull()
-  expect(host.querySelector('.city-day-card')).toBeNull()
   // The light, not the Xu: nothing over there is bought with Xu.
   expect(document.body.querySelector('.sheet-coins')!.textContent).toBe('450')
   await click('[data-pin="levels"]')
@@ -106,6 +102,6 @@ it('is the page of the menu over there, with the city map one tap away', async (
 
 it('has the levels only while it is quiet, as the table in the house does', async () => {
   const over = { light: 0, spots: () => fight, onGo, onLevels: vi.fn(), onFriends: vi.fn() }
-  await act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ player: () => ({ x: otherX, z: -30 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn(), over }} />))
+  await act(async () => root.render(<MenuSheet open tabs tab="city" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ player: () => ({ x: otherX, z: -30 }), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), over }} />))
   expect(host.querySelector<HTMLButtonElement>('[data-pin="levels"]')!.disabled).toBe(true)
 })

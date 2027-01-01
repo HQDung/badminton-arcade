@@ -12,7 +12,6 @@ export type ShellOverlay =
   | 'wheel'
   | 'arcade'
   | 'wallet'
-  | 'stamps'
   | 'club'
   | 'pvp'
   | 'court'
@@ -39,7 +38,6 @@ export type ShellState = {
   wheel?: boolean
   arcade?: boolean
   wallet?: boolean
-  stamps?: boolean
   club?: boolean
   nursing?: boolean
   friends?: boolean
@@ -66,7 +64,7 @@ export type ShellChrome = {
   joystick: boolean
   wallet: boolean
   menuButton: boolean
-  // The one context pill at the bottom (stop action, enter court, quest or
+  // The one context pill at the bottom (stop action, enter court or
   // Quick Play); CityUi or App renders it, never both.
   pill: boolean
   roomChip: boolean
@@ -88,7 +86,6 @@ const priority: readonly ShellOverlay[] = [
   'wheel',
   'arcade',
   'wallet',
-  'stamps',
   'club',
   'pvp',
   'court',
@@ -113,7 +110,6 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   if (state.walking && state.wheel) open.push('wheel')
   if (state.arcade) open.push('arcade')
   if (state.walking && state.wallet) open.push('wallet')
-  if (state.walking && state.stamps) open.push('stamps')
   if (state.walking && state.club) open.push('club')
   if (state.pvp) open.push('pvp')
   else if (state.courtMenu) open.push('court')

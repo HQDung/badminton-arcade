@@ -86,7 +86,7 @@ describe('Casilô city parcel', () => {
     expect(place.at).toEqual(casiloCentre)
     expect(placeItem('casilo')).toContain('casilo')
     expect(placeInk.casilo).toMatch(/^#/)
-    const rows = cityMapRows(casiloStop, { step: 0, done: false, day: '2026-12-16' }).flatMap((group) => group.rows)
+    const rows = cityMapRows(casiloStop).flatMap((group) => group.rows)
     expect(rows.some((row) => row.stop === 'casilo')).toBe(true)
     // The building footprint is drawn for the city atlas and the corner radar.
     const footprint = cityGround.filter(({ kind, shape }) => kind === 'building' && covers(shape, casiloCentre))

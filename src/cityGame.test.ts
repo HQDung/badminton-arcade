@@ -1,39 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { copyFor } from './i18n'
-import { cityStops } from './walkmap'
 import {
-  advanceQuest,
   canAfford,
   createWallet,
-  currentQuestStep,
   earn,
-  newQuest,
-  questProgress,
-  questRewardXu,
-  questSteps,
-  resetQuestIfNewDay,
-  restoreQuest,
-  serializeQuest,
   spend,
   buyItem,
   groceryItems,
   startsWithXu,
   npcLine,
-  questChipText,
   randomWish,
   walletDelta,
-  claimStampReward,
-  collectStamp,
-  hasStamp,
-  newStampBook,
   onboardedStorageKey,
-  parseStampBook,
   readOnboardStep,
-  serializeStampBook,
-  stampIds,
-  stampRewardXu,
-  stampsComplete,
-  stampsStorageKey,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -65,55 +44,6 @@ describe('Xu wallet', () => {
   })
 })
 
-describe('quest chain', () => {
-  it('advances only in order', () => {
-    let quest = newQuest('2026-12-10')
-    expect(currentQuestStep(quest)).toBe('bread')
-    quest = advanceQuest(quest, 'race')
-    expect(quest.step).toBe(0)
-    quest = advanceQuest(quest, 'bread')
-    expect(quest.step).toBe(1)
-    expect(currentQuestStep(quest)).toBe('deliver')
-  })
-
-  it('completes after the last step and pays out', () => {
-    let quest = newQuest('2026-12-10')
-    for (const step of questSteps) quest = advanceQuest(quest, step.id)
-    expect(quest.done).toBe(true)
-    expect(currentQuestStep(quest)).toBeUndefined()
-    expect(questProgress(quest)).toBe('✓'.repeat(questSteps.length))
-    expect(questRewardXu).toBe(50)
-  })
-
-  it('only sends the player to places that exist on the current map', () => {
-    for (const step of questSteps) expect(cityStops).toHaveProperty(step.place)
-    expect(new Set(questSteps.map((step) => step.place)).size).toBe(questSteps.length)
-    expect(new Set(questSteps.map((step) => step.id)).size).toBe(questSteps.length)
-  })
-
-  it('carries a save from the longer first chain over without skipping or sticking', () => {
-    const day = '2026-12-10'
-    const old = ['bread', 'deliver', 'kite', 'harvest', 'stage', 'market', 'sport', 'race']
-    old.forEach((id, step) => {
-      const restored = restoreQuest(JSON.stringify({ step, done: false, day }), day)
-      const next = old.slice(step).find((later) => questSteps.some((kept) => kept.id === later))
-      expect(currentQuestStep(restored), id).toBe(next)
-    })
-    expect(restoreQuest(JSON.stringify({ step: 8, done: true, day }), day)).toEqual({ step: questSteps.length, done: true, day })
-    for (let step = 0; step <= questSteps.length; step++) {
-      const state = { step, done: step === questSteps.length, day }
-      expect(restoreQuest(serializeQuest(state), day)).toEqual(state)
-    }
-    expect(restoreQuest(JSON.stringify({ step: 7, done: false, day: '2026-12-09' }), day)).toEqual(newQuest(day))
-  })
-
-  it('resets on a new day', () => {
-    const quest = { step: 3, done: false, day: '2026-12-09' }
-    expect(resetQuestIfNewDay(quest, '2026-12-09')).toBe(quest)
-    expect(resetQuestIfNewDay(quest, '2026-12-10').step).toBe(0)
-  })
-})
-
 describe('people and flavour', () => {
   it('rotates two lines per NPC', () => {
     const npc = copyFor.en.city.npc['anh-ti']
@@ -130,21 +60,14 @@ describe('people and flavour', () => {
     }
   })
 
-  it('shows the current quest step as a chip', () => {
-    expect(questChipText(newQuest('2026-12-10'))).toBe(copyFor.en.city.quests.bread)
-    expect(questChipText(newQuest('2026-12-10'), copyFor.vi)).toContain('tạp hoá')
-    const done = { step: questSteps.length, done: true, day: '2026-12-10' }
-    expect(questChipText(done)).toBe(copyFor.en.city.questDone)
-    expect(questChipText(done, copyFor.vi)).toContain('Đã xong')
-  })
 })
 
 describe('Xu wallet ledger', () => {
   it('adds every earn queued in one tick and never pays past zero', () => {
     let wallet = { xu: 10 }
-    // A race coin and a quest reward can land in the same tick.
+    // A race coin and a race prize can land in the same tick.
     wallet = earn(wallet, 1)
-    wallet = earn(wallet, questRewardXu)
+    wallet = earn(wallet, 50)
     expect(wallet.xu).toBe(61)
 
     const paid = spend(wallet, 60)
@@ -172,51 +95,9 @@ describe('Xu wallet ledger', () => {
   })
 })
 
-describe('Sổ Bình Minh stamp book', () => {
-  it('has seven fixed stamps and stable storage keys', () => {
-    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'kite', 'fish', 'wish'])
-    expect(new Set(stampIds).size).toBe(7)
-    expect(stampsStorageKey).toBe('badminton-arcade.stamps')
-    expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
-    expect(readOnboardStep(null)).toBe('welcome')
-    expect(readOnboardStep('0')).toBe('welcome')
-    expect(readOnboardStep('1')).toBe('done')
-  })
-
-  it('collects each stamp once, in fixed order, and accepts repeats as no-ops', () => {
-    let book = newStampBook()
-    book = collectStamp(book, 'wish').book
-    const again = collectStamp(book, 'wish')
-    expect(again.added).toBe(false)
-    expect(again.book).toBe(book)
-    book = collectStamp(book, 'shop').book
-    expect(book.collected).toEqual(['shop', 'wish'])
-    expect(hasStamp(book, 'shop')).toBe(true)
-    expect(hasStamp(book, 'eat')).toBe(false)
-    expect(stampsComplete(book)).toBe(false)
-  })
-
-  it('pays the 50 Xu full-book reward exactly once', () => {
-    let book = newStampBook()
-    for (const id of stampIds) book = collectStamp(book, id).book
-    expect(stampsComplete(book)).toBe(true)
-    expect(stampRewardXu).toBe(50)
-    const first = claimStampReward(book)
-    expect(first.xu).toBe(50)
-    expect(first.book.rewarded).toBe(true)
-    const second = claimStampReward(first.book)
-    expect(second.xu).toBe(0)
-    expect(second.book).toBe(first.book)
-    // An incomplete book is never rewarded.
-    expect(claimStampReward(newStampBook())).toEqual({ book: newStampBook(), xu: 0 })
-  })
-
-  it('parses stored data defensively and serializes only known stamps', () => {
-    expect(parseStampBook(null)).toEqual(newStampBook())
-    expect(parseStampBook('not json')).toEqual(newStampBook())
-    expect(parseStampBook('{"collected":["wish","bogus","wish","shop"],"rewarded":true}')).toEqual({ collected: ['shop', 'wish'], rewarded: true })
-    expect(parseStampBook('{"rewarded":"yes"}')).toEqual(newStampBook())
-    const round = parseStampBook(serializeStampBook({ collected: ['wish', 'fish'], rewarded: false }))
-    expect(round).toEqual({ collected: ['fish', 'wish'], rewarded: false })
-  })
+it('shows the first-run welcome until the stored flag is exactly 1', () => {
+  expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
+  expect(readOnboardStep(null)).toBe('welcome')
+  expect(readOnboardStep('0')).toBe('welcome')
+  expect(readOnboardStep('1')).toBe('done')
 })

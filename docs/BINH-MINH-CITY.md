@@ -69,6 +69,8 @@ opens the dialogue card. NPCs never block paths (their solids stay out of `cityS
 
 ## 5. Gameplay: one gentle loop + stamps
 
+> The daily quest and the stamp book were removed on 2027-01-01 (owner). The notice board keeps the wish.
+
 **Currency — Xu Bình Minh** (persisted `localStorage`, key `badminton-arcade.xu`):
 earn from race prize, quests, fishing, wish fountain refunds nothing (costs 1).
 Spend in grocery/cafe/phở. Prices tiny (5–15 Xu); start balance 20. No loss states,

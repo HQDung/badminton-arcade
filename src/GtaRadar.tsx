@@ -1,7 +1,5 @@
 import { lead } from './otherMaps'
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
-import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
-import { questTargetStop } from './cityMap'
 import { placeInk } from './cityPlaceArt'
 import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
@@ -136,8 +134,6 @@ const nothing = () => null
 
 export function GtaCityRadar({
   getPose,
-  quest,
-  stamps,
   gpsTarget = null,
   getTripWaypoints,
   expanded = false,
@@ -150,8 +146,6 @@ export function GtaCityRadar({
   text,
 }: {
   getPose: () => RadarPose
-  quest: QuestState
-  stamps: StampBook
   gpsTarget?: Point | null
   getTripWaypoints?: () => readonly Point[]
   expanded?: boolean
@@ -206,9 +200,8 @@ export function GtaCityRadar({
   const cy = h / 2
   const scale = expanded ? EXPANDED_SCALE : COMPACT_SCALE
   const over = onOtherSide(pose.x)
-  const targetStop = over ? null : questTargetStop(quest)
   // Over there nothing calls one anywhere.
-  const routeGoal = over ? null : gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
+  const routeGoal = over ? null : gpsTarget
   const isTripRoute = !over && gpsTarget !== null
 
   const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
@@ -229,8 +222,6 @@ export function GtaCityRadar({
     ? gpsPath.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')
     : ''
 
-  const questRatio = quest.done ? 1 : Math.min(1, quest.step / Math.max(1, questSteps.length))
-  const stampRatio = Math.min(1, stamps.collected.length / Math.max(1, stampIds.length))
   const worldDeg = radarWorldRotationDeg(pose.cameraYaw)
   const chevronDeg = radarPlayerChevronDeg(pose.yaw, pose.cameraYaw)
   const north = radarNorthMarker(pose.cameraYaw, w, h, 8)
@@ -397,14 +388,6 @@ export function GtaCityRadar({
             <span aria-hidden="true">{expanded ? '−' : '+'}</span>
           </button>
         )}
-      </div>
-      <div className="gta-radar-bars" aria-hidden="true">
-        <span className="gta-bar-track">
-          <span className="gta-bar-fill gta-bar-green" style={{ width: `${Math.round(questRatio * 100)}%` }} />
-        </span>
-        <span className="gta-bar-track">
-          <span className="gta-bar-fill gta-bar-gold" style={{ width: `${Math.round(stampRatio * 100)}%` }} />
-        </span>
       </div>
     </div>
   )

@@ -6,7 +6,6 @@ import { MenuSheet, type MenuSheetProps, type MenuTab } from './MenuSheet'
 import { BadmintonResultSheet } from './games/badminton/ui/BadmintonResult'
 import { BadmintonPlayOverlay } from './games/badminton/ui/BadmintonHud'
 import { copyFor } from './i18n'
-import { newQuest } from './cityGame'
 import { placeKind, places } from './cityPlaces'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -26,8 +25,8 @@ afterEach(async () => {
 })
 
 const city: NonNullable<MenuSheetProps['city']> = {
-  player: () => ({ x: 0, z: 0 }), quest: newQuest('2026-12-27'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(),
-  onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn(),
+  player: () => ({ x: 0, z: 0 }), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(),
+  onBoard: vi.fn(), onCasilo: vi.fn(),
   friends: { have: 3, onOpen: vi.fn() },
 }
 const settings = {
@@ -49,20 +48,18 @@ it('has four tabs: map, play, book and me', async () => {
   expect([...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual(['Bản đồ', 'Chơi', 'Sổ', 'Tôi'])
 })
 
-it('keeps only the map and today on the map tab', async () => {
+it('keeps only the map on the map tab', async () => {
   await show('city')
-  expect(host.querySelector('.city-day-card')).not.toBeNull()
+  expect(host.querySelector('.city-map')!.children).toHaveLength(1)
   expect(host.querySelector('.city-map-pins')).toBeNull()
-  expect(host.querySelector('.casilo-map-entry, .city-stamps-entry')).toBeNull()
+  expect(host.querySelector('.casilo-map-entry, .city-book-entry')).toBeNull()
 })
 
-it('has the friends, the stamps and the notice board in the book', async () => {
+it('has the friends and the notice board in the book', async () => {
   await show('book')
   await click('[data-friends-entry]')
-  await click('[data-entry="stamps"]')
   await click('[data-entry="board"]')
   expect(city.friends!.onOpen).toHaveBeenCalledTimes(1)
-  expect(city.onStamps).toHaveBeenCalledTimes(1)
   expect(city.onBoard).toHaveBeenCalledTimes(1)
 })
 

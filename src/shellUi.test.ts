@@ -6,7 +6,7 @@ const base: ShellState = { walking: true }
 describe('shell overlay rules', () => {
   it('never lets two overlays own the screen at once', () => {
     const flags = [
-      'racePaused', 'raceResult', 'onboard', 'menu', 'wheel', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
+      'racePaused', 'raceResult', 'onboard', 'menu', 'wheel', 'wallet', 'club', 'courtMenu', 'pvp',
       'nursing', 'friends', 'raid', 'house', 'fishing', 'shop', 'board',
     ] as const
     const combos: ShellState[] = []
@@ -57,10 +57,10 @@ describe('shell overlay rules', () => {
 
   it('never opens the first-run welcome over a race pause or result', () => {
     expect(shellChrome({ ...base, onboard: true }).overlay).toBe('onboard')
-    expect(shellChrome({ ...base, onboard: true, wallet: true, stamps: true }).overlay).toBe('onboard')
+    expect(shellChrome({ ...base, onboard: true, wallet: true }).overlay).toBe('onboard')
     expect(shellChrome({ ...base, racePaused: true, onboard: true }).overlay).toBe('racePause')
     expect(shellChrome({ ...base, raceResult: true, onboard: true }).overlay).toBe('raceResult')
-    expect(shellChrome({ ...base, stamps: true, wallet: true }).overlay).toBe('wallet')
+    expect(shellChrome({ ...base, wallet: true }).overlay).toBe('wallet')
   })
 
   it('treats pvp as the court sheet, not a second overlay', () => {
@@ -70,7 +70,7 @@ describe('shell overlay rules', () => {
   })
 
   it('hides the walking chrome while any overlay is open', () => {
-    for (const flag of ['onboard', 'menu', 'wheel', 'arcade', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
+    for (const flag of ['onboard', 'menu', 'wheel', 'arcade', 'wallet', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
       const chrome = shellChrome({ ...base, [flag]: true })
       expect(chrome.overlay, flag).not.toBeNull()
       expect(chrome.worldInput, flag).toBe(false)
@@ -169,7 +169,6 @@ describe('shell overlay rules', () => {
   it('never allows city-only overlays to own the screen while off the walking map', () => {
     const offWalk = shellChrome({
       walking: false,
-      stamps: true,
       wallet: true,
       wheel: true,
       raceEntry: true,
@@ -181,13 +180,12 @@ describe('shell overlay rules', () => {
     })
     expect(offWalk.overlay).toBeNull()
     expect(offWalk.requested).toEqual([])
-    expect(shellChrome({ walking: false, menu: true, stamps: true, wallet: true }).overlay).toBe('menu')
+    expect(shellChrome({ walking: false, menu: true, wallet: true }).overlay).toBe('menu')
   })
 
   it('allows async lobby walk arrivals only in the clear lobby with Character Studio closed', () => {
     expect(canCompleteLobbyWalk(shellChrome(base), false)).toBe(true)
     expect(canCompleteLobbyWalk(shellChrome(base), true)).toBe(false)
-    expect(canCompleteLobbyWalk(shellChrome({ ...base, stamps: true }), false)).toBe(false)
     expect(canCompleteLobbyWalk(shellChrome({ ...base, wallet: true }), false)).toBe(false)
     expect(canCompleteLobbyWalk(shellChrome({ ...base, raceRunning: true }), false)).toBe(false)
     expect(canCompleteLobbyWalk(shellChrome({ walking: false }), false)).toBe(false)

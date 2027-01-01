@@ -22,10 +22,6 @@ import {
   shipDeckY, shipGangway, solids, walkSurfaceY, type Point, type Rect,
 } from '../../../walkmap'
 import { wharfBridge, wharfDeck, wharfJetty } from '../../../wharfLayout'
-import {
-  advanceQuest, currentQuestStep, newQuest, questChipText, questProgress, questSteps, resetQuestIfNewDay,
-  type QuestStepId,
-} from '../../../cityGame'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -962,71 +958,6 @@ describe('fixed bug property — city bridge aligned with the avenue (85acb76)',
       const lineX = cityLanding.x1 - 0.05 + next() * (-19.6 - (cityLanding.x1 - 0.05))
       const lineZ = festivalZ + (next() * 2 - 1) * 0.8
       expect(constrain({ x: lineX, z: lineZ }, true), `bridge centre line ${lineX.toFixed(2)},${lineZ.toFixed(2)}`).toEqual({ x: lineX, z: lineZ })
-    }
-  })
-})
-
-describe('fixed bug property — daily quest chain uses live stops and localized steps (1b95333)', () => {
-  it('advances only the current step, keeps every step mapped to a unique live stop with copy in both locales, and resets on a new day (seed 0x1b95, 60 trials)', () => {
-    const next = seeded(0x1b95)
-    const ids = questSteps.map((step) => step.id)
-    expect(new Set(ids).size).toBe(questSteps.length)
-    expect(new Set(questSteps.map((step) => step.place)).size).toBe(questSteps.length)
-    for (const step of questSteps) {
-      expect(cityStops, `step ${step.id}`).toHaveProperty(step.place)
-      for (const text of [copyFor[defaultLocale], copyFor.vi]) {
-        expect(text.city.quests[step.id], `missing copy for ${step.id}`).toBeTypeOf('string')
-        expect(text.city.quests[step.id]!.trim().length).toBeGreaterThan(0)
-      }
-    }
-
-    for (let trial = 0; trial < 60; trial++) {
-      const day = `2026-12-${String(1 + Math.floor(next() * 27)).padStart(2, '0')}`
-      let quest = newQuest(day)
-      expect(quest).toEqual({ step: 0, done: false, day })
-      for (let index = 0; index < questSteps.length; index++) {
-        const current = questSteps[index]!
-        expect(quest.step).toBe(index)
-        expect(quest.done).toBe(false)
-        expect(currentQuestStep(quest)).toBe(current.id)
-        expect(questProgress(quest)).toBe('✓'.repeat(index) + '○'.repeat(questSteps.length - index))
-        for (const text of [copyFor[defaultLocale], copyFor.vi]) {
-          const chip = questChipText(quest, text)
-          expect(chip, `chip for ${current.id}`).toBe(text.city.quests[current.id])
-          expect(chip.trim().length).toBeGreaterThan(0)
-        }
-
-        const wrong = ids[(index + 1 + Math.floor(next() * (ids.length - 1))) % ids.length]!
-        const beforeWrong = quest
-        quest = advanceQuest(quest, wrong)
-        expect(quest, `wrong action ${wrong} at step ${current.id}`).toBe(beforeWrong)
-
-        const advanced = advanceQuest(quest, current.id)
-        expect(advanced.step).toBe(index + 1)
-        expect(advanced.done).toBe(index + 1 >= questSteps.length)
-        quest = advanced
-
-        if (next() < 0.4) {
-          const beforeRepeat = quest
-          quest = advanceQuest(quest, current.id)
-          expect(quest, `repeat action ${current.id} after advancing`).toBe(beforeRepeat)
-        }
-      }
-      expect(quest.done).toBe(true)
-      expect(currentQuestStep(quest)).toBeUndefined()
-      expect(questProgress(quest)).toBe('✓'.repeat(questSteps.length))
-      for (const text of [copyFor[defaultLocale], copyFor.vi]) {
-        expect(questChipText(quest, text)).toBe(text.city.questDone)
-      }
-      const doneState = quest
-      expect(advanceQuest(quest, ids[Math.floor(next() * ids.length)]!)).toBe(doneState)
-
-      // Same-day reset is a no-op; a new day starts at step 0.
-      const partial = { step: Math.floor(next() * questSteps.length), done: false, day }
-      expect(resetQuestIfNewDay(partial, day)).toBe(partial)
-      const otherDay = day === '2027-01-01' ? '2027-01-02' : '2027-01-01'
-      const reset = resetQuestIfNewDay(partial, otherDay)
-      expect(reset).toEqual({ step: 0, done: false, day: otherDay })
     }
   })
 })

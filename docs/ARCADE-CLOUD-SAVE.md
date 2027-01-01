@@ -1,11 +1,11 @@
 # Bản lưu Arcade giữa các thiết bị
 
-Các khóa trong bảng có tiền tố `badminton-arcade.`. Worker chỉ nhận các khóa liệt kê theo nhóm trong `src/cloudSave/schema.ts`. Nhóm công viên chứa tiền, đồ sở hữu, nhiệm vụ, stamp và vé Safari để khi chọn một bản, phần thưởng và số dư đi cùng nhau. Mỗi nhóm có số phiên bản riêng. Đồng bộ không cộng hoặc nhập hai bảng tiến độ.
+Các khóa trong bảng có tiền tố `badminton-arcade.`. Worker chỉ nhận các khóa liệt kê theo nhóm trong `src/cloudSave/schema.ts`. Nhóm công viên chứa tiền, đồ sở hữu, và vé Safari để khi chọn một bản, phần thưởng và số dư đi cùng nhau. Mỗi nhóm có số phiên bản riêng. Đồng bộ không cộng hoặc nhập hai bảng tiến độ.
 
 | Nhóm | Khóa được đồng bộ |
 | --- | --- |
 | Hồ sơ | `character.v1`, `clubName`, `goku-character` |
-| Công viên | `xu`, `owned`, `quest`, `stamps`, `onboarded`, `safari-pass` |
+| Công viên | `xu`, `owned`, `onboarded`, `safari-pass`; `quest` và `stamps` chỉ còn để bản lưu cũ vẫn hợp lệ, game không đọc nữa |
 | Cầu lông | `best-score`, `best-streak`, `quick-play-best-streak` |
 | Đua xe | `gp-progress`, `gp-ghost`, `gp-ghosts`, `gp-bests`, `gp-daily`, `gp-parts`, `gp-best` |
 | Rạp xiếc | `circus` |

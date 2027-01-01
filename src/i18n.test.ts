@@ -2,7 +2,7 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, locales, readLocale, type Copy } from './i18n'
 import { defaults } from './controls'
-import { groceryItems, phoMenu, questSteps, type NpcId } from './cityGame'
+import { groceryItems, phoMenu, type NpcId } from './cityGame'
 import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
 
@@ -122,8 +122,7 @@ describe('city content coverage', () => {
     }
   })
 
-  it('names every quest step and every person on the street', () => {
-    expect(questSteps.map((step) => copyFor.en.city.quests[step.id]).every(Boolean)).toBe(true)
+  it('names every person on the street', () => {
     const npcs = Object.keys(copyFor.en.city.npc) as NpcId[]
     for (const npc of npcs) {
       expect(copyFor.vi.city.npc[npc].name).not.toBe('')

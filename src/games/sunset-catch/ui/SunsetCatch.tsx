@@ -69,7 +69,7 @@ import {
 import { SweepTrial } from './SweepTrial'
 import './fishing.css'
 
-export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge, startOnPlay = false, onPlayed, onCast }: {
+export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange, sweepEnabled = false, sweepPreview = false, replayEnabled = false, initialChallenge, startOnPlay = false, onPlayed }: {
   lifecycle?: FishingLifecycle
   muted: boolean
   onToggleAudio: () => void
@@ -89,7 +89,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   initialChallenge?: Challenge
   startOnPlay?: boolean
   onPlayed?: () => void
-  onCast?: () => void
 }) {
   const [sweepOpen, setSweepOpen] = useState(sweepPreview)
   const [challenge, setChallenge] = useState(initialChallenge)
@@ -437,7 +436,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       const castNow = releaseAimHold(run)
       release()
       if (castNow) {
-        if (!preview) { onPlayed?.(); onCast?.() }
+        if (!preview) onPlayed?.()
         setView(hud(run))
         playSound('cast')
         if (!useSwitch) vibrate(8)
@@ -595,7 +594,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (es && (es.transitionMs > 0 || es.resumeDelayMs > 0 || es.phase === 'rest' || es.stopReason)) return
     const recalled = recall(run)
     if (!recalled && !castFishing(run)) return
-    if (run.started && !preview) { onPlayed?.(); if (!recalled) onCast?.() }
+    if (run.started && !preview) onPlayed?.()
     setView(hud(run))
     syncHudDom()
     playSound('cast')

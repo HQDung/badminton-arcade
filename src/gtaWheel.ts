@@ -1,8 +1,8 @@
-// Pure SVG annulus geometry and action dispatch for the 6-slice GTA V radial activity wheel.
+// Pure SVG annulus geometry and action dispatch for the 5-slice GTA V radial activity wheel.
 // Zero DOM, React, or Babylon imports.
 import { canCompleteLobbyWalk, canOpenFishing, type ShellChrome } from './shellUi'
 
-export type WheelSliceId = 'quickPlay' | 'race' | 'fishing' | 'map' | 'studio' | 'stamps'
+export type WheelSliceId = 'quickPlay' | 'race' | 'fishing' | 'map' | 'studio'
 
 export const WHEEL_SLICES: readonly WheelSliceId[] = [
   'quickPlay',
@@ -10,7 +10,6 @@ export const WHEEL_SLICES: readonly WheelSliceId[] = [
   'fishing',
   'map',
   'studio',
-  'stamps',
 ]
 
 export type WheelSliceActions = {
@@ -28,7 +27,6 @@ export type WheelSliceActions = {
   walkToFishing: (onArrive: (arrived: boolean) => void) => void
   openMap: () => void
   openStudio: () => void
-  openStamps: () => void
 }
 
 export function dispatchWheelSlice(slice: WheelSliceId, actions: WheelSliceActions): void {
@@ -67,9 +65,6 @@ export function dispatchWheelSlice(slice: WheelSliceId, actions: WheelSliceActio
       return
     case 'studio':
       actions.openStudio()
-      return
-    case 'stamps':
-      actions.openStamps()
       return
     default: {
       const _exhaustive: never = slice
