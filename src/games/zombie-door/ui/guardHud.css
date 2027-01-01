@@ -90,7 +90,7 @@
 .house-stats svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 /* One stretch for each wave: it fills as its zombies fall, and turns gold once it is held. */
 .house-waves { display: flex; align-items: center; justify-content: center; min-height: 28px; }
-.house-waves i { position: relative; width: 132px; height: 11px; border-radius: 6px; background: #1d2b4a99; }
+.house-waves i { position: relative; width: 112px; height: 11px; border-radius: 6px; background: #1d2b4a99; }
 .house-waves s { display: block; height: 100%; border-radius: 6px; background: var(--w-gold); transition: width .3s ease-out; }
 /* The head of a zombie is the knob: it goes along as they fall. */
 .house-waves b { position: absolute; top: 50%; width: 28px; height: 28px; translate: -50% -50%; transition: left .3s ease-out; }
@@ -153,10 +153,14 @@
 .arcade .house-won p { display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font: 800 34px/1 var(--w-font); }
 .house-won p .ui-icon { width: 40px; height: 40px; }
 
-/* The bar stays in the middle, clear of the button for the room even when it is full. */
-@media (max-width: 374px) { .house-waves i { width: 112px; } }
+/* On a phone the bar is short, in the middle and in line with the buttons beside it, clear of them even when it is full. */
+@media (max-width: 480px) {
+  .house-waves { min-height: 44px; }
+  .house-waves i { width: 84px; }
+}
+/* On the narrowest ones Goku's two buttons come close under it. */
+@media (max-width: 374px) { .house-waves { min-height: 28px; } }
 @media (max-width: 340px) {
-  .house-waves i { width: 80px; }
   .arcade .house-stack > .house-say { font-size: 18px; }
   .arcade .house-stack > .house-alarm { font-size: 22px; }
   /* Above the stick, which reaches nearly up to the button here. */
