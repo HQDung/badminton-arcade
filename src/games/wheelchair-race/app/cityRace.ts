@@ -68,6 +68,8 @@ import {
   driftTurboMultiplier,
   resetManualDriftState,
   resetRacerAnimState,
+  DRIVE_PRESETS, type DrivePreset,
+  applyRoadTurn,
   stepFreeDrive,
   stepManualDrift,
   stepRacerAnim,
@@ -113,6 +115,7 @@ const alongDeck = new Vector3(0, 0, 1)
 
 export type RaceStartOptions = {
   online?: OnlineRaceRound
+  readPreset?: () => DrivePreset
   shortTrial?: boolean
   trackId?: RaceTrackId
   mode?: RaceMode
@@ -1349,6 +1352,7 @@ export function createCityRace(host: CityRaceHost) {
   let laps = 1
   let raceDistance = laps * gpLength
   let raceStartOffset = 0
+  let readPreset: RaceStartOptions['readPreset']
   let shortTrialActive = false
   let extraLanternRace = false
   let trialAuto = false
@@ -2932,7 +2936,9 @@ export function createCityRace(host: CityRaceHost) {
       const beforeYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
       const shortcutBonus = inSeabedShortcut(wrappedNow, d.lat, boosting || kiteActive, gpShortcut) ? 1.24 : 1
       if (index === 0 && !trialAuto) {
+        const preset = readPreset?.() ?? 2
         stepFreeDrive(d, {
+          preset,
           steer: steerNow,
           throttle: throttleInput,
           brake: brakeInput,
@@ -2950,7 +2956,7 @@ export function createCityRace(host: CityRaceHost) {
         const afterYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
         const postTurn = turnDelta(beforeYaw, afterYaw)
         if (postTurn !== 0 && !kiteActive) {
-          d.heading = turnDelta(0, d.heading - postTurn)
+          applyRoadTurn(d, postTurn, DRIVE_PRESETS[preset])
         }
         d.yawTrack = afterYaw
         if (steadyHands && !kiteActive) {
@@ -3316,6 +3322,7 @@ export function createCityRace(host: CityRaceHost) {
     cloudScenery?.setEnabled(!raceNeonOn)
     raceNeonVariant = opts.neonVariant ?? 'lanternNight'
     trialAuto = opts.trialNeon === true
+    readPreset = opts.online || trialAuto ? undefined : opts.readPreset
     trialBoostArmed = true
     trialBounceOn = opts.trialBounce !== false
     kiteEnabled = opts.kite !== false

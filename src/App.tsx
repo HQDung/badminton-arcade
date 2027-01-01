@@ -4,6 +4,7 @@ import { fishingVisit } from './fishingVisit'
 import { useShortRaceTrial } from './games/wheelchair-race/gameplay/shortRace'
 import { canPlayActivityNow, lastActivityKey, readLastActivity, type LastActivity } from './lastActivity'
 import { safariGateX } from './safariLand'
+import { createDriveSession } from './games/wheelchair-race/gameplay/driveSession'
 import { raceHapticCue, snapshotRaceHud } from './games/wheelchair-race/ui/raceHudSnapshot'
 import { phoDiscardCost, type PhoShift } from './phoShift'
 import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
@@ -645,6 +646,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<RaceResult | null>(null)
+  const [driveSession, setDriveSession] = useState(createDriveSession)
   const [raceShortTrial, setRaceShortTrial] = useState(false)
   const [raceHud, setRaceHud] = useState<RaceHudState | null>(null)
   const [raceRecord, setRaceRecord] = useState<RaceRecordSummary | null>(null)
@@ -1650,8 +1652,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setStingerQueue(clearResultStingers)
     setRadarExpanded(false)
     setFeed([])
+    const session = createDriveSession()
+    setDriveSession(session)
     let quickCoins = 0
-    controller.current?.setRaceCoinListener(shortTrial ? undefined : activeMode === 'quick' ? (amount) => { quickCoins += amount } : earnXu)
+    controller.current?.setRaceCoinListener(shortTrial ? undefined : (amount) => {
+      if (session.modified) return
+      if (activeMode === 'quick') quickCoins += amount
+      else earnXu(amount)
+    })
     setRaceEntryOpen(false)
     setRaceCard(true)
     setRaceResult(null)
@@ -1669,6 +1677,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       trackId: activeTrackId,
       paceClass,
       shortTrial,
+      readPreset: () => session.preset,
       laps: cupConfig ? cupConfig.laps : 1,
       nightLighting: cupConfig?.nightLighting,
       extraLanterns: cupConfig?.extraLanterns,
@@ -1697,7 +1706,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         setRaceHintSeen(seen)
         saveSetting(RACE_HINT_KEY, String(seen))
       }
-      if (!shortTrial && activeMode === 'quick' && result.playerParticipated === true) earnXu(quickCoins)
+      if (!session.modified && !shortTrial && activeMode === 'quick' && result.playerParticipated === true) earnXu(quickCoins)
       if (result.aborted || result.seconds <= 0) {
         setRaceCard(false)
         setRaceResult(null)
@@ -1705,9 +1714,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         return
       }
       const autoFinish = !raceRewardsEligible(activeMode, result.playerParticipated)
-      if (!shortTrial && !autoFinish) tellPlayed()
+      if (!session.modified && !shortTrial && !autoFinish) tellPlayed()
       setRaceResult(result)
-      if (shortTrial || autoFinish) return
+      if (shortTrial || autoFinish || session.modified) return
       const today = localDay()
       const isTimeTrial = activeMode === 'timeTrial'
       const currentBestMap = loadRaceBestTimes(readSetting)
@@ -3842,6 +3851,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 text={text}
                 hud={raceHud}
                 shortTrial={raceShortTrial && !raceRoom}
+                driveSession={neonTrial || gameMenuOpen ? undefined : driveSession}
                 hint={(!raceHintTouched && raceHintSeen < 2) || Boolean(raceHud?.item && !raceHud.itemSpinning) || Boolean(raceHud?.glideCue && raceHud.glideCue !== 'none')}
                 desktop={desktop}
                 coinTipFirstTime={!raceCoinTipSeen}
@@ -3933,7 +3943,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </Sheet>
         )}
         {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && <LazyChunk load={loadRaceResultSheet} text={text} onDismiss={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
-          {(RaceResultSheet) => <RaceResultSheet text={text} raceResult={raceResult} raceRecord={raceRecord} raceMode={raceMode} racePrefs={racePlayedPrefs} cupStandings={cupStandings} raceShortTrial={raceShortTrial} onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} onRetry={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true, respectUnlock: raceRespectUnlock.current }) }} />}
+          {(RaceResultSheet) => <RaceResultSheet text={text} raceResult={raceResult} raceRecord={raceRecord} raceMode={raceMode} racePrefs={racePlayedPrefs} cupStandings={cupStandings} raceShortTrial={raceShortTrial} debugDrive={driveSession.modified} onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} onRetry={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix(undefined, undefined, { skipIntro: true, respectUnlock: raceRespectUnlock.current }) }} />}
         </LazyChunk>}
         <BadmintonPlayOverlay
           text={text}

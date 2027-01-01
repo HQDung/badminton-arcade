@@ -9,6 +9,7 @@ import {
   driftTurboMultiplier,
   magnetPickupInRange,
   resetManualDriftState,
+  applyRoadTurn,
   stepFreeDrive,
   stepManualDrift,
   type ManualDriftState,
@@ -264,14 +265,13 @@ export function stepRaceSimulation(state: RaceSimulation, inputs: ReadonlyMap<st
       car.heading = 0
       car.yawRate = 0
     } else {
-      const prevTotal = car.total
       stepFreeDrive(car, {
         steer,
         throttle,
         brake,
         maxSpeed: topSpeed,
         dt,
-        trackTurn: inFlight ? 0 : turnDelta(here.yaw, pointAt(prevTotal, points).yaw),
+        trackTurn: 0,
         halfWidth: streetHalfWidth,
         distanceScale: distScale,
         airborne: inFlight || kiteTow || car.jump.active,
@@ -281,7 +281,7 @@ export function stepRaceSimulation(state: RaceSimulation, inputs: ReadonlyMap<st
       })
       const postTurn = inFlight ? 0 : turnDelta(here.yaw, pointAt(car.total, points).yaw)
       if (postTurn !== 0 && !inFlight && !kiteTow) {
-        car.heading = turnDelta(0, car.heading - postTurn)
+        applyRoadTurn(car, postTurn)
       }
     }
 

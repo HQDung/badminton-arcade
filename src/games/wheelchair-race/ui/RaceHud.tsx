@@ -1,3 +1,4 @@
+import type { createDriveSession } from '../gameplay/driveSession'
 import { RaceStrip, RaceMirror } from './RaceStrip'
 import { RacePad, type RacePadProps } from './RacePad'
 import { useEffect, useRef, useState } from 'react'
@@ -32,6 +33,7 @@ export function resolveRaceControlHint(params: {
 type RaceHudProps = {
   text: Copy
   hud: RaceHudState | null
+  driveSession?: ReturnType<typeof createDriveSession>
   shortTrial?: boolean
   /** Players see context-sensitive control hints until completed or faded out. */
   hint?: boolean
@@ -60,6 +62,7 @@ const xuArc = 2 * Math.PI * 46 * 0.75
 export function RaceHud({
   text,
   hud,
+  driveSession,
   shortTrial = false,
   hint = false,
   desktop = false,
@@ -189,6 +192,9 @@ export function RaceHud({
   return (
     <>
       <div data-pad={onDrive ? true : undefined} className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
+        {driveSession && hud && showLiveChrome && !hud.finish && (
+          <DrivePanel session={driveSession} text={text} shortTrial={shortTrial} />
+        )}
         {showLiveChrome && !hud?.countdown && (
           <RaceSpeedLines speed={hud?.speed ?? 0} boost={boost} />
         )}
@@ -215,7 +221,7 @@ export function RaceHud({
         )}
 
         <div className="gta-race-telem">
-          {shortTrial && <small className="race-trial-label">{text.race.shortTrial}</small>}
+          {shortTrial && !driveSession && <small className="race-trial-label">{text.race.shortTrial}</small>}
           {hud && !hud.countdown && !hud.flyover && total > 1 && (
             <div key={hud.place} className="gta-race-pos" aria-hidden="true">
               <strong style={{ color: playerColor }}>{hud.place}</strong>
@@ -353,4 +359,30 @@ export function RaceHud({
 
     </>
   )
+}
+
+function DrivePanel({ session, text, shortTrial }: { shortTrial: boolean; session: ReturnType<typeof createDriveSession>; text: Copy }) {
+  const [, refresh] = useState(session.preset)
+  const t = text.race
+  return <div className="race-presets" role="group" aria-label={t.presetLabel}>
+    {([1, 2, 3] as const).map(id => {
+      const select = () => {
+        session.select(id)
+        refresh(id)
+      }
+      const label = id + ' · ' + t.presetNames[id]
+      return <button key={id} type="button" aria-pressed={id === session.preset}
+        title={label} aria-label={label}
+        onPointerDown={event => {
+          if (event.button !== 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          select()
+        }}
+        onClick={event => { if (event.detail === 0) select() }}>
+        <b>{id}</b>{t.presetShort[id]}
+      </button>
+    })}
+    {(shortTrial || session.modified) && <small>{shortTrial ? t.shortTrial : t.presetTrial}</small>}
+  </div>
 }

@@ -19,13 +19,14 @@ it('only attracts nearby visuals on the same surface', () => {
 
 describe.each([-1, 1])('rail side %s', side => {
   it('removes only outward velocity, retains tangential velocity and allows inward travel', () => {
-    const car = { total: 0, lat: side * (streetHalfWidth - 0.01), speed: 8, heading: 0, yawRate: 0, velS: 8, velLat: side * 3 }
+    const car = { total: 0, lat: side * (streetHalfWidth - 0.01), speed: 8, heading: side * Math.atan2(3, 8), yawRate: 0, velS: 8, velLat: side * 3 }
     stepFreeDrive(car, { steer: 0, throttle: 1, brake: 0, maxSpeed: 9, dt: 0.05, trackTurn: 0, halfWidth: streetHalfWidth })
     expect(car.lat).toBeCloseTo(side * streetHalfWidth)
     expect(car.velLat * side).toBeLessThanOrEqual(0)
     expect(car.velS).toBeGreaterThan(0)
     expect(car.velS).toBeLessThan(8.5)
     car.velLat = -side * 1
+    car.heading = Math.atan2(car.velLat, car.velS)
     stepFreeDrive(car, { steer: 0, throttle: 0, brake: 0, maxSpeed: 9, dt: 0.05, trackTurn: 0, halfWidth: streetHalfWidth })
     expect(Math.abs(car.lat)).toBeLessThan(streetHalfWidth)
   })
