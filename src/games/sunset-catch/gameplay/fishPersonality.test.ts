@@ -166,7 +166,7 @@ describe('Arcade weather and conditional Prism', () => {
     expect(rareFish.rare).toBe(false)
 
     const initialBook = readJournal()
-    const afterTrip = finishTrip(initialBook, run, 20000)
+    const afterTrip = finishTrip(initialBook, run)
     expect(afterTrip.prisms).toBe(1)
     const reloaded = readJournal(JSON.parse(JSON.stringify(afterTrip)))
     expect(reloaded.prisms).toBe(1)

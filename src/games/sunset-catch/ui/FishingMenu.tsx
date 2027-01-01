@@ -11,7 +11,6 @@ const icons = {
   Map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   Arcade: 'M8 2h8M12 2v4M19 8l2-2M12 10v5l3 1M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
   Journal: 'M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 17h17M8 3v14M12 8h4',
-  Daily: 'M3 5h18v16H3zM7 2v6M17 2v6M3 10h18M8 15l3 3 5-5',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3',
   crown: 'M3 6l5 5 4-8 4 8 5-5-2 12H5zM6 21h12',
 }
@@ -21,7 +20,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
     strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={icons[name]} /></svg>
 }
 
-export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Daily'
+export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Tour'
 
 type MenuProps = {
   badges: number[]
@@ -47,10 +46,9 @@ function routePath(count: number) {
   return d
 }
 
-export function FishingHome({ badges, legacyBadges, play, openMap, journal, daily, winStreak = 0, endlessWeeklyScore, onOpenEndless, locale, standalone = false, onOpenSweep }: MenuProps & {
+export function FishingHome({ badges, legacyBadges, play, openMap, journal, winStreak = 0, endlessWeeklyScore, onOpenEndless, locale, standalone = false, onOpenSweep }: MenuProps & {
   openMap: () => void
   journal: (page: JournalPage) => void
-  daily: number
   winStreak?: number
   endlessWeeklyScore?: number | null
   onOpenEndless?: () => void
@@ -98,7 +96,6 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
       <button onClick={openMap}><Icon name="Map" />{copy.buttons.map}</button>
       <button onClick={() => play(0)}><Icon name="Arcade" />{copy.buttons.arcade}</button>
       <button onClick={() => journal('Fish')}><Icon name="Journal" />{copy.buttons.journal}</button>
-      <button onClick={() => journal('Daily')}><Icon name="Daily" />{copy.buttons.daily} <small>{daily}/3</small></button>
     </nav>
     {endlessAvailable && endlessUnlocked && (
       <button type="button" className="view-button catch-endless-entry" data-unlocked="true" onClick={onOpenEndless}>

@@ -17,7 +17,7 @@ For hosting, serve the contents of the web output over HTTPS. For Playables, pac
 
 - Start a new save, play First cast, land three striped fish, inspect earned stars and unlock Puff patrol.
 - Reload, continue into Puff patrol and verify the first stage remains replayable from Map.
-- In Arcade, pause during a cast, resume, finish the round and open Journal. Check Daily and the best score.
+- In Arcade, pause during a cast, resume, finish the round and open Journal. Check Tour and the best score.
 - Rotate a small display with the map open and verify all four nodes remain reachable.
 - In the club, return Home and use Dock to resume walking.
 

@@ -29,8 +29,6 @@ function renderFishTab(opts: {
     viewScore: 0,
     badges,
     book: opts.book ?? readJournal(),
-    daily: [],
-    day: 1,
     records: opts.records ?? {},
     hasClose: false,
     progress: { album: opts.album ?? 0, motor: false },

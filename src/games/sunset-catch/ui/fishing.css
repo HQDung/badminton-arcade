@@ -575,9 +575,9 @@ html:has(.fishing) { overflow: hidden; }
 .catch-home .primary small { font-size: 14px; }
 .catch-bonus-btn { width: min(80%, 300px); min-height: 44px; font-size: 14px; }
 .catch-home nav, .journal-nav { display: grid; width: min(100%, 410px); grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.catch-home nav { grid-template-columns: repeat(3, 1fr); }
 .catch-home nav button { display: grid; place-items: center; gap: 4px; padding: 10px 0; font-size: 14px; position: relative; }
 .catch-home nav svg { color: var(--foam); }
-.catch-home nav small { position: absolute; right: -2px; top: -7px; padding: 2px 5px; background: var(--honey); color: var(--night); border-radius: 10px; }
 @container (height < 480px) {
   .catch-logo { font-size: 8cqh; }
   .catch-home { padding-bottom: 3cqh; }
@@ -779,8 +779,6 @@ html:has(.fishing) { overflow: hidden; }
   65% { transform: scale(1.14); }
   100% { transform: scale(1); opacity: 1; }
 }
-.daily-goal { display: grid; gap: 4px; padding: 8px 14px; background: var(--night); border-radius: 12px; font-weight: 750; }
-.daily-goal progress { width: 100%; height: 10px; accent-color: var(--foam); }
 .fishing[inert] * { animation-play-state: paused !important; }
 @container (height < 390px) {
   .pond-route button span { font-size: 14px; padding-block: 3px; }

@@ -38,8 +38,6 @@ export type CourtPaneProps = {
   onMatchBruno: () => void
   /** Kiki Challenge (ahead streak) at the stadium. */
   onChallenge: () => void
-  onDaily?: () => void
-  daily?: { day: string; best: number; completed: boolean }
   onBruno: () => void
   onPvp: () => void
   onBackMode: () => void
@@ -77,9 +75,6 @@ export function CourtPane(p: CourtPaneProps) {
           <button className="mode-secondary" type="button" data-action="match-kiki" disabled={pvp.active && pvp.roomState === 'playing'} onClick={p.onMatchKiki}>{text.menu.matchKiki}</button>
           <button className="mode-secondary" type="button" data-action="match-bruno" disabled={!p.brunoOpen || pvp.active && pvp.roomState === 'playing'} onClick={p.onMatchBruno}
             title={p.brunoOpen ? undefined : text.menu.unlockBest(p.bestStreak, p.bestScore)}>{text.menu.matchBruno}{!p.brunoOpen && ` · ${text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}`}</button>
-          {p.onDaily && <button className="mode-secondary" type="button" data-action="daily" onClick={p.onDaily}>
-            {text.menu.daily(p.daily?.day ?? "", p.daily?.best ?? 0, p.daily?.completed ?? false)}
-          </button>}
           {p.place === 'gate' && (
             <button className="mode-secondary" type="button" data-action="challenge" onClick={p.onChallenge}>
               {text.menu.challenge(chainGoal(0, text).target)}

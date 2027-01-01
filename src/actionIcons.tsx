@@ -167,7 +167,7 @@ export function ActionIcon({ kind }: { kind: ActionKind }) {
 
 export const stopAction: Partial<Record<CityStop, ActionKind>> = {
   grocery: 'basket', pho: 'noodles', square: 'board', garden: 'lighthouse', park: 'kite', bus: 'bus',
-  nursing: 'heart', race: 'race', safari: 'ticket', 'cu-an': 'bowl', 'cu-tap': 'stretch', 'cu-che': 'tea', casilo: 'dice',
+  nursing: 'heart', race: 'race', safari: 'ticket', casilo: 'dice',
 }
 
 

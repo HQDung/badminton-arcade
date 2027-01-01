@@ -208,15 +208,13 @@ export function resolveHudPromptState(params: {
   stage: Stage | undefined
   copy: FishingCopy
   activeLocale: Locale
-  day: number
   book: ReturnType<typeof readJournal>
   popupActive: boolean
 }) {
-  const { run, view, stage, copy, activeLocale, day, book, popupActive } = params
+  const { run, view, stage, copy, activeLocale, book, popupActive } = params
   const pulls = pullCount(run)
   const required = tugGoal(run)
-  const tasks = stage ? [] : objectives(book, day, run.spot, activeLocale)
-  const daily = objectives(book, day, undefined, activeLocale)
+  const tasks = stage ? [] : objectives(book, run.spot, activeLocale)
   const goal = tasks.find(task => !task.done)?.text ?? copy.arcade.mastered
   const prismReady = !stage && prismConditionMet(run)
   const prismSpot = !stage && !prismReady ? spots.find(place => spotWeather(run.seed, place) === prismWeatherBySpot[place]) : undefined
@@ -372,7 +370,6 @@ export function resolveHudPromptState(params: {
   return {
     pulls,
     required,
-    daily,
     goal,
     prismReady,
     weatherHint,

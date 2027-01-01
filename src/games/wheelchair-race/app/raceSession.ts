@@ -9,21 +9,17 @@ import {
 } from '../track/grandPrix.ts'
 import {
   GP_BESTS_KEY,
-  GP_DAILY_KEY,
   GP_GHOST_KEY,
   GP_GHOSTS_KEY,
   GP_PARTS_KEY,
   GP_PREFS_KEY,
   GP_PROGRESS_KEY,
   bestTimeForConfig,
-  checkDailyChallenge,
   compareSectorSplits,
   cupOverallPlace,
-  dailyChallengeFor,
   ghostForConfig,
   parseBestTimeMap,
   parseChairParts,
-  parseDailyState,
   parseGhostMap,
   parseGhostRun,
   parseRacePrefs,
@@ -32,7 +28,6 @@ import {
   recordCupWin,
   serializeBestTimeMap,
   serializeChairParts,
-  serializeDailyState,
   serializeGhostMap,
   serializeGhostRun,
   serializeRacePrefs,
@@ -40,7 +35,6 @@ import {
   type BestTimeMap,
   type ChairPartsState,
   type CupStandings,
-  type DailyChallengeState,
   type GhostRun,
   type GhostRunMap,
   type RaceMode,
@@ -56,7 +50,6 @@ export type RaceRecordSummary = {
   coins: number
   best: GrandPrixBest | null
   newBest: boolean
-  dailyReward?: number
   cupChampion?: string | null
   unlockedPace?: string | null
   splitComparisons?: SectorSplitComparison[] | null
@@ -131,14 +124,6 @@ export function saveRaceGhosts(write: RaceStorageWriter, next: GhostRunMap): boo
   }
 }
 
-export function loadRaceDailyState(read: RaceStorageReader, today: string): DailyChallengeState {
-  return parseDailyState(read(GP_DAILY_KEY), today)
-}
-
-export function saveRaceDailyState(write: RaceStorageWriter, next: DailyChallengeState) {
-  write(GP_DAILY_KEY, serializeDailyState(next))
-}
-
 export function loadRaceParts(read: RaceStorageReader): ChairPartsState {
   return parseChairParts(read(GP_PARTS_KEY))
 }
@@ -173,8 +158,6 @@ export { bestTimeForConfig }
 export type RaceSettlement = {
   recorded: boolean
   prize: number
-  dailyReward: number
-  nextDaily: DailyChallengeState | null
   nextGhost: GhostRun | null
   updatedCup: CupStandings | null
   nextProgress: RaceProgress | null
@@ -202,12 +185,10 @@ export function settleRaceOutcome(params: {
   paceClass: PaceClass
   progress: RaceProgress
   ghost: GhostRun | null
-  today: string
-  currentDailyState: DailyChallengeState
   currentBest: GrandPrixBest | null
   configKey?: string
 }): RaceSettlement {
-  const { result, activeMode, activeCup, paceClass, progress, ghost, today, currentDailyState, currentBest, configKey } = params
+  const { result, activeMode, activeCup, paceClass, progress, ghost, currentBest, configKey } = params
   const eligible = raceRewardsEligible(activeMode, result.playerParticipated)
   const prize = eligible ? racePlacementPayout(result) : 0
 
@@ -215,8 +196,6 @@ export function settleRaceOutcome(params: {
     return {
       recorded: false,
       prize,
-      dailyReward: 0,
-      nextDaily: null,
       nextGhost: null,
       updatedCup: null,
       nextProgress: null,
@@ -226,20 +205,6 @@ export function settleRaceOutcome(params: {
       newBest: false,
       record: null,
     }
-  }
-
-  let dailyReward = 0
-  let nextDaily: DailyChallengeState | null = null
-  const currentDaily = dailyChallengeFor(today)
-  if (!currentDailyState.completed && checkDailyChallenge(currentDaily, {
-    place: result.place,
-    xuCount: result.xuCount ?? 0,
-    pinkCarves: result.pinkCarves ?? 0,
-    tricksLanded: result.tricksLanded ?? 0,
-    paceClass,
-  })) {
-    dailyReward = currentDaily.rewardXu
-    nextDaily = { day: today, completed: true }
   }
 
   const matchingGhost = configKey ? (ghost?.configKey === configKey ? ghost : null) : ghost
@@ -284,8 +249,6 @@ export function settleRaceOutcome(params: {
   return {
     recorded: true,
     prize,
-    dailyReward,
-    nextDaily,
     nextGhost,
     updatedCup,
     nextProgress,
@@ -298,7 +261,6 @@ export function settleRaceOutcome(params: {
       coins: result.coins ?? 0,
       best: nextBest,
       newBest,
-      dailyReward,
       cupChampion: null,
       unlockedPace: null,
       splitComparisons,

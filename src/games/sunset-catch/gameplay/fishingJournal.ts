@@ -17,14 +17,7 @@ const labelsVi: Record<Metric, string> = { fish: 'Cá', score: 'Điểm', combo:
 export interface Journal {
   counts: Partial<Record<Species, number>>
   marks: number[]
-  day: number
-  daily: number[]
-  medals: number
   prisms: number
-}
-
-export function localDay(date: Date) {
-  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
 }
 
 function natural(n: unknown) {
@@ -34,22 +27,17 @@ export function readJournal(data?: Partial<Journal>): Journal {
   const counts: Journal['counts'] = {}
   for (const kind of speciesList) if (natural(data?.counts?.[kind])) counts[kind] = data?.counts?.[kind]
   return {
-    counts, prisms: natural(data?.prisms), day: natural(data?.day), medals: natural(data?.medals),
+    counts, prisms: natural(data?.prisms),
     marks: Array.from({ length: 12 }, (_, i) => natural(data?.marks?.[i])),
-    daily: Array.from({ length: 3 }, (_, i) => natural(data?.daily?.[i])),
   }
 }
 
-function dailyGoals(day: number): Goal[] {
-  return [['fish', 5 + day % 4], day % 2 ? ['puffer', 2] : ['minnow', 4], ['score', 600 + day % 3 * 100]]
-}
-
-export function objectives(book: Journal, day: number, spot?: Spot, locale: 'en' | 'vi' = 'en') {
-  const goals = spot ? routes[spot] : dailyGoals(day)
+export function objectives(book: Journal, spot: Spot, locale: 'en' | 'vi' = 'en') {
+  const goals = routes[spot]
   const dict = locale === 'vi' ? labelsVi : labels
   return goals.map(([metric, target], i) => {
-    const index = spot ? spots.indexOf(spot) * 3 + i : i
-    const value = spot ? book.marks[index] : book.day === day ? book.daily[i] : 0
+    const index = spots.indexOf(spot) * 3 + i
+    const value = book.marks[index]
     return { metric, index, target, value: Math.min(value, target), done: value >= target, text: dict[metric] + ' ' + Math.min(value, target) + '/' + target }
   })
 }
@@ -61,21 +49,16 @@ export function fishLanded(run: FishingRun) {
   return total
 }
 
-export function finishTrip(book: Journal, run: FishingRun, day: number) {
+export function finishTrip(book: Journal, run: FishingRun) {
   const next = readJournal(book)
-  if (next.day !== day) next.daily.fill(0)
-  next.day = day
   if (run.rareCaught) next.prisms++
   for (const kind of speciesList) {
     const n = run.count[kind]
     if (n) next.counts[kind] = (next.counts[kind] ?? 0) + n
   }
   const values = { ...run.count, fish: fishLanded(run), score: run.score, combo: run.bestCombo }
-  if (!run.voyage) for (const { index, metric } of objectives(book, day, run.spot)) {
+  if (!run.voyage) for (const { index, metric } of objectives(book, run.spot)) {
     next.marks[index] = Math.max(next.marks[index], values[metric])
   }
-  const tasks = objectives(book, day)
-  for (const { index, metric } of tasks) next.daily[index] += values[metric]
-  if (tasks.some(task => !task.done) && objectives(next, day).every(task => task.done)) next.medals++
   return next
 }

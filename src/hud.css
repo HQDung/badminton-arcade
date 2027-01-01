@@ -937,8 +937,7 @@
 .arcade .sheet :is(.menu-panel, .arcade-page) h3 { margin: 0; color: var(--m-ink-2); font: 600 15px/1 var(--w-font); letter-spacing: 0; text-align: left; text-transform: none; }
 
 /* Buttons: one coral, the rest are words. */
-.arcade .sheet :is(.primary, .safari-enter),
-.arcade .city-dialogue .primary {
+.arcade .sheet :is(.primary, .safari-enter) {
   width: 100%;
   min-height: 64px;
   padding: 0 24px;
@@ -1435,28 +1434,6 @@
 .arcade .sheet .safari-album li[data-rare="true"] { min-height: 80px; padding: 0; border-radius: 0; background: none; box-shadow: none; font: 600 14px/1.15 var(--w-font); }
 .arcade .sheet .safari-album li[data-rare="true"][data-met="true"] { color: var(--m-gold); }
 
-/* Someone talking: words over the bottom of the scene. */
-.arcade .city-dialogue {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: auto;
-  padding: 72px max(24px, calc(50% - 240px)) max(calc(var(--safe-bottom) + 8px), 24px);
-  border: 0;
-  border-radius: 0;
-  background: linear-gradient(rgba(64, 36, 86, 0), rgba(64, 36, 86, 0.86) 64px, rgba(47, 33, 69, 0.94));
-  color: #fff;
-  transform: none;
-}
-.arcade .city-dialogue strong { color: var(--m-gold); font: 800 22px/1.1 var(--w-font); }
-.arcade .city-dialogue p { margin: 8px 0 16px; color: #fff; font: 600 19px/1.35 var(--w-font); }
-.arcade .city-dialogue-actions { gap: 8px; }
-.arcade .city-dialogue .primary { flex: 1; min-height: 56px; border-radius: 28px; font-size: 20px; }
-.arcade .city-dialogue .primary + .primary { background: none; }
-.arcade .city-dialogue .city-talk { flex: 1; min-height: 56px; margin: 0; border: 0; border-radius: 28px; background: none; color: #fff; font: 700 18px/1.1 var(--w-font); }
-.arcade .city-dialogue .city-sheet-close { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: #fff; }
-.arcade .city-dialogue .city-sheet-close .ui-icon { width: 26px; height: 26px; }
-
 /* The ghost book. */
 .arcade .ghost-book {
   inset: 0;
@@ -1896,7 +1873,7 @@
 /* Cosmetic score colours, available in solo play only. */
 .arcade [data-mastery="kiki"] { --mastery-color: #84f4cb; }
 .arcade [data-mastery="bruno"] { --mastery-color: #ffd36a; }
-.arcade [data-mastery="daily"] { --mastery-color: #e1b4ff; }
+.arcade [data-mastery="lilac"] { --mastery-color: #e1b4ff; }
 .arcade .solo-score[data-mastery] .solo-points,
 .arcade .match-score[data-mastery] .match-points { color: var(--mastery-color); }
 .arcade .sheet .mastery-panel { display: grid; gap: 6px; margin: 12px 0; text-align: left; font: 500 14px/1.35 var(--w-font); }

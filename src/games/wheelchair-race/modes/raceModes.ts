@@ -1,5 +1,5 @@
 // Pure Wheelchair Race modes, Festival Cup standings, pace-class unlocks,
-// Time Trial local ghost, Daily Challenge, and Chair Parts Shop.
+// Time Trial local ghost, and Chair Parts Shop.
 // No Babylon or DOM imports.
 import { BASE_RACE_SPEED, PACE_CLASS_MULTIPLIERS, type PaceClass } from '../gameplay/raceRules.ts'
 import { parseBestTime, serializeBestTime, trackLength, type GrandPrixBest } from '../track/grandPrix.ts'
@@ -89,7 +89,6 @@ export const GP_PREFS_KEY = 'badminton-arcade.gp-prefs'
 export const GP_GHOST_KEY = 'badminton-arcade.gp-ghost'
 export const GP_GHOSTS_KEY = 'badminton-arcade.gp-ghosts'
 export const GP_BESTS_KEY = 'badminton-arcade.gp-bests'
-export const GP_DAILY_KEY = 'badminton-arcade.gp-daily'
 export const GP_PARTS_KEY = 'badminton-arcade.gp-parts'
 
 export type RaceProgress = {
@@ -370,75 +369,6 @@ export function sampleGhostAt(run: GhostRun | null, elapsedSec: number): { s: nu
   return {
     s: s0 + (s1 - s0) * frac,
     lat: l0 + (l1 - l0) * frac,
-  }
-}
-
-// --- Daily Challenge -----------------------------------------------------
-export type DailyChallengeId = 'finish10Xu' | 'pinkCarves3' | 'podiumBrisk' | 'trickClean'
-
-export type DailyChallenge = {
-  day: string
-  id: DailyChallengeId
-  rewardXu: number
-}
-
-export type DailyChallengeState = {
-  day: string
-  completed: boolean
-}
-
-const DAILY_POOL: readonly { id: DailyChallengeId; rewardXu: number }[] = [
-  { id: 'finish10Xu', rewardXu: 25 },
-  { id: 'pinkCarves3', rewardXu: 25 },
-  { id: 'podiumBrisk', rewardXu: 20 },
-  { id: 'trickClean', rewardXu: 20 },
-]
-
-export function dailyChallengeFor(day: string): DailyChallenge {
-  let hash = 2166136261
-  for (let i = 0; i < day.length; i++) {
-    hash ^= day.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  const pick = DAILY_POOL[Math.abs(hash) % DAILY_POOL.length]
-  return { day, id: pick.id, rewardXu: pick.rewardXu }
-}
-
-export function parseDailyState(raw: string | null | undefined, today: string): DailyChallengeState {
-  if (!raw) return { day: today, completed: false }
-  try {
-    const data = JSON.parse(raw) as Partial<DailyChallengeState>
-    if (!data || typeof data !== 'object' || data.day !== today) return { day: today, completed: false }
-    return { day: today, completed: data.completed === true }
-  } catch {
-    return { day: today, completed: false }
-  }
-}
-
-export function serializeDailyState(state: DailyChallengeState): string {
-  return JSON.stringify(state)
-}
-
-export type RaceTelemetry = {
-  place: number
-  xuCount: number
-  pinkCarves: number
-  tricksLanded: number
-  paceClass: PaceClass
-  aborted?: boolean
-}
-
-export function checkDailyChallenge(challenge: DailyChallenge, telemetry: RaceTelemetry): boolean {
-  if (telemetry.aborted) return false
-  switch (challenge.id) {
-    case 'finish10Xu':
-      return telemetry.xuCount >= 10
-    case 'pinkCarves3':
-      return telemetry.pinkCarves >= 3
-    case 'podiumBrisk':
-      return telemetry.place <= 3 && (telemetry.paceClass === 'brisk' || telemetry.paceClass === 'express')
-    case 'trickClean':
-      return telemetry.tricksLanded >= 3
   }
 }
 

@@ -162,17 +162,14 @@ describe('Angler v7 catch pose (pose 5 v2)', () => {
     expect(art).toContain('paintLayeredShoreDepth')
   })
 
-  it('translates Daily, Arcade, Rods, and Weather strings into Vietnamese while preserving EN', async () => {
+  it('translates Tour, Arcade, Rods, and Weather strings into Vietnamese while preserving EN', async () => {
     const { objectives, readJournal } = await import('../gameplay/fishingJournal')
     const { nextRod } = await import('../gameplay/fishingRods')
     const { sunsetText } = await import('../i18n/sunsetLocale')
     const j = readJournal()
-    const dailyVi = objectives(j, 20000, undefined, 'vi')
-    expect(dailyVi[0].text).toMatch(/^Cá /)
-    expect(dailyVi[2].text).toMatch(/^Điểm /)
-    const seaVi = objectives(j, 20000, 'sea', 'vi')
+    const seaVi = objectives(j, 'sea', 'vi')
     expect(seaVi.map(t => t.text)).toEqual(['Cá nóc 0/1', 'Điểm 0/500', 'Liên tiếp 0/5'])
-    expect(objectives(j, 20000, 'sea', 'en').map(t => t.text)).toEqual(['Pufferfish 0/1', 'Points 0/500', 'In a row 0/5'])
+    expect(objectives(j, 'sea', 'en').map(t => t.text)).toEqual(['Pufferfish 0/1', 'Points 0/500', 'In a row 0/5'])
     expect(nextRod([], 0, 'vi')).toBe('Big Crane · 0/1 màn thưởng · Màn 4')
     expect(nextRod([], 0, 'en')).toBe('Big Crane · 0/1 reward stages · Stage 4')
     expect(sunsetText('Tailwind', 'vi')).toBe('Gió thuận')

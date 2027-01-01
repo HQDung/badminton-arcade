@@ -10,8 +10,8 @@ import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  groceryItems, itemName, npcLine, phoMenu, randomWish,
-  type NpcId, type Owned, type PhoChoice, type ShopItem, type Wallet,
+  groceryItems, itemName, phoMenu, randomWish,
+  type Owned, type PhoChoice, type ShopItem, type Wallet,
 } from './cityGame'
 import { shopStops, activityStops, npcStops } from './cityStops'
 
@@ -57,8 +57,6 @@ export function CityUi({
   const phoStartButton = useRef<HTMLButtonElement>(null)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
-  const [talkTo, setTalkTo] = useState<NpcId | null>(null)
-  const [talkTurn, setTalkTurn] = useState(0)
   const toastSeq = useRef(0)
   function notify(message: string) {
     if (onToast) onToast(message)
@@ -67,7 +65,6 @@ export function CityUi({
   const [localToast, setLocalToast] = useState<{ text: string; id: number } | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
-  const dialogueRef = useRef<HTMLDivElement>(null)
   const kiteTimerRef = useRef<number | null>(null)
   const busTimerRef = useRef<number | null>(null)
 
@@ -84,7 +81,6 @@ export function CityUi({
     onOverlay(null)
     setChoosingPhoLevel(false)
     setPhoChosen(null); setPhoAte(false)
-    setTalkTo(null)
   }, [stop])
 
   useEffect(() => {
@@ -115,18 +111,11 @@ export function CityUi({
     if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
   }, [])
 
-  // The dialogue card stays out of the modal stack; it takes focus when it
-  // appears and Esc closes it like any sheet.
-  useEffect(() => {
-    if (!chrome) return
-    if (talkTo) dialogueRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-  }, [talkTo, chrome])
   useEffect(() => {
     if (!chrome) return
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented) return
-      const phoDialogue = talkTo === 'co-ba' && !document.querySelector('dialog[open]')
-      if ((stop === 'pho' && overlay === 'shop') || phoDialogue) {
+      if (stop === 'pho' && overlay === 'shop') {
         if (event.key === 'Enter') event.preventDefault()
         if (isPhoConfirmKey(event.code) && !event.isComposing
           && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
@@ -134,24 +123,15 @@ export function CityUi({
           if (!event.repeat) {
             const focused = event.target instanceof HTMLElement ? event.target.closest('button') : null
             if (focused) focused.click()
-            else if (phoDialogue) setTalkTurn(turn => turn + 1)
             else phoStartButton.current?.click()
           }
-          return
         }
       }
-      if (event.key !== 'Escape') return
-      if (document.querySelector('dialog[open]')) return
-      if (talkTo) { event.preventDefault(); setTalkTo(null) }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [chrome, stop, overlay, talkTo])
+  }, [chrome, stop, overlay])
 
-  const npcStopMap: Partial<Record<CityStop, NpcId>> = {
-    'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
-    'cu-an': 'cu-an', 'cu-tap': 'cu-tap', 'cu-che': 'cu-che',
-  }
   function wish() {
     if (wallet.xu < 1) { setWishText(text.city.wishCost); return }
     onWish(); setWishText(randomWish(Date.now(), text))
@@ -168,7 +148,6 @@ export function CityUi({
   if (!visible || stop === 'nghia-trang' || stop === 'safari') return null
   if (!stop) return boardSheet
   const info = text.city.stops[stop]
-  const npcId = npcStopMap[stop]
   const zone = cityZones[stop]
   const isShop = shopStops.includes(stop)
   const isActivity = activityStops.includes(stop)
@@ -180,7 +159,6 @@ export function CityUi({
     setChoosingPhoLevel(false)
     requestAnimationFrame(() => phoStartButton.current?.focus({ preventScroll: true }))
   }
-  const npc = talkTo ? text.city.npc[talkTo] : undefined
   const pho = phoChosen ? text.city.pho[phoChosen] : undefined
 
   const productList = (items: readonly ShopItem[]) => (
@@ -243,17 +221,6 @@ export function CityUi({
         </button>
       )}
 
-      {pillOpen && npcId && !talkTo && (
-        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" title={text.city.talk}
-          onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
-          <span className="gta-prompt-main">
-            <span className="city-action-verb">{text.city.talk}</span>
-            <span className="city-action-place">{info.label}</span>
-          </span>
-          <span className="gta-keycap" aria-hidden="true"><ActionIcon kind={stopAction[stop] ?? 'talk'} />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
-        </button>
-      )}
-
       <Sheet open={isShop && openSheet} onClose={close} onBack={pickPhoLevel ? backToPhoMenu : undefined}
         title={pickPhoLevel ? text.phoShift.chooseLevel : info.label} closeLabel={text.city.close} backLabel={text.phoShift.levelBack}
         initialFocus={stop === 'pho' && onPhoShift ? phoStartButton : undefined}
@@ -277,9 +244,8 @@ export function CityUi({
               })}
             </div>
             <p className="city-npc-line">
-              {text.city.npc['anh-ti'].name}: {text.city.greeting.anhTi[greet % text.city.greeting.anhTi.length]}
+              {text.city.shopkeeper}: {text.city.greeting.anhTi[greet % text.city.greeting.anhTi.length]}
             </p>
-            <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('anh-ti'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
           </>
         )}
 
@@ -318,29 +284,9 @@ export function CityUi({
             </div>
           )}
 
-        {stop === 'pho' && (
-          <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
-        )}
-
         </>}
       </Sheet>
 
-      {chrome && npc && talkTo && (
-        <div id="city-dialogue-card" ref={dialogueRef} className="city-dialogue" role="dialog" aria-modal="false" aria-label={text.city.dialogue(npc.name)}>
-          <strong>{npc.name}</strong>
-          <p>{npcLine(talkTo, talkTurn, text)}</p>
-          <div className="city-dialogue-actions">
-            <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}{talkTo === 'co-ba' && <> <kbd>{text.phoShift.keys.confirm}</kbd></>}</button>
-            {npc?.action && (
-              <button className="city-talk" type="button" onClick={() => {
-                notify(npc.after ?? '')
-                setTalkTurn((turn) => turn + 1)
-              }}>{npc.action}</button>
-            )}
-            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setTalkTo(null)}><CloseIcon /></button>
-          </div>
-        </div>
-      )}
       {boardSheet}
     </>
   )

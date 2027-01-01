@@ -14,7 +14,7 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
   act: 'swing', beams: false, level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
@@ -336,12 +336,12 @@ it('lists those from later maps between, each with how much faster it is, but no
   expect(names('[data-others] button')).toEqual(['ot'])
 })
 
-it('a black shape tells where to find the friend, with no button that would leave the level; Back returns to the tray', async () => {
+it('a black shape tells where to find the friend and runs there; Back returns to the tray', async () => {
   await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
-  for (const id of ['ghost:phong', 'animal:cuu', 'plant:chuoi']) {
+  for (const [id, place] of [['ghost:phong', 'nghia-trang'], ['animal:cuu', 'safari'], ['plant:chuoi', 'park']]) {
     await act(async () => one(`[data-missing="${id}"]`).click())
-    expect(one('.friend-one').textContent).not.toBe('')
-    expect(one('[data-way]')).toBeNull()
+    await act(async () => one('[data-way]').click())
+    expect(on.onGo).toHaveBeenLastCalledWith(place, id)
     await act(async () => one('.sheet-back').click())
     expect(one('[data-best]')).toBeTruthy()
   }
@@ -448,8 +448,8 @@ it('leads to more light: the number can be pressed, no sign ever hangs under it,
   expect(one('[data-book]')).toBeNull()
   await set({ mates: [{ id: 'duaHau', hearts: 1, lent: true }] })
   await act(async () => one('[data-book]').click())
-  expect(one('.friend-one')).toBeTruthy()
-  expect(one('[data-way]')).toBeNull()
+  await act(async () => one('[data-way]').click())
+  expect(on.onGo).toHaveBeenLastCalledWith('park', 'plant:sen')
 })
 
 it('teaches step by step in the dark: one line, only the thing to do is lit, and a way out at any time', async () => {
@@ -572,4 +572,28 @@ it('in a room says for whom one waits, and offers the room where the levels were
   await show({ room: room(true, false), onRoom })
   expect(one('[data-start]')).toBeNull()
   expect(one('[data-wait]').textContent).toContain('Mai')
+})
+
+it('has one button beside the question mark: into a room, and out of the one that is played in', async () => {
+  const seat = (id: string) => ({ id, ready: true, start: true, here: true }), onRoom = vi.fn(), onLeaveRoom = vi.fn()
+  await set({ toured: true })
+  await show({ room: null, onRoom, onLeaveRoom })
+  await press(one('[data-room="join"]'))
+  // No level: the sheet asks whether to make a room or to type a code.
+  expect(onRoom).toHaveBeenCalledExactlyOnceWith()
+  await set({ toured: true, together: true, phase: 'wave' })
+  await show({ room: { phase: 'play', level: 1, me: 'me', seats: [seat('me'), seat('you')] }, onRoom, onLeaveRoom })
+  expect(one('[data-room="join"]')).toBeNull()
+  // One press by mistake throws nobody out of a fight.
+  await press(one('[data-room="leave"]'))
+  expect(onLeaveRoom).not.toHaveBeenCalled()
+  await press(one('[data-stay]'))
+  expect(one('[data-stay]')).toBeNull()
+  await press(one('[data-room="leave"]'))
+  await press(one('dialog [data-leave]'))
+  expect(onLeaveRoom).toHaveBeenCalledOnce()
+  // Without online play there is no room at all.
+  await set({ toured: true })
+  await show({ room: null, onRoom: undefined, onLeaveRoom })
+  expect(one('[data-room]')).toBeNull()
 })

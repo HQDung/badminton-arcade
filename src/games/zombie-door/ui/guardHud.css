@@ -56,6 +56,9 @@
 /* Everything explained, one press away: right under the menu button, in line with it. */
 .arcade .house-ask { position: absolute; z-index: 6; top: calc(var(--hud-top) + var(--w-btn) + 8px); right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2); filter: var(--w-lift); width: 44px; min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; font: 800 24px/1 var(--w-font); pointer-events: auto; touch-action: manipulation; }
 .arcade .house-ask:active { scale: .94; }
+/* Into a room or out of it: left of the question mark, which never moves for it. */
+.arcade .house-meet { right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2 + 52px); display: grid; place-items: center; }
+.arcade .house-meet svg { width: 26px; height: 26px; }
 .house-help { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .house-help li { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 14px; color: #fff; font: 700 18px/1.3 var(--w-font); text-align: left; }
 .house-help span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }

@@ -62,12 +62,6 @@ export const phoMenu: readonly { id: PhoChoice; price: number }[] = [
 ]
 
 // --- People --------------------------------------------------------------
-export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'co-lan' | 'chu-bay' | 'cu-an' | 'cu-tap' | 'cu-che'
-
-export function npcLine(npc: NpcId, turn: number, text: Copy = copyFor[defaultLocale]): string {
-  return text.city.npc[npc].lines[Math.abs(Math.floor(turn)) % 2]
-}
-
 // --- Onboarding ----------------------------------------------------------
 // The first-run welcome and two coach marks are shown once per browser.
 export const onboardedStorageKey = 'badminton-arcade.onboarded'
