@@ -67,12 +67,12 @@ export function stepCrew(crew: CrewAvatar[], g: Guard) {
     t.x = me.x
     t.z = me.z
     t.yaw = me.yaw
-    if (me.beams) {
+    if (me.hero.beam) {
       if (me.swing < 0.6 && me.swing < a.struck - 0.6) a.cast()
       a.struck = me.swing
     }
-    a.act(!me.beams && me.swing < 0.36 ? me.swing / 0.36 : -1, me.carrying !== null)
-    // Over backwards, until they wake in bed.
+    a.act(!me.hero.beam && me.swing < 0.36 ? me.swing / 0.36 : -1, me.carrying !== null)
+    // Over backwards, until they get up.
     a.root.rotation.x = me.down > 0 ? Math.min(1, (downFor - me.down) * 4) * Math.PI / 2 : 0
   }
 }

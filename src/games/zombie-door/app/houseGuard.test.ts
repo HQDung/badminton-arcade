@@ -1,6 +1,6 @@
 import { placeOpen, putDown } from '../gameplay/guard'
 import { expect, it, vi } from 'vitest'
-import { areas, bedSide, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
+import { areas, cart, houseShelf, levelTable, otherSolids, otherX, useMap, ways } from '../../../otherSide'
 import type { ParkPlantId } from '../../../friends'
 import { levels, prices } from '../gameplay/levels'
 import { tourLong, lostFor } from './houseLook.hot'
@@ -184,17 +184,20 @@ it('stands still while paused', () => {
   expect(house.guard!.foes.some((f) => f.on)).toBe(true)
 })
 
-it('moves the one who walks only when bitten or carried to bed', () => {
+it('moves the one who walks only when bitten, and lets them get up where they fell', () => {
   const { house } = setUp(), me = { x: otherX, z: -5, yaw: 0 }
   house.step(1 / 60, me)
   expect(me).toEqual({ x: otherX, z: -5, yaw: 0 })
   house.guard!.me.pushX = 3
   house.step(1 / 60, me)
   expect(me.x).toBeGreaterThan(otherX)
+  house.guard!.me.pushX = 0
   house.guard!.me.down = 0.01
+  const fell = { ...me }
   expect(house.down()).toBe(true)
   house.step(1 / 60, me)
-  expect(me).toEqual({ ...bedSide, yaw: 0 })
+  expect(house.down()).toBe(false)
+  expect(me).toEqual(fell)
 })
 
 it('pours the broth from beside the cart, once, and starts on a new map from its own place', () => {
@@ -411,7 +414,7 @@ it('the lesson: take, put, watch, put again, read, swing, and be overrun', () =>
     house.act()
   }
   expect(last().demo).toBe(7)
-  expect(g.me.power).toBe(3)
+  expect(g.me.power).toBe(g.me.hero.power)
   // Nobody can hold this, and it does not take long to see.
   let long = 0
   for (; long < 40 && last().phase !== 'lost'; long += 0.1) stand(otherX - 6, -4, 0, 0.1)
@@ -517,7 +520,7 @@ it('the crowd of the lesson is watched in one shot that goes along with it to th
     far = Math.max(far, Math.hypot(...now.map((v, i) => v - before[i])))
     before = now
     if (!fell && g.phase === 'lost') fell = t
-    expect(g.me.down + 3 - g.me.power).toBe(0)
+    expect(g.me.down + g.me.hero.power - g.me.power).toBe(0)
   }
   // No jump anywhere, not as the loss takes over either; from before the crowd to behind it, at the gate.
   expect(far).toBeLessThan(0.25)

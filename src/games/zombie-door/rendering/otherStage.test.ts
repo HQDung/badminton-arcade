@@ -467,3 +467,32 @@ it('takes away the maps nobody needs, all that belongs to them, and raises them 
   stage.lay(1)
   stage.setEnabled(false)
 }, 60000)
+
+it('hangs a bar over whoever fights: as full as they are, red when little is left, and none in the calm while they are whole', () => {
+  const g = createGuard(levels[0], [{ id: 'duaHau', hearts: 1, lent: false }], 2), eye = new Vector3(g.me.x, 6, g.me.z + 8)
+  const bar = (name: string) => {
+    const mesh = scene.meshes.find((m) => m.name === `guard ${name}`) as Mesh
+    // What is drawn now: `thinInstanceGetWorldMatrices` remembers what it read first.
+    const at = mesh._thinInstanceDataStorage.matrixData!
+    return mesh.isEnabled() ? Math.hypot(at[0], at[1], at[2]) : 0
+  }
+  const draw = () => { stage.show(g); stage.step(1 / 60, 1, eye, g.me.x, g.me.z) }
+  stage.setEnabled(true)
+  draw()
+  expect(bar('life plate')).toBe(0)
+  g.phase = 'wave'
+  draw()
+  const whole = bar('life')
+  expect(whole).toBeGreaterThan(0.5)
+  g.me.power = g.me.hero.power / 2
+  draw()
+  expect(bar('life')).toBeCloseTo(whole / 2)
+  g.me.power = 1
+  draw()
+  expect([bar('life'), bar('life low') > 0]).toEqual([0, true])
+  g.me.down = 2
+  draw()
+  expect(bar('life plate')).toBe(0)
+  stage.show(null)
+  stage.setEnabled(false)
+})

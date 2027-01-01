@@ -24,9 +24,7 @@
 .arcade .house-stack > :is(p, div, button) { position: relative; top: auto; left: auto; translate: none; flex: none; max-width: 100%; }
 .arcade .house-stack > button { pointer-events: auto; }
 .arcade .house-stack > .house-say { max-width: min(20em, 100%); }
-.arcade .house-stack > div.house-alarm[data-quiet] { position: absolute; }
 .house-note { margin: 0; color: #fff; font: 800 17px/1.2 var(--w-font); text-align: center; text-wrap: balance; filter: var(--w-lift); }
-.house-say small { display: block; margin-bottom: 4px; color: #ffe3a0; font: 800 16px/1.2 var(--w-font); }
 /* The way out of the lesson, of the tour of a map and of the film of a loss. */
 .arcade .house-skip { position: absolute; z-index: 7; top: var(--house-press); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 6px; width: auto; min-width: 0; height: 56px; margin: 0; padding: 0 22px; border: 0; border-radius: 28px; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 20px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
 .arcade .house-skip svg { width: 18px; height: 18px; fill: currentColor; }
@@ -34,7 +32,7 @@
 /* The lesson: all is dark and shut but the thing to do now, and the way out. */
 .house-dark { position: absolute; z-index: 60; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .house-dark path { fill: transparent; pointer-events: fill; touch-action: none; }
-.arcade:has(.house-dark) :is(.gta-radar, .game-menu-button, .lang-toggle-btn, .house-purse, .house-power, .house-acts button, .virtual-joystick):not([data-lit]) { opacity: .28; }
+.arcade:has(.house-dark) :is(.gta-radar, .game-menu-button, .lang-toggle-btn, .house-purse, .house-acts button, .virtual-joystick):not([data-lit]) { opacity: .28; }
 .arcade :is(.house-purse, .house-acts button, .virtual-joystick) { transition: opacity .25s; }
 .arcade .virtual-joystick[data-lit]::before { content: ""; position: absolute; inset: -8px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 .arcade .house-purse[data-lit]::before { inset: -2px -10px; }
@@ -85,7 +83,6 @@
 .house-count { font: 800 72px/1 var(--w-font); animation: house-tick .3s ease-out; }
 .house-alarm { display: flex; align-items: center; gap: 10px; font: 800 28px/1 var(--w-font); animation: house-alarm 2.6s both; }
 .house-alarm svg { flex: none; width: 44px; height: 44px; }
-.house-alarm[data-quiet] { visibility: hidden; }
 .house-fell { width: max-content; font-size: 22px; line-height: 1.15; }
 .house-alarm circle { fill: #e2573f; }
 .house-storm { color: #ffe3a0; }
@@ -137,9 +134,6 @@
 .arcade .house-acts button:active { scale: 0.94; }
 .arcade .house-acts button:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
 .house-acts kbd { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--w-navy); font: 800 15px/1 var(--w-font); }
-.house-power { position: absolute; top: calc(100% + 10px); display: flex; gap: 7px; }
-.house-power i { width: 9px; height: 9px; border-radius: 50%; background: #1d2b4a80; }
-.house-power i[data-on] { background: #ffe9a8; box-shadow: 0 0 6px #ffcf7a; }
 
 .house-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 28px 12px; }
 .arcade .house-sheet .house-tray button { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 24px; background: none; box-shadow: none; color: #fff; text-align: center; }
@@ -178,7 +172,6 @@
   .arcade .house-dark[data-out] ~ .house-lesson { top: auto; bottom: calc(var(--safe-bottom) + 20px); }
   .arcade .house-acts button[data-pull] { right: calc((var(--w-act) - 56px) / 2); bottom: calc(100% + 18px); }
   .arcade .house-acts button[data-transform] { right: calc(var(--w-act) + 14px); bottom: calc(100% + 18px); }
-  .house-power { right: 24px; }
   /* Here Goku's button is above it, and the room is to the left. */
   .house-tip { right: calc(100% + 16px); bottom: 50%; translate: 0 50%; }
 }

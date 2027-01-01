@@ -14,12 +14,14 @@ import { bar, pebble, spun , move } from '../../../itemShapes'
 import type { Piece } from '../../../peopleShapes'
 import { ringData } from '../../../roundShapes'
 import { pad as cemeteryPad } from '../../cemetery/rendering/cemeteryShapes'
-import { mostFoes, mostPads, mostPlaces } from '../gameplay/guard'
+import { mostFoes, mostPeople, mostPads, mostPlaces } from '../gameplay/guard'
 import { seatColors } from '../gameplay/houseProtocol'
 import { loadFighter } from './fighterShapes'
 import { innerFlames, ringFlames, type Bits, type GuardArt, type Layer, type PlantLayers, type ZombieLayers } from './guardArt.hot'
 
 type Geometry = ReturnType<typeof makeGeometry>
+/** A rounded bar one metre long, lying across. */
+const lifeBar = (thick: number): readonly Piece[] => [bar('#ffffff', [[-0.5, 0, 0, 0.01], [-0.485, 0, 0, thick * 0.75], [-0.46, 0, 0, thick], [0.46, 0, 0, thick], [0.485, 0, 0, thick * 0.75], [0.5, 0, 0, 0.01]], { sides: 12, smooth: 0 })]
 // Room for this many friends to begin with; `holdCrowd` makes more.
 const startPosts = 12
 
@@ -156,6 +158,8 @@ export async function makeGuardArt(scene: Scene, geometry: Geometry, root: Trans
     nest: layer('nest', joined([pebble('#6d3f5f', 0, 0.35, 0, 2.2, 1.1, 2, undefined, 16), pebble('#59304f', 0.5, 0.85, 0.2, 1, 0.8, 1, undefined, 12), pebble('#c6e06a', -0.3, 0.92, -0.2, 0.55, 0.45, 0.55, undefined, 10)]), 4),
     eyes: glowing('night eyes', [pebble('#ffffff', -0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7), pebble('#ffffff', 0.11, 0, 0.27, 0.08, 0.06, 0.04, undefined, 7)], mostFoes, '#e8ff9a'),
     // Worn over the weed: a leaf hat of the south, or a tin bucket upside down.
+    // How much whoever fights still takes, over their heads: the plate, what is left, and the same when it is little.
+    'life plate': glowing('life plate', lifeBar(0.085), mostPeople, '#1d2b4a'), life: glowing('life', lifeBar(0.055), mostPeople, '#7fd66b'), 'life low': glowing('life low', lifeBar(0.055), mostPeople, '#ff5a4a'),
     hat: layer('hat', joined([bar('#e8d59a', [[0, 0.17, 0, 0.42], [0, 0.26, 0, 0.3], [0, 0.46, 0, 0.012]], { sides: 18, smooth: 3 })]), mostFoes),
     bucket: layer('bucket', joined([bar('#aeb6c2', [[0, 0.12, 0, 0.29], [0, 0.46, 0, 0.23], [0, 0.49, 0, 0.012]], { sides: 18, smooth: 0 }), bar('#7f8894', [[0, 0.12, 0, 0.31], [0, 0.16, 0, 0.31]], { sides: 18 })]), mostFoes), shade, zone, broth, cover: each(ring('cover', '#fff4d0', startPosts, 0.4), 1),
     pit: patch('pit', 12, '#3a2a1c', [0.23, 0.16, 0.11], 24, 0.95, [[0.8, 0.85], [1, 0]]),

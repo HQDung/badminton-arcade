@@ -73,13 +73,14 @@ it('tells a place that fell, the waves, the light and what strength is left', as
   expect(host.querySelector('.house-fell')).toBeNull()
   await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1, struck: true })
   expect(one('.house-fell').textContent).toBe(copyFor.vi.house.fell(2))
-  expect(host.querySelectorAll('.house-alarm:not([data-quiet])')).toHaveLength(1)
+  // One thing at a time: nothing of the rush beside it.
+  expect(one('.house-stack').children).toHaveLength(1)
   await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1 })
   // One bar and nothing beside it, so that it stands in the middle under the gates.
   expect(one('.house-waves').children).toHaveLength(1)
   expect(host.querySelectorAll('.house-waves b')).toHaveLength(1)
   expect(one('.house-purse').textContent).toBe('75')
-  expect(host.querySelectorAll('.house-power [data-on]')).toHaveLength(1)
+  expect(one(`[aria-label="${copyFor.vi.house.power(1)}"]`)).toBeTruthy()
   // Level 1 sends twelve: with three left the bar is three quarters full.
   await set({ phase: 'wave', rush: 1, left: 3 })
   expect(one('.house-waves s').style.width).toBe('75%')
@@ -286,12 +287,19 @@ it('says before the last level of a map that there are no paths, on the tour as 
   expect(one('[data-free]')).toBeNull()
 })
 
-it('says so while a sandstorm blows', async () => {
+/** Until the call that a rush begins has faded. */
+const called = async () => { await act(async () => { vi.advanceTimersByTime(2700) }) }
+it('says so while a sandstorm blows, once the rush has been called out', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await show()
   await set({ phase: 'wave', storm: true })
+  expect(one('.house-stack').textContent).toBe(copyFor.vi.house.alarm)
+  await called()
+  expect(one('.house-stack').children).toHaveLength(1)
   expect(one('.house-storm').textContent).toBe(copyFor.vi.house.storm)
   await set({ phase: 'wave', storm: false })
   expect(one('.house-storm')).toBeNull()
+  vi.useRealTimers()
 })
 
 const names = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)].map((card) => card.dataset.pick ?? card.dataset.missing)
@@ -380,7 +388,7 @@ it('tours a map in three short lines, with a way to skip it', async () => {
   await show()
   for (const beat of [1, 2, 3] as const) {
     await set({ look: 1, beat, needs: true, placed: [] })
-    expect(one('.house-say').textContent).toBe(copyFor.vi.door.maps[0] + (beat === 2 ? copyFor.vi.house.hold(3) : copyFor.vi.house.tour[beat === 1 ? 0 : 1]))
+    expect(one('.house-say').textContent).toBe(beat === 2 ? copyFor.vi.house.hold(3) : copyFor.vi.house.tour[beat === 1 ? 0 : 1])
   }
   expect(host.querySelectorAll('button')).toHaveLength(1)
   await act(async () => one('[data-skip]').click())
@@ -395,11 +403,13 @@ it('tours a map in three short lines, with a way to skip it', async () => {
 })
 
 it('leads through the first level one thing at a time, and is quiet once a level has been held', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const fresh = { stars: [] }
   await show({ door: fresh })
   expect(one('[data-start]').hasAttribute('data-focus')).toBe(true)
   await set({ phase: 'wave' })
   expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
+  await called()
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.fight)
   await set({ phase: 'wave', rush: 1, hit: 0 })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.rescue)
@@ -411,6 +421,7 @@ it('leads through the first level one thing at a time, and is quiet once a level
   await set({ phase: 'wave', hit: 0 })
   expect(one('[data-focus]')).toBeNull()
   expect(one('.house-say')).toBeNull()
+  vi.useRealTimers()
 })
 
 it('explains every sign and button on one page, and shows the map again when all is calm', async () => {
@@ -551,13 +562,16 @@ it('counts down to the hole that is about to open', async () => {
 })
 
 it('counts down to the water, and says whom it sent home', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await show()
   const { id } = levels.find(({ dam }) => dam)!
   await set({ level: id, phase: 'wave', risen: 0, risesIn: 7 })
   expect(one('[data-flood]').textContent).toBe(copyFor.vi.house.rising(7))
   await set({ level: id, phase: 'wave', risen: 1, washed: 2 })
+  await act(async () => { vi.advanceTimersByTime(2700) })
   expect(one('[data-flood]')).toBeNull()
   expect(one('[data-washed]').textContent).toBe(copyFor.vi.house.washed(2))
+  vi.useRealTimers()
 })
 
 it('in a room says for whom one waits, and offers the room where the levels were', async () => {

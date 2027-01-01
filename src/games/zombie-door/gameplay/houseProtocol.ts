@@ -1,19 +1,17 @@
 // What phones and the room that guards one house together say to each other (server/houseRoom.ts).
-import { normalizePresenceLook, readAppearance } from '../../../characterAppearance.ts'
+import { normalizePresenceLook } from '../../../characterAppearance.ts'
 import { fighterOf, friends, type FighterId } from '../../../friends.ts'
 import { isValidPlayerName, normalizePlayerName } from '../../../multiplayer/clubProtocol.ts'
 import type { Mate, Phase } from './guard.ts'
 import { levels } from './levels.ts'
 
-/** Whoever wears Goku fights with a beam. The phone and the room both read it from the look. */
-export const throwsBeam = (look: string | null | undefined) => readAppearance(look ?? null).character === 'goku'
 export const houseRoomPath = '/ws/house'
 /** The ring under everybody's guardians, by seat: none of them is a colour that means something in the fight. */
 export const seatColors = ['#5cc8ff', '#ff8fd6', '#b79bff', '#f4f1ea', '#ffa95c', '#6fe0a8', '#ff7a7a', '#7d8bff'] as const
 
 /** A friend somebody brings along. */
 export type Brought = { id: FighterId; hearts: 1 | 2 | 3 }
-export const houseDeeds = ['swing', 'pick', 'put', 'lift', 'pull', 'drop', 'pad', 'kindle', 'pour', 'fell', 'takeLamp', 'setLamp'] as const
+export const houseDeeds = ['swing', 'pick', 'put', 'lift', 'pull', 'drop', 'pad', 'kindle', 'pour', 'fell', 'takeLamp', 'setLamp', 'change'] as const
 export type HouseDeed = (typeof houseDeeds)[number]
 /** `open` is the highest level open to them. */
 type Guest = { token: string; name?: string; look?: string | null; mates: Brought[]; open: number }
