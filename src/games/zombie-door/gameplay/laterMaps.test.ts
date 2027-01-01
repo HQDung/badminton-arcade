@@ -50,9 +50,6 @@ it('takes a friend on the water only on a lily pad, and wades zombies slowly', (
   expect(g.light).toBeLessThan(light)
   g.carrying = 'duaHau'
   expect(canStand(g, x, z)).toBe(true)
-  // A pad under a friend who was kept there comes back by itself.
-  const again = createGuard(of(3)[0], matesFor(emptyFriends(), 7), 1, [{ id: 'duaHau', x, z, yaw: 0 }])
-  expect(again.posts.filter((p) => p.on)).toHaveLength(1)
 })
 
 it('hides zombies in the dark of the cemetery until a stone lantern is lit', () => {

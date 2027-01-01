@@ -25,3 +25,9 @@ it('on court and in the ring nothing at the top lies over its neighbour', () => 
   const boxing = readFileSync('src/games/boxing/ui/BoxingGame.tsx', 'utf8')
   expect(boxing.slice(boxing.indexOf('className="boxing-heads"'), boxing.indexOf('className="boxing-banner"'))).toContain('boxing-ko-toast')
 })
+
+// On an iPhone "Go and help" was blue on coral: Safari's own colour for a button that names none.
+it('no button is left to the blue an iPhone gives it', () => {
+  expect(css).toMatch(/:where\(button:not\(:disabled\)\) \{ color: #000; \}/)
+  expect(readFileSync('src/games/zombie-door/ui/raidScreen.css', 'utf8')).toMatch(/\.door-overlay \.door-go \{[^}]*[; ]color: #fff/)
+})

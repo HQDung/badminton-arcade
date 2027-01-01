@@ -19,7 +19,6 @@ export { canStand, lostLand }
 /** `ways` are the ones they take, of otherSide.ts. */
 export type Level = { id: number; map: MapId; ways: readonly number[]; /** Ways and places beyond the map's own three, for as many people more (moreWays.ts). */ extra?: number; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; /** A storm brings the bamboo down (culms.ts). */ windy?: true; /** Nothing is seen but by the light of the lanterns one carries about (jungle.ts). */ night?: true; light: number; /** Light in one drop, where it is less than `dropLight`. */ drop?: number; /** Bites each place takes, where it is fewer than its number of places gives (`toughOf`). */ bites?: number; /** How many times what its kind takes a zombie takes here: they are drawn bigger for it, and a push moves them that much less. */ thick?: number; /** How many times as long friends rest here: the later the level, the more is left to the rackets. */ weary?: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
 export type Mate = { id: FighterId; hearts: 1 | 2 | 3; lent: boolean }
-export type Kept = { id: FighterId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
 export type FoeKind = 'thuong' | 'toc' | 'non' | 'xo' | 'nhanh' | 'to' | 'trum'
 
@@ -310,8 +309,6 @@ export type Guard = {
   past: boolean
   // How many friends the water has sent home, and seconds since the last of them.
   washed: number; sinceWashed: number
-  // What a round called off goes back to.
-  before: { worth: number }
 }
 
 const many = <T>(count: number, make: () => T) => Array.from({ length: count }, make)
@@ -335,7 +332,7 @@ export function join(g: Guard, mates: readonly Mate[]): Me | null {
 }
 /** Whether whoever acts now may lift this one or take it away: their own, and what somebody left behind for good. */
 export const mine = (g: Guard, post: Post): boolean => g.people[post.by] === g.me || g.people[post.by].gone
-export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept: readonly Kept[] = []): Guard {
+export function createGuard(level: Level, mates: readonly Mate[], seed = 1): Guard {
   useMap(level.map)
   let state = seed >>> 0
   const random = () => {
@@ -372,20 +369,12 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     areas: areas.map(() => ({ hold: 1, hurt: 9 })),
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? nestSpots.slice(0, 3 + (level.extra ?? 0)).map((_, way) => shutNow().includes(way) ? 0 : nestHold) : [],
     traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
-    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, culms: newCulms(level.map), lanterns: newLanterns(level.night), before: { worth: 0 },
+    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, culms: newCulms(level.map), lanterns: newLanterns(level.night),
   }
   g.tough = toughOf(level, placesLeft(g))
   for (const place of g.areas) place.hold = g.tough
-  for (const { id, x, z, yaw } of kept) {
-    // Whoever was left on the water finds the pad there again.
-    if (inWater(x, z) && !onPad(g, x, z)) g.pads.push({ x, z })
-    if (pick(g, id) && !putDown(g, x, z, Number.isFinite(yaw) ? yaw : 0)) drop(g)
-  }
-  g.news = 0
   return g
 }
-
-const worth = (g: Guard) => g.posts.reduce((sum, { on, paid }) => on ? sum + paid : sum, 0)
 
 export function ring(g: Guard): boolean {
   if (g.phase !== 'calm' || g.me.down) return false
@@ -394,7 +383,6 @@ export function ring(g: Guard): boolean {
   g.turn = 0
   g.wait = g.level.holes ? warn : 0.6
   g.washed = 0
-  g.before.worth = g.light + worth(g)
   g.news |= news.rung
   return true
 }
@@ -604,19 +592,4 @@ export function payHeld(g: Guard): void {
   g.areas.forEach(({ hold }, i) => { if (hold > 0 && placeOpen(g, i)) g.light += heldLight })
 }
 
-/** Leaving in the middle of a round: it can be tried again with the friends it began with, less those only its own light could pay for. */
-export function callOff(g: Guard): void {
-  for (const me of g.people) me.carrying = null
-  if (g.phase !== 'wave') return
-  tidy(g)
-  g.broth.full = g.level.map === 2
-  g.phase = 'calm'
-  g.turn = 0
-  g.washed = 0
-  if (g.level.dam) setFlood(0)
-  for (let i = g.posts.length - 1; i >= 0 && worth(g) > g.before.worth; i--) g.posts[i].on = false
-  g.light = Math.max(0, g.before.worth - worth(g))
-}
-
 export const stars = (g: Guard): 0 | 1 | 2 | 3 => g.phase === 'won' ? g.score : 0
-export const keep = (g: Guard): Kept[] => g.posts.filter(({ on }) => on).map(({ id, hx, hz, yaw }) => ({ id, x: hx, z: hz, yaw }))

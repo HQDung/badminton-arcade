@@ -29,7 +29,7 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const show = (more: Partial<GuardHudProps> = {}) => act(async () => root.render(
-  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud fresh={false} panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
+  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud fresh={false} panel={null} door={{ stars: [2] }} won={null} mine={emptyFriends()} {...on} {...more} />,
 ))
 const set = (more: Partial<GuardView>) => act(async () => store.set({ ...calm, ...more }))
 const one = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!
@@ -159,7 +159,7 @@ it('the map shows every level with its stars, and a card before one is played', 
 })
 
 it('clouds lie over every map that cannot be played yet', async () => {
-  await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
+  await show({ panel: 'levels', door: { stars: [3, 3, 3] } })
   expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10'])
   expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(6)
 })
@@ -395,7 +395,7 @@ it('tours a map in three short lines, with a way to skip it', async () => {
 })
 
 it('leads through the first level one thing at a time, and is quiet once a level has been held', async () => {
-  const fresh = { stars: [], posts: [] }
+  const fresh = { stars: [] }
   await show({ door: fresh })
   expect(one('[data-start]').hasAttribute('data-focus')).toBe(true)
   await set({ phase: 'wave' })
@@ -454,7 +454,7 @@ it('leads to more light: the number can be pressed, no sign ever hangs under it,
 
 it('teaches step by step in the dark: one line, only the thing to do is lit, and a way out at any time', async () => {
   const { steps } = copyFor.vi.house.demo
-  await show({ door: { stars: [], posts: [] } })
+  await show({ door: { stars: [] } })
   const scene = async (more: Partial<GuardView>, line: keyof typeof steps) => {
     await set({ ...more })
     expect(one('.house-say').textContent).toContain(steps[line])
@@ -506,7 +506,7 @@ it('only the friend that glows can be taken in the lesson', async () => {
 })
 
 it('lets a newcomer walk in before anything asks for attention', async () => {
-  await show({ fresh: true, door: { stars: [], posts: [] } })
+  await show({ fresh: true, door: { stars: [] } })
   await set({ needs: true })
   expect(host.querySelector('button')).toBeNull()
   expect(host.textContent).toBe(copyFor.vi.house.demo.walk)
@@ -515,7 +515,7 @@ it('lets a newcomer walk in before anything asks for attention', async () => {
 })
 
 it('a key does all a finger can in the lesson, even after the dark closed over a pressed button', async () => {
-  await show({ desktop: true, door: { stars: [], posts: [] } })
+  await show({ desktop: true, door: { stars: [] } })
   const key = () => act(async () => houseButton()!.click()), frame = () => act(async () => { await new Promise((done) => setTimeout(done, 50)) })
   await set({ demo: 1, needs: true })
   await frame()
@@ -539,7 +539,7 @@ it('a key does all a finger can in the lesson, even after the dark closed over a
 })
 
 it('says why the gate lets nobody out during the lesson', async () => {
-  await show({ door: { stars: [], posts: [] } })
+  await show({ door: { stars: [] } })
   await set({ demo: 3, phase: 'wave', shut: true })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.demo.shut)
 })

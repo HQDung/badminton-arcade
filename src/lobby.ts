@@ -95,8 +95,7 @@ import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
-import { postsOn, standOn, type Stood } from './games/zombie-door/save/doorSave'
-import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
+import { downFor, news } from './games/zombie-door/gameplay/guard'
 import { demoLevel, demoMates, levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
@@ -391,9 +390,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // The other side of the old gate, built while the visitor crosses its bridge.
   let over: OtherStage | undefined
   let overAsked = false
-  // The level that waits there, who stood where, and how many have been held.
+  // The level that waits there, and how many have been held.
   // `houseFresh`: a newcomer, who comes into the empty map of the lesson first.
-  let houseFresh = false, houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
+  let houseFresh = false, houseLevel = 1, houseHeld = 0
   // Seconds the view still turns to the street after a wave is started.
   let streetTurn = 0
   let racketAsked = false
@@ -407,10 +406,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
       air.storm(!!view?.storm)
       houseEvents?.view(view)
-    },
-    kept(kept) {
-      houseKept = standOn(houseKept, mapNow(), kept)
-      houseEvents?.kept([...houseKept])
     },
     happened(flags) {
       if (flags & news.rung) {
@@ -430,7 +425,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function layLevel(level: number, came = false) {
     houseLevel = level
     const next = houseFresh ? demoLevel : levels[level - 1] ?? levels[0], moved = !came && house.guard && house.guard.level.map !== next.map
-    house.start(next, houseFresh ? demoMates : houseMates(level), houseFresh ? [] : postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
+    house.start(next, houseFresh ? demoMates : houseMates(level), Math.floor(Math.random() * 2 ** 31))
     // Another map: from its own first place, with the gate behind one.
     if (moved && overThere) {
       stopWalking()
@@ -2767,11 +2762,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.gate.setLit(on)
       dirty = true
     },
-    /** Which level waits in the other world, who stood where, and how many are held. */
-    setHouse(level: number, kept: readonly Stood[], held: number, fresh = false) {
+    /** Which level waits in the other world, and how many are held. */
+    setHouse(level: number, held: number, fresh = false) {
       houseFresh = fresh
       houseLevel = level
-      houseKept = kept
       houseHeld = held
       over?.setHeld(held)
       askMaps()
@@ -2805,9 +2799,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     /** Lays this level out now, for the visitor who is over there. */
     startLevel(level: number) {
       const map = mapOf(level), lay = () => {
-        // A level that is chosen is played from the start: nobody is left standing on its map.
-        houseKept = standOn(houseKept, map, [])
-        houseEvents?.kept([...houseKept])
         layLevel(level)
         dirty = true
       }
@@ -2829,7 +2820,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardWelcome: () => house.welcome(),
     guardDemo: layDemo,
     guardNext: () => house.next(),
-    /** From the lesson to the level that waits, with whoever stood there. */
+    /** From the lesson to the level that waits. */
     guardReal() {
       houseFresh = false
       const map = mapOf(houseLevel), lay = () => {

@@ -25,6 +25,8 @@
 html, body, #root { height: 100%; }
 body { margin: 0; overflow: hidden; }
 button { font: inherit; cursor: pointer; }
+/* An iPhone writes in blue on every button that names no colour of its own: black, as everywhere else. */
+:where(button:not(:disabled)) { color: #000; }
 .visually-hidden {
   position: absolute;
   width: 1px;
