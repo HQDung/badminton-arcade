@@ -221,9 +221,9 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
   }, [desktop])
   return (
     <>
-    {/* Not for fighting, so not among these: under the question mark, in one place for both. */}
-    {onRoom && !view.carrying && <button type="button" className="house-ask house-under" data-open="room" aria-haspopup="dialog" aria-label={text.houseRoom.title} onClick={() => onRoom()}><People /></button>}
-    {view.phase === 'calm' && !onRoom && !view.demo && !view.carrying && <button type="button" className="house-ask house-under" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
+    {/* Not for fighting, so not among these: at the top beside the room and the question mark, in one place for both. */}
+    {onRoom && !view.carrying && <button type="button" className="house-ask house-level-key" data-open="room" aria-haspopup="dialog" aria-label={text.houseRoom.title} onClick={() => onRoom()}><People /></button>}
+    {view.phase === 'calm' && !onRoom && !view.demo && !view.carrying && <button type="button" className="house-ask house-level-key" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
     <div className="house-acts" role="group" aria-label={copy.actions}>
       {view.carrying
         ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>

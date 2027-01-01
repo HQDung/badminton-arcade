@@ -4,10 +4,10 @@
 .house-top {
   position: absolute;
   z-index: 6;
-  /* In the very middle, under the top row: how much of the round has fallen; in the lesson the gates that are left above it. */
-  top: calc(var(--hud-top) + var(--w-btn) + 8px);
-  left: 0;
-  right: 0;
+  /* Right under the round map and as wide as it: how much of the round has fallen. */
+  top: calc(var(--map-end) + 8px);
+  left: var(--w-edge-l);
+  width: var(--w-map);
   display: grid;
   justify-items: center;
   gap: 10px;
@@ -18,6 +18,8 @@
 .arcade .house-start svg { width: 22px; height: 22px; fill: currentColor; }
 .arcade .house-start:active { scale: .95; }
 /* Start, Skip and all the words of the house in one column: what comes next goes under what is there, so nothing ever lies on anything. */
+/* Messages of the app go under the bar; on a low screen they stand beside the map anyway. */
+@media (min-height: 501px) { .arcade:has(.house-top) { --words-top: calc(var(--map-end) + 46px); } }
 .house-stack { position: absolute; z-index: 6; top: var(--house-press); left: 24px; right: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
 .arcade .house-stack > :is(p, div, button) { position: relative; top: auto; left: auto; translate: none; flex: none; max-width: 100%; }
 .arcade .house-stack > button { pointer-events: auto; }
@@ -58,8 +60,9 @@
 .arcade .house-ask:active { scale: .94; }
 /* Into a room or out of it: left of the question mark, which never moves for it. */
 .arcade .house-meet { right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2 + 52px); display: grid; place-items: center; }
-.arcade .house-under { top: calc(var(--hud-top) + var(--w-btn) + 60px); display: grid; place-items: center; }
-.arcade .house-under svg { width: 28px; height: 28px; }
+/* Left of both: it goes while a round is on, and neither moves for it. */
+.arcade .house-level-key { right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2 + 104px); display: grid; place-items: center; }
+.arcade .house-level-key svg { width: 28px; height: 28px; }
 .house-help .house-gold { background: var(--w-gold); }
 .arcade .house-meet svg { width: 26px; height: 26px; }
 .house-help { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
@@ -94,7 +97,7 @@
 .house-stats svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 /* One stretch for each wave: it fills as its zombies fall, and turns gold once it is held. */
 .house-waves { display: flex; align-items: center; justify-content: center; min-height: 28px; }
-.house-waves i { position: relative; width: 112px; height: 11px; border-radius: 6px; background: #1d2b4a99; }
+.house-waves i { position: relative; width: calc(var(--w-map) - 28px); height: 11px; border-radius: 6px; background: #1d2b4a99; }
 .house-waves s { display: block; height: 100%; border-radius: 6px; background: var(--w-gold); transition: width .3s ease-out; }
 /* The head of a zombie is the knob: it goes along as they fall. */
 .house-waves b { position: absolute; top: 50%; width: 28px; height: 28px; translate: -50% -50%; transition: left .3s ease-out; }
@@ -160,11 +163,6 @@
 .arcade .house-won p { display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font: 800 34px/1 var(--w-font); }
 .house-won p .ui-icon { width: 40px; height: 40px; }
 
-/* On a phone the bar is short, in the middle and in line with the buttons beside it, clear of them even when it is full. */
-@media (max-width: 480px) {
-  .house-waves { min-height: 44px; }
-  .house-waves i { width: 84px; }
-}
 @media (max-width: 340px) {
   .arcade .house-stack > .house-say { font-size: 18px; }
   .arcade .house-stack > .house-alarm { font-size: 22px; }
@@ -173,8 +171,6 @@
   .arcade { --house-press: calc(var(--hud-top) + 52px); }
   /* Clear of the buttons at the right, which reach up beside the words here. */
   .arcade .house-stack > .house-say { max-width: min(16em, 100%); }
-  .house-top { top: var(--hud-top); gap: 6px; }
-  .house-waves { min-height: 28px; }
   .arcade .house-say.house-lesson { top: calc(var(--hud-top) + 140px); max-width: min(20em, calc(100% - 48px)); font-size: 18px; }
   .arcade .house-lesson .house-start { margin-top: 8px; }
   .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }
