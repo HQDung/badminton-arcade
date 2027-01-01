@@ -89,13 +89,14 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from 
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { bedSide, crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId } from './otherSide'
+import { crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId } from './otherSide'
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
+import { heroOf } from './games/zombie-door/gameplay/heroes'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
-import { downFor, news } from './games/zombie-door/gameplay/guard'
+import { downFor, gateStart, news } from './games/zombie-door/gameplay/guard'
 import { demoLevel, demoMates, levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
@@ -412,10 +413,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         streetTurn = 1.6
       }
       if (flags & news.knocked) stopWalking()
-      if (flags & news.woke) {
-        heading = cameraHeading = 0
-        snap = true
-      }
       dirty = true
       houseEvents?.happened(flags)
     },
@@ -424,10 +421,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   /** `came` just now through the gate: then one stands where one stands. */
   function layLevel(level: number, came = false) {
     houseLevel = level
-    const next = houseFresh ? demoLevel : levels[level - 1] ?? levels[0], moved = !came && house.guard && house.guard.level.map !== next.map
+    const next = houseFresh ? demoLevel : levels[level - 1] ?? levels[0]
     house.start(next, houseFresh ? demoMates : houseMates(level), Math.floor(Math.random() * 2 ** 31))
-    // Another map: from its own first place, with the gate behind one.
-    if (moved && overThere) {
+    // Always from the great gate, with it behind one (owner, 2027-01-01).
+    if (!came && overThere) {
       stopWalking()
       placePlayer(house.guard!.me)
     }
@@ -493,13 +490,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
     }
     const g = house.guard
+    if (g?.me.hero.beam && !g.me.changed && athlete.gokuState() === 'gold') house.change()
     if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z || guardSpot.yaw !== player.rotation.y) {
       player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
       player.rotation.y = guardSpot.yaw
       frame()
     }
     if (g?.me.down && athlete.gokuCasting()) athlete.cancelGokuKamehameha()
-    const swung = g?.me.beams && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
+    const swung = g?.me.hero.beam && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
     athlete.swing(swung < 1 ? swung : -1)
     if (swung < 1.4) dirty = true
     if (streetTurn > 0) {
@@ -1593,10 +1591,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     stopWalking()
     house.room(laid, seat, link)
     callCrew(laid, seat)
-    if (!again) {
-      placePlayer(house.guard!.me)
-      keepSide()
-    }
+    placePlayer(house.guard!.me)
+    if (!again) keepSide()
     layMap()
     sightClub()
     walkPose(0, false)
@@ -1879,7 +1875,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
     if (over.teach(house.sight(lampSpot), lampSpot, player, frameDt)) dirty = true
-    // Knocked over backwards, until they wake in bed.
+    // Knocked over backwards, until they get up there.
     const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
     haunted.rotation.x = lie * Math.PI / 2
     haunted.position.y += lie * 0.16
@@ -2287,7 +2283,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setAppearance(appearance: Appearance) {
     localLook = encodeAppearance(appearance)
     localGoku = appearance.character === 'goku'
-    house.setBeams(localGoku)
+    house.setHero(heroOf(localLook))
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
     holdRacket()
@@ -2585,7 +2581,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return started
     },
     startGokuKamehameha(now: number) {
-      if (overThere && house.guard?.me.beams) {
+      if (overThere && house.guard?.me.hero.beam) {
         if (!house.strike()) return false
         castInFight()
         return true
@@ -2784,14 +2780,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
       dirty = true
     },
-    /** To try a level again: straight to the bed. */
+    /** To try a level again: straight to the great gate. */
     enterHouse(level: number) {
       askOver()
       if (!over?.has(mapOf(level))) return false
       houseFresh = false
       houseLevel = level
       layMap()
-      placePlayer(bedSide)
+      placePlayer(gateStart)
       keepSide()
       walkPose(0, false)
       detectLocation()
@@ -2809,9 +2805,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
     guardDo(): GuardAct | null {
-      if (house.guard?.me.beams && athlete.gokuState() === 'transforming') return null
+      if (house.guard?.me.hero.beam && athlete.gokuState() === 'transforming') return null
       const did = house.act(), me = house.guard?.me
-      if (did === 'swing' && me?.beams && me.swing === 0) castInFight()
+      if (did === 'swing' && me?.hero.beam && me.swing === 0) castInFight()
       return did
     },
     guardPick: (id: FighterId) => house.pick(id),

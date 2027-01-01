@@ -3,6 +3,7 @@
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
 import { chapterOfFriend, friendOf, type FighterId } from '../../../friends.ts'
+import { plain, type Hero } from './heroes.ts'
 import { roam } from './roam.ts'
 import { holeRoutes, pack, pickHoles, warn } from './holes.ts'
 import { allWays, areaAt, areas, nestSpots, brothFlood, holdGround, useGround, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, settleOver, shutNow, shutWays, useMap, walkWays, ways, type Ground, type MapId } from '../../../otherSide.ts'
@@ -30,16 +31,17 @@ const startPosts = 12
 export const mostFoes = 20
 /** How many are about at once: fewer on the first map, which one person is to hold alone. */
 const foesOn = (level: Level) => level.id > 1 ? mostFoes : 14
-export const fullPower = 3
-export const downFor = 4
+export const downFor = 3
+/** Seconds nobody bites whoever has just got up, for they get up right where they fell. */
+export const upSafe = 2.5
 export const swingRest = 0.42
 export const swingHits = 0.14
 /** Whoever wears Goku throws a beam instead of swinging a racket: how many metres it goes and to each side of its middle, from when until when it
- *  strikes and how often, what each blow does, seconds until the next one, and how far to each side it turns by itself to whoever is near. */
-export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, blow: 2, rest: 1.95, turns: 1.2 }
+ *  strikes and how often, seconds until the next one, and how far to each side it turns by itself to whoever is near. */
+export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, rest: 1.95, turns: 1.2 }
 /** Seconds between two blows of somebody, and until one lands. */
-export const nextBlow = (me: Me) => me.beams ? beam.rest : swingRest
-export const landsAt = (me: Me) => me.beams ? beam.from : swingHits
+export const nextBlow = (me: Me) => me.hero.beam ? beam.rest : swingRest
+export const landsAt = (me: Me) => me.hero.beam ? beam.from : swingHits
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
 /** A friend fighting on the map it was met on: it suits the place. The lotus, which makes the light, is left out. */
@@ -257,8 +259,8 @@ export type Me = {
   x: number; z: number; yaw: number; power: number
   // Seconds left lying down, and since the last swing.
   down: number; swing: number
-  // Whether they wear Goku and throw a beam.
-  beams: boolean
+  // What their skin gives them, and whether they have transformed.
+  hero: Hero; changed: boolean
   // Seconds safe after a bite, and of rest indoors; metres a second a bite shoves.
   safe: number; mend: number; pushX: number; pushZ: number
   // Bites a friend takes for them, and seconds they run twice as fast.
@@ -320,7 +322,9 @@ const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0,
 const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, by: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, hx: 0, hz: 0, tx: 0, tz: 0, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
 export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false, rise: 0, down: false, goal: -1, trail: null as readonly Point[] | null, camp: -1, campX: 0, campZ: 0, safe: false }
 const newTrap = (): Trap => ({ on: false, kind: 'pit', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
-const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, beams: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
+const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: plain.power, down: 0, swing: 9, hero: plain, changed: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
+/** Where one begins: right inside the great gate. */
+export const gateStart: Point = { x: otherGate.x, z: firstAt[0][1] }
 /** One more who plays along, with friends of their own, beside whoever is there. */
 export function join(g: Guard, mates: readonly Mate[]): Me | null {
   if (g.people.length >= mostPeople) return null
@@ -493,7 +497,7 @@ export function aim(g: Guard, me: Me) {
 export function swing(g: Guard): boolean {
   if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < nextBlow(g.me)) return false
   g.me.swing = 0
-  if (g.me.beams) aim(g, g.me)
+  if (g.me.hero.beam) aim(g, g.me)
   return true
 }
 

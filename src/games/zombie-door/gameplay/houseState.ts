@@ -19,7 +19,7 @@ export function writeState(g: Guard, heard: readonly Heard[], round: number, tic
   const out: HouseState = {
     type: 'house_state', round, tick, phase: g.phase, light: g.light, news: g.news,
     now: [g.turn, g.sent, cm(g.wait), g.fallen, g.score, old(g.struck), g.through, cm(g.blown), floodNow(), g.washed, old(g.sinceWashed)],
-    people: g.people.map((me, i) => [cm(me.x), cm(me.z), cm(me.yaw), me.power, cm(me.down), old(me.swing), cm(me.pushX), cm(me.pushZ), me.shield, cm(me.fast), me.carrying ?? '', me.bearing, me.here ? 1 : 0, me.gone ? 1 : 0, me.news, heard[i].at, heard[i].seq]),
+    people: g.people.map((me, i) => [cm(me.x), cm(me.z), cm(me.yaw), me.power, cm(me.down), old(me.swing), cm(me.pushX), cm(me.pushZ), me.shield, cm(me.fast), me.carrying ?? '', me.bearing, me.here ? 1 : 0, me.gone ? 1 : 0, me.news, heard[i].at, heard[i].seq, me.changed ? 1 : 0]),
     foes: g.foes.flatMap((foe, i) => foe.on ? [[i, kinds.indexOf(foe.kind), cm(foe.x), cm(foe.z), cm(foe.yaw), cm(foe.hp), old(foe.hurt), foe.camp, (foe.mark ? 1 : 0) + (foe.down ? 2 : 0) + (foe.safe ? 4 : 0),
       ...seldom.flatMap((key, k) => foe[key] ? [k, cm(foe[key])] : [])]] : []),
     posts: g.posts.flatMap((post, i) => post.on ? [[i, post.id, post.hearts, cm(post.x), cm(post.z), cm(post.yaw), post.by, post.area, post.asleep ? 1 : 0, old(post.act), post.go, cm(post.wait), post.paid, cm(post.hx), cm(post.hz)]] : []),
@@ -54,6 +54,7 @@ export function readState(g: Guard, state: HouseState, self: number, moves?: Mov
   state.people.forEach((row, i) => {
     const me: Me | undefined = g.people[i]
     if (!me) return
+    if (row[17]) me.changed = true
     const [x, z, yaw, power, down, swing, pushX, pushZ, shield, fast, , bearing, here, gone, heard] = row as number[]
     const fresh = !me.here || me.down > 0 !== down > 0
     Object.assign(me, { power, down, shield, fast, bearing, here: !!here, gone: !!gone })

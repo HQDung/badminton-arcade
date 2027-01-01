@@ -3,7 +3,8 @@ import { HouseRoomEngine } from './houseRoom.ts'
 import type { PvpSocket } from './roomCore.ts'
 import { levels } from '../src/games/zombie-door/gameplay/levels.ts'
 import { goodSpot, placeOpen, type Guard } from '../src/games/zombie-door/gameplay/guard.ts'
-import { throwsBeam, type HouseCommand, type HouseEvent } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
+import { heroes, heroOf, plain } from '../src/games/zombie-door/gameplay/heroes.ts'
+import { type HouseCommand, type HouseEvent } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
 import { encodeAppearance, readAppearance } from '../src/characterAppearance.ts'
 
 let engine: HouseRoomEngine
@@ -146,8 +147,8 @@ it('gives the beam to whoever came in as Goku, and a place to hold to each of fo
   await phones[0].say({ type: 'house_level', level: 5 })
   for (const one of phones) await one.say({ type: 'house_ready', ready: true })
   const { guard } = inside(code)
-  expect(guard.people.map(({ beams }) => beams)).toEqual([false, false, true, false])
-  expect(throwsBeam(phones[0].last('house_laid')!.people[2].look)).toBe(true)
+  expect(guard.people.map(({ hero }) => hero)).toEqual([plain, plain, heroes.goku, plain])
+  expect(heroOf(phones[0].last('house_laid')!.people[2].look)).toBe(heroes.goku)
   expect(guard.areas.filter((_, i) => placeOpen(guard, i))).toHaveLength(4)
   Object.assign(guard.foes[0], { on: true, hp: 50, armor: 0, x: guard.people[2].x, z: guard.people[2].z - 6, still: 99 })
   guard.people[2].yaw = 0

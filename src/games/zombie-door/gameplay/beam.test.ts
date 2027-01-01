@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { encodeAppearance, readAppearance } from '../../../characterAppearance'
 import { beam, createGuard, swing, type Guard } from './guard'
 import { stepGuard } from './guard.hot'
-import { throwsBeam } from './houseProtocol'
+import { change, heroes, heroOf, plain, wear } from './heroes'
 import { levels } from './levels'
 
 /** One zombie of each of these spots, that many metres ahead and to the side of somebody in the dry safari, where nothing stands in between. */
@@ -11,7 +11,7 @@ function meet(beams: boolean, spots: readonly [ahead: number, side: number][]) {
   g.light = 0
   g.phase = 'wave'
   g.wait = 1e9
-  g.me.beams = beams
+  wear(g.me, beams ? heroes.goku : plain)
   Object.assign(g.me, { x: 408, z: -20, yaw: 0, safe: 99 })
   spots.forEach(([ahead, side], i) => Object.assign(g.foes[i], { on: true, kind: 'thuong', hp: 50, armor: 0, linked: 0, x: g.me.x + side, z: g.me.z - ahead, still: 99, rise: 0, safe: 0 }))
   return g
@@ -20,9 +20,9 @@ const lost = (g: Guard, i: number) => 50 - g.foes[i].hp
 const run = (g: Guard, seconds: number) => { for (let t = 0; t < seconds; t += 0.05) stepGuard(g, 0.05) }
 
 it('is thrown by whoever wears Goku, and by nobody else', () => {
-  expect(throwsBeam(encodeAppearance({ ...readAppearance(null), character: 'goku' }))).toBe(true)
-  for (const look of [null, undefined, '', encodeAppearance(readAppearance(null))]) expect(throwsBeam(look)).toBe(false)
-  expect(createGuard(levels[0], [], 1).me.beams).toBe(false)
+  expect(heroOf(encodeAppearance({ ...readAppearance(null), character: 'goku' }))).toBe(heroes.goku)
+  for (const look of [null, undefined, '', encodeAppearance(readAppearance(null))]) expect(heroOf(look)).toBe(plain)
+  expect(createGuard(levels[0], [], 1).me.hero).toBe(plain)
 })
 
 it('strikes everybody along ten metres, where the racket reaches only who is close', () => {
@@ -56,4 +56,28 @@ it('charges first, rests after, and ends with whoever is knocked over', () => {
   g.me.down = 5
   run(g, 1)
   expect(lost(g, 0)).toBe(0)
+})
+
+it('makes every skin tougher and stronger than the plain player, and stronger still once transformed', () => {
+  for (const hero of Object.values(heroes)) {
+    expect(hero.power).toBeGreaterThan(plain.power)
+    expect(hero.blow).toBeGreaterThan(plain.blow)
+  }
+  const g = meet(true, [[4, 0]])
+  expect(change(g.me)).toBe(true)
+  expect(change(g.me)).toBe(false)
+  swing(g)
+  run(g, beam.rest)
+  expect(lost(g, 0)).toBe(9)
+  expect(change(meet(false, []).me)).toBe(false)
+})
+
+it('never heals whoever changes their skin in a fight', () => {
+  const g = meet(false, [])
+  g.me.power = 2
+  wear(g.me, heroes.goku, false)
+  expect(g.me.power).toBe(2)
+  wear(g.me, heroes.goku)
+  wear(g.me, plain, false)
+  expect(g.me.power).toBe(plain.power)
 })

@@ -3400,9 +3400,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [desktop, desktopHint, chrome.lobby])
 
 
-  /** In the city they stand in the column under the map: beside the coins they would lie on the map. */
-  const gokuButtons = gokuHudVisible && gokuHud.kamehamehaVisible && (
-    <div className="goku-actions" data-over={overThere || undefined}>
+  /** In the city they stand in the column under the map: beside the coins they would lie on the map. Beyond the gate the HUD of the fight has them. */
+  const gokuButtons = gokuHudVisible && !overThere && gokuHud.kamehamehaVisible && (
+    <div className="goku-actions">
       {gokuHud.transformVisible && (
         <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
           onClick={() => controller.current?.transformGoku()}>
@@ -3626,7 +3626,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh && !houseRoom} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
               onDo={doInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
-              onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} onLeaveRoom={leaveHouseRoom} />}
+              onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} onLeaveRoom={leaveHouseRoom}
+              onTransform={gokuHudVisible && gokuHud.transformVisible ? () => controller.current?.transformGoku() : undefined} transforming={gokuHud.transformDisabled} />}
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}

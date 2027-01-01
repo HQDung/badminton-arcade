@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
-import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { pace, rushesBegun, canStand, createGuard, restOf, restNow, drop, lift, lostLand, mostCamped, placesLeft, toughOf, dropLight, dropOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { areas, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
+import { downFor, pace, rushesBegun, canStand, createGuard, restOf, restNow, drop, lift, lostLand, mostCamped, placesLeft, toughOf, dropLight, dropOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { fullPower } from './heroes'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -435,7 +436,7 @@ describe('the player', () => {
     expect(swing(g)).toBe(true)
   })
 
-  it('goes to bed after three bites, and the places stay as they are', () => {
+  it('falls after six bites and gets up right there, out of harm for a moment, and the places stay as they are', () => {
     const g = createGuard(levels[0], lent)
     ring(g)
     g.wait = 999
@@ -443,16 +444,18 @@ describe('the player', () => {
     Object.assign(g.foes[0], { on: true, x: otherX + 10.8, z: -25, hp: 99, way: 0, leg: 3 })
     let seconds = 0
     while (!g.me.down && seconds < 20) { run(g, 1 / 60); seconds += 1 / 60 }
-    expect(seconds).toBeGreaterThan(3)
-    expect(seconds).toBeLessThan(5)
+    expect(seconds).toBeGreaterThan(7)
+    expect(seconds).toBeLessThan(10)
+    const { x, z } = g.me
     expect(g.news & news.knocked).toBeTruthy()
     g.foes[0].on = false
     g.news = 0
-    run(g, 3.9)
+    run(g, downFor - 0.1)
     expect(g.me.down).toBeGreaterThan(0)
     expect(swing(g)).toBe(false)
     run(g, 0.2)
-    expect([g.me.down, g.me.power, g.me.x, g.me.z, placesLeft(g)]).toEqual([0, 3, bedSide.x, bedSide.z, 1])
+    expect([g.me.down, g.me.power, g.me.x, g.me.z, placesLeft(g)]).toEqual([0, fullPower, x, z, 1])
+    expect(g.me.safe).toBeGreaterThan(2)
     expect(g.news & news.woke).toBeTruthy()
   })
 
@@ -465,8 +468,8 @@ describe('the player', () => {
     Object.assign(g.me, { x: otherX, z: -18 })
     run(g, 2.6)
     expect(g.me.power).toBe(2)
-    run(g, 9)
-    expect(g.me.power).toBe(3)
+    run(g, 20)
+    expect(g.me.power).toBe(fullPower)
   })
 
   it('is not bitten through a wall', () => {
@@ -476,7 +479,7 @@ describe('the player', () => {
     Object.assign(g.me, { x: house.outer.x0 + 0.45, z: -19.5 })
     Object.assign(g.foes[0], { on: true, x: house.outer.x0 - 0.45, z: -19.5, hp: 99, way: 1, leg: 4 })
     run(g, 3)
-    expect(g.me.power).toBe(3)
+    expect(g.me.power).toBe(fullPower)
   })
 })
 

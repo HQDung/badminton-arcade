@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
-import { areas, bedSide, nestSpots, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
-import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, fullPower, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
+import { areas, nestSpots, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
+import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, upSafe, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
 import { culmSlows } from './culms.ts'
 import { overCulm, stepCulms } from './culms.hot.ts'
 import { climb } from './holes.ts'
@@ -365,24 +365,24 @@ function swat(g: Guard, me: Me) {
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z
     if (!foe.on || foe.safe || foe.hp <= 0 || x * x + z * z >= racketFar * racketFar || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0 || walled(me.x, me.z, foe.x, foe.z, 0)) continue
-    hurt(g, foe, 1)
+    hurt(g, foe, me.hero.blow)
     shove(foe, me.x, me.z, 1.1)
   }
 }
 
 /** One blow of the beam: everybody along it, as far as it goes and no wall is in between. */
 function blast(g: Guard, me: Me) {
-  const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw)
+  const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw), blow = me.hero.beam![me.changed ? 1 : 0]
   for (let i = 0; i < g.foes.length; i++) {
     const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z, along = x * ax + z * az
     if (!foe.on || foe.safe || foe.hp <= 0 || along <= 0 || along > beam.far || Math.abs(x * az - z * ax) > beam.wide || walled(me.x, me.z, foe.x, foe.z, 0)) continue
-    hurt(g, foe, beam.blow)
+    hurt(g, foe, blow)
     shove(foe, me.x, me.z, 0.5)
   }
   for (let i = 0; i < g.nests.length; i++) {
     const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z, along = x * ax + z * az
     if (g.nests[i] <= 0 || along <= 0 || along > beam.far || Math.abs(x * az - z * ax) > beam.wide + 0.8) continue
-    g.nests[i] = Math.max(0, g.nests[i] - beam.blow)
+    g.nests[i] = Math.max(0, g.nests[i] - blow)
     g.news |= news.hit
   }
 }
@@ -393,7 +393,7 @@ function breakNests(g: Guard, me: Me) {
     if (g.nests[i] <= 0) continue
     const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z
     if (x * x + z * z >= racketFar * racketFar * 2 || -x * Math.sin(me.yaw) - z * Math.cos(me.yaw) <= 0) continue
-    g.nests[i]--
+    g.nests[i] = Math.max(0, g.nests[i] - me.hero.blow)
     g.news |= news.hit
   }
 }
@@ -491,15 +491,14 @@ function stepMe(g: Guard, me: Me, dt: number) {
   if (me.down > 0) {
     me.down = Math.max(0, me.down - dt)
     if (me.down) return
-    me.power = fullPower
-    me.x = bedSide.x
-    me.z = bedSide.z
-    me.yaw = me.pushX = me.pushZ = 0
-    me.safe = 1
+    // Right where they fell.
+    me.power = me.hero.power
+    me.pushX = me.pushZ = 0
+    me.safe = upSafe
     toldTo(g, me, news.woke)
     return
   }
-  if (me.beams) {
+  if (me.hero.beam) {
     // As long as it lasts it strikes again and again, and whoever walks into it is struck as well.
     for (let at = beam.from; at < beam.until; at += beam.every) if (before < at && me.swing >= at) {
       blast(g, me)
@@ -508,7 +507,7 @@ function stepMe(g: Guard, me: Me, dt: number) {
     swat(g, me)
     breakNests(g, me)
   }
-  if (me.power < fullPower && restful(me.x, me.z)) {
+  if (me.power < me.hero.power && restful(me.x, me.z)) {
     me.mend += dt
     if (me.mend < 2.5) return
     me.mend = 0

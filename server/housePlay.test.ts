@@ -149,7 +149,7 @@ it('swings at once, moves zombies smoothly, and all see the same end', async () 
   expect(a.events.find(({ type }) => type === 'house_lost')).toEqual(b.events.find(({ type }) => type === 'house_lost'))
 })
 
-it('shoves whoever is bitten, lays them down and wakes them where the room says, whatever menu is open', async () => {
+it('shoves whoever is bitten, lays them down and lets them get up where they fell, whatever menu is open', async () => {
   const { a, b, server } = await together(), me = () => server().people[0]
   a.house.setPaused(true)
   me().down = 1
@@ -159,7 +159,7 @@ it('shoves whoever is bitten, lays them down and wakes them where the room says,
   await frames([a, b], 1.2)
   expect(a.house.down()).toBe(false)
   expect(a.heard() & news.woke).toBeTruthy()
-  expect(a.walker).toMatchObject({ x: me().x, z: me().z })
+  expect(Math.hypot(a.walker.x - me().x, a.walker.z - me().z)).toBeLessThan(0.3)
 })
 
 it('says little while nobody moves, and enough never to seem away', async () => {
