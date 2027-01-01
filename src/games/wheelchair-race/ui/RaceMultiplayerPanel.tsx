@@ -1,3 +1,5 @@
+import { RaceStrip, RaceMirror } from './RaceStrip'
+import { RacePad, type RacePadProps } from './RacePad'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RaceItemIcon } from '../../../actionIcons'
 import { RaceSpeedLines } from './RaceSpeedLines'
@@ -29,6 +31,8 @@ type Props = {
   onClose: () => void
   onReward?: (id: string, xu: number) => void
   onRound: (round: OnlineRaceRound | null) => void
+  onRearView?: (down: boolean) => void
+  onDrive?: RacePadProps['onDrive']
   onDrift?: (down: boolean) => void
   onDriftCancel?: () => void
 }
@@ -79,6 +83,8 @@ type OnlineRaceHudProps = {
   text: Copy
   onClose: () => void
   onUseItem: () => void
+  onRearView?: (down: boolean) => void
+  onDrive?: RacePadProps['onDrive']
   onDrift?: (down: boolean) => void
   onDriftCancel?: () => void
 }
@@ -100,31 +106,9 @@ const OnlineRaceHud = memo(function OnlineRaceHud({
   onUseItem,
   onDrift,
   onDriftCancel,
+  onRearView,
+  onDrive,
 }: OnlineRaceHudProps) {
-  const driftPointerRef = useRef<number | null>(null)
-  const cancelHeldDrift = useCallback(() => {
-    if (driftPointerRef.current === null) return
-    driftPointerRef.current = null
-    if (onDriftCancel) onDriftCancel()
-    else onDrift?.(false)
-  }, [onDrift, onDriftCancel])
-  useEffect(() => {
-    if (state.phase !== 'running') return
-    const onBlur = () => {
-      driftPointerRef.current = null
-      if (onDriftCancel) onDriftCancel()
-      else onDrift?.(false)
-    }
-    const onVisibility = () => {
-      if (document.hidden) onBlur()
-    }
-    window.addEventListener('blur', onBlur)
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      window.removeEventListener('blur', onBlur)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [state.phase, onDrift, onDriftCancel])
   const copy = text.raceOnline
   const radarProgress = useMemo(() => {
     const order = raceRenderOrder(state, mySeat)
@@ -139,19 +123,19 @@ const OnlineRaceHud = memo(function OnlineRaceHud({
   const trickOpen = !!myCar?.jump?.active && myCar.jump.trickAt < 0 && myCar.jump.elapsed <= RACE_JUMP_TUNING.inputWindowSec
 
   return (
-    <div className="race-hud gta-race-hud online-race-hud" aria-label={copy.position(rank, state.cars.length)}>
+    <div data-pad={onDrive ? true : undefined} className="race-hud gta-race-hud online-race-hud" aria-label={copy.position(rank, state.cars.length)}>
       {state.phase === 'running' && myCar && myCar.finishTick === null && (
         <RaceSpeedLines speed={myCar.speed} boost={Boolean(myCar.boost)} />
       )}
       <div className="gta-race-tl">
-        <MemoRaceRadar
+        {onDrive ? <RaceStrip text={text} place={rank} total={state.cars.length} coins={xuPips} progress={radarProgress} /> : <MemoRaceRadar
           progress={radarProgress}
           laps={activeLaps}
           total={state.cars.length}
           playerColor="#cbe86b"
           text={text}
           trackId={activeTrack}
-        />
+        />}
         <button type="button" className="race-quit gta-sq-btn" aria-label={copy.leave} title={copy.leave} onClick={onClose}>
           <CloseIcon />
         </button>
@@ -186,31 +170,12 @@ const OnlineRaceHud = memo(function OnlineRaceHud({
         </div>
       )}
 
-      <div className="gta-race-br">
-        {myCar?.boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
+      <div className="gta-race-br" data-pad={onDrive ? true : undefined}>
+        {!onDrive && myCar?.boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
         <div className="gta-race-item-row">
-          {onDrift && myCar && myCar.finishTick === null && (
-            <button
-              type="button"
-              className="race-drift-btn gta-sq-btn"
-              data-tier={driftLevel}
-              onPointerDown={(event) => {
-                driftPointerRef.current = event.pointerId
-                event.currentTarget.setPointerCapture?.(event.pointerId)
-                onDrift(true)
-              }}
-              onPointerUp={(event) => {
-                if (driftPointerRef.current !== null && driftPointerRef.current !== event.pointerId) return
-                driftPointerRef.current = null
-                onDrift(false)
-              }}
-              onPointerCancel={cancelHeldDrift}
-              onLostPointerCapture={cancelHeldDrift}
-              aria-label={text.race.driftButton}
-              title={text.race.driftButton}
-            >
-              {text.race.driftShort}
-            </button>
+          {onDrive && onRearView && <RaceMirror label={text.race.rearView} onRearView={onRearView} />}
+          {onDrift && myCar && myCar.finishTick === null && !connecting && (
+            <RacePad key={onDrive ? "pad" : "button"} text={text} tier={driftLevel} boost={myCar.boost} onDrive={onDrive} onDrift={onDrift} onDriftCancel={onDriftCancel} />
           )}
           <button
             type="button"
@@ -227,7 +192,7 @@ const OnlineRaceHud = memo(function OnlineRaceHud({
             {heldItem && <span className="race-item-count">×{heldItem.charges}</span>}
           </button>
         </div>
-        {xuPips !== undefined && (
+        {!onDrive && xuPips !== undefined && (
           <div className="gta-race-xu" role="img" aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
             <div className="gta-race-xu-ring" aria-hidden="true">
               <svg viewBox="0 0 100 100">
@@ -245,7 +210,7 @@ const OnlineRaceHud = memo(function OnlineRaceHud({
   )
 })
 
-export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobby, onClose, onRound, onReward, onDrift, onDriftCancel }: Props) {
+export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobby, onClose, onRound, onReward, onDrift, onDriftCancel, onDrive, onRearView }: Props) {
   const copy = text.raceOnline
   const clientRef = useRef<RaceRoomClient | null>(null)
   const round = useRef<OnlineRaceRound | null>(null)
@@ -451,6 +416,8 @@ export function RaceMultiplayerPanel({ text, appearance, initialInvite, parkLobb
         text={text}
         onClose={onClose}
         onUseItem={handleUseItem}
+        onRearView={onRearView}
+        onDrive={onDrive}
         onDrift={onDrift}
         onDriftCancel={onDriftCancel}
       />

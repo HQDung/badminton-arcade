@@ -1,5 +1,7 @@
+import { RaceStrip, RaceMirror } from './RaceStrip'
+import { RacePad, type RacePadProps } from './RacePad'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronIcon, CoinIcon, MirrorIcon, PauseIcon, WarningIcon, WindIcon } from '../../../icons'
+import { ChevronIcon, CoinIcon, PauseIcon, WarningIcon, WindIcon } from '../../../icons'
 import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
 import type { Copy } from '../../../i18n'
@@ -47,6 +49,7 @@ type RaceHudProps = {
   onUseItem: () => void
   onSkipFlyover: () => void
   onRearView: (down: boolean) => void
+  onDrive?: RacePadProps['onDrive']
   onDrift?: (down: boolean) => void
   onDriftCancel?: () => void
 }
@@ -75,8 +78,8 @@ export function RaceHud({
   onRearView,
   onDrift,
   onDriftCancel,
+  onDrive,
 }: RaceHudProps) {
-  const driftPointerRef = useRef<number | null>(null)
   const [hasUsedItem, setHasUsedItem] = useState(false)
   const [touchInput, setTouchInput] = useState(false)
   useEffect(() => {
@@ -169,6 +172,12 @@ export function RaceHud({
 
   const showLiveChrome = !hud?.flyover && !hud?.podium
 
+  const hintNote = hintText && (
+    <div className="race-stick-hint gta-race-hint" data-hint-mode={hintMode} role="note">
+      {hintText}
+    </div>
+  )
+
   if (hud?.finish) {
     return hud.finish.show ? (
       <p className="race-finish-stinger" role="status">
@@ -179,20 +188,20 @@ export function RaceHud({
 
   return (
     <>
-      <div className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
+      <div data-pad={onDrive ? true : undefined} className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
         {showLiveChrome && !hud?.countdown && (
           <RaceSpeedLines speed={hud?.speed ?? 0} boost={boost} />
         )}
         {showLiveChrome && (
           <div className="gta-race-tl">
-            <GtaRaceRadar
+            {onDrive ? <RaceStrip text={text} place={place} total={total} coins={xuPips} progress={hud?.progress ?? []} /> : <GtaRaceRadar
               progress={hud?.progress ?? []}
               laps={hud?.laps ?? 1}
               total={total}
               playerColor={playerColor}
               text={text}
               trackId={hud?.trackId}
-            />
+            />}
             <button
               type="button"
               className="race-quit gta-sq-btn"
@@ -281,54 +290,13 @@ export function RaceHud({
       )}
 
       {showLiveChrome && (
-        <div className="gta-race-br">
-          {boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
+        <div className="gta-race-br" data-pad={onDrive ? true : undefined}>
+          {!onDrive && boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
           <div className="gta-race-item-row">
-            {onDrift && !hud?.countdown && (
-              <button
-                type="button"
-                className="race-drift-btn gta-sq-btn"
-                data-tier={hud?.carveLevel ?? 0}
-                onPointerDown={(event) => {
-                  driftPointerRef.current = event.pointerId
-                  event.currentTarget.setPointerCapture?.(event.pointerId)
-                  onDrift(true)
-                }}
-                onPointerUp={(event) => {
-                  if (driftPointerRef.current !== null && driftPointerRef.current !== event.pointerId) return
-                  driftPointerRef.current = null
-                  onDrift(false)
-                }}
-                onPointerCancel={() => {
-                  if (driftPointerRef.current === null) return
-                  driftPointerRef.current = null
-                  if (onDriftCancel) onDriftCancel()
-                  else onDrift(false)
-                }}
-                onLostPointerCapture={() => {
-                  if (driftPointerRef.current === null) return
-                  driftPointerRef.current = null
-                  if (onDriftCancel) onDriftCancel()
-                  else onDrift(false)
-                }}
-                aria-label={text.race.driftButton}
-                title={text.race.driftButton}
-              >
-                {text.race.driftShort}
-              </button>
-            )}
-            <button
-              type="button"
-              className="race-rear-btn gta-sq-btn"
-              onPointerDown={() => onRearView(true)}
-              onPointerUp={() => onRearView(false)}
-              onPointerCancel={() => onRearView(false)}
-              onPointerLeave={() => onRearView(false)}
-              aria-label={text.race.rearView}
-              title={text.race.rearView}
-            >
-              <MirrorIcon />
-            </button>
+            {onDrift && !hud?.finish && (
+            <RacePad key={onDrive ? "pad" : "button"} text={text} tier={hud?.carveLevel ?? 0} boost={boost} countdown={Boolean(hud?.countdown)} onDrive={onDrive} onDrift={onDrift} onDriftCancel={onDriftCancel} />
+          )}
+            <RaceMirror label={text.race.rearView} onRearView={onRearView} />
 
             <button
               type="button"
@@ -347,7 +315,7 @@ export function RaceHud({
             </button>
           </div>
 
-          {xuPips !== undefined && (
+          {!onDrive && xuPips !== undefined && (
             <div className="gta-race-xu" role="img"
               aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}
               title={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
@@ -366,7 +334,7 @@ export function RaceHud({
         </div>
       )}
 
-      {hud && hud.carveLevel > 0 && hud.carveSign !== 0 && showLiveChrome && (
+      {!onDrive && hud && hud.carveLevel > 0 && hud.carveSign !== 0 && showLiveChrome && (
         <div className="race-carve-cue" data-tier={hud.carveLevel} data-side={hud.carveSign < 0 ? 'right' : 'left'}>
           {hud.carveLevel >= 2 && <strong>{text.race.carveRelease}</strong>}
           <svg viewBox="0 0 72 32" aria-hidden="true">
@@ -376,17 +344,13 @@ export function RaceHud({
         </div>
       )}
 
+      {!onDrive && hintNote}
       {hud?.incomingThreat && (
         <div className="race-incoming-warn gta-race-warn" role="alert">
           <span><WarningIcon /> {text.race.incoming}</span>
         </div>
       )}
 
-      {hintText && (
-        <div className="race-stick-hint gta-race-hint" data-hint-mode={hintMode} role="note">
-          {hintText}
-        </div>
-      )}
     </>
   )
 }

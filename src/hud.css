@@ -772,6 +772,7 @@
   transform: translateX(-50%);
 }
 @media (orientation: portrait) and (max-width: 480px) {
+  .arcade .gta-race-pills { top: calc(var(--hud-top) + 156px); }
   .arcade .gta-race-tl .race-quit.gta-sq-btn { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
   .arcade .race-stick-hint.gta-race-hint {
     bottom: calc(var(--safe-bottom) + 158px);
@@ -1955,3 +1956,157 @@
 .arcade .sheet .mastery-choice { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; text-align: left; }
 .arcade .sheet .mastery-choice small { font-size: 12px; }
 .arcade .sheet .mastery-choice[aria-pressed="true"] { outline: 2px solid var(--m-gold); outline-offset: -2px; }
+
+/* Two thumbs: steer independently and slide up from gas to carry it into drift. */
+.arcade .gta-race-br:has(.race-pad) {
+  left: var(--w-edge-l);
+  bottom: calc(var(--safe-bottom) + 16px);
+  --pedal: clamp(50px, min(16vw, 13vh), 68px);
+  padding-bottom: calc(2 * var(--pedal) + 12px);
+  justify-items: stretch;
+}
+.arcade .race-pad {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.arcade .race-pad > div { position: relative; display: flex; gap: 6px; }
+.arcade .gta-race-br .race-pad button.gta-sq-btn {
+  position: static;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  width: var(--pedal);
+  height: var(--pedal);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font: 900 14px/1 var(--w-font);
+  background: var(--w-disc);
+  color: white;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.arcade .gta-race-br .race-pad button.gta-sq-btn[data-race-key="gas"]:not([aria-pressed="true"]) { background: var(--w-mint); color: var(--w-navy); }
+.arcade .gta-race-br .race-pad button.race-drift-btn {
+  position: absolute;
+  inset: auto 0 100% auto;
+  width: calc(var(--pedal) * 1.52);
+  border-radius: 22px 22px 0 0;
+}
+.arcade .gta-race-br .race-pad button[aria-pressed="true"] { background: var(--w-sky); color: var(--w-navy); }
+.arcade .gta-race-br .race-pad button[data-tier="2"] { background: var(--w-gold); color: var(--w-navy); }
+.arcade .race-pad svg { width: 28px; height: 28px; }
+.arcade .race-pad [data-race-key="left"] svg { transform: rotate(180deg); }
+
+/* Mobile race: a single strip leaves the road visible. */
+.arcade .gta-race-hud[data-pad] .gta-race-tl {
+  right: var(--w-edge);
+  justify-content: space-between;
+  align-items: center;
+}
+.arcade .gta-race-hud[data-pad] .race-quit.gta-sq-btn { width: 44px; height: 44px; min-width: 44px; }
+.arcade .race-strip {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  text-shadow: 0 2px 3px #00121f;
+  font: 900 18px/1 var(--w-font);
+  color: white;
+}
+.arcade .race-strip b { color: var(--w-mint); font: italic 900 44px/1 var(--w-font); margin-right: 4px; }
+.arcade .race-strip-coins { display: flex; align-items: center; font-size: 13px; }
+.arcade .race-strip-coins strong { font-size: 18px; margin: 0 2px 0 5px; color: var(--w-gold); }
+.arcade .race-strip-coins svg { width: 18px; height: 18px; }
+.arcade .race-strip-track {
+  position: absolute;
+  inset: 58px 24px auto 6px;
+  height: 4px;
+  background: #526984;
+  border-radius: 4px;
+}
+.arcade .race-strip-track span { display: block; height: 100%; background: var(--w-mint); }
+.arcade .race-strip-track i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: white;
+}
+.arcade .race-strip-track i[data-self="true"] {
+  width: 11px;
+  height: 11px;
+  background: var(--w-mint);
+  outline: 2px solid var(--w-navy);
+  z-index: 1;
+}
+.arcade .race-strip-track svg { position: absolute; right: -24px; top: -7px; width: 18px; }
+.arcade .gta-race-hud[data-pad] .gta-race-telem {
+  top: calc(var(--hud-top) + 71px);
+  left: var(--w-edge-l);
+  align-items: center;
+}
+.arcade .gta-race-hud[data-pad] :is(.gta-race-pos, .gta-race-clock, .gta-race-wallet, .race-guide, [data-kind="drift"]) { display: none; }
+.arcade .gta-race-hud[data-pad] .gta-race-pills { top: calc(var(--hud-top) + 76px); }
+.arcade .gta-race-hud[data-pad]:has(.race-trial-label) .gta-race-pills { top: calc(var(--hud-top) + 100px); }
+.arcade .gta-race-hud[data-pad] .race-pill { font-size: 15px; }
+.arcade .gta-race-hud[data-pad] .gta-race-pills:has([data-kind="trick"]) > :not([data-kind="trick"]) { display: none; }
+.arcade .gta-race-br[data-pad] .gta-race-item-row { justify-content: space-between; align-items: center; }
+.arcade .gta-race-br[data-pad] :is(.race-rear-btn.gta-sq-btn, .race-item-slot.gta-race-item) {
+  width: 46px;
+  height: 46px;
+  touch-action: none;
+}
+.arcade .gta-race-br[data-pad] .race-item-icon .act-icon,
+.arcade .gta-race-br[data-pad] .race-rear-btn .ui-icon { width: 32px; height: 32px; }
+.arcade .race-pad > div:first-of-type { gap: 0; }
+.arcade .gta-race-br .race-pad button[data-race-key="left"],
+.arcade .gta-race-br .race-pad button[data-race-key="right"] {
+  width: calc(1.18 * var(--pedal));
+  border-radius: 28px 0 0 28px;
+}
+.arcade .gta-race-br .race-pad button[data-race-key="right"] { border-radius: 0 28px 28px 0; }
+.arcade .gta-race-br .race-pad button[data-race-key="gas"] {
+  width: calc(1.52 * var(--pedal));
+  border-radius: 20px;
+  font-size: 18px;
+}
+.arcade .race-pad > div:has(.race-drift-btn)::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: calc(1.52 * var(--pedal));
+  height: 22px;
+  background: var(--w-disc);
+  z-index: -1;
+}
+.arcade .race-pad button { text-transform: uppercase; }
+.arcade .gta-race-br .race-pad button[data-race-key="brake"] { font-size: 11px; }
+.arcade .race-turbo {
+  position: absolute;
+  bottom: calc(2 * var(--pedal) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: var(--w-mint);
+  font: italic 900 14px/1 var(--w-font);
+  text-transform: uppercase;
+  filter: var(--w-lift);
+}
+.arcade .race-turbo span { display: block; margin-top: 6px; width: 100px; height: 5px; border-radius: 5px; background: #354963; }
+.arcade .race-turbo i { display: block; height: 100%; width: 0; background: currentColor; border-radius: inherit; }
+.arcade .race-turbo[data-charge="1"] { color: var(--w-sky); }
+.arcade .race-turbo[data-charge="1"] i { width: 50%; }
+.arcade .race-turbo[data-charge="2"] { color: var(--w-gold); }
+.arcade .race-turbo:is([data-charge="2"], [data-charge="boost"]) i { width: 100%; }
+
+/* In landscape the camera frames the rider lower than the item row. */
+@media (orientation: landscape) and (min-width: 480px) {
+  .arcade .race-pad .race-turbo { bottom: 12px; }
+}
