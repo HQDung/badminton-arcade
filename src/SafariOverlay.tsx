@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { CareIcon, careOf } from './careArt'
 import { befriend, canBefriend, heartsOf, type FriendsSave } from './friends'
 import { mothers, nearAnimal, nearMother, type SafariPlantId } from './safariFriends'
@@ -140,7 +141,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, openDeskRequest = 0, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, openDeskRequest = 0, words, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -151,6 +152,8 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   onRefund: (xu: number) => void
   // Told when getting in or out of a car takes the place of the App's action button.
   onPill: (taken: boolean) => void
+  // Where the car and a new animal are told, in the column at the top (`.hud-words`).
+  words?: HTMLElement | null
   // Keys the player has given to walking or the city's own actions.
   keyTaken: (code: string) => boolean
   /** Who has been befriended, and where a new heart is kept. */
@@ -412,6 +415,19 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     onPill(taken)
     return () => onPill(false)
   }, [taken, onPill])
+  const notes = (
+    <div className="safari-notes">
+      {view.car && (
+        <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} onAnswer={answer} text={text} />
+      )}
+      {found && active && (
+        <div key={found} className="safari-found" data-rare={animalKinds[found].rare} role="status">
+          <img src={animalPictures[found]} alt={copy.animal[found]} width="34" height="34" />
+          <b aria-hidden="true">{met.length}/{albumIds.length}</b>
+        </div>
+      )}
+    </div>
+  )
   return (
     <>
       {view.frost && <div className="safari-frost" aria-hidden="true" />}
@@ -447,17 +463,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
           {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}
         </div>
       )}
-      <div className="safari-notes">
-        {view.car && (
-          <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} onAnswer={answer} text={text} />
-        )}
-        {found && active && (
-          <div key={found} className="safari-found" data-rare={animalKinds[found].rare} role="status">
-            <img src={animalPictures[found]} alt={copy.animal[found]} width="34" height="34" />
-            <b aria-hidden="true">{met.length}/{albumIds.length}</b>
-          </div>
-        )}
-      </div>
+      {words ? createPortal(notes, words) : notes}
       {mapOpen && dressed.current && <SafariMap safari={dressed.current} met={met} onClose={() => setMapOpen(false)} text={text} />}
       {deskOpen && <SafariDesk pass={pass} wallet={wallet} onBuy={buy} onClose={() => setDeskOpen(false)} text={text} />}
     </>

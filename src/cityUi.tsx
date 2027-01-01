@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { PhoLevelPicker } from './PhoLevelPicker'
 import type { PhoLevel } from './phoLevels'
 import { isPhoConfirmKey } from './phoInput'
@@ -37,6 +38,8 @@ type CityUiProps = {
   text?: Copy
   /** The one top toast (App owns it so stops and shops share it). */
   onToast?: (text: string) => void
+  /** Where the names of places are said, in the column at the top (`.hud-words`). */
+  words?: HTMLElement | null
   desktop?: boolean
 }
 
@@ -46,7 +49,7 @@ export function CityUi({
   stop, wallet, owned, onBuy, onPho, onPhoShift, phoStars = [], phoScores = [], initialPhoLevels = false, onWish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, desktop = false,
+  text = copyFor[defaultLocale], onToast, desktop = false, words,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -215,14 +218,17 @@ export function CityUi({
   }
 
   const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen
+  const placeName = (
+    <div id="city-place-banner" className="city-place-banner" data-visible={chrome && banner && overlay === null} aria-hidden={!chrome || !banner || overlay !== null}>
+      <strong><span className="city-zone-dot" data-zone={zone} aria-hidden="true" />{info.label}</strong>
+      <span>{info.tagline}</span>
+    </div>
+  )
 
   return (
     <>
       {chrome && !onToast && localToast && <div className="city-toast" role="status" key={localToast.id}>{localToast.text}</div>}
-      <div id="city-place-banner" className="city-place-banner" data-visible={chrome && banner && overlay === null} aria-hidden={!chrome || !banner || overlay !== null}>
-        <strong><span className="city-zone-dot" data-zone={zone} aria-hidden="true" />{info.label}</strong>
-        <span>{info.tagline}</span>
-      </div>
+      {words ? createPortal(placeName, words) : placeName}
 
       {chrome && kite && <div className="city-kite" aria-hidden="true"><KiteIcon /></div>}
 

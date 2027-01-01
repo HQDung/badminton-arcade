@@ -243,6 +243,27 @@ it('offers to take away whoever one stands beside, and only then', async () => {
   expect(on.onPull).toHaveBeenCalledTimes(1)
 })
 
+it('no button moves for the one that takes somebody away: it has a place of its own', async () => {
+  await show()
+  await set({ pullable: true })
+  const acts = [...host.querySelectorAll('.house-acts > button:not([data-pull])')].map((button) => button.getAttribute('data-open') ?? button.id)
+  await set({ pullable: false })
+  expect([...host.querySelectorAll('.house-acts > button')].map((button) => button.getAttribute('data-open') ?? button.id)).toEqual(acts)
+  const css = readFileSync('src/games/zombie-door/ui/guardHud.css', 'utf8')
+  expect(css).toMatch(/\.house-acts button\[data-pull\] \{ position: absolute;/)
+})
+
+it('all that is said stands in one column with Start and Skip at its head', async () => {
+  await show()
+  for (const view of [{ level: 3 }, { level: 3, look: 1, beat: 1 }, { phase: 'wave', storm: true, opensIn: 4, washed: 2, rush: 1 }, { phase: 'wave', struck: true, rush: 1 }] as const) {
+    await set(view)
+    const column = one('.house-stack')
+    for (const word of host.querySelectorAll('.house-say, .house-alarm, .house-note, .house-start, .house-skip')) expect(word.parentElement).toBe(column)
+    const button = column.querySelector('.house-start, .house-skip')
+    if (button) expect(column.firstElementChild).toBe(button)
+  }
+})
+
 it('says before the last level of a map that there are no paths, on the tour as well', async () => {
   await show()
   expect(one('[data-free]')).toBeNull()
@@ -544,7 +565,7 @@ it('in a room says for whom one waits, and offers the room where the levels were
   const room = (mine: boolean, theirs: boolean) => ({ phase: 'play' as const, level: 1, me: 'me', seats: [seat('me', mine), seat('you', theirs)] })
   await set({ together: true, toured: true })
   await show({ room: room(false, true), onRoom })
-  expect(one('[data-start]').textContent).toContain('Mai')
+  expect(one('.house-note').textContent).toContain('Mai')
   expect(one('[data-open="levels"]')).toBeNull()
   await press(one('[data-open="room"]'))
   expect(onRoom).toHaveBeenCalled()

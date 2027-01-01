@@ -1108,30 +1108,16 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 /* --- Binh Minh city UI (additive; the later UX merge is a rendering swap) --- */
 .city-place-banner {
-  position: absolute;
-  z-index: var(--z-banner);
-  top: calc(max(12px, var(--safe-top)) + 52px);
-  left: 50%;
-  transform: translateX(-50%) translateY(-6px);
-  display: grid;
+  display: none;
   justify-items: center;
   gap: 1px;
-  max-width: calc(100% - 24px);
-  padding: 7px 14px;
-  border-radius: 12px;
-  border: 1px solid #d3f65a40;
-  background: var(--panel);
-  color: var(--text);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-banner) ease, transform var(--dur-banner) ease;
 }
-.city-place-banner[data-visible="true"] { opacity: 1; transform: translateX(-50%) translateY(0); }
+.city-place-banner[data-visible="true"] { display: grid; animation: city-place-in var(--dur-banner) ease both; }
+@keyframes city-place-in { from { opacity: 0; transform: translateY(-6px); } }
 .city-place-banner strong { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; }
 .city-place-banner span { font-size: 11px; color: var(--muted); text-align: center; }
-.arcade[data-reduced="true"] .city-place-banner { transition: none; }
-/* The banner drops under a toast so the two never overlap. */
-.arena:has(.city-toast) .city-place-banner { top: calc(max(12px, var(--safe-top)) + 98px); }
+.arcade[data-reduced="true"] .city-place-banner { animation: none; }
 .city-action-pill {
   position: absolute;
   z-index: 5;
@@ -1369,9 +1355,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .arena-header {
   inset: calc(var(--hud-top) + 10px) max(10px, var(--safe-right)) auto max(10px, var(--safe-left));
-}
-.city-place-banner {
-  top: calc(max(12px, var(--safe-top)) + 52px);
 }
 .virtual-joystick {
   left: calc(var(--safe-left) + 14px);
@@ -2193,6 +2176,8 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .pho-results > div { padding: 10px; border-radius: 8px; background: #ffffff12; }
 .pho-results dd { margin: 3px 0 0; font-weight: 800; }
 
+/* The stick has the left corner on a touch screen. */
+@media (pointer: coarse) { .pho-station { max-width: calc(100% - 156px - var(--safe-left) - var(--safe-right)); } }
 @media (max-width: 380px) {
   form.pho-station { width: min(178px, calc(100% - 144px)); }
 }
@@ -2230,7 +2215,9 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   font: 700 13px/1.25 system-ui, sans-serif;
   padding: 10px 12px;
 }
-.pho-walk-hint { bottom: calc(var(--safe-bottom) + 17px); max-width: min(190px, calc(100% - 140px)); }
+.pho-walk-hint { bottom: calc(var(--safe-bottom) + 17px); max-width: min(190px, calc(100% - 156px)); }
+/* With a mouse there is no stick beside it: wide enough to stay under the discard button. */
+@media not all and (pointer: coarse) { .pho-walk-hint { max-width: 340px; } }
 .pho-payment { bottom: calc(var(--safe-bottom) + 100px); }
 .pho-payment b { color: #ffd18e; margin-right: 5px; }
 
@@ -2264,6 +2251,23 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   0% { transform: translateY(9px); }
   75% { opacity: 1; }
   100% { transform: translateY(-20px); opacity: 0; }
+}
+/* On a low screen the orders stand side by side, so that the slip ends above the stick. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .pho-hud { width: min(450px, calc(100% - 72px - var(--safe-left) - var(--safe-right))); }
+  .pho-orders { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pho-orders .pho-order-meta { flex-wrap: wrap; gap: 0 6px; }
+  .pho-orders .pho-order-meta small { white-space: normal; }
+  .pho-hud { padding: 5px 11px; font-size: 12px; line-height: 1.2; }
+  .pho-hud-top { min-height: 0; }
+  .pho-queue-status { margin: 0; }
+  .pho-orders { margin: 2px 0 3px; }
+  .pho-orders li { padding: 2px 6px 3px; }
+}
+/* On the shortest phones only the orders stay above the toppings while one chooses. */
+@media (orientation: portrait) and (max-height: 620px) {
+  .lobby:has(form.pho-station) .pho-hud :is(.pho-aims, .pho-queue-status, .pho-carry) { display: none; }
+  .lobby:has(form.pho-station) .pho-orders { margin: 4px 0 0; }
 }
 @media (pointer: coarse) {
   .pho-hud kbd, .pho-station kbd, .pho-walk-hint kbd, .pho-discard kbd, .lobby .action-pill kbd { display: none; }
@@ -2920,9 +2924,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   font-family: var(--font-display);
   letter-spacing: 0.04em;
 }
-.arcade .arena:has(.gta-feed) .city-place-banner {
-  top: calc(max(12px, var(--safe-top)) + 52px);
-}
 .arcade .city-toast {
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-left: 3px solid var(--gta-gold);
@@ -2932,33 +2933,18 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-/* GTA V stacked notification feed */
+/* GTA V stacked notification feed; where it stands is in hud.css (.hud-words). */
 .arcade .gta-feed {
-  position: absolute;
-  z-index: var(--z-banner);
-  top: calc(var(--hud-top) + 88px);
-  left: max(12px, var(--safe-left));
-  width: min(214px, calc(100% - 170px - var(--safe-left) - var(--safe-right)));
   display: flex;
   flex-direction: column;
-  gap: 5px;
   pointer-events: none;
 }
-.arcade[data-radar-expanded="true"] .gta-feed {
-  top: calc(var(--hud-top) + 138px);
-}
-.arcade .arena:has(.room-chip-wrap) .gta-feed {
-  top: calc(var(--hud-top) + 132px);
-}
-.arcade[data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed {
-  top: calc(var(--hud-top) + 182px);
-}
 .arcade .gta-feed .gta-feed-card.city-toast {
-  position: static;
+  position: relative;
   transform: none;
   left: auto;
   top: auto;
-  max-width: 100%;
+  max-width: min(260px, 100%);
   padding: 6px 9px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-left: 3px solid #c9d7e6;
@@ -2985,20 +2971,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@media (min-width: 741px) and (hover: hover) and (pointer: fine) {
-  .arcade[data-lobby="true"] .gta-feed,
-  .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .gta-feed {
-    top: auto;
-    bottom: calc(max(14px, var(--safe-bottom)) + 114px);
-    left: max(14px, var(--safe-left));
-    width: 240px;
-  }
-  .arcade[data-lobby="true"][data-radar-expanded="true"] .gta-feed,
-  .arcade[data-lobby="true"][data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed {
-    top: auto;
-    bottom: calc(max(14px, var(--safe-bottom)) + 174px);
-  }
-}
 @media (max-width: 380px) {
   .arcade .gta-radar { width: 108px; }
   .arcade .gta-radar-map { height: 64px; }
@@ -3006,8 +2978,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   .arcade .gta-radar-city[data-expanded="true"] .gta-radar-map { height: 106px; }
   .arcade .room-chip-wrap { top: calc(var(--hud-top) + 80px); }
   .arcade[data-radar-expanded="true"] .room-chip-wrap { top: calc(var(--hud-top) + 124px); }
-  .arcade .gta-feed { top: calc(var(--hud-top) + 82px); width: min(192px, calc(100% - 156px)); }
-  .arcade[data-radar-expanded="true"] .gta-feed { top: calc(var(--hud-top) + 126px); }
   .arcade .wallet-pill.gta-cash { font-size: 22px; }
   .arcade .gta-sq-btn { padding: 0 7px; font-size: 11px; height: 32px; }
   .arcade .game-menu-button.gta-sq-btn { height: 32px; }
@@ -3188,13 +3158,9 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 
 /* Classic GTA V bottom-right italic district fade */
 .arcade .gta-district {
-  position: absolute;
-  right: max(12px, var(--safe-right));
-  bottom: max(12px, var(--safe-bottom));
-  z-index: var(--z-banner);
-  text-align: right;
+  text-align: center;
   pointer-events: none;
-  animation: gta-district-fade 2.6s ease both;
+  animation: gta-district-fade 2s ease both;
 }
 .arcade[data-reduced="true"] .gta-district { animation: none; opacity: 1; }
 @keyframes gta-district-fade {
@@ -3721,12 +3687,11 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .safari-album li[data-rare="true"] { box-shadow: inset 0 0 0 1.5px #ffd35a99; }
 /* Slim bars in the top corner, under the map and the club's button. */
 .safari-notes {
-  position: absolute; z-index: 9; left: max(12px, var(--safe-left, 0px)); top: calc(max(12px, var(--safe-top)) + 136px);
-  display: grid; justify-items: start; gap: 8px; pointer-events: none;
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; pointer-events: none;
 }
 /* The visitor's car, and another one on the way: swap, or not. */
 .safari-car {
-  position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 3px 0 6px; border-radius: 12px; border: 1px solid #ffffff38; background: #1a2a22e0; color: #fff6df;
+  position: relative; display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px; height: 36px; padding: 0 3px 0 6px; border-radius: 12px; border: 1px solid #ffffff38; background: #1a2a22e0; color: #fff6df;
   pointer-events: auto; animation: safari-car-in 0.22s ease-out;
 }
 .safari-car img { width: 38px; height: 24px; object-fit: contain; }
