@@ -59,9 +59,12 @@ export type GuardHudProps = {
   room?: HouseRoomNow | null
   onRoom?: (level?: number) => void
   onLeaveRoom?: () => void
+  /** For whoever wears Goku and has not changed yet. */
+  onTransform?: () => void
+  transforming?: boolean
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom, onTransform, transforming }: GuardHudProps) {
   const [leaving, setLeaving] = useState(false)
   const view = useSyncExternalStore(store.subscribe, store.get)
   const shown = !!view && !view.down && !view.look
@@ -104,7 +107,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
           {together && view.shut && !view.look && <p className="house-say" data-low role="status">{text.houseRoom.shut}</p>}
           {view.phase === 'calm' && me?.start && !view.look && missing.length > 0 && <p className="house-say" data-wait role="status">{text.houseRoom.waitingFor(missing.join(', '))}</p>}
         </div>
-        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} />}
+        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} onTransform={onTransform} transforming={transforming} />}
       </>}
       {together && leaving && hud && !panel && (
         <Sheet open onClose={() => setLeaving(false)} className="house-sheet" title={text.houseRoom.leaveAsk} closeLabel={copy.close}
@@ -203,7 +206,7 @@ const ZombieMark = () => (
   <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
 )
 
-function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, onRoom }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom'>) {
+function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, onRoom, onTransform, transforming }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom' | 'onTransform' | 'transforming'>) {
   const copy = text.house, stuck = view.act === 'put' && !view.room, beam = view.act === 'swing' && view.beams
   // Space does what E does; E itself is looked after by the app, like every action button.
   useEffect(() => {
@@ -217,14 +220,18 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
     return () => window.removeEventListener('keydown', key)
   }, [desktop])
   return (
+    <>
+    {/* Not for fighting, so not among these: under the question mark, in one place for both. */}
+    {onRoom && !view.carrying && <button type="button" className="house-ask house-under" data-open="room" aria-haspopup="dialog" aria-label={text.houseRoom.title} onClick={() => onRoom()}><People /></button>}
+    {view.phase === 'calm' && !onRoom && !view.demo && !view.carrying && <button type="button" className="house-ask house-under" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
     <div className="house-acts" role="group" aria-label={copy.actions}>
-      {onRoom && !view.carrying && <button type="button" data-open="room" aria-haspopup="dialog" aria-label={text.houseRoom.title} onClick={() => onRoom()}><People /></button>}
-      {view.phase === 'calm' && !onRoom && !view.demo && !view.carrying && <button type="button" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
       {view.carrying
         ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
         : <button type="button" data-open="friends" data-focus={focus === 'friends' || undefined} aria-haspopup="dialog" aria-label={focus === 'friends' ? copy.place : copy.friends} onClick={() => onPanel('friends')}><Art kind="friends" />{desktop && (view.demo === 1 || view.demo === 4) && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}{focus === 'friends' && !view.demo && <span className="house-tip" aria-hidden="true">{copy.place}</span>}</button>}
       {/* Out of the column, in a place of its own: it comes and goes, and no other button may move for it. */}
       {view.pullable && <button type="button" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
+      {/* Only for whoever wears Goku, in a place nobody else takes; his beam is the big button. */}
+      {onTransform && !view.demo && <button type="button" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
           a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}
       <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || undefined}
@@ -234,6 +241,7 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
       </button>
       <div className="house-power" role="img" aria-label={copy.power(view.power)}>{Array.from({ length: fullPower }, (_, i) => <i key={i} data-on={i < view.power || undefined} />)}</div>
     </div>
+    </>
   )
 }
 

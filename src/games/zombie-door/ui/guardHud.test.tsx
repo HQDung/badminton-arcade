@@ -597,3 +597,20 @@ it('has one button beside the question mark: into a room, and out of the one tha
   await show({ room: null, onRoom: undefined, onLeaveRoom })
   expect(one('[data-room]')).toBeNull()
 })
+
+it('keeps what one fights with round the big button, and the levels up under the question mark', async () => {
+  const onTransform = vi.fn(), acts = () => [...one('.house-acts').querySelectorAll('button')].map((button) => Object.keys(button.dataset).join())
+  await set({ toured: true, pullable: true })
+  await show({})
+  const before = acts()
+  expect(one('[data-open="levels"]').closest('.house-acts')).toBeNull()
+  expect(one('[data-transform]')).toBeNull()
+  await show({ onTransform })
+  // One more button for Goku, every other where it was; no word on it.
+  expect(acts().filter((name) => name !== 'transform')).toEqual(before)
+  expect(one('[data-transform]').textContent).toBe('')
+  await press(one('[data-transform]'))
+  expect(onTransform).toHaveBeenCalledOnce()
+  await show({ onTransform, transforming: true })
+  expect((one('[data-transform]') as HTMLButtonElement).disabled).toBe(true)
+})

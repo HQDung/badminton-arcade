@@ -4,8 +4,9 @@ import type { GuardAct } from '../app/houseGuard'
 
 const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 const ring = <ellipse cx="24" cy="38" rx="16" ry="5" fill="none" stroke="#ffe9a8" strokeWidth="3.5" />
-const art: Record<GuardAct | 'friends' | 'close' | 'pull' | 'beam', ReactNode> = {
+const art: Record<GuardAct | 'friends' | 'close' | 'pull' | 'beam' | 'transform', ReactNode> = {
   swing: <><ellipse cx="17" cy="16" rx="10" ry="12.5" transform="rotate(-38 17 16)" fill="#ffffff33" stroke="#fff" strokeWidth="3" /><path d="M11 10l13 13M9 16l11 11M16 7l10 10M24 9L10 23M27 14L15 26" stroke="#fff" strokeWidth="1.2" /><path d="M25 26l15 16" stroke="#fff" strokeWidth="5" {...round} /><path d="M34 8q8 6 7 17" fill="none" stroke="#ffe9a8" strokeWidth="3" {...round} /></>,
+  transform: <path d="M27 4L10 27h11l-2 17 19-25H26z" fill="#3b2a00" />,
   beam: <><path d="M20 15h24v18H20z" fill="#5cc8ff" opacity=".55" /><path d="M20 19h24v10H20z" fill="#d8f4ff" /><circle cx="17" cy="24" r="12" fill="#5cc8ff" /><circle cx="17" cy="24" r="7" fill="#fff" /></>,
   put: <><path d="M24 5v22M14 18l10 10 10-10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
   lift: <><path d="M24 30V8M14 17L24 7l10 10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,

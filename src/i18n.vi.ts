@@ -132,7 +132,7 @@ export const vi: Copy = {
       signs: 'Dấu hiệu',
       rings: ['Vòng vàng: trụ giữ một mảnh chìa khóa cổng', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Trụ đã đổ: zombie lấy luôn mảnh chìa, không lấy lại được. Mất hết là chúng mở cổng', 'Đầu zombie chạy tới cuối thanh là hạ hết zombie', 'Giọt nắng: dùng để đặt hộ vệ. Chạm vào số để xem cách kiếm thêm', 'Hố có vòng xanh thu dần: sắp chui ra, dời hộ vệ tới đó', 'Đặt nhiều hộ vệ cùng loại thì hồi chậm lại, nên phối nhiều loại. Hộ vệ hợp map hồi nhanh hơn, hộ vệ từ map sau còn nhanh hơn nữa', 'Đất sáng xanh: nước sắp dâng tới, nhấc hộ vệ sang chỗ khô', 'Rừng tre: đứng cạnh bụi tre rồi đốn, tre đè zombie nhưng cũng làm hộ vệ nằm dưới ngủ gật', 'Rừng già: cây có vòng xanh thu dần thì zombie sắp tụt xuống đó', 'Đèn xách: hộ vệ chỉ đánh được zombie trong vùng sáng', 'Từ level 2, zombie to dần, lì đòn và khó đẩy lùi hơn, hộ vệ cũng hồi chậm hơn. Càng về sau càng nên rủ bạn bè giữ nhà cùng'],
       buttons: 'Nút bấm',
-      does: ['Vung vợt đánh zombie ở gần', 'Nhấc hộ vệ lên để đổi chỗ', 'Cất hộ vệ đi, lấy lại giọt nắng', 'Chọn level', 'Mặc đồ Goku: chưởng xa 10 mét, trúng mọi zombie trên đường', 'Chơi cùng bạn bè: tạo phòng hoặc nhập mã để vào', 'Rời phòng'],
+      does: ['Vung vợt đánh zombie ở gần', 'Nhấc hộ vệ lên để đổi chỗ', 'Cất hộ vệ đi, lấy lại giọt nắng', 'Chọn level', 'Mặc đồ Goku: chưởng xa 10 mét, trúng mọi zombie trên đường', 'Mặc đồ Goku: biến hình', 'Chơi cùng bạn bè: tạo phòng hoặc nhập mã để vào', 'Rời phòng'],
     },
     friends: 'Hộ vệ',
     levels: 'Level',

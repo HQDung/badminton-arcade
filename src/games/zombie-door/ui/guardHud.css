@@ -58,6 +58,9 @@
 .arcade .house-ask:active { scale: .94; }
 /* Into a room or out of it: left of the question mark, which never moves for it. */
 .arcade .house-meet { right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2 + 52px); display: grid; place-items: center; }
+.arcade .house-under { top: calc(var(--hud-top) + var(--w-btn) + 60px); display: grid; place-items: center; }
+.arcade .house-under svg { width: 28px; height: 28px; }
+.house-help .house-gold { background: var(--w-gold); }
 .arcade .house-meet svg { width: 26px; height: 26px; }
 .house-help { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .house-help li { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 14px; color: #fff; font: 700 18px/1.3 var(--w-font); text-align: left; }
@@ -66,7 +69,8 @@
 .house-help svg { width: 32px; height: 32px; }
 .house-help img { width: 48px; height: 48px; object-fit: contain; }
 .arcade .house-sheet button[data-more] { margin: 0 0 24px; }
-.house-tip { position: absolute; top: 50%; right: calc(100% + 18px); translate: 0 -50%; width: max-content; max-width: 11em; color: #fff; font: 800 18px/1.2 var(--w-font); text-align: right; text-wrap: balance; pointer-events: none; }
+/* Above its button: on the slant beside it stands Goku's. */
+.house-tip { position: absolute; bottom: calc(100% + 14px); right: 0; width: max-content; max-width: 11em; color: #fff; font: 800 18px/1.2 var(--w-font); text-align: right; text-wrap: balance; pointer-events: none; }
 .arcade .house-say { position: absolute; z-index: 6; top: calc(var(--hud-top) + 150px); left: 50%; translate: -50% 0; width: max-content; max-width: min(20em, calc(100% - 48px)); margin: 0; color: #fff; font: 800 22px/1.25 var(--w-font); text-align: center; text-wrap: balance; filter: var(--w-lift); pointer-events: none; }
 /* A place is being bitten; fuller once one has got through the gate. */
 .house-struck { position: absolute; z-index: 5; inset: 0; pointer-events: none; box-shadow: inset 0 0 56px 8px #ef4b3ab3; animation: house-struck .35s ease-in-out infinite alternate; }
@@ -123,6 +127,9 @@
 .arcade .house-acts button[data-main] svg { width: 50px; height: 50px; }
 /* Taking somebody away comes and goes as one walks: beside the big button, where nothing has to move for it. */
 .arcade .house-acts button[data-pull] { position: absolute; right: calc(100% + 18px); bottom: calc((var(--w-act) - 56px) / 2); }
+/* Goku's own, on the slant between the two others: it comes and goes, and nothing moves for it. */
+.arcade .house-acts button[data-transform] { position: absolute; right: calc(var(--w-act) / 2 + 44px); bottom: calc(var(--w-act) / 2 + 44px); background: var(--w-gold); }
+.arcade .house-acts button[data-transform]:disabled { opacity: .6; }
 .arcade .house-acts button[aria-disabled] svg { opacity: 0.4; }
 .arcade .house-acts button:active { scale: 0.94; }
 .arcade .house-acts button:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
@@ -158,18 +165,14 @@
   .house-waves { min-height: 44px; }
   .house-waves i { width: 84px; }
 }
-/* On the narrowest ones Goku's two buttons come close under it. */
-@media (max-width: 374px) { .house-waves { min-height: 28px; } }
 @media (max-width: 340px) {
   .arcade .house-stack > .house-say { font-size: 18px; }
   .arcade .house-stack > .house-alarm { font-size: 22px; }
-  /* Above the stick, which reaches nearly up to the button here. */
-  .house-tip { top: auto; bottom: 26px; translate: none; }
 }
 @media (max-height: 480px) {
-  /* Clear of the two buttons of Goku, which stand under the map. */
-  .arcade:has(.goku-actions) .house-stack > :is(p, div) { max-width: min(20em, calc(100% - 240px)); }
   .arcade { --house-press: calc(var(--hud-top) + 52px); }
+  /* Clear of the buttons at the right, which reach up beside the words here. */
+  .arcade .house-stack > .house-say { max-width: min(16em, 100%); }
   .house-top { top: var(--hud-top); gap: 6px; }
   .house-waves { min-height: 28px; }
   .arcade .house-say.house-lesson { top: calc(var(--hud-top) + 140px); max-width: min(20em, calc(100% - 48px)); font-size: 18px; }
@@ -178,8 +181,10 @@
   /* Under the lit scene, between the stick and the buttons: at the top the words would lie on who comes. */
   .arcade .house-dark[data-out] ~ .house-lesson { top: auto; bottom: calc(var(--safe-bottom) + 20px); }
   .arcade .house-acts button[data-pull] { right: calc((var(--w-act) - 56px) / 2); bottom: calc(100% + 18px); }
+  .arcade .house-acts button[data-transform] { right: calc(var(--w-act) + 14px); bottom: calc(100% + 18px); }
   .house-power { right: 24px; }
-  .house-tip { top: auto; right: 0; bottom: calc(100% + 16px); translate: none; }
+  /* Here Goku's button is above it, and the room is to the left. */
+  .house-tip { right: calc(100% + 16px); bottom: 50%; translate: 0 50%; }
 }
 .friend-sheet .house-light + .sheet-coins { margin-left: 14px; }
 /* Who suits the map, then everybody else. */
