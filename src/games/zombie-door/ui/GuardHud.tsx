@@ -71,31 +71,34 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
   const close = () => onPanel(null), goOn = () => onPanel(won?.walk ? 'levels' : null)
   return (
     <>
-      {hud && !panel && fresh && !view.demo && <p className="house-say" role="status">{copy.demo.walk}</p>}
+      {hud && !panel && fresh && !view.demo && <div className="house-stack"><p className="house-say" role="status">{copy.demo.walk}</p></div>}
       {hud && !panel && (!fresh || view.demo > 0) && <>
         {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
-        {view.look === 1 && <button type="button" className="house-skip" data-skip data-tour onClick={onSkip}>{copy.skip}<Skip /></button>}
-        {view.look === 2 && view.phase !== 'lost' && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<Skip /></button>}
         {view.demo > 0 && (!view.look || view.look >= 3) && <Lesson view={view} text={text} desktop={desktop} onNext={onNext} onSkip={onReal} />}
-        {view.struck && !view.demo && view.standing > 0 && <div key={`fell ${view.standing}`} className="house-alarm house-fell" role="alert"><ZombieMark />{copy.fell(view.standing)}</div>}
-        {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}
-        {view.phase === 'wave' && !view.demo && <div key={view.rush} className="house-alarm" data-quiet={view.struck || undefined} data-rush={view.rush > 0 || undefined} role="status"><ZombieMark />{view.rush ? copy.rush : copy.alarm}</div>}
-        {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
-        {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" data-tour role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? word : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
-        {word && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{word}</p>}
-        {view.opensIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-hole role="timer">{copy.opening(view.opensIn)}</p>}
-        {view.risesIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-flood role="timer">{copy.rising(view.risesIn)}</p>}
-        {view.washed > 0 && !view.risesIn && !view.look && !view.down && <p className="house-say" data-low data-washed role="status">{copy.washed(view.washed)}</p>}
-        {learning && !view.demo && !view.look && !view.down && view.phase === 'wave' && (view.hit >= 0 || view.rush === 0) && <p className="house-say" data-low role="status">{view.hit >= 0 ? copy.rescue : copy.fight}</p>}
-        {together && view.shut && !view.look && <p className="house-say" data-low role="status">{text.houseRoom.shut}</p>}
-        {view.phase === 'calm' && me?.start && !view.look && missing.length > 0 && <p className="house-say" data-wait role="status">{text.houseRoom.waitingFor(missing.join(', '))}</p>}
-        {view.phase === 'calm' && !view.demo && !view.needs && !view.down && !view.carrying && !view.look && !me?.start && (
-          <button type="button" className="house-start" data-start data-focus={focus === 'start' || pressed.length > 0 || undefined} onClick={onStart}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
-            <span>{copy.start}</span>
-            {pressed.length > 0 ? <small>{text.houseRoom.isReady(pressed.join(', '))}</small> : focus === 'start' && <small>{copy.ready}</small>}
-          </button>
-        )}
+        {/* One column: Start or Skip first, always in the same place, and every word under it in turn, so that none can lie on another. */}
+        <div className="house-stack">
+          {view.look === 1 && <button type="button" className="house-skip" data-skip data-tour onClick={onSkip}>{copy.skip}<Skip /></button>}
+          {view.look === 2 && view.phase !== 'lost' && <button type="button" className="house-skip" data-skip onClick={onSkip}>{copy.skip}<Skip /></button>}
+          {view.phase === 'calm' && !view.demo && !view.needs && !view.down && !view.carrying && !view.look && !me?.start && (
+            <button type="button" className="house-start" data-start data-focus={focus === 'start' || pressed.length > 0 || undefined} onClick={onStart}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+              <span>{copy.start}</span>
+            </button>
+          )}
+          {view.phase === 'calm' && !view.demo && !view.needs && !view.down && !view.carrying && !view.look && !me?.start && (pressed.length > 0 || focus === 'start') && <p className="house-note" role="status">{pressed.length > 0 ? text.houseRoom.isReady(pressed.join(', ')) : copy.ready}</p>}
+          {view.struck && !view.demo && view.standing > 0 && <div key={`fell ${view.standing}`} className="house-alarm house-fell" role="alert"><ZombieMark />{copy.fell(view.standing)}</div>}
+          {/* Out of sight, not gone, while a place falls: or it would be told once more afterwards. */}
+          {view.phase === 'wave' && !view.demo && <div key={view.rush} className="house-alarm" data-quiet={view.struck || undefined} data-rush={view.rush > 0 || undefined} role="status"><ZombieMark />{view.rush ? copy.rush : copy.alarm}</div>}
+          {view.storm && <div className="house-alarm house-storm" role="status">{copy.storm}</div>}
+          {view.look === 1 && view.beat > 0 && <p key={view.beat} className="house-say" data-tour role="status"><small>{text.door.maps[map - 1]}</small>{view.beat === 1 && free ? word : view.beat === 2 ? copy.hold(view.standing) : copy.tour[view.beat === 1 ? 0 : 1]}</p>}
+          {word && !view.demo && !view.look && !view.down && view.phase === 'calm' && !view.carrying && <p className="house-say" data-free role="status">{word}</p>}
+          {view.opensIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-hole role="timer">{copy.opening(view.opensIn)}</p>}
+          {view.risesIn > 0 && !view.look && !view.down && <p className="house-say" data-low data-flood role="timer">{copy.rising(view.risesIn)}</p>}
+          {view.washed > 0 && !view.risesIn && !view.look && !view.down && <p className="house-say" data-low data-washed role="status">{copy.washed(view.washed)}</p>}
+          {learning && !view.demo && !view.look && !view.down && view.phase === 'wave' && (view.hit >= 0 || view.rush === 0) && <p className="house-say" data-low role="status">{view.hit >= 0 ? copy.rescue : copy.fight}</p>}
+          {together && view.shut && !view.look && <p className="house-say" data-low role="status">{text.houseRoom.shut}</p>}
+          {view.phase === 'calm' && me?.start && !view.look && missing.length > 0 && <p className="house-say" data-wait role="status">{text.houseRoom.waitingFor(missing.join(', '))}</p>}
+        </div>
         {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} />}
       </>}
       {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} onMore={() => onPanel('light')} />}
@@ -205,6 +208,7 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
       {view.carrying
         ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
         : <button type="button" data-open="friends" data-focus={focus === 'friends' || undefined} aria-haspopup="dialog" aria-label={focus === 'friends' ? copy.place : copy.friends} onClick={() => onPanel('friends')}><Art kind="friends" />{desktop && (view.demo === 1 || view.demo === 4) && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}{focus === 'friends' && !view.demo && <span className="house-tip" aria-hidden="true">{copy.place}</span>}</button>}
+      {/* Out of the column, in a place of its own: it comes and goes, and no other button may move for it. */}
       {view.pullable && <button type="button" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
           a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}

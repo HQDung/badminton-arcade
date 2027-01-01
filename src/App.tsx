@@ -458,6 +458,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [desktopHint, setDesktopHint] = useState(() => readSetting(desktopHintKey) !== '1')
   // Stacked GTA V notification feed for walking messages (NPC lines, stops, rewards).
   const [feed, setFeed] = useState<GtaFeedItem[]>([])
+  const [safariWords, setSafariWords] = useState<HTMLElement | null>(null)
+  const [placeWords, setPlaceWords] = useState<HTMLElement | null>(null)
   const feedSeq = useRef(0)
   const [radarExpanded, setRadarExpanded] = useState(false)
   const [lobbySprint, setLobbySprint] = useState(false)
@@ -3320,7 +3322,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
   const arcadeRoom = arcade?.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
-  const roomChip = chrome.roomChip && !phoActive ? (
+  const roomChip = chrome.roomChip && !phoActive && !overThere ? (
     courtRoom ? (
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind="court"
@@ -3443,6 +3445,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [desktop, desktopHint, chrome.lobby])
 
 
+  /** In the city they stand in the column under the map: beside the coins they would lie on the map. */
+  const gokuButtons = gokuHudVisible && gokuHud.kamehamehaVisible && (
+    <div className="goku-actions" data-over={overThere || undefined}>
+      {gokuHud.transformVisible && (
+        <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
+          onClick={() => controller.current?.transformGoku()}>
+          {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
+        </button>
+      )}
+      <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
+        onClick={() => controller.current?.kamehamehaGoku()}>
+        {gokuCasting ? text.goku.casting : text.goku.kamehameha}
+      </button>
+    </div>
+  )
+
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
     <main inert={chrome.overlay === 'fishing' || studioOpen || casiloOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
@@ -3499,20 +3517,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           />
         )}
         <div className="hud-tools gta-hud-tr">
-          {gokuHudVisible && gokuHud.kamehamehaVisible && (
-            <div className="goku-actions" data-over={overThere || undefined}>
-              {gokuHud.transformVisible && (
-                <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
-                  onClick={() => controller.current?.transformGoku()}>
-                  {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
-                </button>
-              )}
-              <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
-                onClick={() => controller.current?.kamehamehaGoku()}>
-                {gokuCasting ? text.goku.casting : text.goku.kamehameha}
-              </button>
-            </div>
-          )}
+          {(!walking || overThere) && gokuButtons}
           {walking && chrome.wallet && !raceRunning && !overThere && !phoActive && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
@@ -3625,7 +3630,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                     notify(textNow.current.gta.boughtFeed(textNow.current.city.pho[choice].name, price), { tone: 'info' })
                   }}
                   onWish={() => handleSpend(1)}
-                  onToast={notify}
+                  onToast={notify} words={placeWords}
                   desktop={desktop} />}
               </LazyChunk>
             )}
@@ -3634,9 +3639,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               onExit={leavePhoService} onBlockInput={stopPhoInput} />}
             {/* While a friendship is being led, no other button offers anything else. */}
             {!guided || trip || parkSpot ? pill : null}
-            {guided && !overThere && <ParkGuide text={text.park.guide} name={(locale === 'vi' ? friendCopyVi : friendCopyEn)[plantFriend(guided)].name} plant={guided} save={friends}
-              near={parkSpot !== null && 'plant' in parkSpot && parkSpot.plant === guided} running={trip !== null}
-              onRun={() => { setParkGuide(guided); goToPlace('park', plantFriend(guided)) }} onGate={() => { setParkGuide('off'); goToPlace('gate') }} onClose={() => setParkGuide('off')} />}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
                 <span className="coach-ring" aria-hidden="true" />
@@ -3650,12 +3652,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             )}
           </div>
         )}
-        {walking && chrome.toast && !phoActive && feed.length > 0 && activeStinger === null && (
-          <GtaFeed items={feed} reduced={reduced} />
-        )}
-        {walking && chrome.lobby && !raceRunning && (
-          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />
-        )}
+        {/* All that is said at the top, in one column. */}
+        {walking && <div className="hud-words">
+          <div className="hud-notes">
+            {!overThere && gokuButtons}
+            <div className="hud-slot" ref={setSafariWords} />
+            {chrome.toast && !phoActive && feed.length > 0 && activeStinger === null && <GtaFeed items={feed} reduced={reduced} />}
+          </div>
+          {guided && !overThere && (chrome.city || chrome.joystick) && <ParkGuide text={text.park.guide} name={(locale === 'vi' ? friendCopyVi : friendCopyEn)[plantFriend(guided)].name} plant={guided} save={friends}
+            near={parkSpot !== null && 'plant' in parkSpot && parkSpot.plant === guided} running={trip !== null}
+            onRun={() => { setParkGuide(guided); goToPlace('park', plantFriend(guided)) }} onGate={() => { setParkGuide('off'); goToPlace('gate') }} onClose={() => setParkGuide('off')} />}
+          {chrome.lobby && !raceRunning && <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !overThere} text={text} />}
+          <div className="hud-slot" ref={setPlaceWords} />
+        </div>}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
         {walking && overThere && (
@@ -3666,7 +3675,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} openDeskRequest={safariDeskRequest} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} openDeskRequest={safariDeskRequest} words={safariWords} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}

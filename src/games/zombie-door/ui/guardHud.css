@@ -1,6 +1,4 @@
 /* The house in the other world. No boxes: things float on the scene, popups are plum, one button is coral. */
-/* Words in a fight hang under the row of icons, never at a share of the height: on a low screen that ran into them. */
-.arcade { --house-words: calc(var(--hud-top) + var(--w-map) + 92px); }
 /* Start and every Skip stand in this one place, in the middle and equally big: before a level, on the tour, in the lesson and over the film of a loss. */
 .arcade { --house-press: calc(var(--hud-top) + 150px); }
 .house-top {
@@ -19,15 +17,18 @@
 .arcade .house-start { position: absolute; z-index: 6; top: var(--house-press); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; width: auto; min-width: 0; height: 56px; margin: 0; padding: 0 22px; border: 0; border-radius: 28px; background: var(--w-coral); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 20px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
 .arcade .house-start svg { width: 22px; height: 22px; fill: currentColor; }
 .arcade .house-start:active { scale: .95; }
-/* In a fight: under the count and the word that they are coming. */
-.arcade .house-say[data-low] { top: calc(var(--house-words) + 56px); }
+/* Start, Skip and all the words of the house in one column: what comes next goes under what is there, so nothing ever lies on anything. */
+.house-stack { position: absolute; z-index: 6; top: var(--house-press); left: 24px; right: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
+.arcade .house-stack > :is(p, div, button) { position: relative; top: auto; left: auto; translate: none; flex: none; max-width: 100%; }
+.arcade .house-stack > button { pointer-events: auto; }
+.arcade .house-stack > .house-say { max-width: min(20em, 100%); }
+.arcade .house-stack > div.house-alarm[data-quiet] { position: absolute; }
+.house-note { margin: 0; color: #fff; font: 800 17px/1.2 var(--w-font); text-align: center; text-wrap: balance; filter: var(--w-lift); }
 .house-say small { display: block; margin-bottom: 4px; color: #ffe3a0; font: 800 16px/1.2 var(--w-font); }
 /* The way out of the lesson, of the tour of a map and of the film of a loss. */
 .arcade .house-skip { position: absolute; z-index: 7; top: var(--house-press); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 6px; width: auto; min-width: 0; height: 56px; margin: 0; padding: 0 22px; border: 0; border-radius: 28px; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); color: #fff; font: 800 20px/1 var(--w-font); white-space: nowrap; touch-action: manipulation; }
 .arcade .house-skip svg { width: 18px; height: 18px; fill: currentColor; }
 .arcade .house-skip:active { scale: .95; }
-/* The word about a level without ways goes under Start as well, or the button would lie over it. */
-.arcade .house-say[data-tour], .arcade .house-say[data-free] { top: calc(var(--house-press) + 72px); }
 /* The lesson: all is dark and shut but the thing to do now, and the way out. */
 .house-dark { position: absolute; z-index: 60; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .house-dark path { fill: transparent; pointer-events: fill; touch-action: none; }
@@ -62,7 +63,6 @@
 .house-help svg { width: 32px; height: 32px; }
 .house-help img { width: 48px; height: 48px; object-fit: contain; }
 .arcade .house-sheet button[data-more] { margin: 0 0 24px; }
-.house-start small { position: absolute; top: calc(100% + 14px); left: 50%; translate: -50% 0; color: #fff; font: 800 17px/1.2 var(--w-font); }
 .house-tip { position: absolute; top: 50%; right: calc(100% + 18px); translate: 0 -50%; width: max-content; max-width: 11em; color: #fff; font: 800 18px/1.2 var(--w-font); text-align: right; text-wrap: balance; pointer-events: none; }
 .arcade .house-say { position: absolute; z-index: 6; top: calc(var(--hud-top) + 150px); left: 50%; translate: -50% 0; width: max-content; max-width: min(20em, calc(100% - 48px)); margin: 0; color: #fff; font: 800 22px/1.25 var(--w-font); text-align: center; text-wrap: balance; filter: var(--w-lift); pointer-events: none; }
 /* A place is being bitten; fuller once one has got through the gate. */
@@ -71,14 +71,14 @@
 @keyframes house-struck { to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .house-struck, .house-count, .arcade [data-focus]::before { animation: none !important; } }
 /* Between two waves the seconds count down by themselves; then word that they are coming. */
-.house-count, .house-alarm { position: absolute; z-index: 5; top: var(--house-words); left: 50%; translate: -50% 0; color: #fff; filter: var(--w-lift); white-space: nowrap; pointer-events: none; }
+.house-count, .house-alarm { color: #fff; filter: var(--w-lift); text-wrap: balance; pointer-events: none; }
 .house-count { font: 800 72px/1 var(--w-font); animation: house-tick .3s ease-out; }
 .house-alarm { display: flex; align-items: center; gap: 10px; font: 800 28px/1 var(--w-font); animation: house-alarm 2.6s both; }
 .house-alarm svg { flex: none; width: 44px; height: 44px; }
 .house-alarm[data-quiet] { visibility: hidden; }
-.house-fell { width: max-content; max-width: calc(100vw - 48px); font-size: 22px; line-height: 1.15; white-space: normal; }
+.house-fell { width: max-content; font-size: 22px; line-height: 1.15; }
 .house-alarm circle { fill: #e2573f; }
-.house-storm { top: calc(var(--house-words) + 56px); color: #ffe3a0; }
+.house-storm { color: #ffe3a0; }
 .house-alarm path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 @keyframes house-tick { from { transform: scale(1.4); opacity: 0; } }
 @keyframes house-alarm { 0% { transform: scale(.7); opacity: 0; } 12%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
@@ -118,6 +118,8 @@
 .arcade .house-acts button svg { width: 34px; height: 34px; }
 .arcade .house-acts button[data-main] { width: var(--w-act); height: var(--w-act); background: var(--w-coral); }
 .arcade .house-acts button[data-main] svg { width: 50px; height: 50px; }
+/* Taking somebody away comes and goes as one walks: beside the big button, where nothing has to move for it. */
+.arcade .house-acts button[data-pull] { position: absolute; right: calc(100% + 18px); bottom: calc((var(--w-act) - 56px) / 2); }
 .arcade .house-acts button[aria-disabled] svg { opacity: 0.4; }
 .arcade .house-acts button:active { scale: 0.94; }
 .arcade .house-acts button:focus-visible { outline: 3px solid var(--w-sky); outline-offset: 2px; }
@@ -148,15 +150,24 @@
 .arcade .house-won p { display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font: 800 34px/1 var(--w-font); }
 .house-won p .ui-icon { width: 40px; height: 40px; }
 
+@media (max-width: 340px) {
+  .arcade .house-stack > .house-say { font-size: 18px; }
+  .arcade .house-stack > .house-alarm { font-size: 22px; }
+  /* Above the stick, which reaches nearly up to the button here. */
+  .house-tip { top: auto; bottom: 26px; translate: none; }
+}
 @media (max-height: 480px) {
-  .arcade { --house-words: calc(var(--hud-top) + 76px); --house-press: calc(var(--hud-top) + 52px); }
+  /* Clear of the two buttons of Goku, which stand under the map. */
+  .arcade:has(.goku-actions) .house-stack > :is(p, div) { max-width: min(20em, calc(100% - 240px)); }
+  .arcade { --house-press: calc(var(--hud-top) + 52px); }
   .house-top { top: var(--hud-top); gap: 6px; }
   .house-waves { min-height: 28px; }
-  .arcade .house-say:not([data-tour], [data-free]) { top: calc(var(--hud-top) + 60px); }
-  .arcade .house-say.house-lesson { top: calc(var(--hud-top) + 140px); }
+  .arcade .house-say.house-lesson { top: calc(var(--hud-top) + 140px); max-width: min(20em, calc(100% - 48px)); font-size: 18px; }
+  .arcade .house-lesson .house-start { margin-top: 8px; }
   .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }
   /* Under the lit scene, between the stick and the buttons: at the top the words would lie on who comes. */
   .arcade .house-dark[data-out] ~ .house-lesson { top: auto; bottom: calc(var(--safe-bottom) + 20px); }
+  .arcade .house-acts button[data-pull] { right: calc((var(--w-act) - 56px) / 2); bottom: calc(100% + 18px); }
   .house-power { right: 24px; }
   .house-tip { top: auto; right: 0; bottom: calc(100% + 16px); translate: none; }
 }
