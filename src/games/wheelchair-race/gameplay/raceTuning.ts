@@ -83,27 +83,50 @@ export const RACE_DRIVE_TUNING = {
   coastDrag: 0.22,
   /** Speed deadzone below which coasting snaps to full stop (m/s). Higher = cleaner stop, less creep. */
   stopSpeedEpsilon: 0.04,
-  /** Lateral tire grip damping side-slip velocity (1/s). Higher = sharper tracking; lower = looser slide. */
+  /** Airborne lateral damping before the flight multiplier (1/s). Higher = sharper tracking; lower = looser slide. */
   lateralGrip: 15,
   /** Speed below which steering yaw is disabled so the chair cannot spin in place (m/s). */
   steerMinSpeed: 0.15,
   /** Speed at which low-speed steering reaches full authority (m/s). Lower = twitchier off the line. */
   steerRampSpeed: 3.0,
   /** Peak steering yaw rate at medium speed (rad/s). Higher = sharper mid-speed cornering. */
-  steerRateMax: 1.65,
+  steerRateMax: 1.85,
   /** High-speed steering yaw rate (rad/s). Higher = livelier at top speed; lower = more planted. */
-  steerRateHigh: 0.95,
+  steerRateHigh: 1.35,
   /** Speed at which steering finishes tapering down to steerRateHigh (m/s). */
   steerHighSpeed: 10.5,
   /** Smoothing rate for yaw angular velocity toward target steer rate (1/s). Higher = more immediate turn-in. */
-  yawResponse: 16,
+  yawResponse: 19,
+  yawBrake: 40,
+  releaseAlign: 5.5,
+  assistAngle: 0.70,
+  maxTurnRadius: 5.6,
+  peakYawRate: 2.15,
+  highSpeedFollow: 0.75,
+  driftReleaseAlign: 1.4,
   /** Gentle self-aligning rate toward track tangent while airborne or kite-towed (1/s). */
   alignRate: 5.5,
   /** Gentle track-tangent auto-alignment factor applied on road corners to prevent unwanted wall nose-in. */
-  roadCurveFollow: 0.0,
+  roadCurveFollow: 0.48,
 } as const
 
-export type RaceDriveTuning = typeof RACE_DRIVE_TUNING
+export type RaceDriveTuning = { readonly [K in keyof typeof RACE_DRIVE_TUNING]: number }
+export type DrivePreset = 1 | 2 | 3
+
+// Per-race selection, read at the start of each local physics tick.
+export const DRIVE_PRESETS = {
+  1: {
+    ...RACE_DRIVE_TUNING, steerRateMax: 2.35, steerRateHigh: 2.05, maxTurnRadius: 4.1,
+    peakYawRate: 2.7, yawResponse: 25, yawBrake: 50, releaseAlign: 8,
+    roadCurveFollow: 0.68, highSpeedFollow: 0.82, speedScale: 1, slipScale: 0, driftTurnScale: 1,
+  },
+  2: { ...RACE_DRIVE_TUNING, speedScale: 1, slipScale: 1, driftTurnScale: 1 },
+  3: {
+    ...RACE_DRIVE_TUNING, speedScale: 1.22, accelLow: 17, accelMin: 2.6,
+    steerRateMax: 1.7, steerRateHigh: 1.23, maxTurnRadius: 7.3, peakYawRate: 2,
+    roadCurveFollow: 0.32, highSpeedFollow: 0.62, releaseAlign: 4.5, slipScale: 1.15, driftTurnScale: 1.4,
+  },
+} as const
 
 export type FreeDriveState = {
   /** Progress distance along the track centerline (m). */
@@ -150,6 +173,7 @@ export type FreeDriveInput = {
   /** True while a mini-turbo boost is active; applies real forward thrust even if throttle is released. */
   turboBoost?: boolean
   /** Optional custom tuning override. */
+  preset?: DrivePreset
   tuning?: RaceDriveTuning
 }
 
@@ -171,20 +195,35 @@ export function steerRateForSpeed(absSpeed: number, tuning: RaceDriveTuning = RA
   return ramp * maxRate
 }
 
+/** Rebase both vectors once after advancing along the road. Only assist forward travel near the tangent. */
+export function applyRoadTurn(state: FreeDriveState, turn: number, t: RaceDriveTuning = RACE_DRIVE_TUNING) {
+  if (!turn) return
+  const weight = state.speed > 0 ? clamp((t.assistAngle - Math.abs(state.heading)) / 0.25, 0, 1) : 0
+  const fast = clamp((state.speed - 14) / 10, 0, 1)
+  const assist = t.roadCurveFollow + fast * (t.highSpeedFollow - t.roadCurveFollow)
+  const delta = -turn * (1 - weight * assist)
+  const c = Math.cos(delta), s = Math.sin(delta)
+  const oldS = state.velS
+  state.heading = turnDelta(0, state.heading + delta)
+  state.velS = oldS * c - state.velLat * s
+  state.velLat = oldS * s + state.velLat * c
+}
+
 /**
  * Pure, zero-allocation free-driving step on the road surface.
- * Heading (yaw relative to track tangent) is decoupled from velocity (velS, velLat).
+ * Only drift and flight retain lateral slip on an unobstructed road.
  * Updates `state` in place and returns nothing.
  */
 export function stepFreeDrive(state: FreeDriveState, input: FreeDriveInput): void {
-  const t = input.tuning ?? RACE_DRIVE_TUNING
+  const preset = DRIVE_PRESETS[input.preset ?? 2]
+  const t = input.tuning ?? preset
   const dt = Math.max(0, Math.min(0.05, input.dt))
   if (dt <= 0) return
 
   const steer = Number.isFinite(input.steer) ? clamp(input.steer, -1, 1) : 0
   const throttle = Number.isFinite(input.throttle) ? clamp(input.throttle, 0, 1) : 0
   const brake = Number.isFinite(input.brake) ? clamp(input.brake, 0, 1) : 0
-  const maxSpeed = Math.max(0, Number.isFinite(input.maxSpeed) ? input.maxSpeed : 0)
+  const maxSpeed = Math.max(0, Number.isFinite(input.maxSpeed) ? input.maxSpeed * preset.speedScale : 0)
   const distScale = input.distanceScale ?? 1
 
   if (input.stuck) {
@@ -215,7 +254,7 @@ export function stepFreeDrive(state: FreeDriveState, input: FreeDriveInput): voi
     // Step 1: update yaw steering using previous forward speed (reverse flips sign).
     const prevSpeed = state.speed
     const wallAssist = Math.abs(state.lat) >= input.halfWidth - 0.03 && (throttle > 0 || brake > 0)
-    const rateMag = Math.max(steerRateForSpeed(Math.abs(prevSpeed), t), wallAssist ? RACE_CONTACT_TUNING.railEscapeYawRate : 0)
+    const rateMag = Math.max(Math.min(t.peakYawRate, Math.abs(prevSpeed) / t.maxTurnRadius), steerRateForSpeed(Math.abs(prevSpeed), t), wallAssist ? RACE_CONTACT_TUNING.railEscapeYawRate : 0)
     const dirSign = prevSpeed < -0.05 || (Math.abs(prevSpeed) <= t.steerMinSpeed && brake > 0 && throttle === 0) ? -1 : 1
     const drifting = Boolean(input.driftActive) && (input.driftSign ?? 0) !== 0 && prevSpeed > 0.2
     let targetYawRate: number
@@ -229,26 +268,31 @@ export function stepFreeDrive(state: FreeDriveState, input: FreeDriveInput): voi
       const steerFade = sameDir && angle > RACE_DRIFT_TUNING.driftSteerFadeStartRad
         ? Math.max(0, 1 - (angle - RACE_DRIFT_TUNING.driftSteerFadeStartRad) / RACE_DRIFT_TUNING.driftSteerFadeSpanRad)
         : 1
-      targetYawRate = steer * rateMag * RACE_DRIFT_TUNING.driftYawMult * steerFade + driftSign * RACE_DRIFT_TUNING.driftYawBaseBias * biasFade
+      targetYawRate = steer * rateMag * RACE_DRIFT_TUNING.driftYawMult * preset.driftTurnScale * steerFade + driftSign * RACE_DRIFT_TUNING.driftYawBaseBias * biasFade
     } else {
       targetYawRate = steer * rateMag * dirSign
     }
-    state.yawRate += (targetYawRate - state.yawRate) * Math.min(1, dt * (drifting ? t.yawResponse * 1.15 : t.yawResponse))
-    if (Math.abs(prevSpeed) <= t.steerMinSpeed && !wallAssist) {
-      state.yawRate *= Math.max(0, 1 - dt * 12)
-      if (Math.abs(state.yawRate) < 0.01) state.yawRate = 0
+    // Integrate the exponential response over the tick, including the 50 ms server step.
+    const releasing = steer === 0 && !drifting
+    const response = releasing || state.yawRate * targetYawRate < 0 ? t.yawBrake : t.yawResponse
+    const change = (targetYawRate - state.yawRate) * -Math.expm1(-dt * response)
+    state.yawRate += change
+    if (Math.abs(state.yawRate) < 0.001 && !targetYawRate) state.yawRate = 0
+    applyRoadTurn(state, input.trackTurn, t)
+    const oldHeading = state.heading
+    state.heading = turnDelta(0, oldHeading + targetYawRate * dt - change / response)
+    if (prevSpeed > t.steerMinSpeed && !steer && !wallAssist) {
+      const weight = clamp((t.assistAngle - Math.abs(oldHeading)) / 0.25, 0, 1)
+      state.heading *= Math.exp(-(drifting ? t.driftReleaseAlign : t.releaseAlign * Math.max(1, prevSpeed / 11)) * weight * dt)
     }
 
-    // Preserve world heading as the track curves under the car; allow full 360° turning.
-    const nextHeading = state.heading + state.yawRate * dt - input.trackTurn * (1 - t.roadCurveFollow)
-    state.heading = turnDelta(0, nextHeading)
-
-    // Step 2: project existing track-frame velocity onto the NEW car frame so
-    // turning the nose creates true side-slip instead of snapping velocity.
+    // Rolling tires redirect forward momentum. Only a drift keeps the old travel direction.
     const cosH = Math.cos(state.heading)
     const sinH = Math.sin(state.heading)
-    let vFwd = state.velS * cosH + state.velLat * sinH
-    let vSide = -state.velS * sinH + state.velLat * cosH
+    const sliding = drifting && preset.slipScale > 0
+    const forwardAxis = sliding ? state.heading : oldHeading
+    let vFwd = state.velS * Math.cos(forwardAxis) + state.velLat * Math.sin(forwardAxis)
+    let vSide = sliding ? -state.velS * sinH + state.velLat * cosH : 0
 
     // Step 3: longitudinal throttle / turbo thrust / brake / reverse / coast model.
     if (brake > 0) {
@@ -292,8 +336,7 @@ export function stepFreeDrive(state: FreeDriveState, input: FreeDriveInput): voi
     }
 
     // Step 4: lateral tire grip damps side-slip (lower grip while drifting preserves old inertia).
-    const activeGrip = drifting ? RACE_DRIFT_TUNING.driftLateralGrip : t.lateralGrip
-    vSide *= Math.exp(-activeGrip * dt)
+    if (sliding) vSide *= Math.exp(-RACE_DRIFT_TUNING.driftLateralGrip * dt / preset.slipScale)
     if (Math.abs(vSide) < 0.005) vSide = 0
 
     // Step 5: recombine car-local velocity back into track-local (velS, velLat).
@@ -343,9 +386,10 @@ export function stepFreeDrive(state: FreeDriveState, input: FreeDriveInput): voi
  */
 export const RACE_CAMERA_TUNING = {
   /** Base yaw-follow damping rate (1/s) for FPS-independent chase heading. Higher = tighter lock behind nose. */
-  yawFollowRate: 7.0,
+  yawFollowRate: 13.0,
+  yawRoadBlend: 0.32,
   /** Higher yaw-follow rate (1/s) when turning rapidly or reversing so 360° spins stay readable. */
-  yawFollowRateFast: 9.5,
+  yawFollowRateFast: 19.0,
   /** Heading delta vs track chord (rad) where subtle track look-ahead begins fading out. */
   yawLookAheadFadeStart: 0.7,
   /** Heading delta (rad) past which track look-ahead is 0 so U-turns/360° follow the car directly. */
@@ -387,7 +431,7 @@ export const RACE_CAMERA_TUNING = {
   /** Camera roll gain from steering yaw rate (rad / (rad/s)) at full speed. */
   turnRollGain: 0.032,
   /** Max additional camera roll from turning (rad, ~3.4°). */
-  turnRollMax: 0.06,
+  turnRollMax: 0.04,
   /** FPS-independent damping rate (1/s) for camera roll smoothing. */
   rollRate: 8.0,
   /** Duration of micro-shake pulse on turbo start or tailwind pad hit (s). */
@@ -560,7 +604,7 @@ export const RACE_DRIFT_TUNING = {
   /** Forward thrust acceleration applied during mini-turbo even when throttle is released (m/s^2). */
   turboThrustAccel: 15.0,
   /** Lateral tire grip while actively sliding (1/s). Lower = preserves more old heading inertia. */
-  driftLateralGrip: 2.0,
+  driftLateralGrip: 4.5,
   /** Steering yaw multiplier while actively sliding. Higher = sharper corner nose-in. */
   driftYawMult: 1.05,
   /** Gentle locked-direction yaw bias while sliding so the chair holds its arc (rad/s). */

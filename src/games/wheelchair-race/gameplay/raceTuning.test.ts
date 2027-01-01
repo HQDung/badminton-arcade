@@ -92,7 +92,7 @@ describe('raceTuning free-driving model', () => {
     expect(high).toBeCloseTo(RACE_DRIVE_TUNING.steerRateHigh, 5)
   })
 
-  it('decouples heading from velocity vector during a turn', () => {
+  it('locks travel direction to heading in a normal turn', () => {
     const car = makeCar({ speed: 8, velS: 8 })
     for (let i = 0; i < 6; i++) {
       stepFreeDrive(car, { steer: 1, throttle: 1, brake: 0, maxSpeed: 9, dt: 0.05, trackTurn: 0, halfWidth: streetHalfWidth })
@@ -100,8 +100,7 @@ describe('raceTuning free-driving model', () => {
     const velAngle = Math.atan2(car.velLat, car.velS)
     expect(car.heading).toBeGreaterThan(0.1)
     expect(velAngle).toBeGreaterThan(0)
-    // Heading turns ahead of the velocity vector because of lateral inertia.
-    expect(car.heading).toBeGreaterThan(velAngle)
+    expect(car.heading).toBeCloseTo(velAngle, 10)
   })
 
   it('allows reversing freely behind -8m without snapping or awarding laps/coins', () => {
