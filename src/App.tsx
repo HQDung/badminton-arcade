@@ -857,7 +857,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onDoorSpot: setDoorSpot,
         onHouse: {
           view: (view) => onHouseView(view),
-          kept: (posts) => keepDoor({ ...doorRef.current, posts }),
           happened: () => {},
         },
         onPark: {
@@ -3408,7 +3407,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   useEffect(() => {
     if (phase === 'loading' || phase === 'failed') return
     controller.current?.setFriends(friends)
-    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length, fresh)
+    controller.current?.setHouse(currentLevel(doorSave), doorSave.stars.filter(Boolean).length, fresh)
     controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
   }, [phase, friends, doorSave, fresh])
   useEffect(() => {

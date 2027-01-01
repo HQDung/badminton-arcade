@@ -8,12 +8,12 @@ import { makeHouseGuard, type GuardView } from './houseGuard'
 
 const mates = (Object.keys(prices) as ParkPlantId[]).map((id) => ({ id, hearts: 1 as const, lent: false }))
 function setUp(level = levels[0]) {
-  const views: (GuardView | null)[] = [], kept = vi.fn(), happened = vi.fn(), house = makeHouseGuard({ view: (v) => views.push(v), kept, happened })
-  house.start(level, mates, [], 1)
+  const views: (GuardView | null)[] = [], happened = vi.fn(), house = makeHouseGuard({ view: (v) => views.push(v), happened })
+  house.start(level, mates, 1)
   house.setBook(true)
   house.enter()
   const stand = (x: number, z: number, yaw = 0, seconds = 1 / 60) => { for (let t = 0; t < seconds - 1e-9; t += 1 / 60) house.step(1 / 60, { x, z, yaw }) }
-  return { house, views, kept, happened, stand, last: () => views.at(-1)! }
+  return { house, views, happened, stand, last: () => views.at(-1)! }
 }
 
 /** A friend is put down first, as the game asks. */
@@ -40,16 +40,16 @@ it('says which one thing the button does, by where one stands', () => {
   expect([last().act, last().placed]).toEqual(['lift', ['chuoi']])
 })
 
-it('puts a friend down in front, and tells who stands where', () => {
-  const { house, kept, stand, last } = setUp()
+it('puts a friend down in front', () => {
+  const { house, stand, last } = setUp()
   stand(otherX, -25)
   house.pick('duaHau')
   house.act()
-  expect(kept).toHaveBeenLastCalledWith([{ id: 'duaHau', x: otherX, z: -26.35, yaw: 0 }])
+  expect(house.guard!.posts.find(({ on }) => on)).toMatchObject({ id: 'duaHau', x: otherX, z: -26.35, yaw: 0 })
   expect(last().light).toBe(425)
   house.act()
   expect(last().carrying).toBe('duaHau')
-  expect(kept).toHaveBeenLastCalledWith([])
+  expect(last().placed).toEqual([])
   // No room in front: it stays in hand.
   stand(otherX + 8, -31.4, Math.PI)
   house.act()
@@ -90,32 +90,39 @@ it('is quiet while nothing changes, and says nothing in the city', () => {
   expect(views.at(-1)).toBeNull()
 })
 
-it('leaving in a wave calls it off; coming back finds the same friends', () => {
-  const { house, stand, last } = setUp()
-  stand(otherX, -25)
-  house.pick('ot')
-  house.act()
-  house.begin()
-  stand(otherX, -5, 0, 4)
-  house.leave()
-  house.enter()
-  stand(otherX, -5)
-  expect([last().phase, last().rush, last().placed]).toEqual(['calm', 0, ['ot']])
+it('walking out is starting over: nobody stands, all the light is back and no tour again', () => {
+  for (const wave of [false, true]) {
+    const { house, stand, last } = setUp()
+    house.welcome()
+    house.skip()
+    place({ house, stand })
+    stand(otherX, -25)
+    if (wave) {
+      house.begin()
+      house.guard!.light += 300
+      stand(otherX, -5, 0, 4)
+    } else house.pick('ot')
+    house.leave()
+    // Nobody is seen standing there through the arch either.
+    expect(house.spots()).toMatchObject({ phase: 'calm', friends: [], foes: [] })
+    const grown = mates.map((mate) => mate.id === 'ot' ? { ...mate, hearts: 3 as const } : mate)
+    expect(house.resume(1, grown)).toBe(true)
+    house.enter()
+    stand(otherX, -5)
+    expect([last().phase, last().rush, last().placed, last().carrying, last().light, last().toured]).toEqual(['calm', 0, [], null, levels[0].light, true])
+    expect(house.guard!.mates).toBe(grown)
+  }
 })
 
-it('goes on where it was after a walk outside: the wave, the light and everybody in place', () => {
-  const { house, stand, last } = setUp(), g = house.guard!
-  stand(otherX, -25)
-  house.pick('ot')
-  house.act()
-  Object.assign(g, { turn: 2, light: 75 })
+it('a level played again after a loss begins with nobody standing', () => {
+  const { house, stand, last } = setUp()
+  place({ house, stand })
+  house.guard!.phase = 'lost'
   house.leave()
-  expect(house.resume(1, mates.map((mate) => mate.id === 'ot' ? { ...mate, hearts: 3 } : mate))).toBe(true)
+  expect(house.resume(1, mates)).toBe(false)
+  house.start(levels[0], mates, 2)
   house.enter()
-  expect(house.guard).toBe(g)
-  expect([last().rush, last().standing, last().light, last().placed]).toEqual([2, 1, 75, ['ot']])
-  // Whoever has grown a heart meanwhile fights with it.
-  expect(g.posts.find((p) => p.on)!.hearts).toBe(3)
+  expect([last().phase, last().placed, last().light]).toEqual(['calm', [], levels[0].light])
 })
 
 it('starts anew for another level, and after a win or a loss', () => {
@@ -125,24 +132,7 @@ it('starts anew for another level, and after a win or a loss', () => {
     house.guard!.phase = phase
     expect(house.resume(1, mates)).toBe(false)
   }
-  expect(makeHouseGuard({ view: vi.fn(), kept: vi.fn(), happened: vi.fn() }).resume(1, mates)).toBe(false)
-})
-
-it('takes back whoever was bought with the light of a wave that was called off', () => {
-  const { house, kept, stand } = setUp({ ...levels[0], light: prices.ot }), g = house.guard!
-  stand(otherX, -25)
-  house.pick('ot')
-  house.act()
-  house.begin()
-  g.light += prices.duaHau
-  stand(otherX, -15)
-  house.pick('duaHau')
-  house.act()
-  expect(g.posts.filter((p) => p.on)).toHaveLength(2)
-  house.leave()
-  expect(g.posts.filter((p) => p.on).map(({ id }) => id)).toEqual(['ot'])
-  expect(g.light).toBe(0)
-  expect(kept.mock.lastCall![0]).toHaveLength(1)
+  expect(makeHouseGuard({ view: vi.fn(), happened: vi.fn() }).resume(1, mates)).toBe(false)
 })
 
 it('tells the map who stands where, who is coming and what was taken', () => {
@@ -157,7 +147,7 @@ it('tells the map who stands where, who is coming and what was taken', () => {
   // One that is run after can be found again until it falls.
   stand(otherX, -25)
   expect([house.foe(3)?.z, house.foe(4), house.foe(-1)]).toEqual([-60, null, null])
-  expect(makeHouseGuard({ view: vi.fn(), kept: vi.fn(), happened: vi.fn() }).spots()).toEqual({ phase: 'calm', dark: [], friends: [], foes: [] })
+  expect(makeHouseGuard({ view: vi.fn(), happened: vi.fn() }).spots()).toEqual({ phase: 'calm', dark: [], friends: [], foes: [] })
 })
 
 it('tells the HUD how many are still to fall, and that the gate was reached', () => {
@@ -220,10 +210,10 @@ it('pours the broth from beside the cart, once, and starts on a new map from its
     stand(...by)
     expect(last().act).toBe('swing')
     // The table and the shelf stand in the house only.
-    house.start(levels[4], mates, [], 1)
+    house.start(levels[4], mates, 1)
     stand(levelTable.x, levelTable.z)
     expect(last().act).toBe('swing')
-    house.start(levels[0], mates, [], 1)
+    house.start(levels[0], mates, 1)
     expect([house.guard!.me.x, house.guard!.me.z]).toEqual([otherX, -7])
   } finally { useMap(1) }
 })
@@ -410,7 +400,7 @@ function learn(until: number, at?: { x: number; z: number }) {
 
 it('the lesson: take, put, watch, put again, read, swing, and be overrun', () => {
   for (const step of [1, 2, 3, 4, 5, 6]) expect(learn(step).last().demo, `step ${step}`).toBe(step)
-  const { house, stand, last, kept } = learn(6), g = house.guard!
+  const { house, stand, last } = learn(6), g = house.guard!
   // The friends look on: only the racket beats this one.
   stand(otherX - 6, -4, 0, 6)
   expect([last().demo, g.fallen]).toEqual([6, 2])
@@ -429,8 +419,7 @@ it('the lesson: take, put, watch, put again, read, swing, and be overrun', () =>
   expect(long).toBeLessThan(30)
   expect([last().phase, last().look, last().demo]).toEqual(['lost', 2, 7])
   // Nothing of it is kept, and the level after it is as it was.
-  expect(kept).not.toHaveBeenCalled()
-  house.start(levels[0], mates, [], 1)
+  house.start(levels[0], mates, 1)
   expect([last().demo, last().level, last().light, last().placed]).toEqual([0, 1, levels[0].light, []])
 })
 
@@ -446,12 +435,11 @@ it('nobody is stuck in the lesson: a friend put far from the way, or put away ag
 })
 
 it('walking out of the lesson, even as it is lost, tells no loss and keeps nobody', () => {
-  const { house, views, kept } = learn(5)
+  const { house, views } = learn(5)
   for (const place of house.guard!.areas) place.hold = 0
   house.leave()
   expect(views.at(-1)).toBeNull()
   expect(views.some((view) => view?.phase === 'lost')).toBe(false)
-  expect(kept).not.toHaveBeenCalled()
   expect(house.resume(1, mates)).toBe(false)
 })
 
@@ -489,7 +477,7 @@ it('one lamp: on the ring, then the friend, then the zombie, and none while a bu
   // Up to it: now the racket is the thing.
   hand.stand(foe.x, foe.z + 1.2)
   expect(hand.last().spot).toBe(true)
-  house.start(levels[0], mates, [], 1)
+  house.start(levels[0], mates, 1)
   expect(house.sight(at)).toBe('none')
 })
 
@@ -504,7 +492,7 @@ it('knows when a newcomer has walked in from the gate', () => {
 it('is told where one comes in, so that the lesson never opens right at the gate', () => {
   const { house, last } = setUp()
   house.leave()
-  house.start(levels[0], mates, [], 1)
+  house.start(levels[0], mates, 1)
   house.enter({ x: otherX, z: -1 })
   expect(last().yard).toBe(false)
 })
@@ -547,7 +535,7 @@ it('the gate is shut during the lesson and says so for a moment, and open in the
   expect([last().shut, last().demo]).toEqual([true, 3])
   stand(otherX, -3, 0, 3)
   expect(last().shut).toBe(false)
-  house.start(levels[0], mates, [], 1)
+  house.start(levels[0], mates, 1)
   expect(house.closed()).toBe(false)
 })
 
@@ -571,12 +559,12 @@ it('has every level laid out still to be toured, but not the one that was left w
   house.enter()
   expect(last().toured).toBe(true)
   // The next level of the same map is a map of its own.
-  house.start(levels[1], mates, [], 1)
+  house.start(levels[1], mates, 1)
   expect([levels[1].map, last().toured]).toEqual([levels[0].map, false])
   house.welcome()
   house.skip()
   // And the same level again, chosen or after a loss.
-  house.start(levels[1], mates, [], 1)
+  house.start(levels[1], mates, 1)
   expect(last().toured).toBe(false)
 })
 

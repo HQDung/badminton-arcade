@@ -101,7 +101,7 @@ export type GameController = {
   phoSound: (event: PhoSound) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
-  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number, fresh?: boolean) => void
+  setHouse: (level: number, held: number, fresh?: boolean) => void
   startLevel: (level: number) => void
   leaveHouse: () => void
   /** False while the other world is not ready yet. */

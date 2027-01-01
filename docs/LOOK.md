@@ -206,6 +206,7 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 The owner chose "no frames" for the HUD and for every popup. The code is `src/hud.css`; its first lines draw the layout.
 
 - **No frames.** No card, border, bevel or box shadow behind a picture or a number. White drawings with a soft navy shadow lie straight on the scene. Only a thing to press may have a see-through navy disc.
+- **Every button names its colour of text.** An iPhone writes in blue on a button that names none ("Go and help" was blue on coral).
 - **One popup.** Every popup is `Sheet` (`src/Sheet.tsx`): the whole screen turns soft and plum, and the content lies on it. Never a new `<dialog>` or a floating panel.
 - **One main action.** One coral button at most, the rest are words. Gold is for Xu and streaks. Take colours from the `--w-` and `--m-` variables of `hud.css`.
 - **Even spacing:** steps of 8, 16, 24 and 32, side margin 24, a row 64 tall, anything to press at least 44 by 44. A new arrangement needs its spacing thought through, not only its colours.
