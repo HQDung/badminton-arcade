@@ -84,19 +84,19 @@ export const RACE_DRIVE_TUNING = {
   /** Speed deadzone below which coasting snaps to full stop (m/s). Higher = cleaner stop, less creep. */
   stopSpeedEpsilon: 0.04,
   /** Lateral tire grip damping side-slip velocity (1/s). Higher = sharper tracking; lower = looser slide. */
-  lateralGrip: 7.5,
+  lateralGrip: 15,
   /** Speed below which steering yaw is disabled so the chair cannot spin in place (m/s). */
   steerMinSpeed: 0.15,
   /** Speed at which low-speed steering reaches full authority (m/s). Lower = twitchier off the line. */
   steerRampSpeed: 3.0,
   /** Peak steering yaw rate at medium speed (rad/s). Higher = sharper mid-speed cornering. */
-  steerRateMax: 2.15,
+  steerRateMax: 1.65,
   /** High-speed steering yaw rate (rad/s). Higher = livelier at top speed; lower = more planted. */
-  steerRateHigh: 1.15,
+  steerRateHigh: 0.95,
   /** Speed at which steering finishes tapering down to steerRateHigh (m/s). */
   steerHighSpeed: 10.5,
   /** Smoothing rate for yaw angular velocity toward target steer rate (1/s). Higher = more immediate turn-in. */
-  yawResponse: 10.0,
+  yawResponse: 16,
   /** Gentle self-aligning rate toward track tangent while airborne or kite-towed (1/s). */
   alignRate: 5.5,
   /** Gentle track-tangent auto-alignment factor applied on road corners to prevent unwanted wall nose-in. */

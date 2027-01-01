@@ -169,3 +169,22 @@ it('shows drift tiers outside coaching and translates event cues', () => {
     }
   }
 })
+
+it('uses the touch strip for active racers and shows actual turbo tiers', () => {
+  const noop = () => {}
+  for (const text of [vi, copyFor.en]) {
+    const html = renderToStaticMarkup(createElement(RaceHud, {
+      text, hud: makeHud({ total: 3, place: 2, progress: [0.25, -1, 1.01, 0], xuCount: 4, carveLevel: 2 }),
+      xu: 42, delta: null, onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
+      onDrive: noop, onDrift: noop,
+    }))
+    expect(html.match(/data-self=/g)).toHaveLength(3)
+    expect(html).toContain('data-self="true" style="left:25%"')
+    expect(html).toContain('left:100%')
+    expect(html).toContain('left:0%')
+    expect(html).toContain('data-charge="2"')
+    expect(html).toContain(text.race.xuAria(4, 10))
+    expect(html).not.toContain('gta-race-xu-ring')
+    expect(html).not.toContain('race-stick-hint')
+  }
+})

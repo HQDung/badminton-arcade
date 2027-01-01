@@ -337,12 +337,12 @@ it('wires online mobile drift hold button so release awards turbo, cancel/blur d
     let now = 0
     for (let i = 0; i < 30; i++) {
       now += 50
-      guestRound.steer(keepLane(-1.2), now, 1, 0, false)
+      guestRound.steer(keepLane(0), now, 1, 0, false)
       await act(async () => { await vi.advanceTimersByTimeAsync(50) })
     }
     for (let i = 0; i < 34; i++) {
       now += 50
-      const steer = i === 0 ? 0.8 : keepLane(1.4)
+      const steer = i === 0 ? 0.8 : keepLane(0)
       guestRound.steer(steer, now, 1, 0, true)
       await act(async () => { await vi.advanceTimersByTimeAsync(50) })
     }

@@ -111,7 +111,6 @@ import {
   neonModeFromQuery,
   nextRaceHintSeen,
   parseRaceHintSeen,
-  raceDriveControls,
   saveRaceBestTime,
   saveRaceBestTimes,
   saveRaceDailyState,
@@ -2342,16 +2341,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     joystickPointer.current = { id: event.pointerId, originX, originY }
     if (trip) { setTrip(null); controller.current?.stopLobbyWalk() }
     const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
-    if (raceRunning) {
-      tapHaptic(8, settings.current.reduce)
-      if (!raceHintTouched) {
-        setRaceHintTouched(true)
-        saveSetting(RACE_HINT_KEY, '2')
-      }
-    } else if (onboard === 'joystick') setOnboard('pill')
+    if (onboard === 'joystick') setOnboard('pill')
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
-    if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
-    else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
+    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
   }
 
@@ -2360,31 +2352,26 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!chrome.worldInput || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
-    if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
-    else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
+    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
   }
 
   function endJoystick(event: PointerEvent<HTMLDivElement>) {
     if (joystickPointer.current?.id !== event.pointerId) return
     joystickPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
-    if (raceRunning) {
-      controller.current?.setRaceSteer(0)
-      controller.current?.setRaceThrottle?.(0)
-      controller.current?.setRaceBrake?.(0)
-      controller.current?.resetRaceDrift?.()
-      controller.current?.setRaceBoost(false)
-    } else controller.current?.setLobbyMove(0, 0)
+    controller.current?.setLobbyMove(0, 0)
   }
 
-  // During a race the same thumbstick drives freely: sideways steers,
-  // up accelerates, down brakes/reverses, and full up signals push-off/trick boost.
-  function applyRaceStick(x: number, y: number) {
-    const controls = raceDriveControls(x, y)
-    controller.current?.setRaceSteer(controls.steer)
-    controller.current?.setRaceThrottle?.(controls.throttle)
-    controller.current?.setRaceBrake?.(controls.brake)
-    controller.current?.setRaceBoost(controls.boost)
+  function driveRacePad(steer: number, throttle: number, brake: number) {
+    if (!raceHintTouched && (steer || throttle || brake)) {
+      setRaceHintTouched(true)
+      saveSetting(RACE_HINT_KEY, '2')
+      tapHaptic(8, settings.current.reduce)
+    }
+    controller.current?.setRaceSteer(steer)
+    controller.current?.setRaceThrottle?.(throttle)
+    controller.current?.setRaceBrake?.(brake)
+    controller.current?.setRaceBoost(Boolean(throttle))
   }
 
   function resetRaceStick() {
@@ -3707,11 +3694,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <div className="lobby" onClickCapture={(event) => {
             if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
           }}>
-            {chrome.joystick && !raceHud?.finish && (!desktop || (chrome.racing && raceRoom)) && <div
+            {chrome.joystick && !raceRunning && !desktop && <div
               className="virtual-joystick"
               data-compact-only={desktop || undefined}
               data-active={joystickKnob.active}
-              data-race={raceRunning ? 'true' : undefined}
               aria-hidden="true"
               onPointerDown={beginJoystick}
               onPointerMove={moveJoystick}
@@ -3871,6 +3857,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onUseItem={() => controller.current?.useRaceItem?.()}
                 onSkipFlyover={() => controller.current?.skipRaceFlyover?.()}
                 onRearView={(down) => controller.current?.setRaceRearView?.(down)}
+                onDrive={!desktop && !gameMenuOpen ? driveRacePad : undefined}
                 onDrift={(down) => controller.current?.setRaceDrift?.(down)}
                 onDriftCancel={() => controller.current?.resetRaceDrift?.()}
               />}
@@ -3880,6 +3867,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {raceRoom && <LazyChunk load={loadRaceMultiplayerPanel} text={text} onDismiss={() => { syncOnlineRace(null); setRaceRoom(null) }}>
           {(RaceMultiplayerPanel) => <RaceMultiplayerPanel text={text} appearance={appearance} initialInvite={raceRoom.invite} parkLobby={raceParkLobby}
             onClose={() => { syncOnlineRace(null); setRaceRoom(null) }} onRound={syncOnlineRace} onReward={claimOnlineRaceReward}
+            onRearView={(down) => controller.current?.setRaceRearView?.(down)}
+            onDrive={!desktop && !gameMenuOpen ? driveRacePad : undefined}
             onDrift={(down) => controller.current?.setRaceDrift?.(down)}
             onDriftCancel={() => controller.current?.resetRaceDrift?.()} />}
         </LazyChunk>}
