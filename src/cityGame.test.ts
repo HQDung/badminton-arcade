@@ -8,7 +8,6 @@ import {
   buyItem,
   groceryItems,
   startsWithXu,
-  npcLine,
   randomWish,
   walletDelta,
   onboardedStorageKey,
@@ -45,14 +44,6 @@ describe('Xu wallet', () => {
 })
 
 describe('people and flavour', () => {
-  it('rotates two lines per NPC', () => {
-    const npc = copyFor.en.city.npc['anh-ti']
-    expect(npcLine('anh-ti', 0)).toBe(npc.lines[0])
-    expect(npcLine('anh-ti', 1)).toBe(npc.lines[1])
-    expect(npcLine('anh-ti', 2)).toBe(npc.lines[0])
-    expect(npcLine('anh-ti', 1, copyFor.vi)).toBe(copyFor.vi.city.npc['anh-ti'].lines[1])
-  })
-
   it('keeps wishes inside the pool', () => {
     for (const seed of [-3, 0, 7, 100]) {
       expect(copyFor.en.city.wishes).toContain(randomWish(seed))

@@ -7,11 +7,11 @@ import { BadmintonScoreBar } from './BadmintonHud'
 
 it('shows milestones, locked and selected styles in both languages', () => {
   for (const text of [copyFor.en, vi]) {
-    const html = renderToStaticMarkup(<MasteryPanel text={text} progress={{ kiki: true, bruno: false, daily: false }} selected="kiki" onSelect={mock.fn()} />)
-    expect(html).toContain(text.mastery.summary(1))
+    const html = renderToStaticMarkup(<MasteryPanel text={text} progress={{ kiki: true, bruno: false, lilac: true }} selected="kiki" onSelect={mock.fn()} />)
+    expect(html).toContain(text.mastery.summary(2))
     expect(html).toContain(text.mastery.kiki)
     expect(html).toContain(text.mastery.bruno)
-    expect(html).toContain(text.mastery.daily)
+    expect(html).toContain(text.mastery.lilac)
     expect(html).toContain(text.mastery.selected)
     expect(html).toContain(text.mastery.locked)
     expect(html).toContain('disabled=""')

@@ -11,7 +11,7 @@ import { raceRenderOrder, type OnlineRaceRound } from '../gameplay/onlineRaceRou
 import { interpolateRaceCar } from '../app/onlineRace.hot'
 import { RaceMultiplayerPanel } from './RaceMultiplayerPanel'
 import { RaceEntrySheet } from './RaceEntrySheet'
-import { dailyChallengeFor, defaultChairParts, defaultRacePrefs, defaultRaceProgress } from '../modes/raceModes'
+import { defaultChairParts, defaultRacePrefs, defaultRaceProgress } from '../modes/raceModes'
 
 const identity = vi.hoisted(() => ({ token: '', profile: 'guest' }))
 vi.mock('../../../cloudSave/client', () => ({ readMeta: () => ({ ...identity }) }))
@@ -85,7 +85,7 @@ it('opens the race entry and Park paths, binds each 3D round and steering to its
     await act(async () => {
       hostRoot.render(<RaceEntrySheet open text={text} xu={0} mode="quick" best={null} ghostSeconds={null}
         prefs={defaultRacePrefs()} parts={defaultChairParts()} progress={defaultRaceProgress()} cupStandings={null}
-        daily={dailyChallengeFor(day)} dailyState={{ day, completed: false }} onModeChange={noop}
+        onModeChange={noop}
         onPrefsChange={noop} onBuyOrEquipPart={noop} onStart={noop} onClose={noop} onMultiplayer={onMultiplayer} />)
       guestRoot.render(<ParkControls text={text.parkOnline} selected={{ playerId: 'host', name: 'Host' } as ClubPlayerSnapshot}
         relationship="none" send={parkSend} disabled={false} />)

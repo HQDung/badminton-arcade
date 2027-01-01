@@ -39,7 +39,6 @@ export function BadmintonResultSheet(props: {
   quickTarget: number | null
   quickProgress: number
   quickPlayBest: number | null
-  daily?: { day: string; best: number; completed: boolean }
   challenge: ChallengeSummary | undefined
   newBruno: boolean
   breakReason: ReturnType<typeof missReason> | undefined
@@ -51,7 +50,7 @@ export function BadmintonResultSheet(props: {
 }) {
   const {
     text, phase, pvp, rally, review, soloMatch, career, brunoOpen = false, bestScore, newScoreRecord, runHighlight,
-    newStreakRecord, quickTarget, quickProgress, quickPlayBest, challenge, daily,
+    newStreakRecord, quickTarget, quickProgress, quickPlayBest, challenge,
     newBruno, breakReason, missed, resultButton,
     onReturnToHall, onRematch, onRetrySolo,
   } = props
@@ -122,9 +121,9 @@ export function BadmintonResultSheet(props: {
                 ))}
               </ul>}
               <p className="total result-total">{review?.points ?? rally.points} <span className="visually-hidden">{text.result.points}</span></p>
-              {!daily && <h2>{newScoreRecord ? text.result.newHighScore : text.result.highScore(bestScore)}</h2>}
+              <h2>{newScoreRecord ? text.result.newHighScore : text.result.highScore(bestScore)}</h2>
               {runHighlight && <p className="solo-run-highlight">{text.result.runHighlight(runHighlight)}</p>}
-              {!daily && newStreakRecord && <p className="solo-streak-record">{text.result.newStreakRecord}</p>}
+              {newStreakRecord && <p className="solo-streak-record">{text.result.newStreakRecord}</p>}
             </div>
             <div className="solo-result-details">
               {review && <div className="round-stats solo-result-stats">
@@ -137,8 +136,7 @@ export function BadmintonResultSheet(props: {
                   ? text.result.goalReached(quickPlayGoal(quickPlayBest ?? 0))
                   : text.result.goalShort(quickTarget, quickTarget - quickProgress)}
               </p>}
-              {daily && <p className="solo-run-highlight">{text.result.dailyLine(daily.day, daily.best, daily.completed)}</p>}
-              {challenge && !daily && <p className="solo-run-highlight">
+              {challenge && <p className="solo-run-highlight">
                 {text.result.challengeLine(challenge.done, challenge.progress, challenge.target)}
               </p>}
               {nearest && <p className="solo-run-highlight">{text.result.nextGoal(nearest.label, nearest.progress, nearest.target)}</p>}

@@ -527,28 +527,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border: 1px solid var(--line);
   font-size: 12.5px;
 }
-.race-daily-box {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 11px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-}
-.race-daily-copy { font-size: 12px; line-height: 1.3; color: #d5e4da; }
-.race-daily-copy strong { color: var(--cream); }
-.race-daily-badge {
-  flex: 0 0 auto;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #ffffff18;
-  color: #ffdc79;
-  font-size: 11.5px;
-  font-weight: 800;
-}
-.race-daily-badge[data-done="true"] { background: #cbe86b33; color: var(--lime); }
 .race-options-wrap { display: grid; gap: 6px; }
 .race-options-toggle {
   display: flex;
@@ -1209,24 +1187,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: #f3f9ee;
   font-weight: 750;
 }
-.city-dialogue {
-  position: absolute;
-  z-index: 9;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  width: min(100% - 24px, 400px);
-  padding: 14px;
-  border-radius: 16px;
-  border: 1px solid #59766a;
-  background: #132526f5;
-  color: #f4f9e9;
-}
-.city-dialogue strong { font-size: 14px; }
-.city-dialogue p { margin: 6px 0 10px; font-size: 14px; line-height: 1.45; color: #d9e8dd; }
-.city-dialogue-actions { display: flex; align-items: center; gap: 8px; }
-.city-dialogue-actions .city-action-pill { position: static; transform: none; box-shadow: none; }
-
 /* --- Persistent coin HUD --- */
 .coin-hud { position: relative; display: flex; align-items: center; }
 .wallet-pill {
@@ -1376,9 +1336,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .lesson-cue.pvp-cue {
   top: max(10px, var(--safe-top));
   left: max(10px, var(--safe-left));
-}
-.city-dialogue {
-  bottom: calc(var(--safe-bottom) + 12px);
 }
 @media (max-width: 740px) {
   .lobby-hint { left: calc(var(--safe-left) + 10px); }

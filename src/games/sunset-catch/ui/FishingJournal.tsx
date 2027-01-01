@@ -105,8 +105,6 @@ export function FishingJournal({
   viewScore,
   badges,
   book,
-  daily,
-  day,
   records,
   hasClose,
   progress,
@@ -115,7 +113,6 @@ export function FishingJournal({
   showVoxel,
   curioAlbum,
   pinnedCatch,
-  onDailyChallenge,
 }: {
   journalPage: JournalPage
   setJournalPage: (page: JournalPage) => void
@@ -129,8 +126,6 @@ export function FishingJournal({
   viewScore: number
   badges: number[]
   book: Journal
-  daily: ReturnType<typeof objectives>
-  day: number
   records: FishRecords
   hasClose: boolean
   progress: { album: number; motor: boolean }
@@ -139,13 +134,12 @@ export function FishingJournal({
   showVoxel: boolean
   curioAlbum: number
   pinnedCatch?: PinnedCatch | null
-  onDailyChallenge?: () => void
 }) {
   const replay = replayCopy(activeLocale)
   return (
     <>
       <nav className="journal-nav" aria-label="Journal pages">
-        {(['Fish', 'Trophies', 'Album', 'Daily'] as const).map(page =>
+        {(['Fish', 'Trophies', 'Album', 'Tour'] as const).map(page =>
           <button key={page} aria-pressed={journalPage === page} onClick={() => setJournalPage(page)}>{copy.journal.pages[page]}</button>)}
       </nav>
       <div key={journalPage} className="journal-body">
@@ -166,19 +160,12 @@ export function FishingJournal({
             <small>{copy.journal.prismHint(book.prisms)}</small>
           </section>
         </>}
-        {journalPage === 'Daily' && <section className="catch-journal">
-          <h3>{copy.journal.dailyCatch(book.medals)}</h3>
-          {onDailyChallenge && <button className="view-button" type="button" onClick={onDailyChallenge}>{replay.daily}</button>}
-          <small>{copy.journal.dailyHint}</small>
-          {daily.map(task => <label key={task.metric} className="daily-goal">
-            {task.done && '✓ '}{task.text}
-            <progress value={task.value} max={task.target} />
-          </label>)}
-          <h3>{copy.journal.fishingTour(spots.flatMap(place => objectives(book, day, place)).filter(task => task.done).length, 12)}</h3>
+        {journalPage === 'Tour' && <section className="catch-journal">
+          <h3>{copy.journal.fishingTour(spots.flatMap(place => objectives(book, place)).filter(task => task.done).length, 12)}</h3>
           <small>{copy.journal.tourHint}</small>
           {spots.map(place => <div key={place}>
             <b>{sunsetText(waters[place], activeLocale)}</b>
-            {objectives(book, day, place, activeLocale).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
+            {objectives(book, place, activeLocale).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
           </div>)}
         </section>}
         {journalPage === 'Fish' && <>

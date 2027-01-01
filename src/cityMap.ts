@@ -1,6 +1,7 @@
 // Pure data for the "Bình Minh City" map in the Menu sheet: the 21 city
 // stops in six fixed groups and straight-line distances from the player.
 // No DOM or Babylon.
+import { npcStops } from './cityStops'
 import { atCemetery, cityArrival, cityStops, cityZones, type CityStop, type CityZone, type Point } from './walkmap'
 
 export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -17,7 +18,7 @@ export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityS
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.
-export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'tuan-tour']
+export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'tuan-tour', ...npcStops]
 
 export type CityMapRow = {
   stop: CityStop

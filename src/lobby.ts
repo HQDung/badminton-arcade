@@ -1568,6 +1568,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   async function layRoom(laid: HouseLaid | null, seat: string, link: HouseLink | null) {
     const nth = ++laying
     if (!laid) {
+      // The room was only looked at, or left before it began: the level one plays alone stands as it was.
+      if (!house.together()) return
       const over = overThere
       house.room(null)
       callCrew(null, '')

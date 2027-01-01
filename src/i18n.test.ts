@@ -2,7 +2,8 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, locales, readLocale, type Copy } from './i18n'
 import { defaults } from './controls'
-import { groceryItems, phoMenu, type NpcId } from './cityGame'
+import { npcStops } from './cityStops'
+import { groceryItems, phoMenu } from './cityGame'
 import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
 
@@ -66,6 +67,8 @@ describe('UI locales', () => {
       for (const entry of strings(copyFor[locale])) {
         // An NPC stop has no tagline, so the place banner shows only its name.
         if (entry.startsWith('city.stops.') && entry.includes('.tagline=')) continue
+        // People one only passes have no button.
+        if (entry.startsWith('city.stops.') && entry.endsWith('.pill=')) continue
         expect(entry.slice(entry.indexOf('=') + 1), entry).not.toBe('')
       }
     }
@@ -86,7 +89,7 @@ describe('English locale', () => {
   it('keeps Vietnamese words only for the names, dishes and places it borrows', () => {
     // People, dishes, currency and the district keep their Vietnamese names in
     // both locales; every other English word is plain English.
-    const people = Object.values(copyFor.en.city.npc).flatMap((npc) => npc.name.toLowerCase().split(/\s+/))
+    const people = ['anh', 'tí', 'cô', 'bà', 'sáu', 'ông', 'tư', 'chị', 'bán', 'lan', 'chú', 'bảy', 'cụ', 'năm', 'chín', 'mây', 'hùng']
     const borrowed = new Set([...people, 'bình', 'minh', 'xu', 'sành', 'bánh', 'mì', 'phở', 'tái', 'nạm', 'chè', 'sóng', 'tuấn', 'tour',
       // Casilô's brand and the Vietnamese game and floor names it keeps.
       'casilô', 'sảnh', 'mơ', 'tầng', 'bạn', 'thẩm', 'động', 'xì', 'dách', 'bàng', 'ngũ', 'linh', 'tiến', 'lên', 'cờ', 'tướng', 'vua'])
@@ -106,7 +109,8 @@ describe('city content coverage', () => {
       expect(cityStops[stop], `stop ${stop} is not on the map`).toBeDefined()
       expect(copy.label).not.toBe('')
       expect(copyFor.vi.city.stops[stop].label).not.toBe('')
-      expect(copyFor.vi.city.stops[stop].pill).not.toBe('')
+      // People one only passes have no button.
+      for (const text of [copyFor.en, copyFor.vi]) expect(text.city.stops[stop].pill === '', stop).toBe(npcStops.has(stop))
     }
     expect(Object.keys(copyFor.en.city.stops).sort()).toEqual((Object.keys(cityStops) as CityStop[]).sort())
   })
@@ -119,15 +123,6 @@ describe('city content coverage', () => {
     for (const bowl of phoMenu) {
       expect(copyFor.en.city.pho[bowl.id].name).not.toBe('')
       expect(copyFor.vi.city.pho[bowl.id].name).not.toBe('')
-    }
-  })
-
-  it('names every person on the street', () => {
-    const npcs = Object.keys(copyFor.en.city.npc) as NpcId[]
-    for (const npc of npcs) {
-      expect(copyFor.vi.city.npc[npc].name).not.toBe('')
-      expect(copyFor.en.city.npc[npc].lines).toHaveLength(2)
-      expect(copyFor.vi.city.npc[npc].lines).toHaveLength(2)
     }
   })
 

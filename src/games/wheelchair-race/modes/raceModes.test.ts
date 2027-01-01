@@ -3,11 +3,9 @@ import { bestTimeForConfig, loadRaceBestTimes, loadRaceGhosts, saveRaceBestTimes
 import { grandPrixBestKey } from '../track/grandPrix'
 import {
   buyChairPart,
-  checkDailyChallenge,
   compareSectorSplits,
   createCupStandings,
   cupOverallPlace,
-  dailyChallengeFor,
   defaultChairParts,
   defaultRacePrefs,
   defaultRaceProgress,
@@ -21,7 +19,6 @@ import {
   medalTargets,
   parseBestTimeMap,
   parseChairParts,
-  parseDailyState,
   parseGhostMap,
   parseGhostRun,
   parseRacePrefs,
@@ -39,7 +36,7 @@ import {
   toggleChairPart,
 } from './raceModes'
 
-describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
+describe('Wheelchair Race modes, cup, ghost & shop (K5)', () => {
   it('computes Festival Cup variants, points, and overall standings', () => {
     expect(FESTIVAL_CUP_RACES.map((r) => r.variant)).toEqual(['dawn', 'lanternNight', 'seaBreeze'])
     expect(FESTIVAL_CUP_RACES[1].nightLighting).toBe(true)
@@ -96,27 +93,6 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
     const mid = sampleGhostAt(parsed, 0.15)!
     expect(Math.abs(mid.s - 1.35)).toBeLessThan(0.2)
     expect(Math.abs(mid.lat - 0.3)).toBeLessThan(0.2)
-  })
-
-  it('evaluates daily challenge deterministically and checks completion conditions', () => {
-    const c = dailyChallengeFor('2026-12-16')
-    expect(c.day).toBe('2026-12-16')
-    expect(c.rewardXu).toBeGreaterThan(0)
-    expect(parseDailyState('corrupt', '2026-12-16')).toEqual({ day: '2026-12-16', completed: false })
-    expect(parseDailyState('{"day":"2026-12-15","completed":true}', '2026-12-16').completed).toBe(false)
-
-    expect(
-      checkDailyChallenge(
-        { day: '2026-12-16', id: 'finish10Xu', rewardXu: 25 },
-        { place: 2, xuCount: 10, pinkCarves: 0, tricksLanded: 0, paceClass: 'brisk' },
-      ),
-    ).toBe(true)
-    expect(
-      checkDailyChallenge(
-        { day: '2026-12-16', id: 'pinkCarves3', rewardXu: 25 },
-        { place: 1, xuCount: 0, pinkCarves: 3, tricksLanded: 0, paceClass: 'brisk' },
-      ),
-    ).toBe(true)
   })
 
   it('computes calibrated gold/silver/bronze time trial medals for both tracks', () => {
@@ -216,8 +192,6 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
         paceClass: configKey.includes('express') ? 'express' : 'brisk',
         progress: defaultRaceProgress(),
         ghost: ghostForConfig(ghosts, configKey),
-        today: '2026-12-26',
-        currentDailyState: { day: '2026-12-26', completed: true },
         currentBest: null,
         configKey,
       })
@@ -283,8 +257,6 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
         paceClass: configKey.includes('stroll') ? 'stroll' : 'brisk',
         progress: defaultRaceProgress(),
         ghost: null, // even when ghost is hidden/absent
-        today: '2026-12-26',
-        currentDailyState: { day: '2026-12-26', completed: true },
         currentBest: bestTimeForConfig(map, configKey),
         configKey,
       })
@@ -331,8 +303,8 @@ describe('Wheelchair Race modes, cup, ghost, daily & shop (K5)', () => {
 
 
 it('withholds all settlement for an unattended quick race only', () => {
-  const params = { result: { seconds: 42, place: 1, coins: 5, playerParticipated: false }, activeMode: 'quick' as const, activeCup: null, paceClass: 'brisk' as const, progress: defaultRaceProgress(), ghost: null, today: '2026-12-26', currentDailyState: { day: '2026-12-26', completed: false }, currentBest: null }
-  expect(settleRaceOutcome(params)).toMatchObject({ recorded: false, prize: 0, dailyReward: 0, nextDaily: null, nextBest: null, record: null })
+  const params = { result: { seconds: 42, place: 1, coins: 5, playerParticipated: false }, activeMode: 'quick' as const, activeCup: null, paceClass: 'brisk' as const, progress: defaultRaceProgress(), ghost: null, currentBest: null }
+  expect(settleRaceOutcome(params)).toMatchObject({ recorded: false, prize: 0, nextBest: null, record: null })
   expect(settleRaceOutcome({ ...params, result: { ...params.result, playerParticipated: true } }).recorded).toBe(true)
   expect(settleRaceOutcome({ ...params, activeMode: 'timeTrial' }).recorded).toBe(true)
 })

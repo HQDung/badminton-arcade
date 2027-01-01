@@ -116,7 +116,6 @@ export function useFishingCanvas(params: {
   setRetention: Dispatch<SetStateAction<ReturnType<typeof readRetentionState>>>
   setDiscovered: Dispatch<SetStateAction<DiscoveredFish | null>>
   setTrophy: Dispatch<SetStateAction<string>>
-  setDay: Dispatch<SetStateAction<number>>
   setBook: Dispatch<SetStateAction<ReturnType<typeof readJournal>>>
   setReward: Dispatch<SetStateAction<string>>
 }) {
@@ -128,7 +127,7 @@ export function useFishingCanvas(params: {
     restoreLagoonRef, assetLostRef, assetRestoredRef, drawNowRef, resetClockRef, onResetLagoonForRestore,
     menuOpen, syncHudDom, release, finalizeEndlessRun, reelSound, playSound, onSound, vibrate,
     setArtStatus, setPreparedRun, setView, setEndlessState, setEndlessBanner, setRecords, setPhotos,
-    setCurioAlbum, setProgress, setBadges, setRetention, setDiscovered, setTrophy, setDay, setBook, setReward,
+    setCurioAlbum, setProgress, setBadges, setRetention, setDiscovered, setTrophy, setBook, setReward,
   } = params
 
   useEffect(() => {
@@ -595,7 +594,7 @@ export function useFishingCanvas(params: {
         settleFinishedRun({
           run, stage, badges, activeLocale, copy, lagoonCurrent: lagoon.current,
           coastAtlas, coastLost: Boolean(coastRec?.isLost()), progressMotor: progressRef.current.motor,
-          setBadges, setRetention, setDiscovered, setTrophy, setDay, setBook, setReward, onSound, vibrate,
+          setBadges, setRetention, setDiscovered, setTrophy, setBook, setReward, onSound, vibrate,
         })
       } else recovery.setFrameHandle(requestAnimationFrame(frame))
     }

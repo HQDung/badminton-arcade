@@ -70,12 +70,6 @@ export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePr
                   <dt>{text.race.rewardLabel}</dt>
                   <dd>{text.race.coins(raceRecord.prize)}</dd>
                 </div>
-                {(raceRecord.dailyReward ?? 0) > 0 && (
-                  <div>
-                    <dt>{text.race.dailyTitle}</dt>
-                    <dd>+{raceRecord.dailyReward} Xu</dd>
-                  </div>
-                )}
               </dl>
             )}
             {raceMode === 'cup' && cupStandings && (

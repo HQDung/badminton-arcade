@@ -1,5 +1,4 @@
 import { masteryProgress, masterySelectionKey, readMasteryStyle, type MasteryStyle } from './games/badminton/app/mastery'
-import { badmintonDailyKey, createDailyTracker, dailySeed } from './games/badminton/app/daily'
 import { useShortRaceTrial } from './games/wheelchair-race/gameplay/shortRace'
 import { canPlayActivityNow, lastActivityKey, readLastActivity, type LastActivity } from './lastActivity'
 import { safariGateX } from './safariLand'
@@ -79,7 +78,7 @@ import { copyFor, loadCopy, localeLoaded, localeNames, localeShort, localeStorag
 import './gokuGame.css'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  buyItem, earn, itemName, localDay, onboardedStorageKey, readOnboardStep, spend, walletDelta,
+  buyItem, earn, itemName, onboardedStorageKey, readOnboardStep, spend, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type ShopItem, type Wallet, xuStorageKey,
 } from './cityGame'
 import type { CasiloMoney } from './casiloWallet'
@@ -89,13 +88,11 @@ import {
   buyChairPart,
   createCupStandings,
   bestTimeForConfig,
-  dailyChallengeFor,
   formatRaceClock,
   ghostForConfig,
   isRaceExtraKey,
   loadRaceBestTime,
   loadRaceBestTimes,
-  loadRaceDailyState,
   loadRaceGhosts,
   loadRaceParts,
   loadRacePrefs,
@@ -110,7 +107,6 @@ import {
   parseRaceHintSeen,
   saveRaceBestTime,
   saveRaceBestTimes,
-  saveRaceDailyState,
   saveRaceGhosts,
   saveRaceParts,
   saveRacePrefs,
@@ -624,7 +620,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [raceProgress, setRaceProgress] = useState(() => loadRaceProgress(readSetting))
   const [raceGhosts, setRaceGhosts] = useState(() => loadRaceGhosts(readSetting))
   const [raceBests, setRaceBests] = useState(() => loadRaceBestTimes(readSetting))
-  const [raceDailyState, setRaceDailyState] = useState(() => loadRaceDailyState(readSetting, localDay()))
   const [raceParts, setRaceParts] = useState(() => loadRaceParts(readSetting))
   const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
   const [raceRunning, setRaceRunning] = useState(false)
@@ -653,16 +648,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [rally, setRally] = useState<RallyState>()
   const [soloMatch, setSoloMatch] = useState<SoloMatchSnapshot>()
   const soloMatchActive = useRef(false)
-  const [badmintonDaily] = useState(() => createDailyTracker(readSetting(badmintonDailyKey), raw => saveSetting(badmintonDailyKey, raw)))
-  const [, setDailyRevision] = useState(0)
-  useEffect(() => {
-    const timer = window.setInterval(() => setDailyRevision(n => n + 1), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const dailyRun = useRef<string | undefined>(undefined)
   const [careerTracker] = useState(() => createCareerTracker(readSetting(careerStorageKey), raw => saveSetting(careerStorageKey, raw)))
   const [careerProgress, setCareerProgress] = useState(() => careerTracker.progress)
-  const mastery = masteryProgress(careerProgress, badmintonDaily.anyCompleted)
+  const mastery = masteryProgress(careerProgress)
   const [masteryChoice, setMasteryChoice] = useState(() => readSetting(masterySelectionKey))
   const activeMasteryStyle = readMasteryStyle(masteryChoice, mastery)
   function selectMastery(style: MasteryStyle) {
@@ -802,7 +790,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const gokuHud = gokuHudActions({ selected: gokuSelected, form: gokuForm, casting: gokuCasting, available: gokuAvailable })
   const gokuHudVisible = !phoActive && !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
-  const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
   const playCue = soloMatch?.result ? text.menu.matchPoint(soloMatch.result.scorer === 'player') : pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
@@ -896,17 +883,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
-          if (dailyRun.current) {
-            if (!badmintonDaily.finish(result.bestStreak)) return
-            tellPlayed()
-            setDailyRevision(n => n + 1)
-            setReview(result)
-            finishedAtRef.current = performance.now()
-            setGameMenuOpen(false)
-            setHubOpen(false)
-            setPhase('finished')
-            return
-          }
           tellPlayed()
           if (quickPlayTarget.current !== null) {
             quickPlayBest.current = keepBestNumber(quickPlayBestKey, quickPlayBest.current ?? 0, result.bestStreak).best
@@ -1234,8 +1210,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function start(
     rival: Opponent,
-    { enter = false, teachMovement = enter, challenge = false, quickPlay = false, returnHere = false, match = false, daily = false }:
-      { enter?: boolean; teachMovement?: boolean; challenge?: boolean; quickPlay?: boolean; returnHere?: boolean; match?: boolean; daily?: boolean } = {},
+    { enter = false, teachMovement = enter, challenge = false, quickPlay = false, returnHere = false, match = false }:
+      { enter?: boolean; teachMovement?: boolean; challenge?: boolean; quickPlay?: boolean; returnHere?: boolean; match?: boolean } = {},
   ) {
     const game = controller.current
     if (casiloCardLockedRef.current || !game) return
@@ -1243,9 +1219,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setStingerQueue([])
     clearCityOverlaysForCourt()
     setReview(undefined)
-    dailyRun.current = daily ? localDay() : undefined
-    if (dailyRun.current) badmintonDaily.start(dailyRun.current)
-    else badmintonDaily.cancel()
     soloMatchActive.current = match
     careerTracker.start(match ? rival : undefined)
     setSoloMatch(undefined)
@@ -1254,19 +1227,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setNewBruno(false)
     rivalRef.current = rival
     quickReturnHere.current = returnHere
-    soloChallenge.current = challenge || daily
+    soloChallenge.current = challenge
     if (quickPlay) quickPlayBest.current ??= readBestNumber(quickPlayBestKey)
     quickPlayTarget.current = quickPlay ? quickPlayGoal(quickPlayBest.current ?? 0) : null
     brunoBeforeRun.current = rivalUnlocked('bruno', bestStreakRef.current, bestScoreRef.current)
     setSwingMiss(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
-    const seed = dailyRun.current ? dailySeed(dailyRun.current) : quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
-    game.start(rival, enter, daily ? false : teachMovement, seed, match ? Math.floor(Math.random() * 0x100000000) : undefined)
+    const seed = quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
+    game.start(rival, enter, teachMovement, seed, match ? Math.floor(Math.random() * 0x100000000) : undefined)
   }
 
   function retrySolo() {
-    start(rivalRef.current, { daily: !!dailyRun.current, challenge: soloChallenge.current && !dailyRun.current, quickPlay: quickPlayTarget.current !== null, returnHere: quickReturnHere.current, match: soloMatchActive.current })
+    start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null, returnHere: quickReturnHere.current, match: soloMatchActive.current })
   }
 
   function switchGrip() {
@@ -1660,7 +1633,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!session.modified && !shortTrial && !autoFinish) tellPlayed()
       setRaceResult(result)
       if (shortTrial || autoFinish || session.modified) return
-      const today = localDay()
       const isTimeTrial = activeMode === 'timeTrial'
       const currentBestMap = loadRaceBestTimes(readSetting)
       const currentBest = isTimeTrial
@@ -1673,8 +1645,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         paceClass,
         progress: raceProgress,
         ghost: matchingGhost,
-        today,
-        currentDailyState: loadRaceDailyState(readSetting, today),
         currentBest,
         configKey: startConfigKey,
       })
@@ -1693,12 +1663,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!settlement.recorded || !settlement.record) {
         pushRaceFinish(settlement.prize)
         return
-      }
-
-      if (settlement.dailyReward > 0 && settlement.nextDaily) {
-        earnXu(settlement.dailyReward)
-        setRaceDailyState(settlement.nextDaily)
-        saveRaceDailyState(saveSetting, settlement.nextDaily)
       }
 
       if (settlement.nextGhost && settlement.nextGhost.configKey) {
@@ -1731,7 +1695,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         }
       }
       setRaceRecord({ ...settlement.record, cupChampion, unlockedPace })
-      pushRaceFinish(settlement.prize + settlement.dailyReward)
+      pushRaceFinish(settlement.prize)
     }).catch(() => {
       setRaceRunning(false)
       setRacePill(false)
@@ -2000,8 +1964,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function returnToHall() {
     setStingerQueue([])
     soloChallenge.current = false
-    dailyRun.current = undefined
-    badmintonDaily.cancel()
     soloMatchActive.current = false
     careerTracker.cancel()
     setSoloMatch(undefined)
@@ -2602,12 +2564,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
     start(rival, { enter: !inHall, challenge: opts.challenge, match: opts.match })
-  }
-
-  function dailyAtCourt() {
-    closeCourtMenu()
-    if (menuOpenRef.current) closeGameMenu()
-    start('kiki', { enter: !inHall, daily: true })
   }
 
   function challengeAtGate() {
@@ -3669,8 +3625,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh && !houseRoom} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends}
-              onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} />}
+              onDo={doInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
+              onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} onLeaveRoom={leaveHouseRoom} />}
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
@@ -3789,8 +3745,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               best={raceMode === 'timeTrial' ? bestTimeForConfig(raceBests, entryConfigKey) : loadRaceBestTime(readSetting)}
               ghostSeconds={ghostForConfig(raceGhosts, entryConfigKey)?.seconds ?? null}
               cupStandings={cupStandings}
-              daily={dailyChallenge}
-              dailyState={raceDailyState}
               parts={raceParts}
               onModeChange={(m) => { setRaceMode(m); if (m === 'cup') setCupStandings(createCupStandings(6)) }}
               onPrefsChange={updateRacePrefs}
@@ -3862,7 +3816,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             quickProgress={quickProgress}
             quickPlayBest={quickPlayBest.current}
             challenge={challenge}
-            daily={dailyRun.current ? { day: dailyRun.current, ...badmintonDaily.get(dailyRun.current) } : undefined}
             newBruno={newBruno}
             breakReason={breakReason}
             missed={missed}
@@ -3924,8 +3877,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onMatchKiki: () => playAtCourt('kiki', { match: true }),
                 onMatchBruno: () => playAtCourt('bruno', { match: true }),
                 onChallenge: challengeAtGate,
-                onDaily: dailyAtCourt,
-                daily: { day: localDay(), ...badmintonDaily.get(localDay()) },
                 onBruno: () => playAtCourt('bruno'),
                 onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
                 onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
@@ -4044,7 +3995,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'friends' && (
         <LazyChunk load={loadFriendBook} text={text} onDismiss={() => setFriendsOpen(false)}>
           {(Book) => <Book save={friends} locale={locale} text={text} onClose={() => setFriendsOpen(false)}
-            onGo={overThere ? undefined : (place, friend) => { setFriendsOpen(false); goToPlace(place, friend) }} />}
+            onGo={(place, friend) => { setFriendsOpen(false); goToPlace(place, friend) }} />}
         </LazyChunk>
       )}
     </main>

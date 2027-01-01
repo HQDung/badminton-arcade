@@ -7,7 +7,7 @@
 // badminton-arcade.* settings. English is the default (AGENTS.md).
 import type { AnimalId } from './safariKinds'
 import type { Mode } from './controls'
-import type { NpcId, PhoChoice } from './cityGame'
+import type { PhoChoice } from './cityGame'
 import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
 import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en.ts'
@@ -43,7 +43,6 @@ type Widen<T> =
   T
 
 export type StopCopy = { label: string; pill: string; tagline: string }
-export type NpcCopy = { name: string; lines: readonly [string, string]; action?: string; after?: string }
 export type PhoCopy = { name: string; gossip: string }
 
 const en = {
@@ -179,7 +178,7 @@ const en = {
       signs: 'Signs',
       rings: ['Yellow ring: a place that holds a piece of the gate key', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: how far it reaches', 'A fallen place: its piece of the key is theirs for good. With all of them they open the gate', 'Once the zombie head is at the end of the bar, all have fallen', 'Sun drops: use them to place guardians. Tap the number to see how to get more', 'A hole with a green ring drawing in: they are about to climb out, move a guardian there', 'Many of the same guardian recover slower, so mix them. Those of this map recover faster, those from later maps faster still', 'Ground lit pale blue: the water is about to reach it, move guardians to dry ground', 'Bamboo forest: stand beside bamboo and bring it down. It crushes zombies, and puts guardians under it to sleep', 'Old jungle: a green ring drawing in under a tree means zombies are about to climb down', 'Lanterns: guardians only fight zombies in the light', 'From level 2 on zombies grow bigger, tougher and harder to push, and guardians recover slower. The later the level, the better it is to bring friends'],
       buttons: 'Buttons',
-      does: ['Swing at zombies close by', 'Pick a guardian up to move it', 'Take a guardian away and get its sun drops back', 'Pick a level', 'Dressed as Goku: a beam 10 metres long that hits every zombie in its way'],
+      does: ['Swing at zombies close by', 'Pick a guardian up to move it', 'Take a guardian away and get its sun drops back', 'Pick a level', 'Dressed as Goku: a beam 10 metres long that hits every zombie in its way', 'Play with friends: make a room or join one', 'Leave the room'],
     },
     friends: 'Guardians',
     levels: 'Levels',
@@ -362,7 +361,6 @@ const en = {
     perfect: 'Perfect',
     goalReached: (next: number) => `Goal reached · Next: ×${next} streak`,
     goalShort: (target: number, short: number) => `Streak goal ×${target} · ${short} short`,
-    dailyLine: (day: string, best: number, done: boolean) => `Daily ${day} · ${done ? 'Completed' : 'In progress'} · best ×${best}` ,
     challengeLine: (done: boolean, progress: number, target: number) =>
       `Kiki challenge · ${done ? 'Completed' : 'Not completed'} · ${progress}/${target} streak`,
     runGoals: 'Run goals',
@@ -387,7 +385,7 @@ const en = {
     },
   },
 
-  mastery: { title: 'Mastery · HUD colours', summary: (done: number) => `${done}/3 milestones`, kiki: 'Beat Kiki · mint', bruno: 'Beat Bruno · gold', daily: 'Complete a Daily · lilac', locked: 'Locked', select: 'Select', selected: 'Selected · tap to remove' },
+  mastery: { title: 'Mastery · HUD colours', summary: (done: number) => `${done}/3 colours`, kiki: 'Beat Kiki · mint', bruno: 'Beat Bruno · gold', lilac: 'Lilac', locked: 'Locked', select: 'Select', selected: 'Selected · tap to remove' },
   career: {
     title: 'Your badminton journey',
     rookie: 'Rookie',
@@ -415,7 +413,6 @@ const en = {
     matchPoint: (player: boolean) => player ? 'Your point!' : 'Opponent scores',
     title: 'Enter the Court',
     playKiki: 'Play Kiki',
-    daily: (day: string, best: number, done: boolean) => `Daily ${day} · ×5 streak · ${done ? 'Completed' : 'Best ×' + best}`,
     challenge: (target: number) => `Kiki Challenge · ×${target} streak`,
     playBruno: 'Bruno',
     unlock: (streak: number, score: number) => `×${streak} or ${score} pts`,
@@ -1288,7 +1285,7 @@ const en = {
   houseRoom: {
     arriving: 'On the way to the gate…',
     title: 'Stop the zombies together', hint: '2 to 8 players, let none through the gate', ask: 'Try again with friends',
-    create: 'Create room', join: 'Join room', leave: 'Leave room', code: 'Room code', copy: 'Copy', copied: 'Copied',
+    create: 'Create room', join: 'Join room', leave: 'Leave room', leaveAsk: 'Leave this fight?', leaveWhy: 'Your friends play on without you.', stay: 'Stay', code: 'Room code', copy: 'Copy', copied: 'Copied',
     you: 'You', guest: (n: number) => `Player ${n}`, free: 'Empty', call: 'Invite', coming: 'On the way',
     ready: 'Ready', unready: 'Not yet', waiting: 'Waiting', away: 'Away',
     share: 'Send this code to a friend. It starts once everybody has pressed Start',
@@ -1340,7 +1337,6 @@ const en = {
     trickPromptDesk: 'Space / Shift · Trick!',
     trickPromptKeyboard: (key: string) => `${key} · Trick!`,
     arrowUp: 'Up arrow', arrowDown: 'Down arrow', arrowLeft: 'Left arrow', arrowRight: 'Right arrow',
-    steadyDriftWarning: 'Steady hands prevents today’s drift goal. Turn it off in options to complete it.',
     pushOffEarly: 'Too early',
     pushOffLate: 'Too late',
     trickDone: 'Trick boost!',
@@ -1475,15 +1471,6 @@ const en = {
     ghostToggle: 'Show best-run ghost',
     classicEdgeToggle: 'Hard track edge',
     steadyHandsToggle: 'Steady hands assist',
-    dailyTitle: 'Daily',
-    dailyDone: 'Done',
-    dailyReward: (xu: number) => `+${xu} Xu`,
-    dailyGoals: {
-      finish10Xu: 'Finish a race with 10 Xu',
-      pinkCarves3: 'Land 3 max-charge corner drifts in one race',
-      podiumBrisk: 'Finish top 3 on Brisk or Express',
-      trickClean: 'Land 3 wheelie tricks in one race',
-    },
     elders: {
       player: 'You',
       'cu-tu': 'Ông Tư',
@@ -1533,7 +1520,6 @@ const en = {
     friendHints: { court: 'Badminton', duel: 'Tower duel', city: '2 players · gestures' },
     friend: 'Friend',
     friendInvite: 'Friend · Invite',
-    talk: (name: string) => `Talk · ${name}`,
     pairLine: (code: string, online: number) => `${code} · ${online}/2`,
     matchLine: (code: string, role: string, online: number) => `${code} · ${role} · ${online}/2`,
     acceptDuel: 'Accept duel',
@@ -1747,15 +1733,12 @@ const en = {
     xuBalance: (xu: number) => `Xu balance ${xu}`,
     price: (price: number) => `${price} Xu`,
     notEnough: 'Not enough Xu',
-    talk: 'Talk',
     board: 'Notice board',
     wish: 'Make a wish (1 Xu)',
     wishCost: 'Need 1 Xu to drop a wish into the pond.',
     arcadeAria: 'Arcade games',
     arcadeTitle: 'Arcade games',
-    dialogue: (name: string) => `Talk to ${name}`,
     eat: 'Eat',
-    next: 'Next',
     close: 'Close',
     toast: {
       garden: 'The sea breeze feels lovely!',
@@ -1854,19 +1837,19 @@ const en = {
       square: { label: 'Square', pill: 'Notice board', tagline: 'Make a wish' },
       garden: { label: 'Lighthouse', pill: 'Look out to sea', tagline: 'The light above the beach' },
       park: { label: 'Park', pill: 'Fly a kite', tagline: 'Play in the park' },
-      'ba-sau': { label: 'Bà Sáu', pill: 'Talk', tagline: '' },
-      'ong-tu': { label: 'Ông Tư', pill: 'Talk', tagline: '' },
-      bin: { label: 'Bin', pill: 'Talk', tagline: '' },
-      'chi-che': { label: 'Chị bán chè', pill: 'Talk', tagline: '' },
+      'ba-sau': { label: 'Bà Sáu', pill: '', tagline: '' },
+      'ong-tu': { label: 'Ông Tư', pill: '', tagline: '' },
+      bin: { label: 'Bin', pill: '', tagline: '' },
+      'chi-che': { label: 'Chị bán chè', pill: '', tagline: '' },
       bus: { label: 'Bus stop', pill: 'Wait for the bus', tagline: 'Bình Minh bus' },
       'nghia-trang': { label: 'Cemetery', pill: 'Cemetery', tagline: 'A burial island lost in fog across the bridge' },
       safari: { label: 'Safari Island', pill: 'Ticket desk', tagline: 'Fifteen wild habitats across the bridge' },
       'khu-dan-cu': { label: 'Neighbourhood', pill: 'Walk the street', tagline: 'Bình Minh houses' },
-      'co-lan': { label: 'Cô Lan', pill: 'Talk', tagline: '' },
-      'chu-bay': { label: 'Chú Bảy', pill: 'Talk', tagline: '' },
-      'cu-an': { label: 'Dining table', pill: 'Pull up a chair', tagline: 'Lunch at the home' },
-      'cu-tap': { label: 'Tai chi corner', pill: 'Join the stretches', tagline: 'Morning exercise' },
-      'cu-che': { label: 'Tea corner', pill: 'Hear the gossip', tagline: 'Tea and news' },
+      'co-lan': { label: 'Cô Lan', pill: '', tagline: '' },
+      'chu-bay': { label: 'Chú Bảy', pill: '', tagline: '' },
+      'cu-an': { label: 'Dining table', pill: '', tagline: 'Lunch at the home' },
+      'cu-tap': { label: 'Tai chi corner', pill: '', tagline: 'Morning exercise' },
+      'cu-che': { label: 'Tea corner', pill: '', tagline: 'Tea and news' },
       'tuan-tour': { label: 'Tuấn Tour', pill: 'Watch the show', tagline: 'Concert stage on Lot 14' },
       'rap-xiec': { label: 'Circus', pill: 'Go in', tagline: 'Tonight the artist is you' },
       'flappy-bird': { label: 'Flappy Bird', pill: 'Fly', tagline: 'How many rings can one bird cross?' },
@@ -1884,36 +1867,7 @@ const en = {
       ga: { name: 'Chicken pho', gossip: 'Cô Mike: free-range chicken, you know.' },
       'dac-biet': { name: 'Special pho', gossip: 'Cô Mike: the special bowl really fills you up.' },
     } as Record<PhoChoice, PhoCopy>,
-    npc: {
-      'anh-ti': { name: 'Anh Tí', lines: ['Buy anything you like, as long as you have Xu.', 'The bánh mì is fresh out of the oven.'] },
-      'co-ba': { name: 'Cô Mike', lines: ['The pho is piping hot, eat it while it is.', 'Everyone praised the broth today.'] },
-      may: { name: 'Mây', lines: ['Sit here and watch the street, it is lovely.', 'Iced milk coffee, just how you like it?'] },
-      'ba-sau': { name: 'Bà Sáu', lines: ['The bánh mì smells lovely, thank you dear.', 'I used to be good at badminton too.'] },
-      'cu-hung': { name: 'Cụ Hùng', lines: ['Sitting in the sun is all the fun I need.', 'Have you heard the story about Ông Tư?'] },
-      'ong-tu': { name: 'Ông Tư', lines: ['Check! ... Ah, you got away.', 'Play a round of chess with me?'] },
-      bin: { name: 'Bin', lines: ['Help me kick the ball!', 'I am the fastest runner in the neighbourhood.'] },
-      'chi-che': { name: 'Chị bán chè', lines: ['Lotus chè is refreshing, come and have some.', 'My cart goes slowly, keep up.'] },
-      'co-lan': { name: 'Cô Lan', lines: ['This neighbourhood is lively every afternoon.', 'Come by my house for tea.'] },
-      'chu-bay': { name: 'Chú Bảy', lines: ['I just fixed the roof again.', 'My cat has run off again.'] },
-      'cu-an': {
-        name: 'Cụ Bảy',
-        lines: ['Slurp! Seven bowls in and I am still hungry.', 'Somebody sneaked the last dumpling. I saw nothing.'],
-        action: 'Slurp along',
-        after: 'Bảy slurps in perfect rhythm and the whole table joins in.',
-      },
-      'cu-tap': {
-        name: 'Cụ Chín',
-        lines: ['Breathe in... now push the air, very slowly.', 'My knees are still holding. Tai chi works miracles.'],
-        action: 'Copy the pose',
-        after: 'You push the air slowly. Chín nods: not bad for a beginner.',
-      },
-      'cu-che': {
-        name: 'Cụ Năm',
-        lines: ['Did you hear about Ông Tư and his chess piece?', 'Pull up a stool: the tea is hot and the news is hotter.'],
-        action: 'Lean in for the scoop',
-        after: 'Năm lowers her voice: and then he... no, not yet.',
-      },
-    } as Record<NpcId, NpcCopy>,
+    shopkeeper: 'Anh Tí',
     greeting: {
       anhTi: ['You again! What are you buying today?', 'Spend your Bình Minh Xu, or save them up.', 'Cô Mike just cooked pho, it smells wonderful.'],
     },

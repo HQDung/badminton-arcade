@@ -44,10 +44,9 @@ import {
 } from '../../wheelchair-race/track/grandPrix'
 import type { TrackPoint } from '../../wheelchair-race/track/grandPrix'
 import {
-  buyItem, canAfford, createWallet, earn, groceryItems, itemName, localDay, npcLine, onboardedStorageKey,
+  buyItem, canAfford, createWallet, earn, groceryItems, itemName, localDay, onboardedStorageKey,
   randomWish, readOnboardStep, spend, walletDelta,
 } from '../../../cityGame'
-import type { NpcId } from '../../../cityGame'
 import { cityMapDistance, cityMapGroups, cityMapRows, walkPastStops } from '../../../cityMap'
 import { activityStops, cityStopHasAction, npcStops, shopStops } from '../../../cityStops'
 import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from '../../sunset-catch/gameplay/fishPersonality'
@@ -65,11 +64,11 @@ import { applySteadyHands, BASE_RACE_SPEED, BELL_RANGE_M, BOOST_MULTIPLIER, CARV
   seabedShortcutRange, stepCarve, stepDraft, stepEdgeRule, tailwindStrips, trickZones, wrappedDist, XU_SPEED_CAP,
 } from '../../wheelchair-race/gameplay/raceRules'
 import {
-  buyChairPart, CHAIR_PARTS, checkDailyChallenge, CUP_POINTS, createCupStandings, cupOverallPlace,
-  cupPointsForPlace, dailyChallengeFor, defaultChairParts, defaultRacePrefs, defaultRaceProgress, FESTIVAL_CUP_RACES,
-  GHOST_INTERVAL_SEC, isPaceUnlocked, isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun,
+  buyChairPart, CHAIR_PARTS, CUP_POINTS, createCupStandings, cupOverallPlace,
+  cupPointsForPlace, defaultChairParts, defaultRacePrefs, defaultRaceProgress, FESTIVAL_CUP_RACES,
+  GHOST_INTERVAL_SEC, isPaceUnlocked, isRaceExtraKey, parseChairParts, parseGhostRun,
   parseRacePrefs, parseRaceProgress, recordCupRace, recordCupWin, sampleGhostAt, serializeChairParts,
-  serializeDailyState, serializeGhostRun, serializeRacePrefs, serializeRaceProgress, toggleChairPart,
+  serializeGhostRun, serializeRacePrefs, serializeRaceProgress, toggleChairPart,
 } from '../../wheelchair-race/modes/raceModes'
 import { fullscreenLabel, fullscreenMessage, fullscreenState } from '../../../fullscreen'
 import { requestedOverlays, shellChrome } from '../../../shellUi'
@@ -1217,9 +1216,6 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
   it('keeps text pools finite (CG9–CG13)', () => {
     for (const locale of locales) {
       const text = copyFor[locale]
-      for (const npc of Object.keys(text.city.npc) as NpcId[]) {
-        for (let turn = -3; turn <= 8; turn++) expect(text.city.npc[npc].lines).toContain(npcLine(npc, turn, text))
-      }
       for (let seed = -4; seed <= 20; seed++) expect(text.city.wishes).toContain(randomWish(seed, text))
     }
   })
@@ -1230,7 +1226,6 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
     expect(spend(wallet, 4.9)).toEqual({ wallet: { xu: 0 }, ok: true })
     expect(createWallet(NaN).xu).toBeNaN()
     for (const text of [copyFor.en, copyFor.vi]) {
-      expect(npcLine('anh-ti', NaN, text)).toBeUndefined()
       expect(randomWish(NaN, text)).toBeUndefined()
     }
   })
@@ -2125,19 +2120,16 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(pondStars(run)).toBe(1)
   })
 
-  it('keeps journal routes, daily resets, trips and medals additive without mutating inputs (SC11–SC14)', () => {
+  it('keeps journal routes and trips additive without mutating inputs (SC11–SC14)', () => {
     expect(journalSpots).toEqual(['pond', 'sea', 'river', 'night'])
     const sanitized = readJournal({
       counts: { minnow: 3, puffer: -1, gold: 1.5, tuna: 2, shark: 0, whale: 4 },
       marks: [1, -2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99],
-      daily: [2, 0, 5, 8],
-      day: 20000, medals: 1, prisms: 2,
+      prisms: 2,
     })
     expect(sanitized.counts).toEqual({ minnow: 3, tuna: 2, whale: 4 })
     expect(sanitized.marks).toEqual([1, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    expect(sanitized.daily).toEqual([2, 0, 5])
-    expect(sanitized.day).toBe(20000)
-    const spotObjectives = journalSpots.flatMap((spot) => objectives(sanitized, 20000, spot))
+    const spotObjectives = journalSpots.flatMap((spot) => objectives(sanitized, spot))
     expect(spotObjectives).toHaveLength(12)
     expect(new Set(spotObjectives.map((task) => task.index)).size).toBe(12)
     for (const task of spotObjectives) {
@@ -2145,10 +2137,6 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       expect(task.value).toBeLessThanOrEqual(task.target)
       expect(task.done).toBe(task.value >= task.target)
     }
-    const dailyTasks = objectives(sanitized, 20000)
-    expect(dailyTasks).toHaveLength(3)
-    for (const task of dailyTasks) expect(task.done).toBe(task.value >= task.target)
-    expect(objectives(sanitized, 20001).every((task) => task.value === 0 && !task.done)).toBe(true)
 
     const run = makeFishingRun(42, undefined, 'pond')
     Object.assign(run.count, { minnow: 6, puffer: 2, gold: 1, whale: 1, boot: 2, shield: 1 })
@@ -2159,21 +2147,15 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     run.rareCaught = true
     const book = readJournal()
     const snapshot = JSON.stringify(book)
-    const first = finishTrip(book, run, 20000)
+    const first = finishTrip(book, run)
     expect(JSON.stringify(book)).toBe(snapshot)
     expect(first).not.toBe(book)
     expect(first.counts).toEqual({ minnow: 6, puffer: 2, gold: 1 })
     expect(first.prisms).toBe(book.prisms + 1)
     expect(first.marks[0]).toBe(6)
-    expect(first.medals).toBe(book.medals + 1)
-    const second = finishTrip(first, run, 20000)
+    const second = finishTrip(first, run)
     expect(second.counts.minnow).toBe(12)
     expect(second.marks[0]).toBe(6)
-    expect(second.medals).toBe(first.medals)
-    const nextDay = finishTrip(first, { ...run, count: { ...run.count, minnow: 0, puffer: 0, gold: 0 }, score: 0, bestCombo: 0 }, 20001)
-    expect(nextDay.day).toBe(20001)
-    expect(nextDay.daily).toEqual([0, 0, 0])
-    expect(nextDay.medals).toBe(first.medals)
   })
 
   it('keeps the adventure route, rewards and rod progression consistent (SC15–SC18)', () => {
@@ -3124,37 +3106,6 @@ describe('implicit invariants — post-pin race modes and progress saves (src/ra
     expect(parseGhostRun('{"seconds":1,"samples":[[null,"1.5"]]}')).toEqual({ seconds: 1, samples: [[0, 1.5]] })
   })
 
-  it('chooses a deterministic daily challenge and state, checks only the active day and pins an unknown id and damaged reward (RM6)', () => {
-    for (const day of ['2026-12-19', '2026-12-20', '2027-01-01', 'x', '']) {
-      const c = dailyChallengeFor(day)
-      expect(c.day).toBe(day)
-      expect(dailyChallengeFor(day)).toEqual(c)
-      expect(['finish10Xu', 'pinkCarves3', 'podiumBrisk', 'trickClean']).toContain(c.id)
-      expect(c.rewardXu).toBeGreaterThanOrEqual(20)
-      expect(c.rewardXu).toBeLessThanOrEqual(25)
-    }
-    expect(parseDailyState('{"day":"2026-12-19","completed":true}', '2026-12-19')).toEqual({ day: '2026-12-19', completed: true })
-    expect(parseDailyState('{"day":"2026-12-18","completed":true}', '2026-12-19')).toEqual({ day: '2026-12-19', completed: false })
-    expect(parseDailyState('{"day":"2026-12-19","completed":1}', '2026-12-19').completed).toBe(false)
-    expect(parseDailyState('bad', '2026-12-19')).toEqual({ day: '2026-12-19', completed: false })
-    expect(parseDailyState(serializeDailyState({ day: '2026-12-19', completed: true }), '2026-12-19')).toEqual({ day: '2026-12-19', completed: true })
-    expect(parseDailyState(serializeDailyState({ day: '2026-12-19', completed: true }), '2026-12-20')).toEqual({ day: '2026-12-20', completed: false })
-    const telemetry = { place: 2, xuCount: 10, pinkCarves: 0, tricksLanded: 0, paceClass: 'brisk' as const }
-    const challenge = { day: '2026-12-19', id: 'finish10Xu' as const, rewardXu: 25 }
-    expect(checkDailyChallenge(challenge, telemetry)).toBe(true)
-    expect(checkDailyChallenge(challenge, { ...telemetry, xuCount: 9 })).toBe(false)
-    expect(checkDailyChallenge(challenge, { ...telemetry, aborted: true })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'pinkCarves3' }, { ...telemetry, pinkCarves: 2 })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'pinkCarves3' }, { ...telemetry, pinkCarves: 3 })).toBe(true)
-    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 3, paceClass: 'express' })).toBe(true)
-    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 3, paceClass: 'stroll' })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 4, paceClass: 'brisk' })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'trickClean' }, { ...telemetry, tricksLanded: 3 })).toBe(true)
-    expect(checkDailyChallenge({ ...challenge, id: 'trickClean' }, { ...telemetry, tricksLanded: 2 })).toBe(false)
-    // Pin: an unknown id falls out of the switch as undefined despite the boolean type.
-    expect(checkDailyChallenge({ ...challenge, id: 'unknown' as never }, telemetry)).toBeUndefined()
-  })
-
   it('keeps chair parts valid, equipped inside owned, and pins buy-on-owned toggling and external order (RM7)', () => {
     expect(new Set(CHAIR_PARTS.map((p) => p.id)).size).toBe(CHAIR_PARTS.length)
     for (const part of CHAIR_PARTS) expect(part.price).toBeGreaterThan(0)
@@ -3318,7 +3269,7 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(new Set(listed).size).toBe(listed.length)
     expect([...listed].sort()).toEqual([...everyStop].sort())
     for (const group of groups) for (const stop of group.stops) expect(cityZones[stop]).toBe(group.id)
-    expect(walkPastStops).toEqual(['khu-dan-cu', 'tuan-tour'])
+    expect(walkPastStops).toEqual(['khu-dan-cu', 'tuan-tour', ...npcStops])
     const rows = cityMapRows({ x: -144, z: 28 })
     expect(rows.map((g) => g.id)).toEqual(groups.map((g) => g.id))
     expect(rows.flatMap((g) => g.rows)).toHaveLength(everyStop.length)
@@ -3339,17 +3290,17 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(cityMapDistance({ x: cityStops.pho.x + 0.4, z: cityStops.pho.z }, 'pho')).toBe(0)
   })
 
-  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery and the safari desk, and leaves exactly five stops to the App (CS1)', () => {
+  it('gives the shop and activity stops their own pill, plus the cemetery and the safari desk, none to the people one passes, and leaves the rest to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
     // In the cemetery the things themselves are touched, so no pill goes there.
     const cemeteryStop: CityStop = 'nghia-trang'
-    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop, 'safari' as CityStop]
+    const listed = [...shopStops, ...activityStops, cemeteryStop, 'safari' as CityStop]
     expect(new Set(listed).size).toBe(listed.length)
-    expect(listed).toHaveLength(17)
+    expect(listed).toHaveLength(8)
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
-    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'flappy-bird', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour'])
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'flappy-bird', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour', ...npcStops].sort())
     expect(cityStopHasAction(null)).toBe(false)
     for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
     for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])
@@ -3650,9 +3601,8 @@ describe('implicit invariants — post-pin onboarding and city copy (src/cityGam
     expect(copyFor.vi.city.items['nuoc-cam']).not.toBe(copyFor.en.city.items['nuoc-cam'])
   })
 
-  it('keeps NPC lines undefined for a non-finite turn (CG9–CG13 refresh)', () => {
+  it('keeps wishes undefined for a non-finite seed (CG9–CG13 refresh)', () => {
     // Pin: non-finite seeds and turns index the text pool with NaN and return undefined.
-    expect(npcLine('anh-ti', Number.NaN)).toBeUndefined()
     expect(randomWish(Number.NaN)).toBeUndefined()
   })
 })

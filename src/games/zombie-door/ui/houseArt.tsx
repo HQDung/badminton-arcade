@@ -33,3 +33,7 @@ export const Hearts = ({ count }: { count: number }) => (
     {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 32 32" data-heart data-on={n <= count || undefined}><path d="M16 28C5 20 3 14 3 10a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2c0 4-2 10-13 18z" /></svg>)}
   </span>
 )
+
+/** A room to play in together, and the way out of it. */
+export const People = () => <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="8.500" cy="8" r="3.500" /><circle cx="16.500" cy="9" r="2.800" /><path d="M2 19.500c0-4 2.700-6.500 6.500-6.500s6.500 2.500 6.500 6.500zM16.500 19.500H22c0-3.600-2-6-5.500-6-.9 0-1.700.2-2.400.5 1.600 1.300 2.400 3.200 2.400 5.500z" /></g></svg>
+export const Leave = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cityMapDistance, cityMapGroups, cityMapRows } from './cityMap'
+import { cityMapDistance, cityMapGroups, cityMapRows, walkPastStops } from './cityMap'
 import { cemeteryBridge, cityArrival, cityStops, nearbyCityStop, route, type CityStop } from './walkmap'
 
 describe('Bình Minh City map', () => {
@@ -40,10 +40,11 @@ describe('Bình Minh City map', () => {
     for (const stop of Object.keys(cityStops) as CityStop[]) if (stop !== 'nghia-trang') expect(cityArrival(stop)).toBe(cityStops[stop])
   })
 
-  it('shows the neighbourhood and the concert stage as stroll-by rows without an action', () => {
+  it('shows the neighbourhood and the concert stage and the people one passes as stroll-by rows without an action', () => {
     const rows = cityMapRows({ x: cityStops['khu-dan-cu'].x, z: cityStops['khu-dan-cu'].z }).flatMap((g) => g.rows)
     const walkPast = rows.filter((r) => r.walkPast).map((r) => r.stop)
-    expect(walkPast).toEqual(['tuan-tour', 'khu-dan-cu'])
+    expect(walkPast).toContain('tuan-tour')
+    expect([...walkPast].sort()).toEqual([...walkPastStops].sort())
     expect(rows.find((r) => r.stop === 'khu-dan-cu')!.distance).toBe(0)
     expect(rows.find((r) => r.stop === 'tuan-tour')!.x).toBe(cityStops['tuan-tour'].x)
     expect(rows.find((r) => r.stop === 'tuan-tour')!.z).toBeCloseTo(cityStops['tuan-tour'].z, 6)

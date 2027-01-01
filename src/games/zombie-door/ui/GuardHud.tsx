@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
 import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
+import type { FriendStop } from '../../../friendPlaces'
 import { FriendBook } from '../../../FriendBook'
 import type { Copy, Locale } from '../../../i18n'
 import { CoinIcon } from '../../../icons'
@@ -14,7 +15,7 @@ import { aheadBy, atHome, dropOf, fullPower, later, mapsAhead, reachOf, restOf }
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
-import { Art, Hearts, Light, Stars } from './houseArt'
+import { Art, Hearts, Light, Stars, Leave, People } from './houseArt'
 import { GuardHelp, LightHelp } from './GuardHelp'
 import { houseButton } from './houseKey'
 import { Lesson } from './Lesson'
@@ -51,15 +52,21 @@ export type GuardHudProps = {
   onPanel: (panel: HousePanel) => void
   /** Who has been befriended: once the book is open, it and the tray are one screen. */
   mine: FriendsSave
+  onGo: (place: FriendStop, friend: FriendId) => void
   onLevel: (level: number) => void
   onPark: () => void
   /** In a room: who is there; `onRoom` shows them, and opens a room from the map of levels. */
   room?: HouseRoomNow | null
   onRoom?: (level?: number) => void
+  onLeaveRoom?: () => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onLevel, onPark, room, onRoom }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom }: GuardHudProps) {
+  const [leaving, setLeaving] = useState(false)
   const view = useSyncExternalStore(store.subscribe, store.get)
+  const shown = !!view && !view.down && !view.look
+  // Never over a film, and not asked again after it.
+  useEffect(() => { if (!shown) setLeaving(false) }, [shown])
   if (!view) return null
   const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken, holes, dam, windy, night } = levels.find(({ id }) => id === view.level) ?? levels[0]
   /** What is new on this map, said in the calm before a level. */
@@ -71,7 +78,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
     <>
       {hud && !panel && fresh && !view.demo && <div className="house-stack"><p className="house-say" role="status">{copy.demo.walk}</p></div>}
       {hud && !panel && (!fresh || view.demo > 0) && <>
-        {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onMore={() => onPanel('light')} />}
+        {(!view.look || view.look >= 3) && <Standing view={view} text={text} onHelp={() => onPanel('help')} onRoom={together ? onLeaveRoom && (() => setLeaving(true)) : onRoom && (() => onRoom())} together={!!together} onMore={() => onPanel('light')} />}
         {view.demo > 0 && (!view.look || view.look >= 3) && <Lesson view={view} text={text} desktop={desktop} onNext={onNext} onSkip={onReal} />}
         {/* One column: Start or Skip first, always in the same place, and every word under it in turn, so that none can lie on another. */}
         <div className="house-stack">
@@ -99,11 +106,20 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
         </div>
         {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} />}
       </>}
-      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onMore={() => onPanel('light')} />}
+      {together && leaving && hud && !panel && (
+        <Sheet open onClose={() => setLeaving(false)} className="house-sheet" title={text.houseRoom.leaveAsk} closeLabel={copy.close}
+          footer={<>
+            <button type="button" className="primary" data-stay onClick={() => setLeaving(false)}>{text.houseRoom.stay}</button>
+            <button type="button" className="mode-secondary" data-leave onClick={() => { setLeaving(false); onLeaveRoom?.() }}>{text.houseRoom.leave}</button>
+          </>}>
+          <p className="house-why">{text.houseRoom.leaveWhy}</p>
+        </Sheet>
+      )}
+      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} onMore={() => onPanel('light')} />}
       {panel === 'levels' && (
         <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} onTogether={onRoom} />
       )}
-      {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} />}
+      {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} onGo={onGo} />}
       {panel === 'help' && <GuardHelp text={text} onClose={close} onTour={view.phase === 'calm' ? () => { close(); onTour() } : undefined} onDemo={view.phase === 'calm' && !view.together ? onDemo : undefined} />}
       {panel === 'won' && won && (
         <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
@@ -133,9 +149,9 @@ function focusOf(view: GuardView, learning: boolean): Focus {
 }
 
 /** Who can be put down now; the whole book is a button away. */
-function Friends({ view, text, locale, mine, onClose, onPick, onMore }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void; onMore: () => void } & Pick<GuardHudProps, 'onPick'>) {
+function Friends({ view, text, locale, mine, onClose, onPick, onGo, onMore }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void; onMore: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
   const [book, setBook] = useState<boolean | FriendId>(false)
-  if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} />
+  if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={text.house.friends} closeLabel={text.house.close} badge={<span className="house-light"><Light />{view.light}</span>}
       footer={mine.open && !view.demo && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
@@ -146,13 +162,13 @@ function Friends({ view, text, locale, mine, onClose, onPick, onMore }: { view: 
 }
 
 /** How to get more light; the lotus is a page of the book away for whoever has not met it. */
-function More({ view, text, locale, mine, onClose }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void }) {
+function More({ view, text, locale, mine, onClose, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onGo'>) {
   const [find, setFind] = useState(false)
-  if (find) return <FriendBook start="plant:sen" save={mine} locale={locale} text={text} onClose={() => setFind(false)} />
+  if (find) return <FriendBook start="plant:sen" save={mine} locale={locale} text={text} onClose={() => setFind(false)} onGo={onGo} />
   return <LightHelp text={text} drop={dropOf(levels[view.level - 1] ?? levels[0])} onClose={onClose} onFind={mine.open && !view.mates.some(({ id }) => id === 'sen') ? () => setFind(true) : undefined} />
 }
 
-function Standing({ view, text, onHelp, onMore }: { view: GuardView; text: Copy; onHelp: () => void; onMore: () => void }) {
+function Standing({ view, text, together, onHelp, onRoom, onMore }: { view: GuardView; text: Copy; together: boolean; onHelp: () => void; onRoom?: () => void; onMore: () => void }) {
   return (
     <>
     {/* Outside the row: its drop shadow would hold a fixed frame inside itself. */}
@@ -163,6 +179,8 @@ function Standing({ view, text, onHelp, onMore }: { view: GuardView; text: Copy;
       </div>}
     </div>
     {!view.demo && !view.down && <button type="button" className="house-ask" data-help aria-haspopup="dialog" aria-label={text.house.help.title} onClick={onHelp}>?</button>}
+    {/* Beside it and always there: into a room, or out of the one that is being played in. */}
+    {!view.demo && !view.down && onRoom && <button type="button" className="house-ask house-meet" data-room={together ? 'leave' : 'join'} aria-haspopup="dialog" aria-label={together ? text.houseRoom.leave : text.houseRoom.title} onClick={onRoom}>{together ? <Leave /> : <People />}</button>}
     {view.down
       ? <div className="house-light house-purse" role="img" aria-label={text.door.light(view.light)}><Light />{view.light}</div>
       : <button type="button" className="house-light house-purse" data-more aria-haspopup="dialog" aria-label={text.door.light(view.light)} title={text.house.more.title} onClick={onMore}>
@@ -179,7 +197,6 @@ function fallen({ level, phase, left, crowd }: GuardView): number {
   return size ? Math.round(Math.max(0, Math.min(1, 1 - left / size)) * 100) : 0
 }
 
-const People = () => <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="8.500" cy="8" r="3.500" /><circle cx="16.500" cy="9" r="2.800" /><path d="M2 19.500c0-4 2.700-6.500 6.500-6.500s6.500 2.500 6.500 6.500zM16.500 19.500H22c0-3.600-2-6-5.500-6-.9 0-1.700.2-2.400.5 1.600 1.300 2.400 3.200 2.400 5.500z" /></g></svg>
 const Skip = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14l9-7zM13 5v14l9-7z" /></svg>
 
 const ZombieMark = () => (

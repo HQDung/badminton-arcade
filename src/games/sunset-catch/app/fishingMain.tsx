@@ -1,4 +1,3 @@
-import { readChallenge } from '../modes/challenge/dailyChallenge'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { makeFishingAudio } from '../audio/fishingAudio'
@@ -37,8 +36,7 @@ function parseTestConfig() {
 }
 
 const testConfig = parseTestConfig()
-const initialChallenge = params ? readChallenge(params) : undefined
-const replayEnabled = Boolean(initialChallenge || params?.get('replay') === '1')
+const replayEnabled = params?.get('replay') === '1'
 if (testConfig.lang) document.documentElement.lang = testConfig.lang
 const reduced = testConfig.reducedOverride ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -119,7 +117,6 @@ async function start() {
         fallback2d={testConfig.fallback2d}
         onHomeChange={setOnHome}
         replayEnabled={replayEnabled}
-        initialChallenge={initialChallenge}
       />
       {!sdk && !testConfig.testMode && (
         <FishingCloudPanel

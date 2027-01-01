@@ -28,8 +28,8 @@ export function FriendBook({ save, locale, text, start, onGo, onClose }: {
   text: Copy
   /** Opens on this friend; Back then leaves the book. */
   start?: FriendId
-  /** To the park, the cemetery or the safari, and on to where that friend is. Missing beyond the gate: one press would throw the level away. */
-  onGo?: (place: FriendStop, friend: FriendId) => void
+  /** To the park, the cemetery or the safari, and on to where that friend is. */
+  onGo: (place: FriendStop, friend: FriendId) => void
   onClose: () => void
 }) {
   const [picked, setPicked] = useState<Friend | null>(() => friends.find((friend) => friend.id === start) ?? null)
@@ -51,7 +51,7 @@ export function FriendBook({ save, locale, text, start, onGo, onClose }: {
         : ghost ? `${(text.city.ghostBook.places as Record<string, string>)[ghost] ?? text.city.ghostBook.how} ${t.meet.ghost}` : t.meet[kind === 'animal' ? animalKinds[id.slice(7) as AnimalId].fierce ? 'fierce' : 'gentle' : 'plant']
     return (
       <Sheet key="one" open onClose={onClose} onBack={() => start ? onClose() : setPicked(null)} title={hearts ? words.name : '? ? ?'} closeLabel={text.city.close} backLabel={text.menu.back}
-        placement="center" className="friend-sheet" footer={!shut && onGo && <button type="button" className="primary" data-way onClick={() => onGo(friendStop(home), id)}>{t.run}</button>}>
+        placement="center" className="friend-sheet" footer={!shut && <button type="button" className="primary" data-way onClick={() => onGo(friendStop(home), id)}>{t.run}</button>}>
         <div className="friend-one" data-missing={!hearts || undefined}>
           <Picture id={id} />
           <span role="img" aria-label={t.hearts(hearts)}><Hearts have={hearts} /></span>

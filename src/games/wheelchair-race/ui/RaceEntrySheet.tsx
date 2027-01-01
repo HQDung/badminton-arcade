@@ -15,8 +15,6 @@ import {
   type ChairPartId,
   type ChairPartsState,
   type CupStandings,
-  type DailyChallenge,
-  type DailyChallengeState,
   type RaceMode,
   type RacePrefs,
   type RaceProgress,
@@ -35,8 +33,6 @@ type RaceEntrySheetProps = {
   best: GrandPrixBest | null
   ghostSeconds: number | null
   cupStandings: CupStandings | null
-  daily: DailyChallenge
-  dailyState: DailyChallengeState
   parts: ChairPartsState
   onModeChange: (mode: RaceMode) => void
   onPrefsChange: (prefs: RacePrefs) => void
@@ -82,9 +78,6 @@ function PartArt({ id }: { id: ChairPartId }) {
   }
 }
 
-export function showSteadyDriftWarning(daily: DailyChallenge, state: DailyChallengeState, prefs: RacePrefs): boolean {
-  return prefs.steadyHands && daily.id === 'pinkCarves3' && !state.completed
-}
 
 export function RaceEntrySheet({
   onMultiplayer,
@@ -97,8 +90,6 @@ export function RaceEntrySheet({
   best,
   ghostSeconds,
   cupStandings,
-  daily,
-  dailyState,
   parts,
   onModeChange,
   onPrefsChange,
@@ -137,7 +128,6 @@ export function RaceEntrySheet({
       ) : (
         best && <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>
       )}
-      {showSteadyDriftWarning(daily, dailyState, prefs) && <p className="race-entry-best" role="status">{text.race.steadyDriftWarning}</p>}
       <button type="button" className="primary race-entry-go" onClick={onStart}>
         {mode === 'cup' && cupStandings && cupStandings.raceIndex > 0 && cupStandings.raceIndex < 3
           ? text.race.nextCupRace
@@ -237,11 +227,6 @@ export function RaceEntrySheet({
           </div>
 
           <div className="sheet-rows">
-            <div className="sheet-row">
-              <MenuIcon kind="target" />
-              <span>{text.race.dailyGoals[daily.id]}</span>
-              <b data-done={dailyState.completed}>{dailyState.completed ? text.race.dailyDone : <><CoinIcon />{daily.rewardXu}</>}</b>
-            </div>
             <button type="button" className="sheet-row" onClick={() => setTab('shop')}>
               <MenuIcon kind="wheel" /><span>{text.race.tabShop}</span>
             </button>
