@@ -117,7 +117,7 @@
   align-items: center;
   gap: 14px;
 }
-.arcade .house-acts button { position: relative; display: grid; place-items: center; width: 56px; min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; filter: var(--w-lift); touch-action: manipulation; }
+.arcade .house-acts button { position: relative; display: grid; place-items: center; width: 56px; min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; filter: var(--w-lift); touch-action: manipulation; }
 .arcade .house-acts button svg { width: 34px; height: 34px; }
 .arcade .house-acts button[data-main] { width: var(--w-act); height: var(--w-act); background: var(--w-coral); }
 .arcade .house-acts button[data-main] svg { width: 50px; height: 50px; }
@@ -153,7 +153,10 @@
 .arcade .house-won p { display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font: 800 34px/1 var(--w-font); }
 .house-won p .ui-icon { width: 40px; height: 40px; }
 
+/* The bar stays in the middle, clear of the button for the room even when it is full. */
+@media (max-width: 374px) { .house-waves i { width: 112px; } }
 @media (max-width: 340px) {
+  .house-waves i { width: 80px; }
   .arcade .house-stack > .house-say { font-size: 18px; }
   .arcade .house-stack > .house-alarm { font-size: 22px; }
   /* Above the stick, which reaches nearly up to the button here. */
