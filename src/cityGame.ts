@@ -1,11 +1,10 @@
-// Pure rules for Binh Minh City: Xu wallet and the "Mot ngay o Binh Minh"
-// quest chain. No Babylon or DOM imports. Every player-visible string lives in
-// ./i18n, one dictionary per locale; this module keeps ids, prices and rules.
+// Pure rules for the city: Xu wallet, shops and people. No Babylon or DOM
+// imports. Every player-visible string lives in ./i18n, one dictionary per
+// locale; this module keeps ids, prices and rules.
 import { copyFor, defaultLocale, type Copy } from './i18n'
 
 export const xuStorageKey = 'badminton-arcade.xu'
 export const startsWithXu = 20
-export const questRewardXu = 50
 
 export type Wallet = { xu: number }
 
@@ -62,125 +61,11 @@ export const phoMenu: readonly { id: PhoChoice; price: number }[] = [
   { id: 'dac-biet', price: 15 },
 ]
 
-// --- Quest chain ---------------------------------------------------------
-// Every step names a stop that exists on the current map (walkmap cityStops)
-// and an action that stop actually triggers: buy the bread, deliver it, fly
-// the kite and start the Grand Prix.
-export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'race'
-
-export const questSteps = [
-  { id: 'bread', place: 'grocery' },
-  { id: 'deliver', place: 'ba-sau' },
-  { id: 'kite', place: 'park' },
-  { id: 'race', place: 'race' },
-] as const satisfies readonly { id: QuestStepId; place: string }[]
-
-export type QuestState = { step: number; done: boolean; day: string }
-
-export function newQuest(day: string): QuestState {
-  return { step: 0, done: false, day }
-}
-
-export function currentQuestStep(state: QuestState): QuestStepId | undefined {
-  return state.done ? undefined : questSteps[state.step]?.id
-}
-
-// Advances only when the finished step is the current one; repeat calls are no-ops.
-export function advanceQuest(state: QuestState, step: QuestStepId): QuestState {
-  if (state.done || questSteps[state.step]?.id !== step) return state
-  const next = state.step + 1
-  return { ...state, step: next, done: next >= questSteps.length }
-}
-
-export function questProgress(state: QuestState): string {
-  return questSteps.map((_, index) => index < state.step ? '✓' : '○').join('')
-}
-
-// A repeatable daily chain: a new day starts the chain over.
-export function resetQuestIfNewDay(state: QuestState, day: string): QuestState {
-  return state.day === day ? state : newQuest(day)
-}
-
-// The first chain ran through four more places. Its saves carry no chain
-// number, so their step is found again by counting the steps that were kept.
-const questChain = 2
-const firstChain = ['bread', 'deliver', 'kite', 'harvest', 'stage', 'market', 'sport', 'race']
-
-export function serializeQuest(state: QuestState): string {
-  return JSON.stringify({ ...state, chain: questChain })
-}
-
-export function restoreQuest(raw: string, day: string): QuestState {
-  const saved = JSON.parse(raw) as QuestState & { chain?: number }
-  const step = saved.chain === questChain
-    ? saved.step
-    : firstChain.slice(0, saved.step).filter((id) => questSteps.some((kept) => kept.id === id)).length
-  return resetQuestIfNewDay({ step, done: saved.done, day: saved.day }, day)
-}
-
-export function questChipText(state: QuestState, text: Copy = copyFor[defaultLocale]): string {
-  if (state.done) return text.city.questDone
-  const step = questSteps[state.step]
-  return step ? text.city.quests[step.id] : text.city.questIdle
-}
-
 // --- People --------------------------------------------------------------
 export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'co-lan' | 'chu-bay' | 'cu-an' | 'cu-tap' | 'cu-che'
 
 export function npcLine(npc: NpcId, turn: number, text: Copy = copyFor[defaultLocale]): string {
   return text.city.npc[npc].lines[Math.abs(Math.floor(turn)) % 2]
-}
-
-// --- Stamp book ("Sổ Bình Minh") -----------------------------------------
-// One stamp per thing you tried in town. Collecting is idempotent, order is
-// fixed so the grid never jumps, and the full-book reward is claimed once.
-export const stampsStorageKey = 'badminton-arcade.stamps'
-export const stampRewardXu = 50
-export const stampIds = ['shop', 'eat', 'visit', 'race', 'kite', 'fish', 'wish'] as const
-export type StampId = (typeof stampIds)[number]
-export type StampBook = { collected: StampId[]; rewarded: boolean }
-
-export function newStampBook(): StampBook {
-  return { collected: [], rewarded: false }
-}
-
-export function parseStampBook(raw: string | null | undefined): StampBook {
-  if (!raw) return newStampBook()
-  try {
-    const data = JSON.parse(raw) as { collected?: unknown; rewarded?: unknown }
-    if (!data || typeof data !== 'object') return newStampBook()
-    const picked = new Set(Array.isArray(data.collected) ? data.collected : [])
-    return {
-      collected: stampIds.filter((id) => picked.has(id)),
-      rewarded: data.rewarded === true,
-    }
-  } catch {
-    return newStampBook()
-  }
-}
-
-export function serializeStampBook(book: StampBook): string {
-  return JSON.stringify({ collected: stampIds.filter((id) => book.collected.includes(id)), rewarded: book.rewarded })
-}
-
-export function hasStamp(book: StampBook, id: StampId): boolean {
-  return book.collected.includes(id)
-}
-
-export function collectStamp(book: StampBook, id: StampId): { book: StampBook; added: boolean } {
-  if (hasStamp(book, id)) return { book, added: false }
-  const picked = new Set<StampId>([...book.collected, id])
-  return { book: { ...book, collected: stampIds.filter((item) => picked.has(item)) }, added: true }
-}
-
-export function stampsComplete(book: StampBook): boolean {
-  return stampIds.every((id) => book.collected.includes(id))
-}
-
-// Pays the full-book reward the first time all stamps are present.
-export function claimStampReward(book: StampBook): { book: StampBook; xu: number } {
-  if (!stampsComplete(book) || book.rewarded) return { book, xu: 0 }
-  return { book: { ...book, rewarded: true }, xu: stampRewardXu }
 }
 
 // --- Onboarding ----------------------------------------------------------

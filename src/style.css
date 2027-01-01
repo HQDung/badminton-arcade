@@ -75,7 +75,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   padding: 0;
   background: var(--night);
   --hud-top: max(12px, var(--safe-top));
-  /* UX-2 palette (docs/plans §3.6): teal panels, lime action, amber Xu/quest,
+  /* UX-2 palette (docs/plans §3.6): teal panels, lime action, amber Xu,
      cyan water, red only for leave/danger. Scoped to the shell so Sunset
      Catch's own screens keep their values from :root. */
   --night: #101c1e;
@@ -1221,10 +1221,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: #f3f9ee;
   font-weight: 750;
 }
-.city-quest-list { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 7px; font-size: 13px; }
-.city-quest-list li[data-state="done"] { color: #9fd0a8; }
-.city-quest-list li[data-state="active"] { color: var(--lime); font-weight: 800; }
-.city-quest-list li[data-state="todo"] { color: var(--muted); }
 .city-dialogue {
   position: absolute;
   z-index: 9;
@@ -1593,8 +1589,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-map-row:active { background: #1b3839; }
 .city-map-row[data-current] { background: #d3f65a14; }
 .city-map-name { flex: 1; min-width: 0; }
-.city-map-mark { color: #7ee08a; font-size: 13px; }
-.city-map-mark[data-active="true"] { color: var(--lime); }
 .city-map-sub { min-width: 52px; text-align: right; color: #a9bbb4; font: 700 12px/1 var(--w-font); font-variant-numeric: tabular-nums; }
 
 /* --- Arcade tab: list + embedded pages --- */
@@ -1724,128 +1718,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   text-transform: uppercase;
   color: var(--muted);
 }
-.city-quest-list li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-variant-numeric: tabular-nums;
-}
-.city-quest-mark {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  color: var(--muted);
-}
-.city-quest-mark .ui-icon { width: 11px; height: 11px; }
-.city-quest-list li[data-state="done"] .city-quest-mark { color: #9fd0a8; border-color: #3f6a55; }
-.city-quest-list li[data-state="active"] .city-quest-mark { color: #14210f; background: var(--lime); border-color: var(--lime); }
-.city-quest-done {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: #d3f65a1a;
-  border: 1px solid #d3f65a40;
-  color: var(--lime);
-  font-size: 13px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.city-board-actions { display: grid; gap: 8px; }
-.city-board-actions .mode-secondary { width: 100%; }
 .city-wish { width: 100%; }
-.city-stamps-link {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 14px;
-}
-.city-stamps-link .ui-icon { width: 18px; height: 18px; color: var(--amber); }
-.city-stamps-link span { flex: 1; text-align: left; font-weight: 800; }
-.city-stamps-link b {
-  font: 800 12px/1 var(--w-font);
-  font-variant-numeric: tabular-nums;
-  color: var(--amber);
-}
-.city-stamps-link[data-complete] { border-color: #d3f65a55; }
-
-/* Stamps sheet: a 4 x 2 grid of round stamps. */
-.stamps-sheet .sheet-scroll { gap: 12px; }
-.stamps-count {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.stamps-count[data-complete] { color: var(--lime); }
-.stamps-sheet .stamps-hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.stamp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.stamp-slot {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 6px;
-  min-height: 92px;
-  padding: 8px 4px;
-  border-radius: 12px;
-  border: 1px dashed var(--line);
-  background: var(--panel-2);
-  color: var(--muted);
-  text-align: center;
-}
-.stamp-mark {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: #122425;
-  color: #567072;
-}
-.stamp-mark .ui-icon { width: 22px; height: 22px; }
-.stamp-name { font-size: 11px; font-weight: 750; line-height: 1.2; }
-.stamp-slot[data-got] {
-  border-style: solid;
-  border-color: #d3f65a55;
-  background: #d3f65a12;
-  color: var(--amber);
-  animation: stamp-in var(--dur-sheet) ease-out;
-}
-.stamp-slot[data-got] .stamp-mark {
-  border-color: var(--amber);
-  background: #ffdc7920;
-  color: var(--amber);
-  box-shadow: inset 0 0 0 2px #ffdc7922;
-  transform: rotate(-8deg);
-}
-@keyframes stamp-in {
-  from { transform: scale(0.86); opacity: 0.3; }
-  60% { transform: scale(1.06); opacity: 1; }
-  to { transform: scale(1); opacity: 1; }
-}
-.stamps-reward {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--raised);
-  border: 1px solid #ffffff1c;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 750;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-.stamps-reward[data-claimed] { border-color: #d3f65a55; color: var(--lime); }
-.arcade[data-reduced="true"] .stamp-slot[data-got] { animation: none; }
-
 /* First-run welcome sheet: three numbered cards. */
 .onboard-sheet .sheet-scroll { gap: 12px; }
 .onboard-sheet .onboard-intro { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
@@ -1941,29 +1814,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arcade[data-reduced="true"] .coach-pill,
 .arcade[data-reduced="true"] .coach-tip { animation: none; }
 
-/* Phố tab: today's card and the Stamp Book entry sit above the map pins. */
-.city-day-card {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid #ffffff1a;
-  background: var(--raised);
-}
-.city-day-card[data-done] { border-color: #d3f65a55; background: #d3f65a12; }
-.city-day-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.city-day-top strong { font-size: 13px; font-weight: 800; color: var(--text); }
-.city-day-count {
-  font: 800 12px/1 var(--w-font);
-  font-variant-numeric: tabular-nums;
-  color: var(--amber);
-}
-.city-day-card p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
-.city-day-dots { display: flex; gap: 5px; }
-.city-day-dots span { flex: 1; height: 4px; border-radius: 999px; background: #ffffff1c; }
-.city-day-dots span[data-state="done"] { background: var(--lime); }
-.city-day-dots span[data-state="active"] { background: var(--amber); }
-.city-stamps-entry {
+/* Sổ tab: the guardians and the notice board. */
+.city-book-entry {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1976,9 +1828,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: var(--text);
   text-align: left;
 }
-.city-stamps-entry:active { background: #ffdc7924; }
-.city-stamps-entry[data-complete] { border-color: #d3f65a66; background: #d3f65a14; }
-.city-stamps-icon {
+.city-book-entry:active { background: #ffdc7924; }
+.city-book-icon {
   width: 36px;
   height: 36px;
   flex: none;
@@ -1988,29 +1839,23 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   background: #ffdc7924;
   color: var(--amber);
 }
-.city-stamps-icon .ui-icon { width: 19px; height: 19px; }
-.city-stamps-label { flex: 1; display: grid; gap: 1px; min-width: 0; }
-.city-stamps-label strong { font-size: 15px; font-weight: 800; }
-.city-stamps-label small { font-size: 11px; color: var(--muted); }
-.city-stamps-tally {
+.city-book-icon .ui-icon { width: 19px; height: 19px; }
+.city-book-label { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.city-book-label strong { font-size: 15px; font-weight: 800; }
+.city-book-tally {
   font: 800 12px/1 var(--w-font);
   font-variant-numeric: tabular-nums;
   color: var(--amber);
 }
 
-/* Short landscape screens: keep the welcome button and the stamp reward in view. */
+/* Short landscape screens: keep the welcome button in view. */
 @media (max-height: 520px) {
-  .onboard-sheet .sheet-top, .stamps-sheet .sheet-top { padding-block: 8px 4px; }
+  .onboard-sheet .sheet-top { padding-block: 8px 4px; }
   .onboard-sheet .sheet-scroll { gap: 8px; padding-top: 0; }
   .onboard-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .onboard-card { flex-direction: column; gap: 6px; padding: 8px; }
   .onboard-card p { font-size: 11px; line-height: 1.35; }
   .onboard-start { min-height: 44px; }
-  .stamps-sheet .sheet-scroll { gap: 6px; padding-top: 0; }
-  .stamp-slot { min-height: 74px; padding: 4px; gap: 3px; }
-  .stamp-mark { width: 34px; height: 34px; }
-  .stamp-mark .ui-icon { width: 18px; height: 18px; }
-  .stamps-reward { padding: 6px 10px; }
 }
 
 
@@ -2614,25 +2459,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.arcade .gta-radar-bars {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  background: #070a0e;
-}
-.arcade .gta-bar-track {
-  display: block;
-  height: 5px;
-  background: rgba(255, 255, 255, 0.14);
-}
-.arcade .gta-bar-fill {
-  display: block;
-  height: 100%;
-}
-.arcade .gta-bar-green { background: var(--gta-green); }
-.arcade .gta-bar-gold { background: var(--gta-gold); }
-.arcade .gta-bar-blue { background: var(--gta-blue); }
 
 @media (min-width: 741px) and (hover: hover) and (pointer: fine) {
   .arcade[data-lobby="true"] .gta-radar-city {
@@ -2966,7 +2792,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   font-variant-numeric: tabular-nums;
 }
 .arcade .gta-pause-xu { color: var(--gta-green); }
-.arcade .gta-pause-stamps { color: var(--gta-gold); }
 .arcade .menu-tabs {
   gap: 2px;
   padding: 0 8px;
@@ -3056,7 +2881,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .over-atlas-foe[aria-pressed="true"] > circle, .over-atlas-foe:focus-visible > circle { fill: #ffd84a; opacity: .8; }
 .over-atlas-head rect { fill: #8fbf5f; stroke: #fff; stroke-width: 5; }
 .over-atlas-hair { fill: #4b6b3a; }
-.city-atlas-quest { fill: #ffd23d; stroke: #1d2b36; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
 .city-atlas-me circle { fill: #8b3ff0; stroke: #fff; stroke-width: 5; }
 .city-atlas-me circle[data-halo] { fill: #8b3ff044; stroke: none; }
@@ -3076,8 +2900,7 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .city-atlas .city-map-row { min-height: 48px; padding: 0 14px; }
 .arcade .city-map-row,
 .arcade .city-map-pin,
-.arcade .city-day-card,
-.arcade .city-stamps-entry,
+.arcade .city-book-entry,
 .arcade .setting-list button,
 .arcade .city-toast,
 .arcade .hub-notice,
@@ -3291,9 +3114,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   background: radial-gradient(circle at center, rgba(240, 192, 72, 0.14) 22%, rgba(240, 192, 72, 0.42) 100%);
   animation: gta-flash-out 520ms ease-out both;
 }
-.arcade .gta-stinger-flash[data-tone="stamp"] {
-  background: radial-gradient(circle at center, rgba(79, 168, 232, 0.12) 22%, rgba(79, 168, 232, 0.36) 100%);
-}
 .arcade .gta-stinger-flash[data-tone="fail"] {
   background: radial-gradient(circle at center, rgba(16, 6, 8, 0.26) 24%, rgba(224, 82, 82, 0.5) 100%);
 }
@@ -3338,7 +3158,6 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   color: var(--gta-gold);
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
 }
-.arcade .gta-stinger-band[data-kind="stamp"] .gta-stinger-title { color: var(--gta-blue); }
 .arcade .gta-stinger-band[data-kind="matchWin"],
 .arcade .gta-stinger-band[data-kind="raceFinish"] {
   border-top-color: var(--gta-gold);

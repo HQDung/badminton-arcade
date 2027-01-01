@@ -7,7 +7,7 @@
 // badminton-arcade.* settings. English is the default (AGENTS.md).
 import type { AnimalId } from './safariKinds'
 import type { Mode } from './controls'
-import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
+import type { NpcId, PhoChoice } from './cityGame'
 import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
 import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en.ts'
@@ -229,7 +229,7 @@ const en = {
       'Three perfect hits in a row load the Fire Smash.',
       'Swipe left or right to change lanes.',
       'Tap when the ring lights up.',
-      'Walk the streets, meet the neighbours and fill the Stamp Book.',
+      'Walk the streets, meet the neighbours and earn Xu.',
     ],
   },
 
@@ -625,7 +625,7 @@ const en = {
     aria: (xu: number) => `Wallet ${xu} Xu`,
     title: 'Bình Minh Wallet',
     close: 'Close',
-    earn: 'Earn Xu from races, fishing, kites, the daily quest and stamps. Spend it at the shops.',
+    earn: 'Earn Xu from races, fishing and other games. Spend it at the shops.',
   },
 
   // --- Game menu settings --------------------------------------------------
@@ -1518,7 +1518,7 @@ const en = {
     intro: 'Three quick ways to begin. You can change your mind any time.',
     cards: {
       play: { title: 'Play', body: 'Open Menu → Play, then choose Play now · Quick Play.' },
-      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and collect 7 stamps in the Stamp Book.' },
+      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and earn Xu.' },
       arcade: { title: 'Arcade', body: 'Open the Menu for Skyline, Five in a Row, gestures and 1v1 rooms.' },
     },
     start: 'Start exploring',
@@ -1732,15 +1732,7 @@ const en = {
     leave: 'Return to town',
   },
   city: {
-    chipTitle: 'Go to the quest stop',
     noPath: 'No path there yet',
-    questPill: (name: string, distance: number) => `🎯 ${name} · ${distance} m`,
-    shortQuests: {
-      bread: 'Buy bánh mì',
-      deliver: 'Bring bánh mì to Bà Sáu',
-      kite: 'Fly a kite',
-      race: 'Race a wheelchair',
-    } as Record<QuestStepId, string>,
     map: {
       pinCourt: 'Badminton court',
       pinArcade: 'Bình Minh Arcade',
@@ -1762,7 +1754,6 @@ const en = {
     arcadeAria: 'Arcade games',
     arcadeTitle: 'Arcade games',
     dialogue: (name: string) => `Talk to ${name}`,
-    giveBread: 'Give Bà Sáu the bánh mì',
     eat: 'Eat',
     next: 'Next',
     close: 'Close',
@@ -1771,23 +1762,7 @@ const en = {
       kite: 'The kite flies high!',
       busWait: 'Waiting for the bus…',
       busArrived: 'The bus rolls past… and stops. Get on!',
-      thanks: 'Bà Sáu says thanks for the bánh mì',
     },
-    stamps: {
-      entry: 'Stamp Book',
-      title: 'Bình Minh Stamp Book',
-      count: (have: number, total: number) => `${have}/${total} stamps`,
-      hint: 'Try every corner of town to fill the book.',
-      reward: (xu: number) => `Fill all 7 stamps for ${xu} Xu.`,
-      rewarded: (xu: number) => `Reward received: ${xu} Xu`,
-      names: { shop: 'Shop', eat: 'Eat', visit: 'Visit', race: 'Race', kite: 'Kite', fish: 'Fish', wish: 'Wish' } as Record<string, string>,
-      found: (name: string) => `New stamp: ${name}`,
-      full: (xu: number) => `Stamp Book complete! +${xu} Xu`,
-      slotAria: (name: string, got: boolean) => `${name}: ${got ? 'stamped' : 'not yet'}`,
-    },
-    questCompleteToast: (xu: number) => `A day in Bình Minh complete · +${xu} Xu`,
-    questDone: 'A day in Bình Minh complete',
-    questIdle: 'A day in Bình Minh',
     // Spoken names only: nothing in the cemetery is written on screen.
     safari: {
       desk: 'Ticket desk',
@@ -1876,7 +1851,7 @@ const en = {
       race: { label: 'Wheelchair race track', pill: 'Race with the elders', tagline: 'Start a race at the arena' },
       grocery: { label: 'Grocery', pill: 'Buy goods', tagline: 'Shopping' },
       pho: { label: 'Phở Cô Mike', pill: 'Order pho', tagline: 'Eat pho' },
-      square: { label: 'Square', pill: 'Notice board', tagline: 'A day in Bình Minh' },
+      square: { label: 'Square', pill: 'Notice board', tagline: 'Make a wish' },
       garden: { label: 'Lighthouse', pill: 'Look out to sea', tagline: 'The light above the beach' },
       park: { label: 'Park', pill: 'Fly a kite', tagline: 'Play in the park' },
       'ba-sau': { label: 'Bà Sáu', pill: 'Talk', tagline: '' },
@@ -1939,12 +1914,6 @@ const en = {
         after: 'Năm lowers her voice: and then he... no, not yet.',
       },
     } as Record<NpcId, NpcCopy>,
-    quests: {
-      bread: 'Buy a bánh mì at the grocery',
-      deliver: 'Bring the bánh mì to Bà Sáu',
-      kite: 'Fly a kite in the park',
-      race: 'Race a wheelchair with the elders',
-    } as Record<QuestStepId, string>,
     greeting: {
       anhTi: ['You again! What are you buying today?', 'Spend your Bình Minh Xu, or save them up.', 'Cô Mike just cooked pho, it smells wonderful.'],
     },
@@ -2006,7 +1975,6 @@ const en = {
     wheelButton: 'Wheel',
     wheelAria: 'Open quick activity wheel',
     menuButton: 'Menu',
-    starsAria: (earned: number, total: number) => `City rank: ${earned} of ${total} stamps`,
     wheelTitle: 'Activity Wheel',
     wheelHint: 'Choose an activity · ESC to close',
     playNow: 'Play now',
@@ -2017,15 +1985,10 @@ const en = {
       quickPlay: { label: 'Quick Play', kicker: 'COURT', ready: 'Court · Instant' },
       race: { label: 'Race', kicker: 'GRAND PRIX', ready: 'Start line' },
       fishing: { label: 'Fishing', kicker: 'SUNSET CATCH', ready: 'Harbor Pier' },
-      map: { label: 'City Map', kicker: 'GPS', ready: '24 stops' },
+      map: { label: 'City Map', kicker: 'GPS', ready: 'All places' },
       studio: { label: 'Studio', kicker: 'AVATAR', ready: 'Outfit & gear' },
-      stamps: { label: 'Stamps', kicker: 'CITY RANK', ready: 'View stamp book' },
     },
-    wheelQuestCount: (step: number, total: number) => `${step}/${total} quest`,
-    wheelQuestDone: 'Quest complete',
     missionPassed: 'Mission Passed',
-    stampEarned: 'Stamp Earned',
-    questComplete: 'Quest Complete',
     matchWon: 'Match Won',
     matchOut: 'Out',
     newRecord: 'New Record',

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop } from './cityMap'
-import { newQuest, questSteps } from './cityGame'
+import { cityMapDistance, cityMapGroups, cityMapRows } from './cityMap'
 import { cemeteryBridge, cityArrival, cityStops, nearbyCityStop, route, type CityStop } from './walkmap'
 
 describe('Bình Minh City map', () => {
@@ -41,28 +40,8 @@ describe('Bình Minh City map', () => {
     for (const stop of Object.keys(cityStops) as CityStop[]) if (stop !== 'nghia-trang') expect(cityArrival(stop)).toBe(cityStops[stop])
   })
 
-  it('marks done and current quest stops, and only those', () => {
-    const fresh = newQuest('2026-12-16')
-    const rows = cityMapRows({ x: 0, z: 0 }, fresh)
-    const marks = rows.flatMap((g) => g.rows).filter((r) => r.mark)
-    expect(marks.map((r) => [r.stop, r.mark])).toEqual([[questSteps[0].place, 'active']])
-    const midway = { ...fresh, step: 3 }
-    expect(questMarks(midway)).toEqual({
-      [questSteps[0].place]: 'done',
-      [questSteps[1].place]: 'done',
-      [questSteps[2].place]: 'done',
-      [questSteps[3].place]: 'active',
-    })
-    const finished = { step: questSteps.length, done: true, day: '2026-12-16' }
-    const done = Object.values(questMarks(finished))
-    expect(done).toHaveLength(questSteps.length)
-    expect(done.every((m) => m === 'done')).toBe(true)
-    expect(questTargetStop(finished)).toBeUndefined()
-    expect(questTargetStop(fresh)).toBe(questSteps[0].place)
-  })
-
   it('shows the neighbourhood and the concert stage as stroll-by rows without an action', () => {
-    const rows = cityMapRows({ x: cityStops['khu-dan-cu'].x, z: cityStops['khu-dan-cu'].z }, newQuest('2026-12-16')).flatMap((g) => g.rows)
+    const rows = cityMapRows({ x: cityStops['khu-dan-cu'].x, z: cityStops['khu-dan-cu'].z }).flatMap((g) => g.rows)
     const walkPast = rows.filter((r) => r.walkPast).map((r) => r.stop)
     expect(walkPast).toEqual(['tuan-tour', 'khu-dan-cu'])
     expect(rows.find((r) => r.stop === 'khu-dan-cu')!.distance).toBe(0)

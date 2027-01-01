@@ -12,11 +12,10 @@ import { gestures } from './skyline'
 import { OverAtlas, type HouseSpots } from './OverAtlas'
 import { ChevronIcon, DiceIcon } from './icons'
 import { Light } from './games/zombie-door/ui/houseArt'
-import { CoinIcon, StampIcon } from './icons'
+import { CoinIcon } from './icons'
 import { MenuIcon, type MenuIconKind } from './menuIcons'
-import { ActionIcon, questAction } from './actionIcons'
+import { ActionIcon } from './actionIcons'
 import { mapPicture, placeItem } from './cityPlaceArt'
-import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import { friends } from './friends'
 import { mapNow } from './otherSide'
 import type { CityStop, Point } from './walkmap'
@@ -54,7 +53,6 @@ export type MenuSheetProps = {
   court?: Omit<CourtPaneProps, 'text'>
   city?: {
     player: () => Point
-    quest: QuestState
     onGo: (place: CityStop | 'gate') => void
     onGoGame?: (place: CityStop | 'gate') => void
     onCourt: () => void
@@ -65,8 +63,6 @@ export type MenuSheetProps = {
     onCasilo: () => void
     /** Guarding the house with others; missing where there is no server. */
     onHouseRoom?: () => void
-    stamps: StampBook
-    onStamps: () => void
     /** The book of friends, once the door has been held. */
     friends?: { have: number; onOpen: () => void }
     /** On the other side of the gate the map is the one of the house. */
@@ -184,7 +180,7 @@ export function MenuSheet(p: MenuSheetProps) {
           : <PlayPane group={group} onOpen={openGroup} court={p.court} city={p.city} arcade={arcade} directPlay={p.directPlay} text={text} />
         )}
         {p.tabs && p.tab === 'city' && p.city && (
-          <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
+          <CityMapPane text={text} player={p.city.player} onGo={p.city.onGo}
             onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} over={p.city.over} />
         )}
         {p.tabs && p.tab === 'book' && p.city && <BookPane city={p.city} text={text} />}
@@ -194,9 +190,8 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over }: {
+function CityMapPane({ text, player, onGo, onCourt, onShip, onFish, over }: {
   text: Copy
-  quest: QuestState
   player: () => Point
   onGo: (place: CityStop | 'gate') => void
   onCourt: () => void
@@ -210,7 +205,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
   // From over there the city begins at the gate.
   const playerPos = over ? gateArrival : real
   const [inCity, setInCity] = useState(!over)
-  const questTotal = questSteps.length
   if (over && spots && !inCity) return (
     <div className="city-map">
       <OverAtlas player={real} spots={spots} onGo={over.onGo} text={text} />
@@ -223,7 +217,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
   )
   return (
     <div className="city-map">
-      <CityAtlas quick player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
+      <CityAtlas quick player={playerPos} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
       {over && (
         <div className="city-map-pins">
           <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>
@@ -231,18 +225,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, over 
           </button>
         </div>
       )}
-      {/* Today's card: quest progress stays visible here, with a quiet reward note. */}
-      <section className="city-day-card" data-done={quest.done || undefined}>
-        <ActionIcon kind={quest.done ? 'heart' : questAction[questSteps[quest.step]?.id ?? 'bread']} />
-        <div className="city-day-words">
-          <strong>{quest.done ? `${text.city.questDone} · +${questRewardXu} Xu` : questSteps[quest.step] ? text.city.quests[questSteps[quest.step].id] : text.city.questIdle}</strong>
-          <div className="city-day-dots" role="img" aria-label={`${text.city.chipTitle} ${quest.done ? questTotal : Math.min(quest.step, questTotal)}/${questTotal}`}>
-            {questSteps.map((step, index) => (
-              <span key={step.id} data-state={index < quest.step || quest.done ? 'done' : index === quest.step ? 'active' : 'todo'} />
-            ))}
-          </div>
-        </div>
-      </section>
     </div>
   )
 }
@@ -353,32 +335,21 @@ function GroupRow({ id, icon, hint, onOpen, text }: { id: Group; icon: MenuIconK
   )
 }
 
-// What has been collected, and the notice board.
+// The guardians, and the notice board.
 function BookPane({ city, text }: { city: NonNullable<MenuSheetProps['city']>; text: Copy }) {
-  const { stamps, friends: book } = city
-  const complete = stampsComplete(stamps)
+  const book = city.friends
   return (
     <div className="menu-book">
       {book && (
-        <button type="button" className="city-stamps-entry" data-friends-entry onClick={book.onOpen}>
-          <span className="city-stamps-icon" aria-hidden="true"><ActionIcon kind="friends" /></span>
-          <span className="city-stamps-label"><strong>{text.friends.title}</strong></span>
-          <span className="city-stamps-tally" aria-label={text.friends.count(book.have, friends.length)}>{book.have}/{friends.length}</span>
+        <button type="button" className="city-book-entry" data-friends-entry onClick={book.onOpen}>
+          <span className="city-book-icon" aria-hidden="true"><ActionIcon kind="friends" /></span>
+          <span className="city-book-label"><strong>{text.friends.title}</strong></span>
+          <span className="city-book-tally" aria-label={text.friends.count(book.have, friends.length)}>{book.have}/{friends.length}</span>
         </button>
       )}
-      <button type="button" className="city-stamps-entry" data-entry="stamps" data-complete={complete || undefined} onClick={city.onStamps}>
-        <span className="city-stamps-icon" aria-hidden="true"><StampIcon /></span>
-        <span className="city-stamps-label">
-          <strong>{text.city.stamps.entry}</strong>
-          <small>{complete ? text.city.stamps.rewarded(stampRewardXu) : text.city.stamps.reward(stampRewardXu)}</small>
-        </span>
-        <span className="city-stamps-tally" aria-label={text.city.stamps.count(stamps.collected.length, stampIds.length)}>
-          {stamps.collected.length}/{stampIds.length}
-        </span>
-      </button>
-      <button type="button" className="city-stamps-entry" data-entry="board" onClick={city.onBoard}>
-        <span className="city-stamps-icon" aria-hidden="true"><img src={placeItem('square')} alt="" width="48" height="48" /></span>
-        <span className="city-stamps-label"><strong>{text.city.map.pinBoard}</strong></span>
+      <button type="button" className="city-book-entry" data-entry="board" onClick={city.onBoard}>
+        <span className="city-book-icon" aria-hidden="true"><img src={placeItem('square')} alt="" width="48" height="48" /></span>
+        <span className="city-book-label"><strong>{text.city.map.pinBoard}</strong></span>
       </button>
     </div>
   )

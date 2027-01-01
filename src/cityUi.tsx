@@ -3,16 +3,14 @@ import type { PhoLevel } from './phoLevels'
 import { isPhoConfirmKey } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { tellPlayed } from './plays'
-import { CheckIcon, CloseIcon, CoinIcon, DotIcon, KiteIcon, NoodleBowlIcon, PlayIcon, StampIcon } from './icons'
+import { CloseIcon, CoinIcon, KiteIcon, NoodleBowlIcon } from './icons'
 import { ActionIcon, stopAction, type ActionKind } from './actionIcons'
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  groceryItems, itemName, npcLine, phoMenu,
-  questRewardXu, questSteps, randomWish, stampIds, stampsComplete,
-  type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
-  type ShopItem, type StampBook, type StampId, type Wallet,
+  groceryItems, itemName, npcLine, phoMenu, randomWish,
+  type NpcId, type Owned, type PhoChoice, type ShopItem, type Wallet,
 } from './cityGame'
 import { shopStops, activityStops, npcStops } from './cityStops'
 
@@ -20,14 +18,12 @@ type CityUiProps = {
   stop: CityStop | null
   wallet: Wallet
   owned: Owned
-  quest: QuestState
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
   onPhoShift?: (level: PhoLevel | null) => void
   phoStars?: readonly number[]
   phoScores?: readonly number[]
   initialPhoLevels?: boolean
-  onAdvance: (step: QuestStepId) => void
   onWish: () => void
   /** Hide the stop pill while the App shows a travel pill instead. */
   suppressPill?: boolean
@@ -39,23 +35,18 @@ type CityUiProps = {
   /** The walking world is showing (no race); a race hides the city UI entirely. */
   visible?: boolean
   text?: Copy
-  /** The one top toast (App owns it so stamps, quests and stops share it). */
+  /** The one top toast (App owns it so stops and shops share it). */
   onToast?: (text: string) => void
-  onStamp?: (id: StampId) => void
-  /** A bowl of pho was eaten (stamp 'eat'). */
-  onEat?: () => void
-  onStamps?: () => void
-  stamps?: StampBook
   desktop?: boolean
 }
 
 const goodsArt: Record<string, ActionKind> = { 'nuoc-cam': 'juice', 'banh-mi': 'bread', grip: 'grip', 'keo-ba': 'candy' }
 
 export function CityUi({
-  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, phoStars = [], phoScores = [], initialPhoLevels = false, onAdvance, onWish,
+  stop, wallet, owned, onBuy, onPho, onPhoShift, phoStars = [], phoScores = [], initialPhoLevels = false, onWish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, desktop = false,
+  text = copyFor[defaultLocale], onToast, desktop = false,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -163,32 +154,10 @@ export function CityUi({
     onWish(); setWishText(randomWish(Date.now(), text))
   }
 
-  const stampBook = stamps
   const boardSheet = (
     <Sheet open={overlay === 'board'} onClose={() => onOverlay(null)} title={text.city.board} closeLabel={text.city.close}
       badge={<span className="city-xu"><CoinIcon />{wallet.xu}</span>}>
-      <h3 className="city-sheet-heading">{text.city.questIdle}</h3>
-      <ol className="city-quest-list">
-        {questSteps.map((step, index) => (
-          <li key={step.id} data-state={index < quest.step ? 'done' : index === quest.step ? 'active' : 'todo'}>
-            <span className="city-quest-mark" aria-hidden="true">
-              {index < quest.step ? <CheckIcon /> : index === quest.step ? <PlayIcon /> : <DotIcon />}
-            </span>
-            <span>{text.city.quests[step.id]}</span>
-          </li>
-        ))}
-      </ol>
-      {quest.done && <p className="city-quest-done">{text.city.questDone} · +{questRewardXu} Xu</p>}
-      <div className="city-board-actions">
-        <button className="city-wish mode-secondary" type="button" onClick={wish}>{text.city.wish}</button>
-        {stampBook && onStamps && (
-          <button className="city-stamps-link mode-secondary" type="button" onClick={onStamps} data-complete={stampsComplete(stampBook) || undefined}>
-            <StampIcon />
-            <span>{text.city.stamps.entry}</span>
-            <b>{text.city.stamps.count(stampBook.collected.length, stampIds.length)}</b>
-          </button>
-        )}
-      </div>
+      <button className="city-wish mode-secondary" type="button" onClick={wish}>{text.city.wish}</button>
       {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
     </Sheet>
   )
@@ -231,7 +200,7 @@ export function CityUi({
     if (stop === 'garden') {
       notify(text.city.toast.garden)
     } else if (stop === 'park') {
-      onAdvance('kite'); setKite(true); onStamp?.('kite'); tellPlayed(); notify(text.city.toast.kite)
+      setKite(true); tellPlayed(); notify(text.city.toast.kite)
       if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
       kiteTimerRef.current = window.setTimeout(() => { kiteTimerRef.current = null; setKite(false) }, 3200)
     } else if (stop === 'square') {
@@ -328,7 +297,7 @@ export function CityUi({
             {phoAte ? (
               <p className="city-npc-line">{pho?.gossip}</p>
             ) : (
-              <button className="primary city-eat" type="button" onClick={() => { setPhoAte(true); onEat?.() }}>{text.city.eat}</button>
+              <button className="primary city-eat" type="button" onClick={() => setPhoAte(true)}>{text.city.eat}</button>
             )}
           </div>
         ))}
@@ -355,13 +324,6 @@ export function CityUi({
           <strong>{npc.name}</strong>
           <p>{npcLine(talkTo, talkTurn, text)}</p>
           <div className="city-dialogue-actions">
-            {talkTo === 'ba-sau' && !quest.done && questSteps[quest.step]?.id === 'deliver' && (
-              <button className="primary" type="button" onClick={() => {
-                onAdvance('deliver')
-                notify(text.city.toast.thanks)
-                setTalkTo(null)
-              }}>{text.city.giveBread}</button>
-            )}
             <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}{talkTo === 'co-ba' && <> <kbd>{text.phoShift.keys.confirm}</kbd></>}</button>
             {npc?.action && (
               <button className="city-talk" type="button" onClick={() => {

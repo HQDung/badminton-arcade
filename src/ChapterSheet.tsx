@@ -2,7 +2,6 @@
 // map to find them.
 import { useState } from 'react'
 import { CityAtlas, type Find } from './CityAtlas'
-import type { QuestState } from './cityGame'
 import { friendPictures } from './friendPictures'
 import { chapterOfFriend, friends, heartsOf, parkPlantIds, plantFriend, type Chapter, type FriendsSave } from './friends'
 import type { Copy } from './i18n'
@@ -15,13 +14,12 @@ function finds(save: FriendsSave, chapter: Chapter): Find[] {
   return here.length ? [{ place: 'park', face: friendPictures[here[0]], got: here.filter((id) => heartsOf(save, id) > 0).length, of: here.length }] : []
 }
 
-export function ChapterSheet({ chapter, stay = false, save, player, quest, text, onGo, onClose }: {
+export function ChapterSheet({ chapter, stay = false, save, player, text, onGo, onClose }: {
   chapter: Chapter
   /** On the zombie side: read and play on, with no map of the city in between. The book tells the way to each friend. */
   stay?: boolean
   save: FriendsSave
   player: Point
-  quest: QuestState
   text: Copy
   onGo: (place: CityStop | 'gate') => void
   onClose: () => void
@@ -32,7 +30,7 @@ export function ChapterSheet({ chapter, stay = false, save, player, quest, text,
     <Sheet open onClose={onClose} title={t.opened(chapter)} closeLabel={text.city.close} placement="center" className={map ? 'friend-sheet chapter-map' : 'friend-sheet chapter-news'}
       footer={stay ? <button type="button" className="primary" data-stay onClick={onClose}>{text.door.next}</button> : !map && <button type="button" className="primary" data-see onClick={() => setMap(true)}>{t.seeMap}</button>}>
       {map
-        ? <CityAtlas player={player} quest={quest} text={text} start="park" finds={finds(save, chapter)} onGo={onGo} onCourt={onClose} onShip={onClose} onFish={onClose} />
+        ? <CityAtlas player={player} text={text} start="park" finds={finds(save, chapter)} onGo={onGo} onCourt={onClose} onShip={onClose} onFish={onClose} />
         : <>
           <b className="chapter-mark" aria-hidden="true">{chapter}</b>
           <div className="friend-grid">

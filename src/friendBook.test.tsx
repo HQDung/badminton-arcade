@@ -11,7 +11,6 @@ import { emptyFriends, friends, openHearts, type FriendsSave } from './friends'
 import { friendPictures } from './friendPictures'
 import { copyFor, loadCopy } from './i18n'
 import { MenuSheet } from './MenuSheet'
-import { newQuest } from './cityGame'
 import { shellChrome } from './shellUi'
 import { setSafariOpen } from './safariLand'
 
@@ -111,7 +110,7 @@ it('sends nobody off before level 1 is won, when no heart can be earned', async 
 
 it('on the zombie side the news leads back to the fight, never to the map of the city', async () => {
   const onGo = vi.fn(), onClose = vi.fn()
-  await act(async () => root.render(<ChapterSheet stay chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
+  await act(async () => root.render(<ChapterSheet stay chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
   expect(document.querySelector('[data-see]')).toBeNull()
   await act(async () => document.querySelector<HTMLButtonElement>('[data-stay]')!.click())
   expect(onClose).toHaveBeenCalledTimes(1)
@@ -119,7 +118,7 @@ it('on the zombie side the news leads back to the fight, never to the map of the
 })
 
 it('shows who has just opened as shadows, then where to find them on the map', async () => {
-  await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} quest={newQuest('2026-12-27')} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
+  await act(async () => root.render(<ChapterSheet chapter={2} save={{ ...openHearts(emptyFriends()), chapter: 2 }} player={{ x: 0, z: 30 }} text={copyFor.vi} onGo={onGo} onClose={onClose} />))
   expect(host.textContent).toContain(copyFor.vi.friends.opened(2))
   expect(host.querySelectorAll('[data-new]')).toHaveLength(5)
   await click('[data-see]')
@@ -131,7 +130,7 @@ it('shows who has just opened as shadows, then where to find them on the map', a
 })
 
 it('is always in the Book tab, even before the first win', async () => {
-  const city = { player: () => ({ x: 0, z: 0 }), quest: newQuest('2026-12-26'), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn(), stamps: { collected: [], rewarded: false } as never, onStamps: vi.fn() }
+  const city = { player: () => ({ x: 0, z: 0 }), onGo: vi.fn(), onCourt: vi.fn(), onShip: vi.fn(), onFish: vi.fn(), onBoard: vi.fn(), onCasilo: vi.fn() }
   const onOpen = vi.fn()
   await act(async () => root.render(<MenuSheet open tabs tab="book" onTab={() => {}} onClose={() => {}} onResume={() => {}} text={copyFor.vi} city={{ ...city, friends: { have: 3, onOpen } }} />))
   expect(host.querySelector('[data-friends-entry]')!.textContent).toContain('3/77')

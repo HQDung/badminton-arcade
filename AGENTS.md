@@ -162,7 +162,8 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **The park is lush and twice the old size:** `cityKitePark` plus `parkSouth`. Trees and bushes come from `parkLayout` and keep off beds, the path, benches, people and the kite lawn.
 
 ### The Menu (approved mock-up `docs/superpowers/specs/2026-12-27-menu-redesign-prototype.html`)
-- **Four tabs:** Map (the map and today's quest, nothing else; a tap on a place runs there at once, no card and no go button, `quick` in `CityAtlas`), Play, Book (friends, stamps, notice board) and Me. Group what is added under an existing row before adding a row.
+- **Four tabs:** Map (the map and nothing else; a tap on a place runs there at once, no card and no go button, `quick` in `CityAtlas`), Play, Book (friends, notice board) and Me. Group what is added under an existing row before adding a row.
+- **No quests, no stamps** (owner, 2027-01-01): nothing tells the player what to do next or counts places visited. The round button shows what can be done right here, and Quick Play elsewhere.
 - **Play follows the map.** Every place on the city map is named in `placeKind` (`src/cityPlaces.ts`) as `game` or `walk`; each `game` gets a tile on Play by itself, with its picture from the map and its name in `menu.games`. A new game on the map is never listed by hand, and a place left out of `placeKind` does not build.
 - A game without a place of its own goes under "Small games"; one played with a friend under "With friends".
 
