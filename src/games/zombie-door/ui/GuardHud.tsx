@@ -4,7 +4,6 @@ import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
 import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
-import type { FriendStop } from '../../../friendPlaces'
 import { FriendBook } from '../../../FriendBook'
 import type { Copy, Locale } from '../../../i18n'
 import { CoinIcon } from '../../../icons'
@@ -52,7 +51,6 @@ export type GuardHudProps = {
   onPanel: (panel: HousePanel) => void
   /** Who has been befriended: once the book is open, it and the tray are one screen. */
   mine: FriendsSave
-  onGo: (place: FriendStop, friend: FriendId) => void
   onLevel: (level: number) => void
   onPark: () => void
   /** In a room: who is there; `onRoom` shows them, and opens a room from the map of levels. */
@@ -60,7 +58,7 @@ export type GuardHudProps = {
   onRoom?: (level?: number) => void
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onLevel, onPark, room, onRoom }: GuardHudProps) {
   const view = useSyncExternalStore(store.subscribe, store.get)
   if (!view) return null
   const copy = text.house, learning = !door.stars.length || view.demo > 0, focus = focusOf(view, learning), { map, free, broken, holes, dam, windy, night } = levels.find(({ id }) => id === view.level) ?? levels[0]
@@ -101,11 +99,11 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
         </div>
         {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} />}
       </>}
-      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onGo={onGo} onMore={() => onPanel('light')} />}
+      {panel === 'friends' && <Friends view={view} text={text} locale={locale} mine={mine} onClose={close} onPick={(id) => { onPick(id); close() }} onMore={() => onPanel('light')} />}
       {panel === 'levels' && (
         <LevelMap text={text} door={door} now={view.level} walk={won?.walk ?? null} onLevel={(level) => { onLevel(level); close() }} onClose={close} onTogether={onRoom} />
       )}
-      {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} onGo={onGo} />}
+      {panel === 'light' && <More view={view} text={text} locale={locale} mine={mine} onClose={close} />}
       {panel === 'help' && <GuardHelp text={text} onClose={close} onTour={view.phase === 'calm' ? () => { close(); onTour() } : undefined} onDemo={view.phase === 'calm' && !view.together ? onDemo : undefined} />}
       {panel === 'won' && won && (
         <Sheet open onClose={close} className="house-sheet house-won" title={text.door.level(view.level)} closeLabel={copy.close}
@@ -135,9 +133,9 @@ function focusOf(view: GuardView, learning: boolean): Focus {
 }
 
 /** Who can be put down now; the whole book is a button away. */
-function Friends({ view, text, locale, mine, onClose, onPick, onGo, onMore }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void; onMore: () => void } & Pick<GuardHudProps, 'onPick' | 'onGo'>) {
+function Friends({ view, text, locale, mine, onClose, onPick, onMore }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void; onMore: () => void } & Pick<GuardHudProps, 'onPick'>) {
   const [book, setBook] = useState<boolean | FriendId>(false)
-  if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} onGo={onGo} />
+  if (book) return <FriendBook start={book === true ? undefined : book} save={mine} locale={locale} text={text} onClose={() => setBook(false)} />
   return (
     <Sheet open onClose={onClose} className="house-sheet" title={text.house.friends} closeLabel={text.house.close} badge={<span className="house-light"><Light />{view.light}</span>}
       footer={mine.open && !view.demo && <button type="button" data-book onClick={() => setBook(true)}><Art kind="book" />{text.friends.title}</button>}>
@@ -148,9 +146,9 @@ function Friends({ view, text, locale, mine, onClose, onPick, onGo, onMore }: { 
 }
 
 /** How to get more light; the lotus is a page of the book away for whoever has not met it. */
-function More({ view, text, locale, mine, onClose, onGo }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void } & Pick<GuardHudProps, 'onGo'>) {
+function More({ view, text, locale, mine, onClose }: { view: GuardView; text: Copy; locale: Locale; mine: FriendsSave; onClose: () => void }) {
   const [find, setFind] = useState(false)
-  if (find) return <FriendBook start="plant:sen" save={mine} locale={locale} text={text} onClose={() => setFind(false)} onGo={onGo} />
+  if (find) return <FriendBook start="plant:sen" save={mine} locale={locale} text={text} onClose={() => setFind(false)} />
   return <LightHelp text={text} drop={dropOf(levels[view.level - 1] ?? levels[0])} onClose={onClose} onFind={mine.open && !view.mates.some(({ id }) => id === 'sen') ? () => setFind(true) : undefined} />
 }
 
