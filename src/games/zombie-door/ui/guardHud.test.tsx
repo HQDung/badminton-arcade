@@ -14,7 +14,7 @@ import GuardHud, { type GuardHudProps } from './GuardHud'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
-const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
   act: 'swing', beams: false, level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
@@ -336,12 +336,12 @@ it('lists those from later maps between, each with how much faster it is, but no
   expect(names('[data-others] button')).toEqual(['ot'])
 })
 
-it('a black shape tells where to find the friend and runs there; Back returns to the tray', async () => {
+it('a black shape tells where to find the friend, with no button that would leave the level; Back returns to the tray', async () => {
   await show({ panel: 'friends', mine: openHearts(emptyFriends()) })
-  for (const [id, place] of [['ghost:phong', 'nghia-trang'], ['animal:cuu', 'safari'], ['plant:chuoi', 'park']]) {
+  for (const id of ['ghost:phong', 'animal:cuu', 'plant:chuoi']) {
     await act(async () => one(`[data-missing="${id}"]`).click())
-    await act(async () => one('[data-way]').click())
-    expect(on.onGo).toHaveBeenLastCalledWith(place, id)
+    expect(one('.friend-one').textContent).not.toBe('')
+    expect(one('[data-way]')).toBeNull()
     await act(async () => one('.sheet-back').click())
     expect(one('[data-best]')).toBeTruthy()
   }
@@ -448,8 +448,8 @@ it('leads to more light: the number can be pressed, no sign ever hangs under it,
   expect(one('[data-book]')).toBeNull()
   await set({ mates: [{ id: 'duaHau', hearts: 1, lent: true }] })
   await act(async () => one('[data-book]').click())
-  await act(async () => one('[data-way]').click())
-  expect(on.onGo).toHaveBeenLastCalledWith('park', 'plant:sen')
+  expect(one('.friend-one')).toBeTruthy()
+  expect(one('[data-way]')).toBeNull()
 })
 
 it('teaches step by step in the dark: one line, only the thing to do is lit, and a way out at any time', async () => {
