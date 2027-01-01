@@ -2176,6 +2176,8 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .pho-results > div { padding: 10px; border-radius: 8px; background: #ffffff12; }
 .pho-results dd { margin: 3px 0 0; font-weight: 800; }
 
+/* The stick has the left corner on a touch screen. */
+@media (pointer: coarse) { .pho-station { max-width: calc(100% - 156px - var(--safe-left) - var(--safe-right)); } }
 @media (max-width: 380px) {
   form.pho-station { width: min(178px, calc(100% - 144px)); }
 }
@@ -2213,7 +2215,9 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   font: 700 13px/1.25 system-ui, sans-serif;
   padding: 10px 12px;
 }
-.pho-walk-hint { bottom: calc(var(--safe-bottom) + 17px); max-width: min(190px, calc(100% - 140px)); }
+.pho-walk-hint { bottom: calc(var(--safe-bottom) + 17px); max-width: min(190px, calc(100% - 156px)); }
+/* With a mouse there is no stick beside it: wide enough to stay under the discard button. */
+@media not all and (pointer: coarse) { .pho-walk-hint { max-width: 340px; } }
 .pho-payment { bottom: calc(var(--safe-bottom) + 100px); }
 .pho-payment b { color: #ffd18e; margin-right: 5px; }
 
@@ -2247,6 +2251,23 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
   0% { transform: translateY(9px); }
   75% { opacity: 1; }
   100% { transform: translateY(-20px); opacity: 0; }
+}
+/* On a low screen the orders stand side by side, so that the slip ends above the stick. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .pho-hud { width: min(450px, calc(100% - 72px - var(--safe-left) - var(--safe-right))); }
+  .pho-orders { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pho-orders .pho-order-meta { flex-wrap: wrap; gap: 0 6px; }
+  .pho-orders .pho-order-meta small { white-space: normal; }
+  .pho-hud { padding: 5px 11px; font-size: 12px; line-height: 1.2; }
+  .pho-hud-top { min-height: 0; }
+  .pho-queue-status { margin: 0; }
+  .pho-orders { margin: 2px 0 3px; }
+  .pho-orders li { padding: 2px 6px 3px; }
+}
+/* On the shortest phones only the orders stay above the toppings while one chooses. */
+@media (orientation: portrait) and (max-height: 620px) {
+  .lobby:has(form.pho-station) .pho-hud :is(.pho-aims, .pho-queue-status, .pho-carry) { display: none; }
+  .lobby:has(form.pho-station) .pho-orders { margin: 4px 0 0; }
 }
 @media (pointer: coarse) {
   .pho-hud kbd, .pho-station kbd, .pho-walk-hint kbd, .pho-discard kbd, .lobby .action-pill kbd { display: none; }

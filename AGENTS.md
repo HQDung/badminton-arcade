@@ -166,6 +166,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **In the city everything said at the top stands in one column**, `.hud-words` in `src/App.tsx` and `src/hud.css`: Goku's buttons, the park's guide, the car, messages, names of places. What comes next goes under what is there. Nothing in it has a `top` or `left` of its own (`src/hudWords.test.ts`); a part that lives in another component goes in through a portal (`words`).
 - **The column ends above the stick and the buttons.** What finds no room is left out, the least important last in order.
 - **Beyond the gate it is `.house-stack`** (`GuardHud.tsx`): Start or Skip first, always in the same place, then the words.
+- **In the games too:** on court the hearts, the run and the goals have the top, the run of hits stands under the pause button, a long score is drawn smaller (`--digits`), and Goku's two buttons stand at the right above the swing button. In boxing the cards and the word of a knock-out are one column (`.boxing-heads`). In the race the warning stands above the turbo. In the pho shop the orders end above the stick.
 - **Check a new word or button** with the longest text of both languages at 390 × 844, 360 × 640, 320 × 568 and 667 × 375, together with everything that can show at the same time.
 
 ### The Menu (approved mock-up `docs/superpowers/specs/2026-12-27-menu-redesign-prototype.html`)

@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { Copy } from '../../../i18n'
 import { BrokenHeartIcon, CheckIcon, HeartIcon, ShuttleIcon, SignalIcon, StarIcon, SwingIcon, SwipeIcon, TargetIcon } from '../../../icons'
 import type { Side } from '../gameplay/game'
@@ -66,7 +66,7 @@ export function BadmintonScoreBar(props: {
   return (
     <div className="score solo-score" data-mastery={masteryStyle}>
       <div className="score-col solo-points-col"><span>{text.hud.points}</span><div className="solo-points-row">
-        <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={text.hud.pointsAria(shownPoints)}>{shownPoints}</b>
+        <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" style={{ '--digits': String(shownPoints).length } as CSSProperties} role="img" aria-label={text.hud.pointsAria(shownPoints)}>{shownPoints}</b>
         {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
       </div></div>
       <div className="score-col solo-streak-col" data-none={shownStreak === 0}><span>{text.hud.streak}</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={text.hud.streakAria(shownStreak)}>×{shownStreak}</b></div>

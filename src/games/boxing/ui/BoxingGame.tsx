@@ -510,57 +510,57 @@ export function BoxingGame({ text, playerName, playerLook, muted, onEarnXu, onCl
         )}
       </div>
 
-      {hud && screen === 'playing' && (
-        <div className="boxing-roster">
-          {hud.fighters.map((f, idx) => {
-            const isMe = idx === localIndexRef.current
-            const heatPct = Math.min(100, Math.round((f.daze / 160) * 100))
-            const barColor = f.daze >= 100 ? '#ff5c47' : f.daze >= 50 ? '#ffc53d' : f.color
-            return (
-              <div
-                key={f.id}
-                className={
-                  !f.alive
-                    ? 'boxing-card boxing-card--out'
-                    : isMe
-                      ? 'boxing-card boxing-card--me'
-                      : 'boxing-card'
-                }
-              >
-                <div className="boxing-card-head">
-                  <span className="boxing-card-name">
-                    <span className="boxing-chip-dot" style={{ background: f.color }} />
-                    <span>{f.name}</span>
-                  </span>
-                  <span
-                    className={
-                      f.daze >= 100
-                        ? 'boxing-card-daze boxing-card-daze--crit'
-                        : f.daze >= 50
-                          ? 'boxing-card-daze boxing-card-daze--hot'
-                          : 'boxing-card-daze'
-                    }
-                  >
-                    {f.daze}%
-                  </span>
+      {/* One column: what is said comes under the cards, however many rows they take. */}
+      <div className="boxing-heads">
+        {hud && screen === 'playing' && (
+          <div className="boxing-roster">
+            {hud.fighters.map((f, idx) => {
+              const isMe = idx === localIndexRef.current
+              const heatPct = Math.min(100, Math.round((f.daze / 160) * 100))
+              const barColor = f.daze >= 100 ? '#ff5c47' : f.daze >= 50 ? '#ffc53d' : f.color
+              return (
+                <div
+                  key={f.id}
+                  className={
+                    !f.alive
+                      ? 'boxing-card boxing-card--out'
+                      : isMe
+                        ? 'boxing-card boxing-card--me'
+                        : 'boxing-card'
+                  }
+                >
+                  <div className="boxing-card-head">
+                    <span className="boxing-card-name">
+                      <span className="boxing-chip-dot" style={{ background: f.color }} />
+                      <span>{f.name}</span>
+                    </span>
+                    <span
+                      className={
+                        f.daze >= 100
+                          ? 'boxing-card-daze boxing-card-daze--crit'
+                          : f.daze >= 50
+                            ? 'boxing-card-daze boxing-card-daze--hot'
+                            : 'boxing-card-daze'
+                      }
+                    >
+                      {f.daze}%
+                    </span>
+                  </div>
+                  <div className="boxing-card-bar">
+                    <div className="boxing-card-fill" style={{ width: `${heatPct}%`, background: barColor }} />
+                  </div>
                 </div>
-                <div className="boxing-card-bar">
-                  <div className="boxing-card-fill" style={{ width: `${heatPct}%`, background: barColor }} />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+              )
+            })}
+          </div>
+        )}
+        {koBanner && screen === 'playing' && <div className="boxing-ko-toast">{koBanner}</div>}
+      </div>
 
       {hud && screen === 'playing' && hud.phase === 'countdown' && (
         <div className="boxing-banner">
           {Math.max(1, Math.ceil(hud.countdownSec))}
         </div>
-      )}
-
-      {koBanner && screen === 'playing' && (
-        <div className="boxing-ko-toast">{koBanner}</div>
       )}
 
       {screen === 'playing' && (

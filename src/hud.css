@@ -463,11 +463,12 @@
 .arcade .score.solo-score .score-col,
 .arcade .score.pvp-hud .score-col { position: absolute; padding: 0; border: 0; filter: var(--w-lift); }
 .arcade .score .score-col b { color: #fff; font-family: var(--w-font); font-weight: 800; text-shadow: none; }
+/* A long score is drawn smaller, so that it never reaches the pause button or the hearts. */
+.arcade .score .solo-points { font-size: min(var(--points, 74px), calc(222px / var(--digits, 1))); line-height: 1; }
 /* The masthead's sides differ by 6px; the score stays on the screen's middle. */
 .arcade .score .solo-points-col,
 .arcade .score .pvp-streak { top: -8px; left: calc(50% + 3px); translate: -50% 0; }
 .arcade .score .solo-points { text-shadow: 0 2px 0 #392839, 0 3px 10px #30203999; }
-.arcade .score .solo-points,
 .arcade .score.pvp-hud .pvp-streak b { font-size: 74px; line-height: 1; }
 .arcade .score .multiplier-chip {
   position: absolute;
@@ -479,7 +480,8 @@
   font-size: 18px;
   line-height: 1;
 }
-.arcade .score .solo-streak-col { left: calc(50% + 52px); top: 17px; }
+/* Under the pause button, as the charge is under the hearts: beside the score it lay on a third digit. */
+.arcade .score .solo-streak-col { left: 6px; top: 60px; }
 .arcade .score:has(.solo-points:not(:empty)) .solo-streak { color: var(--w-gold); font-size: 26px; line-height: 1; }
 .arcade .score .solo-streak-col[data-none="true"] { visibility: hidden; }
 .arcade .score .solo-lives-col { right: 0; top: 9px; }
@@ -498,7 +500,7 @@
 
 .arcade .arena-header { inset: calc(var(--hud-top) + 63px) var(--w-edge) auto var(--w-edge-l); justify-content: center; }
 .arcade .tier-badge,
-.arcade .tier-badge[data-tier] { display: flex; justify-content: center; gap: 12px; padding: 0; background: none; color: #fff; }
+.arcade .tier-badge[data-tier] { display: flex; justify-content: center; gap: 12px; min-height: 20px; padding: 0; background: none; color: #fff; }
 .arcade .tier-goal { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; color: #fff; font: 800 17px/1 var(--w-font); filter: var(--w-lift); }
 .arcade .tier-goal .ui-icon { width: 20px; height: 20px; }
 .arcade .arena-badges { position: absolute; right: 0; top: -14px; margin: 0; }
@@ -518,7 +520,8 @@
   transform: translateX(-50%);
   text-align: center;
 }
-.arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: 72%; margin: 0; }
+/* On a short phone higher up, so that the words under the arrow end above the two buttons. */
+.arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: min(72%, calc(100% - 228px)); margin: 0; }
 .arcade .lesson-timing,
 .arcade .lesson-timing:is(.timing-open, .precision-open, .timing-miss, [data-dir], [data-hit], [data-compact="true"]) {
   display: flex;
@@ -1631,10 +1634,9 @@
   .arcade .sheet .safari-goods small { display: none; }
   .arcade { --w-btn: 40px; --w-map: 80px; --w-act: 74px; }
   .arcade .wallet-pill.gta-cash { font-size: 22px; }
-  .arcade .score .solo-points,
+  .arcade .score .solo-points { --points: 60px; }
   .arcade .score.pvp-hud .pvp-streak b { font-size: 60px; }
   .arcade .score .life-badge .ui-icon { width: 21px; height: 21px; }
-  .arcade .score .solo-streak-col { left: calc(50% + 42px); }
   .arcade .race-track-ribbon { width: clamp(92px, 26vw, 104px); }
   .arcade .gta-race-pos strong { font-size: 56px; }
 }
@@ -1659,7 +1661,7 @@
   .arcade[data-lobby="true"] .action-pill.gta-prompt,
   .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .action-pill.gta-prompt,
   .arcade :is(.gta-race-br, .safari-acts) { bottom: calc(var(--safe-bottom) + 30px); }
-  .arcade .score .solo-points,
+  .arcade .score .solo-points { --points: 56px; }
   .arcade .score.pvp-hud .pvp-streak b { font-size: 56px; }
   .arcade .arena-header { top: calc(var(--hud-top) + 48px); }
   .arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: 66%; }
@@ -2001,7 +2003,7 @@
 }
 .arcade .gta-race-hud[data-pad] :is(.gta-race-pos, .gta-race-clock, .gta-race-wallet, .race-guide, [data-kind="drift"]) { display: none; }
 .arcade .gta-race-hud[data-pad] .gta-race-pills { top: calc(var(--hud-top) + 76px); }
-.arcade .gta-race-hud[data-pad]:has(.race-trial-label) .gta-race-pills { top: calc(var(--hud-top) + 100px); }
+.arcade .gta-race-hud[data-pad]:has(.race-trial-label, [data-kind="connecting"]) .gta-race-pills { top: calc(var(--hud-top) + 100px); }
 .arcade .gta-race-hud[data-pad] .race-pill { font-size: 15px; }
 .arcade .gta-race-hud[data-pad] .gta-race-pills:has([data-kind="trick"]) > :not([data-kind="trick"]) { display: none; }
 .arcade .gta-race-br[data-pad] .gta-race-item-row { justify-content: space-between; align-items: center; }
@@ -2053,6 +2055,10 @@
 .arcade .race-turbo[data-charge="2"] { color: var(--w-gold); }
 .arcade .race-turbo:is([data-charge="2"], [data-charge="boost"]) i { width: 100%; }
 
+/* Above the turbo, which stands on the same line in the middle. */
+@media (orientation: portrait) {
+  .arcade .gta-race-br[data-pad] ~ .race-incoming-warn.gta-race-warn { bottom: calc(var(--safe-bottom) + 2 * clamp(50px, min(16vw, 13vh), 68px) + 76px); }
+}
 /* In landscape the camera frames the rider lower than the item row. */
 @media (orientation: landscape) and (min-width: 480px) {
   .arcade .race-pad .race-turbo { bottom: 12px; }
@@ -2062,7 +2068,7 @@
 .arcade .race-presets {
   position: absolute;
   z-index: 2;
-  top: calc(var(--hud-top) + var(--w-map) + 14px);
+  top: calc(var(--hud-top) + var(--w-map) + 26px);
   left: var(--w-edge-l);
   display: grid;
   grid-template-columns: repeat(3, 46px);

@@ -45,6 +45,14 @@
 }
 /* Away while a map is shown or the lesson is on, like every other button. */
 .arcade:has(.house-skip) .goku-actions[data-over] { display: none; }
+/* On court the hearts, the goals and the cue have the top: the two stand at the right, under them and above the swing button. */
+.arcade:has(.masthead) .goku-actions {
+  position: fixed;
+  top: calc(var(--safe-top) + 222px);
+  right: var(--w-edge);
+}
+@media (max-width: 380px) { .arcade:has(.masthead) .goku-actions { top: calc(var(--safe-top) + 254px); } }
+@media (max-height: 500px) { .arcade:has(.masthead) .goku-actions { top: calc(var(--safe-top) + 160px); } }
 /* In the city: a row at the head of the column at the top. */
 .hud-words .goku-actions { flex-direction: row; }
 /* On a low screen the words of the fight stand beside them, so they go one under the other. */

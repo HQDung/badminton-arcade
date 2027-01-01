@@ -13,3 +13,15 @@ it('whatever speaks up at the top of the city stands in one column and has no pl
     expect(body, selector.trim()).not.toMatch(/(^|[;\s])(position|top|bottom|left|right|inset)\s*:/)
   }
 })
+
+// On court Goku's buttons lay over the hearts, and a score of three digits over the run of hits.
+it('on court and in the ring nothing at the top lies over its neighbour', () => {
+  const rule = (sheet: string, selector: string) => sheet.split(`${selector} {`)[1]?.split('}')[0] ?? ''
+  const goku = readFileSync('src/gokuGame.css', 'utf8'), ring = readFileSync('src/games/boxing/ui/boxing.css', 'utf8')
+  expect(rule(goku, '.arcade:has(.masthead) .goku-actions')).toMatch(/top: calc\(var\(--safe-top\) \+ 222px\)/)
+  expect(rule(css, '.arcade .score .solo-points')).toMatch(/var\(--digits/)
+  expect(rule(css, '.arcade .score .solo-streak-col')).toMatch(/left: 6px/)
+  expect(rule(ring, '.boxing-ko-toast')).not.toMatch(/position|top:/)
+  const boxing = readFileSync('src/games/boxing/ui/BoxingGame.tsx', 'utf8')
+  expect(boxing.slice(boxing.indexOf('className="boxing-heads"'), boxing.indexOf('className="boxing-banner"'))).toContain('boxing-ko-toast')
+})
