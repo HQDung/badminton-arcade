@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { befriend, countPlay, emptyFriends, friends, heartsOf, openHearts, type FriendsSave } from './friends'
-import { mothers, nearAnimal, nearMother, safariPlantIds, seedMarks } from './safariFriends'
-import { safariLand } from './safariLand'
+import { flora, mothers, nearAnimal, nearPlant, safariPlantIds, seedMarks } from './safariFriends'
+import { safariGateX, safariLand, safariMiddleZ } from './safariLand'
 
 const open: FriendsSave = { ...openHearts(emptyFriends()), chapter: 16 }
 
@@ -10,8 +10,13 @@ it('has a mother tree for every plant of the safari, each in its own spot', () =
   expect(safariPlantIds).toEqual(friends.filter((f) => f.kind === 'plant' && f.home !== 'park').map((f) => f.id.slice(6)))
   expect(Object.keys(all).sort()).toEqual([...safariPlantIds].sort())
   expect(new Set(Object.values(all).map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`)).size).toBe(safariPlantIds.length)
-  expect(nearMother(all, all.tre.x + 1, all.tre.z, () => true)).toBe('tre')
-  expect(nearMother(all, all.tre.x + 9, all.tre.z, (id) => id === 'tre')).toBeNull()
+  expect(nearPlant(safariLand(), all.tre.x + 1, all.tre.z, () => true, 'plant:tre')?.id).toBe('tre')
+  expect(nearPlant(safariLand(), safariGateX + 40, safariMiddleZ, () => true)).toBeNull()
+  // One looked for a tree of its kind, stood before it and had no button: only one in ninety had it.
+  for (const id of safariPlantIds) {
+    const { count, data } = safariLand().plants.find(({ kind }) => kind === flora[id])!
+    for (let i = 0; i < count; i += Math.ceil(count / 9)) expect(nearPlant(safariLand(), data[i * 6] + 2, data[i * 6 + 2], (one) => one === id)?.id, id).toBe(id)
+  }
   expect(seedMarks(all, open)).toHaveLength(safariPlantIds.length)
   expect(seedMarks(all, emptyFriends())).toHaveLength(0)
 })

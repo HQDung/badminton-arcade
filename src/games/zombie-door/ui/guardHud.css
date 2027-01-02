@@ -111,24 +111,15 @@
 .arcade .house-purse .house-plus { width: 20px; height: 20px; margin-left: 2px; fill: var(--w-disc); stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
 .house-plus circle { stroke: none; }
 
-.house-acts {
-  position: absolute;
-  z-index: 6;
-  right: calc(var(--w-edge) + 4px);
-  bottom: calc(var(--safe-bottom) + 40px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-.arcade .house-acts button { position: relative; display: grid; place-items: center; width: 56px; min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; filter: var(--w-lift); touch-action: manipulation; }
+/* Its place, and those of the buttons round it, are the arc in src/hud.css. */
+.house-acts { z-index: 6; }
+.arcade .house-acts button { display: grid; place-items: center; width: 56px; min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; filter: var(--w-lift); touch-action: manipulation; }
 .arcade .house-acts button svg { width: 34px; height: 34px; }
-.arcade .house-acts button[data-main] { width: var(--w-act); height: var(--w-act); background: var(--w-coral); }
+.arcade .house-acts button[data-main] { position: absolute; inset: 0; width: var(--w-act); height: var(--w-act); background: var(--w-coral); }
 .arcade .house-acts button[data-main] svg { width: 50px; height: 50px; }
 /* Taking somebody away comes and goes as one walks: beside the big button, where nothing has to move for it. */
-.arcade .house-acts button[data-pull] { position: absolute; right: calc(100% + 18px); bottom: calc((var(--w-act) - 56px) / 2); }
 /* Goku's own, on the slant between the two others: it comes and goes, and nothing moves for it. */
-.arcade .house-acts button[data-transform] { position: absolute; right: calc(var(--w-act) / 2 + 44px); bottom: calc(var(--w-act) / 2 + 44px); background: var(--w-gold); }
+.arcade .house-acts button[data-transform] { background: var(--w-gold); }
 .arcade .house-acts button[data-transform]:disabled { opacity: .6; }
 .arcade .house-acts button[aria-disabled] svg { opacity: 0.4; }
 .arcade .house-acts button:active { scale: 0.94; }
@@ -167,13 +158,8 @@
   .arcade .house-stack > .house-say { max-width: min(16em, 100%); }
   .arcade .house-say.house-lesson { top: calc(var(--hud-top) + 140px); max-width: min(20em, calc(100% - 48px)); font-size: 18px; }
   .arcade .house-lesson .house-start { margin-top: 8px; }
-  .house-acts { flex-direction: row; align-items: flex-end; bottom: calc(var(--safe-bottom) + 30px); }
   /* Under the lit scene, between the stick and the buttons: at the top the words would lie on who comes. */
   .arcade .house-dark[data-out] ~ .house-lesson { top: auto; bottom: calc(var(--safe-bottom) + 20px); }
-  .arcade .house-acts button[data-pull] { right: calc((var(--w-act) - 56px) / 2); bottom: calc(100% + 18px); }
-  .arcade .house-acts button[data-transform] { right: calc(var(--w-act) + 14px); bottom: calc(100% + 18px); }
-  /* Here Goku's button is above it, and the room is to the left. */
-  .house-tip { right: calc(100% + 16px); bottom: 50%; translate: 0 50%; }
 }
 .friend-sheet .house-light + .sheet-coins { margin-left: 14px; }
 /* Who suits the map, then everybody else. */

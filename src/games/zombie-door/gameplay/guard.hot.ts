@@ -16,7 +16,7 @@ const biteLands = 0.5
 const biteEvery = 1.5
 const elbow = 0.7
 const foeWide = 0.28
-const racketFar = 1.6
+export const racketFar = 1.6
 // It lies a moment to be seen, then comes to the player by itself, faster and faster.
 const dropLies = 0.5
 const dropGains = 30

@@ -17,7 +17,7 @@ function readMet(): MetId[] {
   } catch { return [] }
 }
 
-export function CemeteryOverlay({ controller, inside, active, paused, soft, friends, onFriend, text }: {
+export function CemeteryOverlay({ controller, inside, active, paused, soft, friends, onFriend, onPill, text }: {
   controller: { readonly current: GameController | null }
   inside: boolean
   // False while a trip or a sheet owns the action button.
@@ -26,9 +26,16 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, frie
   soft: boolean
   friends: FriendsSave
   onFriend: (change: (save: FriendsSave) => FriendsSave) => void
+  // Told when a ghost's button takes the place of the App's action button.
+  onPill?: (taken: boolean) => void
   text: Copy
 }) {
-  const [ghost, setGhost] = useState<{ id: string; x: number; z: number } | null>(null)
+  const [ghost, setGhost] = useState<{ id: MetId; x: number; z: number } | null>(null)
+  const taken = ghost !== null
+  useEffect(() => {
+    onPill?.(taken)
+    return () => onPill?.(false)
+  }, [taken, onPill])
   const known = useRef(friends)
   known.current = friends
   const [met, setMet] = useState(readMet)
@@ -49,9 +56,8 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, frie
       const stage = controller.current?.cemetery?.()
       stage?.setListener(listener)
       // Ghosts wait while their book is being read.
-      stage?.setOptions({ soft, paused: paused || bookOpen })
-      const near = inside && active && !paused && !bookOpen ? stage?.near?.() ?? null : null
-      setGhost(near && canBefriend(known.current, `ghost:${near.id}`) ? near : null)
+      stage?.setOptions({ soft, paused: paused || bookOpen, friendly: (id) => canBefriend(known.current, `ghost:${id}`) })
+      setGhost(inside && active && !paused && !bookOpen ? stage?.near?.() ?? null : null)
     }
     look()
     const id = window.setInterval(look, 250)

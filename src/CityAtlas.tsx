@@ -1,27 +1,27 @@
 // The city map in the Menu sheet: the real ground from above, a small 3D item where every
 // place stands, and one arrow that walks you there by the road it shows. Only the
 // place picked is named.
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent } from 'react'
 import { cityMapDistance } from './cityMap'
 import { groceryItems, itemName, phoMenu } from './cityGame'
 import { placeItem } from './cityPlaceArt'
-import { cityView, cityWindow, nearestPlace, onSheet, placePoint, places, sheetSize, streetWay, viewHeight, type PlaceId } from './cityPlaces'
-import { islandScenery, livingScenery, stillScenery } from './cityScenery'
+import { cityView, cityWindow, islandView, nearestPlace, onSheet, placePoint, places, sheetSize, streetWay, viewHeight, type PlaceId } from './cityPlaces'
+import { islandScenery, landAnimals, landShapes, livingScenery, stillScenery } from './cityScenery'
+import type { FriendId } from './friends'
+import { friendPictures } from './friendPictures'
 import type { Copy } from './i18n'
-import { metStorageKey, readMet } from './safariKinds'
-import { leaveLand, safariGateX } from './safariLand'
+import { leaveLand, onSafari, safariGateX, type HabitatId } from './safariLand'
+import { animalPictures } from './safariPictures'
 import { SheetZoom, useSheetView, wideFrom } from './sheetView'
 import { cityZones, type CityStop, type Point } from './walkmap'
 
 // What the stalls and shops sell, listed when their place is tapped.
 const at = (id: PlaceId) => places.find((place) => place.id === id)!
 
-const loadMet = () => { try { return readMet(localStorage.getItem(metStorageKey)) } catch { return [] } }
-
 /** Friends waiting at a place, shown over it: a face and how many of them are made. */
 export type Find = { place: PlaceId; face: string; got: number; of: number }
 
-export function CityAtlas({ player, onGo, onCourt, onShip, onFish, text, finds, start, quick }: {
+export function CityAtlas({ player, onGo, onCourt, onShip, onFish, text, finds, start, quick, lands, onLand }: {
   player: Point
   onGo: (place: CityStop | 'gate') => void
   onCourt: () => void
@@ -32,6 +32,10 @@ export function CityAtlas({ player, onGo, onCourt, onShip, onFish, text, finds, 
   start?: PlaceId
   /** A tap on a place goes there at once: no card, no go button, no list under the map. */
   quick?: boolean
+  /** Who is still to be befriended in each land of the safari. */
+  lands?: Partial<Record<HabitatId, FriendId>>
+  /** A tap on a land of the safari, and whoever is looked for there. */
+  onLand?: (land: HabitatId, friend?: FriendId) => void
 }) {
   const [here] = useState(() => nearestPlace(player))
   const [picked, setPicked] = useState<PlaceId>(start ?? here.id)
@@ -56,7 +60,7 @@ export function CityAtlas({ player, onGo, onCourt, onShip, onFish, text, finds, 
   }
   const go = () => run(picked)
   const me = onSheet(player)
-  const initialView = useMemo(() => (player.x < safariGateX ? cityWindow.whole : cityView), [])
+  const initialView = useMemo(() => (onSafari(player.x, player.z) ? islandView : cityView), [])
   const { view, box, sheet, steer, zoom, home } = useSheetView(cityWindow, initialView)
   // Items and the visitor keep their size on screen once more than the city shows.
   const grown = Math.max(1, view.w / cityView.w)
@@ -70,7 +74,7 @@ export function CityAtlas({ player, onGo, onCourt, onShip, onFish, text, finds, 
   const labelY = labelPlace.mark.y + 64 * grown > view.y + viewHeight(view)
     ? labelPlace.mark.y - 46 * grown
     : labelPlace.mark.y + 56 * grown
-  const island = useMemo(() => islandScenery(loadMet()), [])
+  const island = useMemo(islandScenery, [])
   const out = player.x < safariGateX
   const back = useMemo(() => (out ? leaveLand(player) : []), [out, player])
   const path = useMemo(() => [...(back.length ? [player, ...back].map(onSheet) : []), ...streetWay(onSheet(back.at(-1) ?? player), place)].map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), [player, back, place])
@@ -97,6 +101,27 @@ export function CityAtlas({ player, onGo, onCourt, onShip, onFish, text, finds, 
         <g aria-hidden="true" dangerouslySetInnerHTML={{ __html: livingScenery }} />
         <polyline className="city-atlas-route" data-edge points={path} aria-hidden="true" />
         <polyline className="city-atlas-route" points={path} aria-hidden="true" />
+        {landAnimals.map(({ land, animal, x, y }) => {
+          const friend = lands?.[land], go = onLand && (() => onLand(land, friend)), name = text.city.safari.lands[land]
+          return (
+            <g key={land} className="city-atlas-land" data-land={land} data-friend={friend} {...go && {
+              role: 'button', tabIndex: 0, 'aria-label': friend ? `${name}, ${text.friends.befriend}` : name, onClick: go,
+              onKeyDown: (event: KeyboardEvent) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return
+                event.preventDefault()
+                go()
+              },
+            }}>
+              <title>{name}</title>
+              <polygon points={landShapes[land]} />
+              <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+                {friend && <circle r="52" />}
+                <image href={friend ? friendPictures[friend] : animalPictures[animal]} x="-48" y="-48" width="96" height="96" />
+                {friend && <path transform="translate(14 -68) scale(2)" d="M12 20C6 15.5 3 12.5 3 9a4.5 4.5 0 0 1 9-1.5A4.5 4.5 0 0 1 21 9c0 3.5-3 6.5-9 11Z" />}
+              </g>
+            </g>
+          )
+        })}
         {places.filter(({ id }) => !crowded || id === place.id || id === 'court' || id === 'safari').map((item) => (
           <g key={item.id} className="city-atlas-place" data-place={item.id} role="button" tabIndex={0} aria-label={nameOf(item.id)}
             aria-pressed={item.id === place.id} transform={`translate(${item.mark.x} ${item.mark.y}) scale(${grown.toFixed(2)})`}

@@ -68,6 +68,7 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
   let gateArmed = true
   let prevZ: number | undefined
   let soft = false
+  let friendly = (_: GhostId) => false
   let deep = false
 
   const sound = (name: GhostSound) => emit({ type: 'sound', name })
@@ -75,7 +76,9 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
     if (!bag.length) {
       for (let i = 0; i < ghostIds.length; i++) bag.splice(Math.floor(random() * (bag.length + 1)), 0, i)
     }
-    return bag.pop()!
+    // Whoever the visitor can befriend now comes first, so that a first stroll already meets a friend to be.
+    const first = bag.findIndex((who) => friendly(ghostIds[who]))
+    return first < 0 ? bag.pop()! : bag.splice(first, 1)[0]
   }
   const summon = () => {
     state.who = draw()
@@ -128,6 +131,7 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
   return {
     state,
     setSoft(value: boolean) { soft = value },
+    setFriendly(ask: (id: GhostId) => boolean) { friendly = ask },
     // Something to poke: a ghost in sight that has not started its trick.
     offers(): boolean {
       return state.inside && state.who >= 0 && state.t < APPEAR + FOLLOW

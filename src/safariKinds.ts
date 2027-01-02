@@ -23,7 +23,7 @@ export type AnimalKind = {
   // Charges and bumps instead of clawing.
   rams?: boolean
   trick?: Trick
-  // One of the few of its kind, marked on the island's map.
+  // One of the few of its kind.
   rare?: boolean
   // Comes up only to a walker who stands still.
   curious?: boolean

@@ -16,7 +16,10 @@ import { CoinIcon } from './icons'
 import { MenuIcon, type MenuIconKind } from './menuIcons'
 import { ActionIcon } from './actionIcons'
 import { mapPicture, placeItem } from './cityPlaceArt'
-import { friends } from './friends'
+import { friends, type FriendId } from './friends'
+import { loadMet, SafariAlbum } from './SafariAlbum'
+import { albumIds } from './safariKinds'
+import type { HabitatId } from './safariLand'
 import { mapNow } from './otherSide'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
@@ -65,6 +68,9 @@ export type MenuSheetProps = {
     onHouseRoom?: () => void
     /** The book of friends, once the door has been held. */
     friends?: { have: number; onOpen: () => void }
+    /** The lands of the safari on the map: who is still to be befriended in each, and off to one. */
+    lands?: Partial<Record<HabitatId, FriendId>>
+    onLand?: (land: HabitatId, friend?: FriendId) => void
     /** On the other side of the gate the map is the one of the house. */
     over?: OverPane
   }
@@ -181,16 +187,18 @@ export function MenuSheet(p: MenuSheetProps) {
         )}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} player={p.city.player} onGo={p.city.onGo}
-            onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} over={p.city.over} />
+            onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} lands={p.city.lands} onLand={p.city.onLand} over={p.city.over} />
         )}
-        {p.tabs && p.tab === 'book' && p.city && <BookPane city={p.city} text={text} />}
+        {p.tabs && p.tab === 'book' && p.city && <BookPane group={group} onOpen={openGroup} city={p.city} text={text} />}
         {p.tabs && p.tab === 'me' && p.settings && <MePane group={group} onOpen={openGroup} s={p.settings} arcade={arcade?.view} text={text} />}
       </div>
     </Sheet>
   )
 }
 
-function CityMapPane({ text, player, onGo, onCourt, onShip, onFish, over }: {
+function CityMapPane({ text, player, onGo, onCourt, onShip, onFish, lands, onLand, over }: {
+  lands?: Partial<Record<HabitatId, FriendId>>
+  onLand?: (land: HabitatId, friend?: FriendId) => void
   text: Copy
   player: () => Point
   onGo: (place: CityStop | 'gate') => void
@@ -217,7 +225,7 @@ function CityMapPane({ text, player, onGo, onCourt, onShip, onFish, over }: {
   )
   return (
     <div className="city-map">
-      <CityAtlas quick player={playerPos} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
+      <CityAtlas quick player={playerPos} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} lands={lands} onLand={onLand} text={text} />
       {over && (
         <div className="city-map-pins">
           <button type="button" className="city-map-pin" data-pin="house" onClick={() => setInCity(false)}>
@@ -336,8 +344,10 @@ function GroupRow({ id, icon, hint, onOpen, text }: { id: Group; icon: MenuIconK
 }
 
 // The guardians, and the notice board.
-function BookPane({ city, text }: { city: NonNullable<MenuSheetProps['city']>; text: Copy }) {
+function BookPane({ group, onOpen, city, text }: { group?: Group; onOpen: (group: Group) => void; city: NonNullable<MenuSheetProps['city']>; text: Copy }) {
   const book = city.friends
+  const [met] = useState(loadMet)
+  if (group === 'album') return <SafariAlbum met={met} text={text} />
   return (
     <div className="menu-book">
       {book && (
@@ -347,6 +357,11 @@ function BookPane({ city, text }: { city: NonNullable<MenuSheetProps['city']>; t
           <span className="city-book-tally" aria-label={text.friends.count(book.have, friends.length)}>{book.have}/{friends.length}</span>
         </button>
       )}
+      <button type="button" className="city-book-entry" data-entry="album" onClick={() => onOpen('album')}>
+        <span className="city-book-icon" aria-hidden="true"><img src={placeItem('safari')} alt="" width="48" height="48" /></span>
+        <span className="city-book-label"><strong>{text.menu.groups.album}</strong></span>
+        <span className="city-book-tally" aria-label={text.city.safari.found(met.length, albumIds.length)}>{met.length}/{albumIds.length}</span>
+      </button>
       <button type="button" className="city-book-entry" data-entry="board" onClick={city.onBoard}>
         <span className="city-book-icon" aria-hidden="true"><img src={placeItem('square')} alt="" width="48" height="48" /></span>
         <span className="city-book-label"><strong>{text.city.map.pinBoard}</strong></span>

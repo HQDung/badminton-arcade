@@ -237,12 +237,12 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
     {view.phase === 'calm' && !onRoom && !view.demo && !view.carrying && <button type="button" className="house-ask house-level-key" data-open="levels" aria-haspopup="dialog" aria-label={copy.levels} onClick={() => onPanel('levels')}><Art kind="table" /></button>}
     <div className="house-acts" role="group" aria-label={copy.actions}>
       {view.carrying
-        ? <button type="button" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
-        : <button type="button" data-open="friends" data-focus={focus === 'friends' || undefined} aria-haspopup="dialog" aria-label={focus === 'friends' ? copy.place : copy.friends} onClick={() => onPanel('friends')}><Art kind="friends" />{desktop && (view.demo === 1 || view.demo === 4) && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}{focus === 'friends' && !view.demo && <span className="house-tip" aria-hidden="true">{copy.place}</span>}</button>}
+        ? <button type="button" data-arc="top" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
+        : <button type="button" data-arc="top" data-open="friends" data-focus={focus === 'friends' || undefined} aria-haspopup="dialog" aria-label={focus === 'friends' ? copy.place : copy.friends} onClick={() => onPanel('friends')}><Art kind="friends" />{desktop && (view.demo === 1 || view.demo === 4) && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}{focus === 'friends' && !view.demo && <span className="house-tip" aria-hidden="true">{copy.place}</span>}</button>}
       {/* Out of the column, in a place of its own: it comes and goes, and no other button may move for it. */}
-      {view.pullable && <button type="button" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
+      {view.pullable && <button type="button" data-arc="side" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
       {/* Only for whoever wears Goku, in a place nobody else takes; his beam is the big button. */}
-      {onTransform && !view.demo && <button type="button" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
+      {onTransform && !view.demo && <button type="button" data-arc="slant" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
           a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}
       <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || undefined}

@@ -11,7 +11,7 @@ import type { FolkArea } from './bitten'
 import { cityFolk, type CityFolk } from './cityFolk'
 import { doorShapes, heart } from './doorShapes'
 import { beastParts, biteMark, hips, personParts, zombieFolk, type Parts } from './folkShapes'
-import { inReach, stepBurst, stepFlight, stepRunner, stepWalker, type Body, type Flight, type Runner, type Walker } from './folkStage.hot'
+import { inReach, stepBurst, stepFlight, stepHop, stepRunner, stepWalker, struck, type Body, type Flight, type Runner, type Walker } from './folkStage.hot'
 import type { makeGeometry } from './geometry'
 import { bar, move, pebble } from './itemShapes'
 import type { Piece } from './peopleShapes'
@@ -23,7 +23,7 @@ const runnerCount = 18, doorShot = 4.4, lookShot = 2.2
 /** Open ground in each part, where the camera stands back to. */
 const open: Record<FolkArea, readonly (readonly [number, number])[]> = { street: [[-46, 29.4]], square: [[-80, 29.4], [-60.5, 29.4]], park: [[-155, 9]], lane: [[-119.5, 35]], plaza: [[-3, 31], [12, 34]] }
 
-export type FolkEvents = { cured(id: string): void; near(on: boolean): void; sound(kind: 'bite' | 'throw' | 'cure'): void }
+export type FolkEvents = { cured(id: string): void; near(on: boolean): void; sound(kind: 'bite' | 'throw' | 'cure' | 'bonk'): void }
 export type FolkStage = {
   /** Exactly these are zombies. */
   show(ids: readonly string[]): void
@@ -36,6 +36,8 @@ export type FolkStage = {
   throwFruit(id?: string): boolean
   /** The zombie nearest to a line of sight, for a tap. */
   at(eye: Vec, ray: Vec): string | null
+  /** A blow for fun: whoever it reaches hops up and turns once round, in a burst of sparks. Nobody is hurt. How many it reached. */
+  strike(x: number, z: number, yaw: number, far: number, wide?: number, high?: number): number
   setEnabled(on: boolean): void
   /** True while something moves that has to be drawn. */
   step(dt: number, x: number, z: number): boolean
@@ -127,7 +129,7 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       const well = live
       sicken = (ill) => well.root.setEnabled(!ill)
     }
-    return { id, area, beast, root, live, sick: null, ail, sicken, x, z, x1: one.x1 ?? x, z1: one.z1 ?? z, speed: one.speed ?? 0, yaw: one.yaw ?? 0, phase: x + z, bitten: false, pop: 0 }
+    return { id, area, beast, root, live, sick: null, ail, sicken, x, z, x1: one.x1 ?? x, z1: one.z1 ?? z, speed: one.speed ?? 0, yaw: one.yaw ?? 0, phase: x + z, bitten: false, pop: 0, hop: 0, high: 0, floor: 0 }
   }
   type View = { one: Folk; others: Folk[] }
   const folk = cityFolk.map(make).filter((one) => one !== null)
@@ -163,6 +165,9 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
   const signs = folk.map(() => null as Mesh | null)
   const sign = () => forTheWorld(() => [...move([...doorShapes.duaHau.fruit, ...doorShapes.duaHau.eyes], 0, 0.42, 0, 0, 0.36), bar('#ff6b4a', [[0, 0.16, 0, 0.035], [0, 0.06, 0, 0.09, 0.05], [0, -0.06, 0, 0.012]], { sides: 12 })])
   const flight: Flight = { on: false, time: 0, x: 0, y: 0, z: 0, prey: null }
+  let sparks: Mesh[] | null = null, spark = 9, sparkX = 0, sparkY = 0, sparkZ = 0
+  const noHeart = node('no heart', all)
+  noHeart.setEnabled(false)
   let burst = 9, burstX = 0, burstY = 0, burstZ = 0, good = false
   const pop = (one: Walker, well: boolean) => {
     one.pop = 1
@@ -296,6 +301,24 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       }
       return best
     },
+    strike(x, z, yaw, far, wide = 0, high = 0.5) {
+      if (movie.on) return 0
+      let hit = 0
+      for (const one of folk) {
+        const { position } = one.root
+        if (one.hop > 0 || !struck(x, z, yaw, far, wide, position.x, position.z)) continue
+        if (!hit++) {
+          sparks ??= Array.from({ length: 8 }, (_, i) => piece('blow spark', [pebble(i % 2 ? '#ffd45c' : '#fff4dc', 0, 0, 0, 0.11, 0.11, 0.11)], all))
+          spark = 0
+          sparkX = position.x
+          sparkY = one.beast ? 0.5 : 1.2
+          sparkZ = position.z
+        }
+        Object.assign(one, { hop: 1, high: one.beast ? high * 0.8 : high, floor: position.y })
+      }
+      if (hit) on.sound('bonk')
+      return hit
+    },
     setEnabled(show) { all.setEnabled(show) },
     step(dt, x, z) {
       time += dt
@@ -315,7 +338,7 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
         // Those far off stand still until somebody can see them.
         if (!movie.on && Math.hypot(one.root.position.x - x, one.root.position.z - z) > 48) continue
         stepWalker(one, dt, time)
-        if (one.bitten || (one.live && one.speed) || one.pop) lively = true
+        if (stepHop(one, dt) || one.bitten || (one.live && one.speed) || one.pop) lively = true
       }
       if (toss && stepFlight(flight, toss.fruit, dt)) {
         const one = flight.prey as Folk
@@ -326,6 +349,10 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       }
       const busy = burst < 2
       if (busy && toss) stepBurst(toss.bits, toss.love, burst += dt, burstX, burstY, burstZ, good)
+      if (sparks && spark < 0.7) {
+        stepBurst(sparks, noHeart, spark += dt, sparkX, sparkY, sparkZ, false)
+        lively = true
+      }
       for (let i = 0; i < folk.length; i++) {
         const one = folk[i], { position } = one.root
         const shown = one.bitten && !movie.on && Math.hypot(position.x - x, position.z - z) < 22

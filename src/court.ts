@@ -94,6 +94,10 @@ export type GameController = {
   setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
+  /** Whom one is looking for in the safari: marked there, and walked right up to. */
+  seekFriend: (id: import('./friends').FriendId | null) => void
+  /** A swing of the racket on the street. */
+  strike: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
   walkToCity: (x: number, z: number, foe?: number) => boolean
   walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => void
@@ -690,6 +694,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.setBestStreak(Math.max(0, value))
     },
     sipJuice: lobby.sipJuice,
+    strike: lobby.strike,
+    seekFriend: lobby.seekFriend,
     tapLobby(x, y) {
       if (inLobby) lobby.tap(x, y)
     },

@@ -12,7 +12,8 @@ it('offers to make friends only with a ghost whose map is open', async () => {
   await loadCopy('vi')
   const host = document.body.appendChild(document.createElement('div')), root = createRoot(host)
   const ask = async (id: string, chapter: number) => {
-    const stage = { setListener: vi.fn(), setOptions: vi.fn(), offer: () => true, near: () => ({ id, x: 0, z: 0 }), act: vi.fn() }
+    let friendly = (_: string) => false
+    const stage = { setListener: vi.fn(), setOptions: (options: { friendly: typeof friendly }) => { friendly = options.friendly }, offer: () => true, near: () => friendly(id) ? { id, x: 0, z: 0 } : null, act: vi.fn() }
     const controller = { current: { cemetery: () => stage, nightAmbience: vi.fn() } as never }
     await act(async () => root.render(<CemeteryOverlay key={`${id} ${chapter}`} controller={controller} inside active paused={false} soft={false}
       friends={{ ...openHearts(emptyFriends()), chapter }} onFriend={vi.fn()} text={copyFor.vi} />))

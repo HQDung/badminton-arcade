@@ -545,7 +545,9 @@ function think(safari: Safari, a: Animal, dt: number) {
   // Food comes before everything, even a car.
   let meal = -1
   let far = 24
-  if (a.mode !== 'flee') {
+  // What is thrown to the one they came for is not snatched from it.
+  const guest = safari.sought, leaves = guest !== null && guest !== a && guest.tame <= 0 && safari.truce > 0
+  if (a.mode !== 'flee' && !leaves) {
     for (let i = 0; i < food.length; i++) {
       const f = food[i]
       if (!f.on || !f.down || (f.fish ? !(kind.fierce || kind.follows || a.id === 'honghac') : kind.fierce)) continue
@@ -598,6 +600,16 @@ function think(safari: Safari, a: Animal, dt: number) {
   } else if (a.mode === 'food') {
     a.mode = 'idle'
     a.timer = 1
+  } else if (a === safari.sought && d < 30) {
+    // Somebody is coming to befriend it: it stands and looks at them, comes up to them once it has eaten, and nothing hunts meanwhile.
+    const comes = a.tame > 0 && !car && d > 3
+    a.mode = 'idle'
+    a.timer = Math.max(a.timer, 1)
+    a.goalX = gx = comes ? visitor.x : a.x
+    a.goalZ = gz = comes ? visitor.z : a.z
+    if (comes) pace = kind.walk
+    a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), dt * 3)
+    if (!car) safari.truce = Math.max(safari.truce, 3)
   } else if (a.mode === 'flee') {
     pace = kind.run
     gx = a.x - dx / d * 9
@@ -766,6 +778,12 @@ function think(safari: Safari, a: Animal, dt: number) {
   a.y = standing(a)
 }
 
+function pullUp(drive: Safari['drive']) {
+  drive.goal = false
+  drive.auto = false
+  drive.there = true
+}
+
 function roll(safari: Safari, car: CarState, dt: number) {
   const { visitor, drive } = safari
   const rules = cars[car.id === 'parked' ? 'jeep' : car.id]
@@ -802,6 +820,17 @@ function roll(safari: Safari, car: CarState, dt: number) {
     if (drive.goal || (drive.auto && drive.idle >= 1)) {
       let tx = drive.goalX
       let tz = drive.goalZ
+      if (drive.goal && drive.at < drive.way.length - 1) {
+        // Round the bends of the way first.
+        const bend = drive.way[drive.at]
+        if (Math.hypot(bend.x - car.x, bend.z - car.z) < 4.5) {
+          drive.at++
+          drive.best = Infinity
+          drive.tries = 0
+        }
+        tx = drive.way[drive.at].x
+        tz = drive.way[drive.at].z
+      }
       if (!drive.goal && drive.home) {
         // On to the middle line first, clear of the gate's posts.
         tx = car.x + (car.x < safariGateX && Math.abs(car.z - safariMiddleZ) > 3 ? 2 : 7)
@@ -831,12 +860,28 @@ function roll(safari: Safari, car: CarState, dt: number) {
       turn = Math.max(-1.9, Math.min(1.9, Math.atan2(Math.sin(angle - car.yaw), Math.cos(angle - car.yaw)) * 4))
       want = top * (off > 0.8 ? 0.5 : 1)
       if (drive.goal) {
-        const left = Math.hypot(tx - car.x, tz - car.z)
-        want = Math.min(want, left * 1.4)
-        if (left < 1.6) {
-          drive.goal = false
-          drive.auto = false
+        const left = Math.hypot(drive.goalX - car.x, drive.goalZ - car.z)
+        want = Math.min(want, Math.max(2, left - drive.near + 1.6) * 1.4)
+        // Held up by something it cannot get round, it stops there too instead of driving off on its own.
+        const next = Math.hypot(tx - car.x, tz - car.z)
+        if (next < drive.best - 0.5) {
+          drive.best = next
+          drive.held = 0
+        } else drive.held += dt
+        if (drive.back > 0) {
+          // Out of a corner: back, and round to one side and then the other.
+          drive.back -= dt
+          drive.held = 0
+          want = -5
+          turn = drive.tries % 2 ? 1.1 : -1.1
+        } else if (drive.way.length > 0 && drive.held > 1.8 && drive.tries < 4) {
+          drive.tries++
+          drive.back = 0.9
+          drive.best = Infinity
+          // That bend cannot be reached: on to the one after it.
+          if (drive.tries % 2 === 0 && drive.at < drive.way.length - 1) drive.at++
         }
+        if (left < drive.near || (drive.way.length > 0 && drive.held > 2.6)) pullUp(drive)
       }
     } else if (push > 0.12) {
       want = drive.gas >= 0 ? Math.max(drive.gas, push * 0.55) * rules.rush * whole : Math.max(drive.gas * 4.5, -top)
@@ -848,10 +893,12 @@ function roll(safari: Safari, car: CarState, dt: number) {
     car.grip = 1
     car.spin += (turn - car.spin) * Math.min(1, dt * 9)
     car.yaw += car.spin * dt
-    car.speed += (want - car.speed) * Math.min(1, dt * 1.8)
+    // Where it was sent to it brakes, instead of rolling on.
+    car.speed += (want - car.speed) * Math.min(1, dt * (drive.there && want === 0 ? 7 : 1.8))
     if (!stepOnLand(car, Math.sin(car.yaw) * car.speed * dt, Math.cos(car.yaw) * car.speed * dt, true)) {
       car.speed *= 0.6
-      drive.goal = false
+      // On a way of its own it turns on, and stops only when it gets no further.
+      if (drive.goal && drive.way.length === 0) drive.goal = false
     }
     // Through the swamp and the creeks the wheels throw up water instead of dust.
     const wet = Math.max(waterY(car.x, car.z), creekY(car.x, car.z)) > car.y + 0.02

@@ -682,25 +682,25 @@ export function settleOnLand(point: LandPoint): LandPoint {
   return point
 }
 
-export function clearWalk(from: LandPoint, to: LandPoint): boolean {
+export function clearWalk(from: LandPoint, to: LandPoint, wheels = false): boolean {
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 1.2)
   let x = from.x
   let z = from.z
   for (let i = 1; i <= steps; i++) {
     const nx = mix(from.x, to.x, i / steps)
     const nz = mix(from.z, to.z, i / steps)
-    if (!canStep(x, z, nx, nz, false)) return false
+    if (!canStep(x, z, nx, nz, wheels)) return false
     x = nx
     z = nz
   }
   return true
 }
 
-function besideTrunk(point: LandPoint): LandPoint {
+function besideTrunk(point: LandPoint, room = 0.4): LandPoint {
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
     for (const { x, z, r } of safariLand().trunks.get(trunkKey(point.x + a * trunkCell, point.z + b * trunkCell)) ?? []) {
       const d = Math.hypot(point.x - x, point.z - z)
-      const wide = r + 0.4
+      const wide = r + room
       if (d >= wide) continue
       const to = d > 0.001 ? { x: x + (point.x - x) / d * wide, z: z + (point.z - z) / d * wide } : { x: x + wide, z }
       if (canStep(point.x, point.z, to.x, to.z, false)) return to
@@ -708,9 +708,10 @@ function besideTrunk(point: LandPoint): LandPoint {
   }
   return point
 }
-// The way over the island on foot, found on the height grid and then straightened.
-export function landRoute(from: LandPoint, to: LandPoint): LandPoint[] {
-  if (clearWalk(from, to)) return [{ x: to.x, z: to.z }]
+// The way over the island on foot, or for a car, found on the height grid and then straightened.
+export function landRoute(from: LandPoint, to: LandPoint, wheels = false): LandPoint[] {
+  const steep = (wheels ? carClimb : climb) - 0.1
+  if (clearWalk(from, to, wheels)) return [{ x: to.x, z: to.z }]
   const { cols, rows, x0, z0, cell, cellZ, heights } = safariLand()
   const width = cols + 1
   const node = ({ x, z }: LandPoint) => clamp(Math.round((z - z0) / cellZ), 0, rows) * width + clamp(Math.round((x - x0) / cell), 0, cols)
@@ -752,7 +753,7 @@ export function landRoute(from: LandPoint, to: LandPoint): LandPoint[] {
       if (heights[m] < wadeY || heights[n] < wadeY) continue
       const long = Math.hypot(dx * cell, dz * cellZ)
       // The walk itself goes from m to n.
-      if (heights[n] - heights[m] > long * (climb - 0.1)) continue
+      if (heights[n] - heights[m] > long * steep) continue
       const total = cost[n] + long + Math.abs(heights[n] - heights[m]) * 0.6
       if (total >= cost[m]) continue
       cost[m] = total
@@ -777,9 +778,9 @@ export function landRoute(from: LandPoint, to: LandPoint): LandPoint[] {
   let at = from
   for (let i = 0; i < steps.length;) {
     let far = i
-    for (let j = Math.min(steps.length - 1, i + 24); j > i; j--) if (clearWalk(at, steps[j])) { far = j; break }
+    for (let j = Math.min(steps.length - 1, i + 24); j > i; j--) if (clearWalk(at, steps[j], wheels)) { far = j; break }
     // The last step is the walker's own wish; the others keep clear of trunks.
-    way.push(far < steps.length - 1 ? besideTrunk(steps[far]) : steps[far])
+    way.push(far < steps.length - 1 ? besideTrunk(steps[far], wheels ? 1.4 : 0.4) : steps[far])
     at = way[way.length - 1]
     i = far + 1
   }
@@ -789,6 +790,12 @@ export function landRoute(from: LandPoint, to: LandPoint): LandPoint[] {
 export const enterLand = (to: LandPoint): LandPoint[] => {
   const way = landRoute(gateIn, to)
   return way.length ? [{ ...gateIn }, ...way] : []
+}
+/** The way for a car to a place on the island, over the bridge first when it still stands in the city. */
+export function driveRoute(from: LandPoint, to: LandPoint): LandPoint[] {
+  if (from.x <= safariGateX) return landRoute(from, to, true)
+  const clear = { x: Math.min(from.x - 7, safariLanding.x0), z: safariMiddleZ }, way = landRoute(gateIn, to, true)
+  return way.length ? [clear, { ...gateIn }, ...way] : []
 }
 export const leaveLand = (from: LandPoint): LandPoint[] => landRoute(from, gateIn)
 

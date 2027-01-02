@@ -5,6 +5,7 @@
 // A screen renders one locale only: the player picks it in the game menu and
 // the choice persists under localeStorageKey, like the other
 // badminton-arcade.* settings. English is the default (AGENTS.md).
+import type { HabitatId } from './safariLand'
 import type { AnimalId } from './safariKinds'
 import type { Mode } from './controls'
 import type { PhoChoice } from './cityGame'
@@ -422,7 +423,7 @@ const en = {
     enterCourt: 'Enter Court',
     enterShipCourt: 'Enter Court',
     tabs: { city: 'Map', play: 'Play', book: 'Book', me: 'Me' },
-    groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls' },
+    groups: { court: 'Badminton', mini: 'Small games', friends: 'With friends', character: 'Character', gestures: 'Gestures', audio: 'Sound', display: 'Display', controls: 'Controls', album: 'Animals met' },
     games: { court: 'Badminton', race: 'Racing', boxing: 'Jawbreaker Ring', 'rap-xiec': 'Circus', 'flappy-bird': 'Flappy Bird', gate: 'Zombies', safari: 'Safari', 'nghia-trang': 'Cemetery', casilo: 'Casilô', fish: 'Fishing', 'tuan-tour': 'Tuấn Tour', pho: 'Phở' },
     gamesTitle: 'Games', suggested: 'Suggested', playAgain: 'Play again', goToLocation: 'Go to location', modes: 'Modes', open: 'Open', play: 'Play', unavailable: 'Unavailable',
     onMap: 'On the map', more: 'More',
@@ -1266,13 +1267,12 @@ const en = {
     juice: 'Drink Orange Juice',
     fish: 'Fish',
     fishingSpot: 'Fishing Spot',
-    quickPlay: 'Quick Play',
+    swing: 'Swing',
     shipCourt: 'Ship deck',
     goingTo: (place: string) => `On the way to ${place}…`,
     cancelTravel: 'Stop walking there',
     courtPlace: 'the court',
     shipPlace: 'the ship deck',
-    sprint: 'Sprint',
     sprintAria: (on: boolean) => on ? 'Turn off sprint (2× speed)' : 'Turn on sprint (2× speed)',
   },
 
@@ -1783,9 +1783,10 @@ const en = {
       },
       actions: 'Safari', bag: 'Bag',
       swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',
-      getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
+      getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk', airHorn: 'Air horn',
       fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', shoes: 'Running shoes',
-      map: 'Island map', album: 'Animals met', unknown: 'Not met yet',
+      lands: { savan: 'Savanna', hoa: 'Flower fields', samac: 'Desert', dam: 'Swamp', rung: 'Jungle', dem: 'Night forest', tuyet: 'Snow mountain', bien: 'Beach', lua: 'Volcano' } as Record<HabitatId, string>,
+      album: 'Animals met', unknown: 'Not met yet',
       found: (met: number, all: number) => `${met} of ${all} kinds of animals met`,
       animal: {
         voi: 'Elephant', huou: 'Giraffe', vang: 'Zebra', dadieu: 'Ostrich', sutu: 'Lion', tegiac: 'Rhino', hama: 'Hippo', honghac: 'Flamingo', casau: 'Crocodile', khi: 'Monkey', ho: 'Tiger', heovoi: 'Tapir', gautruc: 'Panda', nai: 'Deer', canhcut: 'Penguin', gautrang: 'Polar bear', denui: 'Mountain goat', gaunau: 'Brown bear', lacda: 'Camel', cay: 'Meerkat', trau: 'Buffalo', cuu: 'Sheep',
@@ -1922,7 +1923,7 @@ const en = {
     trackTag: 'TRACK',
     northShort: 'N',
     interactKey: 'E',
-    radarAria: 'Open full Bình Minh City map',
+    radarAria: 'Open the map',
     radarExpandAria: 'Expand city radar',
     radarShrinkAria: 'Collapse city radar',
     trackRadarAria: 'Grand Prix track radar',

@@ -412,9 +412,20 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
   const seedPaint = paint('safari seeds', '#ffd45c')
   seedPaint.disableLighting = true
   seedPaint.emissiveColor = Color3.FromHexString('#ffd45c')
-  const seeds = solid('safari seeds', wild.toShape([pebble('#ffffff', 0, 0, 0, 0.55, 0.55, 0.55, undefined, 12)]), seedPaint, null)
+  const love = [1, -1].map((s) => items.bar('#ffffff', [[-s * 0.01, -0.36, 0, 0.02, 0.05], [s * 0.09, -0.17, 0, 0.15, 0.12], [s * 0.16, 0.03, 0, 0.2, 0.15], [s * 0.18, 0.15, 0, 0.16, 0.13], [s * 0.18, 0.25, 0, 0.05, 0.05]], { smooth: 4 }))
+  const seeds = solid('safari seeds', wild.toShape(items.move(love, 0, 0, 0, 0, 1.9)), seedPaint, null)
   seeds.alwaysSelectAsActiveMesh = true
   seeds.setEnabled(false)
+  // Whom the visitor is looking for: a heart over them, seen through everything, and a ring of lights as wide as one has to come near.
+  const signHeart = solid('safari sign heart', wild.toShape(items.move(love, 0, 0, 0, 0, 2.6)), seedPaint, null)
+  const signRing = solid('safari sign ring', wild.toShape([pebble('#ffffff', 0, 0, 0, 0.16, 0.1, 0.16, undefined, 10)]), seedPaint, null)
+  signHeart.renderingGroupId = 1
+  signHeart.alwaysSelectAsActiveMesh = signRing.alwaysSelectAsActiveMesh = true
+  signHeart.setEnabled(false)
+  signRing.setEnabled(false)
+  const lights = 22, ringAt = new Float32Array(lights * 16)
+  signRing.thinInstanceSetBuffer('matrix', ringAt, 16, false)
+  let ringX = Infinity, ringZ = 0
 
   // --- animals ---
   const furPaint = paint('safari animals', '#ffffff')
@@ -639,6 +650,25 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
       seeds.thinInstanceSetBuffer('matrix', at, 16, false)
       seeds.thinInstanceCount = marks.length
       seeds.setEnabled(marks.length > 0)
+    },
+    /** The heart over somebody at x, z, `reach` metres wide on the ground, or away with it. */
+    setSign(at: { x: number; z: number } | null, high: number, reach: number, eye: Vector3) {
+      signHeart.setEnabled(!!at)
+      signRing.setEnabled(!!at)
+      if (!at) return
+      const far = Math.hypot(at.x - eye.x, at.z - eye.z)
+      // As big from far off as from near by, within reason.
+      signHeart.scaling.setAll(Math.min(5, Math.max(1, far / 16)))
+      signHeart.position.set(at.x, groundY(at.x, at.z) + high + (still0 ? 0 : Math.sin(safari.time * 3) * 0.15) + signHeart.scaling.x * 0.6, at.z)
+      signHeart.rotation.y = Math.atan2(eye.x - at.x, eye.z - at.z)
+      if (Math.hypot(at.x - ringX, at.z - ringZ) < 0.2) return
+      ringX = at.x
+      ringZ = at.z
+      for (let i = 0; i < lights; i++) {
+        const a = i / lights * Math.PI * 2, x = at.x + Math.cos(a) * reach, z = at.z + Math.sin(a) * reach
+        ringAt.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, groundY(x, z) + 0.12, z, 1], i * 16)
+      }
+      signRing.thinInstanceBufferUpdated('matrix')
     },
     // 0 in the city, 1 on the island: how much of the light is the island's.
     get on() { return on },

@@ -30,8 +30,25 @@ export function mothers(land: Land): Mothers {
 
 /** How close one has to stand. */
 export const pickReach = 3.5, animalReach = 4.5
-export function nearMother(all: Mothers, x: number, z: number, wanted: (id: SafariPlantId) => boolean, reach = pickReach): SafariPlantId | null {
-  return safariPlantIds.find((id) => Math.hypot(all[id].x - x, all[id].z - z) <= reach && wanted(id)) ?? null
+
+/** The plant to befriend just here. Any one of its kind will do, as with the animals (owner, 2027-01-02: one tree among ninety alike was
+ *  never found); the one somebody is looking for comes before whatever else grows beside it. */
+export type Plant = { id: SafariPlantId; x: number; z: number }
+export function nearPlant(land: Land, x: number, z: number, wanted: (id: SafariPlantId) => boolean, sought?: string | null, reach = pickReach): Plant | null {
+  let best = null as Plant | null, near = reach
+  for (const id of safariPlantIds) {
+    if (!wanted(id)) continue
+    const { count, data } = land.plants.find((plant) => plant.kind === flora[id])!, first = friendOf(id) === sought
+    for (let i = 0; i < count * 6; i += 6) {
+      const far = Math.hypot(data[i] - x, data[i + 2] - z)
+      if (far > reach || (!first && far > near)) continue
+      if (first && best?.id === id && far > near) continue
+      near = far
+      best = { id, x: data[i], z: data[i + 2] }
+    }
+    if (first && best?.id === id) return best
+  }
+  return best
 }
 
 export type Beast = { id: AnimalId; x: number; z: number; tame: number }

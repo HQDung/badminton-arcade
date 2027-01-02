@@ -86,6 +86,25 @@ describe('the quiet spirits on stage', () => {
     engine.dispose()
   })
 
+  it('has the one who can be befriended come first, and offers them among all the others about', () => {
+    for (const wanted of ghostIds) {
+      const { engine, stage, run } = walk()
+      stage.setOptions({ soft: false, paused: false, friendly: (id) => id === wanted })
+      run(5, cemeteryUrn.x1 + 1, cemeteryUrn.z1 + 4)
+      expect(stage.spirits.filter((one) => one.on).length).toBeGreaterThan(1)
+      expect(ghostIds[stage.state.who]).toBe(wanted)
+      expect(stage.near()?.id).toBe(wanted)
+      engine.dispose()
+    }
+    const { engine, stage, run } = walk()
+    stage.setOptions({ soft: false, paused: false, friendly: (id) => id === 'nhang' })
+    run(5, cemeteryUrn.x1 + 1, cemeteryUrn.z1 + 4)
+    expect(stage.near()?.id).toBe('nhang')
+    stage.setOptions({ soft: false, paused: false, friendly: () => false })
+    expect(stage.near()).toBeNull()
+    engine.dispose()
+  })
+
   it('shows several at once, a prankster among them', () => {
     const { engine, scene, stage, run, ghost } = walk()
     run(5, cemeteryUrn.x1 + 1, cemeteryUrn.z1 + 4)
