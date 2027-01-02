@@ -17,17 +17,7 @@ const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as
 export const blows = {
   racket: <><ellipse cx="17" cy="16" rx="10" ry="12.5" transform="rotate(-38 17 16)" fill="#ffffff33" stroke="#fff" strokeWidth="3" /><path d="M11 10l13 13M9 16l11 11M16 7l10 10M24 9L10 23M27 14L15 26" stroke="#fff" strokeWidth="1.2" /><path d="M25 26l15 16" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /><path d="M34 8q8 6 7 17" fill="none" stroke="#ffe9a8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></>,
   beam: <><path d="M20 15h24v18H20z" fill="#5cc8ff" opacity=".55" /><path d="M20 19h24v10H20z" fill="#d8f4ff" /><circle cx="17" cy="24" r="12" fill="#5cc8ff" /><circle cx="17" cy="24" r="7" fill="#fff" /></>,
-  transform: <path d="M27 4L10 27h11l-2 17 19-25H26z" fill="#3b2a00" />,
-}
-
-const art: Record<ActionKind, ReactNode> = {
-  transform: blows.transform,
-  aim: <>
-    <circle cx="24" cy="24" r="13" {...ink} stroke="#fff" strokeWidth="3.200" />
-    <circle cx="24" cy="24" r="3.600" fill="#ffd45c" />
-    <path d="M24 5v8M24 35v8M5 24h8M35 24h8" {...ink} stroke="#fff" strokeWidth="3.200" />
-  </>,
-  fire: <>
+  shot: <>
     {/* Pistol barrel pointing right with one muzzle flash and one bullet. */}
     <path d="M4.500 10.500h16q3 0 3 3v4.500q0 3-3 3h-4.500l-3.500 12q-.500 2-2.500 2H6.500q-2 0-1.500-2l3.500-12H4.500q-3 0-3-3v-4.500q0-3 3-3Z" fill="#e2e8ef" />
     <path d="M6 15.500h12" {...ink} stroke="#b8c4d3" strokeWidth="1.800" />
@@ -38,12 +28,7 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M34 11.200h7.500q4.500 1.200 6 3.800-1.500 2.600-6 3.800H34Z" fill="#fff4dc" />
     <path d="M41.500 11.200q4.500 1.200 6 3.800-1.500 2.600-6 3.800Z" fill="#ff8a4c" />
   </>,
-  reload: <>
-    <path d="M12 24a12 12 0 0 1 19-9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
-    <path d="M36 24a12 12 0 0 1-19 9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
-    <path d="M30 8l4 6.600-8 1.400M18 40l-4-6.600 8-1.400" {...ink} stroke="#ffd45c" strokeWidth="3.400" />
-  </>,
-  special: <>
+  shots: <>
     {/* Three bullets, one for each shot of the burst. */}
     <g fill="#fff4dc">
       <path d="M8 7.500h18q7 1.300 16 3.500-9 2.200-16 3.500H8q-1.800 0-1.800-1.800v-3.400Q6.200 7.500 8 7.500Z" />
@@ -57,6 +42,23 @@ const art: Record<ActionKind, ReactNode> = {
     </g>
     <path d="M12 8v6.400M12 21v6.400M12 34v6.400" {...ink} stroke="#ffd45c" strokeWidth="2.200" />
   </>,
+  transform: <path d="M27 4L10 27h11l-2 17 19-25H26z" fill="#3b2a00" />,
+}
+
+const art: Record<ActionKind, ReactNode> = {
+  transform: blows.transform,
+  aim: <>
+    <circle cx="24" cy="24" r="13" {...ink} stroke="#fff" strokeWidth="3.200" />
+    <circle cx="24" cy="24" r="3.600" fill="#ffd45c" />
+    <path d="M24 5v8M24 35v8M5 24h8M35 24h8" {...ink} stroke="#fff" strokeWidth="3.200" />
+  </>,
+  fire: blows.shot,
+  reload: <>
+    <path d="M12 24a12 12 0 0 1 19-9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
+    <path d="M36 24a12 12 0 0 1-19 9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
+    <path d="M30 8l4 6.600-8 1.400M18 40l-4-6.600 8-1.400" {...ink} stroke="#ffd45c" strokeWidth="3.400" />
+  </>,
+  special: blows.shots,
   friends: <><path d="M24 11Q15 5 5 8v31q10-2 19 4 9-6 19-4V8q-10-3-19 3Z" fill="#fff4dc" /><path d="M24 11v31" {...ink} stroke="#d9b98a" strokeWidth="2.400" /><path d="M14 30q-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2q0 4-7 9Z" fill="#ff6b8a" /><path d="M29 18l9-1M29 25l9-1M29 32l6-1" {...ink} stroke="#8fc07a" strokeWidth="3" /></>,
   hand: <><path d="M14 27V13a3 3 0 0 1 6 0v9-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-7a3 3 0 0 1 6 0v14q0 15-13 15-9 0-13-8l-6-11q-1-4 3-4 2 0 5 5Z" fill="#ffd9b8" /><path d="M20 22v6M26 22v6M32 23v5" {...ink} stroke="#e0a884" strokeWidth="1.800" /></>,
   can: <><path d="M12 19q0-13 12-13t13 12" {...ink} stroke="#e0584d" strokeWidth="3.600" /><path d="M31 27L43 15" {...ink} stroke="#2f7a72" strokeWidth="5" /><path d="M10 19h22l3 23H7Z" fill="#3f9a90" /><path d="M10 25h23" {...ink} stroke="#7fd0c6" strokeWidth="2.600" /><path d="M39 11l8 7" {...ink} stroke="#ffd45c" strokeWidth="5" /></>,

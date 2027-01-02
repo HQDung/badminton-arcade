@@ -2,13 +2,13 @@
 import type { ReactNode } from 'react'
 import { blows } from '../../../actionIcons'
 import type { GuardAct } from '../app/houseGuard'
+import type { Blow, Side } from '../gameplay/heroes'
 
 const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 const ring = <ellipse cx="24" cy="38" rx="16" ry="5" fill="none" stroke="#ffe9a8" strokeWidth="3.5" />
-const art: Record<GuardAct | 'friends' | 'close' | 'pull' | 'beam' | 'transform', ReactNode> = {
+const art: Record<GuardAct | Blow | Side | 'friends' | 'close' | 'pull' | 'transform', ReactNode> = {
   swing: blows.racket,
-  transform: blows.transform,
-  beam: blows.beam,
+  ...blows,
   put: <><path d="M24 5v22M14 18l10 10 10-10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
   lift: <><path d="M24 30V8M14 17L24 7l10 10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
   table: <><path d="M5 42V32h12V24h12v-8h14v26Z" fill="#ffe9a8" stroke="#ffe9a8" strokeWidth="3" strokeLinejoin="round" /><path d="M17 42V32M29 42V24" stroke="#d8a452" strokeWidth="2" /><path d="M14 5l2.700 5.500 6 .900-4.300 4.200 1 6-5.400-2.800-5.400 2.800 1-6L5.300 11.400l6-.900Z" fill="#ff8a5c" /></>,

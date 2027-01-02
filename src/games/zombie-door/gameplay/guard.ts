@@ -3,7 +3,7 @@
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
 import { chapterOfFriend, friendOf, type FighterId } from '../../../friends.ts'
-import { plain, type Hero } from './heroes.ts'
+import { plain, type Blow, type Hero } from './heroes.ts'
 import { roam } from './roam.ts'
 import { holeRoutes, pack, pickHoles, warn } from './holes.ts'
 import { allWays, areaAt, areas, nestSpots, brothFlood, holdGround, useGround, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, settleOver, shutNow, shutWays, useMap, walkWays, ways, type Ground, type MapId } from '../../../otherSide.ts'
@@ -41,9 +41,35 @@ export const racketFar = 1.6, nestFar = racketFar * Math.SQRT2
 /** Whoever wears Goku throws a beam instead of swinging a racket: how many metres it goes and to each side of its middle, from when until when it
  *  strikes and how often, and seconds until the next one. */
 export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, rest: 1.95 }
+/** Whoever wears Harry shoots instead (owner, 2027-01-02), `far` metres, `from` and `rest` as with the beam. The big button has three golden bullets for
+ *  the three nearest, back after `again` seconds; the small one at the top of the arc shoots single ones at the nearest, at any time. `ahead` is how far
+ *  to the side a bullet may go, as a cosine. */
+export const gun = { far: 8, from: 0.18, rest: 0.64, again: 6, bullets: 3, ahead: 0.3 }
 /** Seconds between two blows of somebody, and until one lands. */
-export const nextBlow = (me: Me) => me.hero.beam ? beam.rest : swingRest
-export const landsAt = (me: Me) => me.hero.beam ? beam.from : swingHits
+export const nextBlow = (me: Me) => me.hero.beam ? beam.rest : me.hero.gun ? gun.rest : swingRest
+export const landsAt = (me: Me) => me.hero.beam ? beam.from : me.hero.gun ? gun.from : swingHits
+/** The three golden bullets are there. */
+export const charged = (me: Me) => !!me.hero.gun && me.charge >= gun.again
+export const blowOf = (me: Me): Blow => me.hero.beam ? 'beam' : me.hero.gun ? 'shots' : 'racket'
+/** Whether the big button has to wait. The racket is back before anybody sees it. */
+export const rests = (me: Me) => me.hero.gun ? !charged(me) : !!me.hero.beam && me.swing < beam.rest
+/** Whom the bullets fly to, the nearest first, as places in `foes`; returns how many. Nobody behind whoever shoots or behind a wall. */
+export function targets(g: Guard, me: Me, out: Int16Array): number {
+  const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw), most = me.triple ? gun.bullets : 1
+  let found = 0
+  for (; found < most; found++) {
+    let near = gun.far, who = -1
+    for (let i = 0; i < g.foes.length; i++) {
+      const foe = g.foes[i], x = foe.x - me.x, z = foe.z - me.z, d = Math.hypot(x, z)
+      if (!foe.on || foe.safe || foe.hp <= 0 || d >= near || x * ax + z * az < d * gun.ahead || found > 0 && out[0] === i || found > 1 && out[1] === i || walled(me.x, me.z, foe.x, foe.z, 0)) continue
+      near = d
+      who = i
+    }
+    if (who < 0) break
+    out[found] = who
+  }
+  return found
+}
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
 /** A friend fighting on the map it was met on: it suits the place. The lotus, which makes the light, is left out. */
@@ -263,6 +289,8 @@ export type Me = {
   down: number; swing: number
   // What their skin gives them, and whether they have transformed.
   hero: Hero; changed: boolean
+  // Seconds since the three bullets went off, and whether the shot on its way is that one.
+  charge: number; triple: boolean
   // Seconds safe after a bite, and of rest indoors; metres a second a bite shoves.
   safe: number; mend: number; pushX: number; pushZ: number
   // Bites a friend takes for them, and seconds they run twice as fast.
@@ -324,7 +352,7 @@ const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0,
 const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, by: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, hx: 0, hz: 0, tx: 0, tz: 0, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
 export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false, rise: 0, down: false, goal: -1, trail: null as readonly Point[] | null, camp: -1, campX: 0, campZ: 0, safe: false }
 const newTrap = (): Trap => ({ on: false, kind: 'pit', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
-const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: plain.power, down: 0, swing: 9, hero: plain, changed: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
+const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: plain.power, down: 0, swing: 9, hero: plain, changed: false, charge: 0, triple: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
 /** Where one begins: right inside the great gate. */
 export const gateStart: Point = { x: otherGate.x, z: firstAt[0][1] }
 /** One more who plays along, with friends of their own, beside whoever is there. */
@@ -486,7 +514,7 @@ export function pull(g: Guard, index: number): boolean {
 /** Towards the nearest zombie all round that the blow gets to, so that one only has to press (owner, 2027-01-02); the racket turns to a nest when
  *  there is none. It follows them until the blow lands. */
 export function aim(g: Guard, me: Me) {
-  let near = me.hero.beam ? beam.far : racketFar, found = false
+  let near = me.hero.beam ? beam.far : me.hero.gun ? gun.far : racketFar, found = false
   const look = (atX: number, atZ: number) => {
     const x = atX - me.x, z = atZ - me.z, d = Math.hypot(x, z)
     if (d >= near || walled(me.x, me.z, atX, atZ, 0)) return
@@ -496,13 +524,17 @@ export function aim(g: Guard, me: Me) {
   }
   for (const foe of g.foes) if (foe.on && !foe.safe && foe.hp > 0) look(foe.x, foe.z)
   if (found || me.hero.beam) return
-  near = nestFar
+  near = me.hero.gun ? gun.far : nestFar
   g.nests.forEach((left, i) => { if (left > 0) look(nestSpots[i].x + (g.turn % 2 ? 4 : -4), nestSpots[i].z) })
 }
 
-export function swing(g: Guard): boolean {
+/** The big button's blow, or with `single` one bullet of a pistol. */
+export function swing(g: Guard, single = false): boolean {
+  if (g.me.hero.gun ? !single && !charged(g.me) : single) return false
   if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < nextBlow(g.me)) return false
   g.me.swing = 0
+  g.me.triple = !!g.me.hero.gun && !single
+  if (g.me.triple) g.me.charge = 0
   aim(g, g.me)
   return true
 }

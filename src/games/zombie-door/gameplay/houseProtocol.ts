@@ -11,7 +11,7 @@ export const seatColors = ['#5cc8ff', '#ff8fd6', '#b79bff', '#f4f1ea', '#ffa95c'
 
 /** A friend somebody brings along. */
 export type Brought = { id: FighterId; hearts: 1 | 2 | 3 }
-export const houseDeeds = ['swing', 'pick', 'put', 'lift', 'pull', 'drop', 'pad', 'kindle', 'pour', 'fell', 'takeLamp', 'setLamp', 'change'] as const
+export const houseDeeds = ['swing', 'pick', 'put', 'lift', 'pull', 'drop', 'pad', 'kindle', 'pour', 'fell', 'takeLamp', 'setLamp', 'change', 'shoot'] as const
 export type HouseDeed = (typeof houseDeeds)[number]
 /** `open` is the highest level open to them. */
 type Guest = { token: string; name?: string; look?: string | null; mates: Brought[]; open: number }
