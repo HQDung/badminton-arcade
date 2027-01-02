@@ -5,9 +5,8 @@ import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { cityRoundabout } from './cityPlan'
 import { lanes, onSheet } from './cityPlaces'
 import { ARENA } from './games/wheelchair-race'
-import { animalIds, animalKinds, type AnimalId } from './safariKinds'
-import { habitats, safariBooth, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, type FloraId } from './safariLand'
-import { animalPictures } from './safariPictures'
+import { animalIds, animalKinds } from './safariKinds'
+import { habitatOutline, habitats, safariBooth, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, type FloraId, type HabitatId } from './safariLand'
 import { cityProps, type Point } from './walkmap'
 
 const n = (value: number) => value.toFixed(1)
@@ -85,7 +84,7 @@ export const livingScenery = waves
   + follow('cruise', 'M-60 690Q160 650 420 700T520 860', 46, -14, boat('#e0573f')) + follow('cruise', 'M110 -60Q60 60 60 130T-60 230', 40, -16, boat('#f0b840'))
 
 // --- The safari: its real trees and rocks where
-// they stand, the swamp, the crater, the huts, and who lives in each habitat. ---
+// they stand, the swamp, the crater and the huts. ---
 const crowns: Partial<Record<FloraId, readonly [color: string, size: number]>> = {
   acacia: ['#7f9139', 11], baobab: ['#8a9a4c', 14], rung: ['#2f6f33', 12], duoc: ['#4c6e34', 9], tre: ['#7fae4a', 8], thong: ['#3f6b58', 10], cau: ['#5f9a4a', 9],
   xrong: ['#4f8a4c', 6], da: ['#c8804a', 8], tangda: ['#867b6f', 9], bang: ['#dff3f8', 8], nam: ['#6fd6d0', 7], ghe: ['#8d8b86', 6], mo: ['#4f7f57', 10],
@@ -94,14 +93,14 @@ const crowns: Partial<Record<FloraId, readonly [color: string, size: number]>> =
 const perMetre = onSheet({ x: safariGateX - 1, z: 0 }).x - onSheet({ x: safariGateX, z: 0 }).x
 // The size of everything drawn on it, from the same scale.
 const big = perMetre / 2.6
-export const homeAnimals: readonly { id: AnimalId; x: number; y: number }[] = habitats.flatMap((home) => {
-  const locals = animalIds.filter((id) => animalKinds[id].home === home.id)
-  const shown = [...locals.filter((id) => !animalKinds[id].rare), ...locals.filter((id) => animalKinds[id].rare)].slice(0, 2)
-  const { x, y } = onSheet(home)
-  return shown.map((id, i) => ({ id, x: x + (i - (shown.length - 1) / 2) * 150 * big, y }))
+/** One animal for each land, so that one sees which is which: the commonest that lives there. */
+export const landAnimals = habitats.map(({ id, x, z }) => {
+  const locals = animalIds.filter((one) => animalKinds[one].home === id)
+  return { land: id, animal: locals.find((one) => !animalKinds[one].rare) ?? locals[0], ...onSheet({ x, z }) }
 })
+export const landShapes = Object.fromEntries(habitats.map(({ id }) => [id, drawn(habitatOutline(id))])) as Record<HabitatId, string>
 let island: string | undefined
-export function islandScenery(met: readonly AnimalId[]): string {
+export function islandScenery(): string {
   const { plants, huts } = safariLand()
   const pool = ({ x, z, rx, rz }: { x: number; z: number; rx: number; rz: number }, paint: string) => {
     const { x: cx, y: cy } = onSheet({ x, z })
@@ -120,7 +119,5 @@ export function islandScenery(met: readonly AnimalId[]): string {
     + huts.map(({ x, z }) => at(x, z, `<path transform="scale(${n(2.4 * big)})" d="M-13 2L0-12 13 2H9v10H-9V2z" fill="#7a4d2c" stroke="#fff1cf" stroke-width="2.5"/>`)).join('')
     + at(safariGateX - 14, safariMiddleZ, '<path d="M-5-30h10v60h-10z" fill="#8b5a33" stroke="#fff1cf" stroke-width="3"/>')
     + at(safariBooth.x, safariBooth.z, '<rect x="-8" y="-7" width="16" height="14" rx="3" fill="#d8492f" stroke="#fff" stroke-width="2"/>')
-  return island + homeAnimals.map(({ id, x, y }) => (
-    `<image class="city-atlas-animal" data-met="${met.includes(id) || !animalKinds[id].rare}" href="${animalPictures[id]}" x="${n(x - 80 * big)}" y="${n(y - 80 * big)}" width="${n(160 * big)}" height="${n(160 * big)}"/>`
-  )).join('')
+  return island
 }

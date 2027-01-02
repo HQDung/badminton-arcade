@@ -2798,7 +2798,12 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .city-atlas-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
 .arcade .city-atlas-zoom button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: #1d2b36d9; color: #fff; touch-action: manipulation; }
 .arcade .city-atlas-zoom button[aria-pressed="true"] { background: #8b3ff0; }
-.city-atlas-animal[data-met="false"] { filter: brightness(0) opacity(.45); }
+.city-atlas-land { outline: none; }
+.city-atlas-land[role="button"] { cursor: pointer; }
+.city-atlas-land polygon { fill: #fff; fill-opacity: 0; stroke: #fff6df; stroke-opacity: .55; stroke-width: 4; stroke-linejoin: round; transition: fill-opacity .15s; }
+.city-atlas-land[role="button"]:is(:hover, :active, :focus-visible) polygon { fill-opacity: .28; stroke-opacity: 1; }
+.city-atlas-land circle { fill: #fff6df; stroke: #ffc53d; stroke-width: 7; }
+.city-atlas-land path { fill: #ff6b4a; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
 .arcade .city-atlas-sheet > svg { grid-area: 1 / 1; display: block; width: 100%; height: auto; touch-action: none; }
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
@@ -3632,17 +3637,8 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 }
 
 /* Safari: the island's map, and the album of rare animals under it. */
-.safari-map svg[role="group"] { display: block; flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 220px; border-radius: 16px; background: #3d8fb4; }
 .safari-album img { filter: drop-shadow(0 2px 2px #0007); }
 .safari-album li[data-met="false"] img { filter: brightness(0) opacity(0.55); }
-.safari-map svg[data-go] { cursor: pointer; }
-.safari-map-friend circle { fill: #fff6df; stroke: #ffc53d; stroke-width: 4; }
-.safari-map-friend path { fill: #ff6b4a; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
-.safari-map-friend:focus-visible { outline: none; }
-.safari-map-friend:focus-visible circle { stroke: #ff6b4a; }
-.safari-map-me path { fill: #ef3f36; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
-.safari-map-me [data-halo] { fill: #ffffff66; animation: safari-chase 0.9s ease-in-out infinite alternate; }
-.arcade[data-reduced="true"] .safari-map-me [data-halo] { animation: none; }
 .safari-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .safari-album li { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 96px; padding: 6px 2px; border-radius: 12px; background: #ffffff14; font-size: 11px; line-height: 1.2; text-align: center; }
 .safari-album li[data-met="true"] { background: #ffffff2b; }

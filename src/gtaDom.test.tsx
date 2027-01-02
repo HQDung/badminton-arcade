@@ -3,6 +3,7 @@ import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CityAtlas } from './CityAtlas'
+import { habitats } from './safariLand'
 import { GtaFeed } from './GtaFeedHud'
 import { GtaCityRadar, GtaRaceRadar } from './GtaRadar'
 import { CityUi } from './cityUi'
@@ -775,9 +776,18 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     expect(onGo).toHaveBeenLastCalledWith('grocery')
     // The whole world: the places that would pile up go.
     await tap('.city-atlas-zoom button')
-    expect(container.querySelectorAll('.city-atlas-animal').length).toBeGreaterThan(14)
+    expect(container.querySelectorAll('.city-atlas-land')).toHaveLength(habitats.length)
     expect(container.querySelectorAll('.city-atlas-place').length).toBeLessThan(5)
     await tap('.city-atlas-zoom button')
     expect(container.querySelectorAll('.city-atlas-place').length).toBeGreaterThan(12)
+    // A tap on a land of the safari runs there, and to whoever is still to be befriended in it, whose face it shows.
+    const onLand = vi.fn()
+    await act(async () => root!.render(<CityAtlas quick player={{ x: -300, z: 20 }} lands={{ dam: 'plant:lau' }} onLand={onLand}
+      onGo={onGo} onCourt={vi.fn()} onShip={onShip} onFish={vi.fn()} text={text} />))
+    expect(container.querySelectorAll('.city-atlas-land[data-friend]')).toHaveLength(1)
+    await tap('[data-land="dam"]')
+    expect(onLand).toHaveBeenLastCalledWith('dam', 'plant:lau')
+    await tap('[data-land="lua"]')
+    expect(onLand).toHaveBeenLastCalledWith('lua', undefined)
   })
 })

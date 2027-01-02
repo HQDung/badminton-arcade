@@ -1445,7 +1445,6 @@
 .arcade .sheet .safari-count button { font: 700 26px/1 var(--w-font); }
 .arcade .sheet .safari-enter { position: static; }
 .arcade .sheet .safari-enter:disabled { background: #77506f; color: #fff; }
-.arcade .sheet.safari-map svg[role="group"] { border-radius: 32px; }
 .arcade .sheet .safari-album { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 8px; margin: 0; }
 .arcade .sheet .safari-album li,
 .arcade .sheet .safari-album li[data-met="true"],

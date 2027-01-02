@@ -1,7 +1,7 @@
 import { masteryProgress, masterySelectionKey, readMasteryStyle, type MasteryStyle } from './games/badminton/app/mastery'
 import { useShortRaceTrial } from './games/wheelchair-race/gameplay/shortRace'
 import { canPlayActivityNow, lastActivityKey, readLastActivity, type LastActivity } from './lastActivity'
-import { safariGateX } from './safariLand'
+import { safariGateX, safariOpen, type HabitatId } from './safariLand'
 import { createDriveSession } from './games/wheelchair-race/gameplay/driveSession'
 import { raceHapticCue, snapshotRaceHud } from './games/wheelchair-race/ui/raceHudSnapshot'
 import { phoDiscardCost, type PhoShift } from './phoShift'
@@ -65,7 +65,7 @@ import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { currentLevel, doorStorageKey, finishLevel, houseButton, levels as doorLevels, loadGuardHud, loadHouseRoom, loadRaidScreen, makeHouseStore, readDoor, renumber, roomLeftOpen, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HouseInvite, type HouseOpening, type HousePanel, type HouseRoomNow, type HouseWon } from './games/zombie-door'
 import { canBefriend, type FriendId, type ParkPlantId, broughtBy, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant , parkPlantIds, plantFriend, plantStep } from './friends'
-import { friendSpot } from './friendPlaces'
+import { friendSpot, landFriends, landSpot } from './friendPlaces'
 import ParkGuide from './ParkGuide'
 import { friendCopyEn } from './friendCopy.en'
 import { friendCopyVi } from './friendCopy.vi'
@@ -2793,7 +2793,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     else if (place === 'safari' && closingMenu) setSafariDeskRequest((n) => n + 1)
   }
 
-  function goToPlace(place: CityStop | 'gate', friend?: FriendId, openOnArrive = false, spot?: Point) {
+  function goToPlace(place: CityStop | 'gate', friend?: FriendId, openOnArrive = false, land?: HabitatId) {
     if (casiloCardLockedRef.current) return
     const game = controller.current
     if (!game) return
@@ -2820,7 +2820,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const sought = place === 'safari' && friend && canBefriend(friendsRef.current, friend) ? friend : null
     setSoughtFriend(sought)
     game.seekFriend?.(sought)
-    const target = spot ?? (friend ? friendSpot(friend) : place === 'gate' ? gateArrival : cityArrival(place))
+    // Without a ticket one goes on from the desk once it is paid (`onTicket`).
+    setHeadedLand(land && !safariOpen() ? land : null)
+    const target = friend ? friendSpot(friend) : land ? landSpot(land) : place === 'gate' ? gateArrival : cityArrival(place)
     const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
     const generation = ++travelGeneration.current
     setTrip(travel)
@@ -3269,6 +3271,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [safariPill, setSafariPill] = useState(false)
   const [ghostPill, setGhostPill] = useState(false)
   const [safariDeskRequest, setSafariDeskRequest] = useState(0)
+  const [headedLand, setHeadedLand] = useState<HabitatId | null>(null)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // Keep park presence mounted during matches after the first walk.
@@ -3663,7 +3666,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
           desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={(change) => { setSoughtFriend(null); controller.current?.seekFriend?.(null); updateFriends(change) }}
-          sought={soughtFriend} onGo={(spot, friend) => goToPlace('safari', friend, false, friend ? undefined : spot)} openDeskRequest={safariDeskRequest} words={safariWords} text={text} />}
+          sought={soughtFriend} onTicket={() => { if (soughtFriend || headedLand) goToPlace('safari', soughtFriend ?? undefined, false, headedLand ?? undefined) }} openDeskRequest={safariDeskRequest} words={safariWords} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -3947,6 +3950,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   closeMenuSheet()
                   goToFishingAndOpen()
                 },
+                lands: landFriends(friends),
+                onLand: (land, friend) => { closeMenuSheet(); goToPlace('safari', friend, false, land) },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 onCasilo: openCasilo,
                 onHouseRoom: online ? () => { closeMenuSheet(); openHouseRoom() } : undefined,

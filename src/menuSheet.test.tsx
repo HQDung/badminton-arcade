@@ -55,10 +55,12 @@ it('keeps only the map on the map tab', async () => {
   expect(host.querySelector('.casilo-map-entry, .city-book-entry')).toBeNull()
 })
 
-it('has the friends and the notice board in the book', async () => {
+it('has the friends, the notice board and the animals met in the book', async () => {
   await show('book')
   await click('[data-friends-entry]')
   await click('[data-entry="board"]')
+  await click('[data-entry="album"]')
+  expect(host.querySelector('.safari-album')).not.toBeNull()
   expect(city.friends!.onOpen).toHaveBeenCalledTimes(1)
   expect(city.onBoard).toHaveBeenCalledTimes(1)
 })

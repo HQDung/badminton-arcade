@@ -66,6 +66,8 @@ export const cityWindow = sheetWindow(sheetWorld, sheetSize.h / sheetSize.w)
 export const { fit: fitView, zoom: zoomView, height: viewHeight } = cityWindow
 // The city, with the near shore of the safari at its edge.
 export const cityView: SheetView = { x: -42, y: -84.6875, w: 1222 }
+/** The safari alone, for whoever is there. */
+export const islandView: SheetView = cityWindow.fit({ x: 880, y: -105, w: 980 })
 export const worldView = (): SheetView => cityWindow.whole
 const place = (id: PlaceId, x: number, z: number, mark: readonly [x: number, y: number], inside?: readonly CityStop[]): Place => (
   { id, at: { x, z }, ...onSheet({ x, z }), mark: { x: mark[0], y: mark[1] }, inside }
