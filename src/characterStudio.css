@@ -66,7 +66,9 @@
 .studio-preview-message { position: absolute; inset: 40% 0 auto; margin: 0; text-align: center; pointer-events: none; }
 .studio-tools { position: absolute; top: 50%; right: 12px; display: grid; gap: 8px; translate: 0 -50%; }
 .character-studio .studio-tools button:disabled { visibility: hidden; }
-.character-studio .studio-tools button { background: rgba(29, 43, 74, .42); }
+.character-studio .studio-gender { right: auto; left: 12px; }
+.character-studio .studio-tools button[aria-pressed="true"] { background: #fff; }
+.character-studio .studio-tools button:not([aria-pressed="true"]) { background: rgba(29, 43, 74, .42); }
 
 /* As high for every category, so that neither the figure nor a button moves when another is opened. */
 .studio-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
@@ -97,8 +99,6 @@
 .studio-thumbnail { display: block; width: 60px; height: 60px; border-radius: 14px; background-repeat: no-repeat; }
 .studio-words { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .character-studio .studio-words button { flex: 1 0 auto; min-width: 64px; padding: 0 10px; }
-.studio-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.character-studio .studio-pair button { padding: 0 4px; }
 .studio-skins { display: flex; gap: 4px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
 .character-studio .studio-skins button { flex: 1 0 auto; }
 /* A skin has nothing to put on: its skills to try, and at most one colour. */

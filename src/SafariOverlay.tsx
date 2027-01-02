@@ -484,7 +484,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
             </button>
           )}
           {car && button(car, 'side')}
-          <button type="button" data-bag data-arc="slant" aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
+          <button type="button" data-bag data-arc="top" aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
           {bagOpen && <div className="safari-bag">{bagSlots.fan.map((what, i) => button(what, 'fan', i))}{bagSlots.far.map((what, i) => acts.includes(what) ? button(what, 'far', i) : null)}</div>}
         </div>
       )}

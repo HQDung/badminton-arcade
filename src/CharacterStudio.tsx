@@ -75,6 +75,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   const canvas = useRef<HTMLCanvasElement>(null)
   const options = useRef<HTMLDivElement>(null)
   const view = useRef<View | null>(null)
+  const wardrobe = useRef<Partial<Record<Gender, Appearance>>>({})
   const fingers = useRef(new Map<number, { x: number; y: number }>())
 
   useEffect(() => {
@@ -269,6 +270,14 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   useEffect(() => { view.current?.near(near) }, [near, previewState])
   useEffect(() => { options.current?.scrollTo?.(0, 0) }, [category, partAt])
 
+  /** Man or woman, with the clothes that go with it: what was worn before comes back. */
+  function dress(gender: Gender) {
+    if (gender === draft.gender) return
+    wardrobe.current[draft.gender] = draft
+    const before = wardrobe.current[gender]
+    setDraft(!before ? changeGender(draft, gender) : before.original ? before : { ...before, skin: draft.skin, build: draft.build })
+  }
+
   function open(next: Category) {
     setCategory(next)
     setPartAt(0)
@@ -311,13 +320,23 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
       {previewState !== 'ready' && <p className="studio-preview-message" role="status">
         {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
       </p>}
+      {!presetSelected && <div className="studio-tools studio-gender" role="group" aria-label={text.studio.gender}>
+        {genders.map(label => {
+          const gender = label.toLowerCase() as Gender
+          return <button type="button" className="studio-round" key={gender} aria-label={text.studio.genderNames[gender]} title={text.studio.genderNames[gender]} aria-pressed={draft.gender === gender}
+            onClick={() => {
+              dress(gender)
+              if (gender === 'male' && category === 'Dresses') open('Top')
+            }}><StudioIcon kind={gender} /></button>
+        })}
+      </div>}
       <div className="studio-tools">
         <button type="button" className="studio-round" aria-label={turned ? text.studio.front : text.studio.back} title={turned ? text.studio.front : text.studio.back}
           onClick={() => setAngle(turned ? 0 : Math.PI)}><StudioIcon kind="turn" /></button>
         <button type="button" className="studio-round" disabled={presetSelected} aria-label={text.studio.randomize} title={text.studio.randomize}
           onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}><DiceIcon /></button>
         <button type="button" className="studio-round" disabled={presetSelected} aria-label={text.studio.reset} title={text.studio.reset}
-          onClick={() => setDraft(defaults)}><OrbitIcon kind="reset" /></button>
+          onClick={() => { wardrobe.current = {}; setDraft(defaults) }}><OrbitIcon kind="reset" /></button>
       </div>
     </section>
 
@@ -356,13 +375,7 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
         </div>}
         <div ref={options} className="studio-scroll">
           {category === 'Body' && <>
-            <div className="studio-pair">
-              {words(text.studio.gender, genders.map(label => {
-                const gender = label.toLowerCase() as Gender
-                return { key: gender, label: text.studio.genderNames[gender], on: draft.gender === gender, pick: () => setDraft(current => changeGender(current, gender)) }
-              }))}
-              {words(text.studio.build, builds.map(build => ({ key: build, label: text.studio.buildNames[build], on: draft.build === build, pick: () => setDraft(current => ({ ...current, build })) })))}
-            </div>
+            {words(text.studio.build, builds.map(build => ({ key: build, label: text.studio.buildNames[build], on: draft.build === build, pick: () => setDraft(current => ({ ...current, build })) })))}
           </>}
           {part?.style && pictures(part.style)}
           {part?.toggles && words(text.studio[part.name!], part.toggles.map(field => ({ key: field, label: text.studio[field], on: shown[field], pick: () => edit(field, !shown[field]) })))}
