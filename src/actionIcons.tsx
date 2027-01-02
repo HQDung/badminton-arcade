@@ -9,7 +9,7 @@ export type ActionKind =
   | 'racket' | 'beam' | 'tent' | 'flight' | 'glove'
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
   | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door' | 'throw' | 'friends' | 'hand' | 'can' | 'sun' | 'stake' | 'leaf' | 'dice'
-  | 'aim' | 'fire' | 'reload' | 'special'
+  | 'aim' | 'fire' | 'reload' | 'special' | 'transform'
 
 const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -17,9 +17,11 @@ const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as
 export const blows = {
   racket: <><ellipse cx="17" cy="16" rx="10" ry="12.5" transform="rotate(-38 17 16)" fill="#ffffff33" stroke="#fff" strokeWidth="3" /><path d="M11 10l13 13M9 16l11 11M16 7l10 10M24 9L10 23M27 14L15 26" stroke="#fff" strokeWidth="1.2" /><path d="M25 26l15 16" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /><path d="M34 8q8 6 7 17" fill="none" stroke="#ffe9a8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></>,
   beam: <><path d="M20 15h24v18H20z" fill="#5cc8ff" opacity=".55" /><path d="M20 19h24v10H20z" fill="#d8f4ff" /><circle cx="17" cy="24" r="12" fill="#5cc8ff" /><circle cx="17" cy="24" r="7" fill="#fff" /></>,
+  transform: <path d="M27 4L10 27h11l-2 17 19-25H26z" fill="#3b2a00" />,
 }
 
 const art: Record<ActionKind, ReactNode> = {
+  transform: blows.transform,
   aim: <>
     <circle cx="24" cy="24" r="13" {...ink} stroke="#fff" strokeWidth="3.200" />
     <circle cx="24" cy="24" r="3.600" fill="#ffd45c" />

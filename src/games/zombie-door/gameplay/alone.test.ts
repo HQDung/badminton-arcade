@@ -3,6 +3,7 @@
 // Levels 3 and later were taken again when they became harder for one alone (2026-12-30). All were taken again when friends
 // from later maps became quicker (2026-12-31), for they stand there as well; without that bonus they are what they were.
 // And once more when one came to take six bites, got up where one fell and the levels grew a little easier (2027-01-01).
+// Three of them (15.1, 15.2, 33.2) changed when the racket came to turn to whoever is nearest (2027-01-02): it reaches some it missed before.
 import { appendFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { canStand, createGuard, goodSpot, pick, putDown, ring, swing, type Guard, type Mate } from './guard'
@@ -62,8 +63,8 @@ const before: Record<string, string> = {
   '12.2': '1d23w4l wl8wz5 i34wcv 1aba6ka t5zlzs 9d2ab2 96nqpn 9v2ymw',
   '12.3': '1ulky1c 1pk8957 1yanfc1 1n70jy5 y6wdy4 rbaryw 4t1nsk 17n97ts',
   '15.0': 'txfqq9 1cmkrnk 112a0dh 1txiegd 1ja1ao2 q87m6k 1ofvivo dr47hh',
-  '15.1': 'mm0sgi l8cqjr csq8mo 1rton9x 16vdrg5 1fl695d 1bv0y7i 15i0n5q',
-  '15.2': '1pt79bo q23l0b ovj44n e37dei 6egsjn 1qfu07r 1fsycdb vetb9c',
+  '15.1': 'mm0sgi l8cqjr csq8mo 1rton9x 16vdrg5 mzxtet 1bv0y7i 15i0n5q',
+  '15.2': '1pt79bo q23l0b ovj44n e37dei 6egsjn 9p4p6l 1fsycdb vetb9c',
   '15.3': '1axjsrn ax07yd 19kq55v z33mpu 13zxqwr 1sd0253 yvj6j3 1lyxntu',
   '18.0': 'hcyqld ibhuru 1sajhab ptvgud 1fqiql3 i1b7on nbll9d 1u2crxt',
   '18.1': '129dzaz 1jrb9kt 1vjx3pe 1fk234y 13jvx3d 1jk8tur 1tboo67 sfn9go',
@@ -79,7 +80,7 @@ const before: Record<string, string> = {
   '30.3': 'k6iz6h ndqs21 pu9mps o7y7ln x34lpo 1paql2q diqakq 1kg6c2f',
   '33.0': '1u9bhta qnu5wa 146kg1u 15ajd89 9kqi2g 1dyt28r bdf6g6 1epz7tg',
   '33.1': 'wgg1yn zmrpra 1y4tgeo 1e2ux4y hnucgh uky8cf 91sz5b oaotmk',
-  '33.2': '1g8l5qt eywvd3 v4h8pf 1r25gm7 ull566 18lsop7 mlhd86 16wuo4p',
+  '33.2': '1g8l5qt eywvd3 v4h8pf 1r25gm7 ull566 11opbcx mlhd86 16wuo4p',
   '33.3': '1mv64qh 99613y 4qnhq 1q1xw3r 1s3hmcs labl3q lum1to z0k4di',
 }
 it.each([1, 3, 6, 9, 12, 15, 18, 27, 30, 33].flatMap((level) => [0, 1, 2, 3].map((part) => [level, part])))('level %i with a quarter of all friends (%i) goes as before', (level, part) => {

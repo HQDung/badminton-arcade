@@ -44,17 +44,15 @@
 }
 @media (max-width: 380px) { .arcade:has(.masthead) .goku-actions { top: calc(var(--safe-top) + 254px); } }
 @media (max-height: 500px) { .arcade:has(.masthead) .goku-actions { top: calc(var(--safe-top) + 160px); } }
-/* In the city: a row at the head of the column at the top. */
-.hud-words .goku-actions { flex-direction: row; }
 @media (max-width: 420px) {
   .arcade .goku-transform-btn,
   .arcade .goku-kamehameha-btn { padding: 0 10px; font-size: 12px; }
 }
-/* Harry's own buttons, on the arc round the big one (src/hud.css) while walking the city. */
-.arcade .harry-actions { z-index: 4; pointer-events: none; }
+/* What Harry and Goku have besides their blow, on the arc round the big one (src/hud.css) while walking the city. */
+.arcade :is(.harry-actions, .goku-acts) { z-index: 4; pointer-events: none; }
 /* On the safari those places are taken by the bag and the car; the big button still fires. */
 .arcade:has(.safari-acts) .harry-actions { display: none; }
-.arcade .harry-actions button {
+.arcade :is(.harry-actions, .goku-acts) button {
   display: grid;
   place-items: center;
   width: 56px;
@@ -69,10 +67,16 @@
   box-shadow: 0 3px 12px rgba(10, 12, 22, .42);
   cursor: pointer;
 }
-.arcade .harry-actions button .act-icon { width: 34px; height: 34px; }
+.arcade :is(.harry-actions, .goku-acts) button .act-icon { width: 34px; height: 34px; }
 .arcade .harry-actions button[aria-pressed="true"] { background: rgba(122, 33, 48, .86); }
-.arcade .harry-actions button:active { transform: scale(.94); }
-.arcade .harry-actions button:disabled { opacity: .55; cursor: default; }
-.arcade .harry-actions button:focus-visible { outline: 3px solid var(--w-sky, #9ee8ff); outline-offset: 2px; }
+.arcade :is(.harry-actions, .goku-acts) button:active { transform: scale(.94); }
+.arcade :is(.harry-actions, .goku-acts) button:disabled { opacity: .55; cursor: default; }
+.arcade :is(.harry-actions, .goku-acts) button:focus-visible { outline: 3px solid var(--w-sky, #9ee8ff); outline-offset: 2px; }
 .arcade .harry-actions button[data-arc="fan"] { width: 44px; height: 44px; }
 .arcade .harry-actions button[data-arc="fan"] .act-icon { width: 27px; height: 27px; }
+/* Goku changes with the golden bolt, as beyond the gate. On the safari the bag has that place: it opens with it, on the second layer beside the shoes. */
+.arcade .goku-acts button { background: var(--w-gold); }
+.arcade:has(.safari-acts) .goku-acts { display: none; }
+.arcade:has(.safari-bag) .goku-acts { display: block; }
+.arcade:has(.safari-bag) .goku-acts button { --i: 1; --out: var(--arc-far); --at: calc(86deg + var(--i) * 48rad / var(--out)); --r: calc(var(--out) * 1px); width: 44px; height: 44px; }
+.arcade:has(.safari-bag) .goku-acts button .act-icon { width: 28px; height: 28px; }

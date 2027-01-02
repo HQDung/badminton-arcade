@@ -39,13 +39,24 @@ it('strikes everybody along ten metres, where the racket reaches only who is clo
   for (const i of [1, 2, 3, 4]) expect(lost(racket, i)).toBe(0)
 })
 
-it('turns to the nearest one ahead, never to one behind', () => {
-  const g = meet(true, [[6, 4], [-2, 0]])
+it('turns to the nearest one all round, with the beam and with the racket', () => {
+  const g = meet(true, [[6, 4], [-7.5, 0]])
   swing(g)
   expect(g.me.yaw).toBeCloseTo(Math.atan2(-4, 6))
   run(g, 1.9)
   expect(lost(g, 0)).toBeGreaterThan(0)
   expect(lost(g, 1)).toBe(0)
+  for (const beams of [true, false]) {
+    const behind = meet(beams, [[6, 4], [-1.2, 0.3]])
+    swing(behind)
+    run(behind, 1.9)
+    expect(lost(behind, 1), `${beams}`).toBeGreaterThan(0)
+    expect(lost(behind, 0), `${beams}`).toBe(0)
+  }
+  // Nobody within reach of the racket: one goes on looking where one looked.
+  const far = meet(false, [[-3, 0]])
+  swing(far)
+  expect(far.me.yaw).toBe(0)
 })
 
 it('charges first, rests after, and ends with whoever is knocked over', () => {
