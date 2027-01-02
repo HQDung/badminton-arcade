@@ -82,6 +82,9 @@
 .studio-sample-card { display: grid; gap: 10px; }
 .studio-sample-card h3 { margin: 0; font-size: 1.2rem; }
 .studio-sample-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 6px; }
+.studio-harry-actions { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 6px; }
+.studio-harry-actions button { display: grid; place-items: center; padding: .25rem; }
+.studio-harry-actions .act-icon { width: 28px; height: 28px; }
 .studio-sample-back { justify-self: start; }
 
 .studio-preview {

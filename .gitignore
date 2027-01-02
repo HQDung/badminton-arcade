@@ -5,3 +5,16 @@ dist/
 /src/kiki.generated.ts
 /src/bruno.generated.ts
 /src/orson.generated.ts
+# Not needed to build or run the site; keeps the preview upload under its file cap.
+docs/
+.agents/
+scripts/fish-rig-rebuild/
+scripts/model-pictures/
+scripts/level-map/
+scripts/map-items/
+formal/
+migrations/
+src/assets/**/forma/*.forma
+!src/assets/goku/forma/goku.forma
+!src/assets/harry/forma/pistol.forma
+!src/assets/fishing/forma/lagoon.forma

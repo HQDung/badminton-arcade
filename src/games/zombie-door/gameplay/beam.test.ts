@@ -21,6 +21,7 @@ const run = (g: Guard, seconds: number) => { for (let t = 0; t < seconds; t += 0
 
 it('is thrown by whoever wears Goku, and by nobody else', () => {
   expect(heroOf(encodeAppearance({ ...readAppearance(null), character: 'goku' }))).toBe(heroes.goku)
+  expect(heroOf(encodeAppearance({ ...readAppearance(null), character: 'harry' }))).toBe(heroes.harry)
   for (const look of [null, undefined, '', encodeAppearance(readAppearance(null))]) expect(heroOf(look)).toBe(plain)
   expect(createGuard(levels[0], [], 1).me.hero).toBe(plain)
 })

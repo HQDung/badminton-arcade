@@ -1,4 +1,5 @@
 import { verifyGoku } from './verify-goku.mjs'
+import { verifyHarry } from './verify-harry.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -260,6 +261,7 @@ async function inspectSoftKitModels() {
 
 try {
   await verifyGoku(assets)
+  await verifyHarry(assets)
   await inspectConcertCrowd()
   await inspectSoftKitModels()
   for (const name of models) {

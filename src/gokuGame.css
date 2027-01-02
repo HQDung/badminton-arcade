@@ -50,3 +50,46 @@
   .arcade .goku-transform-btn,
   .arcade .goku-kamehameha-btn { padding: 0 10px; font-size: 12px; }
 }
+/* Harry's four drawn action buttons sit in the bottom-right thumb area, just under Sprint, while walking the city. */
+.arcade .harry-actions {
+  position: absolute;
+  right: calc(var(--w-edge, 14px) + 4px + var(--w-act, 84px) + 14px);
+  bottom: calc(var(--safe-bottom, 0px) + 40px);
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  gap: 6px;
+  pointer-events: none;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .arcade .harry-actions { bottom: calc(var(--safe-bottom, 0px) + 30px); }
+}
+/* Narrow phones have a smaller action pill, so the buttons sit a touch lower. */
+@media (max-width: 380px) {
+  .arcade .harry-actions { bottom: calc(var(--safe-bottom, 0px) + 36px); }
+}
+/* On desktop the errand pill moves to the top left, so the buttons sit right under Sprint. */
+@media (min-width: 741px) and (hover: hover) and (pointer: fine) {
+  .arcade .harry-actions { right: calc(var(--w-edge, 14px) + 4px); }
+}
+.arcade .harry-action-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(22, 28, 46, .62);
+  color: #fff;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 3px 12px rgba(10, 12, 22, .42);
+  cursor: pointer;
+}
+.arcade .harry-action-btn .act-icon { width: 27px; height: 27px; }
+.arcade .harry-action-btn[aria-pressed="true"] { background: rgba(122, 33, 48, .86); }
+.arcade .harry-action-btn:active { transform: scale(.94); }
+.arcade .harry-action-btn:disabled { opacity: .55; cursor: default; }
+.arcade .harry-action-btn:focus-visible { outline: 3px solid var(--w-sky, #9ee8ff); outline-offset: 2px; }

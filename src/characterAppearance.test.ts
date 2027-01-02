@@ -225,6 +225,28 @@ describe('Character Studio appearance', () => {
     expect(migrateLegacyGoku(encodeAppearance(goku), '1')).toEqual({ appearance: goku, save: false, clearLegacy: true })
   })
 
+  it('keeps the Harry sample and finish, preserving old saves and multiplayer looks', () => {
+    const bright = { ...defaults, character: 'harry' as const, harryFinish: 'bright' as const }
+    const muted = { ...defaults, character: 'harry' as const, harryFinish: 'muted' as const }
+    expect(normalizeAppearance({ ...defaults, character: 'harry' })).toEqual(bright)
+    expect(normalizeAppearance(muted)).toEqual(muted)
+    expect(normalizeAppearance({ ...muted, harryFinish: 'chrome' })).toEqual(bright)
+    expect(encodeAppearance(bright)).toBe(JSON.stringify(bright))
+    expect(readAppearance(encodeAppearance(bright))).toEqual(bright)
+    expect(readAppearance(encodeAppearance(muted))).toEqual(muted)
+    expect(normalizePresenceLook(encodeAppearance(muted))).toBe(encodeAppearance(muted))
+    expect(normalizeAppearance({ ...defaults, harryFinish: 'muted' })).toEqual(defaults)
+    expect(normalizeAppearance({ ...defaults, original: false, character: 'harry', harryFinish: 'muted', top: 'hoodie' }))
+      .toEqual({ ...defaults, original: false, top: 'hoodie', character: 'harry', harryFinish: 'muted' })
+    for (const draw of [0, .3, .7, .99]) expect(randomAppearance(() => draw).character).toBeUndefined()
+    const pose = { x: 0, z: 3, yaw: .4, moving: false, action: 'idle' }
+    const state = { type: 'club_state', ...pose, look: encodeAppearance(muted) }
+    expect(parseClubClientMessage(JSON.stringify(state))).toMatchObject({ look: encodeAppearance(muted) })
+    expect(parseClubServerMessage(JSON.stringify({
+      type: 'club_player_joined', player: { playerId: 'x', name: 'Player', ...pose, look: encodeAppearance(bright) },
+    }))).toMatchObject({ player: { look: encodeAppearance(bright) } })
+  })
+
   it('keeps older club packets valid and bounds the optional look across snapshots and updates', () => {
     const pose = { x: 0, z: 3, yaw: .4, moving: false, action: 'idle' }
     const look = encodeAppearance(randomAppearance(() => .84))
