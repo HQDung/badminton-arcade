@@ -1,6 +1,6 @@
 // The screen over the walk in the other world: how the fight stands, one button for whatever
 // can be done where one stands, the tray of friends, the levels and the stars of a held one.
-import { useEffect, useRef, useSyncExternalStore, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
 import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
@@ -242,13 +242,13 @@ function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPa
       {view.carrying
         ? <button type="button" data-arc="top" data-drop aria-label={copy.drop} onClick={onDrop}><Art kind="close" /></button>
         : <button type="button" data-arc="top" data-open="friends" data-focus={focus === 'friends' || undefined} aria-haspopup="dialog" aria-label={focus === 'friends' ? copy.place : copy.friends} onClick={() => onPanel('friends')}><Art kind="friends" />{desktop && (view.demo === 1 || view.demo === 4) && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}{focus === 'friends' && !view.demo && <span className="house-tip" aria-hidden="true">{copy.place}</span>}</button>}
-      {/* Out of the column, in a place of its own: it comes and goes, and no other button may move for it. */}
-      {view.pullable && <button type="button" data-arc="side" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
-      {/* Only for whoever wears Goku, in a place nobody else takes; his beam is the big button. */}
-      {onTransform && !view.demo && <button type="button" data-arc="slant" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
-      {/* What one stands beside never takes the place of the blow: pressed in a fight, that dug up a guardian (owner, 2027-01-02). On the slant, and for
-          whoever wears Goku, whose bolt stands there, right behind it. */}
-      {view.here && <button type="button" id="house-here" data-arc={view.beams ? 'fan' : 'slant'} style={view.beams ? { '--i': 3 } as CSSProperties : undefined} data-here={view.here} aria-label={copy.acts[view.here]} title={copy.acts[view.here]}
+      {/* Between what one does with a guardian at hand and where they come from: it comes and goes, and no other button may move for it. */}
+      {view.pullable && <button type="button" data-arc="slant" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
+      {/* Only for whoever wears Goku, farthest from the thumb, for it is pressed once in a level; his beam is the big button. */}
+      {onTransform && !view.demo && <button type="button" data-arc="over" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
+      {/* What one stands beside never takes the place of the blow: pressed in a fight, that dug up a guardian (owner, 2027-01-02). Left of it, for
+          whoever one wears. */}
+      {view.here && <button type="button" id="house-here" data-arc="side" data-here={view.here} aria-label={copy.acts[view.here]} title={copy.acts[view.here]}
         onPointerDown={(event) => { if (!event.button) onUse() }}
         onClick={(event) => { if (!event.detail) onUse() }}>
         <Art kind={view.here} />{desktop && <kbd aria-hidden="true">{text.gta.hereKey}</kbd>}

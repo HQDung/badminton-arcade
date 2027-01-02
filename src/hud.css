@@ -418,6 +418,7 @@
 .arcade :is(.safari-acts, .house-acts, .harry-actions, .goku-acts) { position: absolute; right: calc(var(--w-edge) + 4px); bottom: calc(var(--safe-bottom) + var(--act-up)); display: block; width: var(--w-act); height: var(--w-act); }
 .arcade :is(.safari-acts, .house-acts, .harry-actions, .goku-acts) button[data-arc] { position: absolute; right: 50%; bottom: 50%; translate: calc(50% + var(--r, var(--arc)) * cos(var(--at))) calc(50% - var(--r, var(--arc)) * sin(var(--at))); }
 .arcade [data-arc="top"] { --at: 90deg; }
+.arcade [data-arc="over"] { --at: 90deg; --r: calc(var(--arc) + 62px); }
 .arcade [data-arc="slant"] { --at: 135deg; }
 .arcade [data-arc="side"] { --at: 180deg; }
 .arcade [data-arc="fan"] { --out: var(--arc-out); }
