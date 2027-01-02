@@ -30,7 +30,7 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, frie
   onPill?: (taken: boolean) => void
   text: Copy
 }) {
-  const [ghost, setGhost] = useState<{ id: string; x: number; z: number } | null>(null)
+  const [ghost, setGhost] = useState<{ id: MetId; x: number; z: number } | null>(null)
   const taken = ghost !== null
   useEffect(() => {
     onPill?.(taken)
@@ -56,9 +56,8 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, frie
       const stage = controller.current?.cemetery?.()
       stage?.setListener(listener)
       // Ghosts wait while their book is being read.
-      stage?.setOptions({ soft, paused: paused || bookOpen })
-      const near = inside && active && !paused && !bookOpen ? stage?.near?.() ?? null : null
-      setGhost(near && canBefriend(known.current, `ghost:${near.id}`) ? near : null)
+      stage?.setOptions({ soft, paused: paused || bookOpen, friendly: (id) => canBefriend(known.current, `ghost:${id}`) })
+      setGhost(inside && active && !paused && !bookOpen ? stage?.near?.() ?? null : null)
     }
     look()
     const id = window.setInterval(look, 250)

@@ -18,7 +18,7 @@ import { adoptThings } from '../../../seeThrough'
 import { ghostCast, ghostIds, makeGhosts, blankPose, blankVisitor, paradeSeconds, type GhostEvent, type GhostId } from '../gameplay/cemeteryGhosts'
 import { ghostGroups, ghostModels, ghostSpread, type GhostGroup } from './cemeteryGhostParts'
 import { loadCemeteryModel } from './cemeteryModels'
-import { makeSpirits, type SpiritEvent } from '../gameplay/cemeterySpirits'
+import { makeSpirits, type SpiritEvent, type SpiritId } from '../gameplay/cemeterySpirits'
 import { makeSpiritStage } from './cemeterySpiritStage'
 import { cemeteryPieces, type Soup } from './cemeteryScenery'
 import { cutIntoCells } from '../../../meshCells'
@@ -38,6 +38,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
   const trail: Trail = { x: new Float32Array(96), z: new Float32Array(96), head: 0, count: 0 }
   const rigs: GhostRig[] = []
   let paused = false
+  let friendly = (_: GhostId | SpiritId) => false
   let heading = Math.PI
   let lastAt = 0
   let shown = -1
@@ -230,7 +231,11 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     face(yaw: number) { heading = yaw },
     spirits: spirits.visits,
     setListener(next: ((event: GhostEvent | SpiritEvent) => void) | undefined) { listener = next },
-    setOptions(options: { soft: boolean; paused: boolean }) { spirits.setSoft(options.soft); soft = options.soft; ghosts.setSoft(soft); paused = options.paused },
+    setOptions(options: { soft: boolean; paused: boolean; friendly?: (id: GhostId | SpiritId) => boolean }) {
+      spirits.setSoft(options.soft); soft = options.soft; ghosts.setSoft(soft); paused = options.paused
+      // Who can be befriended now.
+      if (options.friendly) ghosts.setFriendly(friendly = options.friendly)
+    },
     // A tap on the ghost or spirit in sight sets off its trick.
     tap(nx: number, ny: number): boolean {
       const hit = (at: { x: number; y: number; aspect: number } | undefined) =>
@@ -241,11 +246,11 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     },
     // Whether there is anyone to poke, and poking them.
     offer: (): boolean => spirits.offers() || ghosts.offers(),
-    /** The ghost that is with the visitor now, and where it stands. */
-    near(): { id: string; x: number; z: number } | null {
-      const visit = spirits.visits.find((one) => one.on)
+    /** The one with the visitor now who can be befriended, and where it stands: several may be about at once, and the others must not hide it. */
+    near(): { id: GhostId | SpiritId; x: number; z: number } | null {
+      const visit = spirits.visits.find((one) => one.on && friendly(spiritIds[one.who]))
       if (visit) return { id: spiritIds[visit.who], x: visit.x, z: visit.z }
-      const rig = state.inside && state.who >= 0 ? rigs[state.who] : null
+      const rig = state.inside && state.who >= 0 && friendly(ghostIds[state.who]) ? rigs[state.who] : null
       return rig ? { id: ghostIds[state.who], x: rig.root.position.x, z: rig.root.position.z } : null
     },
     act: () => { if (!spirits.poke()) ghosts.poke() },
