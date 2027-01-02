@@ -17,7 +17,7 @@ import { eggData, loftData, placed, ringData, turnedData, type Shape } from './r
 const pistolAssets = import.meta.glob<string>('./assets/harry/soft/pistol.glb', { eager: true, import: 'default', query: '?url&inline' })
 const pistolUrl = pistolAssets['./assets/harry/soft/pistol.glb'] ?? 'harry-pistol-missing.glb'
 
-import type { HarryFinish } from './characterAppearance'
+import { harryFinishColor, type HarryFinish } from './characterAppearance'
 export type { HarryFinish } from './characterAppearance'
 
 export type HarryJointName =
@@ -97,8 +97,8 @@ export const harryColors = {
 } as const
 
 const pistolFinishColors: Record<HarryFinish, { slide: string; frame: string; sights: string }> = {
-  bright: { slide: '#d5dbe1', frame: '#1b1d21', sights: '#131518' },
-  muted: { slide: '#8f969d', frame: '#3c4045', sights: '#272a2e' },
+  bright: { slide: harryFinishColor.bright, frame: '#1b1d21', sights: '#131518' },
+  muted: { slide: harryFinishColor.muted, frame: '#3c4045', sights: '#272a2e' },
 }
 
 const hairCut: Cut = { ...cuts.block, turns: 4 }

@@ -1,32 +1,50 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
-  allowsHairAccessory, availableStyles, builds, changed, changeGender, customLook, selectClothingStyle, wearCostume, colorPalettes, defaults, genders, randomAppearance, styleId,
+  allowsHairAccessory, availableStyles, builds, changed, changeGender, customLook, selectClothingStyle, wearCostume, colorPalettes, defaults, genders, harryFinishColor, harryFinishes, randomAppearance, styleId,
   type Appearance, type ColorField, type Gender, type HarryFinish, type StyleField, type ToggleField,
 } from './characterAppearance'
-import { ActionIcon } from './actionIcons'
+import { ActionIcon, type ActionKind } from './actionIcons'
 import type { HarryAction } from './harryActions'
 import { thumbnails, thumbnailSheet } from './characterThumbnails'
 import stylesUrl from './assets/studio/styles.webp'
 import type { mountCharacterPreview } from './characterPreview'
 import type { ActId } from './games/circus/save/circusSave'
 import type { Copy } from './i18n'
-import { CloseIcon } from './icons'
+import { CloseIcon, DiceIcon, OrbitIcon } from './icons'
+import { StudioIcon } from './studioIcons'
 import { DevicePanel } from './cloudSave/DevicePanel'
 import { playerNameKey, profileName } from './cloudSave/schema'
 import './characterStudio.css'
 
-const categories = [
-  'Face', 'Skin', 'Hair', 'Top',
-  'Bottom', 'Shoes', 'Dresses', 'Accessories', 'Circus',
-] as const
+// The dresses come last: only a woman has them, and no other picture may move when they come or go.
+const categories = ['Body', 'Face', 'Hair', 'Top', 'Bottom', 'Shoes', 'Accessories', 'Circus', 'Dresses'] as const
 
-type Category = typeof categories[number]
+export type Category = typeof categories[number]
+type Words = 'eyes' | 'mouth' | 'eyebrows' | 'details' | 'eyewear' | 'headwear' | 'hairAccessories' | 'carry'
+type Shade = 'skinTone' | 'eyeColor' | 'hairColor' | 'primaryColor' | 'accentColor' | 'color' | 'dressColor'
+/** One thing to choose at a time: its pictures, or a few switches, and the colours that go with it. */
+type Part = { name?: Words; style?: StyleField; toggles?: ToggleField[]; colors?: [ColorField, Shade][] }
+const parts: Record<Exclude<Category, 'Body' | 'Circus'>, Part[]> = {
+  Face: [
+    { name: 'eyes', style: 'eyes', colors: [['eyeColor', 'eyeColor']] }, { name: 'mouth', style: 'mouth' },
+    { name: 'eyebrows', style: 'eyebrows' }, { name: 'details', toggles: ['freckles', 'moustache', 'beard'] },
+  ],
+  Hair: [{ style: 'hair', colors: [['hairColor', 'hairColor']] }],
+  Top: [{ style: 'top', colors: [['topColor', 'primaryColor'], ['trimColor', 'accentColor']] }],
+  Bottom: [{ style: 'bottom', colors: [['bottomColor', 'color']] }],
+  Shoes: [{ style: 'shoes', colors: [['shoeColor', 'color']] }],
+  Accessories: [
+    { name: 'eyewear', style: 'eyewear' }, { name: 'headwear', style: 'headwear' },
+    { name: 'hairAccessories', style: 'hairAccessory' }, { name: 'carry', toggles: ['backpack'] },
+  ],
+  Dresses: [{ style: 'dress', colors: [['dressColor', 'dressColor'], ['dressTrimColor', 'accentColor']] }],
+}
+/** What the camera comes close to. */
+const closeTo = (category: Category, part?: Part): 'all' | 'head' | 'feet' =>
+  category === 'Face' || category === 'Hair' || category === 'Accessories' && part?.name !== 'carry' ? 'head' : category === 'Shoes' ? 'feet' : 'all'
+
 type View = ReturnType<typeof mountCharacterPreview>
 const previewZoom = { min: 3.15, max: 5.1, step: .32, initial: 4 }
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <fieldset className="studio-group"><legend>{label}</legend>{children}</fieldset>
-}
 
 export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark = false, onSave, onCancel, text }: {
   saved: Appearance
@@ -45,7 +63,8 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     try { return profileName(localStorage.getItem(playerNameKey) ?? '') ?? '' }
     catch { return '' }
   })
-  const [category, setCategory] = useState<Category>('Face')
+  const [category, setCategory] = useState<Category>('Body')
+  const [partAt, setPartAt] = useState(0)
   const [gokuForm, setGokuForm] = useState<'base' | 'gold'>('base')
   const [harryFinish, setHarryFinish] = useState<HarryFinish>(saved.harryFinish ?? 'bright')
   const [harryAiming, setHarryAiming] = useState(false)
@@ -54,13 +73,15 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   const [previewState, setPreviewState] = useState<'loading' | 'dressing' | 'ready' | 'unavailable'>('loading')
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const options = useRef<HTMLElement>(null)
+  const options = useRef<HTMLDivElement>(null)
   const view = useRef<View | null>(null)
-  const drag = useRef<{ id: number; x: number } | null>(null)
+  const fingers = useRef(new Map<number, { x: number; y: number }>())
 
   useEffect(() => {
     const panel = dialog.current!
     panel.showModal()
+    // Not the name: on a phone its keyboard would cover everything.
+    panel.focus()
     return () => panel.close()
   }, [])
 
@@ -163,57 +184,69 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
       : options
   }
 
-  function style(field: StyleField, label: string) {
-    return <Group label={label}>
-      <div className="studio-choices">
-        {optionsFor(field).map(name => {
-          const id = styleId(name)
-          return <button className="studio-style" type="button" key={id} aria-pressed={shown[field] === id}
-            onClick={() => {
-              if ((field === 'top' || field === 'bottom') && draft.dress !== 'none') {
-                setDraft(current => selectClothingStyle(current, field, id))
-              } else edit(field, id)
-            }}>
-            <span className="studio-thumbnail" aria-hidden="true"
-              style={{ backgroundImage: `url(${stylesUrl})`, backgroundPosition: thumbnails[field][id], backgroundSize: thumbnailSheet }} />
-            {name}
-          </button>
-        })}
-      </div>
-    </Group>
+  function pictures(field: StyleField) {
+    return <div className="studio-pictures">
+      {optionsFor(field).map(name => {
+        const id = styleId(name)
+        return <button className="studio-style" type="button" key={id} aria-label={name} title={name} aria-pressed={shown[field] === id}
+          onClick={() => {
+            if ((field === 'top' || field === 'bottom') && draft.dress !== 'none') {
+              setDraft(current => selectClothingStyle(current, field, id))
+            } else edit(field, id)
+          }}>
+          <span className="studio-thumbnail" aria-hidden="true"
+            style={{ backgroundImage: `url(${stylesUrl})`, backgroundPosition: thumbnails[field][id], backgroundSize: thumbnailSheet }} />
+        </button>
+      })}
+    </div>
   }
 
-  function swatches(field: ColorField, label: string) {
-    return <Group label={label}>
-      <div className="studio-swatches">
+  function swatches(field: ColorField, label: string, named = false) {
+    return <div className="studio-colors" key={field} role="group" aria-label={label}>
+      {named && <span aria-hidden="true">{label}</span>}
+      <div>
         {colorPalettes[field].map(([name, hex]) => <button type="button" key={hex} title={name} aria-label={name}
           aria-pressed={shown[field] === hex} onClick={() => edit(field, hex)}>
-          <span style={{ backgroundColor: hex }} />
+          <i style={{ backgroundColor: hex }} />
         </button>)}
       </div>
-    </Group>
+    </div>
   }
 
-  function toggle(field: ToggleField, label: string) {
-    return <button type="button" aria-pressed={shown[field]} onClick={() => edit(field, !shown[field])}>{label}</button>
+  /** A skill of a skin, to try on the figure: nothing is chosen by it. */
+  function attempt(kind: ActionKind, label: string, go: () => void, on?: boolean) {
+    return <button type="button" key={kind} disabled={previewState !== 'ready'} aria-pressed={on} onClick={go}>
+      <i aria-hidden="true"><ActionIcon kind={kind} /></i>{label}
+    </button>
+  }
+
+  /** A few words to choose from, side by side. */
+  function words(label: string, list: { key: string; label: string; on: boolean; pick: () => void }[]) {
+    return <div className="studio-words" role="group" aria-label={label}>
+      {list.map(({ key, label, on, pick }) => <button type="button" key={key} aria-pressed={on} onClick={pick}>{label}</button>)}
+    </div>
   }
 
   function startDrag(event: PointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0 || drag.current) return
+    if (event.button !== 0 || fingers.current.size > 1) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { id: event.pointerId, x: event.clientX }
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
 
+  /** One finger turns the figure, two bring it nearer. */
   function moveDrag(event: PointerEvent<HTMLCanvasElement>) {
-    const pointer = drag.current
-    if (!pointer || pointer.id !== event.pointerId) return
-    const dx = event.clientX - pointer.x
-    pointer.x = event.clientX
-    setAngle(value => (value - dx * .014) % (Math.PI * 2))
+    const finger = fingers.current.get(event.pointerId)
+    if (!finger) return
+    const other = [...fingers.current].find(([id]) => id !== event.pointerId)?.[1]
+    const dx = event.clientX - finger.x, was = other ? Math.hypot(finger.x - other.x, finger.y - other.y) : 0
+    finger.x = event.clientX
+    finger.y = event.clientY
+    if (other) changeZoom((was - Math.hypot(finger.x - other.x, finger.y - other.y)) * .012)
+    else setAngle(value => (value - dx * .014) % (Math.PI * 2))
   }
 
   function stopDrag(event: PointerEvent<HTMLCanvasElement>) {
-    if (drag.current?.id === event.pointerId) drag.current = null
+    fingers.current.delete(event.pointerId)
   }
 
   function changeZoom(step: number) {
@@ -225,149 +258,127 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
   const gokuSelected = draft.character === 'goku'
   const harrySelected = draft.character === 'harry'
   const presetSelected = gokuSelected || harrySelected
-  const selectedSample = gokuSelected ? text.studio.sampleGoku : harrySelected ? text.studio.sampleHarry : text.studio.categories[category]
+  const choices = category === 'Body' || category === 'Circus' ? [] : parts[category]
+    .map(part => ({ ...part, toggles: part.toggles?.filter(field => draft.gender === 'male' || field !== 'moustache' && field !== 'beard') }))
+    .filter(part => !part.style || optionsFor(part.style).length > 1)
+  const part = choices[Math.min(partAt, choices.length - 1)]
+  // The row of categories stays as it is for every skin; what a skin can change is lit, the rest is pale.
+  const current = !presetSelected ? category : harrySelected ? 'Accessories' : null
+  const near = gokuSelected ? 'tall' : harrySelected ? 'all' : closeTo(category, part), turned = Math.cos(angle) < 0
 
-  return <dialog ref={dialog} className="character-studio" aria-labelledby="studio-title"
+  useEffect(() => { view.current?.near(near) }, [near, previewState])
+  useEffect(() => { options.current?.scrollTo?.(0, 0) }, [category, partAt])
+
+  function open(next: Category) {
+    setCategory(next)
+    setPartAt(0)
+  }
+
+  return <dialog ref={dialog} className="character-studio" data-park={creatingForPark || undefined} tabIndex={-1} aria-labelledby="studio-title"
     onCancel={event => { event.preventDefault(); onCancel() }}>
-    <header className="studio-header">
-      <div>
-        <h2 id="studio-title">{creatingForPark ? text.studio.createTitle : text.studio.title}</h2>
-      </div>
-      <button type="button" aria-label={text.studio.close} onClick={onCancel}><CloseIcon /></button>
-    </header>
-
-    <div className="studio-profile">
-      <label>{text.arcadeCloud.name} <input value={name} onChange={event => setName(event.target.value)}
+    <h2 id="studio-title" className="visually-hidden">{creatingForPark ? text.studio.createTitle : text.studio.title}</h2>
+    <header className="studio-top">
+      <label className="studio-name"><StudioIcon kind="pencil" /><input value={name} onChange={event => setName(event.target.value)} aria-label={text.arcadeCloud.name} placeholder={text.arcadeCloud.name}
         aria-invalid={!canSave} aria-required={creatingForPark || undefined} autoComplete="nickname" /></label>
-      {!canSave && <span>{text.arcadeCloud.nameRule}</span>}
-      {creatingForPark
-        ? <p className="studio-park-disclosure">{text.parkOnline.disclosure}</p>
-        : <button type="button" aria-expanded={devicesOpen} onClick={() => setDevicesOpen(value => !value)}>{text.arcadeCloud.devices}</button>}
+      {!creatingForPark && <button type="button" className="studio-round" aria-expanded={devicesOpen} aria-label={text.arcadeCloud.devices} title={text.arcadeCloud.devices}
+        onClick={() => setDevicesOpen(value => !value)}><StudioIcon kind="devices" /></button>}
+      <button type="button" className="studio-round" aria-label={text.studio.close} onClick={onCancel}><CloseIcon /></button>
+      {!canSave && (creatingForPark || name.trim()) && <p role="status">{text.arcadeCloud.nameRule}</p>}
+      {creatingForPark && <p>{text.parkOnline.disclosure}</p>}
+    </header>
+    {/* First who one is; what stands under the figure belongs to that one only. */}
+    <div className="studio-skins" role="group" aria-label={text.studio.samples} hidden={devicesOpen}>
+      {([
+        ['club', text.studio.sampleClub, !presetSelected, selectClub],
+        ['goku', text.studio.sampleGoku, gokuSelected, selectGoku],
+        ['harry', text.studio.sampleHarry, harrySelected, selectHarry],
+      ] as const).map(([key, label, on, pick]) => <button type="button" key={key} aria-pressed={on} onClick={pick}>{label}</button>)}
     </div>
     {devicesOpen && <DevicePanel text={text.arcadeCloud} initialCode="" />}
     {/* Hidden, not removed: the preview stays on its canvas. */}
-    <div className="studio-body" hidden={devicesOpen}>
-      <nav className="studio-categories" aria-label={presetSelected ? text.studio.samples : text.studio.categoriesAria}>
-        <div className="studio-samples" role="group" aria-label={text.studio.samples}>
-          <button type="button" aria-pressed={!presetSelected} onClick={selectClub}>{text.studio.sampleClub}</button>
-          <button type="button" aria-pressed={gokuSelected} onClick={selectGoku}>{text.studio.sampleGoku}</button>
-          <button type="button" aria-pressed={harrySelected} onClick={selectHarry}>{text.studio.sampleHarry}</button>
-        </div>
-        {!presetSelected && categories.filter((name) => name !== 'Circus' || costumes.length > 0).map((name) => <button type="button" key={name} aria-pressed={category === name}
-          onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
-          {text.studio.categories[name]}
-        </button>)}
+    <section className="studio-preview" hidden={devicesOpen} aria-label={text.studio.previewAria}>
+      <canvas ref={canvas} aria-label={text.studio.previewInstructions} tabIndex={0}
+        onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag}
+        onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}
+        onWheel={event => changeZoom(Math.sign(event.deltaY) * previewZoom.step / 2)}
+        onKeyDown={event => {
+          const turn = event.key === 'ArrowLeft' ? -.24 : event.key === 'ArrowRight' ? .24 : 0
+          const nearer = event.key === '+' || event.key === '=' ? -1 : event.key === '-' ? 1 : 0
+          if (!turn && !nearer) return
+          event.preventDefault()
+          if (turn) setAngle(value => (value + turn) % (Math.PI * 2))
+          else changeZoom(nearer * previewZoom.step)
+        }} />
+      {previewState !== 'ready' && <p className="studio-preview-message" role="status">
+        {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
+      </p>}
+      <div className="studio-tools">
+        <button type="button" className="studio-round" aria-label={turned ? text.studio.front : text.studio.back} title={turned ? text.studio.front : text.studio.back}
+          onClick={() => setAngle(turned ? 0 : Math.PI)}><StudioIcon kind="turn" /></button>
+        <button type="button" className="studio-round" disabled={presetSelected} aria-label={text.studio.randomize} title={text.studio.randomize}
+          onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}><DiceIcon /></button>
+        <button type="button" className="studio-round" disabled={presetSelected} aria-label={text.studio.reset} title={text.studio.reset}
+          onClick={() => setDraft(defaults)}><OrbitIcon kind="reset" /></button>
+      </div>
+    </section>
+
+    <div className="studio-panel" hidden={devicesOpen}>
+      <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
+        {categories.filter(name => (name !== 'Circus' || costumes.length > 0) && (name !== 'Dresses' || draft.gender === 'female')).map(name =>
+          <button type="button" key={name} aria-pressed={current === name} disabled={presetSelected && name !== current}
+            onClick={event => { open(name); event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }}>
+            <StudioIcon kind={name} /><span>{text.studio.categories[name]}</span>
+          </button>)}
       </nav>
 
-      <section className="studio-preview" aria-label={text.studio.previewAria}>
-        <canvas ref={canvas} aria-label={text.studio.previewInstructions} tabIndex={0}
-          onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag}
-          onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}
-          onKeyDown={event => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-            event.preventDefault()
-            setAngle(value => (value + (event.key === 'ArrowLeft' ? -.24 : .24)) % (Math.PI * 2))
-          }} />
-        {previewState !== 'ready' && <p className="studio-preview-message" role="status">
-          {previewState === 'unavailable' ? text.studio.unavailable : text.studio.loading}
-        </p>}
-        <span className="studio-model-state">{presetSelected ? (gokuSelected ? text.studio.sampleGoku : text.studio.sampleHarry) : draft.original ? text.studio.original : text.studio.custom}</span>
-        <div className="studio-camera">
-          <button type="button" onClick={() => setAngle(0)}>{text.studio.front}</button>
-          <button type="button" onClick={() => setAngle(Math.PI)}>{text.studio.back}</button>
-          <button type="button" aria-label={text.studio.zoomOut} disabled={zoom >= previewZoom.max}
-            onClick={() => changeZoom(previewZoom.step)}>−</button>
-          <button type="button" aria-label={text.studio.zoomIn} disabled={zoom <= previewZoom.min}
-            onClick={() => changeZoom(-previewZoom.step)}>+</button>
+      {presetSelected && <section className="studio-options studio-own" aria-label={gokuSelected ? text.studio.sampleGoku : text.studio.sampleHarry}>
+        <div className="studio-tries" role="group" aria-label={text.harry.actionsAria}>
+          {gokuSelected && <>
+            {attempt('transform', text.goku.transform, () => chooseGokuForm(gokuForm === 'gold' ? 'base' : 'gold'), gokuForm === 'gold')}
+            {attempt('beam', text.goku.kamehameha, () => view.current?.kamehameha?.())}
+          </>}
+          {harrySelected && (['aim', 'fire', 'reload', 'special'] as const).map(action =>
+            attempt(action, text.harry.actions[action], () => chooseHarryAction(action), action === 'aim' ? harryAiming : undefined))}
         </div>
-      </section>
+        {harrySelected && <div className="studio-colors" role="group" aria-label={text.harry.finish}>
+          <span aria-hidden="true">{text.harry.finish}</span>
+          <div>
+            {harryFinishes.map(finish => <button type="button" key={finish} title={text.harry.finishes[finish]} aria-label={text.harry.finishes[finish]}
+              aria-pressed={harryFinish === finish} onClick={() => chooseHarryFinish(finish)}>
+              <i style={{ backgroundColor: harryFinishColor[finish] }} />
+            </button>)}
+          </div>
+        </div>}
+      </section>}
 
-      <section ref={options} className="studio-options" aria-label={text.studio.optionsAria(selectedSample)}>
-        {gokuSelected ? <div className="studio-sample-card">
-          <h3>{text.studio.sampleGoku}</h3>
-          <Group label={text.studio.gokuForm}><div className="studio-sample-actions">
-            <button type="button" aria-pressed={gokuForm === 'base'} onClick={() => chooseGokuForm('base')}>{text.goku.base}</button>
-            <button type="button" aria-pressed={gokuForm === 'gold'} onClick={() => chooseGokuForm('gold')}>{text.goku.gold}</button>
-          </div></Group>
-          <button type="button" className="studio-kamehameha" disabled={previewState !== 'ready'}
-            onClick={() => view.current?.kamehameha?.()}>{text.goku.kamehameha}</button>
-          <button type="button" className="studio-sample-back" onClick={selectClub}>{text.studio.sampleBack}</button>
-        </div> : harrySelected ? <div className="studio-sample-card">
-          <h3>{text.studio.sampleHarry}</h3>
-          <Group label={text.harry.finish}><div className="studio-sample-actions">
-            {(['bright', 'muted'] as const).map(finish => (
-              <button key={finish} type="button" aria-pressed={harryFinish === finish}
-                onClick={() => chooseHarryFinish(finish)}>{text.harry.finishes[finish]}</button>
-            ))}
-          </div></Group>
-          <Group label={text.harry.actionsAria}><div className="studio-harry-actions" role="group" aria-label={text.harry.actionsAria}>
-            {(['aim', 'fire', 'reload', 'special'] as const).map(action => (
-              <button key={action} type="button" aria-label={text.harry.actions[action]} title={text.harry.actions[action]}
-                aria-pressed={action === 'aim' ? harryAiming : undefined} disabled={previewState !== 'ready'}
-                onClick={() => chooseHarryAction(action)}>
-                <ActionIcon kind={action} />
-              </button>
-            ))}
-          </div></Group>
-          <button type="button" className="studio-sample-back" onClick={selectClub}>{text.studio.sampleBack}</button>
-        </div> : <>
-        <Group label={text.studio.gender}><div className="studio-choices">
-          {genders.map(label => {
-            const gender = label.toLowerCase() as Gender
-            return <button type="button" key={gender} aria-pressed={draft.gender === gender}
-              onClick={() => setDraft(current => changeGender(current, gender))}>{text.studio.genderNames[gender]}</button>
-          })}
-        </div></Group>
-        <Group label={text.studio.build}><div className="studio-choices">
-          {builds.map(build => <button type="button" key={build} aria-pressed={draft.build === build}
-            onClick={() => setDraft(current => ({ ...current, build }))}>{text.studio.buildNames[build]}</button>)}
-        </div></Group>
-        <h3>{text.studio.categories[category]}</h3>
-        {category === 'Face' && <>
-          {style('eyes', text.studio.eyes)}
-          {swatches('eyeColor', text.studio.eyeColor)}
-          {style('mouth', text.studio.mouth)}
-          {style('eyebrows', text.studio.eyebrows)}
-          <Group label={text.studio.details}><div className="studio-choices">
-            {toggle('freckles', text.studio.freckles)}{draft.gender === 'male' && <>{toggle('moustache', text.studio.moustache)}{toggle('beard', text.studio.beard)}</>}
-          </div></Group>
-        </>}
-        {category === 'Skin' && swatches('skin', text.studio.skinTone)}
-        {category === 'Hair' && <>{style('hair', text.studio.style)}{shown.hair !== 'bald' && swatches('hairColor', text.studio.hairColor)}</>}
-        {category === 'Top' && <>
-          {style('top', text.studio.style)}{swatches('topColor', text.studio.primaryColor)}
-          {shown.top !== 'plain-tee' && swatches('trimColor', text.studio.accentColor)}
-        </>}
-        {category === 'Bottom' && <>{style('bottom', text.studio.style)}{swatches('bottomColor', text.studio.color)}</>}
-        {category === 'Shoes' && <>{style('shoes', text.studio.style)}{swatches('shoeColor', text.studio.color)}</>}
-        {category === 'Dresses' && draft.gender === 'female' && <>
-          {style('dress', text.studio.style)}
-          {draft.dress !== 'none' && <>{swatches('dressColor', text.studio.dressColor)}{swatches('dressTrimColor', text.studio.accentColor)}</>}
-          <p className="studio-note">{text.studio.dressNote}</p>
-        </>}
-        {category === 'Accessories' && <>
-          {style('eyewear', text.studio.eyewear)}{style('headwear', text.studio.headwear)}{style('hairAccessory', text.studio.hairAccessories)}
-          <Group label={text.studio.carry}><div className="studio-choices">{toggle('backpack', text.studio.backpack)}</div></Group>
-        </>}
-        {category === 'Circus' && <Group label={text.studio.costume}><div className="studio-choices">
-          <button type="button" aria-pressed={!draft.costume} onClick={() => setDraft(current => current.costume ? wearCostume(current, null) : current)}>{text.studio.noCostume}</button>
-          {costumes.map(id => <button type="button" key={id} aria-pressed={draft.costume === id}
-            onClick={() => setDraft(current => wearCostume(current, id))}>{text.circus.acts[id]}</button>)}
-        </div></Group>}
-        </>}
-      </section>
+      {!presetSelected && <section className="studio-options" aria-label={text.studio.optionsAria(text.studio.categories[category])}>
+        {choices.length > 1 && <div className="studio-parts" role="group" aria-label={text.studio.categories[category]}>
+          {choices.map((one, i) => <button type="button" key={one.name} aria-pressed={one === part} onClick={() => setPartAt(i)}>{text.studio[one.name!]}</button>)}
+        </div>}
+        <div ref={options} className="studio-scroll">
+          {category === 'Body' && <>
+            <div className="studio-pair">
+              {words(text.studio.gender, genders.map(label => {
+                const gender = label.toLowerCase() as Gender
+                return { key: gender, label: text.studio.genderNames[gender], on: draft.gender === gender, pick: () => setDraft(current => changeGender(current, gender)) }
+              }))}
+              {words(text.studio.build, builds.map(build => ({ key: build, label: text.studio.buildNames[build], on: draft.build === build, pick: () => setDraft(current => ({ ...current, build })) })))}
+            </div>
+          </>}
+          {part?.style && pictures(part.style)}
+          {part?.toggles && words(text.studio[part.name!], part.toggles.map(field => ({ key: field, label: text.studio[field], on: shown[field], pick: () => edit(field, !shown[field]) })))}
+          {category === 'Circus' && words(text.studio.costume, [
+            { key: 'none', label: text.studio.noCostume, on: !draft.costume, pick: () => setDraft(current => current.costume ? wearCostume(current, null) : current) },
+            ...costumes.map(id => ({ key: id, label: text.circus.acts[id], on: draft.costume === id, pick: () => setDraft(current => wearCostume(current, id)) })),
+          ])}
+        </div>
+        {category === 'Body' && swatches('skin', text.studio.skinTone)}
+        {part?.colors?.filter(([field]) => !(field === 'hairColor' && shown.hair === 'bald') && !(field === 'trimColor' && shown.top === 'plain-tee') && !(category === 'Dresses' && draft.dress === 'none'))
+          .map(([field, shade], _, all) => swatches(field, text.studio[shade], all.length > 1))}
+      </section>}
+
+      <button type="button" className="studio-save" disabled={!canSave}
+        onClick={() => { if (canSave) onSave(draft, validName) }}>{text.studio.save}</button>
     </div>
-
-    <footer className="studio-footer">
-      <div>
-        <button type="button" disabled={presetSelected} onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}>{text.studio.randomize}</button>
-        <button type="button" disabled={presetSelected} onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
-      </div>
-      <div>
-        <button type="button" onClick={onCancel}>{text.studio.cancel}</button>
-        <button type="button" className="studio-save" disabled={!canSave}
-          onClick={() => { if (canSave) onSave(draft, validName) }}>{text.studio.save}</button>
-      </div>
-    </footer>
   </dialog>
 }

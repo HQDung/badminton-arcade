@@ -118,6 +118,8 @@ export type ToggleField = 'freckles' | 'moustache' | 'beard' | 'backpack'
 
 export type HarryFinish = 'bright' | 'muted'
 export const harryFinishes: readonly HarryFinish[] = ['bright', 'muted']
+/** The slide of the pistol, as it is painted. */
+export const harryFinishColor: Record<HarryFinish, string> = { bright: '#d5dbe1', muted: '#8f969d' }
 
 export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender; build: Build } &
   Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean> & {

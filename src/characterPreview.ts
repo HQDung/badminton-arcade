@@ -28,8 +28,9 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearanc
     const target = new Vector3(0, .88, 0)
     const camera = new FreeCamera('studio orbit', new Vector3(0, 1.46, -4), scene)
     let yaw = 0
-    let radius = 4
+    let wide = 4, close = 1
     function frame() {
+      const radius = wide * close
       camera.position.set(Math.sin(yaw) * radius, target.y + radius * .145, -Math.cos(yaw) * radius)
       camera.setTarget(target)
     }
@@ -97,7 +98,13 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement, look: Appearanc
         athlete.setHarryReduced(value)
       },
       angle(value: number) { yaw = value; frame() },
-      zoom(value: number) { radius = value; frame() },
+      zoom(value: number) { wide = value; frame() },
+      /** Comes close to what is being chosen. */
+      near(part: 'all' | 'tall' | 'head' | 'feet') {
+        target.y = part === 'head' ? 1.36 : part === 'feet' ? .24 : part === 'tall' ? .98 : .88
+        close = part === 'all' ? 1 : part === 'tall' ? 1.22 : part === 'feet' ? .42 : .55
+        frame()
+      },
       dispose() {
         resize.disconnect()
         engine.stopRenderLoop()

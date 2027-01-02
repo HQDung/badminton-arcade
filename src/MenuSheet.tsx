@@ -392,9 +392,6 @@ function MePane({ group, onOpen, s, arcade, text }: {
 }) {
   const [keysOpen, setKeysOpen] = useState(false)
   const rows: Partial<Record<Group, Row[]>> = {
-    character: [
-      { key: 'studio', icon: 'shirt', label: text.settings.characterStudio, onClick: s.onStudio },
-    ],
     gestures: [
       { key: 'rude', icon: 'hand', label: text.arcade.hideRudeLabel, onClick: () => s.onHidden(!s.hidden), pressed: s.hidden },
     ],
@@ -421,7 +418,8 @@ function MePane({ group, onOpen, s, arcade, text }: {
       {s.onlineNote && <p className="game-menu-note" role="status">{text.settings.onlineNote}</p>}
       {!group && (
         <div className="setting-list">
-          <GroupRow id="character" icon="shirt" hint={[text.settings.characterStudio]} onOpen={onOpen} text={text} />
+          {/* One press and one is in the studio (owner, 2027-01-02): a page with a single row on it is no step worth having. */}
+          <SettingRows rows={[{ key: 'studio', icon: 'shirt', label: text.menu.groups.character, onClick: s.onStudio }]} />
           <GroupRow id="gestures" icon="hand" hint={[text.arcade.hideRudeLabel]} onOpen={onOpen} text={text} />
           <GroupRow id="audio" icon="sound" hint={[text.settings.sound, text.settings.bgm, ...(s.onMusic ? [text.music.action] : [])]} onOpen={onOpen} text={text} />
           <GroupRow id="display" icon="full" hint={[text.settings.effects, text.settings.fullscreen, text.settings.fps]} onOpen={onOpen} text={text} />
