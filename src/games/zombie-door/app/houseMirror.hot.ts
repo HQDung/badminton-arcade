@@ -46,6 +46,7 @@ export function stepMirror(m: Mirror, g: Guard, self: number, dt: number) {
   for (let i = 0; i < g.people.length; i++) {
     const me = g.people[i]
     me.swing += dt
+    me.charge += dt
     // Up again only once the room says so.
     if (me.down > 0) me.down = Math.max(0.01, me.down - dt)
     me.fast = ahead(me.fast, dt)

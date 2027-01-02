@@ -1,7 +1,7 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
 import { areas, nestSpots, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
-import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, news, passes, reachNow, nestNow, payHeld, racketFar, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, upSafe, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
+import { beam, gun, targets, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, news, passes, reachNow, nestNow, payHeld, racketFar, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, upSafe, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
 import { culmSlows } from './culms.ts'
 import { overCulm, stepCulms } from './culms.hot.ts'
 import { climb } from './holes.ts'
@@ -362,6 +362,27 @@ function blast(g: Guard, me: Me) {
   }
 }
 
+const aimed = new Int16Array(gun.bullets)
+/** One bullet, or the three golden ones: with fewer zombies about than bullets, the nearest take the rest. A nest only when there is nobody else. */
+function shoot(g: Guard, me: Me) {
+  const bullets = me.triple ? gun.bullets : 1, blow = me.triple ? me.hero.gun! : me.hero.blow, found = targets(g, me, aimed)
+  for (let i = 0; found > 0 && i < bullets; i++) {
+    const foe = g.foes[aimed[i % found]]
+    if (foe.hp <= 0) continue
+    hurt(g, foe, blow)
+    shove(foe, me.x, me.z, me.triple ? 1.1 : 0.8)
+  }
+  if (found) return
+  const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw)
+  for (let i = 0; i < g.nests.length; i++) {
+    const x = nestSpots[i].x + (g.turn % 2 ? 4 : -4) - me.x, z = nestSpots[i].z - me.z, along = x * ax + z * az
+    if (g.nests[i] <= 0 || along <= 0 || along > gun.far || Math.abs(x * az - z * ax) > 1) continue
+    g.nests[i] = Math.max(0, g.nests[i] - blow * bullets)
+    g.news |= news.hit
+    return
+  }
+}
+
 /** The racket on a nest: enough blows and it is gone until the next rush is over. */
 function breakNests(g: Guard, me: Me) {
   for (let i = 0; i < g.nests.length; i++) {
@@ -460,6 +481,7 @@ function biteMe(g: Guard, me: Me, foe: Foe) {
 function stepMe(g: Guard, me: Me, dt: number) {
   const before = me.swing
   me.swing += dt
+  me.charge += dt
   me.safe = Math.max(0, me.safe - dt)
   me.pushX *= Math.exp(-dt * metre)
   me.pushZ *= Math.exp(-dt * metre)
@@ -478,6 +500,8 @@ function stepMe(g: Guard, me: Me, dt: number) {
     for (let at = beam.from; at < beam.until; at += beam.every) if (before < at && me.swing >= at) {
       blast(g, me)
     }
+  } else if (me.hero.gun) {
+    if (before < gun.from && me.swing >= gun.from) shoot(g, me)
   } else if (before < swingHits && me.swing >= swingHits) {
     swat(g, me)
     breakNests(g, me)

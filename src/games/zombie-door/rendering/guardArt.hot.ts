@@ -12,6 +12,7 @@ import { hitNow } from '../app/houseGuard.hot'
 import { dozes } from '../gameplay/guard.hot'
 import { armUp, film, leaderSize, sizeOf } from '../app/keyFilm.hot'
 import { drawFilm, drawPieces } from './keyArt.hot'
+import { drawBullets } from './shotArt.hot'
 
 export type Layer = { mesh: Mesh; at: Float32Array; n: number; most: number }
 import type { Role } from './fighterShapes'
@@ -41,6 +42,8 @@ export type GuardArt = {
   drop: Layer; free: Layer; taken: Layer; zone: Layer; broth: Layer; cover: Layer; flame: Layer; puff: Layer; knot: Layer; shade: Layer
   /** The key of the gate: a piece of it, all of it, the light as they meet, the lock and its shackle, and what glitters. */
   piece: Layer; great: Layer; flash: Layer; lock: Layer; shackle: Layer; gold: Bits
+  /** What a pistol shoots: one bullet; and the golden ones with their trail, the star at both ends and the wave on the ground. */
+  bullet: Layer; comet: Layer; trail: Layer; burst: Layer; wave: Layer
   leaves: Bits; juice: Bits; sparks: Bits; dreams: Bits
   // What was seen last frame, to notice who has gone, what has landed and how far each has walked.
   was: Uint8Array; seenX: Float32Array; seenZ: Float32Array; walked: Float32Array; flying: Uint8Array
@@ -537,7 +540,7 @@ function drawLife(art: GuardArt, g: Guard) {
     if (!me.here || me.gone || me.down > 0 || g.phase !== 'wave' && share >= 1) continue
     const dx = art.eyeX - me.x, dz = art.eyeZ - me.z, d = Math.sqrt(dx * dx + dz * dz) || 1, nx = dx / d, nz = dz / d
     // Above the hair of a hero, and above the name of somebody else.
-    const long = 0.5 + me.hero.power * 0.08, x = me.x, y = otherGround(me.x, me.z) + 2.2 + (me.hero.beam ? 0.25 : 0) + (me === g.me ? 0 : 0.3), yaw = Math.atan2(nx, nz)
+    const long = 0.5 + me.hero.power * 0.08, x = me.x, y = otherGround(me.x, me.z) + 2.2 + (me.hero.beam || me.hero.gun ? 0.25 : 0) + (me === g.me ? 0 : 0.3), yaw = Math.atan2(nx, nz)
     put(art['life plate'], x, y, me.z, yaw, 0, 0, 1)
     stretch(art['life plate'], long + 0.07)
     if (share <= 0) continue
@@ -581,7 +584,8 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Sh
       if (drop.on) put(art.drop, drop.x, otherGround(drop.x, drop.z) + 0.52 + (art.reduced ? 0 : Math.sin(art.time * 3 + i) * 0.08), drop.z, art.time * 2, 0, 0, 1)
     }
     // A few sparks where the racket goes through.
-    if (!g.me.hero.beam && art.swung < swingHits && g.me.swing >= swingHits && g.me.swing < 1) scatter(art.sparks, g.me.x - Math.sin(g.me.yaw) * 1.1, 1, g.me.z - Math.cos(g.me.yaw) * 1.1, 6, 1.6, 1.2, 0.35)
+    drawBullets(art, g, dt)
+    if (!g.me.hero.beam && !g.me.hero.gun && art.swung < swingHits && g.me.swing >= swingHits && g.me.swing < 1) scatter(art.sparks, g.me.x - Math.sin(g.me.yaw) * 1.1, 1, g.me.z - Math.cos(g.me.yaw) * 1.1, 6, 1.6, 1.2, 0.35)
     art.swung = g.me.swing
   }
   fly(art, art.leaves, dt)

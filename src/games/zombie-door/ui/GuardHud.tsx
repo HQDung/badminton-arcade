@@ -1,6 +1,6 @@
 // The screen over the walk in the other world: how the fight stands, one button for whatever
 // can be done where one stands, the tray of friends, the levels and the stars of a held one.
-import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
+import { useEffect, useRef, useSyncExternalStore, useState, type CSSProperties } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
 import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
@@ -11,7 +11,7 @@ import { CoinIcon } from '../../../icons'
 import { Sheet } from '../../../Sheet'
 import type { GuardView } from '../app/houseGuard'
 import type { HouseStore } from '../app/houseStore'
-import { aheadBy, atHome, dropOf, later, mapsAhead, reachOf, restOf } from '../gameplay/guard'
+import { aheadBy, atHome, dropOf, gun, later, mapsAhead, reachOf, restOf } from '../gameplay/guard'
 import { levels, prices } from '../gameplay/levels'
 import type { DoorSave } from '../save/doorSave'
 import { friendPictures } from '../../../friendPictures'
@@ -220,7 +220,7 @@ const ZombieMark = () => (
 )
 
 function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPanel, onRoom, onTransform, transforming }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onUse' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom' | 'onTransform' | 'transforming'>) {
-  const copy = text.house, stuck = view.act === 'put' && !view.room, beam = view.act === 'swing' && view.beams
+  const copy = text.house, stuck = view.act === 'put' && !view.room, kind = view.act === 'swing' ? view.blow : view.act, shoots = view.blow === 'shot' || view.blow === 'shots'
   // Space does what E does, and Q is the small button for what one stands beside; E itself is looked after by the app, like every action button.
   useEffect(() => {
     if (!desktop) return
@@ -255,10 +255,12 @@ function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPa
       </button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
           a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}
-      <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || beam && view.resting || undefined}
+      <button type="button" id="house-act" data-main data-act={view.act} data-blow={view.act === 'swing' ? view.blow : undefined} data-focus={focus === 'act' || undefined} aria-label={view.act === 'swing' ? copy.blows[view.blow] : copy.acts[view.act]} aria-disabled={stuck || view.act === 'swing' && view.resting || undefined}
         onPointerDown={(event) => { if (!event.button) onDo() }}
         onClick={(event) => { if (!event.detail) onDo() }}>
-        <Art kind={beam ? 'beam' : view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
+        {/* The three bullets charge along the edge; while they do the button shoots single ones. */}
+        {shoots && <svg className="house-charge" key={`${view.blow} ${view.charging}`} data-full={view.blow === 'shots' || undefined} viewBox="0 0 48 48" aria-hidden="true" style={{ '--again': `${gun.again}s` } as CSSProperties}><circle cx="24" cy="24" r="22.300" pathLength="1" /></svg>}
+        <Art kind={kind} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
       </button>
 {/* What one sees of it hangs over the head (guardArt.hot.ts). */}
       <span className="visually-hidden" role="img" aria-label={copy.power(view.power)} />

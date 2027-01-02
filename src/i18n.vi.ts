@@ -69,7 +69,7 @@ export const vi: Copy = {
     seed: (name: string, cost: number) => `Đặt ${name}, ${cost} ánh sáng`,
   },
   house: {
-    beam: 'Tung chưởng',
+    blows: { racket: 'Vung vợt', beam: 'Tung chưởng', shot: 'Bắn', shots: 'Bắn ba viên đạn vàng' },
     acts: { swing: 'Vung vợt', put: 'Đặt xuống', lift: 'Nhấc lên', table: 'Chọn level', book: 'Sổ hộ vệ', pour: 'Đổ nồi nước lèo', pad: 'Thả lá sen', kindle: 'Thắp đèn đá', fell: 'Đốn tre', takeLamp: 'Xách đèn', setLamp: 'Đặt đèn xuống' },
     actions: 'Việc làm được ở đây',
     pull: 'Nhổ đi và lấy lại giọt nắng',
@@ -132,7 +132,7 @@ export const vi: Copy = {
       signs: 'Dấu hiệu',
       rings: ['Vòng vàng: trụ giữ mảnh chìa khóa', 'Vòng đỏ: đang bị cắn, chạy tới cứu', 'Vòng to quanh hộ vệ: tầm đánh', 'Mất hết trụ là thua', 'Đầy thanh là hạ hết zombie', 'Giọt nắng: để đặt hộ vệ', 'Hố vòng xanh: zombie sắp chui ra', 'Phối nhiều loại hộ vệ sẽ mạnh hơn', 'Đất sáng xanh: nước sắp dâng tới', 'Bụi tre vòng vàng: đốn để đè zombie', 'Cây vòng xanh: zombie sắp tụt xuống', 'Hộ vệ chỉ đánh trong vùng sáng', 'Càng về sau càng khó, rủ bạn bè cùng chơi'],
       buttons: 'Nút bấm',
-      does: ['Vung vợt', 'Nhấc hộ vệ lên', 'Cất hộ vệ, lấy lại giọt nắng', 'Chọn level', 'Mặc đồ Goku: tung chưởng xa 10 mét', 'Goku biến hình: chưởng mạnh hơn', 'Chơi cùng bạn bè', 'Rời phòng'],
+      does: ['Vung vợt', 'Nhấc hộ vệ lên', 'Cất hộ vệ, lấy lại giọt nắng', 'Chọn level', 'Mặc đồ Goku: tung chưởng xa 10 mét', 'Goku biến hình: chưởng mạnh hơn', 'Mặc đồ Harry: bắn xa 8 mét', 'Mặc đồ Harry: ba viên đạn vàng, 6 giây có lại', 'Chơi cùng bạn bè', 'Rời phòng'],
     },
     friends: 'Hộ vệ',
     levels: 'Level',

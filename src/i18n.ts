@@ -116,7 +116,7 @@ const en = {
   },
   // Guarding the house in the other world. Read out; hardly any of it is on screen.
   house: {
-    beam: 'Kamehameha',
+    blows: { racket: 'Swing', beam: 'Kamehameha', shot: 'Shoot', shots: 'Shoot three golden bullets' },
     acts: { swing: 'Swing', put: 'Put down', lift: 'Pick up', table: 'Pick a level', book: 'Book of guardians', pour: 'Pour out the broth', pad: 'Float a lily pad', kindle: 'Light the lantern', fell: 'Bring the bamboo down', takeLamp: 'Take the lantern', setLamp: 'Put the lantern down' },
     actions: 'What you can do here',
     pull: 'Take it away and get its light back',
@@ -179,7 +179,7 @@ const en = {
       signs: 'Signs',
       rings: ['Yellow ring: a piece of the key to guard', 'Red ring: being bitten, run and help', 'Wide ring round a guardian: its reach', 'Lose every place and you lose', 'Bar full: all zombies have fallen', 'Sun drops: they pay for guardians', 'Hole with a green ring: zombies climb out', 'Mixing guardians makes them stronger', 'Ground lit pale blue: water is coming', 'Bamboo with a yellow ring: bring it down', 'Tree with a green ring: zombies climb down', 'Guardians only fight in the light', 'Later levels are harder: bring friends'],
       buttons: 'Buttons',
-      does: ['Swing', 'Pick a guardian up', 'Take a guardian away, get its drops back', 'Pick a level', 'As Goku: a beam 10 metres long', 'Goku transforms: a stronger beam', 'Play with friends', 'Leave the room'],
+      does: ['Swing', 'Pick a guardian up', 'Take a guardian away, get its drops back', 'Pick a level', 'As Goku: a beam 10 metres long', 'Goku transforms: a stronger beam', 'As Harry: shoot 8 metres far', 'As Harry: three golden bullets, back after 6 seconds', 'Play with friends', 'Leave the room'],
     },
     friends: 'Guardians',
     levels: 'Levels',

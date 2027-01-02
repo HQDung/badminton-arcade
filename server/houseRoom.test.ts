@@ -139,15 +139,16 @@ it('gives each only their own friends, from later maps as well', async () => {
   expect(b.state().people[1][10]).toBe('')
 })
 
-it('gives the beam to whoever came in as Goku, and a place to hold to each of four', async () => {
+it('gives the beam to whoever came in as Goku, the pistol to Harry, and a place to hold to each of four', async () => {
   const look = encodeAppearance({ ...readAppearance(null), character: 'goku' }), phones = [phone(1, 5), phone(2), phone(3), phone(4)]
   await phones[0].create()
   const { code } = phones[0].last('house_joined')!
-  for (const one of phones.slice(1)) await one.join(code, one === phones[2] ? { look } : {})
+  const harry = encodeAppearance({ ...readAppearance(null), character: 'harry' })
+  for (const one of phones.slice(1)) await one.join(code, one === phones[2] ? { look } : one === phones[1] ? { look: harry } : {})
   await phones[0].say({ type: 'house_level', level: 5 })
   for (const one of phones) await one.say({ type: 'house_ready', ready: true })
   const { guard } = inside(code)
-  expect(guard.people.map(({ hero }) => hero)).toEqual([plain, plain, heroes.goku, plain])
+  expect(guard.people.map(({ hero }) => hero)).toEqual([plain, heroes.harry, heroes.goku, plain])
   expect(heroOf(phones[0].last('house_laid')!.people[2].look)).toBe(heroes.goku)
   expect(guard.areas.filter((_, i) => placeOpen(guard, i))).toHaveLength(4)
   Object.assign(guard.foes[0], { on: true, hp: 50, armor: 0, x: guard.people[2].x, z: guard.people[2].z - 6, still: 99 })

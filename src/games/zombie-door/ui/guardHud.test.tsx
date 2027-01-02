@@ -16,7 +16,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
 const on = { onStart: vi.fn(), onSkip: vi.fn(), onTour: vi.fn(), onDemo: vi.fn(), onNext: vi.fn(), onReal: vi.fn(), onDo: vi.fn(), onUse: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPull: vi.fn(), onPanel: vi.fn(), onGo: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
 const calm: GuardView = {
-  act: 'swing', here: null, resting: false, beams: false, level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
+  act: 'swing', here: null, resting: false, blow: 'racket', charging: 0, level: 1, rush: 0, phase: 'calm', standing: 3, light: 100, power: 3, down: false, carrying: null, room: false, pullable: false, placed: ['ot'], stars: 0, holes: false, opening: -1, opensIn: 0, risesIn: 0, risen: -1, washed: 0, dark: [], left: 0, struck: false, hit: -1, needs: false, spot: false, demo: 0, shut: false, yard: true, look: 0, beat: 0, toured: false, storm: false,
   mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
 }
 beforeEach(async () => {
@@ -41,9 +41,9 @@ const press = (button: HTMLElement) => act(async () => {
 it('the big button is always the blow, whatever one stands beside', async () => {
   await show()
   const said = new Set<string>()
-  for (const beams of [false, true]) for (const here of acts.filter((what) => !['swing', 'put', 'setLamp'].includes(what))) {
-    await set({ here, beams })
-    expect(one('[data-main]').getAttribute('aria-label')).toBe(beams ? copyFor.vi.house.beam : copyFor.vi.house.acts.swing)
+  for (const blow of ['racket', 'beam', 'shot', 'shots'] as const) for (const here of acts.filter((what) => !['swing', 'put', 'setLamp'].includes(what))) {
+    await set({ here, blow })
+    expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.blows[blow])
     said.add(one('[data-here]').getAttribute('aria-label')!)
     // One place for everybody, left of the blow.
     expect((one('[data-here]') as HTMLElement).dataset.arc).toBe('side')
@@ -62,11 +62,23 @@ it('the big button is always the blow, whatever one stands beside', async () => 
 
 it('the beam goes pale in its place until it is whole again', async () => {
   await show()
-  await set({ beams: true, resting: true })
+  await set({ blow: 'beam', resting: true })
   expect(one('[data-main]').getAttribute('aria-disabled')).toBe('true')
-  expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.beam)
-  await set({ beams: true })
+  expect(one('[data-main]').getAttribute('aria-label')).toBe(copyFor.vi.house.blows.beam)
+  await set({ blow: 'beam' })
   expect(one('[data-main]').hasAttribute('aria-disabled')).toBe(false)
+})
+
+it('the pistol keeps one button: it charges along the edge, and never goes pale for it', async () => {
+  await show()
+  await set({ blow: 'shot' })
+  const button = one('[data-main]')
+  expect(button.querySelector('.house-charge')!.hasAttribute('data-full')).toBe(false)
+  await set({ blow: 'shots' })
+  expect(one('[data-main]')).toBe(button)
+  expect([button.querySelector('.house-charge')!.hasAttribute('data-full'), button.hasAttribute('aria-disabled'), button.dataset.blow]).toEqual([true, false, 'shots'])
+  await set({ blow: 'racket' })
+  expect(button.querySelector('.house-charge')).toBeNull()
 })
 
 it('answers the finger as it lands, once, and the keyboard too', async () => {

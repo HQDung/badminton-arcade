@@ -1,13 +1,13 @@
 // Guarding the house while one walks about in it: takes the walker's place each frame,
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
-import { change, heroOf, plain, wear, type Hero } from '../gameplay/heroes'
+import { change, heroOf, plain, wear, type Blow, type Hero } from '../gameplay/heroes'
 import { type HouseDeed, type HouseLaid, type HouseState } from '../gameplay/houseProtocol'
 import { forMany } from '../gameplay/forMany'
 import { stepMirror } from './houseMirror.hot'
 import { hearState, makeMirror, type HouseLink } from './houseMirror'
 import { allWays, areas, floodNow, layouts, otherGate, settleOver } from '../../../otherSide'
-import { aim, armsLength, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, nextBlow, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { aim, armsLength, blowOf, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, nextBlow, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { fell } from '../gameplay/culms'
 import { setLantern, takeLantern } from '../gameplay/jungle'
 import { overPlot } from '../rendering/guardArt.hot'
@@ -23,7 +23,7 @@ export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'p
 export type GuardView = {
   /** What the big button does: the blow, or down with what is in one's hands. */
   act: 'swing' | 'put' | 'setLamp'; /** What the small button beside it does, for whatever one stands at. */ here: GuardAct | null; /** The beam is not whole again yet. */ resting: boolean
-  /** Wears Goku: the racket is a beam. */ beams: boolean; level: number; /** Rushes that have begun. */ rush: number; phase: Phase; /** Places that still stand. */ standing: number; light: number; power: number; down: boolean
+  /** What the big button does for the skin one wears. */ blow: Blow; /** Goes up whenever the pistol begins to charge anew. */ charging: number; level: number; /** Rushes that have begun. */ rush: number; phase: Phase; /** Places that still stand. */ standing: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
   carrying: FighterId | null; room: boolean; pullable: boolean
   /** The places that have been taken, by their order in `areas` of otherSide.ts. */
@@ -82,7 +82,7 @@ export function makeHouseGuard(on: HouseEvents) {
   const mirror = makeMirror(), pose = { x: 0, z: 0, yaw: 0 }
   let guard: Guard | null = null, inside = false, paused = false, book = false, hero: Hero = plain
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, resting = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0, rises = 0, risen = -1, washed = 0
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, resting = false, blow: Blow = 'racket', charge = 0, charging = 0, charged = 0, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0, rises = 0, risen = -1, washed = 0
   /** Seconds the word about the shut gate still stands. */
   let turned = 0
   let demo: Demo | null = null
@@ -171,6 +171,8 @@ export function makeHouseGuard(on: HouseEvents) {
     if (!g || !inside) return
     act = actNow(g)
     room = !!g.carrying && canStand(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength)
+    if (g.me.charge < charge) charging++
+    charge = g.me.charge
     const now = stamp(g, act, room)
     const count = standing(g)
     const could = !g.carrying && !g.me.down && (g.phase === 'calm' || g.phase === 'wave') && nearestPost(g) >= 0
@@ -182,7 +184,7 @@ export function makeHouseGuard(on: HouseEvents) {
     const opening = openingHole(g), opensIn = opening < 0 ? 0 : Math.ceil(g.wait), soon = Math.ceil(risesIn(g)), high = floodNow(), gone = g.sinceWashed < 3 ? g.washed : 0
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && rests === resting && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && opensIn === opens && soon === rises && high === risen && gone === washed && !force) return
+    if (now === told && count === stood && could === pullable && rests === resting && blowOf(g.me) === blow && charged === charging && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && opensIn === opens && soon === rises && high === risen && gone === washed && !force) return
     opens = opensIn
     rises = soon
     risen = high
@@ -200,10 +202,12 @@ export function makeHouseGuard(on: HouseEvents) {
     g.hint = demo && demo.step < 5 && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
     pullable = could
     resting = rests
+    blow = blowOf(g.me)
+    charged = charging
     told = now
     stood = count
     on.view({
-      act: mainOf(act), here: demo ? null : hereOf(act), resting, beams: !!g.me.hero.beam, level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
+      act: mainOf(act), here: demo ? null : hereOf(act), resting, blow, charging, level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
       crowd: g.kinds.length, together: !!link, left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, holes: !!g.level.holes, opening, opensIn, risesIn: soon, risen: high, washed: gone, storm: storming(g), ways: openWays(g), places: openPlaces(g),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })

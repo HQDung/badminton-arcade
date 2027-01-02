@@ -19,7 +19,7 @@ export function writeState(g: Guard, heard: readonly Heard[], round: number, tic
   const out: HouseState = {
     type: 'house_state', round, tick, phase: g.phase, light: g.light, news: g.news,
     now: [g.turn, g.sent, cm(g.wait), g.fallen, g.score, old(g.struck), g.through, cm(g.blown), floodNow(), g.washed, old(g.sinceWashed)],
-    people: g.people.map((me, i) => [cm(me.x), cm(me.z), cm(me.yaw), me.power, cm(me.down), old(me.swing), cm(me.pushX), cm(me.pushZ), me.shield, cm(me.fast), me.carrying ?? '', me.bearing, me.here ? 1 : 0, me.gone ? 1 : 0, me.news, heard[i].at, heard[i].seq, me.changed ? 1 : 0]),
+    people: g.people.map((me, i) => [cm(me.x), cm(me.z), cm(me.yaw), me.power, cm(me.down), old(me.swing), cm(me.pushX), cm(me.pushZ), me.shield, cm(me.fast), me.carrying ?? '', me.bearing, me.here ? 1 : 0, me.gone ? 1 : 0, me.news, heard[i].at, heard[i].seq, me.changed ? 1 : 0, old(me.charge), me.triple ? 1 : 0]),
     foes: g.foes.flatMap((foe, i) => foe.on ? [[i, kinds.indexOf(foe.kind), cm(foe.x), cm(foe.z), cm(foe.yaw), cm(foe.hp), old(foe.hurt), foe.camp, (foe.mark ? 1 : 0) + (foe.down ? 2 : 0) + (foe.safe ? 4 : 0),
       ...seldom.flatMap((key, k) => foe[key] ? [k, cm(foe[key])] : [])]] : []),
     posts: g.posts.flatMap((post, i) => post.on ? [[i, post.id, post.hearts, cm(post.x), cm(post.z), cm(post.yaw), post.by, post.area, post.asleep ? 1 : 0, old(post.act), post.go, cm(post.wait), post.paid, cm(post.hx), cm(post.hz)]] : []),
@@ -42,7 +42,7 @@ export function writeState(g: Guard, heard: readonly Heard[], round: number, tic
 export type Moves = { foe(i: number, x: number, z: number, yaw: number, fresh: boolean): void; post(i: number, x: number, z: number, yaw: number, fresh: boolean): void; person(i: number, x: number, z: number, yaw: number, fresh: boolean): void; shot(i: number, x: number, z: number, fresh: boolean): void; drop(i: number, x: number, z: number, fresh: boolean): void }
 const there = (thing: { x: number; z: number; yaw: number }, x: number, z: number, yaw: number) => { thing.x = x; thing.z = z; thing.yaw = yaw }
 
-/** Writes what the room says into the fight of this phone. `self` walks by themself: their place, turn, racket and whom they carry are left to
+/** Writes what the room says into the fight of this phone. `self` walks by themself: their place, turn, blow and whom they carry are left to
  *  whoever calls. News is added to what has not been heard yet. */
 export function readState(g: Guard, state: HouseState, self: number, moves?: Moves): void {
   g.phase = state.phase
@@ -62,6 +62,8 @@ export function readState(g: Guard, state: HouseState, self: number, moves?: Mov
     if (heard & news.bite) { me.pushX = pushX; me.pushZ = pushZ }
     if (i === self) return
     me.swing = swing
+    me.charge = Number(row[18])
+    me.triple = !!row[19]
     me.carrying = (row[10] || null) as FighterId | null
     if (moves) moves.person(i, x, z, yaw, fresh)
     else there(me, x, z, yaw)

@@ -456,9 +456,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!over || over.has(demoLevel.map)) return lay()
     void over.raise(demoLevel.map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
   }
-  /** Over there the racket is in the hand, unless the hands carry somebody or Goku stands here. Harry's pistol stays away there, so he takes the racket too. */
+  /** Over there the racket is in the hand, unless the hands carry somebody or one wears somebody who fights with something else. */
   function holdRacket(goku = athlete.goku()?.active === true, harry = athlete.harry()?.active === true) {
-    const preset = goku || harry && !overThere, carries = !!house.guard?.carrying, inHand = (overThere || struckAt !== null) && !carries && !preset
+    const preset = goku || harry, carries = !!house.guard?.carrying, inHand = (overThere || struckAt !== null) && !carries && !preset
     athlete.carry(overThere && carries)
     if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
     backMount.setEnabled(!inHand && !preset)
@@ -581,7 +581,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
     }
     if (g?.me.down && athlete.gokuCasting()) athlete.cancelGokuKamehameha()
-    const swung = g?.me.hero.beam && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
+    const swung = g?.me.hero.beam && athlete.goku()?.active || g?.me.hero.gun && athlete.harry()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
     athlete.swing(swung < 1 ? swung : -1)
     if (swung < 1.4) dirty = true
     if (streetTurn > 0) {
@@ -747,6 +747,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     player.rotation.y = me.yaw
     const clip = kamehamehaClipAt(player.position.x, player.position.z, me.yaw)
     athlete.startGokuKamehameha(performance.now() - castAhead, clip.stopMeters, clip.hitObstacle)
+    dirty = true
+  }
+  /** The pistol goes up as the fight says; the bullets are drawn by the fight (shotArt.hot.ts). */
+  function shootInFight() {
+    player.rotation.y = house.guard!.me.yaw
+    athlete.cancelHarryActions()
+    athlete.harryAction('fire', performance.now())
     dirty = true
   }
   const query = new URLSearchParams(location.search)
@@ -1543,7 +1550,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       act(swing, carries) {
         body.swing(swing)
         body.carry(carries)
-        const holds = !carries && appearance.character !== 'goku'
+        const holds = !carries && !appearance.character
         if (body.racket.isEnabled(false) !== holds) body.racket.setEnabled(holds)
         if (storedRacket?.isEnabled(false)) storedRacket.setEnabled(false)
         if (swing >= 0) avatar.walk(avatar.distance, avatar.target.moving)
@@ -1552,6 +1559,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const { x, z, yaw } = avatar.target
         root.position.set(x, walkSurfaceY(x, z), z)
         root.rotation.y = yaw
+        if (appearance.character === 'harry') {
+          body.cancelHarryActions()
+          body.harryAction('fire', performance.now())
+          return
+        }
         const clip = kamehamehaClipAt(x, z, yaw)
         body.cancelGokuKamehameha()
         body.startGokuKamehameha(performance.now() - castAhead, clip.stopMeters, clip.hitObstacle)
@@ -2154,7 +2166,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const riding = rideAlong()
     stepSought(now)
     onRide = riding
-    athlete.setHarrySuppressed(riding || raceActive || overThere)
+    athlete.setHarrySuppressed(riding || raceActive)
     const filming = walkway?.folk.movie.on === true
     const movingAtStart = walk.waypoints.length > 0
     let raceFx = false
@@ -3002,6 +3014,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (house.guard?.me.hero.beam && athlete.gokuState() === 'transforming') return null
       const did = house.act(), me = house.guard?.me
       if (did === 'swing' && me?.hero.beam && me.swing === 0) castInFight()
+      if (did === 'swing' && me?.hero.gun && me.swing === 0) shootInFight()
       return did
     },
     guardPick: (id: FighterId) => house.pick(id),
