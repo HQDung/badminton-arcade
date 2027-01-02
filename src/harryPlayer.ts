@@ -11,7 +11,7 @@ import {
   startHarryAction, type HarryAction, type HarryActionState,
 } from './harryActions'
 import {
-  createHarryModel, harryJointNames, harryLimb, harryPistolRest, type HarryFinish, type HarryJoints, type HarryModel, type HarryRig,
+  createHarryModel, harryJointNames, harryLimb, harryPistolRest, harryPistolScale, type HarryFinish, type HarryJoints, type HarryModel, type HarryRig,
 } from './harryModel'
 
 export type { HarryFinish } from './harryModel'
@@ -79,9 +79,9 @@ export function createHarryPlayer(
     flashVisible: false,
     flash,
     supportLocal: new Vector3(
-      model.anchors.grip.position.x + model.anchors.support.position.x,
-      model.anchors.grip.position.y + model.anchors.support.position.y,
-      model.anchors.grip.position.z + model.anchors.support.position.z,
+      model.anchors.grip.position.x + model.anchors.support.position.x * harryPistolScale,
+      model.anchors.grip.position.y + model.anchors.support.position.y * harryPistolScale,
+      model.anchors.grip.position.z + model.anchors.support.position.z * harryPistolScale,
     ),
     muzzleLocal: new Vector3(...harryPistolRest.muzzle),
   }

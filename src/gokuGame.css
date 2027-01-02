@@ -49,12 +49,27 @@
   .arcade .goku-transform-btn,
   .arcade .goku-kamehameha-btn { padding: 0 10px; font-size: 12px; }
 }
-/* Harry's four drawn action buttons sit in the same top-right cluster while walking the city. */
+/* Harry's four drawn action buttons sit in the bottom-right thumb area, just under Sprint, while walking the city. */
 .arcade .harry-actions {
+  position: absolute;
+  right: calc(var(--w-edge, 14px) + 4px + var(--w-act, 84px) + 14px);
+  bottom: calc(var(--safe-bottom, 0px) + 40px);
+  z-index: 4;
   display: grid;
   grid-template-columns: repeat(2, 44px);
   gap: 6px;
   pointer-events: none;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .arcade .harry-actions { bottom: calc(var(--safe-bottom, 0px) + 30px); }
+}
+/* Narrow phones have a smaller action pill, so the buttons sit a touch lower. */
+@media (max-width: 380px) {
+  .arcade .harry-actions { bottom: calc(var(--safe-bottom, 0px) + 36px); }
+}
+/* On desktop the errand pill moves to the top left, so the buttons sit right under Sprint. */
+@media (min-width: 741px) and (hover: hover) and (pointer: fine) {
+  .arcade .harry-actions { right: calc(var(--w-edge, 14px) + 4px); }
 }
 .arcade .harry-action-btn {
   position: relative;

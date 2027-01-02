@@ -157,10 +157,25 @@ function headPieces(): Piece[] {
       [y(1.80), 0.335, 0.29, 0, 0.028],
       [y(1.845), 0.255, 0.24, 0, 0.02],
     ], 0.05, [0.035, 0.055]),
-    // Sideburns and hair behind the ears.
-    solid(hair, hairCut, [[y(1.60), 0.06, 0.20, -0.165, 0.065], [y(1.74), 0.065, 0.225, -0.165, 0.055]], 0.028),
-    solid(hair, hairCut, [[y(1.60), 0.06, 0.20, 0.165, 0.065], [y(1.74), 0.065, 0.225, 0.165, 0.055]], 0.028),
-    solid(hair, hairCut, [[y(1.48), 0.22, 0.115, 0, 0.085], [y(1.62), 0.25, 0.11, 0, 0.09]], 0.035),
+    // Sideburns and hair behind the ears, running down to the nape hairline.
+    solid(hair, hairCut, [
+      [y(1.48), 0.065, 0.17, -0.16, 0.07], [y(1.60), 0.07, 0.21, -0.165, 0.065], [y(1.74), 0.065, 0.225, -0.165, 0.055],
+    ], 0.03),
+    solid(hair, hairCut, [
+      [y(1.48), 0.065, 0.17, 0.16, 0.07], [y(1.60), 0.07, 0.21, 0.165, 0.065], [y(1.74), 0.065, 0.225, 0.165, 0.055],
+    ], 0.03),
+    // Back of the head covered in hair down to the nape, closing under the crown.
+    solid(hair, hairCut, [
+      [y(1.46), 0.295, 0.18, 0, 0.075],
+      [y(1.53), 0.33, 0.215, 0, 0.072],
+      [y(1.63), 0.35, 0.25, 0, 0.065],
+    ], 0.04, [0.03, 0.035]),
+  )
+  // Uneven hair ends at the back of the neck.
+  pieces.push(
+    tuft(hair, hairCut, [[-0.11, y(1.56), 0.15, 0.08, 0.045], [-0.12, y(1.50), 0.165, 0.062, 0.038], [-0.135, y(1.46), 0.155, 0.036, 0.028]]),
+    tuft(hair, hairCut, [[-0.02, y(1.55), 0.17, 0.082, 0.048], [-0.025, y(1.485), 0.182, 0.06, 0.04], [-0.04, y(1.445), 0.17, 0.035, 0.028]]),
+    tuft(hair, hairCut, [[0.07, y(1.56), 0.155, 0.078, 0.045], [0.08, y(1.50), 0.17, 0.058, 0.038], [0.095, y(1.455), 0.16, 0.034, 0.026]]),
   )
   // Overlapping dark tufts for the fringe, all in the one hair colour.
   const fringe: readonly (readonly [number, number, number, number])[] = [
@@ -377,7 +392,7 @@ function makeFallbackPistolGeometry(): Piece[] {
     piece(slide, placed(turnedData([[0, -0.03], [0.016, -0.028], [0.018, 0], [0.016, 0.028], [0, 0.03]], 12), -0.0, 0.052, -0.195, [Math.PI / 2, 0, 0])),
     // Lower frame, angled grip and curved trigger guard.
     bar(frame, [[0, 0.006, 0.045, 0.016, 0.018], [0, 0.006, -0.105, 0.016, 0.018]]),
-    bar(frame, [[0, -0.02, 0.015, 0.019, 0.026], [0, -0.075, 0.032, 0.020, 0.028], [0, -0.12, 0.048, 0.018, 0.025]]),
+    bar(frame, [[0, -0.014, 0.008, 0.019, 0.026], [0, -0.048, 0.022, 0.020, 0.028], [0, -0.086, 0.038, 0.019, 0.028]]),
     bar(frame, [[0, -0.012, -0.095, 0.006, 0.006], [0, -0.048, -0.09, 0.006, 0.006], [0, -0.06, -0.05, 0.006, 0.006], [0, -0.045, -0.02, 0.006, 0.006]], { ends: 0.5 }),
     bar(dark, [[0, -0.022, -0.055, 0.004, 0.004], [0, -0.045, -0.048, 0.004, 0.004]], { sides: 8 }),
     // Dark sights.
@@ -424,12 +439,15 @@ export function createHarryModel(
     mesh(`foot${suffix}` as HarryJointName, footPieces())
   }
 
-  // Pistol grip anchored to the right hand, barrel pointing along the hand's -Z.
+  // Pistol grip anchored to the right hand: the top of the handle sits at the
+  // wrist and the handle runs down through the middle of the fist, with the
+  // barrel pointing along the hand's -Z so the palm wraps the grip itself.
   const grip = new TransformNode('harry pistol grip', scene)
   grip.parent = joints.handR
-  grip.position.set(0, -0.055, -0.005)
+  grip.position.set(0, 0, -0.025)
   const pistolRoot = new TransformNode('harry pistol root', scene)
   pistolRoot.parent = grip
+  pistolRoot.scaling.setAll(harryPistolScale)
   const muzzle = new TransformNode('harry pistol muzzle', scene)
   muzzle.parent = pistolRoot
   muzzle.position.set(0, 0.052, -0.213)
@@ -514,6 +532,9 @@ export function createHarryModel(
 
 export type HarryModel = ReturnType<typeof createHarryModel>
 export type HarryPistolRest = { muzzle: readonly [number, number, number]; support: readonly [number, number, number] }
+
+/** Slightly larger than life so the pistol reads well in the block hand. */
+export const harryPistolScale = 1.12
 
 export const harryPistolRest: HarryPistolRest = {
   muzzle: [0, 0.052, -0.213],

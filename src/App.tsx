@@ -3635,20 +3635,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               </button>
             </div>
           )}
-          {harryHudVisible && harryHud.visible && (
-            <div className="harry-actions" role="group" aria-label={text.harry.actionsAria}>
-              {(['aim', 'fire', 'reload', 'special'] as const).map((action) => (
-                <button key={action} type="button" className="harry-action-btn"
-                  aria-label={text.harry.actions[action]} title={text.harry.actions[action]}
-                  aria-pressed={action === 'aim' ? harryHud.aimPressed : undefined}
-                  disabled={action === 'aim' ? harryHud.aimDisabled : action === 'fire' ? harryHud.fireDisabled
-                    : action === 'reload' ? harryHud.reloadDisabled : harryHud.specialDisabled}
-                  onClick={() => controller.current?.harryAction(action)}>
-                  <ActionIcon kind={action} />
-                </button>
-              ))}
-            </div>
-          )}
           {walking && chrome.wallet && !raceRunning && !overThere && !phoActive && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
@@ -3742,6 +3728,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 <span>{text.lobby.sprint}</span>
                 {lobbySprint && <small>{'2×'}</small>}
               </button>
+            )}
+            {harryHudVisible && harryHud.visible && (
+              <div className="harry-actions" role="group" aria-label={text.harry.actionsAria}>
+                {(['aim', 'fire', 'reload', 'special'] as const).map((action) => (
+                  <button key={action} type="button" className="harry-action-btn"
+                    aria-label={text.harry.actions[action]} title={text.harry.actions[action]}
+                    aria-pressed={action === 'aim' ? harryHud.aimPressed : undefined}
+                    disabled={action === 'aim' ? harryHud.aimDisabled : action === 'fire' ? harryHud.fireDisabled
+                      : action === 'reload' ? harryHud.reloadDisabled : harryHud.specialDisabled}
+                    onClick={() => controller.current?.harryAction(action)}>
+                    <ActionIcon kind={action} />
+                  </button>
+                ))}
+              </div>
             )}
             {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}

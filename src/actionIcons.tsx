@@ -21,10 +21,15 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M24 5v8M24 35v8M5 24h8M35 24h8" {...ink} stroke="#fff" strokeWidth="3.200" />
   </>,
   fire: <>
-    <path d="M24 24L7 12q8 10 3 18t14-6Z" fill="#ffd45c" />
-    <path d="M24 24l16-15q-6 11 1 17t-17-2Z" fill="#ff8a4c" />
-    <path d="M24 24L9 32q11-2 15 8t0-16Z" fill="#fff4dc" />
-    <circle cx="24" cy="24" r="4.400" fill="#fff" />
+    {/* Pistol barrel pointing right with one muzzle flash and one bullet. */}
+    <path d="M4.500 10.500h16q3 0 3 3v4.500q0 3-3 3h-4.500l-3.500 12q-.500 2-2.500 2H6.500q-2 0-1.500-2l3.500-12H4.500q-3 0-3-3v-4.500q0-3 3-3Z" fill="#e2e8ef" />
+    <path d="M6 15.500h12" {...ink} stroke="#b8c4d3" strokeWidth="1.800" />
+    <path d="M13 21v2.800q0 3.400 3.200 2.800" {...ink} stroke="#b8c4d3" strokeWidth="2.200" />
+    <rect x="20.500" y="14" width="2.300" height="3.400" rx="1" fill="#273042" />
+    <path d="M33.500 15.500L28.800 16.900 31.200 21.200 26.900 18.800 25.500 23.500 24.100 18.800 19.800 21.200 22.200 16.900 17.500 15.500 22.200 14.100 19.800 9.800 24.100 12.200 25.500 7.500 26.900 12.200 31.200 9.800 28.800 14.100Z" fill="#ffd45c" />
+    <path d="M29.700 15.500L27.400 16.300 28.500 18.500 26.300 17.400 25.500 19.700 24.700 17.400 22.500 18.500 23.600 16.300 21.300 15.500 23.600 14.700 22.500 12.500 24.700 13.600 25.500 11.300 26.300 13.600 28.500 12.500 27.400 14.700Z" fill="#fff4dc" />
+    <path d="M34 11.200h7.500q4.500 1.200 6 3.800-1.500 2.600-6 3.800H34Z" fill="#fff4dc" />
+    <path d="M41.500 11.200q4.500 1.200 6 3.800-1.500 2.600-6 3.800Z" fill="#ff8a4c" />
   </>,
   reload: <>
     <path d="M12 24a12 12 0 0 1 19-9.400" {...ink} stroke="#fff" strokeWidth="3.400" />
@@ -32,9 +37,18 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M30 8l4 6.600-8 1.400M18 40l-4-6.600 8-1.400" {...ink} stroke="#ffd45c" strokeWidth="3.400" />
   </>,
   special: <>
-    <path d="M10 14l4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#ffd45c" transform="translate(8 0)" />
-    <path d="M34 8l2.800 5.600L42 16l-5.200 2.400L34 24l-2.800-5.600L26 16l5.200-2.400Z" fill="#fff4dc" />
-    <path d="M31 31l2.400 4.800L38 38l-4.600 2.200L31 45l-2.400-4.800L24 38l4.600-2.200Z" fill="#ff8a4c" />
+    {/* Three bullets, one for each shot of the burst. */}
+    <g fill="#fff4dc">
+      <path d="M8 7.500h18q7 1.300 16 3.500-9 2.200-16 3.500H8q-1.800 0-1.800-1.800v-3.400Q6.200 7.500 8 7.500Z" />
+      <path d="M8 20.500h18q7 1.300 16 3.500-9 2.200-16 3.500H8q-1.800 0-1.800-1.800v-3.400q0-1.800 1.800-1.800Z" />
+      <path d="M8 33.500h18q7 1.300 16 3.500-9 2.200-16 3.500H8q-1.800 0-1.800-1.800v-3.400q0-1.800 1.800-1.800Z" />
+    </g>
+    <g fill="#ff8a4c">
+      <path d="M26 7.500q7 1.300 16 3.500-9 2.200-16 3.500Z" />
+      <path d="M26 20.500q7 1.300 16 3.500-9 2.200-16 3.500Z" />
+      <path d="M26 33.500q7 1.300 16 3.500-9 2.200-16 3.500Z" />
+    </g>
+    <path d="M12 8v6.400M12 21v6.400M12 34v6.400" {...ink} stroke="#ffd45c" strokeWidth="2.200" />
   </>,
   friends: <><path d="M24 11Q15 5 5 8v31q10-2 19 4 9-6 19-4V8q-10-3-19 3Z" fill="#fff4dc" /><path d="M24 11v31" {...ink} stroke="#d9b98a" strokeWidth="2.400" /><path d="M14 30q-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2q0 4-7 9Z" fill="#ff6b8a" /><path d="M29 18l9-1M29 25l9-1M29 32l6-1" {...ink} stroke="#8fc07a" strokeWidth="3" /></>,
   hand: <><path d="M14 27V13a3 3 0 0 1 6 0v9-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-7a3 3 0 0 1 6 0v14q0 15-13 15-9 0-13-8l-6-11q-1-4 3-4 2 0 5 5Z" fill="#ffd9b8" /><path d="M20 22v6M26 22v6M32 23v5" {...ink} stroke="#e0a884" strokeWidth="1.800" /></>,
