@@ -588,3 +588,20 @@ it('flies past the places row by row towards the gate, each row from left to rig
     }
   }
 })
+
+it('turns the walker to whoever is nearest until the blow lands, and no longer', () => {
+  const { house, stand } = setUp()
+  place({ house, stand })
+  const me = { x: otherX, z: -22, yaw: 0 }, g = house.guard!
+  Object.assign(g, { phase: 'wave', wait: 999 })
+  Object.assign(g.foes[0], { on: true, hp: 9, x: otherX, z: -21, still: 99, safe: 0, rise: 0 })
+  house.step(1 / 60, me)
+  expect(me.yaw).toBe(0)
+  house.act()
+  for (let t = 0; t < 0.2; t += 1 / 60) house.step(1 / 60, me)
+  expect(Math.abs(me.yaw)).toBeGreaterThan(3)
+  expect(g.foes[0].hp).toBeLessThan(9)
+  me.yaw = 1
+  house.step(1 / 60, me)
+  expect(me.yaw).toBe(1)
+})

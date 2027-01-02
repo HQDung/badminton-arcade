@@ -280,7 +280,6 @@
 .arcade:has(.music-hud) { --words-right: calc(var(--w-edge) + var(--w-btn) + 20px); }
 .arcade:has(.music-screen:not(:empty)) { --words-top: calc(var(--hud-top) + var(--w-btn) + 184px); }
 /* One thing at a time: while a friendship is being led, no name of a place, and messages come after it. */
-.hud-words .goku-actions { order: -2; }
 .hud-words .park-guide { order: -1; }
 .hud-words:has(.park-guide) :is(.city-place-banner, .gta-district) { display: none; }
 .arcade .gta-feed .gta-feed-card.city-toast { padding: 0 0 0 16px; font: 700 15px/1.25 var(--w-font); }
@@ -416,8 +415,8 @@
 .arcade .lobby-hint[data-locked="true"] { color: var(--w-gold); }
 /* The big button in the corner with its smaller ones on an arc round it, the same in the city, in the safari and beyond the gate. Each has its
    own angle (`data-arc`) and keeps it; what a button opens lies as a fan on the arc further out. */
-.arcade :is(.safari-acts, .house-acts, .harry-actions) { position: absolute; right: calc(var(--w-edge) + 4px); bottom: calc(var(--safe-bottom) + var(--act-up)); display: block; width: var(--w-act); height: var(--w-act); }
-.arcade :is(.safari-acts, .house-acts, .harry-actions) button[data-arc] { position: absolute; right: 50%; bottom: 50%; translate: calc(50% + var(--r, var(--arc)) * cos(var(--at))) calc(50% - var(--r, var(--arc)) * sin(var(--at))); }
+.arcade :is(.safari-acts, .house-acts, .harry-actions, .goku-acts) { position: absolute; right: calc(var(--w-edge) + 4px); bottom: calc(var(--safe-bottom) + var(--act-up)); display: block; width: var(--w-act); height: var(--w-act); }
+.arcade :is(.safari-acts, .house-acts, .harry-actions, .goku-acts) button[data-arc] { position: absolute; right: 50%; bottom: 50%; translate: calc(50% + var(--r, var(--arc)) * cos(var(--at))) calc(50% - var(--r, var(--arc)) * sin(var(--at))); }
 .arcade [data-arc="top"] { --at: 90deg; }
 .arcade [data-arc="slant"] { --at: 135deg; }
 .arcade [data-arc="side"] { --at: 180deg; }

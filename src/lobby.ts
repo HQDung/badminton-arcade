@@ -93,13 +93,13 @@ import { crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId 
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
-import { driveTo, stepOut, swat } from './safariSim'
+import { driveTo, stepOut, nearestTo, swat } from './safariSim'
 import { animalReach, pickReach, safariPlantIds } from './safariFriends'
 import { animalKinds, type AnimalId } from './safariKinds'
 import { heroOf } from './games/zombie-door/gameplay/heroes'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
 import { downFor, gateStart, news, swingHits, swingRest } from './games/zombie-door/gameplay/guard'
-import { racketFar } from './games/zombie-door/gameplay/guard.hot'
+import { racketFar } from './games/zombie-door/gameplay/guard'
 import { demoLevel, demoMates, levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
@@ -480,6 +480,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let struckAt: number | null = null, landed = false
   /** When the shot of Harry's pistol gets there. */
   let shotAt = 0
+  // A blow turns to whoever is nearest by itself, so that one only has to press (owner, 2027-01-02).
+  let facing: number | null = null, facingUntil = 0
+  const racketGets = racketFar + 0.5, shotGets = 8
+  /** Which way whoever is nearest within reach stands, or null. What flies is stopped by walls, so nobody behind one counts. */
+  function towardsNearest(far: number, flies = false): number | null {
+    const { x, z } = player.position, yawTo = (at: Point) => Math.atan2(x - at.x, z - at.z)
+    const clear = flies ? (at: Point) => GOKU_KAME_START_OFFSET + kamehamehaClipAt(x, z, yawTo(at)).stopMeters > Math.hypot(at.x - x, at.z - z) - 0.5 : undefined
+    const near = [walkway?.folk.nearest(x, z, far, clear), island?.awake ? nearestTo(island.safari, x, z, far, clear) : null]
+      .filter((at) => !!at).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]
+    return near ? yawTo(near) : null
+  }
+  function faceNearest(now: number, seconds: number, far: number, flies = false) {
+    facing = towardsNearest(far, flies)
+    facingUntil = now + seconds * 1000
+  }
   function strike() {
     const now = performance.now()
     if (overThere || phoReturn || island?.safari.visitor.car || island?.safari.visitor.inAir || athlete.goku()?.active || (struckAt !== null && now - struckAt < swingRest * 1000)) return
@@ -488,12 +503,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (!athlete.harryAction('fire', now)) return
       social.perform(null)
       shotAt = now + 180
+      faceNearest(now, 0.18, shotGets, true)
       wakeDraw = dirty = true
       return
     }
     social.perform(null)
     struckAt = now
     landed = false
+    // Somebody walking by may be within reach by the time it lands.
+    faceNearest(now, swingHits, racketGets + 0.5)
     wakeDraw = dirty = true
     holdRacket()
   }
@@ -501,6 +519,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let beamAt = 0, beamFar = 0, beamBlows = 0
   function stepStrike(now: number) {
     const { x, z } = player.position
+    if (facing !== null) {
+      const turn = Math.atan2(Math.sin(facing - player.rotation.y), Math.cos(facing - player.rotation.y)), most = now >= facingUntil ? Math.PI : frameDt * 30
+      player.rotation.y += clamp(turn, -most, most)
+      if (now >= facingUntil) facing = null
+      dirty = true
+    }
     if (beamAt && now >= beamAt) {
       // As long as it shines, for somebody may walk into it.
       const shines = !overThere && athlete.gokuCasting()
@@ -513,8 +537,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (shotAt && now >= shotAt) {
       shotAt = 0
       if (!overThere && !phoReturn && !raceActive) {
-        walkway?.folk.strike(x, z, player.rotation.y, 8, 0.7)
-        if (island?.awake) swat(island.safari, x, z, player.rotation.y, 8, 1)
+        walkway?.folk.strike(x, z, player.rotation.y, shotGets, 0.7)
+        if (island?.awake) swat(island.safari, x, z, player.rotation.y, shotGets, 1)
       }
     }
     if (struckAt === null) return
@@ -522,7 +546,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // Before anything else, or a slow frame would swing past everybody.
     if (!landed && t >= swingHits && !overThere && !phoReturn && !raceActive) {
       landed = true
-      walkway?.folk.strike(x, z, player.rotation.y, racketFar + 0.5)
+      player.rotation.y = towardsNearest(racketGets) ?? player.rotation.y
+      walkway?.folk.strike(x, z, player.rotation.y, racketGets)
       if (island?.awake) swat(island.safari, x, z, player.rotation.y, racketFar + 0.9)
     }
     if (overThere || phoReturn || raceActive || t > 1.5) {
@@ -2178,7 +2203,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const moving = walk.waypoints.length > 0
       if (!moving) marker.setEnabled(false)
       const turn = Math.atan2(Math.sin(heading - player.rotation.y), Math.cos(heading - player.rotation.y))
-      player.rotation.y += clamp(turn, -frameDt * 11, frameDt * 11)
+      if (facing === null) player.rotation.y += clamp(turn, -frameDt * 11, frameDt * 11)
       if (followTrip) {
         turnRate = tripTurnRate(cameraHeading, player.rotation.y, turnRate, frameDt)
         cameraHeading += turnRate * frameDt
@@ -2733,9 +2758,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         castInFight()
         return true
       }
-      const clip = kamehamehaClipAt(player.position.x, player.position.z, player.rotation.y)
+      const towards = overThere ? null : towardsNearest(GOKU_KAME_START_OFFSET + GOKU_KAME_MAX_METERS, true)
+      const clip = kamehamehaClipAt(player.position.x, player.position.z, towards ?? player.rotation.y)
       const started = athlete.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
       if (started) {
+        facing = towards
+        facingUntil = performance.now() + 300
         gokuKamehamehaSeq++
         beamAt = performance.now() + GOKU_KAME_CHARGE_END * 1000
         beamBlows = 0

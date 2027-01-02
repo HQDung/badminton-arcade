@@ -7,7 +7,7 @@ const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 const ring = <ellipse cx="24" cy="38" rx="16" ry="5" fill="none" stroke="#ffe9a8" strokeWidth="3.5" />
 const art: Record<GuardAct | 'friends' | 'close' | 'pull' | 'beam' | 'transform', ReactNode> = {
   swing: blows.racket,
-  transform: <path d="M27 4L10 27h11l-2 17 19-25H26z" fill="#3b2a00" />,
+  transform: blows.transform,
   beam: blows.beam,
   put: <><path d="M24 5v22M14 18l10 10 10-10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
   lift: <><path d="M24 30V8M14 17L24 7l10 10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,

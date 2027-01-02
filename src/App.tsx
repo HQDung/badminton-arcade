@@ -3422,8 +3422,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [desktop, desktopHint, chrome.lobby])
 
 
-  /** In the city they stand in the column under the map: beside the coins they would lie on the map. Beyond the gate the HUD of the fight has them. */
-  const gokuButtons = gokuHudVisible && !overThere && (walking ? gokuHud.transformVisible : gokuHud.kamehamehaVisible) && (
+  /** On court. In the city the round button is the beam, and changing lies on the arc round it; beyond the gate the HUD of the fight has them. */
+  const gokuButtons = gokuHudVisible && !walking && gokuHud.kamehamehaVisible && (
     <div className="goku-actions">
       {gokuHud.transformVisible && (
         <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
@@ -3431,11 +3431,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
         </button>
       )}
-      {/* On the street the round button is the beam. */}
-      {!walking && <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
+      <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
         onClick={() => controller.current?.kamehamehaGoku()}>
         {gokuCasting ? text.goku.casting : text.goku.kamehameha}
-      </button>}
+      </button>
     </div>
   )
 
@@ -3495,7 +3494,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           />
         )}
         <div className="hud-tools gta-hud-tr">
-          {(!walking || overThere) && gokuButtons}
+          {gokuButtons}
           {walking && chrome.wallet && !raceRunning && !overThere && !phoActive && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
@@ -3585,6 +3584,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 {lobbySprint ? 'x2' : 'x1'}
               </button>
             )}
+            {gokuHudVisible && walking && !overThere && gokuHud.transformVisible && (
+              <div className="goku-acts">
+                <button type="button" data-arc="slant" data-transform aria-label={text.goku.transform} title={text.goku.transform}
+                  disabled={gokuHud.transformDisabled} onClick={() => controller.current?.transformGoku()}>
+                  <ActionIcon kind="transform" />
+                </button>
+              </div>
+            )}
             {harryHudVisible && harryHud.visible && (
               <div className="harry-actions" role="group" aria-label={text.harry.actionsAria}>
                 {/* Firing is what the big button does; the others lie on the arc round it. */}
@@ -3644,7 +3651,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {/* All that is said at the top, in one column. */}
         {walking && <div className="hud-words">
           <div className="hud-notes">
-            {!overThere && gokuButtons}
             <div className="hud-slot" ref={setSafariWords} />
             {chrome.toast && !phoActive && feed.length > 0 && activeStinger === null && <GtaFeed items={feed} reduced={reduced} />}
           </div>

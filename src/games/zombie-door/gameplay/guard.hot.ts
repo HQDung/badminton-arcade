@@ -1,12 +1,13 @@
 // One step of guarding the house. Runs every frame, so nothing here may allocate.
 import type { FighterId } from '../../../friends'
 import { areas, nestSpots, otherGate, inWater, areaAt, layouts, restful, otherSolids, ways } from '../../../otherSide.ts'
-import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, news, passes, reachNow, nestNow, payHeld, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, upSafe, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
+import { beam, armorOf, lostLand, mostCamped, placeOpen, placesLeft, setOff, brothSlows, downFor, dropOf, foeKinds, news, passes, reachNow, nestNow, payHeld, racketFar, breathe, wayNow, restNow, swingHits, thickOf, tidy, togo, wades, seenAt, calmed, tiredAt, upSafe, type Foe, type Guard, type Me, type Post, type Shot } from './guard.ts'
 import { culmSlows } from './culms.ts'
 import { overCulm, stepCulms } from './culms.hot.ts'
 import { climb } from './holes.ts'
 import { climbsDown, perchLeg } from './jungle.ts'
 import { act, linger } from './skills.hot.ts'
+import { walled } from './stand.hot.ts'
 
 const sight = 1.25
 const biteFrom = 0.95
@@ -16,7 +17,6 @@ const biteLands = 0.5
 const biteEvery = 1.5
 const elbow = 0.7
 const foeWide = 0.28
-export const racketFar = 1.6
 // It lies a moment to be seen, then comes to the player by itself, faster and faster.
 const dropLies = 0.5
 const dropGains = 30
@@ -30,31 +30,6 @@ const bananaHits = 0.5
 const away = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
 /** The short way round from one heading to another. */
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
-
-/** Whether a wall, a hedge of stone or a piece of furniture lies between two points. */
-function walled(ax: number, az: number, bx: number, bz: number, wide: number) {
-  const dx = bx - ax, dz = bz - az
-  for (let i = 0; i < otherSolids.length; i++) {
-    const r = otherSolids[i]
-    let enter = 0, exit = 1
-    if (Math.abs(dx) < 1e-9) {
-      if (ax < r.x0 - wide || ax > r.x1 + wide) continue
-    } else {
-      const a = (r.x0 - wide - ax) / dx, b = (r.x1 + wide - ax) / dx
-      enter = Math.max(enter, Math.min(a, b))
-      exit = Math.min(exit, Math.max(a, b))
-    }
-    if (Math.abs(dz) < 1e-9) {
-      if (az < r.z0 - wide || az > r.z1 + wide) continue
-    } else {
-      const a = (r.z0 - wide - az) / dz, b = (r.z1 + wide - az) / dz
-      enter = Math.max(enter, Math.min(a, b))
-      exit = Math.min(exit, Math.max(a, b))
-    }
-    if (enter < exit) return true
-  }
-  return false
-}
 
 function outOfWalls(foe: Foe) {
   for (let i = 0; i < otherSolids.length; i++) {

@@ -28,3 +28,28 @@ export function canStand(g: Guard, x: number, z: number): boolean {
   for (let i = 0; i < g.pads.length; i++) if ((x - g.pads[i].x) * (x - g.pads[i].x) + (z - g.pads[i].z) * (z - g.pads[i].z) < 1.44) return true
   return false
 }
+
+/** Whether a wall, a hedge of stone or a piece of furniture lies between two points. */
+export function walled(ax: number, az: number, bx: number, bz: number, wide: number) {
+  const dx = bx - ax, dz = bz - az
+  for (let i = 0; i < otherSolids.length; i++) {
+    const r = otherSolids[i]
+    let enter = 0, exit = 1
+    if (Math.abs(dx) < 1e-9) {
+      if (ax < r.x0 - wide || ax > r.x1 + wide) continue
+    } else {
+      const a = (r.x0 - wide - ax) / dx, b = (r.x1 + wide - ax) / dx
+      enter = Math.max(enter, Math.min(a, b))
+      exit = Math.min(exit, Math.max(a, b))
+    }
+    if (Math.abs(dz) < 1e-9) {
+      if (az < r.z0 - wide || az > r.z1 + wide) continue
+    } else {
+      const a = (r.z0 - wide - az) / dz, b = (r.z1 + wide - az) / dz
+      enter = Math.max(enter, Math.min(a, b))
+      exit = Math.min(exit, Math.max(a, b))
+    }
+    if (enter < exit) return true
+  }
+  return false
+}

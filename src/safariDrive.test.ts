@@ -3,7 +3,7 @@ import { friends } from './friends'
 import { mothers } from './safariFriends'
 import { habitats, onSafari, safariDesk, safariGateX, safariLand, settleOnLand } from './safariLand'
 import { animalKinds } from './safariKinds'
-import { driveTo, giveRide, makeSafari, stepIn, stepSafari, swat, throwFood } from './safariSim'
+import { driveTo, giveRide, makeSafari, nearestTo, stepIn, stepSafari, swat, throwFood } from './safariSim'
 
 const begin = () => {
   const safari = makeSafari()
@@ -66,6 +66,9 @@ it('drives a fierce one off for a moment with a blow before one, and not with on
   Object.assign(lion, { mode: 'hunt', jump: 0 })
   expect(swat(safari, lion.x, lion.z + 1.5, Math.PI, 2.5)).toBe(0)
   expect(lion.mode).toBe('hunt')
+  // So the blow turns to it first.
+  expect(nearestTo(safari, lion.x, lion.z + 1.5, 2.5)).toEqual({ x: lion.x, z: lion.z })
+  expect(nearestTo(safari, lion.x, lion.z + 30, 2.5)).toBeNull()
   expect(swat(safari, lion.x, lion.z + 1.5, 0, 2.5)).toBe(1)
   expect(lion.mode).toBe('flee')
   expect(lion.cool).toBeGreaterThan(5)

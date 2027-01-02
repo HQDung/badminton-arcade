@@ -7,7 +7,7 @@ import { forMany } from '../gameplay/forMany'
 import { stepMirror } from './houseMirror.hot'
 import { hearState, makeMirror, type HouseLink } from './houseMirror'
 import { allWays, areas, floodNow, layouts, otherGate, settleOver } from '../../../otherSide'
-import { aim, armsLength, beam, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { aim, armsLength, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { fell } from '../gameplay/culms'
 import { setLantern, takeLantern } from '../gameplay/jungle'
 import { overPlot } from '../rendering/guardArt.hot'
@@ -106,11 +106,12 @@ export function makeHouseGuard(on: HouseEvents) {
     if (what !== 'pick' && what !== 'drop' && !g.me.down) sayPlace(g)
     link?.send({ type: 'house_do', round, seq: ++seq, what, id })
   }
-  /** While the beam charges one turns along with whoever it is meant for. */
-  function follow(g: Guard, walker: Walker) {
-    if (!g.me.hero.beam || g.me.swing >= beam.from) return
+  /** Until a blow lands one turns along with whoever it is meant for: the rules at once, the body within a few frames. */
+  function follow(g: Guard, walker: Walker, dt: number) {
+    if (g.me.swing >= landsAt(g.me)) return
     aim(g, g.me)
-    walker.yaw = g.me.yaw
+    const turn = Math.atan2(Math.sin(g.me.yaw - walker.yaw), Math.cos(g.me.yaw - walker.yaw)), most = dt * 30
+    walker.yaw += Math.max(-most, Math.min(most, turn))
   }
   /** The film of a loss is heard as well: the pieces as they meet, and the lock. */
   function stepFilm(g: Guard, dt: number) {
@@ -143,7 +144,7 @@ export function makeHouseGuard(on: HouseEvents) {
       me.x = walker.x
       me.z = walker.z
       me.yaw = walker.yaw
-      follow(g, walker)
+      follow(g, walker, dt)
     }
     stepMirror(mirror, g, self, dt)
     if (Math.abs(me.pushX) + Math.abs(me.pushZ) > 0.05 && !me.down) {
@@ -419,7 +420,7 @@ export function makeHouseGuard(on: HouseEvents) {
         me.x = walker.x
         me.z = walker.z
         me.yaw = walker.yaw
-        follow(g, walker)
+        follow(g, walker, dt)
         // The first blow of all never goes past the one it is meant for.
         if (demo?.step === 6 && g.hint && spot && me.swing < landsAt(me)) walker.yaw = me.yaw = Math.atan2(me.x - g.hint.x, me.z - g.hint.z)
       }

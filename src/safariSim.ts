@@ -433,6 +433,18 @@ export function honk(safari: Safari): boolean {
   return true
 }
 
+/** The animal nearest to a blow that gets `far`, as `swat` measures it; `clear` says whether it gets to it. */
+export function nearestTo(safari: Safari, x: number, z: number, far: number, clear?: (at: { x: number; z: number }) => boolean): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null, least = Infinity
+  for (const one of safari.animals) {
+    const d = Math.hypot(one.x - x, one.z - z)
+    if (one.mode === 'ride' || one.jump > 0.3 || d >= least || d >= far + one.kind.size * 0.5 || clear && !clear(one)) continue
+    least = d
+    best = one
+  }
+  return best && { x: best.x, z: best.z }
+}
+
 /** A blow of the racket or the beam: whoever it reaches starts, hops and makes off for a moment. Nobody is hurt. */
 export function swat(safari: Safari, x: number, z: number, yaw: number, far: number, wide = 0): number {
   let hit = 0

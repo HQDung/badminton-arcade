@@ -36,6 +36,8 @@ export type FolkStage = {
   throwFruit(id?: string): boolean
   /** The zombie nearest to a line of sight, for a tap. */
   at(eye: Vec, ray: Vec): string | null
+  /** Who stands nearest within `far` and is not hopping already; `clear` says whether a blow gets to them. */
+  nearest(x: number, z: number, far: number, clear?: (at: { x: number; z: number }) => boolean): { x: number; z: number } | null
   /** A blow for fun: whoever it reaches hops up and turns once round, in a burst of sparks. Nobody is hurt. How many it reached. */
   strike(x: number, z: number, yaw: number, far: number, wide?: number, high?: number): number
   setEnabled(on: boolean): void
@@ -300,6 +302,17 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
         if (k > 0 && off < least) { least = off; best = one.id }
       }
       return best
+    },
+    nearest(x, z, far, clear) {
+      if (movie.on) return null
+      let best: { x: number; z: number } | null = null, least = far
+      for (const one of folk) {
+        const { position } = one.root, d = Math.hypot(position.x - x, position.z - z)
+        if (one.hop > 0 || d >= least || clear && !clear(position)) continue
+        least = d
+        best = position
+      }
+      return best && { x: best.x, z: best.z }
     },
     strike(x, z, yaw, far, wide = 0, high = 0.5) {
       if (movie.on) return 0

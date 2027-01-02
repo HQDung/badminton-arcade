@@ -149,6 +149,11 @@ it('hops whoever a blow reaches in front of one, hurts nobody and leaves them wh
   run(1, one.x, one.z)
   expect(root.position.y).toBeCloseTo(0)
   expect(stage.zombies()).toEqual([])
+  // Whoever is nearest, all round, is found for the blow to turn to; nobody out of reach or behind a wall.
+  expect(stage.nearest(one.x, one.z - 1, 1.6)).toEqual({ x: one.x, z: one.z })
+  expect(stage.nearest(one.x, one.z + 1, 1.6)).toEqual({ x: one.x, z: one.z })
+  expect(stage.nearest(one.x, one.z + 2, 1.6)).toBeNull()
+  expect(stage.nearest(one.x, one.z + 1, 1.6, () => false)).toBeNull()
   // The beam goes far, but only along its line.
   stage.strike(one.x + 2, one.z + 8, 0, 10, 0.9)
   run(0.1, one.x, one.z)

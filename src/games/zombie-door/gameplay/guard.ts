@@ -13,7 +13,7 @@ import { lanternLight, newLanterns } from './jungle.ts'
 import { prices } from './levels.ts'
 import { circleOf, skillOf } from './skills.ts'
 import type { Point } from '../../../walkmap'
-import { canStand, lostLand } from './stand.hot.ts'
+import { canStand, lostLand, walled } from './stand.hot.ts'
 
 export { canStand, lostLand }
 
@@ -36,9 +36,11 @@ export const downFor = 3
 export const upSafe = 2.5
 export const swingRest = 0.42
 export const swingHits = 0.14
+/** Metres the racket gets, and how near a nest has to be. */
+export const racketFar = 1.6, nestFar = racketFar * Math.SQRT2
 /** Whoever wears Goku throws a beam instead of swinging a racket: how many metres it goes and to each side of its middle, from when until when it
- *  strikes and how often, seconds until the next one, and how far to each side it turns by itself to whoever is near. */
-export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, rest: 1.95, turns: 1.2 }
+ *  strikes and how often, and seconds until the next one. */
+export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, rest: 1.95 }
 /** Seconds between two blows of somebody, and until one lands. */
 export const nextBlow = (me: Me) => me.hero.beam ? beam.rest : swingRest
 export const landsAt = (me: Me) => me.hero.beam ? beam.from : swingHits
@@ -481,23 +483,27 @@ export function pull(g: Guard, index: number): boolean {
   return true
 }
 
-/** Towards the nearest zombie somewhere ahead, so that a thumb need not aim. It follows them until the beam goes off. */
+/** Towards the nearest zombie all round that the blow gets to, so that one only has to press (owner, 2027-01-02); the racket turns to a nest when
+ *  there is none. It follows them until the blow lands. */
 export function aim(g: Guard, me: Me) {
-  let near = beam.far, yaw = me.yaw
-  for (const foe of g.foes) {
-    if (!foe.on || foe.safe || foe.hp <= 0) continue
-    const x = foe.x - me.x, z = foe.z - me.z, d = Math.hypot(x, z), to = Math.atan2(-x, -z)
-    if (d >= near || Math.abs(Math.atan2(Math.sin(to - me.yaw), Math.cos(to - me.yaw))) > beam.turns) continue
+  let near = me.hero.beam ? beam.far : racketFar, found = false
+  const look = (atX: number, atZ: number) => {
+    const x = atX - me.x, z = atZ - me.z, d = Math.hypot(x, z)
+    if (d >= near || walled(me.x, me.z, atX, atZ, 0)) return
     near = d
-    yaw = to
+    found = true
+    me.yaw = Math.atan2(-x, -z)
   }
-  me.yaw = yaw
+  for (const foe of g.foes) if (foe.on && !foe.safe && foe.hp > 0) look(foe.x, foe.z)
+  if (found || me.hero.beam) return
+  near = nestFar
+  g.nests.forEach((left, i) => { if (left > 0) look(nestSpots[i].x + (g.turn % 2 ? 4 : -4), nestSpots[i].z) })
 }
 
 export function swing(g: Guard): boolean {
   if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < nextBlow(g.me)) return false
   g.me.swing = 0
-  if (g.me.hero.beam) aim(g, g.me)
+  aim(g, g.me)
   return true
 }
 
