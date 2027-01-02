@@ -67,6 +67,9 @@
   /* The arcs round the big button in the corner (docs/LOOK.md, section 8): how far out each lies from the middle of the big
      button, 12 px clear of it. The top one stands right over that middle and the one beside it level with it. */
   --act-up: 40px;
+  /* Right over the stick; without one (a keyboard) down in the corner. */
+  --over-stick: 150px;
+  --move-left: 50px;
   --arc: calc(var(--w-act) / 2 + 40px);
   --arc-out: 140;
   --arc-far: 190;
@@ -270,7 +273,8 @@
 .arcade:has(#park-privacy) { --words-top: calc(var(--map-end) + 98px); }
 .hud-words { position: absolute; z-index: var(--z-banner); top: var(--words-top); left: var(--w-edge-l); right: var(--words-right); bottom: var(--words-end); display: flex; flex-flow: column wrap; align-content: flex-start; gap: 12px 40px; overflow: clip; pointer-events: none; }
 /* It ends above the stick and the buttons. Each part is as wide as the column, so one that finds no room wraps beside it, out of sight, and never lies on them. */
-.arcade { --words-end: calc(var(--safe-bottom) + var(--act-up) + var(--w-act) + 84px); }
+.arcade { --words-end: calc(var(--safe-bottom) + max(var(--act-up) + var(--w-act) + 84px, var(--over-stick) + 64px)); }
+.arcade:has(.safari-drive) { --words-end: calc(var(--safe-bottom) + var(--over-stick) + 128px); }
 .hud-words > *, .hud-notes > *, .hud-slot > * { box-sizing: border-box; width: 100%; }
 .hud-words .hud-slot, .hud-notes { display: contents; }
 .hud-words .safari-notes:empty { display: none; }
@@ -426,9 +430,9 @@
 .arcade :is([data-arc="fan"], [data-arc="far"]) { --at: calc(86deg + var(--i) * 48rad / var(--out)); --r: calc(var(--out) * 1px); }
 .arcade .lobby-sprint-btn {
   position: absolute;
-  /* The top of the arc, right over the middle of the big button. */
-  right: calc(var(--w-edge) + 4px + var(--w-act) / 2 - 28px);
-  bottom: calc(var(--safe-bottom) + var(--act-up) + var(--w-act) / 2 + var(--arc) - 28px);
+  /* How one moves is all on the left: over the middle of the stick, and the arc on the right is for what one does. */
+  left: calc(var(--safe-left) + var(--move-left));
+  bottom: calc(var(--safe-bottom) + var(--over-stick));
   z-index: 4;
   display: grid;
   place-items: center;
@@ -858,8 +862,8 @@
 .arcade .safari-bag { position: static; display: contents; }
 .arcade .safari-acts button:is([data-arc="fan"], [data-arc="far"]) { width: 44px; height: 44px; }
 .arcade .safari-acts button:is([data-arc="fan"], [data-arc="far"]) svg { width: 28px; height: 28px; }
-/* Stopping and driving on: over the stick, under the thumb that steers, where it is in nobody's way. */
-.arcade .safari-acts.safari-drive { right: auto; left: 22px; bottom: calc(var(--safe-bottom) + 150px); width: 56px; height: 56px; }
+/* Stopping and driving on: in one line with the running button, right over it. */
+.arcade .safari-acts.safari-drive { right: auto; left: calc(var(--safe-left) + var(--move-left)); bottom: calc(var(--safe-bottom) + var(--over-stick) + 64px); width: 56px; height: 56px; }
 .arcade .safari-acts button[data-arc="stick"] { inset: 0; translate: none; }
 .arcade .safari-wants svg { width: 40px; height: 40px; }
 
@@ -1503,6 +1507,7 @@
 @media (min-width: 741px) and (hover: hover) and (pointer: fine) {
   .arcade .lesson-cue:has(.swipe-icon, .cue-words[data-shown="false"]) { top: 88%; }
   .arcade {
+    --over-stick: 40px;
     --w-btn: 48px;
     --w-lang: 72px;
     --w-map: 140px;
@@ -1598,7 +1603,8 @@
   .arcade .sheet-foot .primary { min-height: 52px; }
   .arcade .sheet .result-total,
   .arcade .race-result-place b { font-size: 88px; }
-  .arcade { --w-btn: 40px; --w-map: 80px; --w-act: 74px; --act-up: 30px; --hud-top: max(10px, var(--safe-top)); }
+  /* No room over the stick, under the map and its words: how one moves stands beside it. */
+  .arcade { --over-stick: 20px; --move-left: 146px; --w-btn: 40px; --w-map: 80px; --w-act: 74px; --act-up: 30px; --hud-top: max(10px, var(--safe-top)); }
   .arcade .virtual-joystick,
   .arcade .virtual-joystick[data-race="true"] { bottom: calc(var(--safe-bottom) + 20px); }
   .arcade .action-pill.gta-prompt,

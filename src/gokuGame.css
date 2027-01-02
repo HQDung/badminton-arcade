@@ -72,8 +72,6 @@
 .arcade :is(.harry-actions, .goku-acts) button:active { transform: scale(.94); }
 .arcade :is(.harry-actions, .goku-acts) button:disabled { opacity: .55; cursor: default; }
 .arcade :is(.harry-actions, .goku-acts) button:focus-visible { outline: 3px solid var(--w-sky, #9ee8ff); outline-offset: 2px; }
-.arcade .harry-actions button[data-arc="fan"] { width: 44px; height: 44px; }
-.arcade .harry-actions button[data-arc="fan"] .act-icon { width: 27px; height: 27px; }
 /* Goku changes with the golden bolt, as beyond the gate. On the safari the fan of the bag has that place: it opens with it, on the second layer beside the shoes. */
 .arcade .goku-acts button { background: var(--w-gold); }
 .arcade:has(.safari-acts) .goku-acts { display: none; }

@@ -3592,7 +3592,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             )}
             {gokuHudVisible && walking && !overThere && gokuHud.transformVisible && (
               <div className="goku-acts">
-                <button type="button" data-arc="over" data-transform aria-label={text.goku.transform} title={text.goku.transform}
+                <button type="button" data-arc="top" data-transform aria-label={text.goku.transform} title={text.goku.transform}
                   disabled={gokuHud.transformDisabled} onClick={() => controller.current?.transformGoku()}>
                   <ActionIcon kind="transform" />
                 </button>
@@ -3601,8 +3601,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             {harryHudVisible && harryHud.visible && (
               <div className="harry-actions" role="group" aria-label={text.harry.actionsAria}>
                 {/* Firing is what the big button does; the others lie on the arc round it. */}
-                {([['aim', 'side'], ['special', 'slant'], ['reload', 'fan']] as const).map(([action, arc]) => (
-                  <button key={action} type="button" data-arc={arc} style={arc === 'fan' ? { '--i': 1 } as CSSProperties : undefined}
+                {([['aim', 'side'], ['special', 'slant'], ['reload', 'top']] as const).map(([action, arc]) => (
+                  <button key={action} type="button" data-arc={arc}
                     aria-label={text.harry.actions[action]} title={text.harry.actions[action]}
                     aria-pressed={action === 'aim' ? harryHud.aimPressed : undefined}
                     disabled={action === 'aim' ? harryHud.aimDisabled
