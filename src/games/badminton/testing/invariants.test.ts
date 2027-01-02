@@ -3290,17 +3290,16 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(cityMapDistance({ x: cityStops.pho.x + 0.4, z: cityStops.pho.z }, 'pho')).toBe(0)
   })
 
-  it('gives the shop and activity stops their own pill, plus the cemetery and the safari desk, none to the people one passes, and leaves the rest to the App (CS1)', () => {
+  it('gives the shop and activity stops their own pill, plus the safari desk, none to the people one passes, and leaves the rest to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
-    // In the cemetery the things themselves are touched, so no pill goes there.
-    const cemeteryStop: CityStop = 'nghia-trang'
-    const listed = [...shopStops, ...activityStops, cemeteryStop, 'safari' as CityStop]
+    // The cemetery tells by itself when a ghost is close enough for a button (CemeteryOverlay, `onPill`).
+    const listed = [...shopStops, ...activityStops, 'safari' as CityStop]
     expect(new Set(listed).size).toBe(listed.length)
-    expect(listed).toHaveLength(8)
+    expect(listed).toHaveLength(7)
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
-    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'flappy-bird', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour', ...npcStops].sort())
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'flappy-bird', 'khu-dan-cu', 'nghia-trang', 'nursing', 'race', 'rap-xiec', 'tuan-tour', ...npcStops].sort())
     expect(cityStopHasAction(null)).toBe(false)
     for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
     for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])

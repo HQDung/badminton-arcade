@@ -1,11 +1,12 @@
 import { createPortal } from 'react-dom'
 import { CareIcon, careOf } from './careArt'
-import { befriend, canBefriend, heartsOf, type FriendsSave } from './friends'
-import { mothers, nearAnimal, nearMother, type SafariPlantId } from './safariFriends'
+import { befriend, canBefriend, heartsOf, type FriendId, type FriendsSave } from './friends'
+import { friendSpot } from './friendPlaces'
+import { nearAnimal, nearPlant, type Plant } from './safariFriends'
 // The safari's screen layer: the ticket desk, and picture buttons for whatever can
 // be done right now. The safari itself runs in the scene; this only looks at it a
 // few times a second.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { canAfford, localDay, type Wallet } from './cityGame'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
@@ -102,7 +103,7 @@ export function carNote(safari: Safari, heading: number, last: CarState | null):
 
 type Act = Exclude<keyof typeof art, 'bag'>
 const offerKeys = { yes: 'KeyY', no: 'KeyX' }
-const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', map: 'KeyN', shoes: 'KeyC' }
+const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyV', getOut: 'KeyV', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', map: 'KeyN', shoes: 'KeyC' }
 
 // What the visitor can do at this moment, main action first.
 export function safariActs(safari: Safari): Act[] {
@@ -123,14 +124,14 @@ export function safariActs(safari: Safari): Act[] {
   return acts
 }
 
-// Only what matters at this moment has a button of its own, and the running shoes; the
-// rest waits in the bag.
-export function layActs(acts: readonly Act[], hunted: boolean, waiting: boolean): { main: Act | null; now: Act | null; bag: Act[] } {
-  const main = acts.find((what) => what === 'getIn' || what === 'getOut') ?? null
-  const has = (what: Act) => acts.includes(what)
-  const now = hunted && has('shock') && !waiting ? 'shock' : hunted && has('horn') ? 'horn'
-    : acts.find((what) => what === 'halt' || what === 'drive') ?? null
-  return { main, now, bag: acts.filter((what) => what !== main && what !== now && what !== 'shoes') }
+// Every button has one place and keeps it, as in the zombie game (owner, 2027-01-02): none moves up or takes another's when one comes or goes.
+// In the corner what one does, in a car the one thing it can do itself; getting in or out to its left, stopping and driving on over the
+// stick, and the bag on the slant, where every thing has its own place too.
+// What is in the bag: four on the near arc, whatever is wanted less often on a second one behind it.
+export const bagSlots = { fan: ['fruit', 'fish', 'zebra', 'map'], far: ['horn', 'shoes'] } as const satisfies Record<string, readonly Act[]>
+export function layActs(acts: readonly Act[]): { main: Act | null; car: Act | null; drive: Act | null } {
+  const one = (...any: Act[]) => acts.find((what) => any.includes(what)) ?? null
+  return { main: acts.includes('getOut') ? one('shock') ?? one('horn') : null, car: one('getIn', 'getOut'), drive: one('halt', 'drive') }
 }
 
 // The desk opens by itself once on every arrival, with a ticket or without, on foot or
@@ -141,7 +142,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, openDeskRequest = 0, words, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onRefund, onPill, keyTaken, friends, onFriend, openDeskRequest = 0, sought = null, onGo, words, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -152,6 +153,9 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   onRefund: (xu: number) => void
   // Told when getting in or out of a car takes the place of the App's action button.
   onPill: (taken: boolean) => void
+  /** Whom the visitor is looking for, and off to a place or a friend picked on the map. */
+  sought?: FriendId | null
+  onGo?: (spot: { x: number; z: number }, friend?: FriendId) => void
   // Where the car and a new animal are told, in the column at the top (`.hud-words`).
   words?: HTMLElement | null
   // Keys the player has given to walking or the city's own actions.
@@ -166,8 +170,10 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const copy = text.city.safari
   const held = useRef({ friends, onFriend })
   held.current = { friends, onFriend }
-  const [seed, setSeed] = useState<SafariPlantId | null>(null)
+  const [seed, setSeed] = useState<Plant | null>(null)
   const [beast, setBeast] = useState<Animal | null>(null)
+  /** A fierce one stands near that has not eaten: the big button feeds it, as long as there is fish. Without any it is the walker's own blow. */
+  const [hungry, setHungry] = useState(false)
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
@@ -262,9 +268,11 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       const there = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       if (visitor.car) last.current = visitor.car
       // The plants to befriend: a seed is picked on foot, and food thrown by the mother calls a helper.
-      const all = mothers(safariLand()), { friends: known } = held.current
-      setSeed(active && !visitor.car ? nearMother(all, visitor.x, visitor.z, (id) => canBefriend(known, `plant:${id}`)) : null)
+      const { friends: known } = held.current
+      const plant = active && !visitor.car && visitor.x < safariGateX ? nearPlant(safariLand(), visitor.x, visitor.z, (id) => canBefriend(known, `plant:${id}`), sought) : null
+      setSeed((now) => now?.id === plant?.id && now?.x === plant?.x && now?.z === plant?.z ? now : plant)
       setBeast(active && !visitor.car ? nearAnimal(known, safari.animals, visitor) : null)
+      setHungry(active && !visitor.car && !visitor.inAir && safari.animals.some((one) => one.kind.fierce && one.tame <= 0 && Math.hypot(one.x - visitor.x, one.z - visitor.z) < 9))
       const next = {
         acts: active && there ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
@@ -281,7 +289,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     look()
     const id = window.setInterval(look, 200)
     return () => window.clearInterval(id)
-  }, [controller, active, atDesk])
+  }, [controller, active, atDesk, sought])
   // Never again while they stay there: it would come back each time it is closed.
   const asked = useRef(false)
   const lastDeskRequest = useRef(0)
@@ -387,16 +395,18 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     } else boards.current = true
     controller.current?.unlockAudio()
     setDeskOpen(false)
+    // On to whoever they came for, now that the boom is up.
+    if (safari && sought) onGo?.(friendSpot(sought), sought)
   }
 
   const bag = Object.fromEntries(goodIds.map((id, i) => [id, Number(view.bag.split(',')[i] ?? 0)])) as Bag
   const left: Partial<Record<Act, number>> = { fruit: bag.fruit, fish: bag.fish, zebra: bag.zebra, horn: view.acts.includes('getOut') ? undefined : bag.air }
   const acts = view.acts ? view.acts.split(',') as Act[] : []
-  const { main, now, bag: packed } = layActs(acts, view.hunted, view.waiting)
-  const button = (what: Act) => (
-    <button key={what === 'drive' ? 'halt' : what} type="button" data-act={what}
+  const { main, car, drive } = layActs(acts)
+  const button = (what: Act, arc: 'side' | 'stick' | 'fan' | 'far', i = 0) => (
+    <button key={arc === 'fan' || arc === 'far' ? what : arc} type="button" data-act={what} data-arc={arc} style={arc === 'fan' || arc === 'far' ? { '--i': i } as CSSProperties : undefined} data-urgent={(what === 'getOut' && view.state === 'broken') || undefined}
       aria-label={left[what] === undefined ? copy[what] : `${copy[what]}, ${left[what]}`} title={copy[what]} aria-pressed={what === 'shoes' ? view.worn : undefined}
-      disabled={what === 'shock' && view.waiting} onClick={() => { setUsed(used + 1); act(what) }}>
+      disabled={!acts.includes(what)} onClick={() => { setUsed(used + 1); act(what) }}>
       {art[what]}
       {left[what] !== undefined && <b aria-hidden="true">{left[what]}</b>}
       {desktop && <kbd aria-hidden="true">{keyOf[what]?.replace('Key', '').replace('Space', '␣')}</kbd>}
@@ -410,15 +420,38 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     const id = window.setTimeout(() => setBagOpen(false), 5000)
     return () => window.clearTimeout(id)
   }, [bagOpen, used])
-  const taken = main !== null
+  const feeds = hungry && bag.fish > 0 && !beast && !(seed && `plant:${seed.id}` === sought)
+  const taken = acts.length > 0 && (main !== null || beast !== null || seed !== null || feeds)
   useEffect(() => {
     onPill(taken)
     return () => onPill(false)
   }, [taken, onPill])
+  // Somebody to care for has the big button.
+  const care = !feeds && (beast || seed) && (() => {
+    const id = beast ? `animal:${beast.id}` as const : `plant:${seed!.id}` as const, kind = careOf(friends, id), first = !heartsOf(friends, id)
+    const label = first ? text.friends.befriend : text.friends.care[kind]
+    return (
+      <button key="care" id="city-action-pill" type="button" data-main data-befriend aria-label={label} title={label} onClick={() => {
+        const game = controller.current
+        if (beast) game?.befriend?.(kind, beast.x, beast.y, beast.z)
+        else if (seed) game?.befriend?.(kind, seed.x, groundY(seed.x, seed.z), seed.z)
+        onFriend((save) => befriend(save, id))
+        setBeast(null)
+        setSeed(null)
+      }}>
+        <CareIcon care={kind} first={first} />
+        {desktop && <kbd aria-hidden="true">E</kbd>}
+      </button>
+    )
+  })()
   const notes = (
     <div className="safari-notes">
       {view.car && (
         <CarBar note={view} offer={view.offer} offerLeft={view.offerLeft} onAnswer={answer} text={text} />
+      )}
+      {/* Whoever they came for wants fish, and there is none. */}
+      {hungry && !bag.fish && sought?.startsWith('animal:') && animalKinds[sought.slice(7) as AnimalId].fierce && (
+        <div className="safari-found safari-wants" role="img" aria-label={`${copy.fish}, 0`}>{art.fish}<b>0</b></div>
       )}
       {found && active && (
         <div key={found} className="safari-found" data-rare={animalKinds[found].rare} role="status">
@@ -432,7 +465,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     <>
       {view.frost && <div className="safari-frost" aria-hidden="true" />}
       {view.hunted && <div className="safari-chase" aria-hidden="true" />}
-      {atDesk && active && !main && (
+      {atDesk && active && !taken && (
         <button id="city-action-pill" className="action-pill gta-prompt safari-pill" type="button" aria-haspopup="dialog" onClick={() => setDeskOpen(true)}>
           <span className="gta-prompt-main"><span className="city-action-verb">{text.city.stops.safari.pill}</span></span>
           <span className="gta-keycap" aria-hidden="true"><ActionIcon kind="ticket" />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
@@ -440,31 +473,28 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       )}
       {acts.length > 0 && (
         <div className="safari-acts" role="group" aria-label={copy.actions}>
+          {care}
+          {feeds && (
+            <button id="city-action-pill" type="button" data-main aria-label={`${copy.fish}, ${bag.fish}`} title={copy.fish} onClick={() => act('fish')}>
+              {art.fish}
+              <b aria-hidden="true">{bag.fish}</b>
+              {desktop && <kbd aria-hidden="true">E</kbd>}
+            </button>
+          )}
           {main && (
-            <button id="city-action-pill" type="button" data-main data-urgent={(main === 'getOut' && view.state === 'broken') || undefined} aria-label={copy[main]} title={copy[main]} onClick={() => act(main)}>
+            <button id="city-action-pill" type="button" data-main data-quiet={!view.hunted || undefined} disabled={main === 'shock' && view.waiting} aria-label={copy[main]} title={copy[main]} onClick={() => act(main)}>
               {art[main]}
               {desktop && <kbd aria-hidden="true">E</kbd>}
             </button>
           )}
-          {now && button(now)}
-          {(beast || seed) && (() => {
-            const id = beast ? `animal:${beast.id}` as const : `plant:${seed!}` as const, care = careOf(friends, id), first = !heartsOf(friends, id)
-            return <button type="button" data-befriend aria-label={first ? text.friends.befriend : text.friends.care[care]} title={first ? text.friends.befriend : text.friends.care[care]} onClick={() => {
-            const game = controller.current, mother = seed && mothers(safariLand())[seed]
-            if (beast) game?.befriend?.(care, beast.x, beast.y, beast.z)
-            else if (mother) game?.befriend?.(care, mother.x, groundY(mother.x, mother.z), mother.z)
-            onFriend((save) => befriend(save, id))
-            setBeast(null)
-            setSeed(null)
-          }}><CareIcon care={care} first={first} /></button>
-          })()}
-          {acts.includes('shoes') && button('shoes')}
-          <button type="button" data-bag aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
-          {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}
+          {car && button(car, 'side')}
+          <button type="button" data-bag data-arc="slant" aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
+          {bagOpen && <div className="safari-bag">{bagSlots.fan.map((what, i) => button(what, 'fan', i))}{bagSlots.far.map((what, i) => acts.includes(what) && what !== main ? button(what, 'far', i) : null)}</div>}
         </div>
       )}
+      {drive && <div className="safari-acts safari-drive">{button(drive, 'stick')}</div>}
       {words ? createPortal(notes, words) : notes}
-      {mapOpen && dressed.current && <SafariMap safari={dressed.current} met={met} onClose={() => setMapOpen(false)} text={text} />}
+      {mapOpen && dressed.current && <SafariMap safari={dressed.current} met={met} friends={friends} onGo={onGo && ((spot, friend) => { setMapOpen(false); onGo(spot, friend) })} onClose={() => setMapOpen(false)} text={text} />}
       {deskOpen && <SafariDesk pass={pass} wallet={wallet} onBuy={buy} onClose={() => setDeskOpen(false)} text={text} />}
     </>
   )

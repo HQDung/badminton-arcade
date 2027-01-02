@@ -11,6 +11,8 @@ export type Walker = {
   sick: Body | null
   x: number; z: number; x1: number; z1: number; speed: number; yaw: number
   phase: number; bitten: boolean; pop: number; beast: boolean
+  /** What is left of a hop after a blow, from 1 to 0, how high it goes, and the ground it began on. */
+  hop: number; high: number; floor: number
 }
 export type Runner = Body & { on: boolean; fromX: number; fromZ: number; prey: Walker | null; toX: number; toZ: number; wait: number; take: number; time: number }
 export type Flight = { on: boolean; time: number; x: number; y: number; z: number; prey: Walker | null }
@@ -46,6 +48,23 @@ export function stepWalker(w: Walker, dt: number, time: number): void {
     w.sick.root.rotation.z = Math.sin(time * 2.1 + w.x) * 0.07
     w.sick.root.rotation.x = Math.sin(time * 1.3 + w.z) * 0.04
   }
+}
+
+/** Up in the air and once round; then they go on as if nothing had happened. */
+export function stepHop(w: Walker, dt: number): boolean {
+  if (w.hop <= 0) return false
+  const was = w.hop
+  w.hop = Math.max(0, was - dt / (0.45 + w.high * 0.25))
+  w.root.position.y = w.floor + Math.sin(w.hop * Math.PI) * w.high
+  w.root.rotation.y += (was - w.hop) * Math.PI * 2
+  return true
+}
+
+/** Whether a blow from x, z, facing the way `yaw` does, gets this far: all round the front for a racket, along a line when `wide` is given. */
+export function struck(x: number, z: number, yaw: number, far: number, wide: number, toX: number, toZ: number): boolean {
+  const dx = toX - x, dz = toZ - z, ax = -Math.sin(yaw), az = -Math.cos(yaw), along = dx * ax + dz * az
+  if (along <= 0) return false
+  return wide > 0 ? along < far && Math.abs(dx * az - dz * ax) < wide : dx * dx + dz * dz < far * far
 }
 
 function swing(body: Body, angle: number): void {

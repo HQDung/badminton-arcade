@@ -6,9 +6,10 @@ import { localDay } from './cityGame'
 import { cityStopHasAction } from './cityStops'
 import { copyFor } from './i18n'
 import { vi as viCopy } from './i18n.vi'
+import { emptyFriends, openHearts } from './friends'
 import { albumIds, animalIds, animalKinds, emptyPass, entryCost, goodIds, rareIds, readMet, rideIds } from './safariKinds'
 import { safariLand, safariLanding } from './safariLand'
-import { onIslandSheet, rareSpots, SafariMap } from './SafariMap'
+import { friendPins, fromIslandSheet, onIslandSheet, SafariMap } from './SafariMap'
 import { giveRide, makeSafari, petTarget, stepIn, stepOut } from './safariSim'
 
 const desk = (xu: number, pass = emptyPass(), text = copyFor.en) =>
@@ -55,8 +56,7 @@ it('shows only what can be done now', () => {
   // Running shoes always have a button of their own on foot, never in the bag.
   giveRide(safari, 'shoes')
   expect(safariActs(safari)).toEqual(['horn', 'shoes', 'fruit', 'map'])
-  expect(layActs(safariActs(safari), false, false)).toEqual({ main: null, now: null, bag: ['horn', 'fruit', 'map'] })
-  expect(layActs(safariActs(safari), true, false).now).toBe('horn')
+  expect(layActs(safariActs(safari))).toEqual({ main: null, car: null, drive: null })
   giveRide(safari, 'volt')
   stepIn(safari, safari.own!)
   expect(safariActs(safari)).toEqual(['getOut', 'halt', 'horn', 'shock', 'fruit', 'map'])
@@ -70,19 +70,20 @@ it('maps the island with the visitor on it, and hides rare animals not met yet',
   const safari = makeSafari()
   const hut = safariLand().huts[3]
   Object.assign(safari.visitor, { x: hut.x, z: hut.z, yaw: Math.PI / 2 })
-  const html = renderToString(<SafariMap safari={safari} met={['tete']} onClose={() => {}} text={viCopy} />)
+  const html = renderToString(<SafariMap safari={safari} met={['tete']} friends={emptyFriends()} onClose={() => {}} text={viCopy} />)
   const { x, y } = onIslandSheet(hut)
   expect(html).toContain(`translate(${x.toFixed(0)} ${y.toFixed(0)})`)
   // Facing east, which is to the left on this map.
   expect(html).toContain('rotate(-90)')
   expect(html).toContain('Tê tê')
   expect(html).not.toContain('Sao la')
-  expect(html.match(/data-met="true"/g)).toHaveLength(2)
+  expect(html.match(/data-met="true"/g)).toHaveLength(1)
+  // The map itself carries no animals but guardians to be found; the album below has them all.
+  expect(html.slice(0, html.indexOf('safari-album'))).not.toContain('<image')
   expect(html.match(/<li /g)).toHaveLength(animalIds.length)
   expect([...albumIds].sort()).toEqual([...animalIds].sort())
   for (const id of animalIds) expect(existsSync(`src/assets/safari/album/${id}.webp`), id).toBe(true)
   expect(rareIds).toEqual(animalIds.filter((id) => animalKinds[id].rare))
-  expect(new Set(rareSpots.map((spot) => `${spot.x},${spot.y}`)).size).toBe(rareIds.length)
 })
 
 it('reads a broken album as empty', () => {
@@ -102,14 +103,12 @@ it('leaves the action button of the ticket desk to the safari', () => {
   expect(cityStopHasAction('safari')).toBe(true)
 })
 
-it('keeps at most two buttons and the bag by the thumb', () => {
+it('gives every button a place of its own, and the big one never to a car', () => {
   const driving = ['getOut', 'halt', 'horn', 'shock', 'fruit', 'fish', 'map'] as const
-  expect(layActs(driving, false, false)).toEqual({ main: 'getOut', now: 'halt', bag: ['horn', 'shock', 'fruit', 'fish', 'map'] })
-  // With something after them, what drives it off comes out of the bag.
-  expect(layActs(driving, true, false).now).toBe('shock')
-  expect(layActs(driving, true, true).now).toBe('horn')
-  expect(layActs(['getIn', 'fruit', 'map'], false, false)).toEqual({ main: 'getIn', now: null, bag: ['fruit', 'map'] })
-  expect(layActs(['map'], true, false)).toEqual({ main: null, now: null, bag: ['map'] })
+  expect(layActs(driving)).toEqual({ main: 'shock', car: 'getOut', drive: 'halt' })
+  // A car at hand never has the big button: that is for a heart, a fish or a blow.
+  expect(layActs(['getIn', 'fruit', 'map'])).toEqual({ main: null, car: 'getIn', drive: null })
+  expect(layActs(['getOut', 'halt', 'horn', 'map'])).toEqual({ main: 'horn', car: 'getOut', drive: 'halt' })
 })
 
 describe('the one bar about cars', () => {
@@ -172,4 +171,19 @@ it('has no button for petting, however near a gentle animal stands', () => {
   Object.assign(safari.visitor, { car: null, inAir: false, x: animal.x + 1, z: animal.z })
   expect(petTarget(safari)).not.toBeNull()
   expect(safariActs(safari) as string[]).not.toContain('pet')
+})
+
+it('pins the guardians one has not yet of the newest map that is open, few at a time and none over another', () => {
+  const early = { ...openHearts(emptyFriends()), chapter: 3 as const }, late = { ...early, chapter: 16 as const }
+  const first = friendPins(early), all = friendPins(late)
+  expect(first.map(({ id }) => id)).toEqual(expect.arrayContaining(['plant:lau', 'plant:duoc']))
+  for (const pins of [first, all]) expect(pins.length).toBeLessThanOrEqual(5)
+  // Once those are found, the map before shows what is still missing there.
+  const found = { ...early, hearts: Object.fromEntries(first.map(({ id }) => [id, 1 as const])) }
+  expect(friendPins(found).length).toBeGreaterThan(0)
+  for (const pins of [first, all]) for (const a of pins) for (const b of pins) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} ${b.id}`).toBeGreaterThan(34)
+  expect(friendPins({ ...early, hearts: { 'plant:lau': 1 } }).some(({ id }) => id === 'plant:lau')).toBe(false)
+  expect(friendPins(emptyFriends())).toEqual([])
+  const back = fromIslandSheet(onIslandSheet({ x: -300, z: 20 }))
+  expect([back.x, back.z]).toEqual([-300, 20])
 })

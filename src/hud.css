@@ -64,6 +64,12 @@
   --hud-after: calc(var(--w-edge) - 5px + var(--w-btn) + 8px + var(--w-lang) + 8px);
   --w-map: 92px;
   --w-act: 84px;
+  /* The arcs round the big button in the corner (docs/LOOK.md, section 8): how far out each lies from the middle of the big
+     button, 12 px clear of it. The top one stands right over that middle and the one beside it level with it. */
+  --act-up: 40px;
+  --arc: calc(var(--w-act) / 2 + 40px);
+  --arc-out: 140;
+  --arc-far: 190;
   --w-edge: max(14px, var(--safe-right));
   --w-edge-l: max(14px, var(--safe-left));
   --w-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -264,7 +270,7 @@
 .arcade:has(#park-privacy) { --words-top: calc(var(--map-end) + 98px); }
 .hud-words { position: absolute; z-index: var(--z-banner); top: var(--words-top); left: var(--w-edge-l); right: var(--words-right); bottom: var(--words-end); display: flex; flex-flow: column wrap; align-content: flex-start; gap: 12px 40px; overflow: clip; pointer-events: none; }
 /* It ends above the stick and the buttons. Each part is as wide as the column, so one that finds no room wraps beside it, out of sight, and never lies on them. */
-.arcade { --words-end: calc(var(--safe-bottom) + var(--w-act) + 112px); }
+.arcade { --words-end: calc(var(--safe-bottom) + var(--act-up) + var(--w-act) + 84px); }
 .hud-words > *, .hud-notes > *, .hud-slot > * { box-sizing: border-box; width: 100%; }
 .hud-words .hud-slot, .hud-notes { display: contents; }
 .hud-words .safari-notes:empty { display: none; }
@@ -380,6 +386,9 @@
   box-shadow: 0 2px 3px rgba(26, 31, 68, 0.35), 0 5px 14px rgba(26, 31, 68, 0.4);
 }
 .arcade .action-pill.gta-prompt[data-pill="trip"] .gta-keycap { background: var(--w-navy); }
+/* Nothing to do here but strike a blow: quiet, so that coral always means there is something. */
+.arcade .action-pill.gta-prompt[data-pill="strike"] .gta-keycap { background: rgba(29, 43, 74, 0.72); }
+.arcade .action-pill.gta-prompt[data-pill="strike"] .act-icon { width: 62%; height: 62%; }
 .arcade .action-pill.gta-prompt:active .gta-keycap { transform: scale(0.9); }
 .arcade .act-icon { width: 70%; height: 70%; display: block; }
 .arcade .action-pill.gta-prompt[data-pill="trip"] .act-icon { width: 54%; height: 54%; }
@@ -405,35 +414,38 @@
 .arcade .coach-pill .coach-tip::after { left: auto; right: 34px; border-top-color: #fff; }
 .arcade .lobby-hint { padding: 0; font: 700 14px/1.2 var(--w-font); }
 .arcade .lobby-hint[data-locked="true"] { color: var(--w-gold); }
+/* The big button in the corner with its smaller ones on an arc round it, the same in the city, in the safari and beyond the gate. Each has its
+   own angle (`data-arc`) and keeps it; what a button opens lies as a fan on the arc further out. */
+.arcade :is(.safari-acts, .house-acts) { position: absolute; right: calc(var(--w-edge) + 4px); bottom: calc(var(--safe-bottom) + var(--act-up)); display: block; width: var(--w-act); height: var(--w-act); }
+.arcade :is(.safari-acts, .house-acts) button[data-arc] { position: absolute; right: 50%; bottom: 50%; translate: calc(50% + var(--r, var(--arc)) * cos(var(--at))) calc(50% - var(--r, var(--arc)) * sin(var(--at))); }
+.arcade [data-arc="top"] { --at: 90deg; }
+.arcade [data-arc="slant"] { --at: 135deg; }
+.arcade [data-arc="side"] { --at: 180deg; }
+.arcade [data-arc="fan"] { --out: var(--arc-out); }
+.arcade [data-arc="far"] { --out: var(--arc-far); }
+.arcade :is([data-arc="fan"], [data-arc="far"]) { --at: calc(86deg + var(--i) * 48rad / var(--out)); --r: calc(var(--out) * 1px); }
 .arcade .lobby-sprint-btn {
   position: absolute;
-  right: calc(var(--w-edge) + 4px);
-  bottom: calc(var(--safe-bottom) + var(--w-act) + 58px);
+  /* The top of the arc, right over the middle of the big button. */
+  right: calc(var(--w-edge) + 4px + var(--w-act) / 2 - 28px);
+  bottom: calc(var(--safe-bottom) + var(--act-up) + var(--w-act) / 2 + var(--arc) - 28px);
   z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   background: rgba(29, 43, 74, 0.72);
   color: #fff;
-  font: 800 14px/1 var(--w-font);
-  letter-spacing: 0.01em;
+  font: 800 20px/1 var(--w-font);
   box-shadow: 0 2px 3px rgba(26, 31, 68, 0.3), 0 5px 12px rgba(26, 31, 68, 0.32);
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
   user-select: none;
   transition: transform 0.1s ease, background-color 0.14s ease, color 0.14s ease;
-}
-.arcade .lobby-sprint-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
-.arcade .lobby-sprint-btn small {
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(26, 31, 68, 0.22);
-  font: 800 12px/1 var(--w-font);
 }
 .arcade .lobby-sprint-btn[data-active="true"] {
   background: var(--w-gold);
@@ -833,17 +845,23 @@
 .arcade .safari-found img { width: 48px; height: 48px; }
 .arcade .safari-found[data-rare="true"] { color: var(--w-gold); }
 
-.arcade .safari-acts { right: calc(var(--w-edge) + 4px); bottom: calc(var(--safe-bottom) + 40px); align-items: flex-end; gap: 12px; }
-/* The errand's button keeps its corner; the bag moves beside it. */
-.arcade .arena:has(.action-pill.gta-prompt) .safari-acts { right: calc(var(--w-edge) + var(--w-act) + 16px); }
-.arcade .safari-acts button svg { width: 32px; height: 32px; }
-.arcade .safari-acts button[data-main] { width: var(--w-act); height: var(--w-act); margin: 0; border: 0; background: var(--w-coral); }
-.arcade .safari-acts button[data-main] svg { width: 48px; height: 48px; }
+.arcade .safari-acts { z-index: 9; }
+.arcade .safari-acts button { width: 56px; height: 56px; margin: 0; border: 0; border-radius: 50%; background: var(--w-disc); color: #fff; filter: var(--w-lift); }
+.arcade .safari-acts button svg { width: 34px; height: 34px; }
+.arcade .safari-acts button[data-main] { position: absolute; inset: 0; width: var(--w-act); height: var(--w-act); background: var(--w-coral); }
+.arcade .safari-acts button[data-main][data-quiet] { background: var(--w-disc); }
+.arcade .safari-acts button[data-main] svg { width: 50px; height: 50px; }
 .arcade .safari-acts button:is([data-urgent], [aria-expanded="true"]) { background: #fff; color: var(--w-navy); }
-.arcade .safari-acts button[data-act="shoes"][aria-pressed="true"] { border-color: #fff; background: #ffc53d; color: #5a3200; }
+.arcade .safari-acts button[data-act="shoes"][aria-pressed="true"] { background: #ffc53d; color: #5a3200; }
+.arcade .safari-acts button:disabled { opacity: 0.45; }
 .arcade .safari-acts b { top: -6px; right: -6px; padding: 4px 6px 3px; background: #ffc53d; color: #5a3200; font: 800 14px/1 var(--w-font); }
-.arcade .safari-bag { bottom: 76px; gap: 12px; width: 196px; }
-.arcade .safari-bag button { margin: 0; }
+.arcade .safari-bag { position: static; display: contents; }
+.arcade .safari-acts button:is([data-arc="fan"], [data-arc="far"]) { width: 44px; height: 44px; }
+.arcade .safari-acts button:is([data-arc="fan"], [data-arc="far"]) svg { width: 28px; height: 28px; }
+/* Stopping and driving on: over the stick, under the thumb that steers, where it is in nobody's way. */
+.arcade .safari-acts.safari-drive { right: auto; left: 22px; bottom: calc(var(--safe-bottom) + 150px); width: 56px; height: 56px; }
+.arcade .safari-acts button[data-arc="stick"] { inset: 0; translate: none; }
+.arcade .safari-wants svg { width: 40px; height: 40px; }
 
 /* Big news, across the middle. */
 .arcade .gta-stinger-band,
@@ -1427,7 +1445,7 @@
 .arcade .sheet .safari-count button { font: 700 26px/1 var(--w-font); }
 .arcade .sheet .safari-enter { position: static; }
 .arcade .sheet .safari-enter:disabled { background: #77506f; color: #fff; }
-.arcade .sheet.safari-map svg[role="img"] { border-radius: 32px; }
+.arcade .sheet.safari-map svg[role="group"] { border-radius: 32px; }
 .arcade .sheet .safari-album { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 8px; margin: 0; }
 .arcade .sheet .safari-album li,
 .arcade .sheet .safari-album li[data-met="true"],
@@ -1631,13 +1649,13 @@
   .arcade .sheet-foot .primary { min-height: 52px; }
   .arcade .sheet .result-total,
   .arcade .race-result-place b { font-size: 88px; }
-  .arcade { --w-btn: 40px; --w-map: 80px; --w-act: 74px; --hud-top: max(10px, var(--safe-top)); }
+  .arcade { --w-btn: 40px; --w-map: 80px; --w-act: 74px; --act-up: 30px; --hud-top: max(10px, var(--safe-top)); }
   .arcade .virtual-joystick,
   .arcade .virtual-joystick[data-race="true"] { bottom: calc(var(--safe-bottom) + 20px); }
   .arcade .action-pill.gta-prompt,
   .arcade[data-lobby="true"] .action-pill.gta-prompt,
   .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .action-pill.gta-prompt,
-  .arcade :is(.gta-race-br, .safari-acts) { bottom: calc(var(--safe-bottom) + 30px); }
+  .arcade .gta-race-br { bottom: calc(var(--safe-bottom) + 30px); }
   .arcade .score .solo-points { --points: 56px; }
   .arcade .score.pvp-hud .pvp-streak b { font-size: 56px; }
   .arcade .arena-header { top: calc(var(--hud-top) + 48px); }

@@ -57,7 +57,7 @@ import { advanceWalkRoute, cemeteryBridgeFoot, cemeteryGateIn, cityStops, clipCa
   cameraCeiling, gangwaySlope, inRoofedRoom, resolveLobbyWalkPace, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './games/cemetery/gameplay/cemetery'
-import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
+import { emptyFriends, heartsOf, parkPlantIds, plantFriend, type FriendId, type FriendsSave, type FighterId, type ParkPlantId } from './friends'
 import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
@@ -85,7 +85,7 @@ import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
 import { tripRoute } from './streetTrip'
 import { mothers, seedMarks } from './safariFriends'
-import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from './safariLand'
+import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand, safariOpen } from './safariLand'
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
@@ -93,10 +93,13 @@ import { crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId 
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
-import { stepOut } from './safariSim'
+import { driveTo, stepOut, swat } from './safariSim'
+import { animalReach, pickReach, safariPlantIds } from './safariFriends'
+import { animalKinds, type AnimalId } from './safariKinds'
 import { heroOf } from './games/zombie-door/gameplay/heroes'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
-import { downFor, gateStart, news } from './games/zombie-door/gameplay/guard'
+import { downFor, gateStart, news, swingHits, swingRest } from './games/zombie-door/gameplay/guard'
+import { racketFar } from './games/zombie-door/gameplay/guard.hot'
 import { demoLevel, demoMates, levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
@@ -455,7 +458,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   /** Over there the racket is in the hand, unless the hands carry somebody. */
   function holdRacket(goku = athlete.goku()?.active === true) {
-    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !goku
+    const carries = !!house.guard?.carrying, inHand = (overThere || struckAt !== null) && !carries && !goku
     athlete.carry(overThere && carries)
     if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
     backMount.setEnabled(!inHand && !goku)
@@ -472,6 +475,45 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         dirty = true
       })
     }).catch(reportArchitectureError)
+  }
+  // A blow on the street, for fun: the racket comes off the back, swings as it does beyond the gate and goes back.
+  let struckAt: number | null = null, landed = false
+  function strike() {
+    const now = performance.now()
+    if (overThere || phoReturn || island?.safari.visitor.car || island?.safari.visitor.inAir || athlete.goku()?.active || (struckAt !== null && now - struckAt < swingRest * 1000)) return
+    social.perform(null)
+    struckAt = now
+    landed = false
+    wakeDraw = dirty = true
+    holdRacket()
+  }
+  /** When the beam of the street goes off, and how far it gets. */
+  let beamAt = 0, beamFar = 0, beamBlows = 0
+  function stepStrike(now: number) {
+    const { x, z } = player.position
+    if (beamAt && now >= beamAt) {
+      // As long as it shines, for somebody may walk into it.
+      const shines = !overThere && athlete.gokuCasting()
+      beamAt = shines && ++beamBlows < 4 ? now + beam.every * 1000 : 0
+      if (shines) {
+        walkway?.folk.strike(x, z, player.rotation.y, beamFar, beam.wide + 0.3, 1.5)
+        if (island?.awake) swat(island.safari, x, z, player.rotation.y, beamFar, beam.wide + 0.8)
+      }
+    }
+    if (struckAt === null) return
+    const t = (now - struckAt) / 1000
+    // Before anything else, or a slow frame would swing past everybody.
+    if (!landed && t >= swingHits && !overThere && !phoReturn && !raceActive) {
+      landed = true
+      walkway?.folk.strike(x, z, player.rotation.y, racketFar + 0.5)
+      if (island?.awake) swat(island.safari, x, z, player.rotation.y, racketFar + 0.9)
+    }
+    if (overThere || phoReturn || raceActive || t > 1.5) {
+      struckAt = null
+      athlete.swing(-1)
+      holdRacket()
+    } else athlete.swing(t < 0.36 ? t / 0.36 : -1)
+    dirty = true
   }
   /** One frame of the fight, before the walker moves. */
   function stepHouse() {
@@ -523,7 +565,66 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let turnRate = 0
   let finishTrip: ((arrived: boolean) => void) | undefined
 
+  /** Somebody of the safari one is looking for, and where a car is on its way to with the trip still to end. */
+  let seeking: { plant: Point | null; kind: AnimalId | null } | null = null, rideTo: Point | null = null, soughtAt = 0
+  function seekFriend(id: FriendId | null) {
+    const [kind, name] = id?.split(':') ?? [], plant = kind === 'plant' && safariPlantIds.find((one) => one === name)
+    seeking = plant ? { plant: mothers(safariLand())[plant], kind: null } : kind === 'animal' ? { plant: null, kind: name as AnimalId } : null
+    if (island) island.safari.sought = null
+    soughtAt = 0
+    dirty = true
+  }
+  /** Where they are right now: the nearest of its kind for an animal, the same one until it is given up. */
+  function soughtSpot(): Point | null {
+    if (!seeking || seeking.plant || !island) return seeking?.plant ?? null
+    const { safari } = island
+    if (!safari.sought) {
+      let near = Infinity
+      for (const one of safari.animals) {
+        const far = Math.hypot(one.x - player.position.x, one.z - player.position.z)
+        if (one.id !== seeking.kind || far >= near) continue
+        near = far
+        safari.sought = one
+      }
+    }
+    return safari.sought
+  }
+  /** Out of the car and the rest of the way on foot. */
+  function walkOn() {
+    const to = (seeking && soughtSpot()) ?? rideTo!
+    rideTo = null
+    if (island!.safari.visitor.car) leaveRide()
+    const { x, y, z } = island!.safari.visitor
+    player.position.set(x, y, z)
+    walk.waypoints = route(player.position, to, open)
+    walk.blockedFor = 0
+    walkUpdatedAt = performance.now()
+    finishPoint = walk.waypoints[walk.waypoints.length - 1]
+    followTrip = true
+    if (!walk.waypoints.length) endTrip(true)
+  }
+  /** On foot towards somebody: after them when they move, and to a stop right before them. */
+  function stepSought(now: number) {
+    if (!seeking || !finishTrip || rideTo || !island || island.safari.visitor.car) return
+    const at = soughtSpot()
+    if (!at) return
+    const dx = at.x - player.position.x, dz = at.z - player.position.z
+    if (Math.hypot(dx, dz) < (seeking.plant ? pickReach : animalReach) - 0.9) {
+      walk.waypoints.length = 0
+      marker.setEnabled(false)
+      player.rotation.y = heading = Math.atan2(-dx, -dz)
+      endTrip(true)
+      dirty = true
+    } else if (seeking.kind && onSafari(player.position.x, player.position.z) && now - soughtAt > 600) {
+      soughtAt = now
+      const way = route(player.position, at, open)
+      if (!way.length) return
+      walk.waypoints = way
+      finishPoint = way[way.length - 1]
+    }
+  }
   function endTrip(arrived = false) {
+    rideTo = null
     const finish = finishTrip
     followTrip = false
     turnRate = 0
@@ -1124,7 +1225,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     endTrip()
     if (island && riding) {
       if (onSafari(x, z)) {
-        Object.assign(island.safari.drive, { goal: true, goalX: x, goalZ: z })
+        driveTo(island.safari, x, z, seeking ? 7 : 2.5)
         dirty = true
         return
       }
@@ -1616,6 +1717,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     perform(a:Gesture|null){
       const now=performance.now()
       if(a&&now-local.since<250&&local.seq)return
+      // Pressed again in the air, a jump goes on to its end.
+      if(a==='Jump'&&local.action===a)return
       pivot.rotation.setAll(0);pivot.position.setAll(0)
       local.action=a===local.action?null:a;local.seq++;local.since=now;dirty=true
       walkPose(distance,false)
@@ -1653,11 +1756,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function rideAlong() {
     if (!island || raceActive) return false
     const { visitor, drive } = island.safari
+    // The car is gone from under them: the rest of the way is walked.
+    if (rideTo && !visitor.car && !visitor.inAir) walkOn()
     if (!visitor.car && !visitor.inAir) return false
     const across = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'))
     const ahead = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'))
     drive.steer = across || moveX
     drive.gas = ahead || moveY
+    if (rideTo && visitor.car) {
+      if (Math.abs(drive.steer) + Math.abs(drive.gas) > 0.1) endTrip(false)
+      else if (!drive.goal) {
+        // Right up to somebody, or to where no car gets through, it goes on on foot; anywhere else the car just stands there.
+        if (!drive.there) endTrip(false)
+        else if (seeking || Math.hypot(rideTo.x - visitor.car.x, rideTo.z - visitor.car.z) > 9) { walkOn(); return false }
+        else endTrip(true)
+      }
+    }
     walk.waypoints.length = 0
     marker.setEnabled(false)
     return true
@@ -1718,6 +1832,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     if (island.step(player.position.x, player.position.y, player.position.z, camera.position, nightLevel, raceActive ? 0 : frameDt,
       camera.rotation.y, Math.tan(camera.fov / 2) * engine.getAspectRatio(camera))) dirty = true
+    const sign = seeking && safariOpen() ? soughtSpot() : null
+    island.setSign(sign, seeking?.kind ? 2.2 + animalKinds[seeking.kind].size * 1.4 : 3.2, seeking?.kind ? animalReach : pickReach, camera.position)
+    if (sign) dirty = true
     const carried = visitor.car !== null || visitor.inAir
     if (carried || riding) {
       const seat = visitor.car ? 0.72 : 0
@@ -1988,10 +2105,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     stepHouse()
+    stepStrike(now)
     const watching = house.look.on > 0
     const direct = (keyboard || stick) && !house.down() && !casting && !watching
     if (direct) streetTurn = 0
     const riding = rideAlong()
+    stepSought(now)
     const filming = walkway?.folk.movie.on === true
     const movingAtStart = walk.waypoints.length > 0
     let raceFx = false
@@ -2137,7 +2256,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const active = riding || watching || filming || introActive || (!moving && !settled) ||
       gateNear || portal.state.open > 0 || portal.state.wash > 0 || portal.state.lag ||
       raceFx || concertNeedsFullRate(concert, player.position.x, player.position.z) ||
-      casting || athlete.gokuState() === 'transforming' || !!local.action ||
+      casting || athlete.gokuState() === 'transforming' || !!local.action || struckAt !== null ||
       !!neighbor || befriending || sipStartedAt !== undefined
     lastWalking = walking
     lastConcert = concert
@@ -2207,6 +2326,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dash = 1
     hunted = -1
     localMoving = false
+    if (rideTo && island) Object.assign(island.safari.drive, { goal: false, auto: false, there: true })
     endTrip()
     keys.clear()
     moveX = 0
@@ -2247,7 +2367,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // Loaded on the way, so that it shows in the arch as soon as one gets there.
     if (target.x === gateArrival.x && target.z === gateArrival.z) askOver()
     // On foot along the streets, just as the map shows it.
+    if (seeking && onSafari(target.x, target.z)) target = soughtSpot() ?? target
     move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
+    if (island?.safari.visitor.car && onSafari(target.x, target.z)) {
+      // By car there: it stops by itself, and the trip is over then.
+      rideTo = { x: target.x, z: target.z }
+      finishTrip = finish
+      return
+    }
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
@@ -2549,7 +2676,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     })
   }
 
-  return { enterPhoShift, leavePhoShift, showPhoShift, befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
+  return { strike, seekFriend, enterPhoShift, leavePhoShift, showPhoShift, befriend, social, arrive, pickRemotePlayer, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     getCameraHeading: (): number => cameraHeading,
@@ -2588,7 +2715,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
       const clip = kamehamehaClipAt(player.position.x, player.position.z, player.rotation.y)
       const started = athlete.startGokuKamehameha(now, clip.stopMeters, clip.hitObstacle)
-      if (started) gokuKamehamehaSeq++
+      if (started) {
+        gokuKamehamehaSeq++
+        beamAt = performance.now() + GOKU_KAME_CHARGE_END * 1000
+        beamBlows = 0
+        beamFar = GOKU_KAME_START_OFFSET + clip.stopMeters
+      }
       dirty = true
       return started
     },

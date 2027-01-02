@@ -64,7 +64,7 @@ import { PhoService } from './PhoService'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { currentLevel, doorStorageKey, finishLevel, houseButton, levels as doorLevels, loadGuardHud, loadHouseRoom, loadRaidScreen, makeHouseStore, readDoor, renumber, roomLeftOpen, unlocked, walkOn, writeDoor, type DoorSave, type GuardView, type HouseInvite, type HouseOpening, type HousePanel, type HouseRoomNow, type HouseWon } from './games/zombie-door'
-import { type FriendId, type ParkPlantId, broughtBy, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant , parkPlantIds, plantFriend, plantStep } from './friends'
+import { canBefriend, type FriendId, type ParkPlantId, broughtBy, chapterOf, friendsStorageKey, countPlay, type Chapter, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant , parkPlantIds, plantFriend, plantStep } from './friends'
 import { friendSpot } from './friendPlaces'
 import ParkGuide from './ParkGuide'
 import { friendCopyEn } from './friendCopy.en'
@@ -468,6 +468,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
   const [onboard, setOnboard] = useState<OnboardStep>(() => readOnboardStep(readSetting(onboardedStorageKey)))
   const [friendsOpen, setFriendsOpen] = useState(false)
+  // Whom one is on the way to befriend in the safari.
+  const [soughtFriend, setSoughtFriend] = useState<FriendId | null>(null)
   const [wheelOpen, setWheelOpen] = useState(false)
   const [lastActivity, setLastActivity] = useState<LastActivity | null>(() => readLastActivity(readSetting(lastActivityKey)))
   const travelGeneration = useRef(0)
@@ -858,7 +860,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onFolk: {
           cured: (id) => keepBites(cureOne(bitesRef.current, id)),
           near: setNearBitten,
-          sound: (kind) => { if (kind === 'cure') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'throw' ? 'cast' : 'splash') },
+          sound: (kind) => { if (kind === 'cure' || kind === 'bonk') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'throw' ? 'cast' : 'splash') },
         },
         onGateApproach: (near) => {
           if (!near || walkingToQuickCourt.current || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current || casiloOpenRef.current)) return
@@ -2785,7 +2787,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     else if (place === 'safari' && closingMenu) setSafariDeskRequest((n) => n + 1)
   }
 
-  function goToPlace(place: CityStop | 'gate', friend?: FriendId, openOnArrive = false) {
+  function goToPlace(place: CityStop | 'gate', friend?: FriendId, openOnArrive = false, spot?: Point) {
     if (casiloCardLockedRef.current) return
     const game = controller.current
     if (!game) return
@@ -2809,7 +2811,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }
     }
     // A friend is run to right up to where it is.
-    const target = friend ? friendSpot(friend) : place === 'gate' ? gateArrival : cityArrival(place)
+    const sought = place === 'safari' && friend && canBefriend(friendsRef.current, friend) ? friend : null
+    setSoughtFriend(sought)
+    game.seekFriend?.(sought)
+    const target = spot ?? (friend ? friendSpot(friend) : place === 'gate' ? gateArrival : cityArrival(place))
     const travel: Travel = { id: 'goto', label: place === 'gate' ? text.city.map.places.gate : text.city.stops[place].label, target }
     const generation = ++travelGeneration.current
     setTrip(travel)
@@ -3255,6 +3260,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
   const [safariPill, setSafariPill] = useState(false)
+  const [ghostPill, setGhostPill] = useState(false)
   const [safariDeskRequest, setSafariDeskRequest] = useState(0)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
@@ -3309,7 +3315,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // other moment gets the right action here, so there is never more than one
   // #city-action-pill in the DOM.
   const shelfPill = doorSpot === 'shelf' && friends.open && !trip
-  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip && doorSpot !== 'gate' && !shelfPill && !parkSpot
+  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill || ghostPill) && !trip && doorSpot !== 'gate' && !shelfPill && !parkSpot
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
   const pillButton = (kind: ActionKind, label: string, extra: string | undefined, onClick: () => void, hint?: string, dataId?: string) => (
     <button id="city-action-pill" className="action-pill gta-prompt" data-zone={controlZone} data-pill={dataId} type="button" title={hint ?? label} onClick={onClick}>
@@ -3354,7 +3360,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     } else if (inHall) {
       pill = pillButton('shuttle', text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else {
-      pill = pillButton('shuttle', text.lobby.quickPlay, undefined, goQuickPlay, undefined, 'quick')
+      // Nothing to do right here: whoever one is shows their own blow, the same as beyond the gate.
+      const beams = gokuSelected && gokuAvailable
+      pill = pillButton(beams ? 'beam' : 'racket', beams ? text.goku.kamehameha : text.lobby.swing, undefined, () => {
+        controller.current?.unlockAudio()
+        if (beams) controller.current?.kamehamehaGoku()
+        else controller.current?.strike()
+      }, undefined, 'strike')
     }
   }
 
@@ -3401,7 +3413,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
 
   /** In the city they stand in the column under the map: beside the coins they would lie on the map. Beyond the gate the HUD of the fight has them. */
-  const gokuButtons = gokuHudVisible && !overThere && gokuHud.kamehamehaVisible && (
+  const gokuButtons = gokuHudVisible && !overThere && (walking ? gokuHud.transformVisible : gokuHud.kamehamehaVisible) && (
     <div className="goku-actions">
       {gokuHud.transformVisible && (
         <button type="button" className="goku-transform-btn" disabled={gokuHud.transformDisabled}
@@ -3409,10 +3421,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           {gokuForm === 'transforming' ? text.goku.transforming : text.goku.transform}
         </button>
       )}
-      <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
+      {/* On the street the round button is the beam. */}
+      {!walking && <button type="button" className="goku-kamehameha-btn" disabled={gokuHud.kamehamehaDisabled}
         onClick={() => controller.current?.kamehamehaGoku()}>
         {gokuCasting ? text.goku.casting : text.goku.kamehameha}
-      </button>
+      </button>}
     </div>
   )
 
@@ -3530,7 +3543,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {walking && (chrome.city || chrome.joystick) && (
           <div className="lobby" onClickCapture={(event) => {
-            if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
+            if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill:not([data-pill="strike"])')) finishOnboard()
           }}>
             {chrome.joystick && !raceRunning && !desktop && <div
               className="virtual-joystick"
@@ -3559,11 +3572,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={toggleLobbySprint}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M13 2L4.5 13H11l-1 9 9.5-11H13l0-9Z" fill="currentColor" />
-                </svg>
-                <span>{text.lobby.sprint}</span>
-                {lobbySprint && <small>{'2×'}</small>}
+                {lobbySprint ? 'x2' : 'x1'}
               </button>
             )}
             {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
@@ -3621,7 +3630,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <div className="hud-slot" ref={setPlaceWords} />
         </div>}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
-          paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} text={text} />}
+          paused={chrome.overlay !== null} soft={softFrights} friends={friends} onFriend={updateFriends} onPill={setGhostPill} text={text} />}
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh && !houseRoom} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
@@ -3631,7 +3640,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </LazyChunk>
         )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={updateFriends} openDeskRequest={safariDeskRequest} words={safariWords} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} friends={friends} onFriend={(change) => { setSoughtFriend(null); controller.current?.seekFriend?.(null); updateFriends(change) }}
+          sought={soughtFriend} onGo={(spot, friend) => goToPlace('safari', friend, false, friend ? undefined : spot)} openDeskRequest={safariDeskRequest} words={safariWords} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}

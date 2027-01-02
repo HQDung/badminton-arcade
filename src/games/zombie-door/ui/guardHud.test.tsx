@@ -250,8 +250,11 @@ it('no button moves for the one that takes somebody away: it has a place of its 
   const acts = [...host.querySelectorAll('.house-acts > button:not([data-pull])')].map((button) => button.getAttribute('data-open') ?? button.id)
   await set({ pullable: false })
   expect([...host.querySelectorAll('.house-acts > button')].map((button) => button.getAttribute('data-open') ?? button.id)).toEqual(acts)
-  const css = readFileSync('src/games/zombie-door/ui/guardHud.css', 'utf8')
-  expect(css).toMatch(/\.house-acts button\[data-pull\] \{ position: absolute;/)
+  // No two of them share a place on the arc (src/cornerArc.test.ts).
+  await set({ pullable: true })
+  const places = [...host.querySelectorAll('.house-acts > button[data-arc]')].map((button) => button.getAttribute('data-arc'))
+  expect(places).toContain('side')
+  expect(new Set(places).size).toBe(places.length)
 })
 
 it('all that is said stands in one column with Start and Skip at its head', async () => {
@@ -621,7 +624,7 @@ it('keeps what one fights with round the big button, and the levels up under the
   expect(one('[data-transform]')).toBeNull()
   await show({ onTransform })
   // One more button for Goku, every other where it was; no word on it.
-  expect(acts().filter((name) => name !== 'transform')).toEqual(before)
+  expect(acts().filter((name) => name !== 'arc,transform')).toEqual(before)
   expect(one('[data-transform]').textContent).toBe('')
   await press(one('[data-transform]'))
   expect(onTransform).toHaveBeenCalledOnce()

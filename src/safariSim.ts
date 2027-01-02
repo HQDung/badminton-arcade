@@ -4,9 +4,11 @@
 import {
   animalIds, animalKinds, cars, emptyBag, pacing, type AnimalId, type AnimalKind, type Bag, type CarId, type RideId,
 } from './safariKinds'
-import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX, type HabitatId } from './safariLand'
+import { driveRoute, groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX, type HabitatId, type LandPoint } from './safariLand'
 import { canStand, chance, quickRun, scare, stepSafari } from './safariSim.hot'
 import type { Spray } from './safariSurface'
+import { burst } from './safariTools.hot'
+import { struck } from './folkStage.hot'
 
 export type AnimalMode = 'idle' | 'flee' | 'hunt' | 'food' | 'play' | 'ride' | 'visit'
 export type Animal = {
@@ -60,7 +62,9 @@ export type Safari = {
   trail: { x: Float32Array; z: Float32Array; head: number; count: number }
   line: Animal[]
   // `home`: the lap is done, so out through the gate and over the bridge.
-  drive: { steer: number; gas: number; auto: boolean; idle: number; goal: boolean; goalX: number; goalZ: number; home: boolean }
+  drive: { steer: number; gas: number; auto: boolean; idle: number; goal: boolean; goalX: number; goalZ: number; home: boolean
+    /** The bends on the way to a place picked on the map, which of them is next, how near to stop, how near it has come to the next of them and how long ago, how long it still backs out, how often it has, and whether it got there. */
+    way: readonly LandPoint[]; at: number; near: number; best: number; held: number; back: number; tries: number; there: boolean }
   // Another car on the way that the visitor is asked about, since when, those already
   // answered, and the one they are pulling up to.
   offer: CarState | null
@@ -80,6 +84,8 @@ export type Safari = {
   mock: boolean
   // The visitor is on foot on a quick run, set by the lobby; a car's run is `drive.goal`.
   run: boolean
+  // The animal the visitor is on the way to befriend: it waits for them.
+  sought: Animal | null
   showIn: number
   // Until the next gentle animal comes over by itself.
   callIn: number
@@ -108,13 +114,13 @@ export function makeSafari(seed = 11): Safari {
 // The same, with a pause after each kind of animal.
 export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, run: false, showIn: Infinity, callIn: 3,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, run: false, sought: null, showIn: Infinity, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
     bag: emptyBag(), shoes: false, worn: true,
     visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false, calm: 0, lastX: 0, lastZ: 0 },
     trail: { x: new Float32Array(180), z: new Float32Array(180), head: 0, count: 0 }, line: [],
-    drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false },
+    drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false, way: [], at: 0, near: 1.6, best: Infinity, held: 0, back: 0, tries: 0, there: false },
     time: 0, met: new Set(), seed, sound: nothing, puff: nothing,
   }
   const { road } = safariLand()
@@ -341,7 +347,15 @@ export function answerOffer(safari: Safari, yes: boolean) {
   // Nobody new comes after them on the way there.
   safari.truce = Math.max(safari.truce, swapSeconds)
   // As after a tap on the ground: the car pulls up there by itself.
-  Object.assign(drive, { goal: true, goalX: offer.x, goalZ: offer.z, idle: 9 })
+  Object.assign(drive, { goal: true, goalX: offer.x, goalZ: offer.z, idle: 9, way: [], near: 1.6 })
+}
+
+/** Drives to a place picked on the map, round whatever is in the way, and stops there: `near` metres from it. */
+export function driveTo(safari: Safari, x: number, z: number, near = 1.6) {
+  const { visitor, drive } = safari
+  if (!visitor.car) return
+  const way = driveRoute(visitor.car, { x, z })
+  Object.assign(drive, { goal: true, goalX: x, goalZ: z, idle: 9, way: way.length ? way : [{ x, z }], at: 0, near, best: Infinity, held: 0, back: 0, tries: 0, there: false })
 }
 function changeCar(safari: Safari, into: CarState) {
   const { visitor, drive } = safari
@@ -417,6 +431,19 @@ export function honk(safari: Safari): boolean {
   const { x, z } = self(safari)
   scare(safari, x, z, 24, 4, 7, 0.6, 0)
   return true
+}
+
+/** A blow of the racket or the beam: whoever it reaches starts, hops and makes off for a moment. Nobody is hurt. */
+export function swat(safari: Safari, x: number, z: number, yaw: number, far: number, wide = 0): number {
+  let hit = 0
+  for (const one of safari.animals) {
+    if (one.mode === 'ride' || one.jump > 0.3 || !struck(x, z, yaw, far + one.kind.size * 0.5, wide, one.x, one.z)) continue
+    hit++
+    Object.assign(one, { move: 0, mode: 'flee', timer: 2.4, jump: 0.6, puff: 0.5 })
+    if (one.kind.fierce) one.cool = 7
+    burst(safari, 'spark', 8, one.x, one.y + 1.2, one.z, 2.5, 2.5, 0.1, 0.6)
+  }
+  return hit
 }
 
 // Harmless and silly: fur on end, a hop, and off they go.

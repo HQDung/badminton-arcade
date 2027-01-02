@@ -6,11 +6,17 @@ import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 // The picture on the round action button: what a press will do, drawn as the
 // thing itself. Curves in a few flat colours, no letters (docs/LOOK.md).
 export type ActionKind =
-  | 'tent' | 'flight' | 'glove'
+  | 'racket' | 'beam' | 'tent' | 'flight' | 'glove'
   | 'shuttle' | 'ball' | 'bread' | 'noodles' | 'basket' | 'board' | 'lighthouse' | 'kite' | 'talk' | 'bus'
   | 'race' | 'heart' | 'bowl' | 'stretch' | 'tea' | 'ticket' | 'rod' | 'grip' | 'juice' | 'music' | 'cancel' | 'candy' | 'door' | 'throw' | 'friends' | 'hand' | 'can' | 'sun' | 'stake' | 'leaf' | 'dice'
 
 const ink = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+
+/** What one fights with, drawn the same in the city and beyond the gate. */
+export const blows = {
+  racket: <><ellipse cx="17" cy="16" rx="10" ry="12.5" transform="rotate(-38 17 16)" fill="#ffffff33" stroke="#fff" strokeWidth="3" /><path d="M11 10l13 13M9 16l11 11M16 7l10 10M24 9L10 23M27 14L15 26" stroke="#fff" strokeWidth="1.2" /><path d="M25 26l15 16" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /><path d="M34 8q8 6 7 17" fill="none" stroke="#ffe9a8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></>,
+  beam: <><path d="M20 15h24v18H20z" fill="#5cc8ff" opacity=".55" /><path d="M20 19h24v10H20z" fill="#d8f4ff" /><circle cx="17" cy="24" r="12" fill="#5cc8ff" /><circle cx="17" cy="24" r="7" fill="#fff" /></>,
+}
 
 const art: Record<ActionKind, ReactNode> = {
   friends: <><path d="M24 11Q15 5 5 8v31q10-2 19 4 9-6 19-4V8q-10-3-19 3Z" fill="#fff4dc" /><path d="M24 11v31" {...ink} stroke="#d9b98a" strokeWidth="2.400" /><path d="M14 30q-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2q0 4-7 9Z" fill="#ff6b8a" /><path d="M29 18l9-1M29 25l9-1M29 32l6-1" {...ink} stroke="#8fc07a" strokeWidth="3" /></>,
@@ -150,6 +156,8 @@ const art: Record<ActionKind, ReactNode> = {
     <path d="M14 24L3 15q3 9 0 18ZM34 24l11-9q-3 9 0 18Z" fill="#ff9db0" /><rect x="11" y="13" width="26" height="22" rx="10" fill="#f0a24a" />
     <path d="M19 13.500q-4 10 0 21M29 13.500q4 10 0 21" {...ink} stroke="#fff0d2" strokeWidth="2.600" />
   </g>,
+  racket: blows.racket,
+  beam: blows.beam,
   cancel: <path d="M13 13l22 22M35 13L13 35" {...ink} stroke="#fff" strokeWidth="6" />,
   // Casilô's die: a red rounded cube with five cream pips.
   dice: <g transform="rotate(-14 24 24)">

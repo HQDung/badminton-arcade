@@ -3632,9 +3632,14 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 }
 
 /* Safari: the island's map, and the album of rare animals under it. */
-.safari-map svg[role="img"] { display: block; flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 220px; border-radius: 16px; background: #3d8fb4; }
-.safari-map image, .safari-album img { filter: drop-shadow(0 2px 2px #0007); }
-.safari-map image[data-met="false"], .safari-album li[data-met="false"] img { filter: brightness(0) opacity(0.55); }
+.safari-map svg[role="group"] { display: block; flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 220px; border-radius: 16px; background: #3d8fb4; }
+.safari-album img { filter: drop-shadow(0 2px 2px #0007); }
+.safari-album li[data-met="false"] img { filter: brightness(0) opacity(0.55); }
+.safari-map svg[data-go] { cursor: pointer; }
+.safari-map-friend circle { fill: #fff6df; stroke: #ffc53d; stroke-width: 4; }
+.safari-map-friend path { fill: #ff6b4a; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.safari-map-friend:focus-visible { outline: none; }
+.safari-map-friend:focus-visible circle { stroke: #ff6b4a; }
 .safari-map-me path { fill: #ef3f36; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
 .safari-map-me [data-halo] { fill: #ffffff66; animation: safari-chase 0.9s ease-in-out infinite alternate; }
 .arcade[data-reduced="true"] .safari-map-me [data-halo] { animation: none; }
@@ -3689,18 +3694,12 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .arcade[data-reduced="true"] .safari-found { animation: none; }
 
 /* Safari: one short row by the thumb, clear of the joystick. The bag opens over it. */
-.safari-acts {
-  position: absolute; z-index: 9; pointer-events: none;
-  right: max(12px, var(--safe-right, 0px)); bottom: max(50px, calc(var(--safe-bottom) + 46px));
-  display: flex; flex-direction: row-reverse; gap: 8px;
-}
-.safari-bag { position: absolute; right: 0; bottom: 60px; display: flex; flex-flow: row-reverse wrap-reverse; gap: 8px; width: 172px; animation: safari-bag 0.14s ease-out; }
-/* On a low screen in one line, or it would reach the buttons above. */
-@media (max-height: 480px) { .safari-bag { flex-flow: row-reverse; width: auto; } }
-@keyframes safari-bag { from { opacity: 0; translate: 0 8px; } }
-.arcade[data-reduced="true"] .safari-bag { animation: none; }
+.safari-acts { pointer-events: none; }
+@keyframes safari-bag { from { opacity: 0; scale: 0.6; } }
+.safari-bag button { animation: safari-bag 0.14s ease-out; }
+.arcade[data-reduced="true"] .safari-bag button { animation: none; }
 .arcade .safari-acts button {
-  position: relative; width: 52px; height: 52px; padding: 0; pointer-events: auto; display: grid; place-items: center;
+  width: 52px; height: 52px; padding: 0; pointer-events: auto; display: grid; place-items: center;
   border: 1px solid #ffffff38; border-radius: 14px; background: #1a2a22e0; color: #fff6df; touch-action: manipulation;
 }
 .safari-pill { pointer-events: auto; }

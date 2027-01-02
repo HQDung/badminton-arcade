@@ -135,3 +135,25 @@ it('builds whoever looks the same only once, and one is cured without the others
   run(0.1)
   expect(stage.zombies().sort()).toEqual(alike.slice(1).sort())
 })
+
+it('hops whoever a blow reaches in front of one, hurts nobody and leaves them where they stood', () => {
+  const { stage, run, scene, on } = city(), apart = (a: (typeof cityFolk)[number], far: number) => cityFolk.every((b) => a === b || Math.hypot(a.x - b.x, a.z - b.z) > far)
+  const one = cityFolk.find((f) => !f.kept && !f.speed && !f.beast && apart(f, 3))!
+  const root = scene.getTransformNodeByName(`folk ${one.id}`)!
+  // Yaw 0 looks towards smaller z.
+  expect(stage.strike(one.x, one.z - 1, 0, 1.6)).toBe(0)
+  expect(stage.strike(one.x, one.z + 1, 0, 1.6)).toBe(1)
+  expect(on.sound).toHaveBeenCalledWith('bonk')
+  run(0.2, one.x, one.z)
+  expect(root.position.y).toBeGreaterThan(0.1)
+  run(1, one.x, one.z)
+  expect(root.position.y).toBeCloseTo(0)
+  expect(stage.zombies()).toEqual([])
+  // The beam goes far, but only along its line.
+  stage.strike(one.x + 2, one.z + 8, 0, 10, 0.9)
+  run(0.1, one.x, one.z)
+  expect(root.position.y).toBeCloseTo(0)
+  stage.strike(one.x, one.z + 8, 0, 10, 0.9)
+  run(0.1, one.x, one.z)
+  expect(root.position.y).toBeGreaterThan(0)
+})
