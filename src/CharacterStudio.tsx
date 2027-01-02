@@ -274,17 +274,16 @@ export function CharacterStudio({ saved, reduced, costumes = [], creatingForPark
     setPartAt(0)
   }
 
-  return <dialog ref={dialog} className="character-studio" data-park={creatingForPark || undefined} tabIndex={-1} aria-labelledby="studio-title"
+  return <dialog ref={dialog} className="character-studio" tabIndex={-1} aria-labelledby="studio-title"
     onCancel={event => { event.preventDefault(); onCancel() }}>
     <h2 id="studio-title" className="visually-hidden">{creatingForPark ? text.studio.createTitle : text.studio.title}</h2>
     <header className="studio-top">
-      <label className="studio-name"><StudioIcon kind="pencil" /><input value={name} onChange={event => setName(event.target.value)} aria-label={text.arcadeCloud.name} placeholder={text.arcadeCloud.name}
-        aria-invalid={!canSave} aria-required={creatingForPark || undefined} autoComplete="nickname" /></label>
+      <label className="studio-name" data-wrong={!canSave || undefined}><StudioIcon kind="pencil" /><input value={name} onChange={event => setName(event.target.value)} aria-label={text.arcadeCloud.name} placeholder={text.arcadeCloud.name}
+        aria-invalid={!canSave} aria-required={creatingForPark || undefined} autoComplete="nickname" />
+        {!canSave && name.trim() && <small role="status">{text.arcadeCloud.nameRule}</small>}</label>
       {!creatingForPark && <button type="button" className="studio-round" aria-expanded={devicesOpen} aria-label={text.arcadeCloud.devices} title={text.arcadeCloud.devices}
         onClick={() => setDevicesOpen(value => !value)}><StudioIcon kind="devices" /></button>}
       <button type="button" className="studio-round" aria-label={text.studio.close} onClick={onCancel}><CloseIcon /></button>
-      {!canSave && (creatingForPark || name.trim()) && <p role="status">{text.arcadeCloud.nameRule}</p>}
-      {creatingForPark && <p>{text.parkOnline.disclosure}</p>}
     </header>
     {/* First who one is; what stands under the figure belongs to that one only. */}
     <div className="studio-skins" role="group" aria-label={text.studio.samples} hidden={devicesOpen}>
