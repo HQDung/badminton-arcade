@@ -101,7 +101,9 @@ it('has six rows on the me tab, with everything under them', async () => {
     expect(button(label)).toBeDefined()
     await click('.sheet-back')
   }
-  await holds('character', text.settings.characterStudio)
+  // The studio opens with one press, without a page between.
+  await click('[data-row="studio"]')
+  expect(settings.onStudio).toHaveBeenCalledTimes(1)
   await holds('audio', text.settings.sound)
   await holds('display', text.settings.frights)
   await holds('controls', text.settings.resetCamera)
