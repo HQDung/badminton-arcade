@@ -3017,6 +3017,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (did === 'swing' && me?.hero.gun && me.swing === 0) shootInFight()
       return did
     },
+    /** The small button of a skin that has a second skill: one bullet. */
+    guardShoot() { if (house.shoot()) shootInFight() },
     guardPick: (id: FighterId) => house.pick(id),
     guardUse: () => house.use(),
     guardPull: () => house.pull(),

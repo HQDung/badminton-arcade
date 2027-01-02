@@ -153,6 +153,9 @@ it('gives the beam to whoever came in as Goku, the pistol to Harry, and a place 
   expect(guard.areas.filter((_, i) => placeOpen(guard, i))).toHaveLength(4)
   Object.assign(guard.foes[0], { on: true, hp: 50, armor: 0, x: guard.people[2].x, z: guard.people[2].z - 6, still: 99 })
   guard.people[2].yaw = 0
+  // Harry's small button: one bullet, and the three golden ones are still there.
+  await phones[1].say({ type: 'house_do', round: phones[1].room().round, seq: 1, what: 'shoot' })
+  expect([guard.people[1].swing < 1, guard.people[1].triple, guard.people[1].charge >= 6]).toEqual([true, false, true])
   await phones[2].say({ type: 'house_do', round: phones[2].room().round, seq: 1, what: 'swing' })
   expect(guard.people[2].swing).toBeLessThan(0.1)
   expect(phones[0].state().areas).toHaveLength(4)

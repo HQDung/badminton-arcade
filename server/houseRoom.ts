@@ -393,6 +393,7 @@ export class HouseRoomEngine {
     const { me } = g, x = me.x - Math.sin(me.yaw) * armsLength, z = me.z - Math.cos(me.yaw) * armsLength
     switch (what) {
       case 'swing': return void swing(g)
+      case 'shoot': return void swing(g, true)
       case 'change': return void change(me)
       case 'pick': return void pick(g, id!)
       case 'put': return void putDown(g, x, z, me.yaw)

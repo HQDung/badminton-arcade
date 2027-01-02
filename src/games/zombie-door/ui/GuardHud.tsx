@@ -40,6 +40,8 @@ export type GuardHudProps = {
   onDo: () => void
   /** The small button for what one stands beside. */
   onUse: () => void
+  /** One bullet, for a skin with a pistol. */
+  onShoot: () => void
   onStart: () => void
   /** Ends the tour of a map. */
   onSkip: () => void
@@ -66,7 +68,7 @@ export type GuardHudProps = {
   transforming?: boolean
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onUse, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom, onTransform, transforming }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onUse, onShoot, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom, onTransform, transforming }: GuardHudProps) {
   const [leaving, setLeaving] = useState(false)
   const view = useSyncExternalStore(store.subscribe, store.get)
   const shown = !!view && !view.down && !view.look
@@ -120,7 +122,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
           )}
           {said}
         </div>
-        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onUse={onUse} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} onTransform={onTransform} transforming={transforming} />}
+        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onUse={onUse} onShoot={onShoot} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} onTransform={onTransform} transforming={transforming} />}
       </>}
       {together && leaving && hud && !panel && (
         <Sheet open onClose={() => setLeaving(false)} className="house-sheet" title={text.houseRoom.leaveAsk} closeLabel={copy.close}
@@ -219,15 +221,16 @@ const ZombieMark = () => (
   <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
 )
 
-function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPanel, onRoom, onTransform, transforming }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onUse' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom' | 'onTransform' | 'transforming'>) {
-  const copy = text.house, stuck = view.act === 'put' && !view.room, kind = view.act === 'swing' ? view.blow : view.act, shoots = view.blow === 'shot' || view.blow === 'shots'
-  // Space does what E does, and Q is the small button for what one stands beside; E itself is looked after by the app, like every action button.
+function Buttons({ view, focus, text, desktop, onDo, onUse, onShoot, onPull, onDrop, onPanel, onRoom, onTransform, transforming }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onUse' | 'onShoot' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom' | 'onTransform' | 'transforming'>) {
+  const copy = text.house, stuck = view.act === 'put' && !view.room, kind = view.act === 'swing' ? view.blow : view.act, shoots = view.blow === 'shots'
+  // Space does what E does, and Q is the small button for what one stands beside, C the one of a second skill; E itself is looked after by the app, like every action button.
   useEffect(() => {
     if (!desktop) return
     const key = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' && event.code !== 'KeyQ' || event.repeat || event.defaultPrevented || event.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return
+      if (event.code !== 'Space' && event.code !== 'KeyQ' && event.code !== 'KeyC' || event.repeat || event.defaultPrevented || event.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return
       event.preventDefault()
       if (event.code === 'KeyQ') document.getElementById('house-here')?.click()
+      else if (event.code === 'KeyC') document.getElementById('house-side')?.click()
       else houseButton()?.click()
     }
     window.addEventListener('keydown', key)
@@ -246,6 +249,12 @@ function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPa
       {view.pullable && <button type="button" data-arc="slant" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
       {/* Only for whoever wears Goku, farthest from the thumb, for it is pressed once in a level; his beam is the big button. */}
       {onTransform && !view.demo && <button type="button" data-arc="over" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
+      {/* The same place for whoever wears Harry: one bullet at any time, while the three golden ones of the big button come back (owner, 2027-01-02). */}
+      {view.side && !view.carrying && <button type="button" id="house-side" data-arc="over" data-side={view.side} aria-label={copy.sides[view.side]} title={copy.sides[view.side]}
+        onPointerDown={(event) => { if (!event.button) onShoot() }}
+        onClick={(event) => { if (!event.detail) onShoot() }}>
+        <Art kind={view.side} />{desktop && <kbd aria-hidden="true">{text.gta.sideKey}</kbd>}
+      </button>}
       {/* What one stands beside never takes the place of the blow: pressed in a fight, that dug up a guardian (owner, 2027-01-02). Left of it, for
           whoever one wears. */}
       {view.here && <button type="button" id="house-here" data-arc="side" data-here={view.here} aria-label={copy.acts[view.here]} title={copy.acts[view.here]}
@@ -258,8 +267,8 @@ function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPa
       <button type="button" id="house-act" data-main data-act={view.act} data-blow={view.act === 'swing' ? view.blow : undefined} data-focus={focus === 'act' || undefined} aria-label={view.act === 'swing' ? copy.blows[view.blow] : copy.acts[view.act]} aria-disabled={stuck || view.act === 'swing' && view.resting || undefined}
         onPointerDown={(event) => { if (!event.button) onDo() }}
         onClick={(event) => { if (!event.detail) onDo() }}>
-        {/* The three bullets charge along the edge; while they do the button shoots single ones. */}
-        {shoots && <svg className="house-charge" key={`${view.blow} ${view.charging}`} data-full={view.blow === 'shots' || undefined} viewBox="0 0 48 48" aria-hidden="true" style={{ '--again': `${gun.again}s` } as CSSProperties}><circle cx="24" cy="24" r="22.300" pathLength="1" /></svg>}
+        {/* The three bullets charge along the edge, and the button is pale until they are back. */}
+        {shoots && <svg className="house-charge" key={`${view.resting} ${view.charging}`} data-full={!view.resting || undefined} viewBox="0 0 48 48" aria-hidden="true" style={{ '--again': `${gun.again}s` } as CSSProperties}><circle cx="24" cy="24" r="22.300" pathLength="1" /></svg>}
         <Art kind={kind} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}
       </button>
 {/* What one sees of it hangs over the head (guardArt.hot.ts). */}

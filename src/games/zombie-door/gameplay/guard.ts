@@ -41,16 +41,18 @@ export const racketFar = 1.6, nestFar = racketFar * Math.SQRT2
 /** Whoever wears Goku throws a beam instead of swinging a racket: how many metres it goes and to each side of its middle, from when until when it
  *  strikes and how often, and seconds until the next one. */
 export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, rest: 1.95 }
-/** Whoever wears Harry shoots instead (owner, 2027-01-02): one bullet for the nearest one, `far` metres, `from` and `rest` as with the beam. Every
- *  `again` seconds the same button has three golden ones, for the three nearest, which push back; until then it shoots single ones. `ahead` is how far
+/** Whoever wears Harry shoots instead (owner, 2027-01-02), `far` metres, `from` and `rest` as with the beam. The big button has three golden bullets for
+ *  the three nearest, back after `again` seconds; the small one at the top of the arc shoots single ones at the nearest, at any time. `ahead` is how far
  *  to the side a bullet may go, as a cosine. */
 export const gun = { far: 8, from: 0.18, rest: 0.64, again: 6, bullets: 3, ahead: 0.3 }
 /** Seconds between two blows of somebody, and until one lands. */
 export const nextBlow = (me: Me) => me.hero.beam ? beam.rest : me.hero.gun ? gun.rest : swingRest
 export const landsAt = (me: Me) => me.hero.beam ? beam.from : me.hero.gun ? gun.from : swingHits
-/** The next shot is the one with three bullets. */
+/** The three golden bullets are there. */
 export const charged = (me: Me) => !!me.hero.gun && me.charge >= gun.again
-export const blowOf = (me: Me): Blow => me.hero.beam ? 'beam' : !me.hero.gun ? 'racket' : charged(me) ? 'shots' : 'shot'
+export const blowOf = (me: Me): Blow => me.hero.beam ? 'beam' : me.hero.gun ? 'shots' : 'racket'
+/** Whether the big button has to wait. The racket is back before anybody sees it. */
+export const rests = (me: Me) => me.hero.gun ? !charged(me) : !!me.hero.beam && me.swing < beam.rest
 /** Whom the bullets fly to, the nearest first, as places in `foes`; returns how many. Nobody behind whoever shoots or behind a wall. */
 export function targets(g: Guard, me: Me, out: Int16Array): number {
   const ax = -Math.sin(me.yaw), az = -Math.cos(me.yaw), most = me.triple ? gun.bullets : 1
@@ -526,10 +528,12 @@ export function aim(g: Guard, me: Me) {
   g.nests.forEach((left, i) => { if (left > 0) look(nestSpots[i].x + (g.turn % 2 ? 4 : -4), nestSpots[i].z) })
 }
 
-export function swing(g: Guard): boolean {
+/** The big button's blow, or with `single` one bullet of a pistol. */
+export function swing(g: Guard, single = false): boolean {
+  if (g.me.hero.gun ? !single && !charged(g.me) : single) return false
   if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < nextBlow(g.me)) return false
   g.me.swing = 0
-  g.me.triple = charged(g.me)
+  g.me.triple = !!g.me.hero.gun && !single
   if (g.me.triple) g.me.charge = 0
   aim(g, g.me)
   return true

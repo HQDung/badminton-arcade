@@ -123,6 +123,7 @@ export type GameController = {
   houseSpots: () => import('./games/zombie-door/app/houseGuard').HouseSpots
   guardPick: (id: import('./friends').FighterId) => boolean
   guardUse: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
+  guardShoot: () => void
   guardPull: () => void
   guardDrop: () => void
   guardStart: () => void
@@ -574,6 +575,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     houseSpots: lobby.houseSpots,
     guardPick: lobby.guardPick,
     guardUse: lobby.guardUse,
+    guardShoot: lobby.guardShoot,
     guardPull: lobby.guardPull,
     guardDrop: lobby.guardDrop,
     guardStart: lobby.guardStart,

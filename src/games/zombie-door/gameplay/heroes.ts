@@ -4,8 +4,10 @@
 import { readAppearance, type Appearance } from '../../../characterAppearance.ts'
 import type { Me } from './guard'
 
-/** What the big button does for somebody right now. Each has its picture (houseArt.tsx) and its words (`house.blows`), or it does not build. */
-export type Blow = 'racket' | 'beam' | 'shot' | 'shots'
+/** What the big button does for somebody right now. Each, like each `Side`, has its picture (houseArt.tsx) and its words (`house.blows`), or it does not build. */
+export type Blow = 'racket' | 'beam' | 'shots'
+/** A weaker skill of the same skin, on the small button at the top of the arc. */
+export type Side = 'shot'
 export type Hero = {
   /** Bites they take before they fall. */
   readonly power: number
@@ -13,7 +15,7 @@ export type Hero = {
   readonly blow: number
   /** A beam instead of the racket, and what one blow of it does before and after they have transformed. */
   readonly beam?: readonly [base: number, changed: number]
-  /** A pistol instead of the racket, and what each of its three golden bullets does once it is charged; a single one does `blow`. */
+  /** A pistol instead of the racket, and what each of its three golden bullets does once they are charged; a single one, on the small button, does `blow`. */
   readonly gun?: number
 }
 /** A skin never fights with the plain racket alone. */
@@ -30,12 +32,14 @@ export function heroOf(look: string | null | undefined): Hero {
   return character ? heroes[character] : plain
 }
 
+/** Seconds since the golden bullets went off, for whoever has not shot them yet: they are there as a level begins. */
+const charged = 9
 /** Somebody comes as this hero: whole in the calm, never healed by it in a fight. */
 export function wear(me: Me, hero: Hero, whole = true) {
   me.power = whole ? hero.power : Math.min(me.power, hero.power)
   me.hero = hero
   me.changed = false
-  me.charge = 0
+  me.charge = charged
 }
 /** They have transformed: their beam is stronger until the level is over. */
 export function change(me: Me): boolean {
