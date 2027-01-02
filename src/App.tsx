@@ -11,7 +11,7 @@ import { isPhoConfirmKey } from './phoInput'
 import { parkSocketUrl, type ParkActivity } from './multiplayer/park/protocol'
 import { biteAfterWin, biteStorageKey, cureOne, flood, floodTogether, readBites, rollBite, seeded, writeBites, type Bite } from './bitten'
 import { cityFolk } from './cityFolk'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, TargetIcon } from './icons'
 import { MenuIcon as SheetMenuIcon } from './menuIcons'
 import { placeItem } from './cityPlaceArt'
@@ -73,6 +73,7 @@ import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
 import { appearanceKey, legacyGokuCharacterKey, migrateLegacyGoku, wearsClubShirt, type Appearance } from './characterAppearance'
 import { gokuHudActions } from './gokuHud'
+import { harryHudActions, type HarryLiveState } from './harryActions'
 import { playerNameChanged, playerNameKey } from './cloudSave/schema'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeShort, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import './gokuGame.css'
@@ -444,6 +445,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [gokuForm, setGokuForm] = useState<'base' | 'gold' | 'transforming'>('base')
   const [gokuCasting, setGokuCasting] = useState(false)
   const [gokuAvailable, setGokuAvailable] = useState(false)
+  const harrySelected = appearance.character === 'harry'
+  const [harryLive, setHarryLive] = useState<HarryLiveState>({ available: false, aiming: false, busy: false })
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
   const [gameMenuOpen, setGameMenuOpen] = useState(false)
@@ -792,6 +795,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const playerRaceColor = wearsClubShirt(appearance) ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
   const gokuHud = gokuHudActions({ selected: gokuSelected, form: gokuForm, casting: gokuCasting, available: gokuAvailable })
   const gokuHudVisible = !phoActive && !raceRunning && !studioOpen && chrome.overlay === null && (walking || phase === 'playing')
+  const harryHud = harryHudActions({ selected: harrySelected, available: harryLive.available, aiming: harryLive.aiming, busy: harryLive.busy })
+  const harryHudVisible = !phoActive && !raceRunning && !studioOpen && chrome.overlay === null && walking && chrome.lobby && !overThere
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
   const playCue = soloMatch?.result ? text.menu.matchPoint(soloMatch.result.scorer === 'player') : pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
@@ -877,6 +882,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onGokuForm: setGokuForm,
         onGokuCast: setGokuCasting,
         onGokuAvailable: setGokuAvailable,
+        onHarryState: setHarryLive,
         onPaused: () => {
           courtGesture.current = null
           joystickPointer.current = null
@@ -3224,6 +3230,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setGokuCasting(false)
       setGokuAvailable(false)
     }
+    if (next.character !== 'harry') setHarryLive({ available: false, aiming: false, busy: false })
     if (name) {
       saveSetting(playerNameKey, name)
       window.dispatchEvent(new Event(playerNameChanged))
@@ -3361,8 +3368,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       pill = pillButton('shuttle', text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else {
       // Nothing to do right here: whoever one is shows their own blow, the same as beyond the gate.
-      const beams = gokuSelected && gokuAvailable
-      pill = pillButton(beams ? 'beam' : 'racket', beams ? text.goku.kamehameha : text.lobby.swing, undefined, () => {
+      const beams = gokuSelected && gokuAvailable, shoots = harrySelected && harryLive.available
+      pill = pillButton(beams ? 'beam' : shoots ? 'fire' : 'racket', beams ? text.goku.kamehameha : shoots ? text.harry.actions.fire : text.lobby.swing, undefined, () => {
         controller.current?.unlockAudio()
         if (beams) controller.current?.kamehamehaGoku()
         else controller.current?.strike()
@@ -3574,6 +3581,21 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               >
                 {lobbySprint ? 'x2' : 'x1'}
               </button>
+            )}
+            {harryHudVisible && harryHud.visible && (
+              <div className="harry-actions" role="group" aria-label={text.harry.actionsAria}>
+                {/* Firing is what the big button does; the others lie on the arc round it. */}
+                {([['aim', 'side'], ['special', 'slant'], ['reload', 'fan']] as const).map(([action, arc]) => (
+                  <button key={action} type="button" data-arc={arc} style={arc === 'fan' ? { '--i': 1 } as CSSProperties : undefined}
+                    aria-label={text.harry.actions[action]} title={text.harry.actions[action]}
+                    aria-pressed={action === 'aim' ? harryHud.aimPressed : undefined}
+                    disabled={action === 'aim' ? harryHud.aimDisabled
+                      : action === 'reload' ? harryHud.reloadDisabled : harryHud.specialDisabled}
+                    onClick={() => controller.current?.harryAction(action)}>
+                    <ActionIcon kind={action} />
+                  </button>
+                ))}
+              </div>
             )}
             {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}

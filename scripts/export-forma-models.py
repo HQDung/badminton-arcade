@@ -66,6 +66,10 @@ def export(output: Path):
         run([sys.executable, str(REPO / "scripts/soft/concert-crowd.py"), str(concert / "soft")], check=True)
 
         run(['node', str(REPO / 'scripts/export-goku.mjs'), str(output.resolve())], check=True)
+        run(['node', str(REPO / 'scripts/export-harry.mjs')], check=True)
+        harry_out = output / 'harry'
+        harry_out.mkdir(parents=True, exist_ok=True)
+        copyfile(REPO / 'src/assets/harry/pistol.glb', harry_out / 'pistol.glb')
         for area, name in MODELS:
             destination = output / area / f"{name}.glb"
             destination.parent.mkdir(parents=True, exist_ok=True)

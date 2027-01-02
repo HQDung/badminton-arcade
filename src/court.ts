@@ -74,6 +74,7 @@ type Callbacks = {
   onGokuForm?: (form: 'base' | 'gold' | 'transforming') => void
   onGokuCast?: (casting: boolean) => void
   onGokuAvailable?: (available: boolean) => void
+  onHarryState?: (state: import('./harryActions').HarryLiveState) => void
 }
 
 export type GameController = {
@@ -89,6 +90,7 @@ export type GameController = {
   setAppearance: (appearance: Appearance) => void
   transformGoku: () => void
   kamehamehaGoku: () => void
+  harryAction: (action: import('./harryActions').HarryAction) => void
   setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
@@ -421,6 +423,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let reportedGokuForm: 'base' | 'gold' | 'transforming' = 'base'
   let reportedGokuCast = false
   let reportedGokuAvailable = false
+  let harryActive = false
+  let reportedHarryAvailable = false
+  let reportedHarryAiming = false
+  let reportedHarryBusy = false
   function currentGokuForm(): 'base' | 'gold' | 'transforming' {
     if (!gokuActive) return 'base'
     return inLobby ? lobby.gokuState() : athlete.gokuState()
@@ -467,6 +473,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     reportedGokuForm = form
     callbacks.onGokuForm?.(form)
   }
+  function notifyHarryState(force = false) {
+    const state = inLobby && harryActive ? lobby.harryState() : { available: false, aiming: false, busy: false }
+    if (!force && state.available === reportedHarryAvailable && state.aiming === reportedHarryAiming && state.busy === reportedHarryBusy) return
+    reportedHarryAvailable = state.available
+    reportedHarryAiming = state.aiming
+    reportedHarryBusy = state.busy
+    callbacks.onHarryState?.(state)
+  }
   engine.runRenderLoop(() => {
     if (deviceRatio !== window.devicePixelRatio) sizeCanvas()
     if (document.hidden || fishingOpen || studioOpen) {
@@ -500,6 +514,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         notifyGokuForm()
         notifyGokuState()
       } else if (reportedGokuCast || reportedGokuAvailable) notifyGokuState()
+      notifyHarryState()
       return
     }
     drewLobby = false
@@ -528,6 +543,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       notifyGokuForm()
       notifyGokuState()
     } else if (reportedGokuCast || reportedGokuAvailable) notifyGokuState()
+    notifyHarryState()
   })
 
   return {
@@ -576,6 +592,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       if (gokuActive) { copyGokuForm(false); cancelGokuCast() }
+      if (harryActive) { athlete.cancelHarryActions(); lobby.cancelHarryActions() }
       lobby.warm()
       inLobby = true
       concertAudio.setActive(true)
@@ -587,6 +604,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     start(opponent, enter, teachMovement, quickPlaySeed, soloSeed) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
+      if (harryActive) { athlete.cancelHarryActions(); lobby.cancelHarryActions() }
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
@@ -595,6 +613,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     startPvp(view) {
       if (gokuActive) { copyGokuForm(true); cancelGokuCast() }
+      if (harryActive) { athlete.cancelHarryActions(); lobby.cancelHarryActions() }
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
@@ -627,7 +646,23 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         reportedGokuAvailable = false
         callbacks.onGokuAvailable?.(false)
       }
+      const harry = appearance.character === 'harry'
+      if (harryActive !== harry) {
+        harryActive = harry
+        athlete.cancelHarryActions()
+        lobby.cancelHarryActions()
+        athlete.setHarryReduced(reducedMotion)
+        lobby.setHarryReduced(reducedMotion)
+        reportedHarryAvailable = false
+        reportedHarryAiming = false
+        reportedHarryBusy = false
+        callbacks.onHarryState?.({ available: false, aiming: false, busy: false })
+      }
       needsRender = true
+    },
+    harryAction(action) {
+      if (!harryActive || !inLobby) return
+      if (lobby.harryAction(action, performance.now())) needsRender = true
     },
     transformGoku() {
       if (!gokuActive || currentGokuForm() !== 'base' || currentGokuCasting()) return
@@ -730,6 +765,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       badminton.setReducedMotion(value)
       lobby.setGokuReduced(value)
       athlete.setGokuReduced(value)
+      lobby.setHarryReduced(value)
+      athlete.setHarryReduced(value)
       needsRender = true
     },
     setMuted(value) {

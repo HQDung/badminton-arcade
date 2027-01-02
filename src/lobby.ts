@@ -456,12 +456,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!over || over.has(demoLevel.map)) return lay()
     void over.raise(demoLevel.map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
   }
-  /** Over there the racket is in the hand, unless the hands carry somebody. */
-  function holdRacket(goku = athlete.goku()?.active === true) {
-    const carries = !!house.guard?.carrying, inHand = (overThere || struckAt !== null) && !carries && !goku
+  /** Over there the racket is in the hand, unless the hands carry somebody or Goku stands here. Harry's pistol stays away there, so he takes the racket too. */
+  function holdRacket(goku = athlete.goku()?.active === true, harry = athlete.harry()?.active === true) {
+    const preset = goku || harry && !overThere, carries = !!house.guard?.carrying, inHand = (overThere || struckAt !== null) && !carries && !preset
     athlete.carry(overThere && carries)
     if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
-    backMount.setEnabled(!inHand && !goku)
+    backMount.setEnabled(!inHand && !preset)
     if (!inHand || racketAsked) return
     racketAsked = true
     void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
@@ -478,9 +478,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   // A blow on the street, for fun: the racket comes off the back, swings as it does beyond the gate and goes back.
   let struckAt: number | null = null, landed = false
+  /** When the shot of Harry's pistol gets there. */
+  let shotAt = 0
   function strike() {
     const now = performance.now()
     if (overThere || phoReturn || island?.safari.visitor.car || island?.safari.visitor.inAir || athlete.goku()?.active || (struckAt !== null && now - struckAt < swingRest * 1000)) return
+    if (athlete.harry()?.active) {
+      // The same Fire as his own button had; it reaches whoever stands ahead just as the flash goes off.
+      if (!athlete.harryAction('fire', now)) return
+      social.perform(null)
+      shotAt = now + 180
+      wakeDraw = dirty = true
+      return
+    }
     social.perform(null)
     struckAt = now
     landed = false
@@ -498,6 +508,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (shines) {
         walkway?.folk.strike(x, z, player.rotation.y, beamFar, beam.wide + 0.3, 1.5)
         if (island?.awake) swat(island.safari, x, z, player.rotation.y, beamFar, beam.wide + 0.8)
+      }
+    }
+    if (shotAt && now >= shotAt) {
+      shotAt = 0
+      if (!overThere && !phoReturn && !raceActive) {
+        walkway?.folk.strike(x, z, player.rotation.y, 8, 0.7)
+        if (island?.awake) swat(island.safari, x, z, player.rotation.y, 8, 1)
       }
     }
     if (struckAt === null) return
@@ -751,6 +768,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
   }
   let open = false
+  let onRide = false
   let lite = false
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
@@ -2111,6 +2129,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (direct) streetTurn = 0
     const riding = rideAlong()
     stepSought(now)
+    onRide = riding
+    athlete.setHarrySuppressed(riding || raceActive || overThere)
     const filming = walkway?.folk.movie.on === true
     const movingAtStart = walk.waypoints.length > 0
     let raceFx = false
@@ -2233,7 +2253,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     localMoving = walking
-    if (athlete.goku()?.active) {
+    if (athlete.goku()?.active || athlete.harry()?.active) {
       holdRacket()
       walkPose(distance, walking)
       dirty = true
@@ -2413,7 +2433,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     house.setHero(heroOf(localLook))
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
-    holdRacket()
+    holdRacket(appearance.character === 'goku', appearance.character === 'harry')
     showWalker()
     dirty = true
   }
@@ -2729,6 +2749,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     cancelGokuKamehameha: () => athlete.cancelGokuKamehameha(),
     goku: () => athlete.goku(),
     gokuState: () => athlete.gokuState(),
+    harryState: () => ({
+      available: athlete.harry()?.active === true && !raceActive && !onRide && !overThere,
+      aiming: athlete.harryAiming(),
+      busy: athlete.harryBusy(),
+      flash: athlete.harryFlash(),
+    }),
+    harryAction(action: import('./harryActions').HarryAction, now: number) {
+      if (!athlete.harry()?.active || raceActive || onRide || overThere) return false
+      const started = athlete.harryAction(action, now)
+      if (started) dirty = true
+      return started
+    },
+    setHarrySuppressed: (on: boolean) => athlete.setHarrySuppressed(on),
+    setHarryFinish: (finish: import('./characterAppearance').HarryFinish) => athlete.setHarryFinish(finish),
+    setHarryReduced: (reduced: boolean) => athlete.setHarryReduced(reduced),
+    cancelHarryActions: () => athlete.cancelHarryActions(),
     setConcertShowMode(mode: 'show' | 'idle') {
       concertShowMode = mode
       walkway?.setConcertShowMode(mode)

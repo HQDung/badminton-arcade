@@ -9,7 +9,7 @@ import { copyFor } from './i18n'
 
 const preview = vi.hoisted(() => ({
   appearance: vi.fn(), reduceMotion: vi.fn(), angle: vi.fn(), zoom: vi.fn(), dispose: vi.fn(),
-  gokuForm: vi.fn(), kamehameha: vi.fn(),
+  gokuForm: vi.fn(), kamehameha: vi.fn(), harryFinish: vi.fn(), harryAction: vi.fn(() => true),
 }))
 
 vi.mock('./characterPreview', () => ({
@@ -124,6 +124,50 @@ it('selects the Goku sample, previews its forms and Kamehameha, and keeps the cl
     await act(async () => { button(text.studio.sampleGoku)!.click() })
     await act(async () => { container.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })) })
     expect(onCancel).toHaveBeenCalledOnce()
+  } finally {
+    await act(async () => { root.unmount() })
+    container.remove()
+    env.IS_REACT_ACT_ENVIRONMENT = previous
+  }
+})
+
+it('selects the Harry sample, previews finishes and the four actions, and saves the finish', async () => {
+  const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const previous = env.IS_REACT_ACT_ENVIRONMENT
+  env.IS_REACT_ACT_ENVIRONMENT = true
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const onSave = vi.fn()
+  const onCancel = vi.fn()
+  const text = copyFor.en
+  const saved = { ...defaults, original: false as const, top: 'hoodie' as const }
+  const button = (label: string) => [...container.querySelectorAll('button')]
+    .find(item => item.textContent?.trim() === label || item.getAttribute('aria-label') === label) as HTMLButtonElement | undefined
+  try {
+    await act(async () => {
+      root.render(<CharacterStudio saved={saved} reduced text={text} onSave={onSave} onCancel={onCancel} />)
+    })
+    await act(async () => { button(text.studio.sampleHarry)!.click() })
+    expect(button(text.studio.categories.Face)).toBeUndefined()
+    expect(container.querySelector('.studio-sample-card h3')?.textContent).toBe(text.studio.sampleHarry)
+    expect(button(text.studio.randomize)!.disabled).toBe(true)
+    expect(button(text.studio.reset)!.disabled).toBe(true)
+    expect(button(text.harry.finishes.bright)!.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { button(text.harry.finishes.muted)!.click() })
+    expect(preview.harryFinish).toHaveBeenCalledWith('muted')
+    expect(button(text.harry.finishes.muted)!.getAttribute('aria-pressed')).toBe('true')
+    for (const action of ['aim', 'fire', 'reload', 'special'] as const) {
+      const control = button(text.harry.actions[action])!
+      expect(control.disabled).toBe(false)
+      await act(async () => { control.click() })
+      expect(preview.harryAction).toHaveBeenCalledWith(action)
+    }
+    expect(button(text.harry.actions.aim)!.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { container.querySelector<HTMLButtonElement>('.studio-save')!.click() })
+    expect(onSave).toHaveBeenCalledWith({ ...saved, character: 'harry', harryFinish: 'muted' }, null)
+    await act(async () => { button(text.studio.sampleBack)!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('.studio-save')!.click() })
+    expect(onSave).toHaveBeenLastCalledWith(saved, null)
   } finally {
     await act(async () => { root.unmount() })
     container.remove()

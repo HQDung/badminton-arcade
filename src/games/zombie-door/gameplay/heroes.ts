@@ -16,6 +16,7 @@ export const fullPower = 6
 export const plain: Hero = { power: fullPower, blow: 1 }
 export const heroes: Readonly<Record<NonNullable<Appearance['character']>, Hero>> = {
   goku: { power: 10, blow: 2, beam: [2, 3] },
+  harry: { power: 8, blow: 2 },
 }
 export function heroOf(look: string | null | undefined): Hero {
   const { character } = readAppearance(look ?? null)

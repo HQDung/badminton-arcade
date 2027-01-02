@@ -4,20 +4,20 @@ import { expect, it } from 'vitest'
 import { bagSlots } from './SafariOverlay'
 
 const read = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-const css = ['src/hud.css', 'src/style.css', 'src/games/zombie-door/ui/guardHud.css'].map(read).join('\n')
+const css = ['src/hud.css', 'src/style.css', 'src/gokuGame.css', 'src/games/zombie-door/ui/guardHud.css'].map(read).join('\n')
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }))
 
 it('places every button of the corner on the arc and by nothing else', () => {
-  for (const [file, group] of [['src/SafariOverlay.tsx', 'className="safari-acts"'], ['src/games/zombie-door/ui/GuardHud.tsx', 'className="house-acts"']]) {
-    const code = readFileSync(file, 'utf8'), from = code.indexOf(group), part = code.slice(from, code.indexOf('</div>\n', code.indexOf('data-main', from)))
+  for (const [file, group] of [['src/SafariOverlay.tsx', 'className="safari-acts"'], ['src/games/zombie-door/ui/GuardHud.tsx', 'className="house-acts"'], ['src/App.tsx', 'className="harry-actions"']]) {
+    const code = readFileSync(file, 'utf8'), from = code.indexOf(group), part = code.slice(from, code.indexOf('</div>\n', code.indexOf('<button', from)))
     expect(from, file).toBeGreaterThan(0)
     for (const [tag] of part.matchAll(/<button [^>]*/g)) expect(/data-arc=|data-main/.test(tag), `${file}: ${tag.slice(0, 90)}`).toBe(true)
   }
   for (const { selector, body } of rules) {
-    if (!/\.(safari-acts|house-acts|safari-bag)\b.*button/.test(selector) || /::|data-main|\bb$|kbd/.test(selector) || /data-arc\]$|"stick"|safari-drive/.test(selector)) continue
+    if (!/\.(safari-acts|house-acts|harry-actions|safari-bag)\b.*button/.test(selector) || /::|data-main|\bb$|kbd/.test(selector) || /data-arc\]$|"stick"|safari-drive/.test(selector)) continue
     expect(body, selector).not.toMatch(/(^|[;\s])(position|top|bottom|left|right|inset|translate|grid-template-columns)\s*:/)
   }
-  for (const { selector, body } of rules) if (/\.(safari-acts|house-acts|safari-bag)$/.test(selector)) expect(body, selector).not.toMatch(/flex|display: grid/)
+  for (const { selector, body } of rules) if (/\.(safari-acts|house-acts|harry-actions|safari-bag)$/.test(selector)) expect(body, selector).not.toMatch(/flex|display: grid/)
 })
 
 it('stands the top one right over the middle of the big button and the side one level with it', () => {
