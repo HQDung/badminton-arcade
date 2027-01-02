@@ -3592,7 +3592,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             )}
             {gokuHudVisible && walking && !overThere && gokuHud.transformVisible && (
               <div className="goku-acts">
-                <button type="button" data-arc="slant" data-transform aria-label={text.goku.transform} title={text.goku.transform}
+                <button type="button" data-arc="over" data-transform aria-label={text.goku.transform} title={text.goku.transform}
                   disabled={gokuHud.transformDisabled} onClick={() => controller.current?.transformGoku()}>
                   <ActionIcon kind="transform" />
                 </button>

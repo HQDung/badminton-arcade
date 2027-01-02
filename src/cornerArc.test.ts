@@ -44,8 +44,8 @@ it('leaves room between all of them, the stick and the button over it, on narrow
     const all = [{ x, y, r: act / 2 }, at(0, arc, 56), at(Math.PI / 4, arc, 56), at(Math.PI / 2, arc, 56),
       ...bagSlots.fan.map((_, i) => at(i * step / out - 4 * Math.PI / 180, out, 44)), // Goku's bolt comes after the shoes.
       ...[...bagSlots.far, 'transform'].map((_, i) => at(i * step / far - 4 * Math.PI / 180, far, 44)), { x: 78, y: low + 56, r: 56 }, { x: 50, y: drive + 28, r: 28 }]
-    // Beyond the gate Goku's bolt has the slant, and what one stands beside lies behind it at full size.
-    const over = [...all.slice(0, 4), at(3 * step / out - 4 * Math.PI / 180, out, 56), all.at(-2)!]
+    // Goku's bolt, in the city and beyond the gate, stands right over the top one.
+    const over = [...all.slice(0, 4), at(0, arc + 62, 56), all.at(-2)!]
     for (const a of over) for (const b of over) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r, `${w}: ${JSON.stringify([a, b])}`).toBeGreaterThan(0)
     for (const a of all) {
       for (const b of all) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r, `${w}: ${JSON.stringify([a, b])}`).toBeGreaterThan(0)

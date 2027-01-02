@@ -45,8 +45,8 @@ it('the big button is always the blow, whatever one stands beside', async () => 
     await set({ here, beams })
     expect(one('[data-main]').getAttribute('aria-label')).toBe(beams ? copyFor.vi.house.beam : copyFor.vi.house.acts.swing)
     said.add(one('[data-here]').getAttribute('aria-label')!)
-    // Goku's bolt stands on the slant, so there it lies behind it.
-    expect((one('[data-here]') as HTMLElement).dataset.arc).toBe(beams ? 'fan' : 'slant')
+    // One place for everybody, left of the blow.
+    expect((one('[data-here]') as HTMLElement).dataset.arc).toBe('side')
   }
   expect(said.size).toBe(acts.length - 3)
   await press(one('[data-here]'))
@@ -264,7 +264,7 @@ it('no button moves for the one that takes somebody away: it has a place of its 
   // No two of them share a place on the arc (src/cornerArc.test.ts).
   await set({ pullable: true })
   const places = [...host.querySelectorAll('.house-acts > button[data-arc]')].map((button) => button.getAttribute('data-arc'))
-  expect(places).toContain('side')
+  expect(places).toContain('slant')
   expect(new Set(places).size).toBe(places.length)
 })
 
