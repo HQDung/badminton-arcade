@@ -22,9 +22,9 @@ function parseAnnulus(path: string) {
 }
 
 describe('gtaWheel geometry', () => {
-  it('defines six unique slices starting at quickPlay', () => {
-    expect(WHEEL_SLICES).toEqual(['quickPlay', 'race', 'fishing', 'map', 'studio', 'stamps'])
-    expect(new Set(WHEEL_SLICES).size).toBe(6)
+  it('defines five unique slices starting at quickPlay', () => {
+    expect(WHEEL_SLICES).toEqual(['quickPlay', 'race', 'fishing', 'map', 'studio'])
+    expect(new Set(WHEEL_SLICES).size).toBe(5)
   })
 
   it('places slice 0 centered at 12 o’clock and tiles 360 degrees seamlessly at exact radii', () => {
@@ -33,11 +33,11 @@ describe('gtaWheel geometry', () => {
     const cx = 120
     const cy = 120
     const all = WHEEL_SLICES.map((_, i) => wheelSliceGeometry(i, WHEEL_SLICES.length, outerR, innerR, cx, cy))
-    expect(all[0].startDeg).toBeCloseTo(-120)
-    expect(all[0].endDeg).toBeCloseTo(-60)
+    expect(all[0].startDeg).toBeCloseTo(-126)
+    expect(all[0].endDeg).toBeCloseTo(-54)
     expect(all[0].labelX).toBeCloseTo(cx)
     expect(all[0].labelY).toBeLessThan(cy)
-    expect(all[5].endDeg - all[0].startDeg).toBeCloseTo(360)
+    expect(all[4].endDeg - all[0].startDeg).toBeCloseTo(360)
 
     const parsed = all.map((slice) => parseAnnulus(slice.path))
     for (let i = 0; i < parsed.length; i++) {

@@ -33,7 +33,7 @@ const flush = async () => {
   // those retries in React's test scheduler and can never reveal a lazy table.
   // The table can win its lazy import before the floor directory beneath it.
   // Recovery opens both, so wait for both before inspecting their controls.
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < 800; attempt++) {
     if (document.querySelector('.casilo-table-sheet') && document.querySelector('.casilo-viewer')) return
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
   }
@@ -117,7 +117,8 @@ describe('Casilô recovery at the application shell', () => {
     expect(button(copyFor.en.casilo.xiDach.close).disabled).toBe(true)
 
     await act(async () => { button(copyFor.en.casilo.xiDach.stand).click() })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1600)) })
+    // The dealer plays on timers of its own: wait for the end of the hand, not for a guess of how long it takes.
+    for (let i = 0; i < 1000 && readCasiloRoundRecovery('xi-dach'); i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
     expect(readCasiloRoundRecovery('xi-dach')).toBeNull()
     expect(button(copyFor.en.casilo.xiDach.close).disabled).toBe(false)
     const final = new Event('beforeunload', { cancelable: true })

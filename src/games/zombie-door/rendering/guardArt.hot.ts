@@ -20,6 +20,7 @@ export type PlantLayers = { plant: Layer; fruit: Layer | null; eyes: Layer | nul
 export type ZombieLayers = { body: Layer; head: Layer; weed: Layer; armL: Layer; armR: Layer; legL: Layer; legR: Layer }
 export type Bits = { x: Float32Array; y: Float32Array; z: Float32Array; vx: Float32Array; vy: Float32Array; vz: Float32Array; left: Float32Array; next: number; heavy: number; layer: Layer }
 export type GuardArt = {
+  'life plate': Layer; life: Layer; 'life low': Layer
   hat: Layer; bucket: Layer; pad: Layer; glowStone: Layer; nest: Layer; eyes: Layer
   all: Layer[]
   // What grows with the friends: how many of them there is room for, and how much of each layer every one takes.
@@ -521,6 +522,32 @@ export function placeBurns(g: Guard, area: number, calm: boolean): boolean {
   return hold > 0 && (calm || hurt > 0.14)
 }
 
+/** Longer or shorter along its own length, after it was put. */
+function stretch(layer: Layer, long: number) {
+  const i = (layer.n - 1) * 16
+  layer.at[i] *= long
+  layer.at[i + 1] *= long
+  layer.at[i + 2] *= long
+}
+/** How much everybody who fights still takes, over their heads and turned to whoever looks: always in a round, otherwise only while it is not full.
+ *  A skin that takes more has a longer one. */
+function drawLife(art: GuardArt, g: Guard) {
+  for (let i = 0; i < g.people.length; i++) {
+    const me = g.people[i], share = me.power / me.hero.power
+    if (!me.here || me.gone || me.down > 0 || g.phase !== 'wave' && share >= 1) continue
+    const dx = art.eyeX - me.x, dz = art.eyeZ - me.z, d = Math.sqrt(dx * dx + dz * dz) || 1, nx = dx / d, nz = dz / d
+    // Above the hair of a hero, and above the name of somebody else.
+    const long = 0.5 + me.hero.power * 0.08, x = me.x, y = otherGround(me.x, me.z) + 2.2 + (me.hero.beam ? 0.25 : 0) + (me === g.me ? 0 : 0.3), yaw = Math.atan2(nx, nz)
+    put(art['life plate'], x, y, me.z, yaw, 0, 0, 1)
+    stretch(art['life plate'], long + 0.07)
+    if (share <= 0) continue
+    // It empties towards its right end, a little nearer to the eye than its plate.
+    const side = (share - 1) * long / 2, left = share > 0.34 ? art.life : art['life low']
+    put(left, x + nz * side + nx * 0.06, y + 0.03, me.z - nx * side + nz * 0.06, yaw, 0, 0, 1)
+    stretch(left, long * share)
+  }
+}
+
 export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Shown | null = null) {
   for (let i = 0; i < art.all.length; i++) art.all[i].n = 0
   art.time += dt
@@ -547,13 +574,14 @@ export function writeGuard(art: GuardArt, g: Guard | null, dt: number, shown: Sh
       art.warn.mesh.renderingGroupId = touring ? 3 : 0
     }
     if (touring) drawTour(art, g, shown)
+    if (shown === null || shown.on === 0 || shown.on > 2) drawLife(art, g)
     drawCarried(art, g)
     for (let i = 0; i < g.drops.length; i++) {
       const drop = g.drops[i]
       if (drop.on) put(art.drop, drop.x, otherGround(drop.x, drop.z) + 0.52 + (art.reduced ? 0 : Math.sin(art.time * 3 + i) * 0.08), drop.z, art.time * 2, 0, 0, 1)
     }
     // A few sparks where the racket goes through.
-    if (!g.me.beams && art.swung < swingHits && g.me.swing >= swingHits && g.me.swing < 1) scatter(art.sparks, g.me.x - Math.sin(g.me.yaw) * 1.1, 1, g.me.z - Math.cos(g.me.yaw) * 1.1, 6, 1.6, 1.2, 0.35)
+    if (!g.me.hero.beam && art.swung < swingHits && g.me.swing >= swingHits && g.me.swing < 1) scatter(art.sparks, g.me.x - Math.sin(g.me.yaw) * 1.1, 1, g.me.z - Math.cos(g.me.yaw) * 1.1, 6, 1.6, 1.2, 0.35)
     art.swung = g.me.swing
   }
   fly(art, art.leaves, dt)

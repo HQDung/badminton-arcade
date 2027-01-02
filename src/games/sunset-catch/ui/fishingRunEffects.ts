@@ -4,7 +4,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { FishingSound } from '../audio/fishingAudio'
 import { festivalProgress, festivalProgressEvent, fishingPhotosEvent, recordsEvent, type FishRecords } from '../gameplay/fishing'
 import { isGiant, type FestivalProgress, type FishingRun, type Giant } from '../gameplay/fishing.hot'
-import { fishLanded, finishTrip, localDay, objectives, readJournal, speciesList, waters } from '../gameplay/fishingJournal'
+import { fishLanded, finishTrip, objectives, readJournal, speciesList, waters } from '../gameplay/fishingJournal'
 import { fishAudio, grantsArcadeProgress, type AudioTimbre } from '../gameplay/fishPersonality'
 import { resolveAdventureOutcome } from '../gameplay/fishingRetention'
 import { rodProgress } from '../gameplay/fishingRods'
@@ -192,7 +192,6 @@ export function settleFinishedRun(params: {
   setRetention: Dispatch<SetStateAction<ReturnType<typeof import('../gameplay/fishingRetention').readRetentionState>>>
   setDiscovered: Dispatch<SetStateAction<DiscoveredFish | null>>
   setTrophy: Dispatch<SetStateAction<string>>
-  setDay: Dispatch<SetStateAction<number>>
   setBook: Dispatch<SetStateAction<ReturnType<typeof readJournal>>>
   setReward: Dispatch<SetStateAction<string>>
   onSound: (event: FishingSound, count?: number) => void
@@ -200,12 +199,11 @@ export function settleFinishedRun(params: {
 }) {
   const {
     run, stage, badges, activeLocale, copy, lagoonCurrent, coastAtlas, coastLost, progressMotor,
-    setBadges, setRetention, setDiscovered, setTrophy, setDay, setBook, setReward, onSound, vibrate,
+    setBadges, setRetention, setDiscovered, setTrophy, setBook, setReward, onSound, vibrate,
   } = params
   tellPlayed()
-  const today = localDay(new Date())
   const previousBook = readJournal(fishingStore.read().journal)
-  const journal = finishTrip(previousBook, run, today)
+  const journal = finishTrip(previousBook, run)
   if (run.stage) {
     const saved = fishingStore.read()
     const pond = (saved.pond ?? emptyBadges).slice()
@@ -245,10 +243,9 @@ export function settleFinishedRun(params: {
     }
   }
   setTrophy(run.bossLanded ? trophyPortrait(lagoonCurrent, run) : '')
-  setDay(today)
   setBook(journal)
-  const before = objectives(previousBook, today, run.spot)
-  const after = objectives(journal, today, run.spot)
+  const before = objectives(previousBook, run.spot)
+  const after = objectives(journal, run.spot)
   const earned = after.filter((task, i) => task.done && !before[i].done).length
   setReward([
     stageNumber(run.stage) === route.length && run.bossLanded && !badges[run.stage - 1] && 'All ' + areas.length + ' chapters cleared!',
@@ -256,6 +253,5 @@ export function settleFinishedRun(params: {
     run.stage && progressMotor && !run.festival.motor && 'Motor reel unlocked in Arcade',
     run.bossLanded && !badges[run.stage - 1] && (activeLocale === 'vi' ? 'Cúp ' + sunsetText(stage!.name, activeLocale) : sunsetText(stage!.name, activeLocale) + ' trophy'),
     earned && (after.every(task => task.done) ? sunsetText(waters[run.spot], activeLocale) + (activeLocale === 'vi' ? ' hoàn tất!' : ' mastered!') : '+' + earned + (activeLocale === 'vi' ? ' ★ hành trình' : ' route ★')),
-    journal.medals > previousBook.medals && (activeLocale === 'vi' ? 'Đã nhận huy chương ngày!' : 'Daily medal earned!'),
   ].filter(Boolean).join(' · '))
 }

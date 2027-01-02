@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parkPlantIds, emptyFriends, openHearts, shakePlant, type ParkPlantId } from '../../../friends'
-import { areas, bedSide, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
-import { pace, rushesBegun, callOff, canStand, createGuard, restOf, restNow, drop, keep, lift, lostLand, mostCamped, placesLeft, toughOf, dropLight, dropOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { areas, house, otherGate, otherRoute, otherX, settleOver, ways } from '../../../otherSide'
+import { downFor, pace, rushesBegun, canStand, createGuard, restOf, restNow, drop, lift, lostLand, mostCamped, placesLeft, toughOf, dropLight, dropOf, news, pick, putDown, reachOf, ring, stars, swing, type Foe, type Guard, type Level, type Mate } from './guard'
+import { fullPower } from './heroes'
 import { stepGuard } from './guard.hot'
 import { levels, matesFor, prices } from './levels'
 
@@ -56,23 +57,6 @@ describe('the start of a wave', () => {
     expect(ring(g)).toBe(false)
   })
 
-  it('leaving calls the wave off, and it can be tried again', () => {
-    const g = createGuard(rich(), all)
-    pick(g, 'chuoi')
-    putDown(g, otherX, -5, 0)
-    const light = g.light
-    ring(g)
-    hide(g)
-    run(g, 12)
-    g.areas[1].hold = 0
-    g.light += 100
-    callOff(g)
-    expect([g.phase, g.turn, placesLeft(g), g.light, out(g)]).toEqual(['calm', 0, 1, light, 0])
-    expect(g.areas.every(({ hold }) => hold === g.tough)).toBe(true)
-    expect(keep(g).map(({ id }) => id)).toEqual(['chuoi'])
-    expect(ring(g)).toBe(true)
-  })
-
   it('a long pause moves nothing far', () => {
     const a = createGuard(levels[0], lent), b = createGuard(levels[0], lent)
     for (const g of [a, b]) { hide(g); ring(g); run(g, 3) }
@@ -111,11 +95,10 @@ describe('friends on guard', () => {
       expect(putDown(g, x, z, 0)).toBe(true)
       n++
     }
-    expect(keep(g)).toHaveLength(41)
+    expect(g.posts.filter(({ on }) => on)).toHaveLength(41)
     expect(g.shots.length).toBeGreaterThanOrEqual(82)
     expect(g.fires.length).toBeGreaterThanOrEqual(41)
     expect(g.drops.length).toBeGreaterThanOrEqual(123)
-    expect(createGuard(rich(), all, 1, keep(g)).posts.filter((p) => p.on)).toHaveLength(41)
     expect(canStand(g, otherX, -5)).toBe(true)
   })
 
@@ -131,13 +114,10 @@ describe('friends on guard', () => {
     expect(g.posts[0].on).toBe(true)
   })
 
-  it('go back when the one carrying them falls, leaves or lets go', () => {
+  it('go back when the one carrying them falls or lets go', () => {
     const g = createGuard({ ...levels[0], light: 100 }, all)
     pick(g, 'ot')
     drop(g)
-    expect([g.carrying, g.light]).toEqual([null, 100])
-    pick(g, 'ot')
-    callOff(g)
     expect([g.carrying, g.light]).toEqual([null, 100])
     ring(g)
     pick(g, 'ot')
@@ -160,15 +140,6 @@ describe('friends on guard', () => {
     expect(g.light).toBe(1000 - 3 * prices.duaHau)
     place('ot', -29)
     expect(restNow(g, 'ot')).toBe(restOf('ot', g.level))
-  })
-
-  it('come back to where they were kept, while the light lasts', () => {
-    const g = createGuard({ ...levels[0], light: 90 }, all.filter(({ id }) => id !== 'sen'), 1, [
-      { id: 'chuoi', x: NaN, z: -25, yaw: 0 }, { id: 'duaHau', x: otherX - 5.5, z: -24, yaw: 0 }, { id: 'sen', x: otherX, z: -30, yaw: 0 },
-      { id: 'chomChom', x: otherX, z: -25, yaw: 1 }, { id: 'chomChom', x: otherX, z: -28, yaw: 1 }, { id: 'ot', x: otherX + 5, z: -25, yaw: 0 }, { id: 'chuoi', x: otherX - 3.5, z: -25, yaw: 2 },
-    ])
-    expect(keep(g)).toEqual([{ id: 'chomChom', x: otherX, z: -25, yaw: 1 }, { id: 'chuoi', x: otherX - 3.5, z: -25, yaw: 2 }])
-    expect(g.light).toBe(90 - prices.chomChom - prices.chuoi)
   })
 
   it('sleep after three bites and wake with the next calm', () => {
@@ -370,17 +341,13 @@ describe('a level from its start to its end', () => {
     expect([g.posts[0].asleep, g.phase, g.light]).toEqual([false, 'wave', light + 30])
   })
 
-  it('comes on while one has a friend in hand, who stays in hand, and stops when one walks out', () => {
+  it('comes on while one has a friend in hand, who stays in hand', () => {
     const g = createGuard(rich(), lent)
     hide(g)
     ring(g)
     pick(g, 'chuoi')
     run(g, 6)
     expect([g.phase, g.carrying]).toEqual(['wave', 'chuoi'])
-    drop(g)
-    callOff(g)
-    run(g, 30)
-    expect(g.phase).toBe('calm')
   })
 })
 
@@ -469,7 +436,7 @@ describe('the player', () => {
     expect(swing(g)).toBe(true)
   })
 
-  it('goes to bed after three bites, and the places stay as they are', () => {
+  it('falls after six bites and gets up right there, out of harm for a moment, and the places stay as they are', () => {
     const g = createGuard(levels[0], lent)
     ring(g)
     g.wait = 999
@@ -477,16 +444,18 @@ describe('the player', () => {
     Object.assign(g.foes[0], { on: true, x: otherX + 10.8, z: -25, hp: 99, way: 0, leg: 3 })
     let seconds = 0
     while (!g.me.down && seconds < 20) { run(g, 1 / 60); seconds += 1 / 60 }
-    expect(seconds).toBeGreaterThan(3)
-    expect(seconds).toBeLessThan(5)
+    expect(seconds).toBeGreaterThan(7)
+    expect(seconds).toBeLessThan(10)
+    const { x, z } = g.me
     expect(g.news & news.knocked).toBeTruthy()
     g.foes[0].on = false
     g.news = 0
-    run(g, 3.9)
+    run(g, downFor - 0.1)
     expect(g.me.down).toBeGreaterThan(0)
     expect(swing(g)).toBe(false)
     run(g, 0.2)
-    expect([g.me.down, g.me.power, g.me.x, g.me.z, placesLeft(g)]).toEqual([0, 3, bedSide.x, bedSide.z, 1])
+    expect([g.me.down, g.me.power, g.me.x, g.me.z, placesLeft(g)]).toEqual([0, fullPower, x, z, 1])
+    expect(g.me.safe).toBeGreaterThan(2)
     expect(g.news & news.woke).toBeTruthy()
   })
 
@@ -499,8 +468,8 @@ describe('the player', () => {
     Object.assign(g.me, { x: otherX, z: -18 })
     run(g, 2.6)
     expect(g.me.power).toBe(2)
-    run(g, 9)
-    expect(g.me.power).toBe(3)
+    run(g, 20)
+    expect(g.me.power).toBe(fullPower)
   })
 
   it('is not bitten through a wall', () => {
@@ -510,7 +479,7 @@ describe('the player', () => {
     Object.assign(g.me, { x: house.outer.x0 + 0.45, z: -19.5 })
     Object.assign(g.foes[0], { on: true, x: house.outer.x0 - 0.45, z: -19.5, hp: 99, way: 1, leg: 4 })
     run(g, 3)
-    expect(g.me.power).toBe(3)
+    expect(g.me.power).toBe(fullPower)
   })
 })
 
@@ -663,13 +632,6 @@ describe('the places to hold', () => {
     expect(g.areas.every(({ hold }) => hold === g.tough)).toBe(true)
   })
 
-  it('leaving in the middle lights them all again', () => {
-    const g = wave()
-    g.areas[0].hold = 0
-    callOff(g)
-    expect(g.areas.every(({ hold }) => hold === g.tough)).toBe(true)
-  })
-
   it('come by one lane at first, then by all three, and at last by none: each by itself', () => {
     const by = (level: Level) => [...new Set(createGuard(level, [], 5).order)].sort()
     expect(by(levels[0])).toEqual([0])
@@ -685,7 +647,7 @@ describe('a whole level', () => {
       const later: Record<number, number[][]> = { 3: [[0, -10], [0, -20], [-18, -9], [18, -9], [-24, -40], [24, -40]], 4: [[0, -10], [0, -20], [-11, -24], [11, -24], [0, -40], [0, -50]], 5: [[0, -6], [0, -20], [-14, -18], [14, -18], [-20, -34], [20, -34]], 11: [[0, -24], [0, -40], [4, -16], [0, -12], [-12, -20], [8, -28]] }
       const at = later[level.map] ?? [[0, -33], [0, -36], [0, -15], [0, -12], level.map === 1 ? [-11, -24.2] : [-11, -20], level.map === 1 ? [11, -14.6] : [8, -30]]
       all.forEach(({ id }, i) => { pick(g, id); putDown(g, otherX + at[i][0], at[i][1], 0) })
-      expect(keep(g)).toHaveLength(6)
+      expect(g.posts.filter(({ on }) => on)).toHaveLength(6)
       g.me.x = otherX
       g.me.z = -31
       expect(ring(g)).toBe(true)

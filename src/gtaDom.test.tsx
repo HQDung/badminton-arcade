@@ -8,7 +8,6 @@ import { GtaCityRadar, GtaRaceRadar } from './GtaRadar'
 import { CityUi } from './cityUi'
 import { GtaStingerBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaWheel } from './GtaWheelOverlay'
-import { newQuest, newStampBook } from './cityGame'
 import { activeStingerFor, type GtaStinger } from './gtaStinger'
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { copyFor } from './i18n'
@@ -44,8 +43,6 @@ describe('GtaWheel keyboard handling', () => {
       root!.render(
         <GtaWheel
           player={{ x: 0, z: 32 }}
-          quest={newQuest('2026-12-20')}
-          stamps={newStampBook()}
           onSelect={onSelect}
           onClose={onClose}
           text={text}
@@ -79,7 +76,7 @@ describe('activity wheel focus', () => {
     const onSelect = vi.fn(), onPlayNow = vi.fn()
     function Harness() {
       const [open, setOpen] = useState(true)
-      return open ? <GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+      return open ? <GtaWheel player={{ x: 0, z: 32 }}
         onSelect={onSelect} onPlayNow={onPlayNow} lastActivity="fishing" onClose={() => setOpen(false)} text={text} /> : null
     }
     root = createRoot(container)
@@ -109,7 +106,7 @@ describe('activity wheel sequential focus', () => {
   it('keeps Fishing selected while tabbing through the real focus order and returns to it', async () => {
     const onSelect = vi.fn(), onPlayNow = vi.fn()
     root = createRoot(container)
-    await act(async () => root!.render(<GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+    await act(async () => root!.render(<GtaWheel player={{ x: 0, z: 32 }}
       onSelect={onSelect} onPlayNow={onPlayNow} lastActivity="fishing" onClose={() => {}} text={text} />))
     const slices = () => [...container.querySelectorAll<SVGElement>('.gta-wheel-slice')]
     const key = async (key: string, shiftKey = false) => {
@@ -161,7 +158,7 @@ describe('activity wheel direct actions', () => {
   it('selects a game then plays immediately, or walks, and continues the saved game', async () => {
     const onSelect = vi.fn(), onPlayNow = vi.fn()
     root = createRoot(container)
-    await act(async () => { root!.render(<GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+    await act(async () => { root!.render(<GtaWheel player={{ x: 0, z: 32 }}
       onSelect={onSelect} onPlayNow={onPlayNow} lastActivity="fishing" onClose={() => {}} text={text} />) })
     await act(async () => { container.querySelector<SVGGElement>('[aria-label^="Race ·"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(onSelect).not.toHaveBeenCalled()
@@ -176,7 +173,7 @@ describe('activity wheel direct actions', () => {
 
   it('disables direct actions in restricted locations and preserves walking', async () => {
     root = createRoot(container)
-    await act(async () => { root!.render(<GtaWheel player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')} stamps={newStampBook()}
+    await act(async () => { root!.render(<GtaWheel player={{ x: 0, z: 32 }}
       onSelect={() => {}} onPlayNow={() => {}} lastActivity="race" directEnabled={false} onClose={() => {}} text={text} />) })
     const buttons = Array.from(container.querySelectorAll('button'))
     expect(buttons.find(el => el.textContent === 'Play now')?.disabled).toBe(true)
@@ -195,7 +192,7 @@ describe('GtaStingerBanner keyboard discipline', () => {
         <>
           <dialog open aria-label="Food street" />
           <GtaStingerBanner
-            stinger={{ id: 1, kind: 'mission', title: 'Mission Passed', subtitle: 'Banh mi' }}
+            stinger={{ id: 1, kind: 'raceFinish', title: '1ST / 6', subtitle: '0:42.0' }}
             reduced={false}
             onDone={onDone}
             text={text}
@@ -213,15 +210,13 @@ describe('GtaStingerBanner keyboard discipline', () => {
       root!.render(
         <>
           <GtaStingerBanner
-            stinger={{ id: 1, kind: 'mission', title: 'Mission Passed', subtitle: 'Banh mi' }}
+            stinger={{ id: 1, kind: 'raceFinish', title: '1ST / 6', subtitle: '0:42.0' }}
             reduced={false}
             onDone={onDone}
             text={text}
           />
           <GtaWheel
             player={{ x: 0, z: 32 }}
-            quest={newQuest('2026-12-20')}
-            stamps={newStampBook()}
             onSelect={vi.fn()}
             onClose={onWheelClose}
             text={text}
@@ -238,7 +233,7 @@ describe('GtaStingerBanner keyboard discipline', () => {
     await act(async () => {
       root!.render(
         <GtaStingerBanner
-          stinger={{ id: 1, kind: 'mission', title: 'Mission Passed', subtitle: 'Banh mi' }}
+          stinger={{ id: 1, kind: 'raceFinish', title: '1ST / 6', subtitle: '0:42.0' }}
           reduced={false}
           onDone={onDone}
           text={text}
@@ -267,7 +262,6 @@ describe('wheel-to-activity flows', () => {
   }) {
     const [wheelOpen, setWheelOpen] = useState(true)
     const [menuOpen, setMenuOpen] = useState(false)
-    const [stampsOpen, setStampsOpen] = useState(false)
     const [walletOpen, setWalletOpen] = useState(false)
     const [studioOpen, setStudioOpen] = useState(false)
     const [fishingOpen, setFishingOpen] = useState(false)
@@ -277,7 +271,6 @@ describe('wheel-to-activity flows', () => {
       walking: !quickStarted,
       wheel: wheelOpen,
       menu: menuOpen,
-      stamps: stampsOpen,
       wallet: walletOpen,
       fishing: fishingOpen,
       raceEntry: raceEntryOpen,
@@ -303,7 +296,6 @@ describe('wheel-to-activity flows', () => {
         walkToFishing: (onArrive) => onArriveReady?.(() => onArrive(true)),
         openMap: () => setMenuOpen(true),
         openStudio: () => setStudioOpen(true),
-        openStamps: () => setStampsOpen(true),
       })
     }
 
@@ -314,13 +306,10 @@ describe('wheel-to-activity flows', () => {
         <span data-testid="race">{String(raceEntryOpen)}</span>
         <span data-testid="overlay">{String(chrome.overlay)}</span>
         <button type="button" data-testid="open-menu" onClick={() => setMenuOpen(true)}>Menu</button>
-        <button type="button" data-testid="open-stamps" onClick={() => setStampsOpen(true)}>Stamps</button>
         <button type="button" data-testid="open-wallet" onClick={() => setWalletOpen(true)}>Wallet</button>
         {chrome.overlay === 'wheel' && (
           <GtaWheel
             player={{ x: 0, z: 32 }}
-            quest={newQuest('2026-12-20')}
-            stamps={newStampBook()}
             onSelect={pickWheelSlice}
             onClose={() => setWheelOpen(false)}
             text={text}
@@ -380,7 +369,7 @@ describe('wheel-to-activity flows', () => {
     expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('menu')
   })
 
-  it('blocks Quick Play and Race walk arrivals if Stamps or Wallet took over mid-walk', async () => {
+  it('blocks Quick Play and Race walk arrivals if the Menu or Wallet took over mid-walk', async () => {
     let quickArrive: (() => void) | null = null
     root = createRoot(container)
     await act(async () => {
@@ -390,13 +379,13 @@ describe('wheel-to-activity flows', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }))
     })
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('[data-testid="open-stamps"]')!.click()
+      container.querySelector<HTMLButtonElement>('[data-testid="open-menu"]')!.click()
     })
     await act(async () => {
       quickArrive!()
     })
     expect(container.querySelector('[data-testid="quick"]')?.textContent).toBe('false')
-    expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('stamps')
+    expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('menu')
 
     let raceArrive: (() => void) | null = null
     await act(async () => {
@@ -475,7 +464,7 @@ describe('GtaCityRadar in the other world', () => {
     const store = makeHouseStore(), view = (ways?: number[], places?: number[]) => ({ dark: [], ways, places } as unknown as GuardView)
     store.set(view())
     root = createRoot(container)
-    await act(async () => root!.render(<GtaCityRadar getPose={() => ({ x: otherX, z: -5, yaw: 0, cameraYaw: 0 })} house={store} quest={newQuest('2026-12-20')} stamps={newStampBook()} onOpenMap={() => {}} text={text} />))
+    await act(async () => root!.render(<GtaCityRadar getPose={() => ({ x: otherX, z: -5, yaw: 0, cameraYaw: 0 })} house={store} onOpenMap={() => {}} text={text} />))
     const lines = () => container.querySelectorAll('.gta-radar-world polyline').length
     expect(lines()).toBe(3)
     await act(async () => store.set(view([0], [0])))
@@ -489,7 +478,7 @@ describe('GtaCityRadar in the other world', () => {
     const store = makeHouseStore(), view = (dark: number[]) => ({ dark } as unknown as GuardView)
     store.set(view([]))
     root = createRoot(container)
-    const at = (x: number) => <GtaCityRadar getPose={() => ({ x, z: -5, yaw: 0, cameraYaw: 0 })} house={store} quest={newQuest('2026-12-20')} stamps={newStampBook()} onOpenMap={() => {}} text={text} />
+    const at = (x: number) => <GtaCityRadar getPose={() => ({ x, z: -5, yaw: 0, cameraYaw: 0 })} house={store} onOpenMap={() => {}} text={text} />
     await act(async () => root!.render(at(otherX)))
     const lit = () => [...container.querySelectorAll('[data-place]')].map((el) => el.getAttribute('data-lit'))
     expect(lit()).toEqual(Array(3).fill('true'))
@@ -516,8 +505,6 @@ describe('GtaCityRadar rotation, FOV cone, GPS route, and expand toggle', () => 
       root!.render(
         <GtaCityRadar
           getPose={() => ({ x: 0, z: 32, yaw: 0, cameraYaw: Math.PI / 2 })}
-          quest={newQuest('2026-12-20')}
-          stamps={newStampBook()}
           gpsTarget={{ x: -41, z: 26 }}
           expanded={false}
           onToggleExpand={onToggleExpand}
@@ -553,8 +540,6 @@ describe('GtaCityRadar rotation, FOV cone, GPS route, and expand toggle', () => 
       root!.render(
         <GtaCityRadar
           getPose={() => ({ x: 0, z: 32, yaw: 0, cameraYaw: Math.PI / 2 })}
-          quest={newQuest('2026-12-20')}
-          stamps={newStampBook()}
           gpsTarget={{ x: -41, z: 26 }}
           expanded
           onToggleExpand={onToggleExpand}
@@ -574,11 +559,11 @@ describe('GtaStingerHost flash and Web Audio chime trigger', () => {
     const onDone = vi.fn()
     root = createRoot(container)
     const queue: GtaStinger[] = [
-      { id: 7, kind: 'mission', title: 'Mission Passed', subtitle: 'Try street food' },
+      { id: 7, kind: 'raceFinish', title: '1ST / 6', subtitle: '0:42.0' },
     ]
-    const renderWithOverlay = async (overlay: null | 'wheel', reduced = false) => {
+    const renderWithOverlay = async (overlay: null | 'menu', reduced = false) => {
       const active = activeStingerFor(queue, {
-        phase: 'walking',
+        phase: 'finished',
         overlay,
         raceRunning: false,
         studioOpen: false,
@@ -595,8 +580,8 @@ describe('GtaStingerHost flash and Web Audio chime trigger', () => {
     expect(onSound).toHaveBeenCalledWith('pass')
     expect(container.querySelector('.gta-stinger-flash[data-tone="pass"]')).not.toBeNull()
 
-    // Interrupt with Tab wheel and return: same stinger id must not replay chime or remount flash.
-    await renderWithOverlay('wheel', false)
+    // Interrupt with the menu and return: same stinger id must not replay chime or remount flash.
+    await renderWithOverlay('menu', false)
     expect(container.querySelector('.gta-stinger-band')).toBeNull()
 
     await renderWithOverlay(null, false)
@@ -605,7 +590,7 @@ describe('GtaStingerHost flash and Web Audio chime trigger', () => {
     expect(container.querySelector('.gta-stinger-flash')).toBeNull()
 
     // Second interruption still keeps sound count at 1 and flash suppressed.
-    await renderWithOverlay('wheel', false)
+    await renderWithOverlay('menu', false)
     await renderWithOverlay(null, false)
     expect(onSound).toHaveBeenCalledTimes(1)
     expect(container.querySelector('.gta-stinger-flash')).toBeNull()
@@ -678,10 +663,8 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
         stop: 'bus' as const,
         wallet: { xu: 20, spent: 0 },
         owned: {},
-        quest: newQuest('2026-12-20'),
         onBuy: vi.fn(),
         onPho: vi.fn(),
-        onAdvance: vi.fn(),
         onWish: vi.fn(),
         onFish: vi.fn(),
         onToast,
@@ -708,8 +691,6 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
       root!.render(
         <GtaCityRadar
           getPose={() => ({ x: 0, z: 48.05, yaw: 0, cameraYaw: 0 })}
-          quest={newQuest('2026-12-20')}
-          stamps={newStampBook()}
           onOpenMap={vi.fn()}
           text={text}
         />,
@@ -722,8 +703,6 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
       root!.render(
         <GtaCityRadar
           getPose={() => ({ x: 0, z: 32, yaw: 0, cameraYaw: 0 })}
-          quest={newQuest('2026-12-20')}
-          stamps={newStampBook()}
           onOpenMap={vi.fn()}
           text={text}
         />,
@@ -744,8 +723,6 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
       root!.render(
         <GtaCityRadar
           getPose={() => ({ x: 0, z: 32, yaw: 0, cameraYaw: 0 })}
-          quest={newQuest('2026-12-20')}
-          stamps={newStampBook()}
           gpsTarget={{ x: -41, z: 26 }}
           getTripWaypoints={() => tripWaypoints}
           onOpenMap={vi.fn()}
@@ -763,7 +740,7 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     root = createRoot(container)
     await act(async () => {
       root!.render(
-        <CityAtlas player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')}
+        <CityAtlas player={{ x: 0, z: 32 }}
           onGo={onGo} onCourt={vi.fn()} onShip={onShip} onFish={vi.fn()} text={text} />,
       )
     })
@@ -789,7 +766,7 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     await tap('.city-atlas-go')
     expect(onShip).toHaveBeenCalledTimes(1)
     // In the menu a tap alone runs: no go button, no card, no list.
-    await act(async () => root!.render(<CityAtlas quick player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')}
+    await act(async () => root!.render(<CityAtlas quick player={{ x: 0, z: 32 }}
       onGo={onGo} onCourt={vi.fn()} onShip={onShip} onFish={vi.fn()} text={text} />))
     expect(container.querySelector('.city-atlas-go, .city-atlas-card, .city-map-row')).toBeNull()
     await tap('[data-place="ship"]')

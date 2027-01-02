@@ -4,7 +4,7 @@ import { HouseRoomEngine } from './houseRoom.ts'
 import type { PvpSocket } from './roomCore.ts'
 import { lostFor } from '../src/games/zombie-door/app/keyFilm.hot'
 import { makeHouseGuard, type GuardView } from '../src/games/zombie-door/app/houseGuard'
-import { goodSpot, news, type Guard, type Kept } from '../src/games/zombie-door/gameplay/guard.ts'
+import { goodSpot, news, type Guard } from '../src/games/zombie-door/gameplay/guard.ts'
 import type { HouseEvent } from '../src/games/zombie-door/gameplay/houseProtocol.ts'
 import { levels, matesFor } from '../src/games/zombie-door/gameplay/levels.ts'
 import { emptyFriends } from '../src/friends.ts'
@@ -17,9 +17,9 @@ beforeEach(() => {
 afterEach(() => { engine.dispose(); vi.useRealTimers() })
 
 function phone(n: number) {
-  const views: (GuardView | null)[] = [], kept: Kept[][] = [], events: HouseEvent[] = [], walker = { x: 0, z: 0, yaw: 0 }
+  const views: (GuardView | null)[] = [], events: HouseEvent[] = [], walker = { x: 0, z: 0, yaw: 0 }
   let up = true, seat = '', heard = 0, sent = 0
-  const house = makeHouseGuard({ view: (view) => { views.push(view) }, kept: (list) => { kept.push(list) }, happened: (flags) => { heard |= flags } })
+  const house = makeHouseGuard({ view: (view) => { views.push(view) }, happened: (flags) => { heard |= flags } })
   const socket: PvpSocket = {
     isOpen: () => up, close: () => { up = false },
     send(data) {
@@ -34,7 +34,7 @@ function phone(n: number) {
   const link = { send: (command: object) => { void say(command) } }
   const guest = { token: n.toString(16).padStart(64, '0'), mates: [{ id: 'duaHau', hearts: 1 }], open: 3 }
   return {
-    house, walker, views, kept, events, say, view: () => views.at(-1)!, heard: () => heard, sent: () => sent,
+    house, walker, views, events, say, view: () => views.at(-1)!, heard: () => heard, sent: () => sent,
     create: () => say({ type: 'house_create', ...guest }), join: (code: string) => say({ type: 'house_join', code, ...guest }),
     code: () => (events.find(({ type }) => type === 'house_joined') as { code: string }).code,
   }
@@ -106,7 +106,6 @@ it('puts a friend down for both, keeps it out of ones own house and lets only it
   a.house.pull()
   await frames([a, b], 0.3)
   expect(b.view().placed).toEqual([])
-  expect([...a.kept, ...b.kept]).toEqual([])
 })
 
 it('swings at once, moves zombies smoothly, and all see the same end', async () => {
@@ -150,7 +149,7 @@ it('swings at once, moves zombies smoothly, and all see the same end', async () 
   expect(a.events.find(({ type }) => type === 'house_lost')).toEqual(b.events.find(({ type }) => type === 'house_lost'))
 })
 
-it('shoves whoever is bitten, lays them down and wakes them where the room says, whatever menu is open', async () => {
+it('shoves whoever is bitten, lays them down and lets them get up where they fell, whatever menu is open', async () => {
   const { a, b, server } = await together(), me = () => server().people[0]
   a.house.setPaused(true)
   me().down = 1
@@ -160,7 +159,7 @@ it('shoves whoever is bitten, lays them down and wakes them where the room says,
   await frames([a, b], 1.2)
   expect(a.house.down()).toBe(false)
   expect(a.heard() & news.woke).toBeTruthy()
-  expect(a.walker).toMatchObject({ x: me().x, z: me().z })
+  expect(Math.hypot(a.walker.x - me().x, a.walker.z - me().z)).toBeLessThan(0.3)
 })
 
 it('says little while nobody moves, and enough never to seem away', async () => {
@@ -171,14 +170,13 @@ it('says little while nobody moves, and enough never to seem away', async () => 
 })
 
 it('drops what belongs to an old round, and gives back ones own house', async () => {
-  const { a, b } = await together(), old = [...a.events].reverse().find(({ type }) => type === 'house_state')
+  const { a } = await together(), old = [...a.events].reverse().find(({ type }) => type === 'house_state')
   if (old?.type !== 'house_state') throw new Error('nothing said')
   a.house.hear({ ...old, round: old.round - 1, light: 1 })
   expect(a.house.guard!.light).toBe(levels[0].light)
   a.house.room(null)
   expect(a.house.together()).toBe(false)
-  const own = [{ id: 'duaHau' as const, x: goodSpot(b.house.guard!)!.x, z: goodSpot(b.house.guard!)!.z, yaw: 0 }]
-  a.house.start(levels[0], matesFor(emptyFriends(), 1), own, 3)
-  expect(a.view()).toMatchObject({ together: false, placed: ['duaHau'] })
+  a.house.start(levels[0], matesFor(emptyFriends(), 1), 3)
+  expect(a.view()).toMatchObject({ together: false, placed: [] })
   expect(a.house.guard!.people).toHaveLength(1)
 })

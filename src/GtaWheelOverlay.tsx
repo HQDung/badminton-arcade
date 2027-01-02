@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
 import { cityMapDistance } from './cityMap'
 import { CITY_FISHING_PIN, cityDistanceMetres } from './gtaMap'
 import { WHEEL_SLICES, wheelSliceGeometry, type WheelSliceId } from './gtaWheel'
@@ -12,8 +11,6 @@ const CENTER = 120
 
 export function GtaWheel({
   player,
-  quest,
-  stamps,
   onSelect,
   onPlayNow,
   lastActivity,
@@ -22,8 +19,6 @@ export function GtaWheel({
   text,
 }: {
   player: Point
-  quest: QuestState
-  stamps: StampBook
   onSelect: (slice: WheelSliceId) => void
   onPlayNow?: (slice: LastActivity) => void
   lastActivity?: LastActivity | null
@@ -75,7 +70,7 @@ export function GtaWheel({
         }
         event.preventDefault()
         onSelect(WHEEL_SLICES[activeIndex] ?? 'quickPlay')
-      } else if (/^[1-6]$/.test(event.key)) {
+      } else if (/^[1-5]$/.test(event.key)) {
         event.preventDefault()
         const picked = WHEEL_SLICES[Number(event.key) - 1]
         if (picked) onSelect(picked)
@@ -94,11 +89,9 @@ export function GtaWheel({
       case 'fishing':
         return text.city.map.metres(cityDistanceMetres(player, CITY_FISHING_PIN))
       case 'map':
-        return quest.done ? text.gta.wheelQuestDone : text.gta.wheelQuestCount(quest.step, questSteps.length)
+        return text.gta.slices.map.ready
       case 'studio':
         return text.gta.slices.studio.ready
-      case 'stamps':
-        return `${stamps.collected.length}/${stampIds.length}`
     }
   }
 

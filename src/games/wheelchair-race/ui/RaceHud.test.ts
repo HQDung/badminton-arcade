@@ -111,11 +111,8 @@ describe('RaceHud phase 1B cues', () => {
 
   it('uses the relevant trick input and a short coin hint after the first race', () => {
     for (const text of [copyFor.en, vi]) {
-      expect(render({ trickOpen: true }, true, true, text)).toContain(text.race.trickPromptKeyboard('W'))
-      expect(render({ trickOpen: true }, true, true, text, 'KeyQ')).toContain(text.race.trickPromptKeyboard('Q'))
-      for (const [key, label] of [['ArrowUp', text.race.arrowUp], ['ArrowDown', text.race.arrowDown], ['ArrowLeft', text.race.arrowLeft], ['ArrowRight', text.race.arrowRight]] as const) {
-        expect(render({ trickOpen: true }, true, true, text, key)).toContain(text.race.trickPromptKeyboard(label))
-      }
+      expect(render({ trickOpen: true }, true, true, text)).toContain(text.race.trickPromptDesk)
+      expect(render({ trickOpen: true }, true, true, text, 'ArrowUp')).toContain(text.race.trickPromptDesk)
       expect(render({ trickOpen: true }, false, false, text)).toContain(text.race.trickPrompt)
       expect(render({}, false, false, text)).toContain(text.race.xuTipShort)
       expect(render({}, false, false, text)).not.toContain(text.race.xuTip + '</span>')
@@ -140,14 +137,14 @@ describe('first corner drift coaching', () => {
       text, hud: makeHud({ driftGuide: true, ...overrides }), desktop, leftKey: 'KeyJ', rightKey: 'ArrowRight', xu: 0, delta: null,
       onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
     }))
-    expect(render({}, true)).toContain('Hold J/Right arrow to charge')
-    expect(render({}, false, vi)).toContain('Giữ trái/phải để tích')
-    for (const level of [1, 2, 3] as const) {
+    expect(render({}, true)).toContain('J/Right arrow + hold Space/Shift to drift')
+    expect(render({}, false, vi)).toContain('Lái + giữ Drift')
+    for (const [level, label] of [[1, 'Drift Blue · +25%'], [2, 'Drift Orange · +45%']] as const) {
       const html = render({ carveLevel: level, carveSign: 1 }, true)
-      expect(html).toContain(`Drift ${level}/3 · release for boost`)
+      expect(html).toContain(label)
       expect(html).toContain(`data-tier="${level}"`)
     }
-    expect(render({ driftGuide: false }, true)).not.toContain('to charge · release')
+    expect(render({ driftGuide: false }, true)).not.toContain('to drift · release for turbo')
   })
 })
 
@@ -158,14 +155,36 @@ it('shows drift tiers outside coaching and translates event cues', () => {
       text, hud: makeHud(overrides), xu: 0, delta: null,
       onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
     }))
-    for (const level of [1, 2, 3] as const) {
+    for (const level of [1, 2] as const) {
       const html = render({ carveLevel: level, driftGuide: false })
       expect(html).toContain(text.race.driftLevel(level))
       expect(html).toContain(`data-tier="${level}"`)
-      expect(render({ callout: `driftBoost${level}` })).toContain(text.race.driftBoost(level))
+      const boostHtml = render({ callout: `driftBoost${level}` })
+      expect(boostHtml).toContain(text.race.driftBoost(level))
+      expect(boostHtml).toContain(`${level}/2`)
+      expect(boostHtml).not.toContain(`Drift ${level}/3`)
     }
     for (const cue of ['itemUsed', 'itemHit', 'itemStruck'] as const) {
       expect(render({ callout: cue })).toContain(text.race[cue])
     }
+  }
+})
+
+it('uses the touch strip for active racers and shows actual turbo tiers', () => {
+  const noop = () => {}
+  for (const text of [vi, copyFor.en]) {
+    const html = renderToStaticMarkup(createElement(RaceHud, {
+      text, hud: makeHud({ total: 3, place: 2, progress: [0.25, -1, 1.01, 0], xuCount: 4, carveLevel: 2 }),
+      xu: 42, delta: null, onPause: noop, onUseItem: noop, onSkipFlyover: noop, onRearView: noop,
+      onDrive: noop, onDrift: noop,
+    }))
+    expect(html.match(/data-self=/g)).toHaveLength(3)
+    expect(html).toContain('data-self="true" style="left:25%"')
+    expect(html).toContain('left:100%')
+    expect(html).toContain('left:0%')
+    expect(html).toContain('data-charge="2"')
+    expect(html).toContain(text.race.xuAria(4, 10))
+    expect(html).not.toContain('gta-race-xu-ring')
+    expect(html).not.toContain('race-stick-hint')
   }
 })

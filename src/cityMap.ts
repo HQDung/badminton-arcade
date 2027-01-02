@@ -1,8 +1,8 @@
 // Pure data for the "Bình Minh City" map in the Menu sheet: the 21 city
-// stops in six fixed groups, straight-line distances from the player and
-// the quest marker (✓ done / ▶ current) for each stop. No DOM or Babylon.
+// stops in six fixed groups and straight-line distances from the player.
+// No DOM or Babylon.
+import { npcStops } from './cityStops'
 import { atCemetery, cityArrival, cityStops, cityZones, type CityStop, type CityZone, type Point } from './walkmap'
-import { questSteps, type QuestState } from './cityGame'
 
 export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
 
@@ -18,9 +18,7 @@ export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityS
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.
-export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'tuan-tour']
-
-export type CityMapMark = 'done' | 'active'
+export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'tuan-tour', ...npcStops]
 
 export type CityMapRow = {
   stop: CityStop
@@ -28,7 +26,6 @@ export type CityMapRow = {
   x: number
   z: number
   distance: number
-  mark?: CityMapMark
   walkPast: boolean
 }
 
@@ -40,18 +37,7 @@ export function cityMapDistance(from: Point, stop: CityStop): number {
   return Math.round(Math.hypot(from.x - to.x, from.z - to.z))
 }
 
-export function questMarks(quest: QuestState): Partial<Record<CityStop, CityMapMark>> {
-  const marks: Partial<Record<CityStop, CityMapMark>> = {}
-  questSteps.forEach((step, index) => {
-    const place = step.place as CityStop
-    if (index < quest.step) marks[place] = 'done'
-    else if (index === quest.step && !quest.done) marks[place] = 'active'
-  })
-  return marks
-}
-
-export function cityMapRows(from: Point, quest: QuestState): CityMapGroup[] {
-  const marks = questMarks(quest)
+export function cityMapRows(from: Point): CityMapGroup[] {
   return cityMapGroups.map((group) => ({
     id: group.id,
     rows: group.stops.map((stop) => ({
@@ -60,14 +46,7 @@ export function cityMapRows(from: Point, quest: QuestState): CityMapGroup[] {
       x: cityStops[stop].x,
       z: cityStops[stop].z,
       distance: cityMapDistance(from, stop),
-      mark: marks[stop],
       walkPast: walkPastStops.includes(stop),
     })),
   }))
-}
-
-// Where a quest step sends the player; undefined once the day is complete.
-export function questTargetStop(quest: QuestState): CityStop | undefined {
-  if (quest.done) return undefined
-  return questSteps[Math.min(quest.step, questSteps.length - 1)]?.place as CityStop | undefined
 }

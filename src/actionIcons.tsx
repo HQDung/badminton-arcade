@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { CityStop } from './walkmap'
-import type { QuestStepId } from './cityGame'
 import type { RaceItemId } from './games/wheelchair-race/gameplay/raceRules'
 import type { RaceMode } from './games/wheelchair-race/modes/raceModes'
 
@@ -204,10 +203,9 @@ export function ActionIcon({ kind }: { kind: ActionKind }) {
 
 export const stopAction: Partial<Record<CityStop, ActionKind>> = {
   grocery: 'basket', pho: 'noodles', square: 'board', garden: 'lighthouse', park: 'kite', bus: 'bus',
-  nursing: 'heart', race: 'race', safari: 'ticket', 'cu-an': 'bowl', 'cu-tap': 'stretch', 'cu-che': 'tea', casilo: 'dice',
+  nursing: 'heart', race: 'race', safari: 'ticket', casilo: 'dice',
 }
 
-export const questAction: Record<QuestStepId, ActionKind> = { bread: 'bread', deliver: 'bread', kite: 'kite', race: 'race' }
 
 const milkTea = <>
   <path d="M27 13L32 3" {...ink} stroke="#fff" strokeWidth="3" /><path d="M12 14h24l-3 28q-.4 3-3 3H18q-2.600 0-3-3Z" fill="#dba364" />

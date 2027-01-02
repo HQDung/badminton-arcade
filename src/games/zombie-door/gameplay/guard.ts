@@ -3,6 +3,7 @@
 // Metres and seconds, in the places of otherSide.ts; forward of a yaw is (-sin, -cos).
 // Everything a fight needs is made here once, so a step allocates nothing.
 import { chapterOfFriend, friendOf, type FighterId } from '../../../friends.ts'
+import { plain, type Hero } from './heroes.ts'
 import { roam } from './roam.ts'
 import { holeRoutes, pack, pickHoles, warn } from './holes.ts'
 import { allWays, areaAt, areas, nestSpots, brothFlood, holdGround, useGround, inWater, layouts, otherGate, otherRoute, brokenNow, setFlood, settleOver, shutNow, shutWays, useMap, walkWays, ways, type Ground, type MapId } from '../../../otherSide.ts'
@@ -19,7 +20,6 @@ export { canStand, lostLand }
 /** `ways` are the ones they take, of otherSide.ts. */
 export type Level = { id: number; map: MapId; ways: readonly number[]; /** Ways and places beyond the map's own three, for as many people more (moreWays.ts). */ extra?: number; /** No ways: each zombie wanders to the gate by itself (roam.ts). */ free?: true; /** The map lies in ruins and three places round the gate are held (brokenGarden.ts). */ broken?: true; /** The ground is full of holes and they climb out of them in packs (holes.ts). */ holes?: true; /** The dam has burst: the water rises after every rush but the last (flood.ts). */ dam?: true; /** A storm brings the bamboo down (culms.ts). */ windy?: true; /** Nothing is seen but by the light of the lanterns one carries about (jungle.ts). */ night?: true; light: number; /** Light in one drop, where it is less than `dropLight`. */ drop?: number; /** Bites each place takes, where it is fewer than its number of places gives (`toughOf`). */ bites?: number; /** How many times what its kind takes a zombie takes here: they are drawn bigger for it, and a push moves them that much less. */ thick?: number; /** How many times as long friends rest here: the later the level, the more is left to the rackets. */ weary?: number; gap: number; lotus: number; /** How often they come all at once. */ rushes: number; crowd: { size: number; tough: number; hat?: number; bucket?: number; fast?: number; big?: number; boss?: number } }
 export type Mate = { id: FighterId; hearts: 1 | 2 | 3; lent: boolean }
-export type Kept = { id: FighterId; x: number; z: number; yaw: number }
 export type Phase = 'calm' | 'wave' | 'won' | 'lost'
 export type FoeKind = 'thuong' | 'toc' | 'non' | 'xo' | 'nhanh' | 'to' | 'trum'
 
@@ -31,16 +31,17 @@ const startPosts = 12
 export const mostFoes = 20
 /** How many are about at once: fewer on the first map, which one person is to hold alone. */
 const foesOn = (level: Level) => level.id > 1 ? mostFoes : 14
-export const fullPower = 3
-export const downFor = 4
+export const downFor = 3
+/** Seconds nobody bites whoever has just got up, for they get up right where they fell. */
+export const upSafe = 2.5
 export const swingRest = 0.42
 export const swingHits = 0.14
 /** Whoever wears Goku throws a beam instead of swinging a racket: how many metres it goes and to each side of its middle, from when until when it
- *  strikes and how often, what each blow does, seconds until the next one, and how far to each side it turns by itself to whoever is near. */
-export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, blow: 2, rest: 1.95, turns: 1.2 }
+ *  strikes and how often, seconds until the next one, and how far to each side it turns by itself to whoever is near. */
+export const beam = { far: 10, wide: 0.9, from: 0.6, until: 1.5, every: 0.3, rest: 1.95, turns: 1.2 }
 /** Seconds between two blows of somebody, and until one lands. */
-export const nextBlow = (me: Me) => me.beams ? beam.rest : swingRest
-export const landsAt = (me: Me) => me.beams ? beam.from : swingHits
+export const nextBlow = (me: Me) => me.hero.beam ? beam.rest : swingRest
+export const landsAt = (me: Me) => me.hero.beam ? beam.from : swingHits
 /** How far ahead a friend is carried. */
 export const armsLength = 1.35
 /** A friend fighting on the map it was met on: it suits the place. The lotus, which makes the light, is left out. */
@@ -258,8 +259,8 @@ export type Me = {
   x: number; z: number; yaw: number; power: number
   // Seconds left lying down, and since the last swing.
   down: number; swing: number
-  // Whether they wear Goku and throw a beam.
-  beams: boolean
+  // What their skin gives them, and whether they have transformed.
+  hero: Hero; changed: boolean
   // Seconds safe after a bite, and of rest indoors; metres a second a bite shoves.
   safe: number; mend: number; pushX: number; pushZ: number
   // Bites a friend takes for them, and seconds they run twice as fast.
@@ -310,8 +311,6 @@ export type Guard = {
   past: boolean
   // How many friends the water has sent home, and seconds since the last of them.
   washed: number; sinceWashed: number
-  // What a round called off goes back to.
-  before: { worth: number }
 }
 
 const many = <T>(count: number, make: () => T) => Array.from({ length: count }, make)
@@ -323,7 +322,9 @@ const newShot = (): Shot => ({ on: false, id: 'duaHau', hearts: 1, x0: 0, z0: 0,
 const newPost = (): Post => ({ on: false, id: 'duaHau', hearts: 1, x: 0, z: 0, yaw: 0, by: 0, area: -1, hits: 0, asleep: false, wait: 0, act: 9, aimX: 0, aimZ: 0, paid: 0, used: 0, stored: 0, hx: 0, hz: 0, tx: 0, tz: 0, go: 0, met: 0, safe: 0, hidden: 0, farther: 0, fartherFor: 0, copiedAt: -1, punch: 0, swung: 0 })
 export const calmed = { slow: 0, back: 0, ridden: 0, lure: 0, lureX: 0, lureZ: 0, dance: 0, hung: 0, sting: 0, glow: 0, calm: 0, held: 0, miss: 0, mark: false, rise: 0, down: false, goal: -1, trail: null as readonly Point[] | null, camp: -1, campX: 0, campZ: 0, safe: false }
 const newTrap = (): Trap => ({ on: false, kind: 'pit', x: 0, z: 0, wide: 0, left: 0, hits: 0 })
-const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: fullPower, down: 0, swing: 9, beams: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
+const newMe = (mates: readonly Mate[]): Me => ({ x: otherGate.x, z: -7, yaw: 0, power: plain.power, down: 0, swing: 9, hero: plain, changed: false, safe: 0, mend: 0, pushX: 0, pushZ: 0, shield: 0, fast: 0, mates, carrying: null, bearing: -1, here: true, gone: false, news: 0 })
+/** Where one begins: right inside the great gate. */
+export const gateStart: Point = { x: otherGate.x, z: firstAt[0][1] }
 /** One more who plays along, with friends of their own, beside whoever is there. */
 export function join(g: Guard, mates: readonly Mate[]): Me | null {
   if (g.people.length >= mostPeople) return null
@@ -335,7 +336,7 @@ export function join(g: Guard, mates: readonly Mate[]): Me | null {
 }
 /** Whether whoever acts now may lift this one or take it away: their own, and what somebody left behind for good. */
 export const mine = (g: Guard, post: Post): boolean => g.people[post.by] === g.me || g.people[post.by].gone
-export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept: readonly Kept[] = []): Guard {
+export function createGuard(level: Level, mates: readonly Mate[], seed = 1): Guard {
   useMap(level.map)
   let state = seed >>> 0
   const random = () => {
@@ -372,20 +373,12 @@ export function createGuard(level: Level, mates: readonly Mate[], seed = 1, kept
     areas: areas.map(() => ({ hold: 1, hurt: 9 })),
     pads: [], lit: level.map === 4 ? layouts[4].stones.map(() => false) : [], nests: level.map === 5 ? nestSpots.slice(0, 3 + (level.extra ?? 0)).map((_, way) => shutNow().includes(way) ? 0 : nestHold) : [],
     traps: many(12, newTrap), cheer: 0, hidden: 0, past: false,
-    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, culms: newCulms(level.map), lanterns: newLanterns(level.night), before: { worth: 0 },
+    news: 0, struck: 9, through: -1, hint: null, blown: 0, order, sides, kinds: lineUp(level, beat.ends), ...beat, opens, washed: 0, sinceWashed: 9, culms: newCulms(level.map), lanterns: newLanterns(level.night),
   }
   g.tough = toughOf(level, placesLeft(g))
   for (const place of g.areas) place.hold = g.tough
-  for (const { id, x, z, yaw } of kept) {
-    // Whoever was left on the water finds the pad there again.
-    if (inWater(x, z) && !onPad(g, x, z)) g.pads.push({ x, z })
-    if (pick(g, id) && !putDown(g, x, z, Number.isFinite(yaw) ? yaw : 0)) drop(g)
-  }
-  g.news = 0
   return g
 }
-
-const worth = (g: Guard) => g.posts.reduce((sum, { on, paid }) => on ? sum + paid : sum, 0)
 
 export function ring(g: Guard): boolean {
   if (g.phase !== 'calm' || g.me.down) return false
@@ -394,7 +387,6 @@ export function ring(g: Guard): boolean {
   g.turn = 0
   g.wait = g.level.holes ? warn : 0.6
   g.washed = 0
-  g.before.worth = g.light + worth(g)
   g.news |= news.rung
   return true
 }
@@ -505,7 +497,7 @@ export function aim(g: Guard, me: Me) {
 export function swing(g: Guard): boolean {
   if (g.me.down || g.carrying || g.bearing >= 0 || g.me.swing < nextBlow(g.me)) return false
   g.me.swing = 0
-  if (g.me.beams) aim(g, g.me)
+  if (g.me.hero.beam) aim(g, g.me)
   return true
 }
 
@@ -604,19 +596,4 @@ export function payHeld(g: Guard): void {
   g.areas.forEach(({ hold }, i) => { if (hold > 0 && placeOpen(g, i)) g.light += heldLight })
 }
 
-/** Leaving in the middle of a round: it can be tried again with the friends it began with, less those only its own light could pay for. */
-export function callOff(g: Guard): void {
-  for (const me of g.people) me.carrying = null
-  if (g.phase !== 'wave') return
-  tidy(g)
-  g.broth.full = g.level.map === 2
-  g.phase = 'calm'
-  g.turn = 0
-  g.washed = 0
-  if (g.level.dam) setFlood(0)
-  for (let i = g.posts.length - 1; i >= 0 && worth(g) > g.before.worth; i--) g.posts[i].on = false
-  g.light = Math.max(0, g.before.worth - worth(g))
-}
-
 export const stars = (g: Guard): 0 | 1 | 2 | 3 => g.phase === 'won' ? g.score : 0
-export const keep = (g: Guard): Kept[] => g.posts.filter(({ on }) => on).map(({ id, hx, hz, yaw }) => ({ id, x: hx, z: hz, yaw }))

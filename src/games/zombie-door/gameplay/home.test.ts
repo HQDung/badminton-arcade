@@ -59,7 +59,7 @@ it('keeps those who stop zombies from ever being quicker than their own rest on 
     expect(aheadBy(id, on(1)), id).toBe(0)
   }
   // Where everybody is weary they gain like the others.
-  expect(restOf('animal:cong', levels[11])).toBeCloseTo(skillOf('animal:cong').rest * 0.35 * 4.3 / 1.1)
+  expect(restOf('animal:cong', levels[11])).toBeCloseTo(skillOf('animal:cong').rest * 0.35 * levels[11].weary! / 1.1)
 })
 
 it('gives a friend on loan nothing for coming from a later map', () => {

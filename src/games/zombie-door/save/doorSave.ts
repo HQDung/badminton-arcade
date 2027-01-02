@@ -1,18 +1,11 @@
-// Which levels were held, how well, what that pays, and who stands where round the house.
-import type { FighterId } from '../../../friends'
-import { skills } from '../gameplay/skills'
+// Which levels were held, how well, and what that pays.
 import { levels } from '../gameplay/levels'
-import type { Kept } from '../gameplay/guard'
-import type { MapId } from '../../../otherSide'
 
-/** Who stands where, and on which map when it is not the first. */
-export type Stood = Kept & { map?: Exclude<MapId, 1> }
-export type DoorSave = { stars: number[]; posts: Stood[] }
+export type DoorSave = { stars: number[] }
 
 export const doorStorageKey = 'badminton-arcade.door'
 const firstWin = [0, 10, 15, 20]
 const again = 5
-const lastMap = levels[levels.length - 1].map
 
 /** Until 2026-12-30 maps 2 to 5 had four or five levels. Which level of then is which one now, the first first; the others are gone. */
 const levelsThen = [1, 2, 3, 4, 6, 8, 9, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
@@ -33,30 +26,21 @@ export function renumber(door: string | null | undefined, bites: string | null |
 }
 
 export function readDoor(raw: string | null | undefined): DoorSave {
-  let read: { stars?: unknown; posts?: unknown } | null
+  let read: { stars?: unknown } | null
   try {
     read = JSON.parse(raw || '{}')
   } catch {
     read = null
   }
-  const from = read?.stars, stood = read?.posts
+  const from = read?.stars
   const stars: number[] = []
   // Levels are held in order, so whatever follows a bad entry is not to be trusted.
   for (const held of Array.isArray(from) ? from : []) {
     if (held !== 1 && held !== 2 && held !== 3) break
     stars.push(held)
   }
-  const posts: Stood[] = []
-  for (const post of Array.isArray(stood) ? stood as (Partial<Stood> | null)[] : []) {
-    const id = typeof post?.id === 'string' && Object.hasOwn(skills, post.id) ? post.id as FighterId : undefined, { x, z, yaw, map } = post ?? {}
-    if (id && [x, z, yaw].every(Number.isFinite)) posts.push({ id, x: x!, z: z!, yaw: yaw!, ...(Number.isInteger(map) && map! >= 2 && map! <= lastMap && { map }) })
-  }
-  return { stars, posts }
+  return { stars }
 }
-
-export const postsOn = (posts: readonly Stood[], map: MapId): Kept[] => posts.filter((post) => (post.map ?? 1) === map).map(({ id, x, z, yaw }) => ({ id, x, z, yaw }))
-/** Who stands on one map now, and whoever stands on the others as before. */
-export const standOn = (posts: readonly Stood[], map: MapId, kept: readonly Kept[]): Stood[] => [...posts.filter((post) => (post.map ?? 1) !== map), ...kept.map((post) => map === 1 ? post : { ...post, map })]
 
 export const writeDoor = (save: DoorSave): string => JSON.stringify({ ...save, levels: countedAnew })
 

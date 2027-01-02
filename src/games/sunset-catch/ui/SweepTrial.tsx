@@ -1,31 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sweepTrialCopy, type Locale } from '../i18n/fishingI18n'
 import { newSweepTrial, stepSweep, sweepAction, sweepLayer, toggleSweepPause } from '../modes/pond/sweepTrial'
-import { bestKey, participationKey, readLocal, writeLocal } from '../modes/challenge/catchCard'
-import { decodeDailyBest, earnedWeeklyFrame, newDailyTrial, todayChallenge, updateDailyBest, weekEntries, type Challenge } from '../modes/challenge/dailyChallenge'
-import { replayCopy } from '../i18n/replayCopy'
-import { ChallengeCard } from './ChallengeCard'
 import { SweepWater, sweepHookDepth, type SweepCatch } from './SweepWater'
 import './sweepTrial.css'
 
-export function SweepTrial({ locale, suspended, reduced, onExit, challenge }: {
+export function SweepTrial({ locale, suspended, reduced, onExit }: {
   locale: Locale
   suspended: boolean
   reduced: boolean
   onExit: () => void
-  challenge?: Challenge
 }) {
-  const fresh = () => challenge ? newDailyTrial(challenge.day) : newSweepTrial()
-  const [trial, setTrial] = useState(fresh)
+  const [trial, setTrial] = useState(() => newSweepTrial())
   const [catchResult, setCatchResult] = useState<SweepCatch>()
   const state = useRef(trial)
   const anchor = useRef<number | null>(null)
-  const [best, setBest] = useState(() => challenge ? decodeDailyBest(readLocal(bestKey)) : {})
-  const [days, setDays] = useState(() => challenge ? decodeDailyBest(readLocal(participationKey)) : {})
-  const [saveFailed, setSaveFailed] = useState(false)
   const copy = sweepTrialCopy(locale)
-  const replay = replayCopy(locale)
-  const frame = useMemo(() => earnedWeeklyFrame(days), [days])
 
   function publish(next: typeof trial) {
     state.current = next
@@ -48,7 +37,7 @@ export function SweepTrial({ locale, suspended, reduced, onExit, challenge }: {
     if (state.current.status === 'done') {
       anchor.current = null
       setCatchResult(undefined)
-      publish(fresh())
+      publish(newSweepTrial())
     } else if (state.current.status === 'paused') pause()
     else {
       const before = sample(now)
@@ -69,16 +58,6 @@ export function SweepTrial({ locale, suspended, reduced, onExit, challenge }: {
     const timer = window.setInterval(() => publish(sample(performance.now())), 40)
     return () => window.clearInterval(timer)
   }, [suspended, trial.status])
-  useEffect(() => {
-    if (!challenge || trial.status !== 'done') return
-    const next = updateDailyBest(decodeDailyBest(readLocal(bestKey)), challenge.day, trial.fish)
-    setBest(next)
-    const participation = updateDailyBest(decodeDailyBest(readLocal(participationKey)), todayChallenge().day, 0)
-    setDays(participation)
-    const bestSaved = writeLocal(bestKey, next)
-    const daysSaved = writeLocal(participationKey, participation)
-    setSaveFailed(!bestSaved || !daysSaved)
-  }, [challenge, trial.status, trial.fish])
   const active = trial.status === 'fishing'
   const done = trial.status === 'done'
   const paused = trial.status === 'paused' || suspended
@@ -94,13 +73,10 @@ export function SweepTrial({ locale, suspended, reduced, onExit, challenge }: {
       }
     }}>
     <header>
-      <h2 id="sweep-title">{challenge ? replay.daily : copy.title}</h2>
+      <h2 id="sweep-title">{copy.title}</h2>
       <button type="button" className="view-button" onClick={onExit}>{copy.exit}</button>
     </header>
     <p>{copy.instructions}</p>
-    {challenge && <p>{replay.rod} · {replay.best}: {copy.fish(best[challenge.day] ?? 0)}
-      {challenge.target !== undefined && <> · {replay.target}: {copy.fish(challenge.target)}</>}</p>}
-    {challenge?.fallback && <p role="status">{replay.fallback}</p>}
     <div className="sweep-tally">
       <time>{Math.ceil((trial.duration - trial.time) / 1000)} s</time>
       <strong>{copy.fish(trial.fish)}</strong>
@@ -116,11 +92,5 @@ export function SweepTrial({ locale, suspended, reduced, onExit, challenge }: {
       <button type="button" className="primary" autoFocus disabled={suspended} onClick={act}>{done ? copy.retry : paused ? copy.resume : !active ? copy.start : casting ? copy.reel : copy.cast}</button>
       {active && !suspended && <button type="button" className="view-button" onClick={pause}>{copy.pause}</button>}
     </footer>
-    {done && challenge && <>
-      <small>{replay.weekly} · {Math.min(3, weekEntries(days, todayChallenge().day))}/3{frame && ' · ' + replay.frame}</small>
-      {saveFailed && <small role="status">{replay.saveError}</small>}
-      {trial.biggestHaul === 3 && <ChallengeCard locale={locale} headline={replay.ownScore(copy.fish(trial.fish))}
-        challenge={{ day: challenge.day, target: trial.fish }} frame={frame} />}
-    </>}
   </section>
 }

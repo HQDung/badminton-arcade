@@ -62,7 +62,16 @@ import type { FolkEvents } from './folkStage'
 import type { ParkEvents } from './walkway'
 import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { ARENA, SEA_Y, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
+import { ARENA, SEA_Y, approachYaw, raceCameraEase, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceChaseBack, raceChaseLookDrop, raceFov } from './games/wheelchair-race/track/grandPrix'
+import {
+  RACE_CAMERA_TUNING,
+  computeArcadeCameraLag,
+  computeArcadeFovExtra,
+  computeArcadeTurnRoll,
+  dampExp,
+  dampTau,
+  sampleMicroShakeInto,
+} from './games/wheelchair-race/gameplay/raceTuning'
 import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
@@ -70,6 +79,7 @@ import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation, walkFollowFraming } from './walkCamera.hot'
 import type { FollowFraming } from './walkCamera.hot'
 import { makeFarLooks } from './meshCells'
+import { parkShapes } from './parkedShapes'
 import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
@@ -79,14 +89,14 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand } from 
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { bedSide, crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId } from './otherSide'
+import { crossing, mapNow, onOtherSide, otherGate, seenOver, useMap, type MapId } from './otherSide'
 import { makePortal } from './gatePortal'
 import { drawPortal, nearGate, stepPortal } from './gatePortal.hot'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
+import { heroOf } from './games/zombie-door/gameplay/heroes'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
-import { postsOn, standOn, type Stood } from './games/zombie-door/save/doorSave'
-import { downFor, news, type Kept } from './games/zombie-door/gameplay/guard'
+import { downFor, gateStart, news } from './games/zombie-door/gameplay/guard'
 import { demoLevel, demoMates, levels, matesFor } from './games/zombie-door/gameplay/levels'
 import { onFoot } from './safariSim.hot'
 
@@ -343,14 +353,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // late architecture modules and quality steps call setAtmosphere() too.
   let neonRaceAtmosphere: NonNullable<RaceStartOptions['neonVariant']> | null = null
   let padSteer = 0
+  let padThrottle = 0
+  let padBrake = 0
+  let padDrift = false
   let padBoost = false
   let raceCamDist = raceCamBack
   let raceCamY = 0
   let raceCamYaw = 0
   let raceCamInit = false
-  // Eased boost FOV kick (0 on slopes, off with reduced motion/lite).
+  // Eased arcade FOV widening (speed + boost, faded on slopes, off in reduced motion/rear view).
   let raceFovKick = 0
+  let raceCamLag = 0
   let raceCamLean = 0
+  let raceShakeRemaining = 0
+  let raceShakeAmp = 0
+  let raceLastBoostSeq = 0
+  let raceLastPadSeq = 0
+  const raceShakeOut = { x: 0, y: 0, roll: 0 }
   let padRearView = false
   let raceStartClock = 0
   let raceBlendAt: number | undefined
@@ -372,9 +391,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   // The other side of the old gate, built while the visitor crosses its bridge.
   let over: OtherStage | undefined
   let overAsked = false
-  // The level that waits there, who stood where, and how many have been held.
+  // The level that waits there, and how many have been held.
   // `houseFresh`: a newcomer, who comes into the empty map of the lesson first.
-  let houseFresh = false, houseLevel = 1, houseKept: readonly Stood[] = [], houseHeld = 0
+  let houseFresh = false, houseLevel = 1, houseHeld = 0
   // Seconds the view still turns to the street after a wave is started.
   let streetTurn = 0
   let racketAsked = false
@@ -389,19 +408,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       air.storm(!!view?.storm)
       houseEvents?.view(view)
     },
-    kept(kept) {
-      houseKept = standOn(houseKept, mapNow(), kept)
-      houseEvents?.kept([...houseKept])
-    },
     happened(flags) {
       if (flags & news.rung) {
         streetTurn = 1.6
       }
       if (flags & news.knocked) stopWalking()
-      if (flags & news.woke) {
-        heading = cameraHeading = 0
-        snap = true
-      }
       dirty = true
       houseEvents?.happened(flags)
     },
@@ -410,10 +421,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   /** `came` just now through the gate: then one stands where one stands. */
   function layLevel(level: number, came = false) {
     houseLevel = level
-    const next = houseFresh ? demoLevel : levels[level - 1] ?? levels[0], moved = !came && house.guard && house.guard.level.map !== next.map
-    house.start(next, houseFresh ? demoMates : houseMates(level), houseFresh ? [] : postsOn(houseKept, next.map), Math.floor(Math.random() * 2 ** 31))
-    // Another map: from its own first place, with the gate behind one.
-    if (moved && overThere) {
+    const next = houseFresh ? demoLevel : levels[level - 1] ?? levels[0]
+    house.start(next, houseFresh ? demoMates : houseMates(level), Math.floor(Math.random() * 2 ** 31))
+    // Always from the great gate, with it behind one (owner, 2027-01-01).
+    if (!came && overThere) {
       stopWalking()
       placePlayer(house.guard!.me)
     }
@@ -442,9 +453,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!over || over.has(demoLevel.map)) return lay()
     void over.raise(demoLevel.map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
   }
-  /** Over there the racket is in the hand, unless the hands carry somebody or a Studio sample stands here. */
-  function holdRacket(preset = athlete.goku()?.active === true || athlete.harry()?.active === true) {
-    const carries = !!house.guard?.carrying, inHand = overThere && !carries && !preset
+  /** Over there the racket is in the hand, unless the hands carry somebody or Goku stands here. Harry's pistol stays away there, so he takes the racket too. */
+  function holdRacket(goku = athlete.goku()?.active === true, harry = athlete.harry()?.active === true) {
+    const preset = goku || harry && !overThere, carries = !!house.guard?.carrying, inHand = overThere && !carries && !preset
     athlete.carry(overThere && carries)
     if (athlete.racket.isEnabled(false) !== inHand) athlete.racket.setEnabled(inHand)
     backMount.setEnabled(!inHand && !preset)
@@ -479,13 +490,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
     }
     const g = house.guard
+    if (g?.me.hero.beam && !g.me.changed && athlete.gokuState() === 'gold') house.change()
     if (guardSpot.x !== player.position.x || guardSpot.z !== player.position.z || guardSpot.yaw !== player.rotation.y) {
       player.position.set(guardSpot.x, walkSurfaceY(guardSpot.x, guardSpot.z), guardSpot.z)
       player.rotation.y = guardSpot.yaw
       frame()
     }
     if (g?.me.down && athlete.gokuCasting()) athlete.cancelGokuKamehameha()
-    const swung = g?.me.beams && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
+    const swung = g?.me.hero.beam && athlete.goku()?.active ? 9 : (g?.me.swing ?? 9) / 0.36
     athlete.swing(swung < 1 ? swung : -1)
     if (swung < 1.4) dirty = true
     if (streetTurn > 0) {
@@ -686,6 +698,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.folk.show(bittenIds)
     if (friendsNow) built.park.setFriends(friendsNow)
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
+    // In pieces, while the page is still loading: nobody sees the island missing, and the page never stands still for it.
+    await built.cemetery.raise(slices(() => true))
+    if (disposed) return
     await waitForScene(scene)
     if (disposed) return
     open = true
@@ -719,7 +734,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return warmGhosts(scene)
       }).then(() => { if (!disposed) return makeFarLooks(scene) }).catch((error) => {
         if (!disposed) console.warn('Club decorations unavailable.', error)
-      })
+      }).then(() => { if (!disposed) parkShapes(scene) })
     }
     if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
       const id = window.requestIdleCallback(loadDecorations, { timeout: 4000 })
@@ -861,27 +876,59 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const lz = ARENA.z - camera.position.z
         camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
       } else if (pose) {
-        // Boost FOV kick: a small eased widening while boosting on the flat;
-        // eases in cleanly and releases softer; off on slopes or reduced motion.
-        const boosting = hud?.boost === true
-        const kick = !lite && boosting && Math.abs(pitchAt(pose.dist)) < 0.08 ? raceFovKickMax : 0
-        const fovTau = kick > raceFovKick ? 0.14 : 0.28
-        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / fovTau))
-        if (Math.abs(kick - raceFovKick) < 0.0005) raceFovKick = kick
-        camera.fov = raceFov(walkFov, raceFovKick)
-        // Ease the chase heading through corners instead of snapping to the
-        // track yaw, so the view sweeps instead of jerking.
-        aimRaceView(pose.dist, pose.yaw, lite)
-        if (!raceCamInit) { raceCamYaw = raceView.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
-        else raceCamYaw = approachYaw(raceCamYaw, raceView.yaw, frameDt)
         const rear = padRearView || keys.has('KeyB') || keys.has('KeyR')
+        const boosting = hud?.boost === true || pose.boost === true
+        const absSpeed = Math.abs(pose.speed ?? hud?.speed ?? 0)
+        // Smooth speed-proportional & boost FOV widening (stationary stays near standard FOV).
+        const fovTarget = computeArcadeFovExtra(absSpeed, boosting, pitchAt(pose.dist), rear, lite)
+        const fovTau = fovTarget > raceFovKick ? RACE_CAMERA_TUNING.fovOpenTau : RACE_CAMERA_TUNING.fovCloseTau
+        raceFovKick = dampTau(raceFovKick, fovTarget, frameDt, fovTau)
+        const baseRaceFov = raceFov(walkFov)
+        camera.fov = Math.min(baseRaceFov + RACE_CAMERA_TUNING.fovExtraCap, baseRaceFov + raceFovKick)
+        // Follow the car's actual heading (including 360° turns across ±π); track look-ahead fades on sharp turns.
+        aimRaceView(pose.dist, pose.yaw, lite)
+        if (!raceCamInit) {
+          raceCamYaw = raceView.yaw
+          raceCamY = pose.y + raceCamHeight
+          raceCamLag = 0
+          raceCamLean = 0
+          raceShakeRemaining = 0
+          raceShakeAmp = 0
+          raceLastBoostSeq = pose.boostStartSeq ?? 0
+          raceLastPadSeq = pose.padBoostSeq ?? 0
+          raceCamInit = true
+        } else {
+          const fastYaw = Math.abs(pose.yawRate ?? 0) > 0.6 || (pose.speed ?? 0) < -0.1
+          const yawRate = fastYaw ? RACE_CAMERA_TUNING.yawFollowRateFast : RACE_CAMERA_TUNING.yawFollowRate
+          raceCamYaw = approachYaw(raceCamYaw, raceView.yaw, frameDt, yawRate)
+          const boostSeq = pose.boostStartSeq ?? 0
+          const padSeq = pose.padBoostSeq ?? 0
+          if (padSeq !== raceLastPadSeq) {
+            raceLastPadSeq = padSeq
+            if (!lite) {
+              raceShakeRemaining = RACE_CAMERA_TUNING.shakeDurationSec
+              raceShakeAmp = RACE_CAMERA_TUNING.shakePosPad
+            }
+          } else if (boostSeq !== raceLastBoostSeq) {
+            raceLastBoostSeq = boostSeq
+            if (!lite) {
+              raceShakeRemaining = RACE_CAMERA_TUNING.shakeDurationSec
+              raceShakeAmp = Math.max(raceShakeAmp, RACE_CAMERA_TUNING.shakePosBoost)
+            }
+          }
+          if (boostSeq !== raceLastBoostSeq) raceLastBoostSeq = boostSeq
+        }
         const viewYaw = rear ? raceCamYaw + Math.PI : raceCamYaw
         const fx = Math.sin(viewYaw)
         const fz = Math.cos(viewYaw)
         const airLiftPeek = (pose as { flightLift?: number }).flightLift ?? 0
         const neonChase = neonRaceAtmosphere !== null && !rear
         const wingFraming = neonChase ? pose.wingOpen : 0
-        const back = (rear ? raceCamBack : raceChaseBack(aspect) * (neonChase ? 0.85 : 1)) + (boosting && !lite ? 0.4 : 0) + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0) + wingFraming * 1.35
+        // FPS-independent acceleration/boost lag & catch-up.
+        const lagTarget = computeArcadeCameraLag(pose.speed ?? hud?.speed ?? 0, pose.accel ?? 0, boosting, rear, lite)
+        const lagTau = lagTarget > raceCamLag ? RACE_CAMERA_TUNING.lagOutTau : RACE_CAMERA_TUNING.lagReturnTau
+        raceCamLag = dampTau(raceCamLag, lagTarget, frameDt, lagTau)
+        const back = (rear ? raceCamBack : raceChaseBack(aspect) * (neonChase ? 0.85 : 1)) + raceCamLag + (airLiftPeek > 0 ? Math.min(2.2, airLiftPeek * 0.28) : 0) + wingFraming * 1.35
         const clip = pose.y > 6 || neonChase ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
         raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
@@ -895,14 +942,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const airBoostH = airLift > 0 ? Math.min(2.4, airLift * 0.28) : 0
         const airLookDip = airLift > 0 ? Math.min(1.8, airLift * 0.22) : 0
         const height = raceCamY - pose.y + airBoostH
-        raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
-        camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
+        const targetLean = computeArcadeTurnRoll(pose.yawRate ?? 0, absSpeed, pose.carveLean, rear, lite)
+        raceCamLean = dampExp(raceCamLean, targetLean, frameDt, RACE_CAMERA_TUNING.rollRate)
+        if (raceShakeRemaining > 0) {
+          raceShakeRemaining = Math.max(0, raceShakeRemaining - frameDt)
+          if (raceShakeRemaining === 0) raceShakeAmp = 0
+        }
+        sampleMicroShakeInto(raceShakeOut, raceShakeRemaining, raceShakeAmp, lite)
+        const shakeX = -fz * raceShakeOut.x
+        const shakeZ = fx * raceShakeOut.x
+        camera.position.set(pose.x - fx * dist - fz * sinRoll * height + shakeX, pose.y + cosRoll * height + raceShakeOut.y, pose.z - fz * dist + fx * sinRoll * height + shakeZ)
         const lookDrop = rear ? 0 : raceChaseLookDrop(aspect) + (neonChase ? (aspect < 0.75 ? 2.0 : 1.3) : 0)
         const localAim = 1.1 - lookDrop
         const lookX = pose.x + fx * 10 - fz * sinRoll * localAim - camera.position.x
         const lookY = pose.y + cosRoll * localAim + raceView.lift - airLookDip + wingFraming * 1.15 - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * localAim - camera.position.z
-        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean + raceShakeOut.roll)
       } else camera.fov = raceFov(walkFov)
       if (raceFrameReady && raceBlendAt !== undefined) {
         const k = raceCameraEase(now - raceBlendAt, hud?.podium ? 500 : 700, lite)
@@ -1218,6 +1273,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function syncRaceKeys() {
     if (!raceActive) {
       walkway?.setSteer(0)
+      walkway?.setThrottle(0)
+      walkway?.setBrake(0)
       walkway?.setBoost(false)
       return
     }
@@ -1226,11 +1283,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // dropped keyup/keydown can never leave the chair steering itself.
     const keySteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    const keyThrottle = Number(keys.has('KeyW') || keys.has('ArrowUp'))
+    const keyBrake = Number(keys.has('KeyS') || keys.has('ArrowDown'))
+    const keyDrift = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space')
     walkway?.setSteer(keySteer || padSteer)
+    walkway?.setThrottle(keyThrottle || padThrottle)
+    walkway?.setBrake(keyBrake || padBrake)
+    walkway?.setDrift?.(Boolean(keyDrift || padDrift))
     // The touch pad must survive the per-frame sync, or a held boost button
     // would be switched off again by the next frame's keyboard-only check.
     walkway?.setBoost(boostHeld(
-      keys.has('KeyW') || keys.has('ArrowUp') || keys.has('Space'),
+      false,
       padBoost,
     ))
   }
@@ -1244,8 +1307,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       keys.add(code)
       if (fresh) wakeDraw = true
       if (raceActive && fresh) {
-        if (code === 'KeyE' || code === 'ShiftLeft' || code === 'ShiftRight') walkway?.useRaceItem()
-        if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') walkway?.triggerRaceAction()
+        if (code === 'KeyE') walkway?.useRaceItem()
+        if (code === 'Space') {
+          const hud = walkway?.raceHud()
+          if (hud?.flyover || hud?.countdown || hud?.podium) {
+            walkway?.triggerRaceAction()
+          }
+        }
       }
     }
     syncRaceKeys()
@@ -1485,16 +1553,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   /** A level the room has laid out: straight there, wherever one stands. Null brings one back to where one was. */
   /** The other world and one of its maps, from wherever one stands. False when `late`, or when the lobby is gone. */
   async function raiseLand(map: MapId, late = () => disposed || scene.isDisposed) {
+    landAhead = map
     askOver()
     while (!over && !late()) {
       await new Promise((resolve) => { window.setTimeout(resolve, 60) })
       askOver()
     }
-    return !late() && await over!.raise(map, async () => scene.isDisposed ? null : 40) && !late()
+    const stands = !late() && await over!.raise(map, async () => scene.isDisposed ? null : 40)
+    // The host may look at one level after the other: only the last one is kept.
+    if (stands) over!.keepOnly(wantedMaps())
+    return stands && !late()
   }
   async function layRoom(laid: HouseLaid | null, seat: string, link: HouseLink | null) {
     const nth = ++laying
     if (!laid) {
+      // The room was only looked at, or left before it began: the level one plays alone stands as it was.
+      if (!house.together()) return
       const over = overThere
       house.room(null)
       callCrew(null, '')
@@ -1518,10 +1592,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     stopWalking()
     house.room(laid, seat, link)
     callCrew(laid, seat)
-    if (!again) {
-      placePlayer(house.guard!.me)
-      keepSide()
-    }
+    placePlayer(house.guard!.me)
+    if (!again) keepSide()
     layMap()
     sightClub()
     walkPose(0, false)
@@ -1690,6 +1762,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     sightClub()
     if (!over?.has(map)) return
     over.lay(map)
+    over.keepOnly(wantedMaps())
     airNow()
     dirty = true
   }
@@ -1698,10 +1771,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const level = overThere || house.guard?.level.id === houseLevel ? house.guard?.level : undefined
     air.of(level?.map ?? waiting(), !!(level ?? (houseFresh ? demoLevel : levels[houseLevel - 1]))?.free)
   }
-  /** The next map too, so that whoever holds the last level of one walks straight on. */
+  /** The maps that may be walked on next: the one that waits, the one after it, so that whoever holds the last level of one walks straight on, and the one a room gets ready. */
+  const wantedMaps = (): MapId[] => [waiting(), mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1, ...landAhead === undefined ? [] : [landAhead]]
+  let landAhead: MapId | undefined
   function askMaps() {
     if (!over) return
-    for (const map of [waiting(), mapOf(houseLevel), mapOf(houseLevel + 1), house.guard?.level.map ?? 1]) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
+    for (const map of wantedMaps()) if (!over.has(map)) void over.raise(map, slices(() => true)).then((stands) => { if (stands) layMap() })
   }
   function askOver() {
     if (overAsked || !walkway || disposed || scene.isDisposed) return
@@ -1801,7 +1876,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     over.setReduced(lite || reduceShipMotion)
     if (over.step(frameDt, now / 1000, camera.position, x, z)) dirty = true
     if (over.teach(house.sight(lampSpot), lampSpot, player, frameDt)) dirty = true
-    // Knocked over backwards, until they wake in bed.
+    // Knocked over backwards, until they get up there.
     const left = house.guard?.me.down ?? 0, lie = left ? Math.min(1, (downFor - left) * 4) : 0
     haunted.rotation.x = lie * Math.PI / 2
     haunted.position.y += lie * 0.16
@@ -2113,7 +2188,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function clearKeys() {
-    if (keys.size === 0 && moveX === 0 && moveY === 0) return
+    if (raceActive) {
+      padDrift = false
+      keys.delete('Space')
+      keys.delete('ShiftLeft')
+      keys.delete('ShiftRight')
+      walkway?.resetDrift?.()
+    }
+    if (keys.size === 0 && moveX === 0 && moveY === 0) {
+      if (raceActive) syncRaceKeys()
+      return
+    }
     keys.clear()
     moveX = 0
     moveY = 0
@@ -2201,10 +2286,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setAppearance(appearance: Appearance) {
     localLook = encodeAppearance(appearance)
     localGoku = appearance.character === 'goku'
-    house.setBeams(localGoku)
+    house.setHero(heroOf(localLook))
     athlete.setAppearance(appearance)
     backMount.position.z = appearance.backpack ? .52 : .32
-    holdRacket(appearance.character === 'goku' || appearance.character === 'harry')
+    holdRacket(appearance.character === 'goku', appearance.character === 'harry')
     showWalker()
     dirty = true
   }
@@ -2499,7 +2584,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return started
     },
     startGokuKamehameha(now: number) {
-      if (overThere && house.guard?.me.beams) {
+      if (overThere && house.guard?.me.hero.beam) {
         if (!house.strike()) return false
         castInFight()
         return true
@@ -2561,11 +2646,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       } finally {
         raceActive = false
         padSteer = 0
+        padThrottle = 0
+        padBrake = 0
+        padDrift = false
         padBoost = false
         padRearView = false
+        walkway?.resetDrift?.()
         raceCamInit = false
         raceFovKick = 0
+        raceCamLag = 0
         raceCamLean = 0
+        raceShakeRemaining = 0
+        raceShakeAmp = 0
+        raceLastBoostSeq = 0
+        raceLastPadSeq = 0
         neonRaceAtmosphere = null
         walkway.setRaceSkyHidden(false)
         if (neonOn) camera.layerMask = previousCameraLayers
@@ -2614,6 +2708,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setRaceSteer(value: number) {
       padSteer = Math.max(-1, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceThrottle(value: number) {
+      padThrottle = Math.max(0, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceBrake(value: number) {
+      padBrake = Math.max(0, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceDrift(down: boolean) {
+      padDrift = down
+      syncRaceKeys()
+    },
+    resetRaceDrift() {
+      padDrift = false
+      keys.delete('Space')
+      keys.delete('ShiftLeft')
+      keys.delete('ShiftRight')
+      walkway?.resetDrift?.()
       syncRaceKeys()
     },
     setRaceBoost(down: boolean) {
@@ -2665,11 +2779,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.gate.setLit(on)
       dirty = true
     },
-    /** Which level waits in the other world, who stood where, and how many are held. */
-    setHouse(level: number, kept: readonly Stood[], held: number, fresh = false) {
+    /** Which level waits in the other world, and how many are held. */
+    setHouse(level: number, held: number, fresh = false) {
       houseFresh = fresh
       houseLevel = level
-      houseKept = kept
       houseHeld = held
       over?.setHeld(held)
       askMaps()
@@ -2686,14 +2799,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
       dirty = true
     },
-    /** To try a level again: straight to the bed. */
+    /** To try a level again: straight to the great gate. */
     enterHouse(level: number) {
       askOver()
       if (!over?.has(mapOf(level))) return false
       houseFresh = false
       houseLevel = level
       layMap()
-      placePlayer(bedSide)
+      placePlayer(gateStart)
       keepSide()
       walkPose(0, false)
       detectLocation()
@@ -2703,9 +2816,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     /** Lays this level out now, for the visitor who is over there. */
     startLevel(level: number) {
       const map = mapOf(level), lay = () => {
-        // A level that is chosen is played from the start: nobody is left standing on its map.
-        houseKept = standOn(houseKept, map, [])
-        houseEvents?.kept([...houseKept])
         layLevel(level)
         dirty = true
       }
@@ -2714,9 +2824,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       void over.raise(map, async () => scene.isDisposed ? null : 40).then((stands) => { if (stands && overThere) lay() })
     },
     guardDo(): GuardAct | null {
-      if (house.guard?.me.beams && athlete.gokuState() === 'transforming') return null
+      if (house.guard?.me.hero.beam && athlete.gokuState() === 'transforming') return null
       const did = house.act(), me = house.guard?.me
-      if (did === 'swing' && me?.beams && me.swing === 0) castInFight()
+      if (did === 'swing' && me?.hero.beam && me.swing === 0) castInFight()
       return did
     },
     guardPick: (id: FighterId) => house.pick(id),
@@ -2727,7 +2837,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     guardWelcome: () => house.welcome(),
     guardDemo: layDemo,
     guardNext: () => house.next(),
-    /** From the lesson to the level that waits, with whoever stood there. */
+    /** From the lesson to the level that waits. */
     guardReal() {
       houseFresh = false
       const map = mapOf(houseLevel), lay = () => {

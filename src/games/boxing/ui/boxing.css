@@ -65,18 +65,25 @@
   box-shadow: 0 8px 24px rgba(217, 59, 59, 0.45);
 }
 
-/* Fighter Daze Cards */
-.boxing-roster {
+/* Fighter Daze Cards, and the word of a knock-out under them */
+.boxing-heads {
   position: absolute;
   top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   left: 12px;
   right: 12px;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.boxing-roster {
+  display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  pointer-events: none;
-  z-index: 4;
 }
 
 .boxing-card {
@@ -162,7 +169,7 @@
 .boxing-banner {
   position: absolute;
   left: 50%;
-  top: 40%;
+  top: 50%;
   transform: translate(-50%, -50%);
   width: 96px;
   height: 96px;
@@ -179,10 +186,6 @@
 }
 
 .boxing-ko-toast {
-  position: absolute;
-  left: 50%;
-  top: 25%;
-  transform: translateX(-50%);
   padding: 10px 22px;
   border-radius: 999px;
   background: linear-gradient(135deg, #ff5f45, #c92434);
@@ -190,10 +193,12 @@
   font-size: 16px;
   font-weight: 900;
   letter-spacing: 0.03em;
-  pointer-events: none;
-  z-index: 6;
+  text-align: center;
   box-shadow: 0 12px 30px rgba(217, 59, 59, 0.48);
 }
+
+/* On a low screen the cards reach to the middle: the count stands under them, between the two thumbs. */
+@media (max-height: 480px) { .boxing-banner { top: 64%; } }
 
 /* Bottom Touch Controls */
 .boxing-controls {
@@ -290,6 +295,13 @@
   transform: scale(1.1);
   background: linear-gradient(145deg, #ffab3c, #e03a3a);
   box-shadow: 0 14px 36px rgba(255, 168, 56, 0.65);
+}
+
+/* The narrowest phones: the stick stays round and clear of the dash. */
+@media (max-width: 340px) {
+  .boxing-controls { padding: 0 12px; }
+  .boxing-stick-zone { width: 112px; height: 112px; }
+  .boxing-actions { gap: 8px; }
 }
 
 /* Menu / Lobby / Result Sheets */

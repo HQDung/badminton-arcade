@@ -1,12 +1,13 @@
 // Guarding the house while one walks about in it: takes the walker's place each frame,
 // says what the one button does there, and tells the HUD only when something has changed.
 import type { FighterId } from '../../../friends'
-import { throwsBeam, type HouseDeed, type HouseLaid, type HouseState } from '../gameplay/houseProtocol'
+import { change, heroOf, plain, wear, type Hero } from '../gameplay/heroes'
+import { type HouseDeed, type HouseLaid, type HouseState } from '../gameplay/houseProtocol'
 import { forMany } from '../gameplay/forMany'
 import { stepMirror } from './houseMirror.hot'
 import { hearState, makeMirror, type HouseLink } from './houseMirror'
 import { allWays, areas, floodNow, layouts, otherGate, settleOver } from '../../../otherSide'
-import { aim, armsLength, beam, callOff, canPick, canStand, createGuard, drop, floatPad, goodSpot, keep, kindle, lift, needsFriend, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Kept, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { aim, armsLength, beam, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { fell } from '../gameplay/culms'
 import { setLantern, takeLantern } from '../gameplay/jungle'
 import { overPlot } from '../rendering/guardArt.hot'
@@ -60,8 +61,6 @@ export type HouseSpots = { phase: Phase; ways?: readonly number[]; places?: read
 export type Walker = { x: number; z: number; yaw: number }
 export type HouseEvents = {
   view(view: GuardView | null): void
-  /** Who stands where, whenever that changes. */
-  kept(kept: Kept[]): void
   /** The `news` flags of guard.ts, whenever there are any. */
   happened(flags: number): void
 }
@@ -79,7 +78,7 @@ export function makeHouseGuard(on: HouseEvents) {
   // In a room the server runs the fight: which seat is one's own, the last deed sent, how often one has been put somewhere, and what was last said of one's place.
   let link: HouseLink | null = null, self = 0, round = -1, seq = 0, at = -1, placed = false, said = 0
   const mirror = makeMirror(), pose = { x: 0, z: 0, yaw: 0 }
-  let guard: Guard | null = null, inside = false, paused = false, book = false, beams = false
+  let guard: Guard | null = null, inside = false, paused = false, book = false, hero: Hero = plain
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
   let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0, rises = 0, risen = -1, washed = 0
   /** Seconds the word about the shut gate still stands. */
@@ -87,6 +86,7 @@ export function makeHouseGuard(on: HouseEvents) {
   let demo: Demo | null = null
   const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0, drawn: 0, place: -1 }
   const place = { x: 0, z: 0 }
+  let sown = 0
   /** What the button does here. The table and the shelf are one's own house's: in a room levels are picked before. */
   function actNow(g: Guard) {
     const act = actAt(g, book && !link)
@@ -108,7 +108,7 @@ export function makeHouseGuard(on: HouseEvents) {
   }
   /** While the beam charges one turns along with whoever it is meant for. */
   function follow(g: Guard, walker: Walker) {
-    if (!g.me.beams || g.me.swing >= beam.from) return
+    if (!g.me.hero.beam || g.me.swing >= beam.from) return
     aim(g, g.me)
     walker.yaw = g.me.yaw
   }
@@ -196,13 +196,11 @@ export function makeHouseGuard(on: HouseEvents) {
     told = now
     stood = count
     on.view({
-      act: acts[act], beams: g.me.beams, level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
+      act: acts[act], beams: !!g.me.hero.beam, level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
       crowd: g.kinds.length, together: !!link, left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, holes: !!g.level.holes, opening, opensIn, risesIn: soon, risen: high, washed: gone, storm: storming(g), ways: openWays(g), places: openPlaces(g),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
   }
-  /** What is put down in the lesson is gone with it. */
-  function saved(g: Guard) { if (!demo && !link) on.kept(keep(g)) }
   function hear(g: Guard) {
     // In a room what happens to one alone is told apart.
     const flags = g.news | g.me.news
@@ -223,10 +221,6 @@ export function makeHouseGuard(on: HouseEvents) {
         return
       }
       endLook(look, guard)
-      if (!link && guard && inside) {
-        callOff(guard)
-        saved(guard)
-      }
       toured = false
       demo = null
       turned = 0
@@ -240,7 +234,7 @@ export function makeHouseGuard(on: HouseEvents) {
       const [first, ...others] = laid.people
       const g = guard = createGuard(forMany(levels[laid.level - 1], laid.people.length), first.mates, laid.seed)
       for (const { mates } of others) join(g, mates)
-      laid.people.forEach(({ look }, i) => { g.people[i].beams = throwsBeam(look) })
+      laid.people.forEach(({ look }, i) => { wear(g.people[i], heroOf(look)) })
       self = Math.max(0, laid.people.findIndex((one) => one.seat === seat))
       g.me = g.people[self]
       round = laid.round
@@ -296,7 +290,7 @@ export function makeHouseGuard(on: HouseEvents) {
       toured = false
       const me = guard?.level.map === demoLevel.map ? guard.me : undefined
       guard = createGuard(demoLevel, demoMates, seed)
-      guard.me.beams = beams
+      wear(guard.me, hero)
       if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
       turned = 0
       demo = { step: 1, t: 0, wait: 0, sent: 0, from: 0, stood: 0, foe: -1 }
@@ -349,24 +343,20 @@ export function makeHouseGuard(on: HouseEvents) {
       toStep(guard, demo, 6)
       tell()
     },
-    /** Lays a level out, quiet, with the friends where they were. */
-    start(level: Level, mates: readonly Mate[], kept: readonly Kept[], seed: number) {
-      // On another map one starts from its own first place.
+    /** Lays a level out from its very start: quiet, with all its light and nobody standing, and oneself right inside the gate. */
+    start(level: Level, mates: readonly Mate[], seed: number) {
       endLook(look, guard)
       toured = false
       demo = null
       turned = 0
-      const me = guard?.level.map === level.map ? guard.me : undefined
-      guard = createGuard(level, mates, seed, kept)
-      guard.me.beams = beams
-      if (me && !me.down) Object.assign(guard.me, { x: me.x, z: me.z, yaw: me.yaw })
+      guard = createGuard(level, mates, sown = seed)
+      wear(guard.me, hero)
       tell(true)
     },
-    /** Goes on with the level that was left, if it is still being held. Whoever has grown a heart meanwhile has it here too. */
+    /** The level that was left, which has begun anew since, and is not toured again. Whoever has grown a heart meanwhile has it here too. */
     resume(level: number, mates: readonly Mate[]) {
       if (guard?.level.id !== level || guard.phase !== 'calm') return false
       guard.mates = mates
-      for (const post of guard.posts) post.hearts = mates.find(({ id }) => id === post.id)?.hearts ?? post.hearts
       return true
     },
     /** `at` is where one comes in, known before anything is told. */
@@ -384,10 +374,10 @@ export function makeHouseGuard(on: HouseEvents) {
       }
       inside = false
       endLook(look, guard)
-      if (guard && !link) {
-        const stood = guard.posts.filter((p) => p.on).length
-        callOff(guard)
-        if (guard.posts.filter((p) => p.on).length !== stood) saved(guard)
+      // Walking out is starting over: nobody is left standing, and all the light is back.
+      if (guard && !link && (guard.phase === 'calm' || guard.phase === 'wave')) {
+        guard = createGuard(guard.level, guard.mates, ++sown)
+        wear(guard.me, hero)
       }
       on.view(null)
     },
@@ -452,17 +442,22 @@ export function makeHouseGuard(on: HouseEvents) {
       hear(g)
       tell()
     },
-    /** Whether one wears Goku now. In a room it stays what one came in with, for the room counts by that. */
-    setBeams(on: boolean) {
-      beams = on
+    /** What one's skin brings. In a room it stays what one came in with, for the room counts by that. */
+    setHero(now: Hero) {
+      if (hero === now) return
+      hero = now
       if (link || !guard) return
-      guard.me.beams = on
+      wear(guard.me, hero, guard.phase === 'calm')
       tell(true)
+    },
+    /** One has transformed: asked again whenever it is so, for every level begins untransformed. */
+    change() {
+      if (guard && inside && change(guard.me) && link) deed(guard, 'change')
     },
     /** The beam by its own button, whatever the other button would do now. */
     strike(): boolean {
       const g = guard
-      if (!g || !inside || paused && !link || look.on || !g.me.beams || demo && demo.step < 6 || !swing(g)) return false
+      if (!g || !inside || paused && !link || look.on || !g.me.hero.beam || demo && demo.step < 6 || !swing(g)) return false
       if (link) deed(g, 'swing')
       tell()
       return true
@@ -493,8 +488,8 @@ export function makeHouseGuard(on: HouseEvents) {
       else if (what === 'fell') fell(g)
       else if (what === 'takeLamp') takeLantern(g)
       else if (what === 'setLamp') setLantern(g)
-      else if (what === 'lift') { if (lift(g, nearestPost(g))) saved(g) }
-      else if (what === 'put' && putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)) saved(g)
+      else if (what === 'lift') { lift(g, nearestPost(g)) }
+      else if (what === 'put') putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)
       hear(g)
       tell()
       return what
@@ -518,7 +513,7 @@ export function makeHouseGuard(on: HouseEvents) {
     /** Takes away whoever stands beside one, and gives its light back. */
     pull() {
       if (guard && link) deed(guard, 'pull')
-      else if (guard && inside && !paused && pull(guard, nearestPost(guard))) saved(guard)
+      else if (guard && inside && !paused) pull(guard, nearestPost(guard))
       tell()
     },
     drop() {

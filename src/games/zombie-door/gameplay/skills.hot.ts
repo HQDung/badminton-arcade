@@ -1,7 +1,7 @@
 // What the friends beyond the six park plants do, each something of its own.
 // Runs every frame, so nothing here may allocate.
-import { areas, bedSide, ways } from '../../../otherSide.ts'
-import { downFor, fullPower, news, reachNow, wayOpen, type Foe, type Guard, type Me, type Post, type Trap } from './guard.ts'
+import { areas, ways } from '../../../otherSide.ts'
+import { downFor, news, reachNow, wayOpen, type Foe, type Guard, type Me, type Post, type Trap } from './guard.ts'
 import { dropAt, hurt, shove, dozes, light as ringOfFire } from './guard.hot.ts'
 
 const far = (ax: number, az: number, bx: number, bz: number) => Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
@@ -75,7 +75,7 @@ function inNeed(g: Guard, x: number, z: number, wide: number, what: 'power' | 'f
     const me = g.people[i], d = far(x, z, me.x, me.z)
     if (me.down || !me.here || me.gone || d > best) continue
     // Alone, whoever runs already runs on for longer.
-    if (what === 'power' ? me.power >= fullPower : what === 'shield' ? me.shield > 0 : me.fast > 0 && g.people.length > 1) continue
+    if (what === 'power' ? me.power >= me.hero.power : what === 'shield' ? me.shield > 0 : me.fast > 0 && g.people.length > 1) continue
     best = d
     found = me
   }
@@ -234,7 +234,7 @@ export function act(g: Guard, post: Post): boolean {
   if (id === 'animal:saola') {
     const me = inNeed(g, x, z, wide, 'power')
     if (!me) return false
-    me.power = Math.min(fullPower, me.power + (hearts === 3 ? 2 : 1))
+    me.power = Math.min(me.hero.power, me.power + (hearts === 3 ? 2 : 1))
     return true
   }
   if (id === 'animal:dadieu') {

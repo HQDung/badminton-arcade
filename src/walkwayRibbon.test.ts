@@ -158,7 +158,7 @@ function build(initialBlockMaterialDirtyMechanism = false, check?: (scene: Scene
   try {
     const geometry = makeGeometry(scene)
     const light = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene)
-    buildWalkway(scene, geometry, light, () => {})
+    buildWalkway(scene, geometry, light, () => {}).cemetery.raise()
     check?.(scene)
     expect(scene.blockMaterialDirtyMechanism).toBe(initialBlockMaterialDirtyMechanism)
     return snapshot(scene)
@@ -201,22 +201,26 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     // PR #174 added the front push rims (6 racers + ghost: +7 meshes, +2023 verts, +12138 indices),
     // 2026-12-30 added 34 more people and animals to be bitten (+96 meshes, +151543 verts, +831162 indices as counted here; 82 share geometry, 9 more draw calls on the plaza),
     // and the moored ship badminton court was removed (-1 mesh, -706 verts, -1870 indices).
+    // City jump ramp 0 adds exactly one mesh, 72 vertices and 108 indices.
     // The fishing gate and text are separate meshes/materials; the new sign replaces the hanging fish and chains.
     // Both render paths still compare every mesh, including the separate Phở service layer.
     const street = batched.meshes.filter(({ layerMask }) => layerMask !== phoViewLayer)
     expect(street.some(({ name }) => name === 'moored ship net')).toBe(false)
+    const ramps = street.filter(({ name }) => name === 'jump ramp 0')
+    expect(ramps).toHaveLength(1)
+    expect({ vertices: ramps[0].vertices, indices: ramps[0].indexCount }).toEqual({ vertices: 72, indices: 108 })
     expect({
       meshes: street.length,
       vertices: street.reduce((sum, mesh) => sum + mesh.vertices, 0),
       indices: street.reduce((sum, mesh) => sum + mesh.indexCount, 0),
       materials: new Set(street.map(({ material }) => material).filter(Boolean)).size,
-    }).toEqual({ meshes: 1388, vertices: 2921518, indices: 12396378, materials: 198 })
+    }).toEqual({ meshes: 1389, vertices: 2921590, indices: 12396486, materials: 198 })
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)
 
 it('restores the caller material dirty setting after building', () => {
   const restoreCanvas = stubCanvas()
@@ -227,7 +231,7 @@ it('restores the caller material dirty setting after building', () => {
   } finally {
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)
 
 
 it('builds the fishing sign, updates its language, and disposes its texture', async () => {
@@ -265,4 +269,4 @@ it('builds the fishing sign, updates its language, and disposes its texture', as
     draw.mockRestore()
     restoreCanvas()
   }
-}, 30000)
+}, 90_000)

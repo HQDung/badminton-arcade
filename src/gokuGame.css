@@ -36,15 +36,16 @@
 .arcade .goku-kamehameha-btn:disabled { opacity: .7; cursor: default; }
 .arcade .goku-transform-btn:focus-visible,
 .arcade .goku-kamehameha-btn:focus-visible { outline: 3px solid var(--w-sky, #9ee8ff); outline-offset: 2px; }
-/* Beyond the gate the bar of the round stands in the top row: the two go in a row under the round map, clear of it. */
-.arcade .goku-actions[data-over] {
+/* On court the hearts, the goals and the cue have the top: the two stand at the right, under them and above the swing button. */
+.arcade:has(.masthead) .goku-actions {
   position: fixed;
-  top: calc(var(--hud-top) + var(--w-map) + 10px);
-  left: var(--w-edge-l);
-  flex-direction: row;
+  top: calc(var(--safe-top) + 222px);
+  right: var(--w-edge);
 }
-/* Away while a map is shown or the lesson is on, like every other button. */
-.arcade:has(.house-skip) .goku-actions[data-over] { display: none; }
+@media (max-width: 380px) { .arcade:has(.masthead) .goku-actions { top: calc(var(--safe-top) + 254px); } }
+@media (max-height: 500px) { .arcade:has(.masthead) .goku-actions { top: calc(var(--safe-top) + 160px); } }
+/* In the city: a row at the head of the column at the top. */
+.hud-words .goku-actions { flex-direction: row; }
 @media (max-width: 420px) {
   .arcade .goku-transform-btn,
   .arcade .goku-kamehameha-btn { padding: 0 10px; font-size: 12px; }

@@ -2,7 +2,7 @@ import { afterAll, expect, it } from 'vitest'
 import { damFoot, floodEnds, floodWarn, mounds, moundWide } from '../../../flood'
 import { areas, floodNow, inWater, otherX, useMap } from '../../../otherSide'
 import { actAt } from '../app/houseGuard.hot'
-import { callOff, canStand, createGuard, floatPad, goesUnder, lift, pick, putDown, ring, risesIn, type Guard } from './guard'
+import { canStand, createGuard, floatPad, goesUnder, lift, pick, putDown, ring, risesIn, type Guard } from './guard'
 import { stepGuard } from './guard.hot'
 import { levels, prices } from './levels'
 
@@ -99,13 +99,13 @@ it('lets one carry a friend to dry ground in the fight, but swings while a zombi
   expect(lift(other, stood)).toBe(false)
 })
 
-it('falls back when the round is called off or another level is laid out', () => {
+it('falls back when the level begins anew or another level is laid out', () => {
   const g = createGuard(level, melon)
   ring(g)
   rise(g)
   expect(floodNow()).toBe(1)
-  callOff(g)
-  expect([floodNow(), g.turn, g.phase]).toEqual([0, 0, 'calm'])
+  createGuard(level, melon)
+  expect(floodNow()).toBe(0)
   createGuard(levels[0], [])
   expect(floodNow()).toBe(-1)
 })

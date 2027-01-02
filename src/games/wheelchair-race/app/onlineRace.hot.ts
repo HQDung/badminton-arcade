@@ -1,15 +1,18 @@
 import { streetHalfWidth } from '../track/grandPrix'
-import { onlineRaceLat } from '../gameplay/raceRules'
+import { turnDelta } from '../track/grandPrix'
 
-type Position = { total: number; lat: number; speed: number }
+type Position = { total: number; lat: number; speed: number; heading?: number; velLat?: number }
 
-export function interpolateRaceCar(view: Position, target: Position, alpha: number, steer = 0, dt = 0) {
+export function interpolateRaceCar(view: Position, target: Position, alpha: number, _steer = 0, _dt = 0) {
   view.total += (target.total - view.total) * alpha
-  view.lat += (target.lat - view.lat) * alpha
+  view.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, view.lat + (target.lat - view.lat) * alpha))
   view.speed += (target.speed - view.speed) * alpha
-  if (steer) {
-    const predicted = onlineRaceLat(view.lat, 0, steer, dt, view.speed)
-    view.lat = Math.max(-streetHalfWidth, target.lat - 0.45,
-      Math.min(streetHalfWidth, target.lat + 0.45, predicted))
+  if (target.heading !== undefined) {
+    const cur = view.heading ?? 0
+    view.heading = turnDelta(0, cur + turnDelta(cur, target.heading) * alpha)
+  }
+  if (target.velLat !== undefined) {
+    const cur = view.velLat ?? 0
+    view.velLat = cur + (target.velLat - cur) * alpha
   }
 }

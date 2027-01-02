@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { canStand, createGuard, dropLight, downFor, fullPower, goodSpot, join, lift, mostPeople, needsFriend, news, pick, pull, putDown, restNow, ring, type Guard, type Mate, type Me } from './guard'
+import { canStand, createGuard, dropLight, downFor, goodSpot, join, lift, mostPeople, needsFriend, news, pick, pull, putDown, restNow, ring, type Guard, type Mate, type Me } from './guard'
+import { fullPower } from './heroes'
 import { stepGuard } from './guard.hot'
 import { setLantern, takeLantern } from './jungle'
 import { levels } from './levels'

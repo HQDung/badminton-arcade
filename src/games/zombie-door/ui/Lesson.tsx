@@ -65,7 +65,9 @@ export function Lesson({ view, text, desktop, onNext, onSkip }: { view: GuardVie
       const { style } = words
       if (lit === stick || !box) style.cssText = ''
       else if (box.y < h / 2) style.cssText = `top:${Math.max(box.y + box.h, (row.current?.getBoundingClientRect().bottom ?? top) - top) + 14}px`
-      else if (h < 480) style.cssText = `top:auto;bottom:${h - box.y + 10}px;left:auto;right:${Math.max(16, w - box.x - box.w)}px;translate:none;text-align:right`
+      else if (h < 480) style.cssText = `top:auto;bottom:${Math.min(h - box.y + 10, 124)}px;left:auto;right:${Math.max(box.y < h - 130 ? w - box.x + 10 : 16, w - box.x - box.w)}px;translate:none;text-align:right`
+      // No room for words between it and the stick: above the stick, and left of the buttons.
+      else if (box.y + box.h > h - 150 && box.x < 266) style.cssText = `top:auto;bottom:${Math.max(box.x < w * .6 ? h - box.y + 10 : 0, 156)}px;left:auto;right:${w - box.x + (box.x < w * .6 ? -box.w : 10)}px;translate:none;text-align:right;max-width:${box.x + (box.x < w * .6 ? box.w : 0) - 26}px`
       else style.cssText = `top:${box.y + box.h / 2}px;left:auto;right:${w - box.x + 10}px;translate:0 -50%;text-align:right;max-width:${Math.max(120, box.x - (box.y + box.h > h - 150 ? 156 : 34))}px`
     }
     frame = requestAnimationFrame(draw)

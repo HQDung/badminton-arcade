@@ -219,8 +219,6 @@ export function useArcadeHub({
       : a === 'Middle finger' ? '🖕' : text.arcade.gestures[a] ?? a)
     onAction?.()
   }
-  // Only the Friend target is reachable: the social target names a neighbour
-  // node, and the lobby creates none today.
   function interact() {
     if (target === 'Friend') onOpenArcade?.()
   }
@@ -255,12 +253,12 @@ export function useArcadeHub({
   const statusLine = arcadeStatusText(status, text)
   const pendingRoom = status !== '' && (status.kind === 'connecting' || status.kind === 'reconnecting')
   const notice = enabled ? (
-    (toast || target || pair?.phase === 'city') ? (
+    (toast || target === 'Friend' || pair?.phase === 'city') ? (
       <div className="hub-notice" role="status">
         {toast ||
           statusLine ||
-          (target ? (
-            <button onClick={interact}>{target === 'Friend' ? text.arcade.friendInvite : text.arcade.talk(target)}</button>
+          (target === 'Friend' ? (
+            <button onClick={interact}>{text.arcade.friendInvite}</button>
           ) : (
             text.arcade.pairLine(pair?.code ?? '', pair?.online.filter(Boolean).length ?? 0)
           ))}

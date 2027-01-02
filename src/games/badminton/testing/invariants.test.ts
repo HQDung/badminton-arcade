@@ -44,14 +44,10 @@ import {
 } from '../../wheelchair-race/track/grandPrix'
 import type { TrackPoint } from '../../wheelchair-race/track/grandPrix'
 import {
-  advanceQuest, buyItem, canAfford, claimStampReward, collectStamp, createWallet,
-  currentQuestStep, earn, groceryItems, hasStamp,
-  itemName, localDay, newQuest, newStampBook, npcLine, onboardedStorageKey, parseStampBook, questChipText,
-  questProgress, questSteps, randomWish, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
-  stampIds, stampRewardXu, stampsComplete, stampsStorageKey, walletDelta,
+  buyItem, canAfford, createWallet, earn, groceryItems, itemName, localDay, onboardedStorageKey,
+  randomWish, readOnboardStep, spend, walletDelta,
 } from '../../../cityGame'
-import type { NpcId } from '../../../cityGame'
-import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop, walkPastStops } from '../../../cityMap'
+import { cityMapDistance, cityMapGroups, cityMapRows, walkPastStops } from '../../../cityMap'
 import { activityStops, cityStopHasAction, npcStops, shopStops } from '../../../cityStops'
 import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from '../../sunset-catch/gameplay/fishPersonality'
 import {
@@ -68,11 +64,11 @@ import { applySteadyHands, BASE_RACE_SPEED, BELL_RANGE_M, BOOST_MULTIPLIER, CARV
   seabedShortcutRange, stepCarve, stepDraft, stepEdgeRule, tailwindStrips, trickZones, wrappedDist, XU_SPEED_CAP,
 } from '../../wheelchair-race/gameplay/raceRules'
 import {
-  buyChairPart, CHAIR_PARTS, checkDailyChallenge, CUP_POINTS, createCupStandings, cupOverallPlace,
-  cupPointsForPlace, dailyChallengeFor, defaultChairParts, defaultRacePrefs, defaultRaceProgress, FESTIVAL_CUP_RACES,
-  GHOST_INTERVAL_SEC, isPaceUnlocked, isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun,
+  buyChairPart, CHAIR_PARTS, CUP_POINTS, createCupStandings, cupOverallPlace,
+  cupPointsForPlace, defaultChairParts, defaultRacePrefs, defaultRaceProgress, FESTIVAL_CUP_RACES,
+  GHOST_INTERVAL_SEC, isPaceUnlocked, isRaceExtraKey, parseChairParts, parseGhostRun,
   parseRacePrefs, parseRaceProgress, recordCupRace, recordCupWin, sampleGhostAt, serializeChairParts,
-  serializeDailyState, serializeGhostRun, serializeRacePrefs, serializeRaceProgress, toggleChairPart,
+  serializeGhostRun, serializeRacePrefs, serializeRaceProgress, toggleChairPart,
 } from '../../wheelchair-race/modes/raceModes'
 import { fullscreenLabel, fullscreenMessage, fullscreenState } from '../../../fullscreen'
 import { requestedOverlays, shellChrome } from '../../../shellUi'
@@ -1211,32 +1207,7 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
     }
   })
 
-  it('advances the quest in order, finishes once and resets only on a new day (CG6–CG8)', () => {
-    let state = newQuest('2026-12-15')
-    expect(currentQuestStep(state)).toBe('bread')
-    expect(advanceQuest(state, 'deliver')).toBe(state)
-    expect(questProgress(state)).toBe('○'.repeat(questSteps.length))
-    const seen = new Set<string>()
-    for (let index = 0; index < questSteps.length; index++) {
-      const step = questSteps[index]
-      expect(seen.has(step.id)).toBe(false)
-      seen.add(step.id)
-      expect(state.step).toBe(index)
-      expect(state.done).toBe(false)
-      expect(currentQuestStep(state)).toBe(step.id)
-      expect(questProgress(state)).toBe('✓'.repeat(index) + '○'.repeat(questSteps.length - index))
-      expect(advanceQuest(state, step.id)).not.toBe(state)
-      const wrong = questSteps[(index + 1) % questSteps.length].id
-      if (wrong !== step.id) expect(advanceQuest(state, wrong)).toBe(state)
-      state = advanceQuest(state, step.id)
-    }
-    expect(state).toMatchObject({ step: questSteps.length, done: true, day: '2026-12-15' })
-    expect(currentQuestStep(state)).toBeUndefined()
-    expect(questProgress(state)).toBe('✓'.repeat(questSteps.length))
-    expect(advanceQuest(state, 'bread')).toBe(state)
-    expect(resetQuestIfNewDay(state, '2026-12-15')).toBe(state)
-    expect(resetQuestIfNewDay(state, '2026-12-16')).toEqual({ step: 0, done: false, day: '2026-12-16' })
-    expect(newQuest('2026-12-16')).toEqual({ step: 0, done: false, day: '2026-12-16' })
+  it('names the day by the local calendar (CG8)', () => {
     expect(localDay(new Date(2026, 11, 31))).toBe('2026-12-31')
     expect(localDay(new Date(2027, 0, 1))).toBe('2027-01-01')
     expect(localDay(new Date(2026, 0, 5))).toBe('2026-01-05')
@@ -1245,9 +1216,6 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
   it('keeps text pools finite (CG9–CG13)', () => {
     for (const locale of locales) {
       const text = copyFor[locale]
-      for (const npc of Object.keys(text.city.npc) as NpcId[]) {
-        for (let turn = -3; turn <= 8; turn++) expect(text.city.npc[npc].lines).toContain(npcLine(npc, turn, text))
-      }
       for (let seed = -4; seed <= 20; seed++) expect(text.city.wishes).toContain(randomWish(seed, text))
     }
   })
@@ -1256,10 +1224,8 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
     const wallet = { xu: 4 }
     expect(canAfford(wallet, 4.9)).toBe(false)
     expect(spend(wallet, 4.9)).toEqual({ wallet: { xu: 0 }, ok: true })
-    expect(questProgress({ step: 99, done: false, day: '2026-12-15' })).toBe('✓'.repeat(questSteps.length))
     expect(createWallet(NaN).xu).toBeNaN()
     for (const text of [copyFor.en, copyFor.vi]) {
-      expect(npcLine('anh-ti', NaN, text)).toBeUndefined()
       expect(randomWish(NaN, text)).toBeUndefined()
     }
   })
@@ -2154,19 +2120,16 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(pondStars(run)).toBe(1)
   })
 
-  it('keeps journal routes, daily resets, trips and medals additive without mutating inputs (SC11–SC14)', () => {
+  it('keeps journal routes and trips additive without mutating inputs (SC11–SC14)', () => {
     expect(journalSpots).toEqual(['pond', 'sea', 'river', 'night'])
     const sanitized = readJournal({
       counts: { minnow: 3, puffer: -1, gold: 1.5, tuna: 2, shark: 0, whale: 4 },
       marks: [1, -2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99],
-      daily: [2, 0, 5, 8],
-      day: 20000, medals: 1, prisms: 2,
+      prisms: 2,
     })
     expect(sanitized.counts).toEqual({ minnow: 3, tuna: 2, whale: 4 })
     expect(sanitized.marks).toEqual([1, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    expect(sanitized.daily).toEqual([2, 0, 5])
-    expect(sanitized.day).toBe(20000)
-    const spotObjectives = journalSpots.flatMap((spot) => objectives(sanitized, 20000, spot))
+    const spotObjectives = journalSpots.flatMap((spot) => objectives(sanitized, spot))
     expect(spotObjectives).toHaveLength(12)
     expect(new Set(spotObjectives.map((task) => task.index)).size).toBe(12)
     for (const task of spotObjectives) {
@@ -2174,10 +2137,6 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       expect(task.value).toBeLessThanOrEqual(task.target)
       expect(task.done).toBe(task.value >= task.target)
     }
-    const dailyTasks = objectives(sanitized, 20000)
-    expect(dailyTasks).toHaveLength(3)
-    for (const task of dailyTasks) expect(task.done).toBe(task.value >= task.target)
-    expect(objectives(sanitized, 20001).every((task) => task.value === 0 && !task.done)).toBe(true)
 
     const run = makeFishingRun(42, undefined, 'pond')
     Object.assign(run.count, { minnow: 6, puffer: 2, gold: 1, whale: 1, boot: 2, shield: 1 })
@@ -2188,21 +2147,15 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     run.rareCaught = true
     const book = readJournal()
     const snapshot = JSON.stringify(book)
-    const first = finishTrip(book, run, 20000)
+    const first = finishTrip(book, run)
     expect(JSON.stringify(book)).toBe(snapshot)
     expect(first).not.toBe(book)
     expect(first.counts).toEqual({ minnow: 6, puffer: 2, gold: 1 })
     expect(first.prisms).toBe(book.prisms + 1)
     expect(first.marks[0]).toBe(6)
-    expect(first.medals).toBe(book.medals + 1)
-    const second = finishTrip(first, run, 20000)
+    const second = finishTrip(first, run)
     expect(second.counts.minnow).toBe(12)
     expect(second.marks[0]).toBe(6)
-    expect(second.medals).toBe(first.medals)
-    const nextDay = finishTrip(first, { ...run, count: { ...run.count, minnow: 0, puffer: 0, gold: 0 }, score: 0, bestCombo: 0 }, 20001)
-    expect(nextDay.day).toBe(20001)
-    expect(nextDay.daily).toEqual([0, 0, 0])
-    expect(nextDay.medals).toBe(first.medals)
   })
 
   it('keeps the adventure route, rewards and rod progression consistent (SC15–SC18)', () => {
@@ -3153,37 +3106,6 @@ describe('implicit invariants — post-pin race modes and progress saves (src/ra
     expect(parseGhostRun('{"seconds":1,"samples":[[null,"1.5"]]}')).toEqual({ seconds: 1, samples: [[0, 1.5]] })
   })
 
-  it('chooses a deterministic daily challenge and state, checks only the active day and pins an unknown id and damaged reward (RM6)', () => {
-    for (const day of ['2026-12-19', '2026-12-20', '2027-01-01', 'x', '']) {
-      const c = dailyChallengeFor(day)
-      expect(c.day).toBe(day)
-      expect(dailyChallengeFor(day)).toEqual(c)
-      expect(['finish10Xu', 'pinkCarves3', 'podiumBrisk', 'trickClean']).toContain(c.id)
-      expect(c.rewardXu).toBeGreaterThanOrEqual(20)
-      expect(c.rewardXu).toBeLessThanOrEqual(25)
-    }
-    expect(parseDailyState('{"day":"2026-12-19","completed":true}', '2026-12-19')).toEqual({ day: '2026-12-19', completed: true })
-    expect(parseDailyState('{"day":"2026-12-18","completed":true}', '2026-12-19')).toEqual({ day: '2026-12-19', completed: false })
-    expect(parseDailyState('{"day":"2026-12-19","completed":1}', '2026-12-19').completed).toBe(false)
-    expect(parseDailyState('bad', '2026-12-19')).toEqual({ day: '2026-12-19', completed: false })
-    expect(parseDailyState(serializeDailyState({ day: '2026-12-19', completed: true }), '2026-12-19')).toEqual({ day: '2026-12-19', completed: true })
-    expect(parseDailyState(serializeDailyState({ day: '2026-12-19', completed: true }), '2026-12-20')).toEqual({ day: '2026-12-20', completed: false })
-    const telemetry = { place: 2, xuCount: 10, pinkCarves: 0, tricksLanded: 0, paceClass: 'brisk' as const }
-    const challenge = { day: '2026-12-19', id: 'finish10Xu' as const, rewardXu: 25 }
-    expect(checkDailyChallenge(challenge, telemetry)).toBe(true)
-    expect(checkDailyChallenge(challenge, { ...telemetry, xuCount: 9 })).toBe(false)
-    expect(checkDailyChallenge(challenge, { ...telemetry, aborted: true })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'pinkCarves3' }, { ...telemetry, pinkCarves: 2 })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'pinkCarves3' }, { ...telemetry, pinkCarves: 3 })).toBe(true)
-    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 3, paceClass: 'express' })).toBe(true)
-    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 3, paceClass: 'stroll' })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 4, paceClass: 'brisk' })).toBe(false)
-    expect(checkDailyChallenge({ ...challenge, id: 'trickClean' }, { ...telemetry, tricksLanded: 3 })).toBe(true)
-    expect(checkDailyChallenge({ ...challenge, id: 'trickClean' }, { ...telemetry, tricksLanded: 2 })).toBe(false)
-    // Pin: an unknown id falls out of the switch as undefined despite the boolean type.
-    expect(checkDailyChallenge({ ...challenge, id: 'unknown' as never }, telemetry)).toBeUndefined()
-  })
-
   it('keeps chair parts valid, equipped inside owned, and pins buy-on-owned toggling and external order (RM7)', () => {
     expect(new Set(CHAIR_PARTS.map((p) => p.id)).size).toBe(CHAIR_PARTS.length)
     for (const part of CHAIR_PARTS) expect(part.price).toBeGreaterThan(0)
@@ -3220,8 +3142,8 @@ describe('implicit invariants — post-pin race modes and progress saves (src/ra
 
 
 describe('implicit invariants — post-pin lobby shell overlay arbitration (src/shellUi.ts)', () => {
-  const flags = ['racePaused', 'raceResult', 'raceEntry', 'onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'pvp', 'courtMenu', 'nursing', 'fishing', 'shop', 'board'] as const
-  const priority = ['racePause', 'raceResult', 'raceEntry', 'onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'pvp', 'court', 'nursing', 'fishing', 'shop', 'board']
+  const flags = ['racePaused', 'raceResult', 'raceEntry', 'onboard', 'menu', 'arcade', 'wallet', 'club', 'pvp', 'courtMenu', 'nursing', 'fishing', 'shop', 'board'] as const
+  const priority = ['racePause', 'raceResult', 'raceEntry', 'onboard', 'menu', 'arcade', 'wallet', 'club', 'pvp', 'court', 'nursing', 'fishing', 'shop', 'board']
 
   it('shows at most one overlay, always one that was requested, and hides every world control while it is up (SU1–SU2)', () => {
     const random = seeded(0x5101)
@@ -3275,7 +3197,6 @@ describe('implicit invariants — post-pin lobby shell overlay arbitration (src/
     expect(shellChrome({ walking: true, raceRunning: true }).raceHud).toBe(true)
     expect(shellChrome({ walking: true, raceRunning: true }).worldInput).toBe(true)
     expect(shellChrome({ walking: true, raceRunning: true, racePaused: true }).worldInput).toBe(false)
-    expect(shellChrome({ walking: true, stamps: true, wallet: true }).overlay).toBe('wallet')
     expect(shellChrome({ walking: true, shop: true, board: true }).overlay).toBe('shop')
   })
 })
@@ -3348,10 +3269,8 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(new Set(listed).size).toBe(listed.length)
     expect([...listed].sort()).toEqual([...everyStop].sort())
     for (const group of groups) for (const stop of group.stops) expect(cityZones[stop]).toBe(group.id)
-    expect(walkPastStops).toEqual(['khu-dan-cu', 'tuan-tour'])
-    const quest = newQuest('2026-12-19')
-    const marks = questMarks(quest)
-    const rows = cityMapRows({ x: -144, z: 28 }, quest)
+    expect(walkPastStops).toEqual(['khu-dan-cu', 'tuan-tour', ...npcStops])
+    const rows = cityMapRows({ x: -144, z: 28 })
     expect(rows.map((g) => g.id)).toEqual(groups.map((g) => g.id))
     expect(rows.flatMap((g) => g.rows)).toHaveLength(everyStop.length)
     for (const row of rows.flatMap((g) => g.rows)) {
@@ -3360,7 +3279,6 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
       expect(row.z).toBe(cityStops[row.stop].z)
       expect(Number.isInteger(row.distance)).toBe(true)
       expect(row.distance).toBeGreaterThanOrEqual(0)
-      expect(row.mark).toBe(marks[row.stop])
       expect(row.walkPast).toBe(walkPastStops.includes(row.stop))
       // Measured to where the map walks a visitor, which for the cemetery is its bridge.
       const end = cityArrival(row.stop)
@@ -3372,59 +3290,17 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(cityMapDistance({ x: cityStops.pho.x + 0.4, z: cityStops.pho.z }, 'pho')).toBe(0)
   })
 
-  it('marks exactly the finished steps and the current stop, and pins the complete-but-not-done step 8 and a negative step (CM2)', () => {
-    const places = questSteps.map((step) => step.place as CityStop)
-    expect(new Set(places).size).toBe(questSteps.length)
-    for (const place of places) expect(cityStops[place]).toBeDefined()
-    for (let step = 0; step <= questSteps.length; step++) {
-      for (const done of [false, true]) {
-        const quest = { step, done, day: '2026-12-19' }
-        const marks = questMarks(quest)
-        const entries = Object.entries(marks) as [CityStop, 'done' | 'active'][]
-        expect(entries.filter(([, mark]) => mark === 'done')).toHaveLength(Math.min(step, questSteps.length))
-        const active = entries.filter(([, mark]) => mark === 'active')
-        if (!done && step < questSteps.length) {
-          expect(active).toEqual([[places[step], 'active']])
-          expect(questTargetStop(quest)).toBe(places[step])
-        } else expect(active).toEqual([])
-        for (const [place, mark] of entries) {
-          const index = places.indexOf(place)
-          expect(index).toBeGreaterThanOrEqual(0)
-          if (mark === 'done') expect(index).toBeLessThan(step)
-          else expect(index).toBe(step)
-        }
-        if (done) expect(questTargetStop(quest)).toBeUndefined()
-      }
-    }
-    const fresh = newQuest('2026-12-19')
-    expect(questTargetStop(fresh)).toBe(places[0])
-    for (let step = 0; step < questSteps.length; step++) expect(questTargetStop({ step, done: false, day: 'x' })).toBe(places[step])
-    const finished = { step: questSteps.length, done: true, day: '2026-12-19' }
-    expect(questTargetStop(finished)).toBeUndefined()
-    // Pin: step 8 with done still false is unreachable through advanceQuest,
-    // but the map marks all 8 done while the target pill points at the last stop.
-    const malformed = { step: questSteps.length, done: false, day: '2026-12-19' }
-    const malformedMarks = Object.values(questMarks(malformed))
-    expect(malformedMarks).toHaveLength(questSteps.length)
-    expect(malformedMarks.every((mark) => mark === 'done')).toBe(true)
-    expect(questTargetStop(malformed)).toBe(places[places.length - 1])
-    // Pin: a negative step marks nothing and has no target.
-    const negative = { step: -1, done: false, day: '2026-12-19' }
-    expect(questMarks(negative)).toEqual({})
-    expect(questTargetStop(negative)).toBeUndefined()
-  })
-
-  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery and the safari desk, and leaves exactly five stops to the App (CS1)', () => {
+  it('gives the shop and activity stops their own pill, plus the cemetery and the safari desk, none to the people one passes, and leaves the rest to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
     // In the cemetery the things themselves are touched, so no pill goes there.
     const cemeteryStop: CityStop = 'nghia-trang'
-    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop, 'safari' as CityStop]
+    const listed = [...shopStops, ...activityStops, cemeteryStop, 'safari' as CityStop]
     expect(new Set(listed).size).toBe(listed.length)
-    expect(listed).toHaveLength(17)
+    expect(listed).toHaveLength(8)
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
-    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'flappy-bird', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour'])
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['boxing', 'casilo', 'flappy-bird', 'khu-dan-cu', 'nursing', 'race', 'rap-xiec', 'tuan-tour', ...npcStops].sort())
     expect(cityStopHasAction(null)).toBe(false)
     for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
     for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])
@@ -3710,60 +3586,8 @@ describe('implicit invariants — post-pin character appearance rules (src/chara
 
 
 
-describe('implicit invariants — post-pin stamp book, onboarding and city copy (src/cityGame.ts)', () => {
-  it('collects each of the 7 stamps once in canonical order and pays the full-book reward exactly once (CG14)', () => {
-    expect(stampIds).toHaveLength(7)
-    expect(new Set(stampIds).size).toBe(7)
-    expect(stampRewardXu).toBe(50)
-    expect(stampsStorageKey).toBe('badminton-arcade.stamps')
-    let book = newStampBook()
-    expect(book).toEqual({ collected: [], rewarded: false })
-    expect(stampsComplete(book)).toBe(false)
-    expect(claimStampReward(book)).toEqual({ book, xu: 0 })
-    const random = seeded(0x57a3)
-    const order = [...stampIds].sort(() => random() - 0.5)
-    for (let i = 0; i < order.length; i++) {
-      const res = collectStamp(book, order[i])
-      expect(res.added).toBe(true)
-      expect(res.book.collected).toEqual(stampIds.filter((id) => order.slice(0, i + 1).includes(id)))
-      expect(res.book.collected).toHaveLength(i + 1)
-      expect(new Set(res.book.collected).size).toBe(i + 1)
-      expect(hasStamp(res.book, order[i])).toBe(true)
-      expect(res.book.rewarded).toBe(false)
-      expect(res.book).not.toBe(book)
-      book = res.book
-      expect(collectStamp(book, order[i])).toEqual({ book, added: false })
-      expect(hasStamp(book, order[i])).toBe(true)
-    }
-    expect(stampsComplete(book)).toBe(true)
-    const paid = claimStampReward(book)
-    expect(paid.xu).toBe(stampRewardXu)
-    expect(paid.book.rewarded).toBe(true)
-    expect(paid.book.collected).toEqual(stampIds)
-    expect(paid.book).not.toBe(book)
-    expect(claimStampReward(paid.book)).toEqual({ book: paid.book, xu: 0 })
-    expect(parseStampBook(serializeStampBook(paid.book))).toEqual(paid.book)
-    expect(parseStampBook(null)).toEqual(newStampBook())
-    expect(parseStampBook('bad')).toEqual(newStampBook())
-    expect(parseStampBook('{"collected":["shop","shop","fake",1],"rewarded":1}')).toEqual({ collected: ['shop'], rewarded: false })
-    expect(parseStampBook('{"collected":"shop"}')).toEqual(newStampBook())
-    expect(parseStampBook('null')).toEqual(newStampBook())
-    expect(serializeStampBook({ collected: ['wish', 'shop'], rewarded: true })).toBe('{"collected":["shop","wish"],"rewarded":true}')
-    // Pin: collectStamp trusts its id and stores an unknown stamp; serialize drops it again.
-    const forged = collectStamp(newStampBook(), 'forged' as never)
-    expect(forged.added).toBe(true)
-    expect(serializeStampBook(forged.book)).toBe('{"collected":[],"rewarded":false}')
-    // Pin: a damaged save that claims the reward before the stamps are all
-    // collected is kept as rewarded and never pays again once they are.
-    const damaged = parseStampBook('{"collected":[],"rewarded":true}')
-    expect(damaged).toEqual({ collected: [], rewarded: true })
-    let repaired = damaged
-    for (const id of stampIds) repaired = collectStamp(repaired, id).book
-    expect(stampsComplete(repaired)).toBe(true)
-    expect(claimStampReward(repaired).xu).toBe(0)
-  })
-
-  it('shows the welcome until the stored flag is exactly "1", and keeps every item name and quest chip localized (CG15–CG16)', () => {
+describe('implicit invariants — post-pin onboarding and city copy (src/cityGame.ts)', () => {
+  it('shows the welcome until the stored flag is exactly "1", and keeps every item name localized (CG15–CG16)', () => {
     expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
     expect(readOnboardStep('1')).toBe('done')
     for (const raw of [null, undefined, '', '0', 'true', 'done', 'yes', ' 1']) expect(readOnboardStep(raw)).toBe('welcome')
@@ -3775,20 +3599,10 @@ describe('implicit invariants — post-pin stamp book, onboarding and city copy 
       expect(itemName({ id: 'unknown-item', price: 1 }, text)).toBe('unknown-item')
     }
     expect(copyFor.vi.city.items['nuoc-cam']).not.toBe(copyFor.en.city.items['nuoc-cam'])
-    for (let step = 0; step < questSteps.length; step++) {
-      const state = { step, done: false, day: '2026-12-19' }
-      expect(questChipText(state, copyFor.en)).toBe(copyFor.en.city.quests[questSteps[step].id])
-      expect(questChipText(state, copyFor.vi)).toBe(copyFor.vi.city.quests[questSteps[step].id])
-      expect(questChipText(state, copyFor.en)).not.toBe('')
-    }
-    expect(questChipText({ step: questSteps.length, done: true, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questDone)
-    expect(questChipText({ step: 99, done: false, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questIdle)
-    expect(questChipText({ step: 99, done: false, day: 'x' }, copyFor.vi)).toBe(copyFor.vi.city.questIdle)
   })
 
-  it('keeps NPC lines undefined for a non-finite turn (CG9–CG13 refresh)', () => {
+  it('keeps wishes undefined for a non-finite seed (CG9–CG13 refresh)', () => {
     // Pin: non-finite seeds and turns index the text pool with NaN and return undefined.
-    expect(npcLine('anh-ti', Number.NaN)).toBeUndefined()
     expect(randomWish(Number.NaN)).toBeUndefined()
   })
 })

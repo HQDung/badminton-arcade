@@ -3,6 +3,7 @@ import {
   PEEL_WOBBLE_MS, rollRaceItem, SHUTTLE_WOBBLE_MS, THERMOS_BOOST_MS, wrappedDist, type RaceItemId,
 } from './raceRules.ts'
 import { streetHalfWidth, trackLength } from '../track/grandPrix.ts'
+import { magnetPickupInRange } from './raceTuning.ts'
 import type { RaceSimulation, SimulationCar } from './raceSimulation.ts'
 
 const length = trackLength()
@@ -62,12 +63,14 @@ export function stepRaceItems(state: RaceSimulation, now: number, dt: number) {
       continue
     }
     const pickup = activeLanterns.findIndex(({ s, lat }, i) => state.items.lanterns[i] <= now &&
-      Math.abs(wrappedDist(car.total % activeLength, s, activeLength)) < 1.3 && Math.abs(car.lat - lat) < 0.95)
+      magnetPickupInRange(((car.total % activeLength) + activeLength) % activeLength, s, car.lat - lat, activeLength,
+        state.kite.gapStartS, state.kite.gapEndS, true, 1.3, 0.95))
     if (pickup < 0) continue
     const place = 1 + state.cars.filter(other => other.total > car.total).length
     const roll = rollRaceItem(state.items.seed, place, state.cars.length, car.total / (activeLength * state.laps))
     state.items.seed = roll.nextSeed
     state.items.lanterns[pickup] = now + LANTERN_RESPAWN_MS
+    car.pickupSeq++
     car.item = roll.item
     car.charges = roll.item === 'thermos3' ? 3 : 1
     car.itemReadyAt = now + 800

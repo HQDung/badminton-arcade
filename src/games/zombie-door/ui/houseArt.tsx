@@ -4,8 +4,9 @@ import type { GuardAct } from '../app/houseGuard'
 
 const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 const ring = <ellipse cx="24" cy="38" rx="16" ry="5" fill="none" stroke="#ffe9a8" strokeWidth="3.5" />
-const art: Record<GuardAct | 'friends' | 'close' | 'pull' | 'beam', ReactNode> = {
+const art: Record<GuardAct | 'friends' | 'close' | 'pull' | 'beam' | 'transform', ReactNode> = {
   swing: <><ellipse cx="17" cy="16" rx="10" ry="12.5" transform="rotate(-38 17 16)" fill="#ffffff33" stroke="#fff" strokeWidth="3" /><path d="M11 10l13 13M9 16l11 11M16 7l10 10M24 9L10 23M27 14L15 26" stroke="#fff" strokeWidth="1.2" /><path d="M25 26l15 16" stroke="#fff" strokeWidth="5" {...round} /><path d="M34 8q8 6 7 17" fill="none" stroke="#ffe9a8" strokeWidth="3" {...round} /></>,
+  transform: <path d="M27 4L10 27h11l-2 17 19-25H26z" fill="#3b2a00" />,
   beam: <><path d="M20 15h24v18H20z" fill="#5cc8ff" opacity=".55" /><path d="M20 19h24v10H20z" fill="#d8f4ff" /><circle cx="17" cy="24" r="12" fill="#5cc8ff" /><circle cx="17" cy="24" r="7" fill="#fff" /></>,
   put: <><path d="M24 5v22M14 18l10 10 10-10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
   lift: <><path d="M24 30V8M14 17L24 7l10 10" fill="none" stroke="#fff" strokeWidth="5" {...round} />{ring}</>,
@@ -33,3 +34,7 @@ export const Hearts = ({ count }: { count: number }) => (
     {[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 32 32" data-heart data-on={n <= count || undefined}><path d="M16 28C5 20 3 14 3 10a6.500 6.500 0 0 1 13-2 6.500 6.500 0 0 1 13 2c0 4-2 10-13 18z" /></svg>)}
   </span>
 )
+
+/** A room to play in together, and the way out of it. */
+export const People = () => <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="8.500" cy="8" r="3.500" /><circle cx="16.500" cy="9" r="2.800" /><path d="M2 19.500c0-4 2.700-6.500 6.500-6.500s6.500 2.500 6.500 6.500zM16.500 19.500H22c0-3.600-2-6-5.500-6-.9 0-1.700.2-2.400.5 1.600 1.300 2.400 3.200 2.400 5.500z" /></g></svg>
+export const Leave = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>

@@ -8,7 +8,7 @@ import { medalForTime, type RacePrefs, type RaceMode, type CupStandings } from '
 import { formatRaceClock } from '../track/grandPrix'
 import { quickRacePersonalGoal } from '../gameplay/personalGoal'
 
-export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePrefs, cupStandings, raceShortTrial, onClose, onRetry }: { text: Copy; raceResult: RaceResult; raceRecord: RaceRecordSummary | null; raceMode: RaceMode; racePrefs: RacePrefs; cupStandings: CupStandings | null; raceShortTrial: boolean; onClose: () => void; onRetry: () => void }) {
+export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePrefs, cupStandings, raceShortTrial, debugDrive, onClose, onRetry }: { text: Copy; raceResult: RaceResult; raceRecord: RaceRecordSummary | null; raceMode: RaceMode; racePrefs: RacePrefs; cupStandings: CupStandings | null; raceShortTrial: boolean; debugDrive?: boolean; onClose: () => void; onRetry: () => void }) {
   const feedback = quickRacePersonalGoal(raceResult, raceMode, racePrefs.steadyHands)
   const racePlace = Math.min(6, Math.max(1, raceResult.place))
   return <>
@@ -35,9 +35,10 @@ export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePr
           <Sheet open onClose={onClose} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet"
             footer={<>
               <button type="button" className="primary" onClick={onRetry}>
-                {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
+                {!debugDrive && raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
               </button>
             </>}>
+            {debugDrive && !raceShortTrial && <p className="race-result-desc" role="note">{text.race.presetTrial} · {formatRaceClock(raceResult.seconds)}</p>}
             {raceShortTrial && <p className="race-result-desc" role="note">{text.race.shortTrial} · {text.race.time}: {formatRaceClock(raceResult.seconds)}</p>}
             <div className="race-result-place">
               {racePlace <= 3 && <RaceModeIcon mode="cup" />}
@@ -69,12 +70,6 @@ export function RaceResultSheet({ text, raceResult, raceRecord, raceMode, racePr
                   <dt>{text.race.rewardLabel}</dt>
                   <dd>{text.race.coins(raceRecord.prize)}</dd>
                 </div>
-                {(raceRecord.dailyReward ?? 0) > 0 && (
-                  <div>
-                    <dt>{text.race.dailyTitle}</dt>
-                    <dd>+{raceRecord.dailyReward} Xu</dd>
-                  </div>
-                )}
               </dl>
             )}
             {raceMode === 'cup' && cupStandings && (

@@ -25,6 +25,7 @@ import type { ChairPartId } from './games/wheelchair-race'
 import { color, makeGeometry, vector } from './geometry'
 import { makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cutScenery, makeFarLooks } from './meshCells'
+import { parkShapes } from './parkedShapes'
 import { makeVenue } from './games/badminton/rendering/court/venue'
 import { makeLobby } from './lobby'
 import { createConcertAudio } from './games/tuan-tour/audio/player'
@@ -102,7 +103,7 @@ export type GameController = {
   phoSound: (event: PhoSound) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
-  setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number, fresh?: boolean) => void
+  setHouse: (level: number, held: number, fresh?: boolean) => void
   startLevel: (level: number) => void
   leaveHouse: () => void
   /** False while the other world is not ready yet. */
@@ -160,6 +161,10 @@ export type GameController = {
   setRaceRearView?: (down: boolean) => void
   setRaceEquippedParts?: (parts: readonly ChairPartId[]) => void
   setRaceSteer: (value: number) => void
+  setRaceThrottle?: (value: number) => void
+  setRaceBrake?: (value: number) => void
+  setRaceDrift?: (down: boolean) => void
+  resetRaceDrift?: () => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
   raceHud: () => CityRaceHudState | null
@@ -331,6 +336,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   lobby.warm()
   const drawable = waitForScene(scene)
   void drawable.then(() => makeFarLooks(scene)).catch((error) => { console.warn('Far looks unavailable.', error) })
+    .then(() => lobbyReadyPromise).then(() => { if (!scene.isDisposed) parkShapes(scene) })
   const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
@@ -705,6 +711,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setRaceRearView: lobby.setRaceRearView,
     setRaceEquippedParts: lobby.setRaceEquippedParts,
     setRaceSteer: lobby.setRaceSteer,
+    setRaceThrottle: lobby.setRaceThrottle,
+    setRaceBrake: lobby.setRaceBrake,
+    setRaceDrift: lobby.setRaceDrift,
+    resetRaceDrift: lobby.resetRaceDrift,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
     raceHud: lobby.raceHud,

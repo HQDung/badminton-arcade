@@ -1,4 +1,5 @@
 import { grandPrixPath, pointAt, turnDelta } from '../../track/grandPrix'
+import { RACE_CAMERA_TUNING, trackLookAheadWeight } from '../../gameplay/raceTuning'
 
 const ahead = { x: 0, y: 0, z: 0, yaw: 0 }
 const farAhead = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -42,7 +43,8 @@ export function aimRaceView(s: number, yaw: number, reduced: boolean) {
   pointAt(s + 14, grandPrixPath, farAhead)
   const heading = Math.atan2(ahead.x - here.x, ahead.z - here.z)
   const delta = turnDelta(yaw, heading)
-  raceView.yaw = yaw + Math.max(-0.32, Math.min(0.32, delta)) * (reduced ? 0.85 : 0.65)
+  const weight = trackLookAheadWeight(Math.abs(delta))
+  raceView.yaw = yaw + Math.max(-0.32, Math.min(0.32, delta)) * (reduced ? 0.85 : RACE_CAMERA_TUNING.yawRoadBlend) * weight
   const nearRise = ahead.y - here.y
   const farRise = (farAhead.y - here.y) * 0.6
   const blendRise = farRise < nearRise ? nearRise * 0.5 + farRise * 0.5 : nearRise * 0.75 + farRise * 0.25

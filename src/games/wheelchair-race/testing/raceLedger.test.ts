@@ -4,7 +4,17 @@ import { Scene } from '@babylonjs/core/scene'
 import { createWallet, earn } from '../../../cityGame'
 import { makeCity } from '../../../city'
 import { makeGeometry } from '../../../geometry'
-import { pointAt, racePlacementPayout, racePrize, rollAt } from '../track/grandPrix'
+import { pointAt, racePlacementPayout, racePrize, rollAt, turnDelta } from '../track/grandPrix'
+
+function steerToLane(city: ReturnType<typeof makeCity>, target: number) {
+  const pose = city.racerPose()
+  const p = pointAt(pose.dist)
+  const offset = (pose.x - p.x) * Math.cos(p.yaw) - (pose.z - p.z) * Math.sin(p.yaw)
+  const roll = rollAt(pose.dist)
+  const lat = offset * Math.cos(roll) + (pose.y - p.y) * Math.sin(roll)
+  const headingErr = turnDelta(p.yaw, pose.yaw)
+  city.setSteer(Math.max(-1, Math.min(1, (lat - target) * 0.6 + headingErr * 2.2)))
+}
 
 describe('Grand Prix wallet ledger (K0)', () => {
   it('pays placement prize only once on finish and zero when aborted or 0s', () => {
@@ -48,18 +58,14 @@ describe('Grand Prix wallet ledger (K0)', () => {
 
       // 1) Normal finish: drive down the center line picking up Xu, cross line 0 at finish.
       const run1 = city.startRace()
+      city.setThrottle(1)
       city.setBoost(true)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let f = 0; f < 3000 && city.raceHud().progress[0] < 1; f++) {
-        const pose = city.racerPose()
-        const p = pointAt(pose.dist)
-        const offset = (pose.x - p.x) * Math.cos(p.yaw) - (pose.z - p.z) * Math.sin(p.yaw)
-        const roll = rollAt(pose.dist)
-        const lat = offset * Math.cos(roll) + (pose.y - p.y) * Math.sin(roll)
         const guide = city.raceHud().guide
         const target = guide === '→' ? -0.7 : guide === '←' ? 0.7 : guide ? 1.16 : 0
-        city.setSteer((lat - target) * 4)
+        steerToLane(city, target)
         vi.advanceTimersByTime(50)
         city.stepRaceFrame()
       }
@@ -75,15 +81,11 @@ describe('Grand Prix wallet ledger (K0)', () => {
       const beforeQuit = wallet.xu
       const pickupsBeforeQuit = livePickups
       const run2 = city.startRace()
+      city.setThrottle(1)
       vi.advanceTimersByTime(3000)
       city.stepRaceFrame()
       for (let f = 0; f < 160; f++) {
-        const pose = city.racerPose()
-        const p = pointAt(pose.dist)
-        const offset = (pose.x - p.x) * Math.cos(p.yaw) - (pose.z - p.z) * Math.sin(p.yaw)
-        const roll = rollAt(pose.dist)
-        const lat = offset * Math.cos(roll) + (pose.y - p.y) * Math.sin(roll)
-        city.setSteer(lat * 4)
+        steerToLane(city, 0)
         vi.advanceTimersByTime(50)
         city.stepRaceFrame()
       }

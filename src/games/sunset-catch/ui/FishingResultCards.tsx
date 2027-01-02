@@ -58,7 +58,6 @@ export function ArcadeResultCard({
   reward,
   target,
   goal,
-  dailyHint,
 }: {
   view: HudState
   best: number
@@ -73,7 +72,6 @@ export function ArcadeResultCard({
   reward: string
   target: number
   goal: string
-  dailyHint: React.ReactNode
 }) {
   return (
     <>
@@ -93,7 +91,6 @@ export function ArcadeResultCard({
         {reward && <strong className="catch-reward">{reward}</strong>}
         {stars < 3 && <small>{copy.result.ptsToNextStar(target - view.score)}</small>}
         <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
-        {dailyHint}
       </details>
     </>
   )
@@ -143,12 +140,10 @@ export function FishingControlsActions({
   goal,
   prismReady,
   weatherHint,
-  dailyDoneCount,
   copy,
   progress,
   onConfigure,
   onRetry,
-  onOpenDaily,
   resting,
   isEndless,
   endlessState,
@@ -185,12 +180,10 @@ export function FishingControlsActions({
   goal: string
   prismReady: boolean
   weatherHint: string
-  dailyDoneCount: number
   copy: FishingCopy
   progress: { motor: boolean; album: number }
   onConfigure: (spot: Spot, rod: Rod) => void
   onRetry: (forceNewWeather: boolean) => void
-  onOpenDaily: () => void
   resting: boolean
   isEndless: boolean
   endlessState: EndlessSession | null
@@ -229,7 +222,6 @@ export function FishingControlsActions({
           <span>{weatherHint}</span>
           <button className="view-button" type="button" onClick={() => onRetry(true)}>{activeLocale === 'vi' ? 'Đổi thời tiết' : 'New weather'}</button>
         </div>
-        <button className="view-button" type="button" onClick={onOpenDaily}>{copy.arcade.dailyTasks(dailyDoneCount)}</button>
       </div>}
       {!stage && beforeCast && <div className="catch-setup">
         <select aria-label={copy.arcade.spotAria} value={run.spot} onChange={e => onConfigure(e.target.value as Spot, run.rod)}>

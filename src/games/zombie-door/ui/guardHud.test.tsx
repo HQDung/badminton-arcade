@@ -29,7 +29,7 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const show = (more: Partial<GuardHudProps> = {}) => act(async () => root.render(
-  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud fresh={false} panel={null} door={{ stars: [2], posts: [] }} won={null} mine={emptyFriends()} {...on} {...more} />,
+  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud fresh={false} panel={null} door={{ stars: [2] }} won={null} mine={emptyFriends()} {...on} {...more} />,
 ))
 const set = (more: Partial<GuardView>) => act(async () => store.set({ ...calm, ...more }))
 const one = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!
@@ -73,13 +73,14 @@ it('tells a place that fell, the waves, the light and what strength is left', as
   expect(host.querySelector('.house-fell')).toBeNull()
   await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1, struck: true })
   expect(one('.house-fell').textContent).toBe(copyFor.vi.house.fell(2))
-  expect(host.querySelectorAll('.house-alarm:not([data-quiet])')).toHaveLength(1)
+  // One thing at a time: nothing of the rush beside it.
+  expect(one('.house-stack').children).toHaveLength(1)
   await set({ standing: 2, rush: 1, phase: 'wave', light: 75, power: 1 })
   // One bar and nothing beside it, so that it stands in the middle under the gates.
   expect(one('.house-waves').children).toHaveLength(1)
   expect(host.querySelectorAll('.house-waves b')).toHaveLength(1)
   expect(one('.house-purse').textContent).toBe('75')
-  expect(host.querySelectorAll('.house-power [data-on]')).toHaveLength(1)
+  expect(one(`[aria-label="${copyFor.vi.house.power(1)}"]`)).toBeTruthy()
   // Level 1 sends twelve: with three left the bar is three quarters full.
   await set({ phase: 'wave', rush: 1, left: 3 })
   expect(one('.house-waves s').style.width).toBe('75%')
@@ -159,7 +160,7 @@ it('the map shows every level with its stars, and a card before one is played', 
 })
 
 it('clouds lie over every map that cannot be played yet', async () => {
-  await show({ panel: 'levels', door: { stars: [3, 3, 3], posts: [] } })
+  await show({ panel: 'levels', door: { stars: [3, 3, 3] } })
   expect([...host.querySelectorAll<HTMLElement>('.level-fog')].map((fog) => fog.dataset.map)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10'])
   expect([...host.querySelectorAll<HTMLButtonElement>('.level-friend')].filter((friend) => !friend.disabled)).toHaveLength(6)
 })
@@ -243,6 +244,27 @@ it('offers to take away whoever one stands beside, and only then', async () => {
   expect(on.onPull).toHaveBeenCalledTimes(1)
 })
 
+it('no button moves for the one that takes somebody away: it has a place of its own', async () => {
+  await show()
+  await set({ pullable: true })
+  const acts = [...host.querySelectorAll('.house-acts > button:not([data-pull])')].map((button) => button.getAttribute('data-open') ?? button.id)
+  await set({ pullable: false })
+  expect([...host.querySelectorAll('.house-acts > button')].map((button) => button.getAttribute('data-open') ?? button.id)).toEqual(acts)
+  const css = readFileSync('src/games/zombie-door/ui/guardHud.css', 'utf8')
+  expect(css).toMatch(/\.house-acts button\[data-pull\] \{ position: absolute;/)
+})
+
+it('all that is said stands in one column with Start and Skip at its head', async () => {
+  await show()
+  for (const view of [{ level: 3 }, { level: 3, look: 1, beat: 1 }, { phase: 'wave', storm: true, opensIn: 4, washed: 2, rush: 1 }, { phase: 'wave', struck: true, rush: 1 }] as const) {
+    await set(view)
+    const column = one('.house-stack')
+    for (const word of host.querySelectorAll('.house-say, .house-alarm, .house-note, .house-start, .house-skip')) expect(word.parentElement).toBe(column)
+    const button = column.querySelector('.house-start, .house-skip')
+    if (button) expect(column.firstElementChild).toBe(button)
+  }
+})
+
 it('says before the last level of a map that there are no paths, on the tour as well', async () => {
   await show()
   expect(one('[data-free]')).toBeNull()
@@ -265,12 +287,19 @@ it('says before the last level of a map that there are no paths, on the tour as 
   expect(one('[data-free]')).toBeNull()
 })
 
-it('says so while a sandstorm blows', async () => {
+/** Until the call that a rush begins has faded. */
+const called = async () => { await act(async () => { vi.advanceTimersByTime(2700) }) }
+it('says so while a sandstorm blows, once the rush has been called out', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await show()
   await set({ phase: 'wave', storm: true })
+  expect(one('.house-stack').textContent).toBe(copyFor.vi.house.alarm)
+  await called()
+  expect(one('.house-stack').children).toHaveLength(1)
   expect(one('.house-storm').textContent).toBe(copyFor.vi.house.storm)
   await set({ phase: 'wave', storm: false })
   expect(one('.house-storm')).toBeNull()
+  vi.useRealTimers()
 })
 
 const names = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)].map((card) => card.dataset.pick ?? card.dataset.missing)
@@ -359,7 +388,7 @@ it('tours a map in three short lines, with a way to skip it', async () => {
   await show()
   for (const beat of [1, 2, 3] as const) {
     await set({ look: 1, beat, needs: true, placed: [] })
-    expect(one('.house-say').textContent).toBe(copyFor.vi.door.maps[0] + (beat === 2 ? copyFor.vi.house.hold(3) : copyFor.vi.house.tour[beat === 1 ? 0 : 1]))
+    expect(one('.house-say').textContent).toBe(beat === 2 ? copyFor.vi.house.hold(3) : copyFor.vi.house.tour[beat === 1 ? 0 : 1])
   }
   expect(host.querySelectorAll('button')).toHaveLength(1)
   await act(async () => one('[data-skip]').click())
@@ -374,11 +403,13 @@ it('tours a map in three short lines, with a way to skip it', async () => {
 })
 
 it('leads through the first level one thing at a time, and is quiet once a level has been held', async () => {
-  const fresh = { stars: [], posts: [] }
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const fresh = { stars: [] }
   await show({ door: fresh })
   expect(one('[data-start]').hasAttribute('data-focus')).toBe(true)
   await set({ phase: 'wave' })
   expect(one('[data-main]').hasAttribute('data-focus')).toBe(true)
+  await called()
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.fight)
   await set({ phase: 'wave', rush: 1, hit: 0 })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.rescue)
@@ -390,6 +421,7 @@ it('leads through the first level one thing at a time, and is quiet once a level
   await set({ phase: 'wave', hit: 0 })
   expect(one('[data-focus]')).toBeNull()
   expect(one('.house-say')).toBeNull()
+  vi.useRealTimers()
 })
 
 it('explains every sign and button on one page, and shows the map again when all is calm', async () => {
@@ -433,7 +465,7 @@ it('leads to more light: the number can be pressed, no sign ever hangs under it,
 
 it('teaches step by step in the dark: one line, only the thing to do is lit, and a way out at any time', async () => {
   const { steps } = copyFor.vi.house.demo
-  await show({ door: { stars: [], posts: [] } })
+  await show({ door: { stars: [] } })
   const scene = async (more: Partial<GuardView>, line: keyof typeof steps) => {
     await set({ ...more })
     expect(one('.house-say').textContent).toContain(steps[line])
@@ -485,7 +517,7 @@ it('only the friend that glows can be taken in the lesson', async () => {
 })
 
 it('lets a newcomer walk in before anything asks for attention', async () => {
-  await show({ fresh: true, door: { stars: [], posts: [] } })
+  await show({ fresh: true, door: { stars: [] } })
   await set({ needs: true })
   expect(host.querySelector('button')).toBeNull()
   expect(host.textContent).toBe(copyFor.vi.house.demo.walk)
@@ -494,7 +526,7 @@ it('lets a newcomer walk in before anything asks for attention', async () => {
 })
 
 it('a key does all a finger can in the lesson, even after the dark closed over a pressed button', async () => {
-  await show({ desktop: true, door: { stars: [], posts: [] } })
+  await show({ desktop: true, door: { stars: [] } })
   const key = () => act(async () => houseButton()!.click()), frame = () => act(async () => { await new Promise((done) => setTimeout(done, 50)) })
   await set({ demo: 1, needs: true })
   await frame()
@@ -518,7 +550,7 @@ it('a key does all a finger can in the lesson, even after the dark closed over a
 })
 
 it('says why the gate lets nobody out during the lesson', async () => {
-  await show({ door: { stars: [], posts: [] } })
+  await show({ door: { stars: [] } })
   await set({ demo: 3, phase: 'wave', shut: true })
   expect(one('.house-say').textContent).toBe(copyFor.vi.house.demo.shut)
 })
@@ -530,13 +562,16 @@ it('counts down to the hole that is about to open', async () => {
 })
 
 it('counts down to the water, and says whom it sent home', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await show()
   const { id } = levels.find(({ dam }) => dam)!
   await set({ level: id, phase: 'wave', risen: 0, risesIn: 7 })
   expect(one('[data-flood]').textContent).toBe(copyFor.vi.house.rising(7))
   await set({ level: id, phase: 'wave', risen: 1, washed: 2 })
+  await act(async () => { vi.advanceTimersByTime(2700) })
   expect(one('[data-flood]')).toBeNull()
   expect(one('[data-washed]').textContent).toBe(copyFor.vi.house.washed(2))
+  vi.useRealTimers()
 })
 
 it('in a room says for whom one waits, and offers the room where the levels were', async () => {
@@ -544,11 +579,52 @@ it('in a room says for whom one waits, and offers the room where the levels were
   const room = (mine: boolean, theirs: boolean) => ({ phase: 'play' as const, level: 1, me: 'me', seats: [seat('me', mine), seat('you', theirs)] })
   await set({ together: true, toured: true })
   await show({ room: room(false, true), onRoom })
-  expect(one('[data-start]').textContent).toContain('Mai')
+  expect(one('.house-note').textContent).toContain('Mai')
   expect(one('[data-open="levels"]')).toBeNull()
   await press(one('[data-open="room"]'))
   expect(onRoom).toHaveBeenCalled()
   await show({ room: room(true, false), onRoom })
   expect(one('[data-start]')).toBeNull()
   expect(one('[data-wait]').textContent).toContain('Mai')
+})
+
+it('has one button beside the question mark: into a room, and out of the one that is played in', async () => {
+  const seat = (id: string) => ({ id, ready: true, start: true, here: true }), onRoom = vi.fn(), onLeaveRoom = vi.fn()
+  await set({ toured: true })
+  await show({ room: null, onRoom, onLeaveRoom })
+  await press(one('[data-room="join"]'))
+  // No level: the sheet asks whether to make a room or to type a code.
+  expect(onRoom).toHaveBeenCalledExactlyOnceWith()
+  await set({ toured: true, together: true, phase: 'wave' })
+  await show({ room: { phase: 'play', level: 1, me: 'me', seats: [seat('me'), seat('you')] }, onRoom, onLeaveRoom })
+  expect(one('[data-room="join"]')).toBeNull()
+  // One press by mistake throws nobody out of a fight.
+  await press(one('[data-room="leave"]'))
+  expect(onLeaveRoom).not.toHaveBeenCalled()
+  await press(one('[data-stay]'))
+  expect(one('[data-stay]')).toBeNull()
+  await press(one('[data-room="leave"]'))
+  await press(one('dialog [data-leave]'))
+  expect(onLeaveRoom).toHaveBeenCalledOnce()
+  // Without online play there is no room at all.
+  await set({ toured: true })
+  await show({ room: null, onRoom: undefined, onLeaveRoom })
+  expect(one('[data-room]')).toBeNull()
+})
+
+it('keeps what one fights with round the big button, and the levels up under the question mark', async () => {
+  const onTransform = vi.fn(), acts = () => [...one('.house-acts').querySelectorAll('button')].map((button) => Object.keys(button.dataset).join())
+  await set({ toured: true, pullable: true })
+  await show({})
+  const before = acts()
+  expect(one('[data-open="levels"]').closest('.house-acts')).toBeNull()
+  expect(one('[data-transform]')).toBeNull()
+  await show({ onTransform })
+  // One more button for Goku, every other where it was; no word on it.
+  expect(acts().filter((name) => name !== 'transform')).toEqual(before)
+  expect(one('[data-transform]').textContent).toBe('')
+  await press(one('[data-transform]'))
+  expect(onTransform).toHaveBeenCalledOnce()
+  await show({ onTransform, transforming: true })
+  expect((one('[data-transform]') as HTMLButtonElement).disabled).toBe(true)
 })

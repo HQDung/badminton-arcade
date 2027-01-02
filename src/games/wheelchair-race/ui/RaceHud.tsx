@@ -1,11 +1,15 @@
+import type { createDriveSession } from '../gameplay/driveSession'
+import { RaceStrip, RaceMirror } from './RaceStrip'
+import { RacePad, type RacePadProps } from './RacePad'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronIcon, CoinIcon, MirrorIcon, PauseIcon, WarningIcon, WindIcon } from '../../../icons'
+import { ChevronIcon, CoinIcon, PauseIcon, WarningIcon, WindIcon } from '../../../icons'
 import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
 import type { Copy } from '../../../i18n'
 import type { CityRaceHudState } from '../../../city'
 import { XU_SPEED_CAP } from '../gameplay/raceRules'
 import { formatRaceClock } from '../track/grandPrix'
+import { RaceSpeedLines } from './RaceSpeedLines'
 
 export type RaceHudState = CityRaceHudState
 
@@ -29,6 +33,7 @@ export function resolveRaceControlHint(params: {
 type RaceHudProps = {
   text: Copy
   hud: RaceHudState | null
+  driveSession?: ReturnType<typeof createDriveSession>
   shortTrial?: boolean
   /** Players see context-sensitive control hints until completed or faded out. */
   hint?: boolean
@@ -46,6 +51,9 @@ type RaceHudProps = {
   onUseItem: () => void
   onSkipFlyover: () => void
   onRearView: (down: boolean) => void
+  onDrive?: RacePadProps['onDrive']
+  onDrift?: (down: boolean) => void
+  onDriftCancel?: () => void
 }
 
 // Three quarters of a circle, filled as effective xu increases.
@@ -54,6 +62,7 @@ const xuArc = 2 * Math.PI * 46 * 0.75
 export function RaceHud({
   text,
   hud,
+  driveSession,
   shortTrial = false,
   hint = false,
   desktop = false,
@@ -70,6 +79,9 @@ export function RaceHud({
   onUseItem,
   onSkipFlyover,
   onRearView,
+  onDrift,
+  onDriftCancel,
+  onDrive,
 }: RaceHudProps) {
   const [hasUsedItem, setHasUsedItem] = useState(false)
   const [touchInput, setTouchInput] = useState(false)
@@ -163,6 +175,12 @@ export function RaceHud({
 
   const showLiveChrome = !hud?.flyover && !hud?.podium
 
+  const hintNote = hintText && (
+    <div className="race-stick-hint gta-race-hint" data-hint-mode={hintMode} role="note">
+      {hintText}
+    </div>
+  )
+
   if (hud?.finish) {
     return hud.finish.show ? (
       <p className="race-finish-stinger" role="status">
@@ -173,17 +191,23 @@ export function RaceHud({
 
   return (
     <>
-      <div className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
+      <div data-pad={onDrive ? true : undefined} className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
+        {driveSession && hud && showLiveChrome && !hud.finish && (
+          <DrivePanel session={driveSession} text={text} shortTrial={shortTrial} />
+        )}
+        {showLiveChrome && !hud?.countdown && (
+          <RaceSpeedLines speed={hud?.speed ?? 0} boost={boost} />
+        )}
         {showLiveChrome && (
           <div className="gta-race-tl">
-            <GtaRaceRadar
+            {onDrive ? <RaceStrip text={text} place={place} total={total} coins={xuPips} progress={hud?.progress ?? []} /> : <GtaRaceRadar
               progress={hud?.progress ?? []}
               laps={hud?.laps ?? 1}
               total={total}
               playerColor={playerColor}
               text={text}
               trackId={hud?.trackId}
-            />
+            />}
             <button
               type="button"
               className="race-quit gta-sq-btn"
@@ -197,7 +221,7 @@ export function RaceHud({
         )}
 
         <div className="gta-race-telem">
-          {shortTrial && <small className="race-trial-label">{text.race.shortTrial}</small>}
+          {shortTrial && !driveSession && <small className="race-trial-label">{text.race.shortTrial}</small>}
           {hud && !hud.countdown && !hud.flyover && total > 1 && (
             <div key={hud.place} className="gta-race-pos" aria-hidden="true">
               <strong style={{ color: playerColor }}>{hud.place}</strong>
@@ -242,7 +266,7 @@ export function RaceHud({
               </span>
             )}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
-            {hud?.trickOpen && <span className="race-pill" data-kind="trick">{keyboardHint ? text.race.trickPromptKeyboard(({ ArrowUp: text.race.arrowUp, ArrowDown: text.race.arrowDown, ArrowLeft: text.race.arrowLeft, ArrowRight: text.race.arrowRight } as Record<string, string>)[boostKey] ?? boostKey.replace(/^Key|^Digit/, '')) : text.race.trickPrompt}</span>}
+            {hud?.trickOpen && <span className="race-pill" data-kind="trick">{keyboardHint ? text.race.trickPromptDesk : text.race.trickPrompt}</span>}
             {(hud?.drafting || hud?.draftSuccess) && (
               <span className="race-pill race-draft-cue" data-kind="draft" data-success={hud.draftSuccess === true}>
                 <WindIcon />
@@ -272,21 +296,13 @@ export function RaceHud({
       )}
 
       {showLiveChrome && (
-        <div className="gta-race-br">
-          {boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
+        <div className="gta-race-br" data-pad={onDrive ? true : undefined}>
+          {!onDrive && boost && <span className="gta-race-boost-cue">{text.race.boost}</span>}
           <div className="gta-race-item-row">
-            <button
-              type="button"
-              className="race-rear-btn gta-sq-btn"
-              onPointerDown={() => onRearView(true)}
-              onPointerUp={() => onRearView(false)}
-              onPointerCancel={() => onRearView(false)}
-              onPointerLeave={() => onRearView(false)}
-              aria-label={text.race.rearView}
-              title={text.race.rearView}
-            >
-              <MirrorIcon />
-            </button>
+            {onDrift && !hud?.finish && (
+            <RacePad key={onDrive ? "pad" : "button"} text={text} tier={hud?.carveLevel ?? 0} boost={boost} countdown={Boolean(hud?.countdown)} onDrive={onDrive} onDrift={onDrift} onDriftCancel={onDriftCancel} />
+          )}
+            <RaceMirror label={text.race.rearView} onRearView={onRearView} />
 
             <button
               type="button"
@@ -305,7 +321,7 @@ export function RaceHud({
             </button>
           </div>
 
-          {xuPips !== undefined && (
+          {!onDrive && xuPips !== undefined && (
             <div className="gta-race-xu" role="img"
               aria-label={text.race.xuAria(xuPips, XU_SPEED_CAP)}
               title={text.race.xuAria(xuPips, XU_SPEED_CAP)}>
@@ -324,28 +340,49 @@ export function RaceHud({
         </div>
       )}
 
-      {hud && hud.carveLevel > 0 && hud.carveSign !== 0 && showLiveChrome && (
+      {!onDrive && hud && hud.carveLevel > 0 && hud.carveSign !== 0 && showLiveChrome && (
         <div className="race-carve-cue" data-tier={hud.carveLevel} data-side={hud.carveSign < 0 ? 'right' : 'left'}>
-          {hud.carveLevel === 3 && <strong>{text.race.carveRelease}</strong>}
+          {hud.carveLevel >= 2 && <strong>{text.race.carveRelease}</strong>}
           <svg viewBox="0 0 72 32" aria-hidden="true">
-            <circle cx="14" cy="22" r="4.5" fill="currentColor" />
-            <circle cx="36" cy="12" r="4.5" fill={hud.carveLevel >= 2 ? 'currentColor' : '#fff5'} />
-            <circle cx="58" cy="16" r="4.5" fill={hud.carveLevel >= 3 ? 'currentColor' : '#fff5'} />
+            <circle cx="18" cy="18" r="5" fill="currentColor" />
+            <circle cx="54" cy="18" r="5" fill={hud.carveLevel >= 2 ? 'currentColor' : '#fff5'} />
           </svg>
         </div>
       )}
 
+      {!onDrive && hintNote}
       {hud?.incomingThreat && (
         <div className="race-incoming-warn gta-race-warn" role="alert">
           <span><WarningIcon /> {text.race.incoming}</span>
         </div>
       )}
 
-      {hintText && (
-        <div className="race-stick-hint gta-race-hint" data-hint-mode={hintMode} role="note">
-          {hintText}
-        </div>
-      )}
     </>
   )
+}
+
+function DrivePanel({ session, text, shortTrial }: { shortTrial: boolean; session: ReturnType<typeof createDriveSession>; text: Copy }) {
+  const [, refresh] = useState(session.preset)
+  const t = text.race
+  return <div className="race-presets" role="group" aria-label={t.presetLabel}>
+    {([1, 2, 3] as const).map(id => {
+      const select = () => {
+        session.select(id)
+        refresh(id)
+      }
+      const label = id + ' · ' + t.presetNames[id]
+      return <button key={id} type="button" aria-pressed={id === session.preset}
+        title={label} aria-label={label}
+        onPointerDown={event => {
+          if (event.button !== 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          select()
+        }}
+        onClick={event => { if (event.detail === 0) select() }}>
+        <b>{id}</b>{t.presetShort[id]}
+      </button>
+    })}
+    {(shortTrial || session.modified) && <small>{shortTrial ? t.shortTrial : t.presetTrial}</small>}
+  </div>
 }
