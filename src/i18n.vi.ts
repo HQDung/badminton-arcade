@@ -675,7 +675,7 @@ export const vi: Copy = {
     backupConfirm: 'Khôi phục bản sao thành hồ sơ cục bộ mới? Tiến độ hiện tại sẽ được sao lưu.',
     restoreBackup: 'Khôi phục bản của máy', restoreCloudBackup: 'Khôi phục bản của máy chủ',
     closePair: 'Đóng ghép thiết bị', restoreFailed: 'Không nạp được bản lưu. Hãy kiểm tra dung lượng rồi tải lại.',
-    name: 'Tên người chơi', guest: 'Khách Công Viên', nameRule: 'Nhập tên từ 2 đến 16 ký tự.',
+    name: 'Tên người chơi', guest: 'Khách Công Viên', nameRule: '2–16 ký tự',
     devices: 'Chơi trên thiết bị khác', offline: 'Đã lưu trên máy này. Chưa kết nối được với máy chủ.',
     synced: 'Bản lưu trực tuyến đã cập nhật.', paused: 'Máy này đang lưu cục bộ.', conflict: 'Có hai bản lưu, hãy chọn một.',
     refresh: 'Kiểm tra bản lưu', pair: 'Hiện mã ghép', qr: 'Quét để mở ghép thiết bị', pairCode: 'Mã ghép sáu số',

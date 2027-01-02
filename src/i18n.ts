@@ -734,7 +734,7 @@ const en = {
     backupConfirm: 'Restore this backup into a new local profile? Your current progress will be backed up.',
     restoreBackup: 'Restore saved device version', restoreCloudBackup: 'Restore saved cloud version',
     closePair: 'Close device pairing', restoreFailed: 'Could not load the save. Check available storage and reload.',
-    name: 'Player name', guest: 'Park Guest', nameRule: 'Enter a name from 2 to 16 characters.',
+    name: 'Player name', guest: 'Park Guest', nameRule: '2–16 characters',
     devices: 'Play on another device', offline: 'Saved on this device. Cloud sync is unavailable.',
     synced: 'Cloud save up to date.', paused: 'This device is saving locally.', conflict: 'Two versions need a choice.',
     refresh: 'Check cloud save', pair: 'Show pairing code', qr: 'Scan to open device pairing', pairCode: 'Six-digit pairing code',

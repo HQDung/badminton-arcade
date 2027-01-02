@@ -56,7 +56,9 @@
 }
 .studio-name:focus-within { box-shadow: 0 2px #fff; }
 .studio-top input::placeholder { color: #fff; opacity: .5; }
-.studio-top p { flex-basis: 100%; margin: 0 12px 4px 0; color: var(--m-ink-2); font-size: 14px; }
+/* A name that is missing or too short: a golden line, and a few words in the same row, never a row of their own. */
+.studio-name[data-wrong] { box-shadow: 0 2px var(--m-gold); }
+.studio-name small { flex: none; color: var(--m-gold); font-size: 14px; }
 
 .studio-preview { position: relative; min-width: 0; min-height: 0; }
 .studio-preview canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -127,10 +129,6 @@
   .studio-panel { grid-area: 3 / 2; }
 }
 @media (min-width: 1100px) { .character-studio[open] { grid-template-columns: minmax(0, 640px) 440px; } }
-/* With what the park has to say at the top, a small phone scrolls the choices as a whole. */
-@media (max-height: 600px) {
-  .character-studio[data-park] .studio-options { display: block; overflow-y: auto; }
-}
 @media (max-height: 480px) {
   .character-studio .studio-save { min-height: 44px; }
   .studio-panel { gap: 4px; }

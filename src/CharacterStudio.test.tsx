@@ -48,6 +48,7 @@ it.each([true, false])('requires a name only for Park onboarding (%s)', async cr
     const dialog = container.querySelector('dialog')!
     expect(dialog.querySelector('h2')?.textContent).toBe(creatingForPark ? text.studio.createTitle : text.studio.title)
     expect(save.disabled).toBe(creatingForPark)
+    expect(dialog.querySelector('.studio-top')!.textContent).toBe('')
     await act(async () => { save.click() })
     if (!creatingForPark) {
       expect(onSave).toHaveBeenCalledWith(defaults, null)
