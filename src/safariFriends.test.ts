@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { befriend, countPlay, emptyFriends, friends, heartsOf, openHearts, type FriendsSave } from './friends'
-import { flora, mothers, nearAnimal, nearPlant, safariPlantIds, seedMarks } from './safariFriends'
+import { flora, mothers, nearAnimal, nearPlant, safariPlantIds } from './safariFriends'
 import { safariGateX, safariLand, safariMiddleZ } from './safariLand'
 
 const open: FriendsSave = { ...openHearts(emptyFriends()), chapter: 16 }
@@ -17,8 +17,6 @@ it('has a mother tree for every plant of the safari, each in its own spot', () =
     const { count, data } = safariLand().plants.find(({ kind }) => kind === flora[id])!
     for (let i = 0; i < count; i += Math.ceil(count / 9)) expect(nearPlant(safariLand(), data[i * 6] + 2, data[i * 6 + 2], (one) => one === id)?.id, id).toBe(id)
   }
-  expect(seedMarks(all, open)).toHaveLength(safariPlantIds.length)
-  expect(seedMarks(all, emptyFriends())).toHaveLength(0)
 })
 
 it('befriends anyone the same way: one heart at once, each further one after a game', () => {

@@ -1853,7 +1853,7 @@ export const vi: Copy = {
     mapTag: 'BĐ',
     trackTag: 'ĐUA',
     northShort: 'B',
-    interactKey: 'E',
+    interactKey: 'E', hereKey: 'Q',
     radarAria: 'Mở bản đồ',
     radarExpandAria: 'Mở rộng rađa phố',
     radarShrinkAria: 'Thu gọn rađa phố',

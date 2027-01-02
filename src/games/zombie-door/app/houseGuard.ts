@@ -7,7 +7,7 @@ import { forMany } from '../gameplay/forMany'
 import { stepMirror } from './houseMirror.hot'
 import { hearState, makeMirror, type HouseLink } from './houseMirror'
 import { allWays, areas, floodNow, layouts, otherGate, settleOver } from '../../../otherSide'
-import { aim, armsLength, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
+import { aim, armsLength, canPick, canStand, createGuard, drop, floatPad, goodSpot, kindle, lift, needsFriend, nextBlow, openingHole, risesIn, join, news, pick, placeOpen, placesLeft, pour, rushesBegun, pull, putDown, ring, stars, swing, landsAt, wayOpen, type Guard, type Level, type Mate, type Phase, storming } from '../gameplay/guard'
 import { fell } from '../gameplay/culms'
 import { setLantern, takeLantern } from '../gameplay/jungle'
 import { overPlot } from '../rendering/guardArt.hot'
@@ -21,7 +21,9 @@ import { film } from './keyFilm.hot'
 
 export type GuardAct = 'put' | 'lift' | 'swing' | 'table' | 'book' | 'pour' | 'pad' | 'kindle' | 'fell' | 'takeLamp' | 'setLamp'
 export type GuardView = {
-  act: GuardAct; /** Wears Goku: the racket is a beam. */ beams: boolean; level: number; /** Rushes that have begun. */ rush: number; phase: Phase; /** Places that still stand. */ standing: number; light: number; power: number; down: boolean
+  /** What the big button does: the blow, or down with what is in one's hands. */
+  act: 'swing' | 'put' | 'setLamp'; /** What the small button beside it does, for whatever one stands at. */ here: GuardAct | null; /** The beam is not whole again yet. */ resting: boolean
+  /** Wears Goku: the racket is a beam. */ beams: boolean; level: number; /** Rushes that have begun. */ rush: number; phase: Phase; /** Places that still stand. */ standing: number; light: number; power: number; down: boolean
   /** Whom one carries, and whether there is room for them in front. */
   carrying: FighterId | null; room: boolean; pullable: boolean
   /** The places that have been taken, by their order in `areas` of otherSide.ts. */
@@ -80,14 +82,17 @@ export function makeHouseGuard(on: HouseEvents) {
   const mirror = makeMirror(), pose = { x: 0, z: 0, yaw: 0 }
   let guard: Guard | null = null, inside = false, paused = false, book = false, hero: Hero = plain
   // What the HUD was last told, as numbers, so that a quiet frame makes nothing.
-  let act = 0, room = false, told = -1, stood = 0, pullable = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0, rises = 0, risen = -1, washed = 0
+  let act = 0, room = false, told = -1, stood = 0, pullable = false, resting = false, hit = -1, looked = 0, beat = 0, over = false, toured = false, spot = false, lesson = 0, yard = false, shut = false, opens = 0, rises = 0, risen = -1, washed = 0
   /** Seconds the word about the shut gate still stands. */
   let turned = 0
   let demo: Demo | null = null
   const look: Look = { on: 0, beat: 0, t: 0, share: 0, cut: false, eyeX: 0, eyeY: 0, eyeZ: 0, atX: 0, atY: 0, atZ: 0, drawn: 0, place: -1 }
   const place = { x: 0, z: 0 }
   let sown = 0
-  /** What the button does here. The table and the shelf are one's own house's: in a room levels are picked before. */
+  const mainOf = (act: number): GuardView['act'] => act === 1 ? 'put' : act === 10 ? 'setLamp' : 'swing'
+  const hereOf = (act: number): GuardAct | null => act === 1 || act === 10 ? null : act ? acts[act] : null
+  const able = (g: Guard) => inside && !(paused && !link) && !look.on && !g.me.down
+  /** What there is to do here, or 0. The table and the shelf are one's own house's: in a room levels are picked before. */
   function actNow(g: Guard) {
     const act = actAt(g, book && !link)
     return link && act === 3 ? nearestPost(g) >= 0 ? 2 : 0 : act
@@ -169,7 +174,7 @@ export function makeHouseGuard(on: HouseEvents) {
     const now = stamp(g, act, room)
     const count = standing(g)
     const could = !g.carrying && !g.me.down && (g.phase === 'calm' || g.phase === 'wave') && nearestPost(g) >= 0
-    const bitten = hitNow(g)
+    const bitten = hitNow(g), rests = !!g.me.hero.beam && g.me.swing < nextBlow(g.me)
     const deep = g.me.z < otherGate.z - yardFrom
     // Within reach of the racket, in the step of the lesson that is about it.
     const beside = demo?.step === 6 && !!g.hint && Math.hypot(g.me.x - g.hint.x, g.me.z - g.hint.z) < 1.55
@@ -177,7 +182,7 @@ export function makeHouseGuard(on: HouseEvents) {
     const opening = openingHole(g), opensIn = opening < 0 ? 0 : Math.ceil(g.wait), soon = Math.ceil(risesIn(g)), high = floodNow(), gone = g.sinceWashed < 3 ? g.washed : 0
     // The loss is told once the last one has been followed into the arch, however slow the frames are.
     const ended = g.phase === 'lost' && look.t >= lostFor
-    if (now === told && count === stood && could === pullable && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && opensIn === opens && soon === rises && high === risen && gone === washed && !force) return
+    if (now === told && count === stood && could === pullable && rests === resting && bitten === hit && look.on === looked && look.beat === beat && there === spot && (demo?.step ?? 0) === lesson && deep === yard && turned > 0 === shut && ended === over && opensIn === opens && soon === rises && high === risen && gone === washed && !force) return
     opens = opensIn
     rises = soon
     risen = high
@@ -194,10 +199,11 @@ export function makeHouseGuard(on: HouseEvents) {
     // Only the lesson shows where to put a friend, and whom to beat by hand: in the game every place is the player's choice.
     g.hint = demo && demo.step < 5 && g.carrying ? goodSpot(g) : demo?.step === 6 ? g.foes[demo.foe] ?? null : null
     pullable = could
+    resting = rests
     told = now
     stood = count
     on.view({
-      act: acts[act], beams: !!g.me.hero.beam, level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
+      act: mainOf(act), here: demo ? null : hereOf(act), resting, beams: !!g.me.hero.beam, level: g.level.id, rush: rushesBegun(g), phase: g.phase === 'lost' && !ended ? 'wave' : g.phase, standing: placesLeft(g), light: g.light, power: g.me.power, down: g.me.down > 0,
       crowd: g.kinds.length, together: !!link, left: leftOf(g), struck: struckNow(g), hit, needs, spot, demo: demo?.step ?? 0, yard, shut, look: look.on, beat: look.beat, toured, holes: !!g.level.holes, opening, opensIn, risesIn: soon, risen: high, washed: gone, storm: storming(g), ways: openWays(g), places: openPlaces(g),
       dark: g.areas.flatMap(({ hold }, i) => hold > 0 ? [] : [i]), carrying: g.carrying, room, pullable, placed: g.posts.filter((p) => p.on).map(({ id }) => id), mates: g.mates, stars: stars(g),
     })
@@ -463,13 +469,13 @@ export function makeHouseGuard(on: HouseEvents) {
       tell()
       return true
     },
-    /** What the button does now. The table and the shelf open in the HUD. */
+    /** The big button: the blow, whatever one stands beside (owner, 2027-01-02), or down with what is in one's hands. */
     act(): GuardAct | null {
       const g = guard
-      if (!g || !inside || paused && !link || look.on || g.me.down) return null
+      if (!g || !able(g)) return null
       // In the lesson the keys do no more than the button that is lit.
       if (demo && (g.carrying ? !spot : demo.step < 6)) return null
-      const what = acts[actNow(g)]
+      const what = mainOf(actNow(g))
       if (link) {
         // The blow and the empty hand show at once; who was hit and where a friend stands is for the room to say.
         if (what === 'swing') { if (swing(g)) deed(g, what) }
@@ -478,20 +484,33 @@ export function makeHouseGuard(on: HouseEvents) {
             deed(g, what)
             g.carrying = null
           }
-        } else if (what !== 'table' && what !== 'book') deed(g, what)
+        } else deed(g, 'setLamp')
         tell()
         return what
       }
       if (what === 'swing') swing(g)
-      else if (what === 'pour') pour(g)
-      else if (what === 'pad') floatPad(g)
-      else if (what === 'kindle') kindle(g)
-      else if (what === 'fell') fell(g)
-      else if (what === 'takeLamp') takeLantern(g)
       else if (what === 'setLamp') setLantern(g)
-      else if (what === 'lift') { lift(g, nearestPost(g)) }
-      else if (what === 'put') putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)
+      else putDown(g, g.me.x - Math.sin(g.me.yaw) * armsLength, g.me.z - Math.cos(g.me.yaw) * armsLength, g.me.yaw)
       hear(g)
+      tell()
+      return what
+    },
+    /** The small button for what one stands beside. The table and the shelf open in the HUD. */
+    use(): GuardAct | null {
+      const g = guard
+      if (!g || !able(g) || demo) return null
+      const what = hereOf(actNow(g))
+      if (!what) return null
+      if (link) { if (what !== 'table' && what !== 'book') deed(g, what as HouseDeed) }
+      else {
+        if (what === 'pour') pour(g)
+        else if (what === 'pad') floatPad(g)
+        else if (what === 'kindle') kindle(g)
+        else if (what === 'fell') fell(g)
+        else if (what === 'takeLamp') takeLantern(g)
+        else if (what === 'lift') lift(g, nearestPost(g))
+        hear(g)
+      }
       tell()
       return what
     },

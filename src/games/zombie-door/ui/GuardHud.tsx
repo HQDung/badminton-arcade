@@ -1,6 +1,6 @@
 // The screen over the walk in the other world: how the fight stands, one button for whatever
 // can be done where one stands, the tray of friends, the levels and the stars of a held one.
-import { useEffect, useRef, useSyncExternalStore, useState } from 'react'
+import { useEffect, useRef, useSyncExternalStore, useState, type CSSProperties } from 'react'
 import { friendCopyEn } from '../../../friendCopy.en'
 import { friendCopyVi } from '../../../friendCopy.vi'
 import { fighterOf, friendOf, friends, mapFriends, type FighterId, type FriendId, type FriendsSave } from '../../../friends'
@@ -38,6 +38,8 @@ export type GuardHudProps = {
   door: DoorSave
   won: HouseWon | null
   onDo: () => void
+  /** The small button for what one stands beside. */
+  onUse: () => void
   onStart: () => void
   /** Ends the tour of a map. */
   onSkip: () => void
@@ -64,7 +66,7 @@ export type GuardHudProps = {
   transforming?: boolean
 }
 
-export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom, onTransform, transforming }: GuardHudProps) {
+export default function GuardHud({ text, locale, desktop, store, hud, fresh, panel, door, won, onDo, onStart, onSkip, onTour, onDemo, onNext, onReal, onUse, onPick, onDrop, onPull, onPanel, mine, onGo, onLevel, onPark, room, onRoom, onLeaveRoom, onTransform, transforming }: GuardHudProps) {
   const [leaving, setLeaving] = useState(false)
   const view = useSyncExternalStore(store.subscribe, store.get)
   const shown = !!view && !view.down && !view.look
@@ -118,7 +120,7 @@ export default function GuardHud({ text, locale, desktop, store, hud, fresh, pan
           )}
           {said}
         </div>
-        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} onTransform={onTransform} transforming={transforming} />}
+        {!view.down && !view.look && <Buttons view={view} focus={focus} text={text} desktop={desktop} onDo={onDo} onUse={onUse} onPull={onPull} onDrop={onDrop} onPanel={onPanel} onRoom={together ? onRoom : undefined} onTransform={onTransform} transforming={transforming} />}
       </>}
       {together && leaving && hud && !panel && (
         <Sheet open onClose={() => setLeaving(false)} className="house-sheet" title={text.houseRoom.leaveAsk} closeLabel={copy.close}
@@ -217,15 +219,16 @@ const ZombieMark = () => (
   <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" /><path d="M-6-4l4 4M-2-4l-4 4M2-4l4 4M6-4L2 0M-5 6q5-4 10 0" /></svg>
 )
 
-function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, onRoom, onTransform, transforming }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom' | 'onTransform' | 'transforming'>) {
+function Buttons({ view, focus, text, desktop, onDo, onUse, onPull, onDrop, onPanel, onRoom, onTransform, transforming }: { view: GuardView; focus: Focus; text: Copy; desktop: boolean } & Pick<GuardHudProps, 'onDo' | 'onUse' | 'onPull' | 'onDrop' | 'onPanel' | 'onRoom' | 'onTransform' | 'transforming'>) {
   const copy = text.house, stuck = view.act === 'put' && !view.room, beam = view.act === 'swing' && view.beams
-  // Space does what E does; E itself is looked after by the app, like every action button.
+  // Space does what E does, and Q is the small button for what one stands beside; E itself is looked after by the app, like every action button.
   useEffect(() => {
     if (!desktop) return
     const key = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return
+      if (event.code !== 'Space' && event.code !== 'KeyQ' || event.repeat || event.defaultPrevented || event.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return
       event.preventDefault()
-      houseButton()?.click()
+      if (event.code === 'KeyQ') document.getElementById('house-here')?.click()
+      else houseButton()?.click()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -243,9 +246,16 @@ function Buttons({ view, focus, text, desktop, onDo, onPull, onDrop, onPanel, on
       {view.pullable && <button type="button" data-arc="side" data-pull aria-label={copy.pull} title={copy.pull} onClick={onPull}><Art kind="pull" /></button>}
       {/* Only for whoever wears Goku, in a place nobody else takes; his beam is the big button. */}
       {onTransform && !view.demo && <button type="button" data-arc="slant" data-transform aria-label={text.goku.transform} title={text.goku.transform} disabled={transforming} onClick={onTransform}><Art kind="transform" /></button>}
+      {/* What one stands beside never takes the place of the blow: pressed in a fight, that dug up a guardian (owner, 2027-01-02). On the slant, and for
+          whoever wears Goku, whose bolt stands there, right behind it. */}
+      {view.here && <button type="button" id="house-here" data-arc={view.beams ? 'fan' : 'slant'} style={view.beams ? { '--i': 3 } as CSSProperties : undefined} data-here={view.here} aria-label={copy.acts[view.here]} title={copy.acts[view.here]}
+        onPointerDown={(event) => { if (!event.button) onUse() }}
+        onClick={(event) => { if (!event.detail) onUse() }}>
+        <Art kind={view.here} />{desktop && <kbd aria-hidden="true">{text.gta.hereKey}</kbd>}
+      </button>}
       {/* A second finger never makes a click while the first one walks, so this answers as the finger lands. Only a key makes a click without
           a finger (`detail` 0); what the finger did is never remembered, for the dark may close over the button before it is lifted. */}
-      <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || undefined}
+      <button type="button" id="house-act" data-main data-act={view.act} data-focus={focus === 'act' || undefined} aria-label={beam ? copy.beam : copy.acts[view.act]} aria-disabled={stuck || beam && view.resting || undefined}
         onPointerDown={(event) => { if (!event.button) onDo() }}
         onClick={(event) => { if (!event.detail) onDo() }}>
         <Art kind={beam ? 'beam' : view.act} />{desktop && <kbd aria-hidden="true">{text.gta.interactKey}</kbd>}

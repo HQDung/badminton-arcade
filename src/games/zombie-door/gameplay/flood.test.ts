@@ -80,14 +80,11 @@ it('sends whoever stands in it home with all their light, and floats whoever sta
   expect(canStand(g, far.x, far.z)).toBe(false)
 })
 
-it('lets one carry a friend to dry ground in the fight, but swings while a zombie is close', () => {
+it('lets one carry a friend to dry ground in the fight, by a button beside the blow', () => {
   const g = createGuard(level, melon), at = place(g, far.x, far.z)
   ring(g)
   Object.assign(g.me, { x: far.x, z: far.z + 1, yaw: 0 })
   expect(actAt(g, false)).toBe(2)
-  Object.assign(g.foes[0], { on: true, hp: 5, x: far.x + 1, z: far.z })
-  expect(actAt(g, false)).toBe(0)
-  g.foes[0].on = false
   const { light } = g
   expect(lift(g, at)).toBe(true)
   expect(g.carrying).toBe('duaHau')

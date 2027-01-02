@@ -3041,7 +3041,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function doInHouse() {
     controller.current?.unlockAudio()
-    const did = controller.current?.guardDo()
+    controller.current?.guardDo()
+  }
+
+  /** What one stands beside over there has a button of its own. */
+  function useInHouse() {
+    controller.current?.unlockAudio()
+    const did = controller.current?.guardUse()
     if (did === 'table') showHousePanel('levels')
     else if (did === 'book') showHousePanel('friends')
   }
@@ -3665,7 +3671,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && overThere && (
           <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
             {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} fresh={fresh && !houseRoom} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
-              onDo={doInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
+              onDo={doInHouse} onUse={useInHouse} onSkip={skipOver} onTour={() => controller.current?.guardWelcome()} onDemo={() => { setHousePanel(null); controller.current?.guardDemo() }} onNext={() => controller.current?.guardNext()} onReal={leaveDemo} onStart={() => { controller.current?.unlockAudio(); controller.current?.guardStart() }} onPick={(id) => controller.current?.guardPick(id)} onPull={() => controller.current?.guardPull()} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel} mine={friends} onGo={(place, friend) => { showHousePanel(null); goToPlace(place, friend) }}
               onLevel={(level) => controller.current?.startLevel(level)} onPark={leadToPark} room={houseRoomNow} onRoom={online ? (level) => openHouseRoom(undefined, level) : undefined} onLeaveRoom={leaveHouseRoom}
               onTransform={gokuHudVisible && gokuHud.transformVisible ? () => controller.current?.transformGoku() : undefined} transforming={gokuHud.transformDisabled} />}
           </LazyChunk>

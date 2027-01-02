@@ -155,3 +155,13 @@ it('draws the animals ahead of the camera and leaves out those behind it', () =>
   expect(seen(Math.PI)).toBe(0)
   expect(seen(Math.PI / 2)).toBe(0)
 })
+
+// Gold hearts hung over every plant that could be befriended, whether one wanted to or not (owner, 2027-01-02).
+it('hangs a heart over nobody but whoever is looked for', () => {
+  const hearts = () => scene.meshes.filter((mesh) => mesh.material?.name === 'safari sign' && mesh.isEnabled()).map(({ name }) => name)
+  expect(hearts()).toEqual([])
+  stage.setSign({ x: -300, z: 20 }, 3, 4, new Vector3(-290, 5, 20))
+  expect(hearts()).toEqual(['safari sign heart', 'safari sign ring'])
+  stage.setSign(null, 0, 0, new Vector3())
+  expect(hearts()).toEqual([])
+})
