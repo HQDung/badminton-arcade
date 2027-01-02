@@ -1,4 +1,4 @@
-// What the one button does where the walker stands. Asked every frame.
+// What there is to do where the walker stands. Asked every frame.
 import { byTheCart, houseShelf, inWater, levelTable, mapNow } from '../../../otherSide.ts'
 import { culmNear } from '../gameplay/culms.ts'
 import { lanternNear } from '../gameplay/jungle.ts'
@@ -16,11 +16,6 @@ export function nearestPost(g: Guard) {
     found = i
   }
   return found
-}
-
-function foeClose(g: Guard) {
-  for (let i = 0; i < g.foes.length; i++) if (g.foes[i].on && g.foes[i].hp > 0 && near(g, g.foes[i].x, g.foes[i].z, 3)) return true
-  return false
 }
 
 function padAhead(g: Guard) {
@@ -70,7 +65,7 @@ export function stamp(g: Guard, act: number, room: boolean) {
   return (lit + g.pads.length) * 1e-6 + (struckNow(g) ? 0.5 : 0) + (storming(g) ? 0.25 : 0) + leftOf(g) / 256 + act + 16 * (g.me.power + 4 * (placesLeft(g) + 8 * (rushesBegun(g) + g.turn * 8 + 64 * (phase + 4 * ((room ? 1 : 0) + 2 * ((g.me.down ? 1 : 0) + 2 * (held + 8 * (dark + 64 * g.light))))))))
 }
 
-/** An index into `acts` of houseGuard.ts: swing, put, lift, table, book, pour, pad, kindle, fell, take a lantern, set it down. */
+/** An index into `acts` of houseGuard.ts, for the button beside the blow, or 0 for nothing: put, lift, table, book, pour, pad, kindle, fell, take a lantern, set it down. */
 export function actAt(g: Guard, book: boolean) {
   if (g.carrying) return 1
   if (g.bearing >= 0) return 10
@@ -81,8 +76,8 @@ export function actAt(g: Guard, book: boolean) {
   if (playing && lanternNear(g) >= 0) return 9
   // Facing water with light to spare: a lily pad.
   if (playing && g.light >= padCost && nearestPost(g) < 0 && inWater(g.me.x - Math.sin(g.me.yaw) * 1.6, g.me.z - Math.cos(g.me.yaw) * 1.6) && !padAhead(g)) return 6
-  // Where water rises or bamboo comes down one may carry friends off in the fight too, but never instead of a blow at a zombie close by.
-  if (g.phase === 'wave' && (g.level.dam || g.level.windy)) return nearestPost(g) >= 0 && !foeClose(g) ? 2 : 0
+  // Where water rises or bamboo comes down one may carry friends off in the fight too.
+  if (g.phase === 'wave' && (g.level.dam || g.level.windy)) return nearestPost(g) >= 0 ? 2 : 0
   if (g.phase !== 'calm') return 0
   if (mapNow() !== 1) return nearestPost(g) >= 0 ? 2 : 0
   if (near(g, levelTable.x, levelTable.z, 1.5)) return 3

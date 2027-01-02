@@ -23,21 +23,24 @@ const place = ({ house, stand }: Pick<ReturnType<typeof setUp>, 'house' | 'stand
   house.act()
 }
 
-it('says which one thing the button does, by where one stands', () => {
+it('keeps the blow on the big button, and what one stands beside on a small one', () => {
   const { house, stand, last } = setUp()
   stand(otherX, -5)
   expect(last().act).toBe('swing')
   stand(levelTable.x, levelTable.z)
-  expect(last().act).toBe('table')
+  expect([last().act, last().here]).toEqual(['swing', 'table'])
   stand(houseShelf.x, houseShelf.z)
-  expect(last().act).toBe('book')
+  expect([last().act, last().here]).toEqual(['swing', 'book'])
   stand(otherX, -25)
   house.pick('chuoi')
   stand(otherX, -25)
-  expect([last().act, last().room, last().carrying]).toEqual(['put', true, 'chuoi'])
+  expect([last().act, last().here, last().room, last().carrying]).toEqual(['put', null, true, 'chuoi'])
   house.act()
   stand(otherX, -25)
-  expect([last().act, last().placed]).toEqual(['lift', ['chuoi']])
+  expect([last().act, last().here, last().placed]).toEqual(['swing', 'lift', ['chuoi']])
+  // Pressed again and again, the big one never digs up who has just been put down.
+  expect(house.act()).toBe('swing')
+  expect(last().placed).toEqual(['chuoi'])
 })
 
 it('puts a friend down in front', () => {
@@ -47,7 +50,7 @@ it('puts a friend down in front', () => {
   house.act()
   expect(house.guard!.posts.find(({ on }) => on)).toMatchObject({ id: 'duaHau', x: otherX, z: -26.35, yaw: 0 })
   expect(last().light).toBe(425)
-  house.act()
+  expect(house.use()).toBe('lift')
   expect(last().carrying).toBe('duaHau')
   expect(last().placed).toEqual([])
   // No room in front: it stays in hand.
@@ -166,10 +169,10 @@ it('the shelf opens nothing until the book is known', () => {
   const { house, stand, last } = setUp()
   house.setBook(false)
   stand(houseShelf.x, houseShelf.z)
-  expect(last().act).toBe('swing')
+  expect(last().here).toBeNull()
   house.setBook(true)
   stand(houseShelf.x, houseShelf.z)
-  expect(last().act).toBe('book')
+  expect([last().act, last().here]).toEqual(['swing', 'book'])
 })
 
 it('stands still while paused', () => {
@@ -204,18 +207,18 @@ it('pours the broth from beside the cart, once, and starts on a new map from its
   const { house, stand, last } = setUp(levels[3]), by = [cart.x0 - 0.7, cart.z0 - 0.5] as const
   try {
     stand(...by)
-    expect(last().act).toBe('swing')
+    expect(last().here).toBeNull()
     house.guard!.posts[0].on = true
     house.begin()
     stand(...by)
-    expect(last().act).toBe('pour')
-    expect(house.act()).toBe('pour')
+    expect([last().act, last().here]).toEqual(['swing', 'pour'])
+    expect(house.use()).toBe('pour')
     stand(...by)
-    expect(last().act).toBe('swing')
+    expect(last().here).toBeNull()
     // The table and the shelf stand in the house only.
     house.start(levels[4], mates, 1)
     stand(levelTable.x, levelTable.z)
-    expect(last().act).toBe('swing')
+    expect(last().here).toBeNull()
     house.start(levels[0], mates, 1)
     expect([house.guard!.me.x, house.guard!.me.z]).toEqual([otherX, -7])
   } finally { useMap(1) }

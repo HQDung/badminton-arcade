@@ -84,7 +84,7 @@ import { adoptThings, makeSeeThrough, warmGhosts, noteWalking } from './seeThrou
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
 import { tripRoute } from './streetTrip'
-import { mothers, seedMarks } from './safariFriends'
+import { mothers } from './safariFriends'
 import { groundY, hitLand, onSafari, safariDesk, safariGateX, safariLand, safariOpen } from './safariLand'
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
@@ -1843,7 +1843,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       island.setStill(reduceShipMotion)
       // No animal is drawn as blocks on the way to its model.
       island.awaitModels()
-      island.setSeeds(seedMarks(mothers(safariLand()), friendsNow ?? emptyFriends()))
       dirty = true
       await stage.warm()
       const { dressSafari } = await import('./safariModels')
@@ -2919,7 +2918,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       friendsNow = save
       house.setBook(save.open)
       walkway?.park.setFriends(save)
-      island?.setSeeds(seedMarks(mothers(safariLand()), save))
       doorPots = parkPlantIds.filter((id) => heartsOf(save, plantFriend(id)))
       walkway?.gateThings.setPots(doorPots)
       dirty = true
@@ -3007,6 +3005,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       return did
     },
     guardPick: (id: FighterId) => house.pick(id),
+    guardUse: () => house.use(),
     guardPull: () => house.pull(),
     guardDrop: () => house.drop(),
     guardStart: () => house.begin(),

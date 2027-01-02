@@ -1,6 +1,6 @@
 // The plants of the safari as friends: where the mother tree of each stands, and
 // what is to be done there. Pure rules: no DOM, no Babylon.
-import { canBefriend, chapterOfFriend, friends, heartsOf, type FriendId, type FriendsSave } from './friends'
+import { canBefriend, friends, type FriendId, type FriendsSave } from './friends'
 import { animalKinds, type AnimalId } from './safariKinds'
 import { habitats, type FloraId, type Land } from './safariLand'
 
@@ -63,7 +63,3 @@ export function nearAnimal<T extends Beast>(save: FriendsSave, animals: readonly
   }
   return best
 }
-
-/** Where a golden mark hangs: over every mother that still has a heart to give. */
-export const seedMarks = (all: Mothers, save: FriendsSave) => safariPlantIds
-  .filter((id) => { const friend = friendOf(id), hearts = heartsOf(save, friend); return save.open && hearts < 3 && (hearts > 0 || chapterOfFriend({ id: friend }) <= save.chapter) }).map((id) => all[id])

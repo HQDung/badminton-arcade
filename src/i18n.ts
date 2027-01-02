@@ -1922,7 +1922,7 @@ const en = {
     mapTag: 'MAP',
     trackTag: 'TRACK',
     northShort: 'N',
-    interactKey: 'E',
+    interactKey: 'E', hereKey: 'Q',
     radarAria: 'Open the map',
     radarExpandAria: 'Expand city radar',
     radarShrinkAria: 'Collapse city radar',

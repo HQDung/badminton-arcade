@@ -409,16 +409,13 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     laid = !!here
   }
 
-  const seedPaint = paint('safari seeds', '#ffd45c')
-  seedPaint.disableLighting = true
-  seedPaint.emissiveColor = Color3.FromHexString('#ffd45c')
+  const signPaint = paint('safari sign', '#ffd45c')
+  signPaint.disableLighting = true
+  signPaint.emissiveColor = Color3.FromHexString('#ffd45c')
   const love = [1, -1].map((s) => items.bar('#ffffff', [[-s * 0.01, -0.36, 0, 0.02, 0.05], [s * 0.09, -0.17, 0, 0.15, 0.12], [s * 0.16, 0.03, 0, 0.2, 0.15], [s * 0.18, 0.15, 0, 0.16, 0.13], [s * 0.18, 0.25, 0, 0.05, 0.05]], { smooth: 4 }))
-  const seeds = solid('safari seeds', wild.toShape(items.move(love, 0, 0, 0, 0, 1.9)), seedPaint, null)
-  seeds.alwaysSelectAsActiveMesh = true
-  seeds.setEnabled(false)
   // Whom the visitor is looking for: a heart over them, seen through everything, and a ring of lights as wide as one has to come near.
-  const signHeart = solid('safari sign heart', wild.toShape(items.move(love, 0, 0, 0, 0, 2.6)), seedPaint, null)
-  const signRing = solid('safari sign ring', wild.toShape([pebble('#ffffff', 0, 0, 0, 0.16, 0.1, 0.16, undefined, 10)]), seedPaint, null)
+  const signHeart = solid('safari sign heart', wild.toShape(items.move(love, 0, 0, 0, 0, 2.6)), signPaint, null)
+  const signRing = solid('safari sign ring', wild.toShape([pebble('#ffffff', 0, 0, 0, 0.16, 0.1, 0.16, undefined, 10)]), signPaint, null)
   signHeart.renderingGroupId = 1
   signHeart.alwaysSelectAsActiveMesh = signRing.alwaysSelectAsActiveMesh = true
   signHeart.setEnabled(false)
@@ -643,14 +640,6 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
 
   return {
     root, safari, herds, furPaint, warm,
-    /** Golden seeds over the mother plants that have something to give. */
-    setSeeds(marks: readonly { x: number; z: number }[]) {
-      const at = new Float32Array(Math.max(1, marks.length) * 16)
-      marks.forEach(({ x, z }, i) => at.set([1, 0, 0, 0, 0, 1.4, 0, 0, 0, 0, 1, 0, x, groundY(x, z) + 3.4, z, 1], i * 16))
-      seeds.thinInstanceSetBuffer('matrix', at, 16, false)
-      seeds.thinInstanceCount = marks.length
-      seeds.setEnabled(marks.length > 0)
-    },
     /** The heart over somebody at x, z, `reach` metres wide on the ground, or away with it. */
     setSign(at: { x: number; z: number } | null, high: number, reach: number, eye: Vector3) {
       signHeart.setEnabled(!!at)

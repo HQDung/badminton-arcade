@@ -52,6 +52,9 @@
 .arcade .house-start[data-focus]::before, .arcade .house-acts [data-focus]::before, .arcade .house-acts [data-lit]::before, .arcade .house-purse[data-lit]::before { content: ""; position: absolute; inset: -5px; border-radius: 999px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 8px #ffd45ecc; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
 .arcade .house-sheet .house-tray button[data-focus] { position: relative; }
 .arcade .house-sheet .house-tray button[data-focus]::before { content: ""; position: absolute; inset: -8px; border-radius: 28px; box-shadow: 0 0 0 4px #ffd45e, 0 0 22px 6px #ffd45e99; pointer-events: none; animation: house-glow 1.1s ease-in-out infinite alternate; }
+/* Buttons of the corner stand 3 px apart on a small phone, so there the ring is the button's own edge and never grows past it. */
+.arcade .house-acts :is([data-focus], [data-lit])::before { inset: 0; box-shadow: inset 0 0 0 4px #ffd45e, inset 0 0 12px 4px #ffd45e99; animation-name: house-edge; }
+@keyframes house-edge { from { opacity: .55; } to { opacity: 1; } }
 @keyframes house-glow { from { opacity: .55; } to { opacity: 1; transform: scale(1.06); } }
 /* Everything explained, one press away: right under the menu button, in line with it. */
 .arcade .house-ask { position: absolute; z-index: 6; top: calc(var(--hud-top) + var(--w-btn) + 8px); right: calc(var(--w-edge) - 5px + (var(--w-btn) - 44px) / 2); filter: var(--w-lift); width: 44px; min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--w-disc); box-shadow: none; color: #fff; font: 800 24px/1 var(--w-font); pointer-events: auto; touch-action: manipulation; }
